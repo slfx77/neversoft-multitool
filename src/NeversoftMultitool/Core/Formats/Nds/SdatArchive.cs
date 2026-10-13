@@ -1,6 +1,10 @@
 using System.Buffers.Binary;
 using System.Text;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Files;
 
 namespace NeversoftMultitool.Core.Formats.Nds;
 
@@ -85,39 +89,86 @@ public static class SdatArchive
         return IsSdat(path) ? "SDAT" : null;
     }
 
+    /// <summary>Fully admits one physical SDAT and lists bounded metadata from its original retained handle.</summary>
+    /// <param name="path">The original archive, opened only once by this listing.</param>
+    /// <returns>The unchanged FAT members in their original order.</returns>
+    /// <exception cref="IOException">Complete encoded admission, metadata or source retirement fails.</exception>
+    /// <exception cref="InvalidDataException">The original header or FAT admission rejects the archive.</exception>
     public static List<ArchiveEntry> GetFileList(string path)
     {
-        return BuildFileList(File.ReadAllBytes(path));
+        var source = File.OpenRead(path);
+        return ArchiveSnapshotPreparation.RunOwned(new MediaInputOwner(source), () => GetFileList(source),
+            "SdatArchive.SourceCleanupFailure");
     }
 
+    /// <summary>Lists a complete zero-based borrowed SDAT after bounded full-source admission.</summary>
+    /// <param name="stream">The stable readable, seekable source, left open with its incoming position preserved.</param>
+    /// <returns>The original ordered descriptors without a complete archive or member array.</returns>
+    /// <exception cref="IOException">Complete encoded admission or a metadata reread fails.</exception>
+    /// <exception cref="InvalidDataException">The original header or FAT admission rejects the archive.</exception>
+    internal static List<ArchiveEntry> GetFileList(Stream stream)
+    {
+        using var input = ArchiveSnapshotPreparation.BorrowInput(stream, "SDAT");
+        ArchiveSnapshotPreparation.AdmitInput(input);
+        var data = new NdsArchiveCursor(input);
+        return BuildFileList(ref data);
+    }
+
+    /// <summary>Lists the retained complete capture after its original source has retired.</summary>
+    /// <param name="preparation">The existing owning snapshot retained by the archive input root and its jobs.</param>
+    /// <returns>The original ordered descriptors from this exact capture.</returns>
+    internal static List<ArchiveEntry> GetFileList(ArchiveSnapshotPreparation preparation)
+    {
+        preparation.Initialize();
+        var input = preparation.Stream;
+        input.Position = 0;
+        var data = new NdsArchiveCursor(input);
+        return BuildFileList(ref data);
+    }
+
+    /// <summary>Lists caller-owned SDAT bytes through the same bounded metadata grammar as stream input.</summary>
+    /// <param name="data">The unchanged complete archive bytes, borrowed without a copy.</param>
+    /// <returns>The original ordered FAT descriptors with existing optional names and ownership.</returns>
+    /// <exception cref="InvalidDataException">The original header or FAT admission rejects the archive.</exception>
+    /// <remarks>Parser-first byte admission and the existing malformed metadata exception boundaries remain unchanged.</remarks>
     public static List<ArchiveEntry> BuildFileList(byte[] data)
     {
-        if (!IsSdat(data))
+        var input = new NdsArchiveCursor(data.AsSpan());
+        return BuildFileList(ref input);
+    }
+
+    /// <summary>Applies the original SDAT metadata grammar to borrowed bytes or a fixed-size cached stream cursor.</summary>
+    /// <param name="data">The complete original int-sized archive coordinate space.</param>
+    /// <returns>The original FAT members, first-owner names and extension fallbacks.</returns>
+    private static List<ArchiveEntry> BuildFileList(ref NdsArchiveCursor data)
+    {
+        if (!IsSdat(ref data))
         {
             throw new InvalidDataException("Not a Nitro SDAT sound archive.");
         }
 
-        var blocks = ReadBlocks(data);
+        var length = (int)data.Length;
+        var blocks = ReadBlocks(ref data);
         if (!blocks.TryGetValue("FAT ", out var fat))
         {
             throw new InvalidDataException("SDAT has no FAT block.");
         }
 
-        var count = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(fat + 8));
-        if (count > (data.Length - fat) / 16)
+        var count = data.ReadUInt32(fat + 8);
+        if (count > (length - fat) / 16)
         {
             throw new InvalidDataException($"SDAT FAT declares {count} members, which cannot fit.");
         }
 
-        var owners = ReadOwners(data, blocks, (int)count);
+        var owners = ReadOwners(ref data, blocks, (int)count);
 
         var entries = new List<ArchiveEntry>((int)count);
         for (var i = 0; i < count; i++)
         {
             var record = fat + 12 + i * 16;
-            var offset = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(record));
-            var size = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(record + 4));
-            if (offset > (uint)data.Length || size > data.Length - offset)
+            var offset = data.ReadUInt32(record);
+            var size = data.ReadUInt32(record + 4);
+            if (offset > (uint)length || size > length - offset)
             {
                 throw new InvalidDataException($"SDAT member {i} runs outside the archive.");
             }
@@ -128,7 +179,7 @@ public static class SdatArchive
             entries.Add(new ArchiveEntry
             {
                 Directory = kind,
-                Name = name + ExtensionFor(data, offset, size),
+                Name = name + ExtensionFor(ref data, offset, size),
                 Offset = offset,
                 Size = size
             });
@@ -137,14 +188,35 @@ public static class SdatArchive
         return entries;
     }
 
-    private static string ExtensionFor(byte[] data, uint offset, uint size)
+    /// <summary>Checks the same admitted SDAT header using only the original fixed header bytes.</summary>
+    /// <param name="data">The complete original archive coordinate space.</param>
+    /// <returns>Whether the original minimum size and header fields accept this archive.</returns>
+    private static bool IsSdat(ref NdsArchiveCursor data)
+    {
+        if (data.Length < MinSize)
+        {
+            return false;
+        }
+
+        Span<byte> header = stackalloc byte[HeaderSize];
+        data.Read(0, header);
+        return IsSdatHeader(header, data.Length);
+    }
+
+    /// <summary>Retains the original four-byte payload magic extensions and short-member fallback.</summary>
+    /// <param name="data">The admitted archive cursor.</param>
+    /// <param name="offset">The validated original member start.</param>
+    /// <param name="size">The validated original member size.</param>
+    /// <returns>The original recognized extension, or .bin.</returns>
+    private static string ExtensionFor(ref NdsArchiveCursor data, uint offset, uint size)
     {
         if (size < 4)
         {
             return ".bin";
         }
 
-        var magic = data.AsSpan((int)offset, 4);
+        Span<byte> magic = stackalloc byte[4];
+        data.Read((int)offset, magic);
         if (magic.SequenceEqual("STRM"u8))
         {
             return ".strm";
@@ -178,29 +250,39 @@ public static class SdatArchive
         return ".bin";
     }
 
-    private static Dictionary<string, int> ReadBlocks(byte[] data)
+    /// <summary>Reads the unchanged fixed-origin block table, retaining skipped offsets and last duplicate ownership.</summary>
+    /// <param name="data">The original archive coordinate space.</param>
+    /// <returns>The original block names and signed offsets.</returns>
+    private static Dictionary<string, int> ReadBlocks(ref NdsArchiveCursor data)
     {
-        var headerSize = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(12));
-        var blockCount = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(14));
+        var length = (int)data.Length;
+        var headerSize = data.ReadUInt16(12);
+        var blockCount = data.ReadUInt16(14);
         var blocks = new Dictionary<string, int>(StringComparer.Ordinal);
+        Span<byte> name = stackalloc byte[4];
         for (var i = 0; i < blockCount; i++)
         {
-            var offset = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(HeaderSize + i * 8));
-            if (offset + 8 > (uint)data.Length)
+            var offset = data.ReadUInt32(HeaderSize + i * 8);
+            if (offset + 8 > (uint)length)
             {
                 continue;
             }
 
-            blocks[Encoding.ASCII.GetString(data, (int)offset, 4)] = (int)offset;
+            data.Read((int)offset, name);
+            blocks[Encoding.ASCII.GetString(name)] = (int)offset;
         }
 
         _ = headerSize;
         return blocks;
     }
 
-    /// <summary>SYMB names per record kind, indexed by record number.</summary>
-    private static Dictionary<string, List<string?>> ReadNames(byte[] data, Dictionary<string, int> blocks)
+    /// <summary>Reads the original optional SYMB names per record kind, indexed by record number.</summary>
+    /// <param name="data">The original archive coordinate space.</param>
+    /// <param name="blocks">The unchanged accepted block table.</param>
+    /// <returns>The existing tolerated name tables and null-pointer entries.</returns>
+    private static Dictionary<string, List<string?>> ReadNames(ref NdsArchiveCursor data, Dictionary<string, int> blocks)
     {
+        var length = (int)data.Length;
         var result = new Dictionary<string, List<string?>>(StringComparer.Ordinal);
         if (!blocks.TryGetValue("SYMB", out var symb))
         {
@@ -209,15 +291,15 @@ public static class SdatArchive
 
         for (var k = 0; k < RecordKinds.Length; k++)
         {
-            var tableOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(symb + 8 + k * 4));
-            if (tableOffset == 0 || symb + tableOffset + 4 > data.Length)
+            var tableOffset = data.ReadUInt32(symb + 8 + k * 4);
+            if (tableOffset == 0 || symb + tableOffset + 4 > length)
             {
                 continue;
             }
 
             var at = symb + (int)tableOffset;
-            var count = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(at));
-            if (count > (data.Length - at) / 4)
+            var count = data.ReadUInt32(at);
+            if (count > (length - at) / 4)
             {
                 continue;
             }
@@ -225,8 +307,8 @@ public static class SdatArchive
             var list = new List<string?>((int)count);
             for (var i = 0; i < count; i++)
             {
-                var pointer = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(at + 4 + i * 4));
-                list.Add(pointer == 0 ? null : ReadCString(data, symb + (int)pointer));
+                var pointer = data.ReadUInt32(at + 4 + i * 4);
+                list.Add(pointer == 0 ? null : ReadCString(ref data, symb + (int)pointer));
             }
 
             result[RecordKinds[k]] = list;
@@ -240,28 +322,33 @@ public static class SdatArchive
     ///     under its kind and take that record's SYMB name. INFO records begin with
     ///     a u16 FAT index for every kind that owns file data.
     /// </summary>
+    /// <param name="data">The original archive coordinate space.</param>
+    /// <param name="blocks">The unchanged accepted block table.</param>
+    /// <param name="fatCount">The admitted FAT descriptor count.</param>
+    /// <returns>The original first-owner mapping in fixed record-kind and record order.</returns>
     private static Dictionary<int, (string Kind, string? Name)> ReadOwners(
-        byte[] data, Dictionary<string, int> blocks, int fatCount)
+        ref NdsArchiveCursor data, Dictionary<string, int> blocks, int fatCount)
     {
+        var length = (int)data.Length;
         var owners = new Dictionary<int, (string, string?)>();
         if (!blocks.TryGetValue("INFO", out var info))
         {
             return owners;
         }
 
-        var names = ReadNames(data, blocks);
+        var names = ReadNames(ref data, blocks);
         for (var k = 0; k < RecordKinds.Length; k++)
         {
             var kind = RecordKinds[k];
-            var tableOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(info + 8 + k * 4));
-            if (tableOffset == 0 || info + tableOffset + 4 > data.Length)
+            var tableOffset = data.ReadUInt32(info + 8 + k * 4);
+            if (tableOffset == 0 || info + tableOffset + 4 > length)
             {
                 continue;
             }
 
             var at = info + (int)tableOffset;
-            var count = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(at));
-            if (count > (data.Length - at) / 4)
+            var count = data.ReadUInt32(at);
+            if (count > (length - at) / 4)
             {
                 continue;
             }
@@ -269,13 +356,13 @@ public static class SdatArchive
             names.TryGetValue(kind, out var kindNames);
             for (var i = 0; i < count; i++)
             {
-                var recordOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(at + 4 + i * 4));
-                if (recordOffset == 0 || info + recordOffset + 2 > data.Length)
+                var recordOffset = data.ReadUInt32(at + 4 + i * 4);
+                if (recordOffset == 0 || info + recordOffset + 2 > length)
                 {
                     continue;
                 }
 
-                var fileId = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(info + (int)recordOffset));
+                var fileId = data.ReadUInt16(info + (int)recordOffset);
                 if (fileId >= fatCount || owners.ContainsKey(fileId))
                 {
                     continue;
@@ -289,22 +376,44 @@ public static class SdatArchive
         return owners;
     }
 
-    private static string ReadCString(byte[] data, int at)
+    /// <summary>Scans an original ASCII name with bounded scratch storage and the same unterminated-name tolerance.</summary>
+    /// <param name="data">The original archive coordinate space.</param>
+    /// <param name="at">The original signed name pointer, including tolerated invalid pointers.</param>
+    /// <returns>The unchanged ASCII name; only returned name storage can scale with its encoded length.</returns>
+    private static string ReadCString(ref NdsArchiveCursor data, int at)
     {
         if (at < 0 || at >= data.Length)
         {
             return "";
         }
 
-        var end = Array.IndexOf(data, (byte)0, at);
-        if (end < 0)
+        var text = new StringBuilder();
+        Span<byte> buffer = stackalloc byte[1024];
+        while (at < data.Length)
         {
-            end = data.Length;
+            var count = (int)Math.Min(buffer.Length, data.Length - at);
+            var part = buffer[..count];
+            data.Read(at, part);
+            var end = part.IndexOf((byte)0);
+            text.Append(Encoding.ASCII.GetString(end < 0 ? part : part[..end]));
+            if (end >= 0)
+            {
+                break;
+            }
+            at += count;
         }
 
-        return Encoding.ASCII.GetString(data, at, end - at);
+        return text.ToString();
     }
 
+    /// <summary>Captures a physical SDAT with bounded private storage and retires its source before publishing members.</summary>
+    /// <param name="archivePath">The original physical archive, opened once without pathname reopening.</param>
+    /// <param name="outputDir">The original extraction root, created after parsing.</param>
+    /// <param name="onFileExtracted">The original completed-member callback and counts.</param>
+    /// <param name="token">Checked before opening and at the original member boundaries.</param>
+    /// <exception cref="IOException">Complete capture, metadata, publication or input retirement fails.</exception>
+    /// <exception cref="InvalidDataException">The original grammar or member containment guard rejects input.</exception>
+    /// <exception cref="OperationCanceledException">An original extraction boundary observes cancellation.</exception>
     public static void ExtractFiles(
         string archivePath,
         string outputDir,
@@ -312,8 +421,56 @@ public static class SdatArchive
         CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var data = File.ReadAllBytes(archivePath);
-        var entries = BuildFileList(data);
+        var preparation = new ArchiveSnapshotPreparation(File.OpenRead(archivePath), "SDAT");
+        ArchiveSnapshotPreparation.RunOwned(preparation, () =>
+        {
+            ExtractFiles(preparation, outputDir, onFileExtracted, token);
+            return true;
+        }, "SdatArchive.SourceCleanupFailure");
+    }
+
+    /// <summary>Admits and extracts an immutable borrowed SDAT without copying or owning its complete source.</summary>
+    /// <param name="stream">The readable, seekable source, left open with its incoming position preserved.</param>
+    /// <param name="outputDir">The original extraction root.</param>
+    /// <param name="onFileExtracted">The original completed-member callback.</param>
+    /// <param name="token">Checked before admission and at original member boundaries.</param>
+    /// <remarks>Complete admission and metadata remain noncancellable. The caller retains and serializes its stable
+    /// source behind any marked unfinished output owners. No snapshot or archive/member array is created.</remarks>
+    internal static void ExtractFiles(Stream stream, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        using var input = ArchiveSnapshotPreparation.BorrowInput(stream, "SDAT");
+        ArchiveSnapshotPreparation.AdmitInput(input);
+        ExtractAdmitted(input, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Extracts a retained complete capture after its original handle has retired.</summary>
+    /// <param name="preparation">The existing owning snapshot retained by the operation or archive jobs.</param>
+    /// <param name="outputDir">The original extraction root.</param>
+    /// <param name="onFileExtracted">The original completed-member callback.</param>
+    /// <param name="token">Original member cancellation boundaries; preparation remains noncancellable.</param>
+    internal static void ExtractFiles(ArchiveSnapshotPreparation preparation, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        preparation.Initialize();
+        var input = preparation.Stream;
+        input.Position = 0;
+        ExtractAdmitted(input, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Parses once and publishes bounded member ranges through the existing Shared owning output writer.</summary>
+    /// <param name="input">The fully admitted immutable archive coordinate space, positioned at zero.</param>
+    /// <param name="outputDir">The original root, created after parsing and before member path checks.</param>
+    /// <param name="onFileExtracted">The original callback, invoked after each complete member publishes.</param>
+    /// <param name="token">Original between-member cancellation; final callback cancellation has no extra check.</param>
+    /// <remarks>Earlier outputs survive later failures. Admitted writes remain noncancellable, and empty protected
+    /// source guards retain original alias replacement for physical input whose original source has retired.</remarks>
+    private static void ExtractAdmitted(Stream input, string outputDir,
+        Action<int, int>? onFileExtracted, CancellationToken token)
+    {
+        var data = new NdsArchiveCursor(input);
+        var entries = BuildFileList(ref data);
         Directory.CreateDirectory(outputDir);
 
         var done = 0;
@@ -322,7 +479,13 @@ public static class SdatArchive
             token.ThrowIfCancellationRequested();
             var target = ArchiveExtractionPath.GetContainedPath(outputDir, entry.FullName, "SDAT member");
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.WriteAllBytes(target, data.AsSpan((int)entry.Offset, (int)entry.Size).ToArray());
+            TransactionalOutputFile.WriteTransactionallyOwned(target, [], stage =>
+                MediaOutputFileWriter.Write(stage, output =>
+                {
+                    using var payload = new BorrowedReadOnlyRangeStream(input, entry.Offset, entry.Size);
+                    payload.CopyTo(output, 64 * 1024);
+                }, cleanupFailureDataKey: "SdatArchive.OutputCleanupFailure", cancellationToken: CancellationToken.None),
+                temporaryExtension: ".bin", cancellationToken: CancellationToken.None);
             onFileExtracted?.Invoke(++done, entries.Count);
         }
     }

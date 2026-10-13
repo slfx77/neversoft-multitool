@@ -143,8 +143,6 @@ public static class ArchiveFileSystem
                 ArchiveAssetType.J2meResource => J2MeResourceArchive.GetFileList(path),
                 ArchiveAssetType.Zodiac => ZodiacArchive.GetFileList(path),
                 ArchiveAssetType.Dtrz => DtrzArchive.GetFileList(path),
-                // SDAT members are plain byte ranges of the FILE block.
-                ArchiveAssetType.Sdat => SdatArchive.GetFileList(path),
                 _ => throw new InvalidOperationException()
             };
         }
@@ -182,6 +180,7 @@ public static class ArchiveFileSystem
         ArchiveAssetType.Zip => QZipArchive.GetFileList,
         ArchiveAssetType.Cut => input => CutArchive.GetFileList(input, path),
         ArchiveAssetType.Nds => NdsRomArchive.GetFileList,
+        ArchiveAssetType.Sdat => SdatArchive.GetFileList,
         _ => null
     };
 

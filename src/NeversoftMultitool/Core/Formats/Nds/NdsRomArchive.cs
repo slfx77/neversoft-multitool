@@ -137,7 +137,7 @@ public static class NdsRomArchive
     internal static List<ArchiveEntry> GetFileList(Stream stream)
     {
         using var input = ArchiveSnapshotPreparation.BorrowInput(stream, "NDS");
-        AdmitInput(input);
+        ArchiveSnapshotPreparation.AdmitInput(input);
         var rom = new NdsArchiveCursor(input);
         return BuildFileList(ref rom);
     }
@@ -448,7 +448,7 @@ public static class NdsRomArchive
     {
         token.ThrowIfCancellationRequested();
         using var input = ArchiveSnapshotPreparation.BorrowInput(stream, "NDS");
-        AdmitInput(input);
+        ArchiveSnapshotPreparation.AdmitInput(input);
         ExtractAdmitted(input, outputDir, onFileExtracted, token);
     }
 
@@ -496,24 +496,6 @@ public static class NdsRomArchive
                 temporaryExtension: ".bin", cancellationToken: CancellationToken.None);
             onFileExtracted?.Invoke(++done, entries.Count);
         }
-    }
-
-    /// <summary>Verifies every encoded byte before metadata or outputs using one fixed-size admission buffer.</summary>
-    /// <param name="input">The complete independent source range, rewound after successful admission.</param>
-    /// <exception cref="IOException">An original read failure or premature end prevents complete admission.</exception>
-    /// <remarks>No cancellation checks are added to the old synchronous full-file read boundary.</remarks>
-    private static void AdmitInput(Stream input)
-    {
-        input.Position = 0;
-        var buffer = new byte[64 * 1024];
-        var remaining = input.Length;
-        while (remaining > 0)
-        {
-            var count = (int)Math.Min(buffer.Length, remaining);
-            input.ReadExactly(buffer.AsSpan(0, count));
-            remaining -= count;
-        }
-        input.Position = 0;
     }
 
     /// <summary>CRC16 (poly 0xA001, init 0xFFFF) as used for the DS header/logo checksums.</summary>
