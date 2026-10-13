@@ -153,22 +153,7 @@ public static class ArchiveFileSystem
             }
         }
 
-        List<ArchiveEntry> entries;
-        try
-        {
-            entries = type switch
-            {
-                ArchiveAssetType.Dtrz => DtrzArchive.GetFileList(path),
-                _ => throw new InvalidOperationException()
-            };
-        }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or EndOfStreamException
-                                       or ArgumentException or OverflowException)
-        {
-            return null;
-        }
-
-        return new FileArchiveFileSystem(path, type.Value, entries, null);
+        return null;
     }
 
     /// <summary>
@@ -198,6 +183,7 @@ public static class ArchiveFileSystem
         ArchiveAssetType.Sdat => SdatArchive.GetFileList,
         ArchiveAssetType.J2meResource => J2MeResourceArchive.GetFileList,
         ArchiveAssetType.Zodiac => ZodiacArchive.GetFileList,
+        ArchiveAssetType.Dtrz => DtrzArchive.GetFileList,
         _ => null
     };
 

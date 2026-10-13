@@ -350,7 +350,7 @@ public sealed class DtrzStreamExtractionTests
     /// <summary>Builds tiny trailerless DTRZ members from independent decoded producers and explicit declarations.</summary>
     /// <param name="entries">Member names, declared decoded lengths and bounded payload producers.</param>
     /// <returns>Encoded original bytes and each raw DEFLATE range's absolute start.</returns>
-    private static (byte[] Data, long[] PayloadOffsets) Build(
+    internal static (byte[] Data, long[] PayloadOffsets) Build(
         params (string Name, uint Size, Action<Stream> Produce)[] entries)
     {
         var compressed = new byte[entries.Length][];

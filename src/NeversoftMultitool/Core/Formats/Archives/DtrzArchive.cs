@@ -70,6 +70,23 @@ public static class DtrzArchive
         return ReadEntries(stream);
     }
 
+    /// <summary>Lists the existing DTRZ directory and member headers through a borrowed independent cursor.</summary>
+    /// <param name="stream">Readable, seekable source retained and exclusively accessed by the caller until return.</param>
+    /// <returns>The original ordered paths, raw DEFLATE offsets, stored extents and declared decoded sizes.</returns>
+    /// <exception cref="ArgumentNullException">The borrowed source is null.</exception>
+    /// <exception cref="ArgumentException">The source cannot read or seek, or its extent changes during range admission.</exception>
+    /// <exception cref="NotSupportedException">The source cannot report its complete extent.</exception>
+    /// <exception cref="InvalidDataException">The existing directory, attributes, bounds or fixed member headers are invalid or truncated.</exception>
+    /// <exception cref="IOException">The original source fails an extent, directory or member-header read.</exception>
+    /// <remarks>Reads begin at offset zero and preserve the caller's position and lifetime, including on failure.
+    /// The original stream grammar and metadata-only admission are reused without copying the container.</remarks>
+    internal static List<ArchiveEntry> GetFileList(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        using var input = new BorrowedReadOnlyRangeStream(stream, 0, stream.Length);
+        return ReadEntries(input);
+    }
+
     /// <summary>Extracts bounded, completely validated DTRZ members from one owned physical source.</summary>
     /// <param name="path">The original physical input, opened once and retired after all dependent work.</param>
     /// <param name="outputDir">The existing extraction root whose member paths are preflighted before decoding.</param>
