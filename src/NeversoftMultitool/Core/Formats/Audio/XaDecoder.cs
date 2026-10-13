@@ -9,17 +9,24 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// </summary>
 public static class XaDecoder
 {
-    private const int SectorSize = 2336;
-    private const int SubheaderSize = 8;
-    private const byte SubmodeAudio = 0x04;
-    private const int SoundGroupSize = 128;
+    /// <summary>The normalized XA sector extent, including its repeated subheader.</summary>
+    internal const int SectorSize = 2336;
+    /// <summary>The two copies of the four-byte XA subheader.</summary>
+    internal const int SubheaderSize = 8;
+    /// <summary>The submode flag identifying an audio sector.</summary>
+    internal const byte SubmodeAudio = 0x04;
+    /// <summary>The encoded extent of one complete XA sound group.</summary>
+    internal const int SoundGroupSize = 128;
     private const int SoundGroupParamSize = 16;
     private const int SoundGroupsPerSector = 18;
     private const int SamplesPerUnit = 28;
     private const int UnitsPerGroup = 8;
 
     /// <summary>The interleaved PCM sample count emitted by one sector under the existing XA decoding rules.</summary>
-    internal const int SamplesPerSector = SoundGroupsPerSector * UnitsPerGroup * SamplesPerUnit;
+    internal const int SamplesPerSector = SoundGroupsPerSector * SamplesPerSoundGroup;
+
+    /// <summary>The interleaved PCM sample count emitted by one complete sound group.</summary>
+    internal const int SamplesPerSoundGroup = UnitsPerGroup * SamplesPerUnit;
 
     // XA ADPCM filter coefficients (K0, K1) as doubles, matching jPSXdec
     private static readonly double[] K0 = [0.0, 60.0 / 64.0, 115.0 / 64.0, 98.0 / 64.0];
@@ -131,6 +138,27 @@ public static class XaDecoder
         {
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
+    }
+
+    /// <summary>Converts a borrowed XA source with bounded encoded and PCM buffers and one transaction per channel.</summary>
+    /// <param name="source">The original asset; the caller retains its source and archive lease.</param>
+    /// <param name="stem">The existing planned output stem.</param>
+    /// <param name="outputDir">The destination for the existing flat or per-channel WAV paths.</param>
+    /// <param name="cancellationToken">Cancels source preparation, header admission, decoding and publication.</param>
+    /// <returns>The existing result; an ordinary failure retains earlier files but does not report a partial count.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <exception cref="IOException">Original source access or retained output/input retirement fails.</exception>
+    /// <remarks>Owns only the opened cursor and any required Shared snapshot. Seekable inputs borrow their remaining
+    /// range; forward-only inputs use AudioSourceInput's bounded snapshot. Full repeated-subheader admission precedes
+    /// output. Earlier published channels survive later failure or cancellation, while the current destination is
+    /// replaced only after its writer closes. Legacy public byte and physical overloads remain unchanged.</remarks>
+    internal static AudioConvertResult ConvertSourceToWav(AssetSource source, string stem, string outputDir,
+        CancellationToken cancellationToken = default)
+    {
+        return AudioSourceInput.Execute(source, input =>
+            XaStreamConverter.ConvertToWav(input, source.FileSystemPath, stem, outputDir, cancellationToken),
+            cancellationToken);
     }
 
     internal static bool IsSectored(byte[] data)
@@ -300,7 +328,12 @@ public static class XaDecoder
     ///     Each sound group contains 8 sound units with 28 samples each.
     ///     For stereo: units 0,2,4,6 = left; units 1,3,5,7 = right.
     /// </summary>
-    private static void DecodeSoundGroup(ReadOnlySpan<byte> data, int offset, double[,] hist,
+    /// <param name="data">Borrowed bytes containing the complete sound group.</param>
+    /// <param name="offset">The group's starting offset within the supplied bytes.</param>
+    /// <param name="hist">The retained per-channel predictor history across successive groups.</param>
+    /// <param name="isStereo">Whether the original coding byte selects stereo sample interleaving.</param>
+    /// <param name="output">The caller's sample buffer, appended with exactly one group's samples.</param>
+    internal static void DecodeSoundGroup(ReadOnlySpan<byte> data, int offset, double[,] hist,
         bool isStereo, List<short> output)
     {
         // Read parameter bytes for each sound unit

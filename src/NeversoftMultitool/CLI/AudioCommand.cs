@@ -425,7 +425,7 @@ public static class AudioCommand
                         cancellationToken: cancellationToken)
                     : NotVid1();
             }
-            if (extension is ".adx" or ".at3" or ".kat" or ".pcm" or ".snd" or ".vag")
+            if (extension is ".adx" or ".at3" or ".kat" or ".pcm" or ".snd" or ".vag" or ".xa")
             {
                 return ConvertResolved(file, LegacyConversionFormat(extension)!, outputStem, outputDirectory,
                     sampleRate, midiOptions, cancellationToken: cancellationToken);
