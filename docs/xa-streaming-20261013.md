@@ -30,10 +30,10 @@ conversion, retaining the flat/ch00 parent policy and exact child channel names.
 The GUI retains its source lease through metadata publication, preparation and
 any failed input retirement. Existing cancellation and stale-row guards remain.
 
-Previews still finish writing a WAV before native playback starts. Direct XA
-BYOC playback, legacy public byte-array/physical conversion buffering and
-per-group decoder allocations remain outstanding. No codec mathematics, formats,
-dependencies, CLI options or serialized result fields changed.
+The preceding committed preview checkpoint completed a WAV before playback.
+The direct-playback successor below replaces that GUI prerequisite. Legacy public
+byte-array/physical conversion buffering and per-group decoder allocations remain.
+No codec mathematics, dependencies, CLI options or serialized fields changed.
 
 ## Standalone conversion verification
 
@@ -91,3 +91,42 @@ introduced issue. The final source/payload receipt is canonical Shared's
 Native interaction remains pending under the separate Bethesda session's desktop
 reservation. This does not qualify direct XA decoded-sample playback or release
 readiness.
+
+## Direct decoded-playback successor
+
+The GUI prepares only the selected channel's original encoded sectors. A parent
+uses its sole channel, or literal channel zero for a multi-channel file; a child
+uses its exact channel byte. Raw parents retain the existing stereo/37800 Hz
+interpretation. Prepared files pass through installed Windows codecs first,
+optional FFmpeg second, and the application XA provider last. No complete WAV is
+required by this route.
+
+The application adapter retains one sector, one PCM window and predictor history.
+Shared owns native playback, transport, synchronization, source retirement and
+independent waveform cursors. Seeking replays predictors to a complete sample
+frame and supports exclusive EOF; interrupted cursor work requires a successful
+seek before further reads. Only fixed four-bit coding 00/01/04/05 is admitted by
+the application decoder. Eight-bit, reserved/emphasis and changing coding are
+explicitly unsupported there, after native/FFmpeg have had their opportunity.
+
+Preparation is O(N) encoded scanning/copying with bounded working storage; replay
+seeking is O(S) sectors/groups before the requested frame. Encoded staging and
+full header admission still precede playback. Forward-only inputs may require
+the existing disk snapshot, and archive OpenRead can retain its own buffering.
+Application-codec waveform generation works through independent sessions, but its
+persistent envelope cache remains unavailable without a decoder fingerprint.
+
+All 40 focused cases pass without skips on the corrected candidate. The Full
+locked Release portable/test build passes with 921 warnings/zero errors (297.96
+seconds); Windows 19041 passes with 311 warnings/zero errors (270.38 seconds).
+None of the 11 changed implementation/test files has a reported diagnostic.
+Existing warning debt remains, and NuGet vulnerability lookup was unavailable.
+The initial build exposed three introduced analyzer findings; all have corrected
+passing successors. The first candidate also passed its 40-case run.
+
+Checks cover all four fixed coding modes, exact legacy PCM, partial reads,
+forward/backward replay and EOF, channel identity, unsupported/corrupt input,
+encoded projection, source-close cancellation and retryable input retirement.
+This includes the final source-close cancellation guard caught during review.
+Native interaction and real-corpus codec fidelity acceptance remain open.
+Canonical receipt: `Multitool.Shared/docs/validation/nmt-xa-playback-20261013.json`.
