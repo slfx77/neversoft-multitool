@@ -53,19 +53,29 @@ internal static class AssetInputRetirement
         }
         try
         {
-            if (SynchronizationContext.Current is null && TaskScheduler.Current == TaskScheduler.Default)
-            {
-                RetireOwnerAsync(inputs).GetAwaiter().GetResult();
-            }
-            else
-            {
-                Task.Run(() => RetireOwnerAsync(inputs)).GetAwaiter().GetResult();
-            }
+            RetireOwner(inputs);
         }
         catch (Exception cleanup)
         {
             error.Data[diagnosticPrefix + ".DiscoveryCleanupFailure"] = cleanup;
             error.Data[StreamingMediaProcess.RetirementDataKey] = inputs;
+        }
+    }
+
+    /// <summary>Completes one ordered cleanup attempt without requiring the synchronous caller to pump continuations.</summary>
+    /// <param name="owner">The retained Shared owner whose unfinished stage remains retryable after failure.</param>
+    /// <remarks>Only cleanup is queued when a nondefault context or scheduler requires it. The same original
+    /// cleanup error escapes; this method neither replaces the owner nor automatically retries it.</remarks>
+    internal static void RetireOwner(MediaInputOwner owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        if (SynchronizationContext.Current is null && TaskScheduler.Current == TaskScheduler.Default)
+        {
+            RetireOwnerAsync(owner).GetAwaiter().GetResult();
+        }
+        else
+        {
+            Task.Run(() => RetireOwnerAsync(owner)).GetAwaiter().GetResult();
         }
     }
 

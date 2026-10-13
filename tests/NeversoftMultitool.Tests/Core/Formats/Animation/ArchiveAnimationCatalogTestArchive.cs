@@ -14,6 +14,9 @@ internal sealed class ArchiveAnimationCatalogTestArchive(string name, List<strin
     private int _failures = failures;
     public IOException CleanupFailure { get; } = new("Archive cleanup failed.");
     public Func<ArchiveEntry, IArchiveFileSystem?>? OpenNested { get; init; }
+
+    /// <summary>Optional observation invoked during every disposal attempt, including a deliberate failure.</summary>
+    public Action? OnDispose { get; init; }
     public string DisplayPath => name;
     public string ContainerPath => name;
     public ArchiveAssetType Type => ArchiveAssetType.Pre;
@@ -58,6 +61,7 @@ internal sealed class ArchiveAnimationCatalogTestArchive(string name, List<strin
     public void Dispose()
     {
         releaseOrder.Add(name);
+        OnDispose?.Invoke();
         if (_failures-- > 0) { throw CleanupFailure; }
     }
 }

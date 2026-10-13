@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Archives;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Animation;
 
@@ -19,14 +20,17 @@ internal sealed class ArchiveSourceRigCatalog : IDisposable
         ".pkr", ".pak", ".apk"
     ];
 
-    private readonly List<ArchiveAssetBackend> _ownedBackends;
+    private readonly MediaInputOwner _inputs;
     private bool _disposed;
 
+    /// <summary>Retains original archives for ordered, explicitly retryable disposal.</summary>
+    /// <param name="ownedBackends">Archives registered in discovery order.</param>
+    /// <param name="candidates">Deferred metadata published by the completed discovery.</param>
     private ArchiveSourceRigCatalog(
         List<ArchiveAssetBackend> ownedBackends,
         IReadOnlyList<ArchiveSourceRigCandidate> candidates)
     {
-        _ownedBackends = ownedBackends;
+        _inputs = new MediaInputOwner(CreateRetirementResources(ownedBackends));
         Candidates = candidates;
     }
 
@@ -46,6 +50,9 @@ internal sealed class ArchiveSourceRigCatalog : IDisposable
 
     public IReadOnlyList<ArchiveSourceRigCandidate> Candidates { get; }
 
+    /// <summary>Retires children before parents and resumes failed cleanup on the next explicit call.</summary>
+    /// <remarks>Completed children are not disposed again. Reentrant calls keep the existing no-op behavior;
+    /// callers must retain this catalog after a failed attempt and retry it explicitly.</remarks>
     public void Dispose()
     {
         if (_disposed)
@@ -53,8 +60,17 @@ internal sealed class ArchiveSourceRigCatalog : IDisposable
             return;
         }
 
+        // Keep the existing early return for reentrant disposal. A failed attempt reopens explicit retry.
         _disposed = true;
-        DisposeBackends(_ownedBackends);
+        try
+        {
+            AssetInputRetirement.RetireOwner(_inputs);
+        }
+        catch
+        {
+            _disposed = false;
+            throw;
+        }
     }
 
     /// <summary>
@@ -164,22 +180,18 @@ internal sealed class ArchiveSourceRigCatalog : IDisposable
     /// <param name="failure">The original discovery or nested-admission failure.</param>
     /// <param name="owned">Archives registered in discovery order before the failure.</param>
     private static void RetireFailedDiscovery(Exception failure, List<ArchiveAssetBackend> owned)
+        => AssetInputRetirement.RetireFailedAdmission(failure, CreateRetirementResources(owned), nameof(ArchiveSourceRigCatalog));
+
+    /// <summary>Adapts the original archive instances in reverse discovery order without releasing them.</summary>
+    /// <param name="owned">Registered archives whose children must precede their parents.</param>
+    /// <returns>Ordered adapters for the existing Shared retry owner.</returns>
+    private static IAsyncDisposable[] CreateRetirementResources(List<ArchiveAssetBackend> owned)
     {
         var resources = new IAsyncDisposable[owned.Count];
         for (var index = 0; index < owned.Count; index++)
         {
             resources[index] = new ExploreArchiveOwner(owned[owned.Count - index - 1].FileSystem);
         }
-        AssetInputRetirement.RetireFailedAdmission(failure, resources, nameof(ArchiveSourceRigCatalog));
-    }
-
-    private static void DisposeBackends(List<ArchiveAssetBackend> backends)
-    {
-        // Children retain reload closures into their parents. Dispose in the
-        // opposite order they were opened so the root handle is always last.
-        for (var index = backends.Count - 1; index >= 0; index--)
-        {
-            backends[index].FileSystem.Dispose();
-        }
+        return resources;
     }
 }
