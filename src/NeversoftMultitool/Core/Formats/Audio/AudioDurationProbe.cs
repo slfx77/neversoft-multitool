@@ -174,18 +174,26 @@ public static class AudioDurationProbe
 
     private static double? ProbeXa(byte[] data)
     {
-        var channels = XaExtractor.EnumerateChannels(data);
+        return FromXaChannels(XaExtractor.EnumerateChannels(data), data.LongLength);
+    }
+
+    /// <summary>Applies the same parent timeline policy to byte-based and source-backed XA metadata.</summary>
+    /// <param name="channels">Complete admitted channel descriptions, or an empty list for the raw fallback.</param>
+    /// <param name="sourceLength">The complete source byte extent used by the original raw sound-group discriminator.</param>
+    /// <returns>The longest channel duration, integral raw stereo duration, or null for unrecognized input.</returns>
+    internal static double? FromXaChannels(IReadOnlyList<XaExtractor.XaChannelInfo> channels, long sourceLength)
+    {
         if (channels.Count > 0)
         {
             return channels.Max(static channel => channel.DurationSeconds);
         }
 
-        if (data.Length < XaSoundGroupSize || data.Length % XaSoundGroupSize != 0)
+        if (sourceLength < XaSoundGroupSize || sourceLength % XaSoundGroupSize != 0)
         {
             return null;
         }
 
-        var frames = (long)(data.Length / XaSoundGroupSize) * XaRawFramesPerGroup;
+        var frames = sourceLength / XaSoundGroupSize * XaRawFramesPerGroup;
         return frames / (double)XaRawSampleRate;
     }
 }

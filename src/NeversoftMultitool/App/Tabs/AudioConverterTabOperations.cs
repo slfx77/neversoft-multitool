@@ -349,12 +349,17 @@ internal static partial class AudioConverterTabOperations
             return EnumerateFsbChildren(parent, Fsb3AudioBank.Probe(parent.Source, cancellationToken));
         }
 
+        if (parent.AudioFormat == "XA")
+        {
+            return EnumerateXaChannels(XaExtractor.ProbeSource(parent.Source, cancellationToken).Channels, parent);
+        }
+
         return EnumerateChildren(parent, parent.Source.ReadBytes(), cancellationToken);
     }
 
     /// <summary>
-    ///     Byte-based overload used by the background metadata pass so an XA
-    ///     file is read only once for both its parent duration and child rows.
+    ///     Projects an already prepared bank payload into its existing sample identities.
+    ///     Source-backed XA metadata uses the bounded channel probe instead.
     /// </summary>
     internal static List<AudioSampleEntry> EnumerateChildren(
         AudioFileEntry parent, byte[] data, CancellationToken cancellationToken = default)
@@ -374,7 +379,7 @@ internal static partial class AudioConverterTabOperations
             }).ToList(),
             "VAB" => EnumerateVabChildren(parent, data),
             "KAT" => EnumerateKatChildren(parent, data),
-            "XA" => EnumerateXaChannels(data, parent),
+            "XA" => EnumerateXaChannels(XaExtractor.EnumerateChannels(data), parent),
             "FSB3" => EnumerateFsbChildren(parent, Fsb3AudioBank.Probe(data, cancellationToken)),
             "GAX" => EnumerateGaxChildren(parent, data),
             _ => []
@@ -600,9 +605,12 @@ internal static partial class AudioConverterTabOperations
     ///     One child row per interleaved XA channel. Single-channel (and raw,
     ///     non-sectored) XA yields no children so the file stays a flat row.
     /// </summary>
-    private static List<AudioSampleEntry> EnumerateXaChannels(byte[] data, AudioFileEntry parent)
+    /// <param name="channels">Original channel identities from one completed metadata scan.</param>
+    /// <param name="parent">The retained parent row that owns each child.</param>
+    /// <returns>Rows for interleaved channels, or an empty list for a flat parent.</returns>
+    internal static List<AudioSampleEntry> EnumerateXaChannels(
+        IReadOnlyList<XaExtractor.XaChannelInfo> channels, AudioFileEntry parent)
     {
-        var channels = XaExtractor.EnumerateChannels(data);
         if (channels.Count <= 1)
         {
             return [];
@@ -884,6 +892,7 @@ internal static partial class AudioConverterTabOperations
             || parent.AudioFormat == "PMF"
             || parent.AudioFormat == "PCM"
             || parent.AudioFormat == "SND"
+            || parent.AudioFormat == "XA"
             || parent.AudioFormat is "VAG" or "KVAG"
             || parent.AudioFormat is "PS3 MP3" or "PS3 FSB3" or "XMA1"
             || parent.Source.FileSystemPath is null && parent.AudioFormat is "AT3" or "DEE" or "SMO"
@@ -928,7 +937,7 @@ internal static partial class AudioConverterTabOperations
         return File.Exists(channelPath) ? channelPath : null;
     }
 
-    /// <summary>Auditions one original child without buffering supported archived FSB3 or THAW XMA bank payloads.</summary>
+    /// <summary>Auditions one original child using source cursors for supported XA, FSB3 and THAW XMA banks.</summary>
     /// <param name="sample">The original child ordinal and retained parent/companion identity.</param>
     /// <param name="tempDir">The existing request-owned preview destination.</param>
     /// <param name="vabSampleRate">The unchanged VAB-only override, ignored by other bank formats.</param>
@@ -976,11 +985,17 @@ internal static partial class AudioConverterTabOperations
                 parentEntry.Source, bankStem, sample.SampleIndex, tempDir, cancellationToken);
         }
 
-        var data = parentEntry.Source.ReadBytes();
-        cancellationToken.ThrowIfCancellationRequested();
         var stem = LatePlatformAudio.HasSupportedFileName(parentEntry.FileName)
             ? LatePlatformAudio.GetSourceStem(parentEntry.FileName)
             : Path.GetFileNameWithoutExtension(parentEntry.FileName);
+        if (parentEntry.AudioFormat == "XA")
+        {
+            return XaExtractor.ExtractChannelToWav(
+                parentEntry.Source, stem, sample.SampleIndex, tempDir, cancellationToken);
+        }
+
+        var data = parentEntry.Source.ReadBytes();
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (sample is { CueSheet: { } sheet, CueIndex: { } cueIndex })
         {
@@ -992,7 +1007,6 @@ internal static partial class AudioConverterTabOperations
             "Zodiac SFX" => ZodiacSoundBank.ConvertSingleToWav(data, stem, sample.SampleIndex, tempDir),
             "VAB" => VabExtractor.ExtractSingleToWav(data, stem, sample.SampleIndex, tempDir, vabSampleRate),
             "KAT" => KatExtractor.ExtractSingleToWav(data, stem, sample.SampleIndex, tempDir),
-            "XA" => XaExtractor.ExtractChannelToWav(data, stem, sample.SampleIndex, tempDir),
             "GAX" when sample.GaxEntry is { } gax => ConvertGaxPreview(data, gax, stem, tempDir),
             _ => null
         };
