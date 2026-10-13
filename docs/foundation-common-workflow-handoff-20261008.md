@@ -53,6 +53,17 @@ All 39 affected tests pass, including nine new cases and four inherited GBC
 oracle checks with corrected fixture paths and unchanged reference values.
 The exact Shared pin remains `8e7fe705`. Native and release acceptance stay open.
 
+## Nested JAR capture - October 13
+
+[Nested JAR admission](nested-jar-capture-20261013.md) replaces its complete
+managed package buffer with the existing Shared snapshot owner. The child owns
+its captured input independently of its parent, preserving full-read validation,
+original entry identity and retryable cleanup. Public byte reads and other nested
+formats retain their current behavior. The exact Shared pin stays `8e7fe705`.
+All 56 affected tests pass, including 14 new cases. Full locked portable/test
+and Windows builds pass with 921 and 311 existing warnings, zero errors and no
+changed-file diagnostics. Native interaction and release readiness remain open.
+
 ## Historical common implementation checkpoint — October 12
 
 The primary application adopts exact Shared `2d7a030488c7f160999dcb4ad1fb986488a701a2`.
