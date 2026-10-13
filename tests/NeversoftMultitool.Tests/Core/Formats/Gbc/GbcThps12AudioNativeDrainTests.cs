@@ -7,11 +7,11 @@ namespace NeversoftMultitool.Tests.Core.Formats.Gbc;
 public sealed class GbcThps12AudioNativeDrainTests(TestPaths paths)
 {
     [Theory]
-    [InlineData("thps1", "Tony Hawk's Pro Skater (GBC - Variants)")]
-    [InlineData("thps2", "Tony Hawk's Pro Skater 2 (GBC - Variants)")]
+    [InlineData("thps1", "Tony Hawk's Pro Skater (2000-3, GBC - Final)")]
+    [InlineData("thps2", "Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)")]
     public void EveryRecordedDrainMatchesNativeStateAndOrderedRegisterWrites(string profile, string build)
     {
-        var source = paths.FindSampleFile(build, "game.gbc");
+        var source = paths.FindGbcRom(build);
         Assert.SkipWhen(source == null, "GBC cartridge not available");
         var catalog = GbcThps12AudioCatalog.Load(File.ReadAllBytes(source), TestContext.Current.CancellationToken);
         using var golden = JsonDocument.Parse(File.ReadAllBytes(
