@@ -42,6 +42,17 @@ read-only during tests. The current 52 Project 8 / 115 combined-package scope is
 explicitly distinct from the historical 88 / 164 aggregate corpus. This preserves
 reproducible regression coverage without claiming historical oracle parity.
 
+## Bounded malformed STR audio - October 13
+
+[Malformed STR scratch preparation](str-raw-streaming-20261013.md) now streams
+complete raw groups across sector boundaries rather than retaining the whole
+encoded soundtrack and decoded PCM. The valid XA route, stereo history, output
+layout and video-only fallback result remain unchanged. Synchronous staged output
+preserves existing STR ownership; bounded preflight retains source-error ordering.
+All 39 affected tests pass, including nine new cases and four inherited GBC
+oracle checks with corrected fixture paths and unchanged reference values.
+The exact Shared pin remains `8e7fe705`. Native and release acceptance stay open.
+
 ## Historical common implementation checkpoint — October 12
 
 The primary application adopts exact Shared `2d7a030488c7f160999dcb4ad1fb986488a701a2`.
