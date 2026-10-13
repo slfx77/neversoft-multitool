@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Mobile;
@@ -140,20 +139,18 @@ public sealed class P8PoseFileTests(TestPaths paths)
     }
 
     [Fact]
-    public void All88OriginalPackagesMatchIndependentCompletePoseClipPathAndResourceData()
+    public void AllOriginalPackagesMatchIndependentCompletePoseClipPathAndResourceData()
     {
-        var directory = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Project 8 (J2ME - Variants)",
-            "Variants");
-        Assert.SkipWhen(!Directory.Exists(directory), "Mobile corpus unavailable.");
+        var packages = MobileCorpus.Packages(paths.SampleBuildsDir, "thp8-j2me");
+        Assert.SkipWhen(packages.Count == 0, "Mobile corpus unavailable.");
         var hashes = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var poses = 0;
         var clips = 0;
         var keys = 0;
         var levels = 0;
         var segments = 0;
-        foreach (var path in Directory.EnumerateFiles(directory, "original.jar", SearchOption.AllDirectories))
+        foreach (var (package, path) in packages)
         {
-            var package = Path.GetFileName(Path.GetDirectoryName(path))!;
             Assert.Equal(package, Hash(File.ReadAllBytes(path)));
             var file = P8PoseFile.Read(path, TestContext.Current.CancellationToken);
             var data = file.Data;
@@ -175,10 +172,8 @@ public sealed class P8PoseFileTests(TestPaths paths)
             hashes.Add(package, CanonicalHash(data));
         }
 
-        Assert.Equal(88, hashes.Count);
-        Assert.Equal((27192, 10120, 39688, 440, 72424), (poses, clips, keys, levels, segments));
-        Assert.Equal("42c89baacad63f9310482afacc40594adbdd2ee7701422c7cbcd2d09980b9978",
-            Hash(Encoding.UTF8.GetBytes(string.Join('\n', hashes.Select(pair => pair.Key + "\t" + pair.Value)))));
+        PackageGoldens.AssertMatches(paths, "P8PosePackages", hashes, packages.Select(package => package.Sha256).ToArray());
+        Assert.True(poses > 0 && clips > 0 && keys > 0 && levels > 0 && segments > 0);
     }
 
     internal static string CanonicalHash(P8PoseData data)

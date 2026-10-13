@@ -35,6 +35,13 @@ See [allocation evidence and scope](xa-kernel-allocation-20261013.md). The exist
 Shared pin and all playback/conversion owners remain unchanged. Advanced Shared
 fidelity, deferred native acceptance and all program obligations remain active.
 
+The inherited mobile test-layout changes and five per-package baselines now form
+a separate [preservation checkpoint](mobile-golden-checkpoint-20261013.md).
+All 77 affected cases pass, including 14 new completeness checks; references are
+read-only during tests. The current 52 Project 8 / 115 combined-package scope is
+explicitly distinct from the historical 88 / 164 aggregate corpus. This preserves
+reproducible regression coverage without claiming historical oracle parity.
+
 ## Historical common implementation checkpoint — October 12
 
 The primary application adopts exact Shared `2d7a030488c7f160999dcb4ad1fb986488a701a2`.

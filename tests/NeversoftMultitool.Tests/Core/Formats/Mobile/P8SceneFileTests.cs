@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Mobile;
@@ -172,7 +171,7 @@ public sealed class P8SceneFileTests(TestPaths paths)
     }
 
     [Fact]
-    public void ImportedP8_All88PackagesHave440LevelsAndIndependentTypedCensus()
+    public void ImportedP8_EveryPackageHasFiveLevelsAndAnIndependentTypedCensus()
     {
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
@@ -190,6 +189,7 @@ public sealed class P8SceneFileTests(TestPaths paths)
         var pixels = 0;
         var hashes = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var generatedHashes = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var selectedPackages = new List<string>();
         var generatedPixels = 0;
         foreach (var variant in catalog.RootElement.GetProperty("variants").EnumerateArray())
         {
@@ -199,7 +199,9 @@ public sealed class P8SceneFileTests(TestPaths paths)
                 continue;
             }
 
-            var path = Path.Combine(root, variant.GetProperty("outputPath").GetString()!, "original.jar");
+            var package = variant.GetProperty("sha256").GetString()!;
+            selectedPackages.Add(package);
+            var path = MobileCorpus.PackageIn(Path.Combine(root, variant.GetProperty("outputPath").GetString()!));
             P8SceneFile file;
             try
             {
@@ -229,7 +231,7 @@ public sealed class P8SceneFileTests(TestPaths paths)
                 [352] = 4363
             };
             Assert.Equal(projections[file.ViewportWidth], file.Projection);
-            hashes.Add(Path.GetFileName(Path.GetDirectoryName(path))!, TypedHash(file));
+            hashes.Add(package, TypedHash(file));
             foreach (var generated in file.GeneratedSlopeImages)
             {
                 Assert.Contains(file.Images,
@@ -239,7 +241,7 @@ public sealed class P8SceneFileTests(TestPaths paths)
                     file.ObjectTypes.Single(type => type.Layer == generated.Slot && type.Id == generated.Id).Offset,
                     generated.DefinitionOffset);
                 generatedPixels += generated.Width * generated.Height;
-                generatedHashes.Add(Path.GetFileName(Path.GetDirectoryName(path)) + $"/{generated.Slot}/{generated.Id}",
+                generatedHashes.Add($"{package}/{generated.Slot}/{generated.Id}",
                     generated.RgbaSha256);
             }
 
@@ -262,23 +264,17 @@ public sealed class P8SceneFileTests(TestPaths paths)
             }
         }
 
-        Assert.Equal((88, 0, 440, 1496, 72424, 17336, 35455, 16128, 6899, 9671168),
-            (supported, unsupported, levels, strips, segments, events, placements, logical, physical, pixels));
-        var canonical = string.Join('\n', hashes.Select(pair => pair.Key + "\t" + pair.Value));
-        Assert.Equal("52751859f05ebf5d9ec44ce5864d5257c4cf94a0a96f3e8d32d4da40fb40da75",
-            Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))));
-        Assert.Equal(51, generatedHashes.Count);
-        Assert.Equal(19188, generatedPixels);
-        var generatedCanonical = string.Join('\n', generatedHashes.Select(pair => pair.Key + "\t" + pair.Value));
-        Assert.Equal("d67808e21e367249941fe9339126e574707e26dbb080852acdf718d2ee0b61d5",
-            Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(generatedCanonical))));
+        PackageGoldens.AssertMatches(paths, "P8ScenePackages", hashes, selectedPackages);
+        PackageGoldens.AssertMatches(paths, "P8SceneGeneratedSlopes", generatedHashes, selectedPackages, "P8ScenePackages");
+        Assert.Equal(0, unsupported);
+        Assert.Equal(supported * 5, levels);
+        Assert.True(strips > 0 && segments > 0 && events > 0 && placements > 0 && logical > 0 && physical > 0 && pixels > 0 && generatedPixels > 0);
     }
 
     [Fact]
     public void ReducedLayoutRequiresInspectedClassAndExplicitlyAbsentLayerZero()
     {
-        var reference = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Project 8 (J2ME - Variants)", "Variants",
-            "2fc6eb3516d45087f7c08263b21b2c6b2f6c158d710b5cb1cd9ae1773e5808ee", "original.jar");
+        var reference = MobileCorpus.Package(paths.SampleBuildsDir, "2fc6eb3516d45087f7c08263b21b2c6b2f6c158d710b5cb1cd9ae1773e5808ee");
         Assert.SkipWhen(!File.Exists(reference), "Mobile corpus unavailable.");
         using var source = ZipFile.OpenRead(reference);
         using var canvasStream = source.GetEntry("a.class")!.Open();

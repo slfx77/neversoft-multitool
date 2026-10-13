@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Mobile;
@@ -116,18 +115,17 @@ public sealed class P8BodyFileTests(TestPaths paths)
     }
 
     [Fact]
-    public void ImportedP8All88BodyAtlasesCellsAndSelectionMetadataMatchIndependentCanonicalData()
+    public void ImportedP8BodyAtlasesCellsAndSelectionMetadataMatchIndependentCanonicalData()
     {
-        var directory = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Project 8 (J2ME - Variants)",
-            "Variants");
-        Assert.SkipWhen(!Directory.Exists(directory), "Mobile corpus unavailable.");
+        var packages = MobileCorpus.Packages(paths.SampleBuildsDir, "thp8-j2me");
+        Assert.SkipWhen(packages.Count == 0, "Mobile corpus unavailable.");
         var hashes = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var atlasCount = 0;
         var cellCount = 0;
         var atlasPixels = 0;
         var cellPixels = 0;
         var modes = new Dictionary<string, int>();
-        foreach (var path in Directory.EnumerateFiles(directory, "original.jar", SearchOption.AllDirectories))
+        foreach (var (package, path) in packages)
         {
             var file = P8BodyFile.Read(path, TestContext.Current.CancellationToken);
             var data = file.Data;
@@ -138,17 +136,12 @@ public sealed class P8BodyFileTests(TestPaths paths)
             atlasPixels += data.Atlases.Sum(item => item.Width * item.Height);
             cellPixels += data.Atlases.Sum(item => item.Cells.Sum(cell => cell.Width * cell.Height));
             modes[file.CacheMode] = modes.GetValueOrDefault(file.CacheMode) + 1;
-            hashes.Add(Path.GetFileName(Path.GetDirectoryName(path))!, CanonicalHash(data));
+            hashes.Add(package, CanonicalHash(data));
         }
 
-        Assert.Equal(88, hashes.Count);
-        Assert.Equal((2267, 11853, 2748482, 1320446), (atlasCount, cellCount, atlasPixels, cellPixels));
-        Assert.Equal(54, modes["runtime-rotations"]);
-        Assert.Equal(30, modes["cached-rotations"]);
-        Assert.Equal(4, modes["cached-sheet"]);
-        var canonical = string.Join('\n', hashes.Select(item => item.Key + "\t" + item.Value));
-        Assert.Equal("ee8f1edf18cc1540be1d0609f7d155e0f4af98abe345d7b7235da4f6d927fa26",
-            Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))));
+        PackageGoldens.AssertMatches(paths, "P8BodyPackages", hashes, packages.Select(package => package.Sha256).ToArray());
+        Assert.True(atlasCount > 0 && cellCount > 0 && atlasPixels > 0 && cellPixels > 0);
+        Assert.Equal(["cached-rotations", "cached-sheet", "runtime-rotations"], modes.Keys.Order(StringComparer.Ordinal));
     }
 
     private static string CanonicalHash(P8BodyData data)
