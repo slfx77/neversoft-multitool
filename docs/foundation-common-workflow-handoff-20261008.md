@@ -1,6 +1,42 @@
 # Neversoft common-workflow handoff
 
-**Current common gallery-focus checkpoint (October 12):** Audio, Bitmaps and Models join Textures and Video in delegating preview focus to Shared ThumbnailGallery. Bitmap width changes silently rebind the same original occurrence; source-revision checks reject obsolete replacements. Models retain synchronous selection before reveal scrolling and keyboard focus. All five gallery browsers now use one common focus implementation, with source membership and preview callbacks kept in adapters. Exact Shared `82f2fa0a` is adopted.
+## Current common implementation checkpoint — October 12
+
+The primary application adopts exact Shared `2d7a030488c7f160999dcb4ad1fb986488a701a2`.
+Shared was changed in its canonical repository; the consumer uses a clean pinned
+submodule. Seven Explore panes, three independent tools and Settings use the
+existing shared shell, layouts, browsing, media, status and operation components.
+All five galleries delegate retained preview focus to Shared. Game-specific
+schemas, codecs, source interpretation and qualified rendering remain adapters.
+
+This batch removes the extensionless VAG classifier's complete-file allocation
+through the existing bounded source probe. RIFF, named-format and Nintendo DSP
+precedence, alignment, permissive raw-frame admission and invariant result fields
+remain. Models/Levels selector and toggle captions, animation summaries, rig hints
+and visibility messages now refresh through the retained window localization owner.
+Source, selection, rig, camera, clock and job guards remain unchanged.
+
+The coherent portable application/test build and all-reference Windows build
+pass; 126 affected audio checks pass, including 15 new cases. Changed files have
+no diagnostics. Existing totals of 1,456 portable/test and 1,054 Windows warnings
+remain quality debt. The caption-owner correction is App-only, excluded from the
+portable target and qualified by the final Windows build. The native toggle
+probe compiles; it was not executed on the desktop.
+
+The current route review found no additional missing common implementation in
+its bounded registration/probe scope. This permits the next application pass;
+it does not certify every adapter, all rendering or complete migration. Remaining
+NMT codec/buffering, material/animation/world semantics, native interaction,
+licensing/quality, clean recursive/platform publishes and release readiness stay
+open. AWE acceptance and advanced Shared fidelity continue independently.
+
+One source-bound receipt records this batch:
+`Multitool.Shared/docs/validation/nmt-common-probe-localization-20261012.json`.
+All six milestones and TB1–TB6 remain active. No GUI, WSL or publication occurred.
+
+## Historical component checkpoints
+
+**Previous common gallery-focus checkpoint (October 12):** Audio, Bitmaps and Models join Textures and Video in delegating preview focus to Shared ThumbnailGallery. Bitmap width changes silently rebind the same original occurrence; source-revision checks reject obsolete replacements. Models retain synchronous selection before reveal scrolling and keyboard focus. All five gallery browsers now use one common focus implementation, with source membership and preview callbacks kept in adapters. Exact Shared `82f2fa0a` is adopted.
 
 Shared WinUI537/0 and actual NMT Windows1054/0 pass; no new changed-hunk findings. Three unchanged Shared loop findings remain. No portable suite was repeated for these App-only edits. Native keyboard/filter/width/reveal/replacement/shutdown checks and full program acceptance remain open. [Evidence](../../Multitool.Shared/docs/validation/shared-gallery-focus-followup-20261012.json).
 

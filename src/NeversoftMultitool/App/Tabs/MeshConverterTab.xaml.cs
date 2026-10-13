@@ -1,4 +1,5 @@
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Direct3D12;
@@ -340,7 +341,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             }
             _items.Clear();
             ResetVisibilityGroups(null);
-            _animPanel.Reset("Select a skinned character to scan for animations.");
+            _animPanel.Reset(DocumentText.Resource("UI.SelectASkinnedCharacterToScanForAnimations"));
             UpdateUiState();
         }
         finally { _resettingBrowser = false; }
@@ -828,7 +829,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                 return fromArchive
                     ? ChooseXbxArchiveSkeletonAsync(entry, window, cts, generation)
                     : ChooseXbxSkeletonAsync(entry, window, cts, generation);
-            }, IsCurrent, error => XbxSkeletonStatusText.Text = $"Skeleton rejected: {error.Message}"),
+            }, IsCurrent, error => BindModelCaption(XbxSkeletonStatusText,
+                DocumentText.Resource("Models.Skeleton.Rejected", error.Message))),
             IsCurrent);
     }
 
@@ -841,7 +843,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         CancellationTokenSource cts, long generation)
     {
         XbxSkeletonSelection? installed = null;
-        string? failure = null;
+        DocumentText? failure = null;
         bool completedAsOwner;
         try
         {
@@ -888,19 +890,19 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             {
                 if (entry.IsLaterPs3Skin)
                 {
-                    failure = "Choose an exact .ske.ps3 skeleton file for this Project 8 PS3 skin.";
+                    failure = DocumentText.Resource("Models.Skeleton.ChooseLaterPs3");
                 }
                 else if (isNativeXenSkin)
                 {
-                    failure = "Choose an exact .ske.xen skeleton file for this Xbox 360 skin.";
+                    failure = DocumentText.Resource("Models.Skeleton.ChooseXen");
                 }
                 else if (isPspSkin)
                 {
-                    failure = "Choose an extracted plain .ske that belongs to this PSP skin.";
+                    failure = DocumentText.Resource("Models.Skeleton.ChoosePsp");
                 }
                 else
                 {
-                    failure = "Choose an extracted .ske, .ske.ps2, .ske.ngc, or .ske.xbx skeleton file.";
+                    failure = DocumentText.Resource("Models.Skeleton.ChooseExtracted");
                 }
                 return;
             }
@@ -964,7 +966,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             if (IsCurrentXbxSkeletonOperation(entry, cts, generation))
             {
-                failure = $"Skeleton rejected: {ex.Message}";
+                failure = DocumentText.Resource("Models.Skeleton.Rejected", ex.Message);
             }
         }
         finally
@@ -972,7 +974,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             completedAsOwner = CompleteXbxSkeletonOperation(entry, cts);
             if (completedAsOwner && failure != null && IsCurrentSelectedEntry(entry))
             {
-                XbxSkeletonStatusText.Text = failure;
+                BindModelCaption(XbxSkeletonStatusText, failure);
             }
         }
 
@@ -1015,7 +1017,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         CancellationTokenSource cts, long generation)
     {
         XbxSkeletonSelection? installed = null;
-        string? failure = null;
+        DocumentText? failure = null;
         bool completedAsOwner;
         try
         {
@@ -1028,7 +1030,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                 return;
             }
 
-            XbxSkeletonStatusText.Text = "Scanning archive for skeletons…";
+            BindModelCaption(XbxSkeletonStatusText, DocumentText.Resource("Models.Skeleton.ScanningArchive"));
             using var catalog = await Task.Run(
                 () => ArchiveSourceRigCatalog.Open(
                     path,
@@ -1047,13 +1049,13 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
             if (catalog.Candidates.Count == 0)
             {
-                failure = (entry.IsLaterPs3Skin, isNativeXenSkin, isPspSkin) switch
+                failure = DocumentText.Resource((entry.IsLaterPs3Skin, isNativeXenSkin, isPspSkin) switch
                 {
-                    (true, _, _) => "The archive contains no candidate .ske.ps3 entries.",
-                    (_, true, _) => "The archive contains no candidate .ske.xen entries.",
-                    (_, _, true) => "The archive contains no plain .ske entries for this PSP skin.",
-                    _ => "The archive contains no .ske, .ske.ps2, .ske.ngc, or .ske.xbx entries."
-                };
+                    (true, _, _) => "Models.Skeleton.ArchiveEmptyLaterPs3",
+                    (_, true, _) => "Models.Skeleton.ArchiveEmptyXen",
+                    (_, _, true) => "Models.Skeleton.ArchiveEmptyPsp",
+                    _ => "Models.Skeleton.ArchiveEmptyExtracted"
+                });
                 return;
             }
 
@@ -1068,7 +1070,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                 return;
             }
 
-            XbxSkeletonStatusText.Text = "Validating skeleton…";
+            BindModelCaption(XbxSkeletonStatusText, DocumentText.Resource("Models.Skeleton.Validating"));
             var loaded = await Task.Run(
                 () =>
                 {
@@ -1133,7 +1135,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             if (IsCurrentXbxSkeletonOperation(entry, cts, generation))
             {
-                failure = $"Skeleton rejected: {ex.Message}";
+                failure = DocumentText.Resource("Models.Skeleton.Rejected", ex.Message);
             }
         }
         finally
@@ -1141,7 +1143,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             completedAsOwner = CompleteXbxSkeletonOperation(entry, cts);
             if (completedAsOwner && failure != null && IsCurrentSelectedEntry(entry))
             {
-                XbxSkeletonStatusText.Text = failure;
+                BindModelCaption(XbxSkeletonStatusText, failure);
             }
         }
 
@@ -1211,13 +1213,13 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         try
         {
             AnimationListView.SelectedItem = null;
-            _animPanel.Reset((isPsp, entry.HasAuthoredPspCutAnimationRig, entry.HasExactXbxAnimationRig) switch
+            _animPanel.Reset(DocumentText.Resource((isPsp, entry.HasAuthoredPspCutAnimationRig, entry.HasExactXbxAnimationRig) switch
             {
-                (true, true, _) => "Authored CUT mesh rig selected — reloading owned animation segments…",
-                (true, _, _) => "PSP animations require the authored CUT rig — reopen the CUT to restore it.",
-                (_, _, true) => "Exact native mesh rig selected — reloading animations…",
-                _ => "Install an exact platform-matching mesh rig to browse animations."
-            });
+                (true, true, _) => "Models.Animation.CutRigReloading",
+                (true, _, _) => "Models.Animation.CutRigRequired",
+                (_, _, true) => "Models.Animation.MeshRigReloading",
+                _ => "Models.Animation.MeshRigRequired"
+            }));
         }
         finally
         {
@@ -1281,7 +1283,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             entry.SourceLifetime?.Snapshot.CancellationToken ?? CancellationToken.None);
         _xbxSkeletonLoadCts = cts;
         ApplyXbxSkeletonControlState();
-        XbxSkeletonStatusText.Text = "Validating skeleton…";
+        BindModelCaption(XbxSkeletonStatusText, DocumentText.Resource("Models.Skeleton.Validating"));
         return (cts, _xbxSkeletonGeneration);
     }
 
@@ -1348,26 +1350,42 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         ClearXbxSkeletonButton.IsEnabled = state.ClearEnabled;
         if (!state.Visible)
         {
-            XbxSkeletonStatusText.Text = "None — rigid output";
+            BindModelCaption(XbxSkeletonStatusText, DocumentText.Resource("Models.Skeleton.RigidOutput"));
             ToolTipService.SetToolTip(XbxSkeletonStatusText, null);
             return;
         }
 
         var selection = entry!.XbxSkeletonSelection;
-        XbxSkeletonStatusText.Text = selection != null
-            ? $"{selection.DisplayLabel} ({selection.Skeleton.Bones.Length} bones)"
-            : "None — rigid output";
+        BindModelCaption(XbxSkeletonStatusText, selection != null
+            ? DocumentText.Resource("Models.Skeleton.Summary", DocumentText.Raw(selection.DisplayLabel),
+                selection.Skeleton.Bones.Length)
+            : DocumentText.Resource("Models.Skeleton.RigidOutput"));
         ToolTipService.SetToolTip(XbxSkeletonStatusText, selection?.DisplayLabel);
     }
 
-    private void ResetVisibilityGroups(MeshFileEntry? entry, string? status = null)
+    /// <summary>Binds one immutable native caption through the pane's existing window display owner.</summary>
+    /// <param name="target">The retained skeleton or visibility status control.</param>
+    /// <param name="text">The copied resource expression, retaining raw source labels and diagnostics unchanged.</param>
+    /// <exception cref="InvalidOperationException">The pane has no configured or inherited window localization owner.</exception>
+    /// <remarks>Current source and operation guards remain at the original call sites; no controller or source is created.</remarks>
+    private void BindModelCaption(TextBlock target, DocumentText text)
+    {
+        var localization = _paneStatus?.Localization ?? Localization.GetContext(target)
+            ?? throw new InvalidOperationException("The model pane requires its owning window localization services.");
+        localization.Bind(target, TextBlock.TextProperty, text.Resolve);
+    }
+
+    /// <summary>Clears the original visibility selection and binds its retained empty or preparation caption.</summary>
+    /// <param name="entry">The original selected mesh occurrence, or null for an empty selection.</param>
+    /// <param name="status">An optional immutable caption overriding the existing empty or loading policy.</param>
+    private void ResetVisibilityGroups(MeshFileEntry? entry, DocumentText? status = null)
     {
         _visibilityEntry = entry;
         _visibilityOverrides.Clear();
         VisibilityGroupsList.Children.Clear();
-        VisibilityGroupsStatusText.Text = status ?? (entry == null
-            ? "Select a mesh to inspect its visibility groups."
-            : "Loading visibility groups...");
+        BindModelCaption(VisibilityGroupsStatusText, status ?? DocumentText.Resource(entry == null
+            ? "UI.SelectAMeshToInspectItsVisibilityGroups"
+            : "Models.VisibilityGroups.Loading"));
         VisibilityGroupsStatusText.Visibility = Visibility.Visible;
     }
 
@@ -1421,9 +1439,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             }
         }
 
-        VisibilityGroupsStatusText.Text = groups.Count == 0
-            ? "No visibility groups in this mesh."
-            : "Toggle source-authored geometry variants for preview and export.";
+        BindModelCaption(VisibilityGroupsStatusText, DocumentText.Resource(groups.Count == 0
+            ? "Models.VisibilityGroups.Empty"
+            : "Models.VisibilityGroups.Available"));
         VisibilityGroupsStatusText.Visibility = Visibility.Visible;
     }
 
@@ -1524,7 +1542,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
         else if (ReferenceEquals(_visibilityEntry, entry))
         {
-            VisibilityGroupsStatusText.Text = "Visibility groups unavailable for this preview.";
+            BindModelCaption(VisibilityGroupsStatusText, DocumentText.Resource("Models.VisibilityGroups.Unavailable"));
         }
     }
 
@@ -1563,7 +1581,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             ApplyXbxSkeletonControlState();
             ResetVisibilityGroups(null);
-            _animPanel.Reset("Select a skinned character to scan for animations.");
+            _animPanel.Reset(DocumentText.Resource("UI.SelectASkinnedCharacterToScanForAnimations"));
             if (_preview != null)
             {
                 await _preview.ClearAsync();
@@ -1602,7 +1620,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
         if (!entry.IsAnimatableCharacter)
         {
-            _animPanel.Reset("Selected file has no skeleton — pick a skinned character to browse animations.");
+            _animPanel.Reset(DocumentText.Resource("Models.Animation.NoSkeleton"));
             await LoadStaticPreviewAsync(entry);
             if (!IsCurrentSelectedEntryState(entry, xbxSkeletonSelection))
             {
@@ -1878,7 +1896,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             }
             else if (ReferenceEquals(_visibilityEntry, character))
             {
-                VisibilityGroupsStatusText.Text = "Visibility groups unavailable for this preview.";
+                BindModelCaption(VisibilityGroupsStatusText, DocumentText.Resource("Models.VisibilityGroups.Unavailable"));
             }
         }
         catch (Exception error)
@@ -1960,9 +1978,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             return;
         }
 
-        string? declinedStatus = null;
+        DocumentText? declinedStatus = null;
         SkaAnimationSourceRig? acquiredRig = null;
-        var installed = await _animPanel.TryAcquireSourceRigAsync(
+        var installed = await _animPanel.TryAcquireSourceRigLocalizedAsync(
             async (validateSourceAsync, token) =>
             {
                 // FileOpenPicker filters on the final suffix, so compound skeleton
@@ -1979,8 +1997,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                 {
                     if (!ArchiveSourceRigCatalog.IsCandidateEntryName(Path.GetFileName(path)))
                     {
-                        declinedStatus =
-                            "Choose an extracted .ske, .ske.ps2, .ske.ngc, .ske.xen, or later .ske.ps3 skeleton file.";
+                        declinedStatus = DocumentText.Resource("Models.Animation.ChooseSourceRigFile");
                         return null;
                     }
                     acquiredRig = await validateSourceAsync(new FileSystemAssetSource(path), token);

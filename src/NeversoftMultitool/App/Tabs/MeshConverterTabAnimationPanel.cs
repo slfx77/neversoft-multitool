@@ -6,7 +6,9 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
+using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
@@ -56,7 +58,7 @@ internal sealed class MeshConverterTabAnimationPanel(
     private bool _disposed;
     private Task? _disposeTask;
 
-    /// <summary>Borrows the owning window's native workflow services for admitted input selection.</summary>
+    /// <summary>Borrows the owning window's workflow and localization services for input selection and retained status text.</summary>
     /// <param name="windowServices">The initial window scope retained by the containing pane.</param>
     /// <exception cref="ArgumentNullException">The borrowed window services are null.</exception>
     /// <exception cref="ObjectDisposedException">The animation panel has begun retirement.</exception>
@@ -70,6 +72,8 @@ internal sealed class MeshConverterTabAnimationPanel(
             throw new InvalidOperationException("The animation panel cannot change its window service owner.");
         }
         _windowServices = windowServices;
+        Localization.SetContext(statusText, windowServices.Localization);
+        Localization.SetContext(sourceRigText, windowServices.Localization);
     }
 
     /// <summary>Gets the borrowed window services for capture inside an admitted source read.</summary>
@@ -174,7 +178,23 @@ internal sealed class MeshConverterTabAnimationPanel(
         }
     }
 
-    public void Reset(string status)
+    /// <summary>Clears the current character and publishes the caller's unchanged raw reset hint.</summary>
+    /// <param name="status">The existing source or diagnostic hint, with any former live binding retired.</param>
+    public void Reset(string status) => ResetCore(status, null);
+
+    /// <summary>Clears the current character and retains an immutable reset hint for the owning window's display language.</summary>
+    /// <param name="status">The captured raw or resource expression, independent of later source or selection changes.</param>
+    /// <exception cref="ArgumentNullException">The retained status is null.</exception>
+    public void Reset(DocumentText status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        ResetCore(null, status);
+    }
+
+    /// <summary>Preserves the existing reset sequence while changing only the status presentation.</summary>
+    /// <param name="rawStatus">The legacy caller hint when no retained expression was supplied.</param>
+    /// <param name="localizedStatus">The optional immutable expression rendered by the existing window controller.</param>
+    private void ResetCore(string? rawStatus, DocumentText? localizedStatus)
     {
         if (_disposed)
         {
@@ -188,9 +208,16 @@ internal sealed class MeshConverterTabAnimationPanel(
         RetireArchiveCatalogs();
         _allProbes.Clear();
         Animations.Clear();
-        statusText.Text = status;
+        if (localizedStatus is null)
+        {
+            LiveText.SetValue(statusText, TextBlock.TextProperty, rawStatus);
+        }
+        else
+        {
+            WindowServices.Localization.Bind(statusText, TextBlock.TextProperty, localizedStatus.Resolve);
+        }
         sourceRigControls.Visibility = Visibility.Collapsed;
-        sourceRigText.Text = "Animation rig: character skeleton";
+        LiveText.Bind(sourceRigText, TextBlock.TextProperty, "UI.AnimationRigCharacterSkeleton");
         ToolTipService.SetToolTip(sourceRigText, null);
         ApplyOperationControlState(operationActive: false);
         exportGlbButton.IsEnabled = false;
@@ -225,13 +252,13 @@ internal sealed class MeshConverterTabAnimationPanel(
             sourceRigControls.Visibility = entry.SupportsAnimationSourceRig
                 ? Visibility.Visible
                 : Visibility.Collapsed;
-            sourceRigText.Text = SkaCharacterAnimationPolicy.RequiresExactLaterSourceRig(
-                entry.ExactXbxAnimationTarget)
-                ? "Animation rig: exact platform source rig required"
-                : "Animation rig: character skeleton";
+            LiveText.Bind(sourceRigText, TextBlock.TextProperty,
+                SkaCharacterAnimationPolicy.RequiresExactLaterSourceRig(entry.ExactXbxAnimationTarget)
+                    ? "AnimationPanel.SourceRigRequired"
+                    : "UI.AnimationRigCharacterSkeleton");
             ToolTipService.SetToolTip(sourceRigText, null);
             ApplyOperationControlState(operationActive: true);
-            statusText.Text = "Resolving skeleton…";
+            LiveText.Bind(statusText, TextBlock.TextProperty, "AnimationPanel.ResolvingSkeleton");
             var (boneCount, probes) = await Task.Run(() =>
             {
                 var bc = entry.SkeletonProbed
@@ -271,7 +298,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         {
             if (IsCurrentOperation(entry, expectedTargetRig, cts, generation))
             {
-                statusText.Text = $"Discovery failed: {ex.Message}";
+                LiveText.Bind(statusText, TextBlock.TextProperty, "AnimationPanel.DiscoveryFailed", ex.Message);
             }
 
             return false;
@@ -332,7 +359,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         {
             if (IsCurrentOperation(character, expectedTargetRig, cts, generation))
             {
-                statusText.Text = $"Animation folder scan failed: {ex.Message}";
+                LiveText.Bind(statusText, TextBlock.TextProperty, "AnimationPanel.FolderScanFailed", ex.Message);
             }
         }
         finally
@@ -401,7 +428,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         {
             if (IsCurrentOperation(character, expectedTargetRig, cts, generation))
             {
-                statusText.Text = $"Animation archive scan failed: {ex.Message}";
+                LiveText.Bind(statusText, TextBlock.TextProperty, "AnimationPanel.ArchiveScanFailed", ex.Message);
             }
         }
         finally
@@ -440,6 +467,10 @@ internal sealed class MeshConverterTabAnimationPanel(
     ///     awaiting <paramref name="acquireValidatedRigAsync" /> and invoke the
     ///     supplied validator before releasing its backend handles.
     /// </summary>
+    /// <param name="acquireValidatedRigAsync">The existing picker and validation operation retaining its source catalog.</param>
+    /// <param name="remainsSelected">The existing selection guard evaluated before admission and publication.</param>
+    /// <param name="declinedStatus">Optional unchanged raw hint published only for the current declined acquisition.</param>
+    /// <returns>True after installing a compatible rig for the still-current character.</returns>
     public Task<bool> TryAcquireSourceRigAsync(
         Func<
             Func<AssetSource, CancellationToken, Task<SkaAnimationSourceRig>>,
@@ -447,6 +478,36 @@ internal sealed class MeshConverterTabAnimationPanel(
             Task<SkaAnimationSourceRig?>> acquireValidatedRigAsync,
         Func<bool>? remainsSelected = null,
         Func<string?>? declinedStatus = null)
+        => TryAcquireSourceRigDisplayAsync(acquireValidatedRigAsync, remainsSelected, declinedStatus, null);
+
+    /// <summary>Runs the unchanged rig acquisition with an immutable, live-localized declined-selection hint.</summary>
+    /// <param name="acquireValidatedRigAsync">The existing picker and validation operation retaining its source catalog.</param>
+    /// <param name="remainsSelected">The existing selection guard evaluated before admission and publication.</param>
+    /// <param name="declinedStatus">The captured display expression supplied only for the current declined acquisition.</param>
+    /// <returns>True after installing a compatible rig for the still-current character.</returns>
+    /// <exception cref="ArgumentNullException">The acquisition operation is null.</exception>
+    public Task<bool> TryAcquireSourceRigLocalizedAsync(
+        Func<
+            Func<AssetSource, CancellationToken, Task<SkaAnimationSourceRig>>,
+            CancellationToken,
+            Task<SkaAnimationSourceRig?>> acquireValidatedRigAsync,
+        Func<bool>? remainsSelected = null,
+        Func<DocumentText?>? declinedStatus = null)
+        => TryAcquireSourceRigDisplayAsync(acquireValidatedRigAsync, remainsSelected, null, declinedStatus);
+
+    /// <summary>Shares the existing source admission and operation guards between raw and retained display hints.</summary>
+    /// <param name="acquireValidatedRigAsync">The original acquisition and validation operation.</param>
+    /// <param name="remainsSelected">The unchanged selection guard.</param>
+    /// <param name="declinedStatus">The optional legacy raw hint.</param>
+    /// <param name="localizedDeclinedStatus">The optional immutable display hint.</param>
+    /// <returns>The same admitted rig operation, or false when the character cannot admit it.</returns>
+    /// <exception cref="ArgumentNullException">The acquisition operation is null.</exception>
+    private Task<bool> TryAcquireSourceRigDisplayAsync(
+        Func<Func<AssetSource, CancellationToken, Task<SkaAnimationSourceRig>>,
+            CancellationToken, Task<SkaAnimationSourceRig?>> acquireValidatedRigAsync,
+        Func<bool>? remainsSelected,
+        Func<string?>? declinedStatus,
+        Func<DocumentText?>? localizedDeclinedStatus)
     {
         ArgumentNullException.ThrowIfNull(acquireValidatedRigAsync);
         var character = Character;
@@ -457,7 +518,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         }
 
         return RunSourceReadAsync(character, () => TryAcquireSourceRigCoreAsync(
-            character, acquireValidatedRigAsync, remainsSelected, declinedStatus));
+            character, acquireValidatedRigAsync, remainsSelected, declinedStatus, localizedDeclinedStatus));
     }
 
     /// <summary>Validates a chosen rig without releasing the target character's source during picker or worker activity.</summary>
@@ -465,18 +526,20 @@ internal sealed class MeshConverterTabAnimationPanel(
     /// <param name="acquireValidatedRigAsync">Owns its external rig inputs until the supplied validator has completed.</param>
     /// <param name="remainsSelected">Optional application selection guard evaluated before publishing.</param>
     /// <param name="declinedStatus">Optional selection hint published only while the exact acquisition is current.</param>
+    /// <param name="localizedDeclinedStatus">Optional immutable display hint published under the same current-acquisition guard.</param>
     /// <returns>True after installing a compatible rig for the still-current character.</returns>
     private async Task<bool> TryAcquireSourceRigCoreAsync(
         MeshFileEntry character,
         Func<Func<AssetSource, CancellationToken, Task<SkaAnimationSourceRig>>,
             CancellationToken, Task<SkaAnimationSourceRig?>> acquireValidatedRigAsync,
         Func<bool>? remainsSelected,
-        Func<string?>? declinedStatus)
+        Func<string?>? declinedStatus,
+        Func<DocumentText?>? localizedDeclinedStatus)
     {
         var expectedTargetRig = character.XbxSkeletonSelection;
         var (cts, generation) = BeginStateOperation(character);
         var token = cts.Token;
-        statusText.Text = "Choosing animation rig…";
+        LiveText.Bind(statusText, TextBlock.TextProperty, "AnimationPanel.ChoosingSourceRig");
 
         try
         {
@@ -499,9 +562,13 @@ internal sealed class MeshConverterTabAnimationPanel(
             // durable rig/probe state and leave all selections untouched.
             if (rig == null)
             {
-                if (declinedStatus?.Invoke() is { } selectionHint)
+                if (localizedDeclinedStatus?.Invoke() is { } displayHint)
                 {
-                    statusText.Text = selectionHint;
+                    WindowServices.Localization.Bind(statusText, TextBlock.TextProperty, displayHint.Resolve);
+                }
+                else if (declinedStatus?.Invoke() is { } selectionHint)
+                {
+                    LiveText.SetValue(statusText, TextBlock.TextProperty, selectionHint);
                 }
                 else
                 {
@@ -515,8 +582,8 @@ internal sealed class MeshConverterTabAnimationPanel(
             var displayName = rig.SourceDisplayName.Contains("::", StringComparison.Ordinal)
                 ? rig.SourceDisplayName
                 : Path.GetFileName(rig.SourceDisplayName);
-            sourceRigText.Text =
-                $"Animation rig: {displayName} ({rig.BoneCount} bones)";
+            LiveText.Bind(sourceRigText, TextBlock.TextProperty,
+                "AnimationPanel.SourceRigSelected", displayName, rig.BoneCount);
             ToolTipService.SetToolTip(sourceRigText, rig.SourceDisplayName);
             RebuildList(preserveChecked: false);
             UpdateStatus(rig.BoneCount);
@@ -530,7 +597,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         {
             if (IsCurrentOperation(character, expectedTargetRig, cts, generation))
             {
-                statusText.Text = $"Animation rig rejected: {ex.Message}";
+                LiveText.Bind(statusText, TextBlock.TextProperty, "AnimationPanel.SourceRigRejected", ex.Message);
             }
 
             return false;
@@ -608,10 +675,10 @@ internal sealed class MeshConverterTabAnimationPanel(
         CancelPendingLoad();
         SourceRig = null;
         ReclassifyProbes(Character.SkeletonBoneCount);
-        sourceRigText.Text = SkaCharacterAnimationPolicy.RequiresExactLaterSourceRig(
-            Character.ExactXbxAnimationTarget)
-            ? "Animation rig: exact platform source rig required"
-            : "Animation rig: character skeleton";
+        LiveText.Bind(sourceRigText, TextBlock.TextProperty,
+            SkaCharacterAnimationPolicy.RequiresExactLaterSourceRig(Character.ExactXbxAnimationTarget)
+                ? "AnimationPanel.SourceRigRequired"
+                : "UI.AnimationRigCharacterSkeleton");
         ToolTipService.SetToolTip(sourceRigText, null);
         ApplyOperationControlState(operationActive: false);
         RebuildList(preserveChecked: false);
@@ -815,6 +882,8 @@ internal sealed class MeshConverterTabAnimationPanel(
                                                   && blendExportAvailable();
     }
 
+    /// <summary>Captures the current animation counts for live display without rerunning discovery or changing selection.</summary>
+    /// <param name="boneCount">The current effective animation rig's declared bone count.</param>
     private void UpdateStatus(int? boneCount)
     {
         var hiddenMismatches = _allProbes.Count(p => !p.MatchesSkeleton);
@@ -822,26 +891,24 @@ internal sealed class MeshConverterTabAnimationPanel(
 
         if (_allProbes.Count == 0)
         {
-            statusText.Text = Character switch
+            LiveText.Bind(statusText, TextBlock.TextProperty, Character switch
             {
-                { IsN64Model: true } =>
-                    "No eligible embedded N64 animation clips found. External banks and "
-                    + "shells with ambiguous matrix addressing are not supported.",
-                { IsGbaModel: true } =>
-                    "No GBA animation clips found. The character's companion ROM "
-                    + "(rom.gbarom) must sit beside it and carry the skater model.",
-                _ => "No animations auto-discovered. Use Add folder… / Add archive… to broaden the search."
-            };
+                { IsN64Model: true } => "AnimationPanel.NoEmbeddedN64Clips",
+                { IsGbaModel: true } => "AnimationPanel.NoGbaClips",
+                _ => "AnimationPanel.NoDiscoveredClips"
+            });
             return;
         }
 
         var matching = _allProbes.Count - hiddenMismatches;
-        var text = $"Found {matching} matching animation(s)";
+        var text = DocumentText.Resource("AnimationPanel.FoundMatching", matching);
         if (hiddenMismatches > 0)
         {
-            text += showAll
-                ? $" ({hiddenMismatches} mismatched shown grayed)"
-                : $" ({hiddenMismatches} hidden: bone-count mismatch)";
+            text = DocumentText.Resource(
+                showAll
+                    ? "AnimationPanel.MismatchesShown"
+                    : "AnimationPanel.MismatchesHidden",
+                text, hiddenMismatches);
         }
 
         if (HideSinglePoses)
@@ -850,20 +917,22 @@ internal sealed class MeshConverterTabAnimationPanel(
                 p.IsSinglePose && (showAll || p.MatchesSkeleton));
             if (hiddenPoses > 0)
             {
-                text += $" ({hiddenPoses} single-frame pose(s) hidden)";
+                text = DocumentText.Resource(
+                    "AnimationPanel.SinglePosesHidden", text, hiddenPoses);
             }
         }
 
         if (SourceRig != null && Character?.SkeletonBoneCount is { } targetBoneCount)
         {
-            text += $" — animation rig has {boneCount} bones; character has {targetBoneCount} bones";
+            text = DocumentText.Resource(
+                "AnimationPanel.SourceRigBoneCounts", text, boneCount, targetBoneCount);
         }
         else if (boneCount.HasValue)
         {
-            text += $" — skeleton has {boneCount} bones";
+            text = DocumentText.Resource("AnimationPanel.SkeletonBoneCount", text, boneCount);
         }
 
-        statusText.Text = text;
+        WindowServices.Localization.Bind(statusText, TextBlock.TextProperty, text.Resolve);
     }
 
     private void ReclassifyProbes(int? expectedBoneCount)
@@ -965,7 +1034,8 @@ internal sealed class MeshConverterTabAnimationPanel(
                     }
                     else if (_stateGeneration == generation && ReferenceEquals(Character, character))
                     {
-                        statusText.Text = $"Animation source operation failed: {failure.Message}";
+                        LiveText.Bind(statusText, TextBlock.TextProperty,
+                            "AnimationPanel.SourceOperationFailed", failure.Message);
                     }
                 }
             }
