@@ -260,6 +260,57 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
         }
     }
 
+    /// <summary>Captures a JAMDAT primary and its exact numeric companions for listing and weak-buffer reloads.</summary>
+    /// <param name="path">The original game.0 naming path supplying the companion discovery directory.</param>
+    /// <param name="openPrimary">Optional primary opener; its returned handle is owned before extent or header I/O.</param>
+    /// <param name="openChunk">Optional numeric-companion opener; each returned stream is captured by its existing holder.</param>
+    /// <returns>An owned buffer filesystem whose listing and members share the same original joined coordinates.</returns>
+    /// <remarks>Discovers the numeric selection once through the captured primary. Every companion holder is
+    /// owned before the first opens. Joined arrays remain weak; reloads retain only the exact original stream
+    /// sequence. Marked failed work retires before companions, the primary cursor and its original handle.</remarks>
+    /// <exception cref="ArgumentNullException">An opener returns no source.</exception>
+    /// <exception cref="ArgumentException">A captured companion cannot read or seek.</exception>
+    /// <exception cref="InvalidDataException">The original header, numeric selection, extents or member grammar are invalid.</exception>
+    /// <exception cref="IOException">Opening, reading or failed-admission retirement raises an I/O failure.</exception>
+    internal static BufferArchiveFileSystem OpenJamdatWithListing(string path,
+        Func<string, SafeFileHandle>? openPrimary = null, Func<string, Stream>? openChunk = null)
+    {
+        var handle = openPrimary is null ? OpenPrimary(path) : openPrimary(path);
+        ArgumentNullException.ThrowIfNull(handle);
+        var inputOwner = new MediaInputOwner(new ExploreArchiveOwner(handle));
+        try
+        {
+            var length = RandomAccess.GetLength(handle);
+            var primary = new ReadOnlyFileRangeStream(handle, 0, length);
+            inputOwner = new MediaInputOwner(new ExploreArchiveOwner(primary), inputOwner);
+            var chunkPaths = JamdatArchive.GetChunkPaths(primary, path);
+            var companions = chunkPaths.Skip(1)
+                .Select(static chunkPath => new RetainedArchiveCompanion(chunkPath)).ToArray();
+            inputOwner = new MediaInputOwner(new MediaInputOwner(companions), inputOwner);
+            var chunks = new Stream[chunkPaths.Count];
+            chunks[0] = primary;
+            for (var index = 0; index < companions.Length; index++)
+            {
+                chunks[index + 1] = companions[index].Open(openChunk, CancellationToken.None);
+            }
+            var data = JamdatArchive.ReadData(chunks);
+            var entries = JamdatArchive.GetFileList(data);
+            return new BufferArchiveFileSystem(data, Path.GetFileName(path), path, ArchiveAssetType.Jamdat,
+                0, entries, null, CreateJamdatReload(chunks), null, null, inputOwner);
+        }
+        catch (Exception failure)
+        {
+            RetireFailedInput(failure, inputOwner, "FileArchiveFileSystem.JamdatAdmissionRetirement",
+                "FileArchiveFileSystem.JamdatInputCleanupFailure");
+            throw;
+        }
+    }
+
+    /// <summary>Creates a weak-buffer reload whose closure retains only the exact original chunk streams.</summary>
+    /// <param name="chunks">The separately owned primary cursor and original numeric companions in discovery order.</param>
+    /// <returns>The unchanged joined-data reader without path discovery, source opening or retained initial arrays.</returns>
+    private static Func<byte[]> CreateJamdatReload(Stream[] chunks) => () => JamdatArchive.ReadData(chunks);
+
     /// <summary>Creates a weak-buffer reload whose closure retains only original primary coordinates and naming.</summary>
     /// <param name="handle">The separately owned original primary handle.</param>
     /// <param name="length">Its captured encoded extent.</param>

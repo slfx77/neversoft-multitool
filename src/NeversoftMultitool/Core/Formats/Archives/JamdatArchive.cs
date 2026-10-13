@@ -65,16 +65,85 @@ public static class JamdatArchive
         }
 
         var firstPath = Path.GetFullPath(path);
-        var directory = Path.GetDirectoryName(firstPath)!;
         using var first = File.OpenRead(firstPath);
+        var (chunkSize, totalLength) = ReadChunkHeader(first);
+        var chunkPaths = GetChunkPaths(firstPath, chunkSize, totalLength, null);
+        return JoinChunks(OpenChunks(chunkPaths), chunkSize, totalLength);
+    }
+
+    /// <summary>Joins the exact captured numeric chunk order through the unchanged JAMDAT parser.</summary>
+    /// <param name="capturedChunks">Readable, seekable original streams beginning with game.0, all retained by the caller.</param>
+    /// <returns>The original joined coordinate array after complete size and member-table validation.</returns>
+    /// <remarks>Rewinds every borrowed cursor before copying; no stream is closed, discovered or reopened by path.</remarks>
+    internal static byte[] ReadData(IReadOnlyList<Stream> capturedChunks)
+    {
+        ArgumentNullException.ThrowIfNull(capturedChunks);
+        if (capturedChunks.Count == 0)
+        {
+            throw new InvalidDataException("JAMDAT first chunk is truncated.");
+        }
+        var (chunkSize, totalLength) = ReadChunkHeader(capturedChunks[0]);
+        var chunkCount = (totalLength + chunkSize - 1) / chunkSize;
+        if (capturedChunks.Count != chunkCount)
+        {
+            throw new InvalidDataException("JAMDAT captured chunk count does not match the stream header.");
+        }
+        for (var i = 0; i < chunkCount; i++)
+        {
+            var stream = capturedChunks[i];
+            ValidateChunkStream(stream);
+            var expected = Math.Min(chunkSize, totalLength - i * chunkSize);
+            if (stream.Length != expected)
+            {
+                throw new InvalidDataException($"Missing or incorrectly sized JAMDAT companion game.{i}.");
+            }
+        }
+        return JoinChunks(capturedChunks, chunkSize, totalLength);
+    }
+
+    /// <summary>Reads the existing stream header from one borrowed original cursor at position zero.</summary>
+    /// <param name="first">The captured readable, seekable first chunk, left open after its header is read.</param>
+    /// <returns>The existing bounded chunk size and total joined length.</returns>
+    private static (int ChunkSize, int TotalLength) ReadChunkHeader(Stream first)
+    {
+        ValidateChunkStream(first);
         if (first.Length < 9)
         {
             throw new InvalidDataException("JAMDAT first chunk is truncated.");
         }
-
+        first.Position = 0;
         Span<byte> header = stackalloc byte[8];
         first.ReadExactly(header);
-        var (chunkSize, totalLength) = ReadHeader(header);
+        return ReadHeader(header);
+    }
+
+    /// <summary>Discovers the original numeric chunk selection using a captured first chunk's header and extent.</summary>
+    /// <param name="originalFirst">The readable, seekable original game.0 cursor, borrowed and left open.</param>
+    /// <param name="path">The original game.0 naming path used only for directory discovery.</param>
+    /// <returns>Every required chunk path in numeric order, retaining the captured primary when its old name is absent.</returns>
+    /// <remarks>Rewinds the first cursor before reading its existing header. Directory aliases and unexpected
+    /// numeric chunks remain invalid. Companion lengths are checked on captured streams when joining, without
+    /// consulting a replacement primary or companion FileInfo.</remarks>
+    internal static IReadOnlyList<string> GetChunkPaths(Stream originalFirst, string path)
+    {
+        if (!IsFirstChunk(path))
+        {
+            throw new InvalidDataException("A JAMDAT bundle must be opened through game.0.");
+        }
+        var firstPath = Path.GetFullPath(path);
+        var (chunkSize, totalLength) = ReadChunkHeader(originalFirst);
+        return GetChunkPaths(firstPath, chunkSize, totalLength, originalFirst);
+    }
+
+    /// <summary>Preserves numeric discovery and the public path route's pre-opening size admission.</summary>
+    /// <param name="firstPath">The normalized original naming path.</param>
+    /// <param name="chunkSize">The already validated original chunk size.</param>
+    /// <param name="totalLength">The already validated joined length.</param>
+    /// <param name="capturedFirst">The original primary for captured discovery, or null for the public physical route.</param>
+    /// <returns>The exact required numeric path order, without opening companions.</returns>
+    private static string[] GetChunkPaths(string firstPath, int chunkSize, int totalLength, Stream? capturedFirst)
+    {
+        var directory = Path.GetDirectoryName(firstPath)!;
         var chunkCount = (totalLength + chunkSize - 1) / chunkSize;
         var chunkPaths = new string?[chunkCount];
         // Enumerate rather than guessing paths so ambiguous aliases (game.01, GAME.1)
@@ -108,30 +177,80 @@ public static class JamdatArchive
             chunkPaths[index] = candidate;
         }
 
+        if (capturedFirst is not null)
+        {
+            // The captured game.0 remains authoritative even after its naming entry moves.
+            chunkPaths[0] ??= firstPath;
+        }
         for (var i = 0; i < chunkCount; i++)
         {
             var expected = Math.Min(chunkSize, totalLength - i * chunkSize);
-            if (chunkPaths[i] == null || new FileInfo(chunkPaths[i]!).Length != expected)
+            if (chunkPaths[i] == null ||
+                (capturedFirst is null && new FileInfo(chunkPaths[i]!).Length != expected) ||
+                (capturedFirst is not null && i == 0 && capturedFirst.Length != expected))
             {
                 throw new InvalidDataException($"Missing or incorrectly sized JAMDAT companion game.{i}.");
             }
         }
+        return Array.ConvertAll(chunkPaths, static chunkPath => chunkPath!);
+    }
 
-        var data = new byte[totalLength];
-        for (var i = 0; i < chunkCount; i++)
+    /// <summary>Opens and closes the public path route's chunks sequentially, preserving its original I/O order.</summary>
+    /// <param name="chunkPaths">The complete validated numeric selection.</param>
+    /// <returns>One borrowed stream at a time, valid until the iterator advances or closes.</returns>
+    private static IEnumerable<Stream> OpenChunks(IReadOnlyList<string> chunkPaths)
+    {
+        foreach (var path in chunkPaths)
         {
-            using var stream = File.OpenRead(chunkPaths[i]!);
-            var destination = data.AsSpan(i * chunkSize, Math.Min(chunkSize, totalLength - i * chunkSize));
+            using var stream = File.OpenRead(path);
+            yield return stream;
+        }
+    }
+
+    /// <summary>Copies one exact numeric stream sequence and validates its original member grammar.</summary>
+    /// <param name="chunks">Streams whose ownership remains with their sequence provider.</param>
+    /// <param name="chunkSize">The existing validated chunk size.</param>
+    /// <param name="totalLength">The existing bounded joined length.</param>
+    /// <returns>The original joined coordinates after parsing completes.</returns>
+    private static byte[] JoinChunks(IEnumerable<Stream> chunks, int chunkSize, int totalLength)
+    {
+        var chunkCount = (totalLength + chunkSize - 1) / chunkSize;
+        var data = new byte[totalLength];
+        var index = 0;
+        foreach (var stream in chunks)
+        {
+            if (index >= chunkCount)
+            {
+                throw new InvalidDataException("Unexpected JAMDAT captured chunk count.");
+            }
+            ValidateChunkStream(stream);
+            var destination = data.AsSpan(index * chunkSize, Math.Min(chunkSize, totalLength - index * chunkSize));
             if (stream.Length != destination.Length)
             {
                 throw new InvalidDataException("JAMDAT companion changed while reading.");
             }
-
+            stream.Position = 0;
             stream.ReadExactly(destination);
+            index++;
+        }
+        if (index != chunkCount)
+        {
+            throw new InvalidDataException($"Missing or incorrectly sized JAMDAT companion game.{index}.");
         }
 
         _ = Parse(data);
         return data;
+    }
+
+    /// <summary>Checks borrowed chunk capabilities without transferring ownership or reading its extent.</summary>
+    /// <param name="stream">The original source required by the header and join operations.</param>
+    private static void ValidateChunkStream(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        if (!stream.CanRead || !stream.CanSeek)
+        {
+            throw new ArgumentException("JAMDAT chunks must be readable and seekable.", nameof(stream));
+        }
     }
 
     public static byte[] ReadEntry(string path, ArchiveEntry entry)

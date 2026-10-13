@@ -36,10 +36,10 @@ public static class ArchiveFileSystem
     internal static IArchiveFileSystem? TryOpen(string path, Func<string, SafeFileHandle>? openPrimary)
         => TryOpen(path, openPrimary, null);
 
-    /// <summary>Captures the original primary and, for WAD metadata, its exact ordered companion inputs.</summary>
+    /// <summary>Captures the original primary and its exact ordered metadata or numeric companion inputs.</summary>
     /// <param name="path">The existing physical archive path and display name.</param>
     /// <param name="openPrimary">Optional primary opener; any returned handle is consumed.</param>
-    /// <param name="openIndex">Optional WAD index opener; returned streams remain owned through metadata retirement.</param>
+    /// <param name="openIndex">Optional WAD index or JAMDAT numeric chunk opener; returned streams remain owned through retirement.</param>
     /// <returns>The existing filesystem, or null for ordinary unsupported or malformed input.</returns>
     /// <remarks>Failed companion retirement remains a prerequisite of primary retirement.</remarks>
     internal static IArchiveFileSystem? TryOpen(string path, Func<string, SafeFileHandle>? openPrimary,
@@ -49,7 +49,7 @@ public static class ArchiveFileSystem
     /// <summary>Captures physical archive inputs for metadata, member reads and deferred decoded-buffer reloads.</summary>
     /// <param name="path">The existing physical archive path and display name.</param>
     /// <param name="openPrimary">Optional primary opener; any returned handle is consumed.</param>
-    /// <param name="openIndex">Optional WAD index opener; returned streams remain owned through metadata retirement.</param>
+    /// <param name="openIndex">Optional WAD index or JAMDAT numeric chunk opener; returned streams remain owned through retirement.</param>
     /// <param name="openCompanion">Optional PAK companion opener; any returned handle is consumed.</param>
     /// <returns>The existing filesystem, or null for ordinary unsupported or malformed input.</returns>
     /// <remarks>Failed preparation and reload retirement remain prerequisites of captured input retirement.</remarks>
@@ -115,21 +115,27 @@ public static class ArchiveFileSystem
             return TryOpenGob(path);
         }
 
-        if (type is ArchiveAssetType.Jar or ArchiveAssetType.Jamdat)
+        if (type == ArchiveAssetType.Jar)
         {
             try
             {
-                if (type == ArchiveAssetType.Jar)
-                {
-                    return JarArchiveFileSystem.Open(path);
-                }
-
-                var data = JamdatArchive.ReadData(path);
-                return new BufferArchiveFileSystem(data, path, path, type.Value, 0,
-                    JamdatArchive.GetFileList(data), null, () => JamdatArchive.ReadData(path), null, null);
+                return JarArchiveFileSystem.Open(path);
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException
                                            or NotSupportedException)
+            {
+                return null;
+            }
+        }
+
+        if (type == ArchiveAssetType.Jamdat)
+        {
+            try
+            {
+                return FileArchiveFileSystem.OpenJamdatWithListing(path, openPrimary, openIndex);
+            }
+            catch (Exception failure) when (IsUnmarkedInputFailure(failure)
+                && failure is InvalidDataException or IOException or ArgumentException or NotSupportedException)
             {
                 return null;
             }
@@ -220,9 +226,15 @@ public static class ArchiveFileSystem
     /// <param name="failure">The completed opener, metadata or primary-construction failure.</param>
     /// <returns>Whether the original parse/I/O rejection may safely become a null filesystem.</returns>
     private static bool IsUnmarkedPrimaryAdmissionFailure(Exception failure) =>
-        AssetInputRetirement.GetRetirement(failure, "ArchiveFileSystem.NdsOpenRetirement",
-            [[StreamingMediaProcess.RetirementDataKey]], []) is null
+        IsUnmarkedInputFailure(failure)
         && failure is InvalidDataException or IOException or EndOfStreamException or ArgumentException or OverflowException;
+
+    /// <summary>Rejects only failures without recognized input-retirement prerequisites.</summary>
+    /// <param name="failure">The original completed opener, parsing or preparation failure.</param>
+    /// <returns>True when ordinary admission rejection cannot lose a retained source owner.</returns>
+    private static bool IsUnmarkedInputFailure(Exception failure) =>
+        AssetInputRetirement.GetRetirement(failure, "ArchiveFileSystem.NdsOpenRetirement",
+            [[StreamingMediaProcess.RetirementDataKey]], []) is null;
 
     /// <summary>
     ///     Nested/in-memory open used by <see cref="ArchiveFileSystemBase.TryOpenNested" />.
