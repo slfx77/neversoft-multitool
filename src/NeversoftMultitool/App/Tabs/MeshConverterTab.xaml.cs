@@ -580,29 +580,28 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var status = Status.WithStatusAuthority(() => !_disposed &&
             ReferenceEquals(_previewSnapshot, snapshot) && !snapshot.CancellationToken.IsCancellationRequested, CancellationToken.None);
         await scan.LoadAsync(path, archive, snapshot,
-            () => DescribeScanResult(archive ? Path.GetFileName(path) : null), status.SetStatus);
+            () => ReportScanResult(status, archive ? Path.GetFileName(path) : null), status.SetStatusResource);
         if (!_disposed && !snapshot.CancellationToken.IsCancellationRequested)
         {
             UpdateUiState();
         }
     }
 
-    /// <summary>
-    ///     Reports this browser's actual rows; placed DDM assets may also be available in Maps.
-    /// </summary>
-    private string DescribeScanResult(string? archiveName)
+    /// <summary>Captures actual slice counts as a live resource message without retaining the scan owner.</summary>
+    /// <param name="status">The existing request authority, including source and pane guards.</param>
+    /// <param name="archiveName">The unchanged archive label, or null for a folder scan.</param>
+    private void ReportScanResult(ScopedWindowWorkflowServices status, string? archiveName)
     {
-        var models = (_scan?.CountIn(MeshScanSlice.Models) ?? 0);
-        var levels = (_scan?.CountIn(MeshScanSlice.Levels) ?? 0);
-        var where = archiveName == null ? "" : $" in {archiveName}";
-
-        return models switch
+        var models = _scan?.CountIn(MeshScanSlice.Models) ?? 0;
+        var levels = _scan?.CountIn(MeshScanSlice.Levels) ?? 0;
+        var key = models switch
         {
-            0 when levels == 0 => $"No supported mesh entries found{where}.",
-            0 => $"No models{where} - {levels:N0} level(s) are in the Levels tab.",
-            _ when levels == 0 => $"Found {models:N0} mesh file(s){where}.",
-            _ => $"Found {models:N0} mesh file(s){where}; {levels:N0} level(s) are in the Levels tab."
+            0 when levels == 0 => "MeshBrowser.Scan.Empty",
+            0 => "Models.Scan.LevelsOnly",
+            _ when levels == 0 => "Models.Scan.Found",
+            _ => "Models.Scan.Mixed"
         };
+        status.SetStatusResource(archiveName is null ? key : key + ".Archive", models, levels, archiveName);
     }
 
 
@@ -656,7 +655,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             var status = Status.WithStatusAuthority(() => !_disposed &&
                 ReferenceEquals(_scan, scan) && ReferenceEquals(scan.SourceSnapshot, snapshot), CancellationToken.None);
-            status.SetStatus(DescribeScanResult(_previewArchive ? Path.GetFileName(scan.SourcePath) : null));
+            ReportScanResult(status, _previewArchive ? Path.GetFileName(scan.SourcePath) : null);
         }
         if (InputPathText != null && scan.SourcePath.Length > 0)
         {

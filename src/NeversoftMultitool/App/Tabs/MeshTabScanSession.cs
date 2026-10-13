@@ -41,14 +41,15 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
     /// <param name="path">The existing Explore folder or archive path.</param>
     /// <param name="archive">Selects the existing archive scan policy.</param>
     /// <param name="snapshot">The window-owned source generation; path-only scans are rejected.</param>
-    /// <param name="describeResult">Describes the initiating pane's slice after current publication.</param>
-    /// <param name="setStatus">The initiating pane's immutable source/request status callback.</param>
+    /// <param name="reportResult">Publishes the initiating pane's resource message after current publication.</param>
+    /// <param name="setStatusResource">The initiating pane's immutable source/request callback retaining keys and values.</param>
     /// <returns>Completion after scan work and retained source cleanup.</returns>
-    public async Task LoadAsync(string path, bool archive, BrowserSnapshot snapshot, Func<string> describeResult,
-        Action<string> setStatus)
+    public async Task LoadAsync(string path, bool archive, BrowserSnapshot snapshot, Action reportResult,
+        Action<string, object?[]> setStatusResource)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        ArgumentNullException.ThrowIfNull(setStatus);
+        ArgumentNullException.ThrowIfNull(reportResult);
+        ArgumentNullException.ThrowIfNull(setStatusResource);
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (snapshot.CancellationToken.IsCancellationRequested)
         {
@@ -62,7 +63,7 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
                 {
                     Clear();
                     await RetireSourcesAsync();
-                    return await PrepareAsync(path, archive, snapshot, setStatus, token);
+                    return await PrepareAsync(path, archive, snapshot, setStatusResource, token);
                 },
                 entries =>
                 {
@@ -71,7 +72,7 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
                         return;
                     }
                     Publish(path, entries);
-                    setStatus(describeResult());
+                    reportResult();
                 }, sourceToken));
         }
         catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested)
@@ -82,7 +83,7 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
         {
             if (IsCurrent(snapshot))
             {
-                setStatus($"Scan failed: {error.Message}");
+                setStatusResource("MeshBrowser.Scan.Failed", [error.Message]);
             }
         }
     }
@@ -128,13 +129,13 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
     /// <param name="path">The source's original physical path.</param>
     /// <param name="archive">Whether to use archive discovery.</param>
     /// <param name="snapshot">The exact source permitted to update progress.</param>
-    /// <param name="setStatus">The immutable callback retained by the admitted scan.</param>
+    /// <param name="setStatusResource">The immutable keyed status callback retained by the admitted scan.</param>
     /// <param name="token">Combined source, replacement and shutdown cancellation.</param>
     /// <returns>Rows in the scanner's existing order, or null when the user declines discovery.</returns>
     private async Task<List<MeshFileEntry>?> PrepareAsync(string path, bool archive,
-        BrowserSnapshot snapshot, Action<string> setStatus, CancellationToken token)
+        BrowserSnapshot snapshot, Action<string, object?[]> setStatusResource, CancellationToken token)
     {
-        setStatus(archive ? $"Scanning {Path.GetFileName(path)}..." : "Scanning directory...");
+        setStatusResource(archive ? "MeshBrowser.Scan.Archive" : "MeshBrowser.Scan.Directory", [Path.GetFileName(path)]);
         if (!archive)
         {
             var summary = await Task.Run(() => MeshConverterTabFileScanner.AnalyzeDirectory(path, token), token);
@@ -144,7 +145,7 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
                 token.ThrowIfCancellationRequested();
                 if (IsCurrent(snapshot))
                 {
-                    setStatus("Scan canceled");
+                    setStatusResource("MeshBrowser.Scan.Canceled", []);
                 }
                 return null;
             }
@@ -157,9 +158,8 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
         {
             if (preparing && !token.IsCancellationRequested && IsCurrent(snapshot))
             {
-                setStatus(archive
-                    ? $"Scanning {Path.GetFileName(path)}: {count} entries probed..."
-                    : $"Scanning: {count} files probed...");
+                setStatusResource(archive ? "MeshBrowser.Scan.ArchiveProgress" : "MeshBrowser.Scan.DirectoryProgress",
+                    [count, Path.GetFileName(path)]);
             }
         });
         try

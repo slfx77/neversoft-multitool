@@ -597,30 +597,28 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         var status = Status.WithStatusAuthority(() => !_disposed &&
             ReferenceEquals(_previewSnapshot, snapshot) && !snapshot.CancellationToken.IsCancellationRequested, CancellationToken.None);
         await scan.LoadAsync(path, archive, snapshot,
-            () => DescribeScanResult(archive ? Path.GetFileName(path) : null), status.SetStatus);
+            () => ReportScanResult(status, archive ? Path.GetFileName(path) : null), status.SetStatusResource);
         if (!_disposed && !snapshot.CancellationToken.IsCancellationRequested)
         {
             UpdateUiState();
         }
     }
 
-    /// <summary>
-    ///     A scan finding only characters is a normal outcome here, not a failure —
-    ///     say where they went rather than reporting nothing found.
-    /// </summary>
-    private string DescribeScanResult(string? archiveName)
+    /// <summary>Captures actual slice counts as a live resource message without retaining the scan owner.</summary>
+    /// <param name="status">The existing request authority, including source and pane guards.</param>
+    /// <param name="archiveName">The unchanged archive label, or null for a folder scan.</param>
+    private void ReportScanResult(ScopedWindowWorkflowServices status, string? archiveName)
     {
-        var levels = (_scan?.CountIn(MeshScanSlice.Levels) ?? 0);
-        var models = (_scan?.CountIn(MeshScanSlice.Models) ?? 0);
-        var where = archiveName == null ? "" : $" in {archiveName}";
-
-        return levels switch
+        var models = _scan?.CountIn(MeshScanSlice.Models) ?? 0;
+        var levels = _scan?.CountIn(MeshScanSlice.Levels) ?? 0;
+        var key = levels switch
         {
-            0 when models == 0 => $"No supported mesh entries found{where}.",
-            0 => $"No levels{where} — {models:N0} model(s) are in Meshes & Characters.",
-            _ when models == 0 => $"Found {levels:N0} level(s){where}.",
-            _ => $"Found {levels:N0} level(s){where}; {models:N0} model(s) are in Meshes & Characters."
+            0 when models == 0 => "MeshBrowser.Scan.Empty",
+            0 => "Levels.Scan.ModelsOnly",
+            _ when models == 0 => "Levels.Scan.Found",
+            _ => "Levels.Scan.Mixed"
         };
+        status.SetStatusResource(archiveName is null ? key : key + ".Archive", models, levels, archiveName);
     }
 
 
@@ -648,7 +646,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         {
             var status = Status.WithStatusAuthority(() => !_disposed &&
                 ReferenceEquals(_scan, scan) && ReferenceEquals(scan.SourceSnapshot, snapshot), CancellationToken.None);
-            status.SetStatus(DescribeScanResult(_previewArchive ? Path.GetFileName(scan.SourcePath) : null));
+            ReportScanResult(status, _previewArchive ? Path.GetFileName(scan.SourcePath) : null);
         }
         if (InputPathText != null && _scan.SourcePath.Length > 0)
         {
@@ -768,19 +766,15 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         var models = (_scan?.CountIn(MeshScanSlice.Models) ?? 0);
         if (!hasFiles && models > 0)
         {
-            EmptyStateTitle.Text = "No levels in this scan";
-            EmptyStateDetail.Text =
-                $"The last scan found {models:N0} model(s) but no world-scale content. "
-                + "Characters, props and collision meshes open in Meshes & Characters.";
+            Localization.Bind(EmptyStateTitle, TextBlock.TextProperty, "Levels.Empty.ModelsOnlyTitle");
+            Localization.Bind(EmptyStateDetail, TextBlock.TextProperty, "Levels.Empty.ModelsOnlyDetail", models);
             GoToModelsButton.Visibility = Visibility.Visible;
         }
         else if (!hasFiles)
         {
-            EmptyStateTitle.Text = "No levels loaded";
-            EmptyStateDetail.Text =
-                "Select a folder (scanned recursively) or a game archive. Level geometry, "
-                + "object banks and their companions are resolved automatically; characters "
-                + "and props open in Meshes & Characters.";
+            Localization.Bind(EmptyStateTitle, TextBlock.TextProperty, "UI.NoLevelsLoaded");
+            Localization.Bind(EmptyStateDetail, TextBlock.TextProperty,
+                "UI.SelectAFolderScannedRecursivelyOrAGameArchiveLevelGeometryObjectBanksAnd");
             GoToModelsButton.Visibility = Visibility.Collapsed;
         }
 
