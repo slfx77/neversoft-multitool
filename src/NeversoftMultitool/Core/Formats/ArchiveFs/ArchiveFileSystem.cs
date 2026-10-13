@@ -34,6 +34,16 @@ public static class ArchiveFileSystem
     /// <returns>The existing filesystem or null for an ordinary unsupported or malformed input.</returns>
     /// <remarks>Known failed-retirement markers propagate instead of becoming a null result and losing ownership.</remarks>
     internal static IArchiveFileSystem? TryOpen(string path, Func<string, SafeFileHandle>? openPrimary)
+        => TryOpen(path, openPrimary, null);
+
+    /// <summary>Captures the original primary and, for WAD metadata, its exact ordered companion inputs.</summary>
+    /// <param name="path">The existing physical archive path and display name.</param>
+    /// <param name="openPrimary">Optional primary opener; any returned handle is consumed.</param>
+    /// <param name="openIndex">Optional WAD index opener; returned streams remain owned through metadata retirement.</param>
+    /// <returns>The existing filesystem, or null for ordinary unsupported or malformed input.</returns>
+    /// <remarks>Failed companion retirement remains a prerequisite of primary retirement.</remarks>
+    internal static IArchiveFileSystem? TryOpen(string path, Func<string, SafeFileHandle>? openPrimary,
+        Func<string, Stream>? openIndex)
     {
         if (!File.Exists(path))
         {
@@ -54,6 +64,18 @@ public static class ArchiveFileSystem
         if (type == ArchiveAssetType.Gba)
         {
             return TryOpenGbaRom(path);
+        }
+
+        if (type == ArchiveAssetType.Wad)
+        {
+            try
+            {
+                return FileArchiveFileSystem.OpenWadWithListing(path, openPrimary, openIndex);
+            }
+            catch (Exception failure) when (IsUnmarkedPrimaryAdmissionFailure(failure))
+            {
+                return null;
+            }
         }
 
         var listing = GetPrimaryListing(type.Value, path);
@@ -138,10 +160,7 @@ public static class ArchiveFileSystem
         {
             entries = type switch
             {
-                ArchiveAssetType.Wad => WadArchive.GetFileList(path),
                 ArchiveAssetType.Pak => PakArchive.GetFileList(path),
-                ArchiveAssetType.J2meResource => J2MeResourceArchive.GetFileList(path),
-                ArchiveAssetType.Zodiac => ZodiacArchive.GetFileList(path),
                 ArchiveAssetType.Dtrz => DtrzArchive.GetFileList(path),
                 _ => throw new InvalidOperationException()
             };
@@ -181,6 +200,8 @@ public static class ArchiveFileSystem
         ArchiveAssetType.Cut => input => CutArchive.GetFileList(input, path),
         ArchiveAssetType.Nds => NdsRomArchive.GetFileList,
         ArchiveAssetType.Sdat => SdatArchive.GetFileList,
+        ArchiveAssetType.J2meResource => J2MeResourceArchive.GetFileList,
+        ArchiveAssetType.Zodiac => ZodiacArchive.GetFileList,
         _ => null
     };
 

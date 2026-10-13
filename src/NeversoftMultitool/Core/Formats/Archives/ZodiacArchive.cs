@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using Slfx77.Multitool.Core.IO;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -50,6 +51,18 @@ public static class ZodiacArchive
     {
         ArgumentNullException.ThrowIfNull(data);
         return ReadEntries(data, data.Length);
+    }
+
+    /// <summary>Lists the complete existing Zodiac container through an independent cursor without owning its input.</summary>
+    /// <param name="stream">Readable, seekable source retained and exclusively accessed by the caller until return.</param>
+    /// <returns>The original ordered relative paths, absolute payload offsets and declared sizes.</returns>
+    /// <remarks>Reads begin at source offset zero and preserve the caller's position and lifetime, including on failure.
+    /// Payloads remain opaque and the original long-sized source range validation is retained.</remarks>
+    internal static List<ArchiveEntry> GetFileList(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        using var input = new BorrowedReadOnlyRangeStream(stream, 0, stream.Length);
+        return ReadEntries(input);
     }
 
     public static void ExtractFiles(string path, string outputDir,

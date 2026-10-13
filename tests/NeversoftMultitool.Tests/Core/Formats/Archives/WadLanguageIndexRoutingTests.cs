@@ -142,7 +142,9 @@ public sealed class WadLanguageIndexRoutingTests
         // The picker now delegates to the shared Explore source, which routes back into this tab's
         // archive load. The archive behavior below moved with it rather than being dropped.
         var picker = Method(tab, "private async void SelectArchive_Click(");
-        Assert.Contains("window.OpenExploreSourceAsync(path, true)", picker);
+        Assert.Contains("commands.RunAsync(", picker);
+        Assert.Contains("status.PickFileAsync(ArchiveExtensions)", picker);
+        Assert.Contains("new ExploreSourceRequest(path, true)", picker);
         Assert.Contains("LoadExploreArchiveAsync(string path, BrowserSnapshot? snapshot) => LoadSourceAsync(path, snapshot, true)", tab);
         var load = Method(tab, "private async Task LoadSourceAsync(");
         Assert.Contains("new ExploreSourceLifetime(snapshot)", load);
@@ -171,7 +173,7 @@ public sealed class WadLanguageIndexRoutingTests
         var adapter = Method(ReadSource("App/Tabs/AudioConverterTabOperations.cs"),
             "private static AudioConvertResult ConvertResolved(");
         Assert.Contains("new AudioConversionRequest(entry.Source, entry.FileName, entry.AudioFormat,", adapter);
-        Assert.Contains("AudioConversionOperation.Execute(request, cancellationToken)", adapter);
+        Assert.Contains("AudioConversionOperations.Execute(request, cancellationToken)", adapter);
         var operation = Method(ReadSource("Core/Formats/Audio/AudioConversionOperation.cs"),
             "private static AudioConvertResult Convert(");
         Assert.Contains("WiiDspAudio.ConvertToWav(source, stem, output, cancellationToken)", operation);
