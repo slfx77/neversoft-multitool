@@ -1843,7 +1843,25 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         {
             string preparedPath;
             string originalName;
-            if (item is AudioFileEntry { AudioNotice: null } parent && AudioPlaybackPreparation.IsNativeCandidate(parent.AudioFormat))
+            var xaParent = item switch
+            {
+                AudioFileEntry { AudioFormat: "XA" } file => file,
+                AudioSampleEntry { Parent: { AudioFormat: "XA" } file } => file,
+                _ => null
+            };
+            if (xaParent is not null)
+            {
+                int? channel = item is AudioSampleEntry sample ? sample.SampleIndex : null;
+                preparedFile = await Task.Run(() => XaPlaybackPreparation.Prepare(
+                    xaParent.Source, channel, cancellationToken), cancellationToken);
+                if (preparedFile is null)
+                {
+                    throw new NotSupportedException("The selected XA channel has no supported playable timeline.");
+                }
+                preparedPath = preparedFile.FilePath;
+                originalName = EntryLeaf(xaParent.FileName);
+            }
+            else if (item is AudioFileEntry { AudioNotice: null } parent && AudioPlaybackPreparation.IsNativeCandidate(parent.AudioFormat))
             {
                 preparedFile = await Task.Run(() => AudioPlaybackPreparation.PrepareAsync(
                     parent.Source, parent.FileName, parent.Size, cancellationToken), cancellationToken);

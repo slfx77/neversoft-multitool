@@ -1,15 +1,22 @@
 # Neversoft common-workflow handoff
 
-## October 13 XA conversion, discovery and preview increments
+## October 13 XA conversion, discovery and playback increments
 
-[Standalone XA conversion](xa-streaming-20261013.md) uses bounded source/PCM
-buffers and existing Shared ownership/publication in both GUI and CLI. It retains
-the exact Shared pin below. Discovery now shares one bounded channel/duration
-scan; parent and selected-channel previews use the same bounded preparation.
-The successor passes 73 tests (21 new) and affected portable/Windows builds.
-Preview still completes a WAV before playback; direct XA BYOC playback and native
-interaction remain open. Earlier checkpoints and other acceptance gaps below
-remain in force.
+[Standalone XA processing and playback](xa-streaming-20261013.md) use existing
+Shared source ownership and publication, retaining the exact pin below. The
+committed conversion/discovery checkpoint removes complete payload and PCM
+buffers. Its direct-playback successor prepares exact original-channel encoded
+bytes and delegates playback to Windows first, optional FFmpeg, then bounded
+application XA decoding. Shared owns the player, clock, waveform sessions and
+retirement; no completed WAV is required by the new GUI route.
+
+All 40 focused tests pass on the corrected candidate; Full locked portable and
+Windows builds pass (921/311 warnings, zero errors). Three introduced analyzer
+findings have passing successors; changed files have no reported diagnostics.
+Native interaction and actual-corpus fidelity remain open. Encoded preparation,
+replay seeking, archive OpenRead buffering and the missing application-codec
+waveform cache fingerprint remain explicit limits. Earlier checkpoints and
+other acceptance gaps below remain in force.
 
 ## Current common implementation checkpoint — October 12
 
