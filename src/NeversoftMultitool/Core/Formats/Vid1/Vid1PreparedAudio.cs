@@ -1,3 +1,5 @@
+using NeversoftMultitool.Core.Formats.Audio;
+using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Audio;
 using Slfx77.Multitool.Media.Processes;
@@ -7,13 +9,19 @@ namespace NeversoftMultitool.Core.Formats.Vid1;
 /// <summary>Replays bounded first-track PCM from an owned streaming decoder over retained VID1 input.</summary>
 /// <remarks>Readiness retains one complete frame. Only verified output EOF publishes a length; replay drains the
 /// previous process before reusing its input cursor. Shared owns both PCM conversion and process retirement.</remarks>
-internal sealed class Vid1PreparedAudio : ISeekableAudioSource
+internal sealed class Vid1PreparedAudio : ISeekableAudioSource, IAudioAnalysisIdentityProvider
 {
+    /// <summary>The original first-track remux and actual FFmpeg PCM16 command used for every replay.</summary>
+    internal const string DecoderRecipe = "vid1-first-track-ogg-remux/v1;" +
+        "-loglevel error -f ogg -i pipe:0 -f s16le -acodec pcm_s16le pipe:1";
+
+    private const string AnalysisRecipe = DecoderRecipe + ";PcmStreamAudioSource/signed16le-to-float32/v1";
     private readonly object _gate = new();
     private readonly SemaphoreSlim _operations = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
     private readonly float[] _firstFrame;
     private readonly float[] _discard;
+    private readonly Func<CancellationToken, ValueTask<byte[]?>>? _readDecoderIdentity;
     private Func<CancellationToken, Task<(Stream Output, IAsyncDisposable Owner)>>? _openAsync;
     private CancellationTokenSource? _processCancellation;
     private IAsyncDisposable? _processOwner;
@@ -31,13 +39,17 @@ internal sealed class Vid1PreparedAudio : ISeekableAudioSource
     /// <summary>Captures the original PCM format without opening a process or creating scratch files.</summary>
     /// <param name="sampleRate">The first track's positive PCM frame rate.</param>
     /// <param name="channels">The original interleaved channel count supported by Shared PCM.</param>
-    internal Vid1PreparedAudio(int sampleRate, int channels)
+    /// <param name="readDecoderIdentity">Optional identity for the exact executable captured before the first process.
+    /// The same reader must reject changed dependencies after replay; unknown injected producers remain uncached.</param>
+    internal Vid1PreparedAudio(int sampleRate, int channels,
+        Func<CancellationToken, ValueTask<byte[]?>>? readDecoderIdentity = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
         ArgumentOutOfRangeException.ThrowIfLessThan(channels, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(channels, 32);
         SampleRate = sampleRate;
         Channels = channels;
+        _readDecoderIdentity = readDecoderIdentity;
         _firstFrame = new float[channels];
         var discardSamples = PcmStreamAudioSource.MaximumBufferBytes / sizeof(float);
         _discard = new float[discardSamples - discardSamples % channels];
@@ -60,6 +72,57 @@ internal sealed class Vid1PreparedAudio : ISeekableAudioSource
     public DecodedMediaSeekKind SeekKind => DecodedMediaSeekKind.Replay;
     /// <inheritdoc />
     public long FramePosition => Interlocked.Read(ref _framePosition);
+
+    /// <summary>Identifies the admitted remux, PCM16 decoder and float conversion without consuming any audio.</summary>
+    /// <param name="cancellationToken">Cancels bounded identity work without changing the playback cursor.</param>
+    /// <returns>A complete implementation/dependency key, or null for an unknown or changed external decoder.</returns>
+    /// <remarks>Identity shares the existing operation gate so replay and disposal cannot retire its process or input
+    /// before the identity request drains. Cancellation does not fault the PCM cursor or discard its pending frame.
+    /// Executable identity is revalidated at lookup against the stamp preceding the first process, including after replay.
+    /// A key already returned cannot be revoked if the executable changes later during that same analysis.</remarks>
+    public async ValueTask<AudioWaveformCacheKey?> GetAnalysisIdentityAsync(
+        CancellationToken cancellationToken = default)
+    {
+        using var operation = CreateOperationCancellation(cancellationToken);
+        var entered = false;
+        try
+        {
+            await _operations.WaitAsync(operation.Token).ConfigureAwait(false);
+            entered = true;
+            ValidateReady();
+            if (_readDecoderIdentity is null)
+            {
+                return null;
+            }
+            var externalIdentity = await _readDecoderIdentity(operation.Token).ConfigureAwait(false);
+            operation.Token.ThrowIfCancellationRequested();
+            if (externalIdentity is not { Length: > 0 })
+            {
+                return null;
+            }
+            var identity = ManagedAudioAnalysisIdentity.Create(AnalysisRecipe, externalIdentity);
+            operation.Token.ThrowIfCancellationRequested();
+            return identity;
+        }
+        catch (NotSupportedException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            operation.Token.ThrowIfCancellationRequested();
+            return null;
+        }
+        catch (OperationCanceledException failure)
+        {
+            ThrowCallerCancellation(failure, cancellationToken);
+            throw;
+        }
+        finally
+        {
+            if (entered)
+            {
+                _operations.Release();
+            }
+        }
+    }
 
     /// <summary>Starts one decoder and stages its first complete PCM frame without decoding the remaining track.</summary>
     /// <param name="openAsync">Opens a fresh frame-zero PCM16 stream and transfers its owner. The borrowed output

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
@@ -7,8 +8,12 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// <remarks>Reads and seeks are serialized by Shared. The decoder owns its input on construction entry unless
 /// explicitly borrowed, and retained cleanup failures remain retryable without releasing upstream input owners.
 /// Sectored playback admits one fixed four-bit coding; changes in rate or interleaving decline admission.</remarks>
-internal sealed class XaDecodedMediaDecoder : IDecodedMediaDecoder
+internal sealed class XaDecodedMediaDecoder : IDecodedMediaDecoder, IAudioAnalysisIdentityProvider
 {
+    private const string RawAnalysisRecipe =
+        "nmt-xa-raw-v1;128-byte-groups;stereo-37800;double-history;round-to-even;clamp-s16;float-divide-32768";
+    private const string ChannelAnalysisRecipe =
+        "nmt-xa-channel-v1;2336-byte-sectors;fixed-four-bit-coding;original-channel;double-history;round-to-even;clamp-s16;float-divide-32768";
     private readonly XaPcmCursor _audio;
     private readonly MediaInputOwner? _inputOwner;
     private bool _faulted;
@@ -64,6 +69,29 @@ internal sealed class XaDecodedMediaDecoder : IDecodedMediaDecoder
 
     /// <summary>The fixed original-channel track selected by preparation.</summary>
     public DecodedMediaTrackSelection Selection { get; }
+
+    /// <summary>Identifies the admitted managed audio implementation without reading or repositioning its cursor.</summary>
+    /// <param name="cancellationToken">Cancels identity publication without changing playback state.</param>
+    /// <returns>Complete implementation evidence, or null when bounded runtime identity is unavailable.</returns>
+    /// <exception cref="ObjectDisposedException">Input retirement has started.</exception>
+    /// <exception cref="OperationCanceledException">The original identity request is canceled.</exception>
+    public ValueTask<AudioWaveformCacheKey?> GetAnalysisIdentityAsync(CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            var identity = ManagedAudioAnalysisIdentity.Create(
+                _audio.ChannelNumber is null ? RawAnalysisRecipe : ChannelAnalysisRecipe);
+            cancellationToken.ThrowIfCancellationRequested();
+            return ValueTask.FromResult<AudioWaveformCacheKey?>(identity);
+        }
+        catch (NotSupportedException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return ValueTask.FromResult<AudioWaveformCacheKey?>(null);
+        }
+    }
 
     /// <summary>Reports the absence of a video track without allocating a sample.</summary>
     /// <param name="cancellationToken">Cancels the request before reporting EOF.</param>

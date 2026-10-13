@@ -18,7 +18,22 @@ replay seeking, archive OpenRead buffering and the missing application-codec
 waveform cache fingerprint remain explicit limits. Earlier checkpoints and
 other acceptance gaps below remain in force.
 
-## Current common implementation checkpoint — October 12
+## Current codec-cache checkpoint — October 13
+
+The primary application now adopts exact Shared
+`8e7fe705633ae390a5d8cc657ba3fdddcb800bf8`. XA/STR and qualified VID1 audio
+supply the existing persistent waveform identity contract without moving playback
+cursors. Full locked portable and Windows builds pass; 121 executed affected tests
+pass, with one explicit corpus case not run. All 16 new cases pass again after
+test-only analyzer corrections; changed files have no diagnostics. Native
+interaction and corpus acceptance remain open. Details and remaining limitations:
+[application-codec waveform identity](codec-waveform-identity-20261013.md).
+
+Next concrete implementation: remove the existing XA group's repeated scratch-array
+allocations while preserving the common kernel's arithmetic and output. Advanced
+Shared fidelity, deferred native acceptance and all program obligations remain active.
+
+## Historical common implementation checkpoint — October 12
 
 The primary application adopts exact Shared `2d7a030488c7f160999dcb4ad1fb986488a701a2`.
 Shared was changed in its canonical repository; the consumer uses a clean pinned
