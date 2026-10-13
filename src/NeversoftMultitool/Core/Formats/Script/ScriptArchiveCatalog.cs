@@ -1,5 +1,6 @@
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Script;
 
@@ -16,14 +17,17 @@ internal sealed class ScriptArchiveCatalog : IDisposable
         ".pkr", ".ddx", ".bon", ".pak", ".apk", ".zip", ".cut", ".z64"
     ];
 
-    private readonly List<IArchiveFileSystem> _ownedFileSystems;
+    private readonly MediaInputOwner _inputs;
     private bool _disposed;
 
+    /// <summary>Retains original archives for ordered, explicitly retryable disposal.</summary>
+    /// <param name="ownedFileSystems">Archives registered in discovery order.</param>
+    /// <param name="candidates">Deferred metadata published by the completed discovery.</param>
     private ScriptArchiveCatalog(
         List<IArchiveFileSystem> ownedFileSystems,
         IReadOnlyList<ScriptAssetCandidate> candidates)
     {
-        _ownedFileSystems = ownedFileSystems;
+        _inputs = new MediaInputOwner(CreateRetirementResources(ownedFileSystems));
         Candidates = candidates;
     }
 
@@ -42,6 +46,9 @@ internal sealed class ScriptArchiveCatalog : IDisposable
 
     public IReadOnlyList<ScriptAssetCandidate> Candidates { get; }
 
+    /// <summary>Retires children before parents and resumes failed cleanup on the next explicit call.</summary>
+    /// <remarks>Completed children are not disposed again. Reentrant calls keep the existing no-op behavior;
+    /// callers must retain this catalog after a failed attempt and retry it explicitly.</remarks>
     public void Dispose()
     {
         if (_disposed)
@@ -49,8 +56,17 @@ internal sealed class ScriptArchiveCatalog : IDisposable
             return;
         }
 
+        // Keep the existing early return for reentrant disposal. A failed attempt reopens explicit retry.
         _disposed = true;
-        DisposeFileSystems(_ownedFileSystems);
+        try
+        {
+            AssetInputRetirement.RetireOwner(_inputs);
+        }
+        catch
+        {
+            _disposed = false;
+            throw;
+        }
     }
 
     public static ScriptArchiveCatalog Open(
@@ -129,22 +145,18 @@ internal sealed class ScriptArchiveCatalog : IDisposable
     /// <param name="failure">The original discovery or nested-admission failure.</param>
     /// <param name="owned">Archives registered in discovery order before the failure.</param>
     private static void RetireFailedDiscovery(Exception failure, List<IArchiveFileSystem> owned)
+        => AssetInputRetirement.RetireFailedAdmission(failure, CreateRetirementResources(owned), nameof(ScriptArchiveCatalog));
+
+    /// <summary>Adapts the original archive instances in reverse discovery order without releasing them.</summary>
+    /// <param name="owned">Registered archives whose children must precede their parents.</param>
+    /// <returns>Ordered adapters for the existing Shared retry owner.</returns>
+    private static IAsyncDisposable[] CreateRetirementResources(List<IArchiveFileSystem> owned)
     {
         var resources = new IAsyncDisposable[owned.Count];
         for (var index = 0; index < owned.Count; index++)
         {
             resources[index] = new ExploreArchiveOwner(owned[owned.Count - index - 1]);
         }
-        AssetInputRetirement.RetireFailedAdmission(failure, resources, nameof(ScriptArchiveCatalog));
-    }
-
-    private static void DisposeFileSystems(List<IArchiveFileSystem> fileSystems)
-    {
-        // Nested filesystems retain reload delegates into their parents. Release
-        // children first and the root last so no live child observes a closed root.
-        for (var index = fileSystems.Count - 1; index >= 0; index--)
-        {
-            fileSystems[index].Dispose();
-        }
+        return resources;
     }
 }
