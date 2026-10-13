@@ -49,6 +49,16 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
         }
     }
 
+    /// <summary>The captured wrapper interpretation; raw coordinates retain None.</summary>
+    internal PakArchive.PakWrapperCodec WrapperCodec
+    {
+        get
+        {
+            EnsureInitialized();
+            return _codec;
+        }
+    }
+
     /// <summary>The raw or decoded primary coordinate space, available only after initialization.</summary>
     internal PakArchiveData Data
     {
@@ -120,25 +130,35 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
         }
         else if (_codec != PakArchive.PakWrapperCodec.None)
         {
-            byte[] decoded;
-            if (_codec == PakArchive.PakWrapperCodec.Deflate)
-            {
-                companion.Position = 0;
-                if (!PakArchive.TryInflate(companion, out decoded))
-                {
-                    throw new InvalidDataException(
-                        "PAK companion .pab did not inflate with the archive's deflate wrapper.");
-                }
-            }
-            else
-            {
-                decoded = PakArchive.DecodeCompanion(_companionData.ReadAllBytes(), _codec);
-            }
+            var decoded = DecodeCompanion(_companionData, _codec);
             _companionData.Dispose();
             _companionData = new PakArchiveData(decoded);
         }
         _companionInitialized = true;
         return _companionData;
+    }
+
+    /// <summary>Reuses the original companion decode bridge without preparing another primary coordinate array.</summary>
+    /// <param name="companion">The separately owned captured companion view, borrowed until decoding finishes.</param>
+    /// <param name="codec">The wrapper interpretation captured from the original primary.</param>
+    /// <returns>The existing decoded coordinates; Deflate reads the original stream and LZSS retains its array fallback.</returns>
+    /// <exception cref="ArgumentNullException">The companion view is null.</exception>
+    /// <exception cref="InvalidDataException">The selected companion does not inflate with the primary wrapper.</exception>
+    internal static byte[] DecodeCompanion(PakArchiveData companion, PakArchive.PakWrapperCodec codec)
+    {
+        ArgumentNullException.ThrowIfNull(companion);
+        if (codec != PakArchive.PakWrapperCodec.Deflate)
+        {
+            return PakArchive.DecodeCompanion(companion.ReadAllBytes(), codec);
+        }
+        var source = companion.GetPayloadStream();
+        source.Position = 0;
+        if (!PakArchive.TryInflate(source, out var decoded))
+        {
+            throw new InvalidDataException(
+                "PAK companion .pab did not inflate with the archive's deflate wrapper.");
+        }
+        return decoded;
     }
 
     /// <summary>Rejects use after retirement or before the primary preparation has completed.</summary>

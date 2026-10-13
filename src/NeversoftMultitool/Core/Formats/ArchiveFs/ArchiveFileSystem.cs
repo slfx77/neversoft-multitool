@@ -44,6 +44,17 @@ public static class ArchiveFileSystem
     /// <remarks>Failed companion retirement remains a prerequisite of primary retirement.</remarks>
     internal static IArchiveFileSystem? TryOpen(string path, Func<string, SafeFileHandle>? openPrimary,
         Func<string, Stream>? openIndex)
+        => TryOpen(path, openPrimary, openIndex, null);
+
+    /// <summary>Captures physical archive inputs for metadata, member reads and deferred decoded-buffer reloads.</summary>
+    /// <param name="path">The existing physical archive path and display name.</param>
+    /// <param name="openPrimary">Optional primary opener; any returned handle is consumed.</param>
+    /// <param name="openIndex">Optional WAD index opener; returned streams remain owned through metadata retirement.</param>
+    /// <param name="openCompanion">Optional PAK companion opener; any returned handle is consumed.</param>
+    /// <returns>The existing filesystem, or null for ordinary unsupported or malformed input.</returns>
+    /// <remarks>Failed preparation and reload retirement remain prerequisites of captured input retirement.</remarks>
+    internal static IArchiveFileSystem? TryOpen(string path, Func<string, SafeFileHandle>? openPrimary,
+        Func<string, Stream>? openIndex, Func<string, SafeFileHandle>? openCompanion)
     {
         if (!File.Exists(path))
         {
@@ -124,32 +135,13 @@ public static class ArchiveFileSystem
             }
         }
 
-        // X360 compression-wrapped paks have no on-disk byte ranges — entry offsets
-        // address the decompressed image, so they browse through materialized
-        // buffers (the same backend nested paks use) instead of the disk-backed
-        // range filesystem below.
         if (type == ArchiveAssetType.Pak)
         {
             try
             {
-                if (PakArchive.TryLoadCompressedForBrowsing(path, out var pakData, out var pabData))
-                {
-                    var name = Path.GetFileName(path);
-                    return TryOpenNested(
-                        pakData, name, path, path, 0, null,
-                        () => PakArchive.TryLoadCompressedForBrowsing(path, out var reloaded, out _)
-                            ? reloaded
-                            : File.ReadAllBytes(path),
-                        pabData,
-                        pabData == null
-                            ? null
-                            : () => PakArchive.TryLoadCompressedForBrowsing(path, out _, out var reloadedPab)
-                                ? reloadedPab ?? []
-                                : []);
-                }
+                return FileArchiveFileSystem.OpenPakWithListing(path, openPrimary, openCompanion);
             }
-            catch (Exception ex) when (ex is InvalidDataException or IOException or EndOfStreamException
-                                           or ArgumentException or OverflowException)
+            catch (Exception failure) when (IsUnmarkedPrimaryAdmissionFailure(failure))
             {
                 return null;
             }
@@ -160,7 +152,6 @@ public static class ArchiveFileSystem
         {
             entries = type switch
             {
-                ArchiveAssetType.Pak => PakArchive.GetFileList(path),
                 ArchiveAssetType.Dtrz => DtrzArchive.GetFileList(path),
                 _ => throw new InvalidOperationException()
             };
@@ -171,8 +162,7 @@ public static class ArchiveFileSystem
             return null;
         }
 
-        var companionPath = type == ArchiveAssetType.Pak ? PakArchive.GetPabPath(path) : null;
-        return new FileArchiveFileSystem(path, type.Value, entries, companionPath);
+        return new FileArchiveFileSystem(path, type.Value, entries, null);
     }
 
     /// <summary>
