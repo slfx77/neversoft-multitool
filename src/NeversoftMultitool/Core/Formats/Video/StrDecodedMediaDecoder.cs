@@ -1,3 +1,5 @@
+using NeversoftMultitool.Core.Formats.Audio;
+using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Video;
@@ -8,8 +10,10 @@ namespace NeversoftMultitool.Core.Formats.Video;
 /// XA retains one normalized sector, its decoded samples and continuous predictor history.
 /// The input must remain immutable. Construction transfers stream ownership only on success.
 /// </remarks>
-internal sealed class StrDecodedMediaDecoder : IDecodedMediaDecoder
+internal sealed class StrDecodedMediaDecoder : IDecodedMediaDecoder, IAudioAnalysisIdentityProvider
 {
+    private const string AnalysisRecipe =
+        "nmt-str-xa-v1;all-audio-sectors;first-coding;continuous-double-history;round-to-even;clamp-s16;float-divide-32768";
     private const string VideoTrackId = "video:0";
     private const string AudioTrackId = "audio:0";
     private readonly Stream _input;
@@ -97,6 +101,32 @@ internal sealed class StrDecodedMediaDecoder : IDecodedMediaDecoder
 
     /// <summary>The tracks selected by the last successful coordinated seek.</summary>
     public DecodedMediaTrackSelection Selection { get; private set; }
+
+    /// <summary>Identifies the legacy all-sector XA interpretation without touching either STR cursor.</summary>
+    /// <param name="cancellationToken">Cancels identity publication without changing the selected tracks.</param>
+    /// <returns>Complete implementation evidence, or null for deselected, absent or unidentifiable audio.</returns>
+    /// <exception cref="ObjectDisposedException">Input retirement has started.</exception>
+    /// <exception cref="OperationCanceledException">The original identity request is canceled.</exception>
+    public ValueTask<AudioWaveformCacheKey?> GetAnalysisIdentityAsync(CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Selection.AudioTrackId is null || _audio is null)
+        {
+            return ValueTask.FromResult<AudioWaveformCacheKey?>(null);
+        }
+        try
+        {
+            var identity = ManagedAudioAnalysisIdentity.Create(AnalysisRecipe);
+            cancellationToken.ThrowIfCancellationRequested();
+            return ValueTask.FromResult<AudioWaveformCacheKey?>(identity);
+        }
+        catch (NotSupportedException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return ValueTask.FromResult<AudioWaveformCacheKey?>(null);
+        }
+    }
 
     /// <summary>Decodes the next complete frame using the existing opaque-black recovery, normalized to RGBA8.</summary>
     /// <param name="cancellationToken">Cancels frame assembly and publication after the synchronous MDEC call drains.</param>

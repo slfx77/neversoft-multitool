@@ -1,6 +1,7 @@
 using NeversoftMultitool.Core.Formats.Video;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Media.Playback;
 
 namespace NeversoftMultitool.Core.Formats.Vid1;
 
@@ -10,6 +11,8 @@ namespace NeversoftMultitool.Core.Formats.Vid1;
 /// One options snapshot is reused by every open through this provider, including independent analysis reopens.</remarks>
 internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
 {
+    private static readonly string[] AudioIdentityLibraries =
+        ["libavutil", "libavcodec", "libavformat", "libavfilter", "libswresample"];
     private readonly Vid1DecoderOptions _options;
 
     /// <summary>Captures the existing effective diagnostic settings once without starting a decoder or discovering tools.</summary>
@@ -132,7 +135,10 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
         if (ffmpeg is not null)
         {
             var first = audioTracks[0];
-            audio = new Vid1PreparedAudio(first.SampleRate, first.Channels);
+            // Capture before the first PCM process; replay keeps this identity rather than adopting a changed binary.
+            var fingerprint = new FfmpegDecoderFingerprint(ffmpeg, Vid1PreparedAudio.DecoderRecipe,
+                AudioIdentityLibraries);
+            audio = new Vid1PreparedAudio(first.SampleRate, first.Channels, fingerprint.ReadAsync);
         }
         try
         {
