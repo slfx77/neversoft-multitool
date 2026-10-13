@@ -99,6 +99,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private MeshFileEntry? _visibilityEntry;
 
+    /// <summary>Creates retained level tools and routes export failures through the admitted workflow status owner.</summary>
     public LevelsTab()
     {
         InitializeComponent();
@@ -114,7 +115,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             ConversionProgress, ConversionStatusText, ConvertButton, CancelButton, () => ExportStatus);
         _exportWorkflow = new MeshExportWorkflow(
             AcquireExportSourceLease,
-            UpdateUiState, error => ExportStatus.SetStatus($"Export failed: {error.Message}"),
+            UpdateUiState, error => ExportStatus.SetStatusResource("Status.MeshExportFailed", error.Message),
             _operationCoordinator.Dispose);
         _batchRunner = new MeshConverterTabBatchRunner(_operationCoordinator, DispatcherQueue,
             _exportWorkflow.CaptureInputFailure);
@@ -804,13 +805,14 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         };
     }
 
+    /// <summary>Refreshes export availability and the live caption for the currently displayed dimensional view.</summary>
     private void UpdateRenderButtons()
     {
         var available = !_disposed && _exportWorkflow?.IsBusy != true;
         if (ShowingTwoDimensional)
         {
             RenderPngButton.IsEnabled = available && _level2D != null;
-            RenderPngButton.Content = "Export image as PNG...";
+            Localization.Bind(RenderPngButton, ContentControl.ContentProperty, "Levels.Render.ExportImage");
             RenderSettingsPanel.Visibility = Visibility.Collapsed;
             return;
         }
@@ -818,7 +820,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         var hasGlb = _preview?.HasPreview == true || ModelViewer.LastGlbBytes is { Length: > 0 };
         var checkedCount = _items.Count(i => i is { IsChecked: true, IsGbcLevel: false });
         RenderPngButton.IsEnabled = available && (hasGlb || checkedCount > 0);
-        RenderPngButton.Content = "Export render as PNG...";
+        Localization.Bind(RenderPngButton, ContentControl.ContentProperty, "UI.ExportRenderAsPNG");
         RenderSettingsPanel.Visibility = Visibility.Visible;
         UpdateOutputSizeText();
     }
@@ -1203,10 +1205,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 {
                     MapViewer.TrySetView(view.Center, view.Scale);
                 }
-                status.SetStatus(document.Layers.Any(static candidate => candidate.Rasters.Count > 0)
-                    ? $"{source.DisplayName} - {Level2DViewPolicy.LayerLabel(layer)} " +
-                      $"{document.Bounds.Width} x {document.Bounds.Height} px"
-                    : $"{source.DisplayName}: no {Level2DViewPolicy.LayerLabel(layer)} to show.");
+                status.SetStatusResource(document.Layers.Any(static candidate => candidate.Rasters.Count > 0)
+                    ? "Levels.Map.Ready" : "Levels.Map.Empty", source.DisplayName, MapLayerCaption(layer),
+                    document.Bounds.Width, document.Bounds.Height);
             }, snapshot.CancellationToken);
         }
         finally
@@ -1217,6 +1218,18 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             }
         }
     }
+
+    /// <summary>Captures a live layer caption without retaining its source, document or selection.</summary>
+    /// <param name="layer">The same layer admitted by the completed map request.</param>
+    /// <returns>An existing localized resource argument, or the unchanged fallback label for an unknown kind.</returns>
+    private static object MapLayerCaption(Level2DLayer layer) => layer switch
+    {
+        Level2DLayer.Art => new ResourceArgument("Levels.Layer.Art"),
+        Level2DLayer.CollisionHeightfield => new ResourceArgument("Levels.Layer.CollisionHeightfield"),
+        Level2DLayer.CollisionOverArt => new ResourceArgument("Levels.Layer.CollisionOverArt"),
+        Level2DLayer.CollisionDiagnostic => new ResourceArgument("Levels.Layer.CollisionDiagnostic"),
+        _ => Level2DViewPolicy.LayerLabel(layer)
+    };
 
     /// <summary>Saves the displayed layer's session-only pan and zoom without assuming cross-layer registration.</summary>
     private void RememberMapView()
@@ -1359,15 +1372,14 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         if (_browser?.SelectedEntry is not MeshFileEntry)
         {
-            OutputSizeText.Text = "Select a level to render.";
+            Localization.Bind(OutputSizeText, TextBlock.TextProperty, "Levels.Render.SelectLevel");
             return;
         }
 
         var view = SelectedDirection;
         var edge = (int)Math.Clamp(RenderSizeBox.Value, 64, LevelExportProjections.MaxLongEdge);
-        OutputSizeText.Text =
-            $"Output: {edge} px on the long edge, framed to the whole level "
-            + $"(azimuth {view.Azimuth:0.#}, elevation {view.Elevation:0.##}).";
+        Localization.Bind(OutputSizeText, TextBlock.TextProperty, "Levels.Render.OutputSize",
+            edge, view.Azimuth, view.Elevation);
     }
 
     private void ExportFormatCheckbox_Changed(object sender, RoutedEventArgs e)
@@ -1598,7 +1610,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         if (!TryGetWorldzoneScale(entries, out var worldzoneScale))
         {
-            status.SetStatus("Worldzone scale must be a positive number.");
+            status.SetStatusResource("Levels.Export.InvalidWorldzoneScale");
             return;
         }
 
@@ -1659,7 +1671,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         if (!TryGetWorldzoneScale(scope, out var worldzoneScale))
         {
-            status.SetStatus("Worldzone scale must be a positive number.");
+            status.SetStatusResource("Levels.Export.InvalidWorldzoneScale");
             return;
         }
 
@@ -1763,15 +1775,16 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                         GbcLevelTabOperations.ExportPng(gbcEntry, layer, gbcTarget, operation.Token);
                     }
                 }, operation.Token);
-                operation.TrySetSuccessStatus($"Wrote {gbc.Width} x {gbc.Height} px -> {Path.GetFileName(gbcTarget)}");
+                operation.TrySetSuccessStatusResource("Levels.Export.ImageWritten",
+                    gbc.Width, gbc.Height, Path.GetFileName(gbcTarget));
             }
             catch (OperationCanceledException) when (operation.Token.IsCancellationRequested)
             {
-                operation.SetStatus("Export cancelled");
+                operation.SetStatusResource("Status.MeshExportCanceled");
             }
             catch (Exception ex)
             {
-                operation.SetStatus($"Export failed: {ex.Message}");
+                operation.SetStatusResource("Status.MeshExportFailed", ex.Message);
             }
             finally
             {
@@ -1794,7 +1807,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
         if (render == null)
         {
-            status.SetStatus("Nothing to export in this view.");
+            status.SetStatusResource("Levels.Export.EmptyView");
             return;
         }
 
@@ -1816,16 +1829,16 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         {
             var image = render.Value;
             await Task.Run(() => ImageWriter.WritePng(target, image.Width, image.Height, image.Rgba), imageOperation.Token);
-            imageOperation.TrySetSuccessStatus(
-                $"Wrote {image.Width} x {image.Height} px -> {Path.GetFileName(target)}");
+            imageOperation.TrySetSuccessStatusResource("Levels.Export.ImageWritten",
+                image.Width, image.Height, Path.GetFileName(target));
         }
         catch (OperationCanceledException) when (imageOperation.Token.IsCancellationRequested)
         {
-            imageOperation.SetStatus("Export cancelled");
+            imageOperation.SetStatusResource("Status.MeshExportCanceled");
         }
         catch (Exception ex)
         {
-            imageOperation.SetStatus($"Export failed: {ex.Message}");
+            imageOperation.SetStatusResource("Status.MeshExportFailed", ex.Message);
         }
         finally
         {

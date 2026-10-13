@@ -30,11 +30,14 @@ This improves cancellation timing during admitted JAR capture without changing
 format semantics or admitted-source ownership. CUT, NDS and SDAT extraction
 explicitly retain their documented noncancellable snapshot preparation.
 
-Animation, source-rig and script catalogs retain their original noncancellable
-nested admission. They do not yet adopt marked failed-admission retirement
-prerequisites before retiring parent archives. That lifecycle follow-up also
-includes the pre-existing source-I/O-failure path; catalog cancellation coverage
-is not complete.
+Animation, source-rig and script catalogs now forward cancellation and retain
+marked failed-admission prerequisites before retiring children and parent archives
+(`1d76b6d6`). Source-I/O failures use the same ordered retirement. Source-rig and
+script catalogs also retain retryable owners for successful synchronous disposal
+(`029d7725`); callers must retain a failed catalog to request an explicit retry.
+See [catalog admission](catalog-admission-retirement-20261013.md) and
+[catalog disposal](catalog-disposal-retirement-20261013.md) for their qualified
+scope and remaining native acceptance.
 
 Explore links the request and current source-generation tokens for admission and
 disposes that link after the open. Any returned child is registered before the
@@ -92,4 +95,5 @@ These results bind checkout bytes, not a wholly clean committed test tree:
 inherited Mobile corpus edits remain preserved and outside the eventual single
 token-argument hunk. The Shared pin and inherited staging are unchanged. Native
 interaction, broader corpus acceptance and the catalog lifecycle follow-up above
-remain unqualified by this bounded component.
+remain unqualified by this bounded component. The catalog follow-up is qualified
+separately by the successor checkpoints above.

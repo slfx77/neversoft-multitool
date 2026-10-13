@@ -650,5 +650,20 @@
   "MeshBrowser.Scan.Canceled": "Scan canceled",
   "MeshBrowser.Scan.Failed": "Scan failed: {0}",
   "Levels.Empty.ModelsOnlyTitle": "No levels in this scan",
-  "Levels.Empty.ModelsOnlyDetail": "The last scan found {0:N0} model(s) but no world-scale content. Characters, props and collision meshes open in Meshes & Characters."
+  "Levels.Empty.ModelsOnlyDetail": "The last scan found {0:N0} model(s) but no world-scale content. Characters, props and collision meshes open in Meshes & Characters.",
+  "Status.MeshExportFailed": "Export failed: {0}",
+  "Status.MeshExportCanceled": "Export cancelled",
+  "Status.MeshConversionNoChecked": "Check at least one file to convert.",
+  "Levels.Render.ExportImage": "Export image as PNG...",
+  "Levels.Render.SelectLevel": "Select a level to render.",
+  "Levels.Render.OutputSize": "Output: {0} px on the long edge, framed to the whole level (azimuth {1:0.#}, elevation {2:0.##}).",
+  "Levels.Export.InvalidWorldzoneScale": "Worldzone scale must be a positive number.",
+  "Levels.Export.EmptyView": "Nothing to export in this view.",
+  "Levels.Export.ImageWritten": "Wrote {0} x {1} px -> {2}",
+  "Levels.Map.Ready": "{0} - {1} {2} x {3} px",
+  "Levels.Map.Empty": "{0}: no {1} to show.",
+  "Levels.Layer.Art": "Artwork",
+  "Levels.Layer.CollisionHeightfield": "Collision",
+  "Levels.Layer.CollisionOverArt": "Collision over artwork",
+  "Levels.Layer.CollisionDiagnostic": "Collision diagnostic"
 }

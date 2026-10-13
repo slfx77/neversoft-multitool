@@ -82,6 +82,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private MeshFileEntry? _xbxSkeletonPreviewEntry;
     private XbxSkeletonSelection? _xbxSkeletonPreviewSelection;
 
+    /// <summary>Creates retained model tools and routes export failures through the admitted workflow status owner.</summary>
     public MeshConverterTab()
     {
         InitializeComponent();
@@ -120,7 +121,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             ConversionDiagnosticsButton, ConversionDiagnosticsDetails, ConversionDiagnosticsPages);
         _exportWorkflow = new MeshExportWorkflow(
             AcquireExportSourceLease,
-            UpdateUiState, error => ExportStatus.SetStatus($"Export failed: {error.Message}"),
+            UpdateUiState, error => ExportStatus.SetStatusResource("Status.MeshExportFailed", error.Message),
             _operationCoordinator.Dispose);
         _animExporter = new MeshConverterTabAnimationExporter(
             _operationCoordinator,
@@ -2204,7 +2205,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var checkedEntries = _items.Where(i => i.IsChecked).ToList();
         if (checkedEntries.Count == 0)
         {
-            ExportStatus.SetStatus("Check at least one file to convert.");
+            ExportStatus.SetStatusResource("Status.MeshConversionNoChecked");
             return;
         }
 
