@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-10-13",
+  "status": "source-bound analytical inventory; successor build and test qualification belongs to the root session",
+  "baseCommit": "fbebabf7747ac4deef6222e6db2a87655a4cb4fe",
+  "sharedPin": "8e7fe705633ae390a5d8cc657ba3fdddcb800bf8",
+  "scope": "New nested-JAR stream capture and changed ownership callables, plus all declared callables in its focused test file. Ordinary full-file/export byte APIs and non-JAR admission are excluded. Signatures normalize whitespace only; each source ID binds every referencing callable to that file's exact byte SHA256.",
+  "sources": {
+    "base": {
+      "path": "src/NeversoftMultitool/Core/Formats/ArchiveFs/ArchiveFileSystemBase.cs",
+      "sha256": "d6a4a3cd69cda3c33f5c3bb55906ffd7f98e269cb1b159b3d53e7e5642153f39"
+    },
+    "jar": {
+      "path": "src/NeversoftMultitool/Core/Formats/ArchiveFs/JarArchiveFileSystem.cs",
+      "sha256": "350d3eeb07490fb98d2db2c3c6afd8c93af3c91619b5f96b330c899d3e37cdd7"
+    },
+    "tests": {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/ArchiveFs/NestedJarCapturedInputTests.cs",
+      "sha256": "f3c2a76a21d55c739e603ad9cf48c5dd3b857932c7bf7f32f6da4f01839e58e4"
+    }
+  },
+  "variables": {
+    "n": "Complete decoded nested JAR byte extent supplied by the original parent entry cursor; existing int-sized admission remains.",
+    "s": "Stored/compressed parent member bytes consumed to produce n; parent decoding and admission costs are delegated, not assumed constant.",
+    "e": "Central-directory record count, including directory records, with O(e) ZipArchive and archive-entry metadata.",
+    "L": "Total variable-length central-directory metadata and decoded path/name storage, including existing parent/display path strings where copied.",
+    "P": "Sum of slash-prefix lengths allocated and hashed by the existing JarArchive.GetFileList path-collision loop; deep paths can make P exceed L.",
+    "b": "Shared capture copy buffer: 64 KiB pooled staging; allocator bucket and codec buffers are additional constant-sized implementation costs.",
+    "c": "Already retained caller-owned parent buffers, indexes and caches. No new payload cache is introduced; capture does not eliminate existing c.",
+    "m": "Parent entry count, used by membership checks in existing backends and the test parent.",
+    "q,r": "Exception-graph nodes examined and retirement prerequisites visited or retained; underlying disposal work remains delegated.",
+    "p,N": "Decoded selected member bytes and outer package bytes in tests; explicit fixture and compatibility byte arrays retain these sizes.",
+    "f": "Test ObservedInput fragment/scratch size: 17 bytes; each successful read copies at most f bytes.",
+    "h": "Entry-name length examined by extension/admission gates.",
+    "Tparent,Sparent,Dparent": "Time, additional managed space and live temporary disk needed by parent.OpenRead, including any parent-format decode or snapshot.",
+    "Tcleanup": "Underlying close, snapshot deletion and retry work; includes any relevant ZipArchive entry traversal.",
+    "Top,Sop,Dop": "Time, space and external disk costs of a supplied operation or stream factory."
+  },
+  "costModels": {
+    "capture": {
+      "time": "Expected O(Tparent + n + e + L + P); capture reads and hashes all n before ZIP validation. Dictionary lookup assumptions exclude adversarial hash-collision degradation.",
+      "auxiliaryManagedSpace": "O(Sparent + b + e + L); ZipArchive metadata and the new entry list are not constant space. Prefix temporaries have cumulative O(P) allocation; retained/live algorithmic metadata is O(e + L), with GC-dependent transient allocation pressure.",
+      "retainedManagedSpace": "O(e + L) child metadata and constant owner chain, in addition to existing caller-owned c. Lazy child lookup indexes, if later used, add O(e + L).",
+      "externalDisk": "O(n) independent child snapshot until retirement; capture writes n and central-directory admission reads metadata. If parent.OpenRead also snapshots this member, transient disk includes Dparent = O(n), so two n-sized snapshots can coexist. Child ownership does not retain the original entry cursor after successful admission.",
+      "cache": "No new whole-payload byte array or cache. Existing parent caches/buffers and metadata remain accounted separately as c."
+    },
+    "admission": {
+      "time": "O(h) gate work plus capture on admitted JARs; failure additionally pays O(q + r + Tcleanup). Depth rejection is O(1).",
+      "auxiliaryManagedSpace": "O(h) local path/extension allocations plus capture; failure projection may retain O(q + r) traversal/owner state.",
+      "externalDisk": "Capture costs when admitted. Failure cleanup deletes the snapshot, or retains O(n) disk with an explicit retry owner when retirement fails."
+    },
+    "constructor": {
+      "time": "O(1) reference assignment and lazy-index setup; does not copy or enumerate entries.",
+      "auxiliaryManagedSpace": "O(1) new local owner state; references retain the existing O(e + L) metadata and parent reference.",
+      "externalDisk": "No new I/O; ownership references retain the already captured O(n) snapshot."
+    },
+    "failedRetirement": {
+      "time": "O(q + r + Tcleanup) for exception-owner projection and one cleanup attempt; a pending prerequisite is attached without an immediate retry.",
+      "auxiliaryManagedSpace": "O(q + r) projection/owner state plus underlying cleanup costs; original exception identity is retained.",
+      "externalDisk": "No new capture. Existing O(n) snapshot is deleted on completed cleanup or retained until explicit retry succeeds."
+    },
+    "retirement": {
+      "time": "O(r + Tcleanup); read-mode ZIP retirement may traverse O(e) existing entries. Lock/scheduler/I/O wait duration is not bounded by this operation count.",
+      "auxiliaryManagedSpace": "O(1) wrapper task/closure state beyond existing owner, metadata and delegated cleanup state.",
+      "externalDisk": "No new payload write; successful retirement releases the O(n) snapshot. Failed attempts retain reachable ownership for retry; OS file-deletion latency is not measured."
+    },
+    "contextBoundary": {
+      "time": "O(Top) plus constant scheduling/wait setup; executes directly on an ordinary worker or queues exactly one default-scheduler task for a context/custom-scheduler caller.",
+      "auxiliaryManagedSpace": "O(Sop + 1) wrapper state; no payload copy by this helper.",
+      "externalDisk": "Dop only; thread scheduling and external wait latency are not asserted constant."
+    },
+    "testPackage": {
+      "time": "Capture plus existing fixture ZIP encoding/decoding, assertions and byte comparisons, O(N + n + p + e + L + P) for these bounded stored-size fixtures plus delegated codec work. Repeated parsing/copying occurs a fixed number of times.",
+      "auxiliaryManagedSpace": "O(N + n + p + b + e + L); fixture MemoryStreams, ToArray/range copies and explicit compatibility ReadEntry results intentionally allocate full arrays in tests.",
+      "externalDisk": "O(n + p) snapshots, plus any outer/parent snapshot cost. Parent and child snapshots can overlap. No unbounded corpus or cache."
+    },
+    "testFailure": {
+      "time": "O(n + q + r + Tcleanup) upper bound for capture/failure/retry; failing reads stop after a bounded fragment past the configured offset.",
+      "auxiliaryManagedSpace": "O(n + b + q + r); fixture input arrays are intentionally retained, and ObservedInput adds f bytes.",
+      "externalDisk": "O(n) upper bound for partial/completed snapshot; cleanup or explicit retry removes it."
+    },
+    "constant": {
+      "time": "O(1)",
+      "auxiliaryManagedSpace": "O(1)",
+      "externalDisk": "None"
+    },
+    "observedRead": {
+      "time": "O(min(requested bytes, f, remaining bytes)), or O(1) to throw the configured original failure. Span delivery includes one bounded scratch-to-destination copy.",
+      "auxiliaryManagedSpace": "O(f) preallocated scratch per input, O(1) per call; existing borrowed input array is retained separately.",
+      "externalDisk": "None"
+    }
+  },
+  "productionCallables": [
+    { "source": "base", "type": "ArchiveFileSystemBase", "signature": "public IArchiveFileSystem? TryOpenNested(ArchiveEntry entry)", "cost": "admission", "scope": "Only new .jar branch and unchanged preceding gates; non-JAR body excluded." },
+    { "source": "jar", "type": "JarArchiveFileSystem", "signature": "private JarArchiveFileSystem(ZipArchive archive, string displayPath, string containerPath, int depth, IArchiveFileSystem? parent, List<ArchiveEntry> entries, MediaInputOwner? inputOwner = null)", "cost": "constructor" },
+    { "source": "jar", "type": "JarArchiveFileSystem", "signature": "internal static JarArchiveFileSystem OpenNested(IArchiveFileSystem parent, ArchiveEntry entry)", "cost": "capture", "failureCost": "failedRetirement", "note": "Intermediate cursor owner remains necessary if preparation construction throws; the narrow analyzer suppression changes no runtime work." },
+    { "source": "jar", "type": "JarArchiveFileSystem", "signature": "private static void RetireFailedNestedInput(Exception failure, MediaInputOwner owner)", "cost": "failedRetirement" },
+    { "source": "jar", "type": "JarArchiveFileSystem", "signature": "private static async Task RetireOwnerAsync(MediaInputOwner owner)", "cost": "retirement" },
+    { "source": "jar", "type": "JarArchiveFileSystem", "signature": "private static void RunWithoutCapturedContext(Action operation)", "cost": "contextBoundary" },
+    { "source": "jar", "type": "JarArchiveFileSystem", "signature": "protected override void Dispose(bool disposing)", "cost": "retirement", "note": "disposing=false is constant local work; nested child ownership uses the context boundary. Existing nonnested branch is unchanged." },
+    { "source": "jar", "type": "JarArchiveFileSystem", "signature": "public override Stream OpenRead(ArchiveEntry entry, CancellationToken cancellationToken = default)", "change": "remarks only", "cost": "Existing implementation unchanged: O(e) membership plus complete selected-member decode/hash/capture; O(b) managed staging plus codec buffers and existing metadata; O(p) independent temporary disk. Not a new nested-admission optimization." }
+  ],
+  "testCallables": [
+    { "source": "tests", "type": "NestedJarCapturedInputTests", "signature": "public void RealJarParentKeepsListingAndMemberBytesAfterRetirement()", "cost": "testPackage", "cases": 1 },
+    { "source": "tests", "type": "NestedJarCapturedInputTests", "signature": "public void ExactOccurrenceStreamsOnceAndCapturesIndependentBytes()", "cost": "testPackage", "cases": 1, "note": "Array clearing is O(n); exact descriptor callback is constant and creates no replacement occurrence." },
+    { "source": "tests", "type": "NestedJarCapturedInputTests", "signature": "public void MalformedPackageRejectsAfterCompleteCapture(string kind)", "cost": "testPackage", "cases": 4, "note": "Independent legacy IsJar parsing adds a fixed second metadata pass; rejection still follows complete capture." },
+    { "source": "tests", "type": "NestedJarCapturedInputTests", "signature": "public async Task SourceReadFailureRetiresOrRetainsItsExactOwner(bool failClose)", "cost": "testFailure", "cases": 2 },
+    { "source": "tests", "type": "NestedJarCapturedInputTests", "signature": "public async Task CompletedCaptureWithFailedSourceCloseRemainsRetryable()", "cost": "testFailure", "cases": 1, "note": "Also pays fixture package construction from testPackage; one explicit retirement retry, no retry loop." },
+    { "source": "tests", "type": "NestedJarCapturedInputTests", "signature": "public void SourceCancellationPropagatesUnchangedAndRetiresCursor()", "cost": "testFailure", "cases": 1 },
+    { "source": "tests", "type": "NestedJarCapturedInputTests", "signature": "public void ExistingAdmissionGatesDoNotOpenSources(string name, int depth)", "cost": "O(h) time/extension storage, constant fixture state, zero source reads and disk", "cases": 2 },
+    { "source": "tests", "type": "NestedJarCapturedInputTests", "signature": "public async Task StoredJarPreservesDeclaredEntrySizeLimit()", "cost": "O(n) fixture encoding/write plus constant declared-size rejection; O(n) fixture array and O(n) fixture disk, no nested snapshot", "cases": 1 },
+    { "source": "tests", "type": "NestedJarCapturedInputTests", "signature": "public async Task SynchronousOwnershipDoesNotRequireCallerContextPumping()", "cost": "testPackage", "cases": 1, "note": "One background thread/TCS and constant test scheduler state; anonymous ThreadStart pays the enclosed capture/read/retirement work. WaitAsync is bounded to 10 seconds, not a complexity or performance guarantee." },
+    { "source": "tests", "type": "NestedJarCapturedInputTests", "signature": "private static ArchiveEntry Entry(long size)", "cost": "constant" },
+    { "source": "tests", "type": "NestedJarCapturedInputTests", "signature": "private static byte[] RejectedPackage(string kind)", "cost": "O(n + p + e + L) fixture encode/copy time plus delegated compression, O(n + p + e + L) managed arrays/metadata, no disk; truncated branch adds one O(n) range copy" },
+    { "source": "tests", "type": "NestedJarCapturedInputTests", "signature": "private static async Task RetireFailureAsync(Exception failure)", "cost": "retirement", "note": "Constant marker lookup/assertion plus exactly one delegated DisposeAsync attempt." },
+    { "source": "tests", "type": "NestedJarCapturedInputTests.StreamingParent", "signature": "private sealed class StreamingParent(IReadOnlyList<ArchiveEntry> entries, Func<ArchiveEntry, Stream> open, int depth = 0)", "cost": "O(1) constructor setup; retains supplied O(m) descriptor references and factory captures, no copied array or disk", "kind": "primary constructor" },
+    { "source": "tests", "type": "NestedJarCapturedInputTests.StreamingParent", "signature": "public override byte[] ReadEntry(ArchiveEntry entry)", "cost": "constant", "note": "Always throws; never materializes input." },
+    { "source": "tests", "type": "NestedJarCapturedInputTests.StreamingParent", "signature": "public override Stream OpenRead(ArchiveEntry entry, CancellationToken cancellationToken = default)", "cost": "O(m + Top) time from membership assertion and factory; O(1 + Sop) auxiliary space; Dop external disk. Current factories return an existing cursor or throw." },
+    { "source": "tests", "type": "NestedJarCapturedInputTests.StreamingParent", "signature": "protected override void Dispose(bool disposing)", "cost": "constant" },
+    { "source": "tests", "type": "NestedJarCapturedInputTests.StreamingParent", "signatures": ["internal int OpenCalls { get; private set; }", "internal bool WasDisposed { get; private set; }"], "cost": "constant", "kind": "property accessors" },
+    { "source": "tests", "type": "NestedJarCapturedInputTests.ObservedInput", "signature": "private sealed class ObservedInput(byte[] bytes)", "cost": "O(1) setup plus O(f) scratch initialization; retains supplied n-byte array without cloning; O(f) new managed storage, no disk", "kind": "primary constructor" },
+    { "source": "tests", "type": "NestedJarCapturedInputTests.ObservedInput", "signature": "public override int Read(Span<byte> buffer)", "cost": "observedRead", "note": "Calls the base byte-array overload explicitly; avoids MemoryStream subclass span/array virtual recursion." },
+    { "source": "tests", "type": "NestedJarCapturedInputTests.ObservedInput", "signature": "public override int Read(byte[] buffer, int offset, int count)", "cost": "observedRead" },
+    { "source": "tests", "type": "NestedJarCapturedInputTests.ObservedInput", "signature": "protected override void Dispose(bool disposing)", "cost": "constant", "note": "Memory-only release counter and optional existing exception; base MemoryStream owns no file." },
+    { "source": "tests", "type": "NestedJarCapturedInputTests.ObservedInput", "signatures": ["internal long BytesRead { get; private set; }", "internal int MaximumRequest { get; private set; }", "internal int ReleaseAttempts { get; private set; }", "internal int CloseFailures { get; set; }", "internal Exception? ReadFailure { get; init; }", "internal int FailureOffset { get; init; }", "internal IOException CloseFailure { get; }"], "cost": "constant", "kind": "property accessors" },
+    { "source": "tests", "type": "NestedJarCapturedInputTests.NonPumpingContext", "signature": "internal int Posts => _posts", "cost": "constant", "kind": "property accessor" },
+    { "source": "tests", "type": "NestedJarCapturedInputTests.NonPumpingContext", "signature": "public override void Post(SendOrPostCallback d, object? state)", "cost": "constant", "note": "Interlocked increment only; intentionally does not queue or retain the callback." }
+  ],
+  "limits": [
+    "Analytical source inventory, not benchmark evidence or a build/test pass claim. Fourteen focused cases are declared; root owns qualification and preserves the initial helper-recursion failure evidence.",
+    "Anonymous assertions, factories and cleanup callbacks are charged to their enclosing callable; no separate unbounded worker or cache is introduced.",
+    "Original format validation, entry-size/expansion/count limits and maximum nesting depth are unchanged. Metadata parsing can allocate before validation rejects an archive.",
+    "Costs include retained ZIP metadata and snapshot disk; they do not claim O(1) total memory. Existing byte-array compatibility/export routes, parent caches and non-JAR admission are not optimized by this component.",
+    "No new cancellation API: synchronous TryOpenNested retains its existing signature and source-raised cancellation behavior. Scheduling, filesystem, compression, GC and cleanup retry latency are not measured here."
+  ]
+}

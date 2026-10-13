@@ -1,5 +1,7 @@
 using System.IO.Compression;
 using NeversoftMultitool.Core.Formats.Archives;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 
@@ -7,14 +9,16 @@ namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 internal sealed class JarArchiveFileSystem : ArchiveFileSystemBase
 {
     private readonly ZipArchive _archive;
+    private readonly MediaInputOwner? _inputOwner;
     private readonly Lock _gate = new();
     private bool _disposed;
 
     private JarArchiveFileSystem(ZipArchive archive, string displayPath, string containerPath,
-        int depth, IArchiveFileSystem? parent, List<ArchiveEntry> entries)
+        int depth, IArchiveFileSystem? parent, List<ArchiveEntry> entries, MediaInputOwner? inputOwner = null)
         : base(displayPath, containerPath, ArchiveAssetType.Jar, depth, entries, parent)
     {
         _archive = archive;
+        _inputOwner = inputOwner;
     }
 
     internal static JarArchiveFileSystem Open(string path)
@@ -53,6 +57,88 @@ internal sealed class JarArchiveFileSystem : ArchiveFileSystemBase
         }
     }
 
+    /// <summary>Captures a nested JAR through its original entry cursor before admitting the central directory.</summary>
+    /// <param name="parent">The borrowed parent filesystem, retained by the caller throughout preparation.</param>
+    /// <param name="entry">The exact original nested package occurrence, without a name lookup.</param>
+    /// <returns>A child owning its ZIP reader and independent snapshot, never the parent filesystem.</returns>
+    /// <exception cref="IOException">Complete input capture, ZIP admission or original-cursor retirement fails.</exception>
+    /// <exception cref="ArgumentException">The cursor cannot provide the existing readable, seekable package.</exception>
+    /// <remarks>The original synchronous, int-sized full-input admission remains before JAR validation. Shared
+    /// bounds the copy buffer and owns temporary storage; successful capture retires the original entry cursor
+    /// before publication. Failed cleanup remains reachable through existing ordered retirement markers.</remarks>
+    internal static JarArchiveFileSystem OpenNested(IArchiveFileSystem parent, ArchiveEntry entry)
+    {
+        var owner = new MediaInputOwner();
+        try
+        {
+            if (parent is FileArchiveFileSystem or BufferArchiveFileSystem && entry.Size > int.MaxValue)
+            {
+                throw new InvalidDataException(
+                    $"{parent.DisplayPath}::{entry.FullName}: entry size {entry.Size} exceeds the 2 GB per-entry limit.");
+            }
+            var source = parent.OpenRead(entry, CancellationToken.None);
+#pragma warning disable S1854 // The catch must own source if ArchiveSnapshotPreparation construction throws before the next assignment.
+            owner = new MediaInputOwner(new ExploreArchiveOwner(source));
+#pragma warning restore S1854
+            var preparation = new ArchiveSnapshotPreparation(source, "JAR");
+            owner = new MediaInputOwner(preparation);
+            RunWithoutCapturedContext(preparation.Initialize);
+            var archive = new ZipArchive(preparation.Stream, ZipArchiveMode.Read, leaveOpen: true);
+            owner = new MediaInputOwner(new ExploreArchiveOwner(archive), owner);
+            var entries = JarArchive.GetFileList(archive);
+            return new JarArchiveFileSystem(archive, $"{parent.DisplayPath}::{entry.FullName}",
+                parent.ContainerPath, parent.NestingDepth + 1, parent, entries, owner);
+        }
+        catch (Exception failure)
+        {
+            RetireFailedNestedInput(failure, owner);
+            throw;
+        }
+    }
+
+    /// <summary>Retires failed admission resources after marked prerequisites without replacing the original error.</summary>
+    /// <param name="failure">The original opening, capture or central-directory error.</param>
+    /// <param name="owner">The captured cursor, preparation or ZIP reader in dependency order.</param>
+    private static void RetireFailedNestedInput(Exception failure, MediaInputOwner owner)
+    {
+        var pending = AssetInputRetirement.GetRetirement(failure, "JarArchiveFileSystem.NestedInputRetirement",
+            [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]], []);
+        if (pending is not null)
+        {
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = new MediaInputOwner(pending, owner);
+            return;
+        }
+        try
+        {
+            RunWithoutCapturedContext(() => RetireOwnerAsync(owner).GetAwaiter().GetResult());
+        }
+        catch (Exception cleanup)
+        {
+            failure.Data["JarArchiveFileSystem.NestedCleanupFailure"] = cleanup;
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
+        }
+    }
+
+    /// <summary>Consumes exactly one asynchronous retirement attempt for the synchronous archive API.</summary>
+    /// <param name="owner">The existing ordered input owner.</param>
+    /// <returns>Completion of the attempt, including any retryable failure.</returns>
+    private static async Task RetireOwnerAsync(MediaInputOwner owner)
+        => await owner.DisposeAsync().ConfigureAwait(false);
+
+    /// <summary>Keeps synchronous ownership waits from capturing a caller's nonpumping context or custom scheduler.</summary>
+    /// <param name="operation">The existing initialization or retirement boundary, awaited before returning.</param>
+    /// <remarks>Ordinary worker calls stay on their original thread. Context-bound callers use the default
+    /// scheduler so Shared's asynchronous retirement can finish while this synchronous API is blocked.</remarks>
+    private static void RunWithoutCapturedContext(Action operation)
+    {
+        if (SynchronizationContext.Current is null && TaskScheduler.Current == TaskScheduler.Default)
+        {
+            operation();
+            return;
+        }
+        Task.Run(operation).GetAwaiter().GetResult();
+    }
+
     public override byte[] ReadEntry(ArchiveEntry entry)
     {
         lock (_gate)
@@ -78,7 +164,7 @@ internal sealed class JarArchiveFileSystem : ArchiveFileSystemBase
     /// <remarks>ZipArchive access remains under the original gate. The source owner and lease stay caller-owned;
     /// after admission, the captured cursor survives archive retirement and uses separate tokens for later reads.
     /// Opening still reads and validates the complete member, with bounded managed staging and O(member bytes)
-    /// temporary disk. Public array reads, extraction and nested package buffering remain explicit.</remarks>
+    /// temporary disk. Public array reads and nested non-JAR package buffering remain explicit.</remarks>
     public override Stream OpenRead(ArchiveEntry entry, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -103,7 +189,14 @@ internal sealed class JarArchiveFileSystem : ArchiveFileSystemBase
             lock (_gate)
             {
                 _disposed = true;
-                _archive.Dispose();
+                if (_inputOwner is null)
+                {
+                    _archive.Dispose();
+                }
+                else
+                {
+                    RunWithoutCapturedContext(() => RetireOwnerAsync(_inputOwner).GetAwaiter().GetResult());
+                }
             }
         }
 

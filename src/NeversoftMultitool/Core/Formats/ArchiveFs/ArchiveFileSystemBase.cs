@@ -1,5 +1,6 @@
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gob;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 
@@ -72,6 +73,21 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
         if (!ArchiveTypeDetector.CanNest(entry.Name))
         {
             return null;
+        }
+
+        if (ext == ".jar")
+        {
+            try
+            {
+                return JarArchiveFileSystem.OpenNested(this, entry);
+            }
+            catch (Exception failure) when (failure is InvalidDataException or IOException or ArgumentException
+                                               or OverflowException or NotSupportedException
+                && AssetInputRetirement.GetRetirement(failure, "ArchiveFileSystemBase.NestedJarRetirement",
+                    [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]], []) is null)
+            {
+                return null;
+            }
         }
 
         byte[] data;
