@@ -50,8 +50,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private readonly List<IAsyncDisposable> _retiredPreviewOwners = [];
     private Task _playbackRetirement = Task.CompletedTask;
     private bool _mediaDisposed;
-    private string _outputDir = "";
     private bool _outputManuallySet;
+    private bool _settingDefaultOutput;
     private DebouncedAction? _persistVolume;
     private CancellationTokenSource? _previewCts;
     private CancellationTokenSource? _scanCts;
@@ -70,6 +70,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     public AudioConverterTab()
     {
         InitializeComponent();
+        AudioOutputFolder.PathChanged += OutputPathChanged;
+        AudioOutputFolder.BrowseRequested += OutputBrowseRequested;
         _media = new NativeMediaSession(AudioPlayer);
         _media.Failed += OnPlaybackFailed;
         _browser = new AudioBrowserPresentation(AudioGallery, BrowserToolbar, ThumbnailCacheActions,
@@ -99,7 +101,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     {
         ArgumentNullException.ThrowIfNull(status);
         ObjectDisposedException.ThrowIf(_disposed, this);
-        _paneStatus ??= status.WithStatusAuthority(() => !_disposed, CancellationToken.None);
+        if (_paneStatus is null)
+        {
+            AudioOutputFolder.Initialize(status.Localization, "Audio.Output");
+            _paneStatus = status.WithStatusAuthority(() => !_disposed, CancellationToken.None);
+        }
         _status = status;
     }
 
@@ -307,6 +313,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         try
         {
             _disposed = true;
+            AudioOutputFolder.PathChanged -= OutputPathChanged;
+            AudioOutputFolder.BrowseRequested -= OutputBrowseRequested;
             _browser.PreviewRequested -= OnBrowserPreviewRequested;
             _browser.ExpansionRequested -= OnBrowserExpansionRequested;
             Unloaded -= AudioConverterTab_Unloaded;
@@ -1175,27 +1183,53 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         return separator < 0 ? normalized : normalized[(separator + 1)..];
     }
 
-    /// <summary>Chooses an independent output folder through the captured window; ignores dismissal and late results after disposal.</summary>
-    /// <param name="sender">The output-folder picker button.</param>
+    /// <summary>Updates next-job admission when the shared destination changes without retargeting active conversion.</summary>
+    /// <param name="sender">The retained shared output control.</param>
+    /// <param name="e">The native path-change notification after preceding validation clears.</param>
+    private void OutputPathChanged(object? sender, EventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        if (!_settingDefaultOutput)
+        {
+            _outputManuallySet = true;
+        }
+        UpdateUiState();
+    }
+
+    /// <summary>Uses Shared picker admission for the independent destination while the pane remains alive.</summary>
+    /// <param name="sender">The shared output-folder browse command.</param>
     /// <param name="e">The native activation notification.</param>
-    private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
+    private async void OutputBrowseRequested(object sender, RoutedEventArgs e)
     {
         if (_disposed || _paneStatus is not { } status)
         {
             return;
         }
-        var path = await status.PickFolderAsync();
-        if (path == null || _disposed)
+        try
         {
-            return;
+            var path = await AudioOutputFolder.PickAsync(() => status.PickFolderAsync(), () => !_disposed);
+            if (path is null || _disposed)
+            {
+                return;
+            }
+            // An explicit same-path choice still pins the destination against later input defaults.
+            _outputManuallySet = true;
+            UpdateUiState();
         }
-
-        _outputDir = path;
-        _outputManuallySet = true;
-        OutputPathText.Text = _outputDir;
-        UpdateUiState();
+        catch (Exception error)
+        {
+            if (!_disposed)
+            {
+                status.SetStatus(error.Message);
+            }
+        }
     }
 
+    /// <summary>Follows the accepted input default until the user types or explicitly chooses an output.</summary>
+    /// <param name="dir">The existing automatic output derived from the current input.</param>
     private void DefaultOutputToInput(string dir)
     {
         if (_outputManuallySet)
@@ -1203,19 +1237,28 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             return;
         }
 
-        _outputDir = dir;
-        OutputPathText.Text = dir;
+        var previous = _settingDefaultOutput;
+        _settingDefaultOutput = true;
+        try
+        {
+            AudioOutputFolder.Path = dir;
+        }
+        finally
+        {
+            _settingDefaultOutput = previous;
+        }
         UpdateUiState();
     }
 
+    /// <summary>Reflects current source and destination availability without reopening an active conversion's admission.</summary>
     private void UpdateUiState()
     {
         var hasFiles = _sourceReady && !_disposed && _source is { } source && IsCurrent(source) && _parentFiles.Count > 0;
-        var hasOutput = !string.IsNullOrEmpty(_outputDir);
+        var hasOutput = !string.IsNullOrWhiteSpace(AudioOutputFolder.Path);
 
         EmptyStatePanel.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
         FileListCard.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
-        ConvertButton.IsEnabled = hasFiles && hasOutput;
+        ConvertButton.IsEnabled = hasFiles && hasOutput && _conversionController.CurrentActionStatus is null;
     }
 
     /// <summary>Expands the exact original bank through the same lazy path used by thumbnail context commands.</summary>
@@ -1461,18 +1504,26 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             : "Auto (detected)";
     }
 
+    /// <summary>Captures one validated absolute destination before the existing controller retains source and options.</summary>
+    /// <param name="sender">The existing conversion command.</param>
+    /// <param name="e">The native activation notification.</param>
     private async void ConvertButton_Click(object sender, RoutedEventArgs e)
     {
-        if (!_sourceReady || _source is not { } source || !IsCurrent(source))
+        if (_disposed || !_sourceReady || _source is not { } source || !IsCurrent(source)
+            || _conversionController.CurrentActionStatus is not null)
         {
             return;
         }
         var status = PaneStatusServices;
         try
         {
+            if (!AudioOutputFolder.TryCapturePath(out var outputDirectory) || outputDirectory is null)
+            {
+                return;
+            }
             var actionTask = _conversionController.ConvertAsync(
                 _parentFiles,
-                _outputDir,
+                outputDirectory,
                 GetSelectedVabSampleRate(),
                 (DispatcherQueue, status),
                 ConvertButton,
@@ -1483,6 +1534,13 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             await actionTask;
         }
         catch (Exception error) { ReportConversionFailure(status, error); }
+        finally
+        {
+            if (!_disposed)
+            {
+                UpdateUiState();
+            }
+        }
     }
 
     private async void CancelButton_Click(object sender, RoutedEventArgs e)

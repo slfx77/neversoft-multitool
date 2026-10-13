@@ -42,8 +42,8 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     private bool _disposed;
     private bool _ffmpegAvailable;
     private string _inputDir = string.Empty;
-    private string _outputDir = string.Empty;
     private bool _outputManuallySet;
+    private bool _settingDefaultOutput;
     private CancellationTokenSource? _probeCts;
     private readonly ScrollViewerPanGesture _panGesture = new();
     private readonly IDisposable _roundedClip;
@@ -52,6 +52,8 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     public VideoConverterTab()
     {
         InitializeComponent();
+        VideoOutputFolder.PathChanged += OutputPathChanged;
+        VideoOutputFolder.BrowseRequested += OutputBrowseRequested;
         _browser = new VideoBrowserPresentation(VideoGallery, VideoSearchToolbar, VideoTableHost);
         _browser.PreviewRequested += OnBrowserPreviewRequested;
         VideoSearchToolbar.SettingsFailed += OnBrowserSettingsFailed;
@@ -105,7 +107,11 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     {
         ArgumentNullException.ThrowIfNull(status);
         ObjectDisposedException.ThrowIf(_disposed, this);
-        _paneStatus ??= status.WithStatusAuthority(() => !_disposed, CancellationToken.None);
+        if (_paneStatus is null)
+        {
+            VideoOutputFolder.Initialize(status.Localization, "Video.Output");
+            _paneStatus = status.WithStatusAuthority(() => !_disposed, CancellationToken.None);
+        }
         _status = status;
     }
 
@@ -214,6 +220,8 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         if (!_disposed)
         {
             _disposed = true;
+            VideoOutputFolder.PathChanged -= OutputPathChanged;
+            VideoOutputFolder.BrowseRequested -= OutputBrowseRequested;
             Loaded -= OnBrowserLoaded;
             Unloaded -= VideoConverterTab_Unloaded;
             _browser.PreviewRequested -= OnBrowserPreviewRequested;
@@ -516,28 +524,52 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         }
     }
 
-    /// <summary>Chooses an independent output folder through the captured window; ignores dismissal and late results after disposal.</summary>
-    /// <param name="sender">The output-folder picker button.</param>
+    /// <summary>Updates next-job admission on shared destination edits while preserving the current job's captured output.</summary>
+    /// <param name="sender">The retained shared output control.</param>
+    /// <param name="e">The native path-change notification after preceding validation clears.</param>
+    private void OutputPathChanged(object? sender, EventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        if (!_settingDefaultOutput)
+        {
+            _outputManuallySet = true;
+        }
+        UpdateUiState();
+    }
+
+    /// <summary>Uses Shared picker admission for the independent destination, accepting source changes while alive.</summary>
+    /// <param name="sender">The shared output-folder browse command.</param>
     /// <param name="e">The native activation notification.</param>
-    private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
+    private async void OutputBrowseRequested(object sender, RoutedEventArgs e)
     {
         if (_disposed || _paneStatus is not { } status)
         {
             return;
         }
-        var path = await status.PickFolderAsync();
-        if (path == null || _disposed)
+        try
         {
-            return;
+            var path = await VideoOutputFolder.PickAsync(() => status.PickFolderAsync(), () => !_disposed);
+            if (path is null || _disposed)
+            {
+                return;
+            }
+            // Choosing the same automatic destination is still an explicit user preference.
+            _outputManuallySet = true;
+            UpdateUiState();
         }
-
-        _outputDir = path;
-        _outputManuallySet = true;
-        OutputPathText.Text = _outputDir;
-        UpdateUiState();
+        catch (Exception error)
+        {
+            if (!_disposed)
+            {
+                status.SetStatus(error.Message);
+            }
+        }
     }
 
-    /// <summary>Uses the current input folder until the user explicitly chooses another output folder.</summary>
+    /// <summary>Uses the current input folder until the user types or explicitly chooses an independent destination.</summary>
     /// <param name="dir">The source folder or archive's containing directory.</param>
     private void DefaultOutputToInput(string dir)
     {
@@ -546,8 +578,17 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
             return;
         }
 
-        _outputDir = dir;
-        OutputPathText.Text = dir;
+        var previous = _settingDefaultOutput;
+        _settingDefaultOutput = true;
+        try
+        {
+            VideoOutputFolder.Path = dir;
+        }
+        finally
+        {
+            _settingDefaultOutput = previous;
+        }
+        UpdateUiState();
     }
 
     /// <summary>
@@ -592,7 +633,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     private void UpdateUiState()
     {
         var hasFiles = _items.Count > 0;
-        var hasOutput = !string.IsNullOrEmpty(_outputDir);
+        var hasOutput = !string.IsNullOrWhiteSpace(VideoOutputFolder.Path);
 
         EmptyStatePanel.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
         FileListCard.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
@@ -621,16 +662,21 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <param name="e">The native activation notification.</param>
     private async void ConvertButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_disposed || !_sourceReady || _conversionSnapshot?.CancellationToken.IsCancellationRequested == true)
+        if (_disposed || !_sourceReady || _conversionSnapshot?.CancellationToken.IsCancellationRequested == true
+            || _conversionController.IsRunning)
         {
             return;
         }
         var status = PaneStatusServices;
         try
         {
+            if (!VideoOutputFolder.TryCapturePath(out var outputDirectory) || outputDirectory is null)
+            {
+                return;
+            }
             var actionTask = _conversionController.ConvertAsync(
                 _items,
-                _outputDir,
+                outputDirectory,
                 (DispatcherQueue, status),
                 ConvertButton,
                 CancelButton,

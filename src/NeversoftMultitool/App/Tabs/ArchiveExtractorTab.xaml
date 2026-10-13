@@ -6,7 +6,8 @@
   xmlns:loc="using:NeversoftMultitool"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:local="using:NeversoftMultitool"
-  xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing">
+  xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
+  xmlns:operations="using:Slfx77.Multitool.WinUI.Operations">
 
   <Grid Padding="16"
         VerticalAlignment="Stretch">
@@ -206,25 +207,22 @@
                 Click="OpenArchiveButton_Click"  loc:LiveText.Keys="Content=UI.SelectArchive" />
       </StackPanel>
 
-      <TextBlock Grid.Row="1" Grid.Column="0"
-                 Style="{StaticResource IoLabelStyle}"  loc:LiveText.Keys="Text=UI.Output" />
-      <TextBox x:Name="OutputPathText"
-               Grid.Row="1" Grid.Column="1"
-               IsReadOnly="True"
-               Style="{StaticResource IoTextBoxStyle}" />
+      <operations:OutputFolderControl x:Name="ArchiveOutputFolder"
+          Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,0,8,0"
+          AutomationProperties.AutomationId="Archives.Output" />
       <StackPanel Grid.Row="1" Grid.Column="2"
+                  VerticalAlignment="Bottom"
                   Style="{StaticResource IoButtonsPanelStyle}">
-        <Button
-                MinWidth="120"
-                Click="OutputBrowse_Click"  loc:LiveText.Keys="Content=UI.BrowseFolder" />
         <!-- Cancel occupies Extract's slot while an extraction runs. -->
         <Button
           x:Name="CancelButton"
+          AutomationProperties.AutomationId="Archives.CancelExtraction"
           MinWidth="120"
           Click="CancelButton_Click"
           Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.Cancel" />
         <Button
           x:Name="ExtractButton"
+          AutomationProperties.AutomationId="Archives.Extract"
           MinWidth="120"
           Click="ExtractButton_Click"
           IsEnabled="False"

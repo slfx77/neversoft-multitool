@@ -54,8 +54,8 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     private ArchiveExtractionFormat? _format;
     private CancellationTokenSource? _cts;
     private Task _cancellationDrain = Task.CompletedTask;
-    private string _outputDir = "";
     private bool _outputManuallySet;
+    private bool _settingDefaultOutput;
     private bool _loading;
     private bool _disposed;
     private long _sourceRevision;
@@ -72,6 +72,8 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         SharedTable.SetSource(FileTableHost, _filter.VisibleItems);
         SharedTable.SetProjectionChangedHandler(FileTableHost, RestoreFocusedRow);
         ArchiveSearchToolbar.SearchChanged += ArchiveSearchChanged;
+        ArchiveOutputFolder.PathChanged += OutputPathChanged;
+        ArchiveOutputFolder.BrowseRequested += OutputBrowseRequested;
         _openAction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
             error => ReportFailure(_openStatus, error));
         _outputAction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
@@ -158,6 +160,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         _exportPresentation = presentation;
         _localization = localization;
         ArchiveSearchToolbar.InitializeSearch(localization);
+        ArchiveOutputFolder.Initialize(localization, "Archives.Output");
         localization.Language.Changed += OnLanguageChanged;
         RefreshLanguage();
     }
@@ -304,10 +307,9 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                     });
                 }
                 _filter.ReplaceItems(_files);
-                if (!_outputManuallySet && Path.GetDirectoryName(path) is { Length: > 0 } archiveDir)
+                if (Path.GetDirectoryName(path) is { Length: > 0 } archiveDir)
                 {
-                    _outputDir = archiveDir;
-                    OutputPathText.Text = archiveDir;
+                    DefaultOutputToInput(archiveDir);
                 }
                 ArchiveNameText.Text = Path.GetFileName(path);
                 ArchiveTypeText.Text = result.Type;
@@ -508,8 +510,26 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Retains the output picker until completion and rejects a choice superseded by a new input.</summary>
-    private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
+    /// <summary>Retains a typed or picked destination independently of future automatic input defaults.</summary>
+    /// <param name="sender">The retained shared output control.</param>
+    /// <param name="e">The shared notification for the current path value.</param>
+    private void OutputPathChanged(object? sender, EventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        if (!_settingDefaultOutput)
+        {
+            _outputManuallySet = true;
+        }
+        UpdateUiState();
+    }
+
+    /// <summary>Retains Shared's output picker until completion and rejects a choice superseded by a new input.</summary>
+    /// <param name="sender">The shared output-folder browse command.</param>
+    /// <param name="e">The native activation notification.</param>
+    private async void OutputBrowseRequested(object sender, RoutedEventArgs e)
     {
         if (_disposed || _outputAction.IsBusy)
         {
@@ -525,16 +545,36 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             var requestStatus = status.WithStatusAuthority(() => outputRevision == _outputRevision, token: CancellationToken.None);
             _outputStatus = requestStatus;
             StatusAuthorityChanged?.Invoke();
-            var path = await requestStatus.PickFolderAsync();
+            var path = await ArchiveOutputFolder.PickAsync(() => requestStatus.PickFolderAsync(),
+                () => IsCurrentSource(sourceRevision) && outputRevision == _outputRevision);
             if (path is null || !IsCurrentSource(sourceRevision) || outputRevision != _outputRevision)
             {
                 return;
             }
-            _outputDir = path;
+            // Choosing the same automatic path still retains an explicit output choice for later inputs.
             _outputManuallySet = true;
-            OutputPathText.Text = path;
             UpdateUiState();
         });
+    }
+
+    /// <summary>Follows the accepted archive's directory until the user enters or picks an independent output.</summary>
+    /// <param name="directory">The unchanged automatic destination derived from the accepted input.</param>
+    private void DefaultOutputToInput(string directory)
+    {
+        if (_outputManuallySet)
+        {
+            return;
+        }
+        var previous = _settingDefaultOutput;
+        _settingDefaultOutput = true;
+        try
+        {
+            ArchiveOutputFolder.Path = directory;
+        }
+        finally
+        {
+            _settingDefaultOutput = previous;
+        }
     }
 
     /// <summary>Derives extraction admission from complete job ownership, never merely from cancellation being requested.</summary>
@@ -546,7 +586,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         }
         var busy = _extraction.IsBusy;
         ExtractButton.IsEnabled = !busy && !_loading && !_openAction.IsBusy && !_outputAction.IsBusy
-            && _format.HasValue && _files.Count > 0 && !string.IsNullOrEmpty(_outputDir);
+            && _format.HasValue && _files.Count > 0 && !string.IsNullOrWhiteSpace(ArchiveOutputFolder.Path);
         ExtractButton.Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
         CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         CancelButton.IsEnabled = busy && _cts is { IsCancellationRequested: false };
@@ -556,7 +596,11 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     private async void ExtractButton_Click(object sender, RoutedEventArgs e)
     {
         if (_disposed || _loading || _openAction.IsBusy || _outputAction.IsBusy || _extraction.IsBusy || _format is null
-            || _files.Count == 0 || string.IsNullOrEmpty(_outputDir))
+            || _files.Count == 0)
+        {
+            return;
+        }
+        if (!ArchiveOutputFolder.TryCapturePath(out var outputDirectory) || outputDirectory is null)
         {
             return;
         }
@@ -568,20 +612,20 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         await _extraction.RunAsync(() =>
         {
             StatusAuthorityChanged?.Invoke();
-            return ExtractAsync(status);
+            return IsCurrentSource(sourceRevision) ? ExtractAsync(status, outputDirectory) : Task.CompletedTask;
         });
     }
 
     /// <summary>Runs the common operation against captured original rows and suppresses obsolete UI callbacks.</summary>
     /// <returns>Completion after the extractor closes inputs, progress stops and the original token is disposed.</returns>
     /// <param name="status">Captured request authority whose terminal message survives job-counter cleanup.</param>
-    private async Task ExtractAsync(ScopedWindowWorkflowServices status)
+    /// <param name="output">The validated absolute destination captured before job admission and source leasing.</param>
+    private async Task ExtractAsync(ScopedWindowWorkflowServices status, string output)
     {
         var sourceRevision = _sourceRevision;
         var jobRevision = ++_jobRevision;
         var rows = _files.ToArray();
         var path = _archivePath;
-        var output = _outputDir;
         var format = _format!.Value;
         var archiveType = _archiveType;
         var progressLabel = DocumentText.Resource("ArchiveBrowser.ExtractionProgress", archiveType);
@@ -971,6 +1015,8 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             }
             _focusedRow = null;
             ArchiveSearchToolbar.SearchChanged -= ArchiveSearchChanged;
+            ArchiveOutputFolder.PathChanged -= OutputPathChanged;
+            ArchiveOutputFolder.BrowseRequested -= OutputBrowseRequested;
             SharedTable.SetProjectionChangedHandler(FileTableHost, null);
             if (_localization is { } localization)
             {
