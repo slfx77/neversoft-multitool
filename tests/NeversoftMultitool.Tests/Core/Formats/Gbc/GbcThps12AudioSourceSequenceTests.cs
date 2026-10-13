@@ -9,12 +9,12 @@ namespace NeversoftMultitool.Tests.Core.Formats.Gbc;
 public sealed class GbcThps12AudioSourceSequenceTests(TestPaths paths)
 {
     [Theory]
-    [InlineData("thps1", "Tony Hawk's Pro Skater (GBC - Variants)", 44)]
-    [InlineData("thps2", "Tony Hawk's Pro Skater 2 (GBC - Variants)", 47)]
+    [InlineData("thps1", "Tony Hawk's Pro Skater (2000-3, GBC - Final)", 44)]
+    [InlineData("thps2", "Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)", 47)]
     public void EveryLogicalMusicAndEffectSlotMatchesSourceInitializationAnd120EnqueueDrainSteps(
         string profile, string build, int expectedScenarios)
     {
-        var source = paths.FindSampleFile(build, "game.gbc");
+        var source = paths.FindGbcRom(build);
         Assert.SkipWhen(source == null, "GBC cartridge not available");
         var catalog = GbcThps12AudioCatalog.Load(File.ReadAllBytes(source), TestContext.Current.CancellationToken);
         using var golden = JsonDocument.Parse(File.ReadAllBytes(
