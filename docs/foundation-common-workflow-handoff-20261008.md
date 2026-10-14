@@ -1,6 +1,33 @@
 # Neversoft common-workflow handoff
 
-## Current material checkpoint — October 13
+## Shared PSP texture layout - October 13
+
+The application adopts exact Shared `95ff7d8b68ab96958f20cc86fa0007210583f303`.
+NMT's `PspGeTextureDecoder` delegates to
+`Slfx77.Multitool.Media.Images.PspGeTextureLayout.SwizzledByteOffset`.
+The fixed 16-byte by 8-row calculation is unchanged, including partial mip tile
+tails. Existing mesh/level callers still own normalized pitch, encoded bounds,
+palette, nibble order and original mip pixels. This reusable helper also allows
+Bethesda to use the same address calculation; its adapter adoption is separate.
+
+Shared's 11 address cases and 137 executed consumer cases pass; three explicit
+corpus sweeps remain unrun. Actual PSP image and mip comparisons pass for Remix
+and both Project 8 revisions. Full locked-mode portable and Windows builds pass
+with zero errors and 1,456/522 warnings. The 331/138 newly observed warning
+identities belong to Shared files unchanged since the prior pin; changed files
+have no findings. Diagnostic debt and unavailable NuGet advisory-service results
+remain open. The initial report checker rejected intentional `pending` corpus
+cases; its correction reused the passing test report without rerunning tests.
+Source/locks/inherited staging remain intact; inherited working edits were not
+included in the adoption commit. Evidence: canonical Shared
+`docs/validation/psp-ge-layout-20261013.json`.
+The exact pin also includes four previously integrated Shared projected-animation
+bound refinements since NMT's previous `8e7fe705`; their presence does not qualify
+complete animated conversion. Existing native effect, HAnim and winding refusals
+remain. PS2 GS and RenderWare extraction require separate implementation and
+provenance review. No native GUI/GPU or clean-checkout release claim is made.
+
+## Material checkpoint before PSP adoption — October 13
 
 [BSP/DFF material payload reuse](neversoft-material-payload-20261013.md) retains
 raw DFF alpha/FIX metadata through the existing normalized writer. Its bounded
