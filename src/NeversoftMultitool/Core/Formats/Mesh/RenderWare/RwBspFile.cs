@@ -507,7 +507,7 @@ public static class RwBspFile
 
             if (mType == RW_MATERIAL)
             {
-                materials.Add(ParseMaterial(data, ref offset, matEnd));
+                materials.Add(ParseMaterial(data, ref offset, matEnd, Math.Min(matEnd, endOffset)));
             }
 
             offset = matEnd;
@@ -516,7 +516,13 @@ public static class RwBspFile
         return materials.ToArray();
     }
 
-    private static RwMaterial ParseMaterial(byte[] data, ref int offset, int endOffset)
+    /// <summary>Parses legacy material fields while limiting blend observations to the enclosing material list.</summary>
+    /// <param name="data">The borrowed world bytes.</param>
+    /// <param name="offset">The existing material cursor, advanced through its header and texture.</param>
+    /// <param name="endOffset">The declared material boundary used by compatibility parsing.</param>
+    /// <param name="observationEnd">The material boundary intersected with its enclosing material list.</param>
+    /// <returns>The parsed material, including blend fields only from bounded declarations.</returns>
+    private static RwMaterial ParseMaterial(byte[] data, ref int offset, int endOffset, int observationEnd)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
         {
@@ -565,44 +571,7 @@ public static class RwBspFile
             }
         }
 
-        // Parse Extension chunk for Neversoft material plugin (blend mode)
-        byte gsAlpha = 0;
-        byte gsAlphaFix = 0;
-        while (offset < endOffset && offset + 12 <= data.Length)
-        {
-            if (!TryReadAnyChunk(data, ref offset, endOffset, out var extType, out var extSize))
-            {
-                break;
-            }
-
-            var extEnd = offset + (int)extSize;
-            if (extType == RW_EXTENSION)
-            {
-                // Walk extension children looking for NS material plugin
-                var extOffset = offset;
-                while (extOffset + 12 <= extEnd)
-                {
-                    if (!TryReadAnyChunk(data, ref extOffset, extEnd, out var plgType, out var plgSize))
-                    {
-                        break;
-                    }
-
-                    if (plgType == RW_NS_MATERIAL_PLG && plgSize >= 44)
-                    {
-                        // NS plugin header: word[9] byte 1 = GS ALPHA blend mode,
-                        // word[10] byte 1 = FIX value
-                        gsAlpha = data[extOffset + 37];
-                        gsAlphaFix = data[extOffset + 41];
-                    }
-
-                    extOffset += (int)plgSize;
-                }
-
-                break;
-            }
-
-            offset = extEnd;
-        }
+        RwNeversoftMaterialPayload.ReadFirstExtension(data, offset, observationEnd, out var gsAlpha, out var gsAlphaFix);
 
         return new RwMaterial
         {

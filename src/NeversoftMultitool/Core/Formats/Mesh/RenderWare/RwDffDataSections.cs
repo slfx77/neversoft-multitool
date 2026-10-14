@@ -102,7 +102,8 @@ internal static class RwDffDataSections
 
             if (materialType == RW_MATERIAL)
             {
-                materials.Add(ParseMaterial(data, ref offset, materialEnd, ref nativePreviewUnsupportedReason));
+                materials.Add(ParseMaterial(data, ref offset, materialEnd, Math.Min(materialEnd, endOffset),
+                    ref nativePreviewUnsupportedReason));
             }
             else
             {
@@ -179,7 +180,13 @@ internal static class RwDffDataSections
     }
 
     /// <summary>Retains compatibility material factors and observes otherwise skipped effect/texture declarations.</summary>
-    private static RwMaterial ParseMaterial(byte[] data, ref int offset, int endOffset,
+    /// <param name="data">The borrowed DFF bytes.</param>
+    /// <param name="offset">The existing cursor advanced through the material header and texture.</param>
+    /// <param name="endOffset">The declared material boundary used by compatibility parsing.</param>
+    /// <param name="observationEnd">The material boundary intersected with its enclosing material list.</param>
+    /// <param name="nativePreviewUnsupportedReason">Retains the first unrepresented or malformed declaration.</param>
+    /// <returns>The material factors and bounded source metadata without qualifying unknown effects.</returns>
+    private static RwMaterial ParseMaterial(byte[] data, ref int offset, int endOffset, int observationEnd,
         ref string? nativePreviewUnsupportedReason)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
@@ -211,6 +218,7 @@ internal static class RwDffDataSections
         var diffuse = BitConverter.ToSingle(data, pos);
 
         offset += (int)structSize;
+        RwNeversoftMaterialPayload.ReadFirstExtension(data, offset, observationEnd, out var gsAlpha, out var gsAlphaFix);
 
         string? textureName = null;
         string? maskName = null;
@@ -263,7 +271,9 @@ internal static class RwDffDataSections
             TextureSampler = textureSampler,
             Ambient = ambient,
             Specular = specular,
-            Diffuse = diffuse
+            Diffuse = diffuse,
+            GsAlpha = gsAlpha,
+            GsAlphaFix = gsAlphaFix
         };
     }
 

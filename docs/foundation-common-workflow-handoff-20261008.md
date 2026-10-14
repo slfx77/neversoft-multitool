@@ -1,5 +1,18 @@
 # Neversoft common-workflow handoff
 
+## Current material checkpoint — October 13
+
+[BSP/DFF material payload reuse](neversoft-material-payload-20261013.md) retains
+raw DFF alpha/FIX metadata through the existing normalized writer. Its bounded
+reader preserves material-extension ordering and excludes sibling bytes. DFF's
+existing texture/material alpha policy remains unchanged; the raw fields do not
+qualify complete GS blend/depth behavior. The native fallback remains in place.
+Exact Shared `8e7fe705` is unchanged. Full locked portable/Windows builds pass
+with 921/311 warnings, zero errors and no introduced warning identities or
+changed-file findings. All 219 executed cases pass, including 30 new and both
+real fixtures; thirteen existing explicit corpus cases are unrun. GUI/GPU and
+complete animated conversion acceptance remain open.
+
 ## October 13 XA conversion, discovery and playback increments
 
 [Standalone XA processing and playback](xa-streaming-20261013.md) use existing

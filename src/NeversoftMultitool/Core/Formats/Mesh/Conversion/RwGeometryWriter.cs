@@ -187,7 +187,9 @@ internal static class RwGeometryWriter
             }
         }
 
-        if (material.A < 255 || material.IsBlend)
+        // DFF retains the GS fields as metadata, but its complete blend/depth state
+        // is not represented here. Preserve texture-alpha classification until it is.
+        if (material.A < 255 || forBsp && material.IsBlend)
         {
             renderMaterial.AlphaMode = ModelAlphaMode.Blend;
         }
