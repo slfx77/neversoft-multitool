@@ -1,5 +1,40 @@
 # Neversoft common-workflow handoff
 
+## Counted PNG/GIF batch exports - October 14
+
+Checked Models/Levels PNG and GIF exports now use Shared `SequentialOperation`
+through the portable `MeshRenderBatchOperation` adapter. The duplicate batch
+loops are removed. Input occurrences remain independent even with equal names;
+output planning, renderers, source leases, skeleton selection, world options and
+CLI conventions remain their existing implementations.
+
+Successful writer returns produce immediate path receipts. A later object-review
+view failure or cancellation retains earlier files and discloses their relative
+paths. Native terminal counts reconcile from retained results rather than queued
+progress callbacks. Empty/zero-frame GIF renders count as skipped, even if an
+older destination exists. Original worker, status and completion failures remain
+available together by reference identity. PNG cancellation is checked before
+preparation and between completed views; an in-progress draw or GIF encode still
+finishes before cancellation can settle.
+
+All 32 affected portable cases pass, including 11 new injected-renderer cases.
+Full locked final portable/Windows builds report 311/311 emitted warnings, zero
+errors and no new warning identities or scoped findings. Incremental outputs do
+not clear existing diagnostic debt. The initial S3267 and private-parameter
+CA1859 findings have corrected successors. The Windows-only cancellation/helper
+changes are excluded by the portable App source rule and qualified in the actual
+Windows build. Scoped WinUI review passed. Source, locks and inherited staging
+are preserved; the Shared pin remains exact
+`6218a86aebfe98398ae89f3bc0d8e95a150cd850`.
+
+Native GUI, rendered pixels/animation, real cancellation latency and clean
+recursive/platform/publish checks remain open. `RenderPngSingleAsync`,
+`RenderPngEntryAsync` and `RenderGifSingleAsync` retain their existing paths and
+are separate adoption work. These tests do not establish rendering fidelity.
+Receipt: Shared `docs/validation/nmt-render-batch-20261014.json`; bounded packet:
+`TestOutput/nmt-render-batch-20261014`.
+
+
 ## Retained model actions and JAR inputs - October 14
 
 The candidate adopts exact Shared `6218a86aebfe98398ae89f3bc0d8e95a150cd850`.
