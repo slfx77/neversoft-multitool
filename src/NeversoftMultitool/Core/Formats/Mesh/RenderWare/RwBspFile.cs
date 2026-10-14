@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Numerics;
+using Slfx77.Multitool.Media.RenderWare;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 
@@ -18,11 +19,20 @@ public static class RwBspFile
     private const int WorldNormals = 0x10;
     private const int WorldTextured2 = 0x80;
 
+    /// <summary>Reads a file and extracts its supported WORLD geometry and materials.</summary>
+    /// <param name="filePath">The BSP file path.</param>
+    /// <returns>Owned geometry with the original world declarations.</returns>
+    /// <exception cref="IOException">Reading the file fails.</exception>
+    /// <exception cref="InvalidDataException">The required WORLD header or STRUCT is invalid.</exception>
     public static RwBspWorld Parse(string filePath)
     {
         return Parse(File.ReadAllBytes(filePath));
     }
 
+    /// <summary>Extracts the complete usable prefix of a legacy WORLD while retaining existing game admission rules.</summary>
+    /// <param name="data">Source bytes that remain unchanged during parsing.</param>
+    /// <returns>Independently owned geometry and materials; malformed trailing branches may be omitted.</returns>
+    /// <exception cref="InvalidDataException">The required WORLD header or STRUCT is invalid.</exception>
     public static RwBspWorld Parse(byte[] data)
     {
         if (data.Length < 12)
@@ -61,12 +71,10 @@ public static class RwBspFile
                 $"World Struct declares {structSize} bytes beyond the World payload");
         }
 
-        // offset+4: invWorldOrigin (3 floats) — skip
-        // offset+16: surfaceProperties (3 floats) — skip
-        var numTriangles = BitConverter.ToInt32(data, structStart + 28);
-        var numVertices = BitConverter.ToInt32(data, structStart + 32);
-        // offset+36: numPlaneSectors, offset+40: numAtomicSectors, offset+44: colSectorSize — skip
-        var formatFlags = BitConverter.ToInt32(data, structStart + 48);
+        RenderWareWorldHeaderReader.TryReadLegacy(data.AsSpan(structStart, (int)structSize), out var worldHeader);
+        var numTriangles = worldHeader.TriangleCount;
+        var numVertices = worldHeader.VertexCount;
+        var formatFlags = unchecked((int)worldHeader.FormatFlags);
 
         offset = structStart + (int)structSize;
 
@@ -131,58 +139,23 @@ public static class RwBspFile
         return BitConverter.ToUInt32(data, 0) == RW_WORLD;
     }
 
-    /// <summary>
-    ///     Recursively walk the BSP tree (PlaneSection nodes) collecting AtomicSection leaves.
-    /// </summary>
+    /// <summary>Collects bounded atomic payloads through the shared iterative plane traversal.</summary>
+    /// <param name="data">The unchanged source bytes.</param>
+    /// <param name="offset">The plane payload start.</param>
+    /// <param name="endOffset">The exclusive plane boundary.</param>
+    /// <param name="formatFlags">World flags used to interpret each sector's channels.</param>
+    /// <param name="sections">Receives the application's admitted, independently owned geometry.</param>
     private static void CollectAtomicSections(byte[] data, int offset, int endOffset,
         int formatFlags, List<RwBspSection> sections)
     {
-        // PlaneSection STRUCT (24 bytes): sector type, value, leftIsAtomic, rightIsAtomic, leftValue, rightValue
-        if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
+        RenderWareWorldTreeReader.VisitAtomicSections(data, offset, endOffset, (start, end) =>
         {
-            return;
-        }
-
-        if (structSize > endOffset - offset)
-        {
-            return;
-        }
-
-        offset += (int)structSize;
-
-        // Two children: left and right (each can be PlaneSection or AtomicSection)
-        for (var i = 0; i < 2 && offset < endOffset; i++)
-        {
-            if (!TryReadAnyChunk(data, ref offset, endOffset, out var childType, out var childSize))
+            var section = ParseAtomicSection(data, start, end, formatFlags);
+            if (section != null)
             {
-                break;
+                sections.Add(section);
             }
-
-            var childEndLong = offset + childSize;
-            if (childEndLong > endOffset || childEndLong > data.Length)
-            {
-                break;
-            }
-
-            var childEnd = (int)childEndLong;
-
-            switch (childType)
-            {
-                case RW_PLANE_SECTION:
-                    CollectAtomicSections(data, offset, childEnd, formatFlags, sections);
-                    break;
-                case RW_ATOMIC_SECTION:
-                    var section = ParseAtomicSection(data, offset, childEnd, formatFlags);
-                    if (section != null)
-                    {
-                        sections.Add(section);
-                    }
-
-                    break;
-            }
-
-            offset = childEnd;
-        }
+        });
     }
 
     /// <summary>
@@ -191,6 +164,11 @@ public static class RwBspFile
     ///     normals(N×4 if NORMALS) + colors(N×4 if PRELIT) + UV0(N×8) +
     ///     UV1(N×8 if TEXTURED2) + triangles(M×8).
     /// </summary>
+    /// <param name="data">The unchanged source bytes.</param>
+    /// <param name="offset">The atomic payload start.</param>
+    /// <param name="endOffset">The exclusive atomic boundary.</param>
+    /// <param name="formatFlags">The world channel flags.</param>
+    /// <returns>Owned admitted geometry, or null for an incomplete or unsupported sector.</returns>
     private static RwBspSection? ParseAtomicSection(byte[] data, int offset, int endOffset,
         int formatFlags)
     {
@@ -200,173 +178,61 @@ public static class RwBspFile
         }
 
         var structStart = offset;
-        var pos = structStart;
-        if (structSize < 44 || structSize > endOffset - pos)
+        if (structSize < 44 || structSize > endOffset - structStart)
         {
             return null;
         }
 
-        var matListWindowBase = BitConverter.ToInt32(data, pos);
-        var numTriangles = BitConverter.ToInt32(data, pos + 4);
-        var numVertices = BitConverter.ToInt32(data, pos + 8);
-        pos += 12;
-
-        if (numVertices == 0)
-        {
-            return null;
-        }
-
-        if (numVertices < 0 || numVertices > 100000)
-        {
-            return null;
-        }
-
-        if (numTriangles < 0 || numTriangles > 200000)
-        {
-            return null;
-        }
-
-        var bytesPerVertex = 12L;
-        if ((formatFlags & WorldNormals) != 0)
-        {
-            bytesPerVertex += 4;
-        }
-
-        if ((formatFlags & WorldPrelit) != 0)
-        {
-            bytesPerVertex += 4;
-        }
-
-        if ((formatFlags & (WorldTextured | WorldTextured2)) != 0)
-        {
-            bytesPerVertex += 8;
-        }
-
+        var uvSetCount = (formatFlags & WorldTextured) != 0 ? 1 : 0;
         if ((formatFlags & WorldTextured2) != 0)
         {
-            bytesPerVertex += 8;
+            uvSetCount = 2;
         }
 
-        var requiredStructSize = 44L
-                                 + numVertices * bytesPerVertex
-                                 + (long)numTriangles * 8;
-        if (requiredStructSize > structSize)
+        var layout = new RenderWareWorldSectorLayout((formatFlags & WorldNormals) != 0,
+            (formatFlags & WorldPrelit) != 0, uvSetCount);
+        if (!RenderWareWorldSectorReader.TryRead(data.AsSpan(structStart, (int)structSize), layout, out var sector) ||
+            sector.VertexCount is <= 0 or > 100000 || sector.TriangleCount > 200000)
         {
             return null;
         }
 
-        // structSize is measured from the beginning of the STRUCT payload,
-        // not from the cursor after the three atomic header fields. Using the
-        // latter quietly borrowed 12 bytes from the following extension and
-        // also made collision-plugin discovery start inside that extension.
+        var numVertices = sector.VertexCount;
+        var numTriangles = sector.TriangleCount;
         var structEnd = structStart + (int)structSize;
-
-        // Bounding box (6 floats = 24 bytes) — skip
-        pos += 24;
-
-        // Reserved/unknown (8 bytes, always zero in THPS3) — skip
-        pos += 8;
-
-        // Positions: N × 12 bytes (3 floats)
         var vertices = new Vector3[numVertices];
+        Vector3[]? normals = layout.HasPackedNormals ? new Vector3[numVertices] : null;
+        RwVertexColor[]? colors = layout.HasColors ? new RwVertexColor[numVertices] : null;
+        Vector2[]? uvs = layout.UvSetCount > 0 ? new Vector2[numVertices] : null;
         for (var i = 0; i < numVertices; i++)
         {
-            if (pos > structEnd - 12)
+            vertices[i] = sector.GetPosition(i);
+            if (normals != null)
             {
-                return null;
+                var packed = sector.GetPackedNormal(i);
+                var normal = new Vector3(packed.X / 127f, packed.Y / 127f, packed.Z / 127f);
+                var length = normal.Length();
+                normals[i] = length > 0.001f ? normal / length : Vector3.UnitY;
             }
 
-            vertices[i] = new Vector3(
-                BitConverter.ToSingle(data, pos),
-                BitConverter.ToSingle(data, pos + 4),
-                BitConverter.ToSingle(data, pos + 8));
-            pos += 12;
-        }
-
-        // Normals: N × 4 bytes (packed: nx:i8, ny:i8, nz:i8, flags:u8)
-        Vector3[]? normals = null;
-        if ((formatFlags & WorldNormals) != 0)
-        {
-            normals = new Vector3[numVertices];
-            for (var i = 0; i < numVertices; i++)
+            if (colors != null)
             {
-                if (pos > structEnd - 4)
-                {
-                    return null;
-                }
+                var rgba = sector.GetColor(i);
+                colors[i] = new RwVertexColor((byte)rgba, (byte)(rgba >> 8), (byte)(rgba >> 16), (byte)(rgba >> 24));
+            }
 
-                var nx = (sbyte)data[pos];
-                var ny = (sbyte)data[pos + 1];
-                var nz = (sbyte)data[pos + 2];
-                // data[pos + 3] = flags/padding
-                var n = new Vector3(nx / 127f, ny / 127f, nz / 127f);
-                var len = n.Length();
-                normals[i] = len > 0.001f ? n / len : Vector3.UnitY;
-                pos += 4;
+            if (uvs != null)
+            {
+                // The existing NMT model stores UV0; Shared retains every declared set for richer adapters.
+                uvs[i] = sector.GetUv(0, i);
             }
         }
 
-        // Prelit vertex colors: N × 4 bytes (RGBA)
-        RwVertexColor[]? colors = null;
-        if ((formatFlags & WorldPrelit) != 0)
-        {
-            colors = new RwVertexColor[numVertices];
-            for (var i = 0; i < numVertices; i++)
-            {
-                if (pos > structEnd - 4)
-                {
-                    return null;
-                }
-
-                colors[i] = new RwVertexColor(data[pos], data[pos + 1], data[pos + 2], data[pos + 3]);
-                pos += 4;
-            }
-        }
-
-        // UV coordinates: N × 8 bytes per set (2 floats)
-        var hasUv = (formatFlags & WorldTextured) != 0 || (formatFlags & WorldTextured2) != 0;
-        Vector2[]? uvs = null;
-        if (hasUv)
-        {
-            uvs = new Vector2[numVertices];
-            for (var i = 0; i < numVertices; i++)
-            {
-                if (pos > structEnd - 8)
-                {
-                    return null;
-                }
-
-                var u = BitConverter.ToSingle(data, pos);
-                var v = BitConverter.ToSingle(data, pos + 4);
-                uvs[i] = new Vector2(u, v);
-                pos += 8;
-            }
-
-            // Skip second UV set (TEXTURED2 = lightmap UVs, not needed for glTF)
-            if ((formatFlags & WorldTextured2) != 0)
-            {
-                pos += numVertices * 8;
-            }
-        }
-
-        // Triangles: M × 8 bytes (matId:u16, v0:u16, v1:u16, v2:u16)
-        // THPS3 BSP: global material index first, then vertex indices.
-        // Confirmed via hex analysis: field[0] values (17-117) match material indices,
-        // fields[1-3] are always valid vertex indices (<numVertices).
         var triangles = new RwTriangle[numTriangles];
         for (var i = 0; i < numTriangles; i++)
         {
-            if (pos > structEnd - 8)
-            {
-                return null;
-            }
-
-            var matId = BitConverter.ToUInt16(data, pos);
-            var v0 = BitConverter.ToUInt16(data, pos + 2);
-            var v1 = BitConverter.ToUInt16(data, pos + 4);
-            var v2 = BitConverter.ToUInt16(data, pos + 6);
-            triangles[i] = new RwTriangle(v0, v1, v2, matId);
-            pos += 8;
+            var triangle = sector.GetTriangle(i);
+            triangles[i] = new RwTriangle(triangle.V0, triangle.V1, triangle.V2, triangle.MaterialIndex);
         }
 
         // Each THPS3 atomic sector carries a Neversoft extension whose first
@@ -381,7 +247,7 @@ public static class RwBspFile
 
         return new RwBspSection
         {
-            MatListWindowBase = matListWindowBase,
+            MatListWindowBase = sector.MaterialBase,
             Vertices = vertices,
             Normals = normals,
             Colors = colors,

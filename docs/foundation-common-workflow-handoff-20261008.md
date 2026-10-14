@@ -1,5 +1,33 @@
 # Neversoft common-workflow handoff
 
+## Shared WORLD geometry adoption - October 14
+
+The working application adopts exact Shared
+`bafe4090fc75224737a9260ec664d225900fbed3`. BSP WORLD headers, bounded sector
+channel decoding and iterative plane traversal now execute Shared implementations.
+NMT retains its admitted counts, normal normalization/zero fallback, UV0-only
+model, material interpretation, collision-plugin matching and owned arrays.
+Unknown plane children still consume one of two slots, and a malformed subtree
+preserves its parent's remaining sibling. Extensions start after the full
+STRUCT declaration, including opaque suffixes.
+
+Shared also exposes the separately observed 3.7.0.2/64-byte header and explicit
+material-last triangle order for Bethesda. NMT continues its explicit legacy
+52-byte/material-first path. That addition does not change NMT native admission
+or qualify Bethesda's separate adapter.
+
+Shared qualification: 82/82 focused cases pass, Full Media 461 warnings and
+0 errors, with no changed-file findings. All 105 executed consumer cases pass,
+including 12 new compatibility cases; 12 opt-in corpus cases remain unrun.
+Full locked-mode portable/Windows builds pass with 1,456/522 existing warnings
+and 0 errors. No introduced warning identities or changed-file findings.
+Source, locks and inherited staging are preserved. Evidence is in canonical Shared
+`TestOutput/renderware-world-20261014` and its tracked validation receipt.
+No GUI/GPU, publish, new game/fidelity or clean-checkout claim. Existing warning
+and dependency-advisory debt remains open. FRAME LIST extraction is a separate
+candidate; it is not included in this exact consumer pin.
+
+
 ## Shared RenderWare reader adoption - October 13
 
 The working application adopts exact Shared
