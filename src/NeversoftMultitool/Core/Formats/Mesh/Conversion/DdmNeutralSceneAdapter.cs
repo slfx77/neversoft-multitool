@@ -121,12 +121,18 @@ internal static class DdmNeutralSceneAdapter
             return false;
         }
         RwMaterial[]? dffTextureMaterials = null;
+        (int PrimitiveIndex, int[] Indices)[][]? dffOrders = null;
         if (forNativePreview)
         {
             unsupportedReason = forStaticDff
                 ? StaticDffUnsupportedReason(document, out dffTextureMaterials, skinned, cancellationToken)
                 : NativePreviewUnsupportedReason(document, forPlacedWorld, cancellationToken);
             if (unsupportedReason is not null)
+            {
+                return false;
+            }
+            if (forStaticDff && !DffBinMeshPrimitiveOrder.TryCreate(document, skinned, out dffOrders,
+                out unsupportedReason, cancellationToken))
             {
                 return false;
             }
@@ -180,17 +186,20 @@ internal static class DdmNeutralSceneAdapter
         }
 
         var meshes = new List<SceneMesh>(document.Meshes.Count);
-        foreach (var mesh in document.Meshes)
+        for (var meshIndex = 0; meshIndex < document.Meshes.Count; meshIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var mesh = document.Meshes[meshIndex];
+            var dffOrder = dffOrders?[meshIndex];
             var drawOrder = forPlacedWorld ? GetNativeWorldDrawOrder(mesh, cancellationToken) : null;
             var materialVariants = drawOrder is null ? null : new Dictionary<int, int>();
             var primitives = new List<ScenePrimitive>(mesh.Primitives.Count);
             var smoothing = forNativePreview && !document.PreserveVertexNormals
                 ? DdmNormalSmoothing.Create(mesh, document.Materials.Count, cancellationToken) : null;
-            for (var primitiveIndex = 0; primitiveIndex < mesh.Primitives.Count; primitiveIndex++)
+            for (var outputIndex = 0; outputIndex < mesh.Primitives.Count; outputIndex++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                var primitiveIndex = dffOrder?[outputIndex].PrimitiveIndex ?? outputIndex;
                 var primitive = mesh.Primitives[primitiveIndex];
                 var vertices = Vertices(primitive, primitiveIndex, smoothing, cancellationToken);
                 var material = (uint)primitive.MaterialIndex < (uint)document.Materials.Count
@@ -205,7 +214,7 @@ internal static class DdmNeutralSceneAdapter
                     }
                     material = variant;
                 }
-                primitives.Add(new ScenePrimitive(primitive.Name, vertices, primitive.Indices, material,
+                primitives.Add(new ScenePrimitive(primitive.Name, vertices, dffOrder?[outputIndex].Indices ?? primitive.Indices, material,
                     SceneColorEncoding.UnsignedShortNormalized, skinInfluences: skinned
                         ? DffSkinnedSceneAdapter.CopyInfluences(primitive.Skin!, cancellationToken) : null));
             }

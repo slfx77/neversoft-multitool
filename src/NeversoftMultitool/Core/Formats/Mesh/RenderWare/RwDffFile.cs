@@ -442,6 +442,7 @@ public static class RwDffFile
 
         // MaterialList child
         RwMaterial[] materials = [];
+        RwBinMesh? binMesh = null;
         var hasMaterialList = false;
         while (offset < endOffset && offset + 12 <= data.Length)
         {
@@ -467,7 +468,11 @@ public static class RwDffFile
             }
             else if (childType == RW_EXTENSION)
             {
-                nativePreviewUnsupportedReason ??= StaticPreviewExtensionReason(data, offset, childSize, RW_GEOMETRY);
+                if (childSize <= endOffset - (long)offset)
+                {
+                    var extensionReason = RwGeometryBinMeshReader.Read(data, offset, childSize, ref binMesh);
+                    nativePreviewUnsupportedReason ??= extensionReason;
+                }
             }
             else
             {
@@ -484,6 +489,7 @@ public static class RwDffFile
         return new RwGeometry
         {
             SourceMorphTargetCount = numMorphTargets,
+            SourceBinMesh = binMesh,
             Flags = flags,
             Vertices = vertices,
             Normals = normals,
@@ -573,8 +579,8 @@ public static class RwDffFile
     /// <returns>The first unrepresented declaration, or null for empty or supported static metadata.</returns>
     /// <remarks>
     /// Frame names and HAnim identity/hierarchy metadata do not animate an unskinned static clump: retained frame
-    /// transforms remain authoritative. BinMesh topology/material equivalence has not been certified and retains
-    /// compatibility alongside skin, morph, effects, material plugins and unknown plugins. No payload is synthesized.
+    /// transforms remain authoritative. Geometry BinMesh declarations are retained and matched separately; this
+    /// generic observer still refuses topology in other owner domains, effects and unknown plugins. No payload is synthesized.
     /// </remarks>
     internal static string? StaticPreviewExtensionReason(byte[] data, int offset, uint size, uint owner)
     {

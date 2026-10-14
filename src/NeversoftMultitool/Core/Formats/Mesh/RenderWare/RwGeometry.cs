@@ -11,6 +11,10 @@ public sealed class RwGeometry
     /// <remarks>Existing geometry preparation still retains target zero only. Native static preview requires exactly one.</remarks>
     public int? SourceMorphTargetCount { get; init; }
 
+    /// <summary>Gets a complete original BinMesh declaration, retaining batch order and strip-degenerate indices.</summary>
+    /// <remarks>Malformed, duplicate or unsupported declarations separately retain the clump's native-preview refusal.</remarks>
+    public RwBinMesh? SourceBinMesh { get; init; }
+
     public required int Flags { get; init; }
     public required Vector3[] Vertices { get; init; }
     public required Vector3[]? Normals { get; init; }

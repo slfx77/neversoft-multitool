@@ -344,18 +344,19 @@ public sealed class StaticDffNativePreviewTests
     [Fact]
     public void MissingSourceEvidenceRejects() => AssertRejected(Document(includeNativeSource: false));
 
-    /// <summary>Frame metadata remains admissible; BinMesh topology and ignored native effects retain compatibility rendering.</summary>
+    /// <summary>Frame metadata and matching BinMesh topology are admitted; ignored native effects retain compatibility rendering.</summary>
     [Theory]
     [InlineData("benign", true)]
-    [InlineData("binmesh-list", false)]
-    [InlineData("binmesh-strip", false)]
+    [InlineData("binmesh-list", true)]
+    [InlineData("binmesh-strip", true)]
     [InlineData("geometry-effect", false)]
     [InlineData("material-effect", false)]
     [InlineData("atomic-effect", false)]
     public void ParsedExtensionsControlAdmission(string extensionCase, bool admitted)
     {
         var parsed = RwDffFile.Parse(Dff(extensionCase: extensionCase));
-        var source = Document(clump: parsed);
+        // BinMesh correspondence requires the actual source corners; Document authors unrelated nonzero UVs.
+        var source = PrepareDffDocument(parsed, null);
         if (admitted)
         {
             Assert.Null(parsed.NativePreviewUnsupportedReason);
@@ -955,7 +956,7 @@ public sealed class StaticDffNativePreviewTests
         }
     });
 
-    /// <summary>Authors admitted frame metadata or an unsupported BinMesh/effect declaration in its original owner domain.</summary>
+    /// <summary>Authors supported frame/BinMesh metadata or an unsupported effect in its original owner domain.</summary>
     private static byte[] DffExtension(uint owner, string? extensionCase) => Chunk(RwChunkReader.RW_EXTENSION, writer =>
     {
         if (extensionCase == "benign" && owner == RwChunkReader.RW_FRAME_LIST)
@@ -977,7 +978,7 @@ public sealed class StaticDffNativePreviewTests
             writer.Write(Chunk(0x050E, binmesh =>
             {
                 // Both draw declarations are complete and use the original triangle's material and corners.
-                // They still require a source topology decoder before native preview may admit them.
+                // The native admission decoder must verify this match before using the source draw order.
                 binmesh.Write(extensionCase == "binmesh-strip" ? 1 : 0);
                 binmesh.Write(1); // material groups
                 binmesh.Write(3); // total indices
