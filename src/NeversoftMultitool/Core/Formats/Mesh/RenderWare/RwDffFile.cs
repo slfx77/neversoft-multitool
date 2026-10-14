@@ -1,4 +1,5 @@
 using System.Numerics;
+using Slfx77.Multitool.Media.RenderWare;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 
@@ -133,7 +134,12 @@ public static class RwDffFile
         return BitConverter.ToUInt32(data, 0) == RW_CLUMP;
     }
 
-    /// <summary>Parses the existing frame hierarchy while observing skipped native preview declarations.</summary>
+    /// <summary>Decodes frame records through Shared while retaining physical-prefix salvage and native-preview diagnostics.</summary>
+    /// <param name="data">Source bytes that remain unchanged during parsing.</param>
+    /// <param name="offset">The frame-list payload cursor, advanced by its declarations as in the compatibility reader.</param>
+    /// <param name="endOffset">The declared frame-list boundary used for extension observation.</param>
+    /// <param name="nativePreviewUnsupportedReason">Receives the first unsupported or incomplete declaration.</param>
+    /// <returns>Owned frame values; physically incomplete records leave the existing default array tail.</returns>
     private static RwFrame[] ParseFrameList(byte[] data, ref int offset, int endOffset,
         ref string? nativePreviewUnsupportedReason)
     {
@@ -166,34 +172,12 @@ public static class RwDffFile
                 break;
             }
 
-            var m = new Matrix4x4
-            {
-                M11 = BitConverter.ToSingle(data, pos),
-                M12 = BitConverter.ToSingle(data, pos + 4),
-                M13 = BitConverter.ToSingle(data, pos + 8),
-                M21 = BitConverter.ToSingle(data, pos + 12),
-                M22 = BitConverter.ToSingle(data, pos + 16),
-                M23 = BitConverter.ToSingle(data, pos + 20),
-                M31 = BitConverter.ToSingle(data, pos + 24),
-                M32 = BitConverter.ToSingle(data, pos + 28),
-                M33 = BitConverter.ToSingle(data, pos + 32),
-                M41 = BitConverter.ToSingle(data, pos + 36), // position X
-                M42 = BitConverter.ToSingle(data, pos + 40), // position Y
-                M43 = BitConverter.ToSingle(data, pos + 44), // position Z
-                M14 = 0,
-                M24 = 0,
-                M34 = 0,
-                M44 = 1,
-            };
-
-            var parentIndex = BitConverter.ToInt32(data, pos + 48);
-            var flags = BitConverter.ToInt32(data, pos + 52);
-
+            RenderWareFrameReader.TryRead(data.AsSpan(pos, RenderWareFrameReader.RecordSize), out var frame);
             frames[i] = new RwFrame
             {
-                LocalTransform = m,
-                ParentIndex = parentIndex,
-                Flags = flags
+                LocalTransform = frame.Transform,
+                ParentIndex = frame.ParentIndex,
+                Flags = unchecked((int)frame.Flags)
             };
 
             pos += 56;
