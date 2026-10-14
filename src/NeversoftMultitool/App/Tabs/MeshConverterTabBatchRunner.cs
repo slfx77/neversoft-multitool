@@ -317,6 +317,14 @@ internal sealed class MeshConverterTabBatchRunner(
     }
 
     /// <summary>Renders one already-built GLB (the loaded preview) to PNG(s).</summary>
+    /// <param name="glbBytes">The original preview bytes, borrowed without rebuilding or copying the model.</param>
+    /// <param name="outputDir">The selected output directory.</param>
+    /// <param name="stem">The original requested output stem.</param>
+    /// <param name="size">The selected image size.</param>
+    /// <param name="azimuth">The selected single-view azimuth.</param>
+    /// <param name="elevation">The selected single-view elevation.</param>
+    /// <param name="objectReview">Whether to render the existing ordered object-review presets.</param>
+    /// <returns>Completion after rendering, confirmed-output reporting and operation retirement.</returns>
     public async Task RenderPngSingleAsync(
         byte[] glbBytes,
         string outputDir,
@@ -326,36 +334,10 @@ internal sealed class MeshConverterTabBatchRunner(
         float elevation,
         bool objectReview)
     {
-        var inputFailure = captureInputFailure();
-        var operation = operationCoordinator.BeginResource("Progress.MeshRenderingPng", indeterminate: true);
-        try
-        {
-            var outputs = await Task.Run(
-                () => RenderGlbToPngs(glbBytes, outputDir, stem, size, azimuth, elevation, objectReview),
-                operation.Token);
-
-            var statusPublished = outputs.Count == 1
-                ? operation.TrySetSuccessStatusResource("Status.MeshPngRendered", Path.GetFileName(outputs[0]))
-                : operation.TrySetSuccessStatusResource("Status.MeshPngViewsRendered", outputs.Count, outputDir);
-            if (!statusPublished)
-            {
-                operation.SetStatusResource("Status.MeshRenderCanceled");
-            }
-        }
-        catch (OperationCanceledException error)
-        {
-            inputFailure(error);
-            operation.SetStatusResource("Status.MeshRenderCanceled");
-        }
-        catch (Exception ex)
-        {
-            inputFailure(ex);
-            operation.SetStatusResource("Status.MeshRenderFailed", ex.Message);
-        }
-        finally
-        {
-            operation.Complete();
-        }
+        await RenderSingleAsync("Progress.MeshRenderingPng", "Status.MeshRenderFailed", "Status.MeshRenderCanceled",
+            "Status.MeshPng", (token, onPublished) =>
+                RenderGlbToPngs(glbBytes, outputDir, stem, size, azimuth, elevation, objectReview, onPublished, token),
+            (operation, result) => TrySetPngSuccessStatus(operation, result, outputDir));
     }
 
     /// <summary>
@@ -363,6 +345,19 @@ internal sealed class MeshConverterTabBatchRunner(
     ///     rebuilt with export-only lighting/scale settings or when no preview
     ///     GLB has been loaded yet.
     /// </summary>
+    /// <param name="entry">The original selected source entry; its skeleton choice is captured before yielding.</param>
+    /// <param name="outputDir">The selected output directory.</param>
+    /// <param name="stem">The original requested output stem.</param>
+    /// <param name="size">The selected image size.</param>
+    /// <param name="azimuth">The selected single-view azimuth.</param>
+    /// <param name="elevation">The selected single-view elevation.</param>
+    /// <param name="objectReview">Whether to render the existing ordered object-review presets.</param>
+    /// <param name="worldzoneTimeOfDay">The existing world variant used when rebuilding the entry.</param>
+    /// <param name="worldzoneScale">The existing world coordinate scale.</param>
+    /// <param name="visibilityOverrides">The captured visibility choices passed to the original converter.</param>
+    /// <param name="includeLevelObjects">Whether to include supported companion placements.</param>
+    /// <param name="includeCollisionOverlay">Whether to include the existing collision overlay.</param>
+    /// <returns>Completion after conversion, rendering and confirmed-output reporting drain.</returns>
     public async Task RenderPngEntryAsync(
         MeshFileEntry entry,
         string outputDir,
@@ -377,12 +372,9 @@ internal sealed class MeshConverterTabBatchRunner(
         bool includeLevelObjects = true,
         bool includeCollisionOverlay = false)
     {
-        var inputFailure = captureInputFailure();
         var skeletonSelection = entry.XbxSkeletonSelection;
-        var operation = operationCoordinator.BeginResource("Progress.MeshRenderingPng", indeterminate: true);
-        try
-        {
-            var outputs = await Task.Run(() =>
+        await RenderSingleAsync("Progress.MeshRenderingPng", "Status.MeshRenderFailed", "Status.MeshRenderCanceled",
+            "Status.MeshPng", (token, onPublished) =>
             {
                 var (glb, _) = MeshConverterTabFileConverter.ConvertToGlbBytes(
                     entry,
@@ -392,38 +384,14 @@ internal sealed class MeshConverterTabBatchRunner(
                     includeLevelObjects,
                     skeletonSelection,
                     includeCollisionOverlay,
-                    operation.Token);
+                    token);
                 if (glb == null || glb.Length == 0)
                 {
                     throw new InvalidOperationException("The selected mesh produced no geometry.");
                 }
 
-                return RenderGlbToPngs(
-                    glb, outputDir, stem, size, azimuth, elevation, objectReview);
-            }, operation.Token);
-
-            var statusPublished = outputs.Count == 1
-                ? operation.TrySetSuccessStatusResource("Status.MeshPngRendered", Path.GetFileName(outputs[0]))
-                : operation.TrySetSuccessStatusResource("Status.MeshPngViewsRendered", outputs.Count, outputDir);
-            if (!statusPublished)
-            {
-                operation.SetStatusResource("Status.MeshRenderCanceled");
-            }
-        }
-        catch (OperationCanceledException error)
-        {
-            inputFailure(error);
-            operation.SetStatusResource("Status.MeshRenderCanceled");
-        }
-        catch (Exception ex)
-        {
-            inputFailure(ex);
-            operation.SetStatusResource("Status.MeshRenderFailed", ex.Message);
-        }
-        finally
-        {
-            operation.Complete();
-        }
+                RenderGlbToPngs(glb, outputDir, stem, size, azimuth, elevation, objectReview, onPublished, token);
+            }, (operation, result) => TrySetPngSuccessStatus(operation, result, outputDir));
     }
 
     /// <summary>
@@ -641,6 +609,14 @@ internal sealed class MeshConverterTabBatchRunner(
     }
 
     /// <summary>Renders one already-built GLB (the loaded preview) to a GIF.</summary>
+    /// <param name="glbBytes">The original preview bytes, borrowed without rebuilding or copying the model.</param>
+    /// <param name="outputPath">The original selected GIF path.</param>
+    /// <param name="size">The selected image size.</param>
+    /// <param name="fps">The selected animation frame rate.</param>
+    /// <param name="azimuth">The selected camera azimuth.</param>
+    /// <param name="elevation">The selected camera elevation.</param>
+    /// <returns>Completion after the encoder returns and its confirmed output or explicit skip is reported.</returns>
+    /// <remarks>Cancellation prevents encoder admission; an already running synchronous encode finishes before retirement.</remarks>
     public async Task RenderGifSingleAsync(
         byte[] glbBytes,
         string outputPath,
@@ -649,33 +625,146 @@ internal sealed class MeshConverterTabBatchRunner(
         float azimuth,
         float elevation)
     {
+        (int Frames, double Duration) rendered = default;
+        await RenderSingleAsync("Progress.MeshRenderingGif", "Status.MeshGifRenderFailed", "Status.MeshGifRenderCanceled",
+            "Status.MeshGif", (token, onPublished) =>
+            {
+                token.ThrowIfCancellationRequested();
+                rendered = RenderGlbToGif(glbBytes, outputPath, size, fps, azimuth, elevation);
+                if (rendered.Frames > 0)
+                {
+                    onPublished(outputPath);
+                }
+            }, (operation, result) => result.OutputPaths.Count == 0
+                ? operation.TrySetSuccessStatusResource("Status.MeshGifRenderSkipped")
+                : operation.TrySetSuccessStatusResource("Status.MeshGifRendered",
+                    rendered.Frames, rendered.Duration, Path.GetFileName(outputPath)));
+    }
+
+    /// <summary>Runs a single original render through Shared sequencing and retains its confirmed files before presentation.</summary>
+    /// <param name="progressKey">The original localized progress label.</param>
+    /// <param name="failureKey">The original ordinary-error caption when no output was confirmed.</param>
+    /// <param name="canceledKey">The original cancellation caption when no output was confirmed.</param>
+    /// <param name="partialStatusPrefix">The existing PNG or GIF prefix for localized retained-output captions.</param>
+    /// <param name="render">The original preview or rebuild route, with immediate synchronous publication receipts.</param>
+    /// <param name="publishSuccess">Reports the original successful caption, or the explicit zero-frame GIF skip.</param>
+    /// <returns>Completion after processing, result publication and the existing operation lease drain.</returns>
+    /// <remarks>Source leases remain with the admitted outer workflow. Native counts describe one input occurrence,
+    /// while partial file paths are reported separately. Cancellation stops the next PNG view or GIF admission;
+    /// an in-progress synchronous draw or encode finishes before its output is recorded.</remarks>
+    private async Task RenderSingleAsync(string progressKey, string failureKey, string canceledKey,
+        string partialStatusPrefix, Action<CancellationToken, Action<string>> render,
+        Func<MeshConverterTabOperationCoordinator.Operation, MeshRenderItemResult, bool> publishSuccess)
+    {
         var inputFailure = captureInputFailure();
-        var operation = operationCoordinator.BeginResource("Progress.MeshRenderingGif", indeterminate: true);
+        var operation = operationCoordinator.BeginResource(progressKey, plannedExportCount: 1);
+        MeshRenderBatchOperation? handler = null;
+        var outcome = OperationJobOutcome.Faulted;
+        Exception? executionFailure = null;
+        Exception? propagatedFailure = null;
+        Exception? terminalPresentationFailure = null;
         try
         {
-            var (frames, duration) = await Task.Run(
-                () => RenderGlbToGif(glbBytes, outputPath, size, fps, azimuth, elevation),
-                operation.Token);
-
-            if (!operation.TrySetSuccessStatusResource("Status.MeshGifRendered",
-                    frames, duration, Path.GetFileName(outputPath)))
+            var token = operation.Token;
+            handler = new MeshRenderBatchOperation(1, (_, cancellationToken, onPublished) =>
+                render(cancellationToken, onPublished), inputFailure);
+            var request = new SequentialOperationRequest<int, MeshRenderItemResult>(Enumerable.Range(0, 1),
+                completed: _ => operation.Report(1, 1));
+            try
             {
-                operation.SetStatusResource("Status.MeshGifRenderCanceled");
+                var batch = new SequentialOperation<int, MeshRenderItemResult>(handler);
+                await Task.Run(() => batch.ExecuteAsync(request, token), token);
+            }
+            catch (Exception error)
+            {
+                // Record the primary before the existing input-retirement observer can itself fail.
+                executionFailure = error;
+                inputFailure(error);
+            }
+
+            var result = handler.Results[0]?.Result;
+            executionFailure ??= result?.Error;
+            if (executionFailure is not null && executionFailure is not OperationCanceledException)
+            {
+                if (result is { OutputPaths.Count: > 0 })
+                {
+                    operation.SetStatusResource(partialStatusPrefix + "RenderFailedWithOutputs", executionFailure.Message,
+                        result.OutputPaths.Count, string.Join(Environment.NewLine, result.OutputPaths));
+                }
+                else
+                {
+                    operation.SetStatusResource(failureKey, executionFailure.Message);
+                }
+            }
+            else if (executionFailure is OperationCanceledException || token.IsCancellationRequested)
+            {
+                // Single-render routes historically present any original OperationCanceledException as canceled.
+                outcome = OperationJobOutcome.Canceled;
+                SetSingleRenderCanceledStatus(operation, canceledKey, partialStatusPrefix, result);
+            }
+            else
+            {
+                outcome = OperationJobOutcome.Completed;
+                if (!publishSuccess(operation, result!))
+                {
+                    outcome = OperationJobOutcome.Canceled;
+                    SetSingleRenderCanceledStatus(operation, canceledKey, partialStatusPrefix, result);
+                }
             }
         }
-        catch (OperationCanceledException error)
+        catch (Exception error)
         {
-            inputFailure(error);
-            operation.SetStatusResource("Status.MeshGifRenderCanceled");
-        }
-        catch (Exception ex)
-        {
-            inputFailure(ex);
-            operation.SetStatusResource("Status.MeshGifRenderFailed", ex.Message);
+            outcome = OperationJobOutcome.Faulted;
+            executionFailure ??= error;
+            propagatedFailure = error;
         }
         finally
         {
-            operation.Complete();
+            var result = handler?.Results[0]?.Result;
+            try
+            {
+                operation.Complete(result is null ? 0 : 1, result?.Succeeded == true ? 1 : 0,
+                    outcome, executionFailure?.Message);
+            }
+            catch (Exception presentationFailure)
+            {
+                terminalPresentationFailure = presentationFailure;
+            }
+        }
+        var unhandledFailure = MeshRenderBatchOperation.GetUnhandledFailure(
+            executionFailure, propagatedFailure, terminalPresentationFailure);
+        if (unhandledFailure is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(unhandledFailure);
+        }
+    }
+
+    /// <summary>Preserves the original PNG success captions after all requested views return normally.</summary>
+    /// <param name="operation">The existing operation's guarded terminal presentation authority.</param>
+    /// <param name="result">The drained receipt containing every completed view in original order.</param>
+    /// <param name="outputDir">The original destination displayed for multiple views.</param>
+    /// <returns>Whether the original operation still owns uncanceled success publication.</returns>
+    private static bool TrySetPngSuccessStatus(MeshConverterTabOperationCoordinator.Operation operation,
+        MeshRenderItemResult result, string outputDir) => result.OutputPaths.Count == 1
+        ? operation.TrySetSuccessStatusResource("Status.MeshPngRendered", Path.GetFileName(result.OutputPaths[0]))
+        : operation.TrySetSuccessStatusResource("Status.MeshPngViewsRendered", result.OutputPaths.Count, outputDir);
+
+    /// <summary>Reports confirmed files even when cancellation interrupts a view set or follows the last write.</summary>
+    /// <param name="operation">The existing operation's terminal presentation authority.</param>
+    /// <param name="canceledKey">The original caption used when no output was confirmed.</param>
+    /// <param name="partialStatusPrefix">The existing PNG or GIF retained-output caption prefix.</param>
+    /// <param name="result">The drained receipt, or null when cancellation prevented any confirmed result.</param>
+    private static void SetSingleRenderCanceledStatus(MeshConverterTabOperationCoordinator.Operation operation,
+        string canceledKey, string partialStatusPrefix, MeshRenderItemResult? result)
+    {
+        if (result is { OutputPaths.Count: > 0 })
+        {
+            operation.SetStatusResource(partialStatusPrefix + "RenderCanceledWithOutputs", result.OutputPaths.Count,
+                string.Join(Environment.NewLine, result.OutputPaths));
+        }
+        else
+        {
+            operation.SetStatusResource(canceledKey);
         }
     }
 
@@ -689,8 +778,7 @@ internal sealed class MeshConverterTabBatchRunner(
     /// <param name="objectReview">Whether to use the original ordered object-review presets.</param>
     /// <param name="onPublished">Optional synchronous receipt invoked only after a complete PNG writer return.</param>
     /// <param name="cancellationToken">Stops preparation or the next view; an in-progress raster draw finishes normally.</param>
-    /// <returns>The original complete output paths when all requested views return normally.</returns>
-    private static List<string> RenderGlbToPngs(
+    private static void RenderGlbToPngs(
         byte[] glbBytes,
         string outputDir,
         string stem,
@@ -709,7 +797,6 @@ internal sealed class MeshConverterTabBatchRunner(
                 ? GlbRenderPresets.ObjectReview
                 : [new RenderView("", azimuth, elevation)];
 
-            var written = new List<string>();
             foreach (var view in views)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -717,10 +804,7 @@ internal sealed class MeshConverterTabBatchRunner(
                 var pngPath = Path.Combine(outputDir, stem + suffix + ".png");
                 GlbRenderer.RenderToFile(tempGlb, pngPath, size, view.Azimuth, view.Elevation);
                 onPublished?.Invoke(pngPath);
-                written.Add(pngPath);
             }
-
-            return written;
         }
         finally
         {
