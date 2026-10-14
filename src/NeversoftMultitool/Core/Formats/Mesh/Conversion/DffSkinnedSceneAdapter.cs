@@ -1,0 +1,116 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Numerics;
+using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
+using Slfx77.Multitool.Core.Models;
+using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
+
+namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
+
+/// <summary>Maps one source-complete DFF rest skin to the existing native scene contracts.</summary>
+/// <remarks>Clips, morphs, multiple atomics and repaired skin domains retain compatibility. All four
+/// original influence slots and inverse binds are copied without normalization or palette remapping.</remarks>
+internal static class DffSkinnedSceneAdapter
+{
+    /// <summary>Preserves static DFF admission and separately qualifies the original skinned rest domain.</summary>
+    /// <param name="document">The completed parser/writer document with its original source declarations.</param>
+    /// <param name="sourceIdentity">The exact caller-owned occurrence label, never a source lease.</param>
+    /// <param name="scene">An independent complete scene on success.</param>
+    /// <param name="unsupportedReason">The capability requiring compatibility, or null.</param>
+    /// <param name="cancellationToken">Cancels admission and copying before publication.</param>
+    /// <returns>Whether the complete native rest presentation is supported.</returns>
+    internal static bool TryAdaptForNativePreview(ModelDocument document, string sourceIdentity,
+        [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return document.Skeletons.Count == 0
+            ? DdmNeutralSceneAdapter.TryAdaptStaticDffForNativePreview(document, sourceIdentity,
+                out scene, out unsupportedReason, cancellationToken)
+            : DdmNeutralSceneAdapter.TryAdaptSkinnedDffForNativePreview(document, sourceIdentity,
+                out scene, out unsupportedReason, cancellationToken);
+    }
+
+    /// <summary>Checks original domains before the common DFF surface/geometry copy may accept skin data.</summary>
+    /// <param name="document">The stable parser/writer document.</param>
+    /// <param name="token">Cancels every original palette/vertex group.</param>
+    /// <returns>An explicit compatibility reason, or null for the complete supported domain.</returns>
+    internal static string? UnsupportedReason(ModelDocument document, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (document.SourceKind != ModelSourceKind.RenderWareDff ||
+            document.NativeSource is not RenderWareDffNativeSource source ||
+            source.Clump.Atomics.Length != 1 || source.Clump.Geometries.Length != 1 ||
+            source.Clump.Atomics[0].GeometryIndex != 0 || source.Clump.Atomics[0].SkinData is not { } skin)
+        {
+            return "DFF rest skin preview requires one complete original skinned atomic and geometry.";
+        }
+        if (document.Skeletons.Count != 1 || document.Meshes.Count != 1 || document.Nodes.Count != 1 ||
+            document.Nodes[0].MeshIndex != 0 || document.Nodes[0].Transform != Matrix4x4.Identity ||
+            document.Nodes[0].ChildNodeIndices.Count != 0)
+        {
+            return "DFF rest skin preview requires the original single mesh and palette binding.";
+        }
+        return DffSkinSourceAdmission.Check(document, source.Clump.Geometries[0], skin, token);
+    }
+
+    /// <summary>Copies every original influence slot without sorting, pruning or normalizing weights.</summary>
+    /// <param name="skin">The admitted per-corner palette binding.</param>
+    /// <param name="token">Cancels each source vertex before immutable ownership.</param>
+    /// <returns>The existing four-slot Shared skin contract.</returns>
+    internal static SceneSkinInfluences CopyInfluences(ModelSkinBinding skin, CancellationToken token)
+    {
+        var joints = new int[checked(skin.Influences.Length * 4)];
+        var weights = new float[joints.Length];
+        for (var vertex = 0; vertex < skin.Influences.Length; vertex++)
+        {
+            token.ThrowIfCancellationRequested();
+            var value = skin.Influences[vertex];
+            var offset = vertex * 4;
+            joints[offset] = value.Joint0; joints[offset + 1] = value.Joint1;
+            joints[offset + 2] = value.Joint2; joints[offset + 3] = value.Joint3;
+            weights[offset] = value.Weight0; weights[offset + 1] = value.Weight1;
+            weights[offset + 2] = value.Weight2; weights[offset + 3] = value.Weight3;
+        }
+        token.ThrowIfCancellationRequested();
+        return new SceneSkinInfluences(4, joints, weights);
+    }
+
+    /// <summary>Appends the original HAnim palette under its separate coordinate root, retaining mesh/source node indices.</summary>
+    /// <param name="document">The admitted source with exactly one skeleton and one identity mesh node.</param>
+    /// <param name="meshNodes">The ordinary copied source nodes.</param>
+    /// <param name="scenes">The original scene roots.</param>
+    /// <param name="token">Cancels each copied joint and completed publication.</param>
+    /// <returns>The complete nodes, scene roots and exact inverse-bind palette.</returns>
+    internal static (SceneNode[] Nodes, SceneDefinition[] Scenes, SceneSkin[] Skins) CreateHierarchy(
+        ModelDocument document, SceneNode[] meshNodes, SceneDefinition[] scenes, CancellationToken token)
+    {
+        var skeleton = document.Skeletons[0];
+        var root = meshNodes.Length;
+        var firstJoint = root + 1;
+        var nodes = new SceneNode[firstJoint + skeleton.Bones.Count];
+        var children = new List<int>[skeleton.Bones.Count + 1];
+        for (var index = 0; index < children.Length; index++)
+        {
+            children[index] = [];
+        }
+        for (var bone = 0; bone < skeleton.Bones.Count; bone++)
+        {
+            children[skeleton.Bones[bone].ParentIndex + 1].Add(firstJoint + bone);
+        }
+        nodes[0] = new SceneNode(meshNodes[0].Name, meshNodes[0].LocalTransform, meshIndex: 0, skinIndex: 0);
+        nodes[root] = new SceneNode(skeleton.Name + "_root", skeleton.RootTransform, children[0]);
+        for (var index = 0; index < skeleton.Bones.Count; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            var bone = skeleton.Bones[index];
+            nodes[firstJoint + index] = new SceneNode(bone.Name, bone.LocalTransform, children[index + 1],
+                extrasJson: string.Create(CultureInfo.InvariantCulture, $"{{\"neversoftNativeBoneId\":{bone.NativeChecksum}}}"));
+        }
+        var definitions = scenes.Select(scene => new SceneDefinition(scene.Name, scene.RootNodeIndices.Append(root))).ToArray();
+        var skin = new SceneSkin(skeleton.Name, Enumerable.Range(firstJoint, skeleton.Bones.Count),
+            skeleton.Bones.Select(static bone => bone.InverseBindMatrix), root);
+        token.ThrowIfCancellationRequested();
+        return (nodes, definitions, [skin]);
+    }
+}
