@@ -1,9 +1,11 @@
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Playback;
@@ -31,8 +33,8 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     private DecodedMediaProviderChain? _decoders;
     private Task _playbackRetirement = Task.CompletedTask;
     private readonly List<IAsyncDisposable> _retiredSourceOwners = [];
-    private CancellationTokenSource? _previewCts;
-    private Task _previewTask = Task.CompletedTask;
+    private readonly LatestOnlyJob _previewJobs = new(maximumConcurrency: 1);
+    private bool _previewShutdownObserved;
     private Task? _disposeTask;
     private long _previewGeneration;
     private readonly bool _tracePlayback = Environment.GetEnvironmentVariable("NMT_VID_STARTUP_TRACE") is "1" or "buffered";
@@ -168,88 +170,79 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             return Task.CompletedTask;
         }
         long? autoplay = _view.VideoPlayer.IsPresentationActive ? _view.VideoPlayer.PresentationVersion : null;
-        var cancellation = snapshot is null ? new CancellationTokenSource()
-            : CancellationTokenSource.CreateLinkedTokenSource(snapshot.CancellationToken);
-        var previousCancellation = _previewCts;
-        var previousTask = _previewTask;
         var generation = checked(++_previewGeneration);
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _previewCts = cancellation;
-        _previewTask = completion.Task;
-        _ = CompletePreparationAsync(RunPreviewAsync(entry, ffmpegAvailable, snapshot, lease, autoplay,
-            generation, cancellation, previousTask, previousCancellation), completion);
-        return completion.Task;
+        var sourceOwner = lease is null ? new MediaInputOwner() : new MediaInputOwner(lease);
+        return RunPreviewAsync(entry, ffmpegAvailable, snapshot, sourceOwner, autoplay, generation);
     }
 
-    /// <summary>Transfers terminal state only after the complete retained operation has finished.</summary>
-    /// <param name="execution">The owned operation.</param><param name="completion">Its prepublished completion owner.</param>
-    /// <returns>Completion after observing and transferring success, cancellation or failure.</returns>
-    private static async Task CompletePreparationAsync(Task execution, TaskCompletionSource completion)
-    {
-        try
-        {
-            await execution.ConfigureAwait(false);
-            completion.TrySetResult();
-        }
-        catch (OperationCanceledException exception) { completion.TrySetCanceled(exception.CancellationToken); }
-        catch (Exception exception) { completion.TrySetException(exception); }
-    }
-
-    /// <summary>Serializes preparation behind its predecessor while retaining source ownership through all cleanup.</summary>
+    /// <summary>Transfers the original source to Shared's serial preparation while native playback retains independent leases.</summary>
     /// <param name="entry">The accepted occurrence.</param><param name="ffmpegAvailable">The fallback capability.</param>
-    /// <param name="snapshot">The matching source.</param><param name="lease">The already acquired source lease.</param>
+    /// <param name="snapshot">The matching source.</param><param name="sourceOwner">The synchronously acquired source owner.</param>
     /// <param name="autoplay">The original pane activation, never refreshed after an await.</param>
-    /// <param name="generation">The preview identity.</param><param name="cancellation">The source-linked token owner.</param>
-    /// <param name="previousTask">The complete predecessor.</param><param name="previousCancellation">Its cancellation owner.</param>
+    /// <param name="generation">The preview presentation identity, independent of Shared request ownership.</param>
     /// <returns>Completion after materialization/conversion and source release.</returns>
     private async Task RunPreviewAsync(SfdFileEntry entry, bool ffmpegAvailable, BrowserSnapshot? snapshot,
-        BrowserLease? lease, long? autoplay, long generation, CancellationTokenSource cancellation,
-        Task previousTask, CancellationTokenSource? previousCancellation)
+        MediaInputOwner sourceOwner, long? autoplay, long generation)
     {
-        var token = cancellation.Token;
-        var sourceOwner = lease is null ? new MediaInputOwner() : new MediaInputOwner(lease);
+        var token = snapshot?.CancellationToken ?? CancellationToken.None;
+        var transferred = false;
         try
         {
-            var priorCancellation = previousCancellation?.CancelAsync() ?? Task.CompletedTask;
-            try { StopPlayback(); }
-            finally
+            _previewJobs.Cancel();
+            StopPlayback();
+            if (!IsCurrentPreview(generation, CancellationToken.None)) { return; }
+            var preparation = _previewJobs.RunRetainedOnContextAsync(async selectionToken =>
             {
-                try { await Task.WhenAll(ObserveRetirementAsync(previousTask), priorCancellation, _playbackRetirement); }
-                finally { previousCancellation?.Dispose(); }
-                await RetrySourceRetirementsAsync();
-            }
-            token.ThrowIfCancellationRequested();
-            if (!IsCurrentPreview(generation, token))
-            {
-                return;
-            }
-            if (entry.Source is ArchiveAssetSource archiveEntry &&
-                (snapshot?.Source is not ExploreArchiveSource archive || !archive.Owns(archiveEntry)))
-            {
-                throw new InvalidOperationException("The archive entry does not belong to this preview source.");
-            }
-            var reference = snapshot is null ? null
-                : VideoPosterReference.TryCreate(snapshot.Source, entry.Source, entry.RelativePath);
-            await PreparePreviewAsync(entry, ffmpegAvailable, sourceOwner, reference, autoplay, generation, token);
+                token = selectionToken;
+                try
+                {
+                    await _playbackRetirement;
+                    await RetrySourceRetirementsAsync();
+                    selectionToken.ThrowIfCancellationRequested();
+                    if (!IsCurrentPreview(generation, selectionToken)) { return; }
+                    // The serial slot has drained the old factory, which may have published late native cleanup.
+                    StopPlayback();
+                    await _playbackRetirement;
+                    selectionToken.ThrowIfCancellationRequested();
+                    if (!IsCurrentPreview(generation, selectionToken)) { return; }
+                    if (entry.Source is ArchiveAssetSource archiveEntry &&
+                        (snapshot?.Source is not ExploreArchiveSource archive || !archive.Owns(archiveEntry)))
+                    {
+                        throw new InvalidOperationException("The archive entry does not belong to this preview source.");
+                    }
+                    var reference = snapshot is null ? null
+                        : VideoPosterReference.TryCreate(snapshot.Source, entry.Source, entry.RelativePath);
+                    await PreparePreviewAsync(entry, ffmpegAvailable, sourceOwner, reference, autoplay, generation, selectionToken);
+                }
+                catch (OperationCanceledException) when (selectionToken.IsCancellationRequested)
+                {
+                    // Retired selection work cannot publish a replacement preview error.
+                }
+                catch (Exception exception) { ShowCurrentPreviewError(generation, $"Preview error: {exception.Message}", selectionToken); }
+            }, sourceOwner, snapshot?.CancellationToken ?? CancellationToken.None);
+            transferred = true;
+            await preparation;
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (Exception exception)
         {
-            // Source retirement cancels obsolete preparation without replacing the current preview error.
+            // Shared suppresses matching selection cancellation; cleanup failures remain observable even if canceled.
+            System.Diagnostics.Trace.TraceError("Video source retirement failed: {0}", exception);
+            ShowCurrentPreviewError(generation, transferred
+                ? $"Source retirement failed: {exception.Message}"
+                : $"Preview error: {exception.Message}", token);
         }
-        catch (Exception exception) { ShowCurrentPreviewError(generation, $"Preview error: {exception.Message}", token); }
         finally
         {
-            // The current token owns native fallback and decoding for the full selected-source lifetime.
-            if (!ReferenceEquals(_previewCts, cancellation))
+            if (!transferred)
             {
-                cancellation.Dispose();
-            }
-            try { await sourceOwner.DisposeAsync(); }
-            catch (Exception cleanup)
-            {
-                _retiredSourceOwners.Add(sourceOwner);
-                System.Diagnostics.Trace.TraceError("Video source retirement failed: {0}", cleanup);
-                ShowCurrentPreviewError(generation, $"Source retirement failed: {cleanup.Message}", token);
+                // Shared rejects closed admission before transfer; the adapter still owns this original input.
+                try { await sourceOwner.DisposeAsync(); }
+                catch (Exception cleanup)
+                {
+                    _retiredSourceOwners.Add(sourceOwner);
+                    System.Diagnostics.Trace.TraceError("Video source retirement failed: {0}", cleanup);
+                    ShowCurrentPreviewError(generation, $"Source retirement failed: {cleanup.Message}", token);
+                }
             }
         }
     }
@@ -434,30 +427,16 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
 
     /// <summary>Clears the current presentation and drains its complete preparation chain.</summary>
     /// <returns>The retained retirement task; its completion cannot clear a later selection.</returns>
-    public Task ClearPreviewAsync() => _disposed ? _disposeTask ?? _previewTask : RetirePreviewAsync(clearShell: true);
+    public Task ClearPreviewAsync() => _disposed ? _disposeTask ?? Task.CompletedTask : RetirePreviewAsync(clearShell: true);
 
-    /// <summary>Publishes retirement before native callbacks can reenter selection or shutdown.</summary>
-    /// <param name="clearShell">Whether to restore the empty presentation.</param><returns>The retained cleanup task.</returns>
-    private Task RetirePreviewAsync(bool clearShell)
+    /// <summary>Closes the selected presentation before Shared drains its accepted preparation and retained token callbacks.</summary>
+    /// <param name="clearShell">Whether to restore the empty presentation rather than finish permanent shutdown.</param>
+    /// <returns>Completion after current native and preparation inputs retire; failed ownership remains retryable.</returns>
+    private async Task RetirePreviewAsync(bool clearShell)
     {
-        var previousTask = _previewTask;
-        var previousCancellation = _previewCts;
         var generation = checked(++_previewGeneration);
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _previewCts = null;
-        _previewTask = completion.Task;
-        _ = CompletePreparationAsync(RunRetirementAsync(previousTask, previousCancellation, generation, clearShell), completion);
-        return completion.Task;
-    }
-
-    /// <summary>Stops the player immediately, then waits for the full preceding operation and cancellation callbacks.</summary>
-    /// <param name="previousTask">The preparation chain.</param><param name="previousCancellation">Its current cancellation owner.</param>
-    /// <param name="generation">The empty-state identity.</param><param name="clearShell">Whether to reset the active controls.</param>
-    /// <returns>Completion after source ownership has drained, including unexpected cleanup failures.</returns>
-    private async Task RunRetirementAsync(Task previousTask, CancellationTokenSource? previousCancellation,
-        long generation, bool clearShell)
-    {
-        var cancellation = previousCancellation?.CancelAsync() ?? Task.CompletedTask;
+        var preparationDrain = DrainPreviewJobsAsync(shutdown: _disposed);
+        List<Exception> failures = [];
         try
         {
             StopPlayback();
@@ -470,22 +449,64 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
                 _view.PreviewErrorText.Visibility = Visibility.Collapsed;
             }
         }
-        finally
+        catch (Exception error) { failures.Add(error); }
+        var playbackDrain = _playbackRetirement;
+        try { await preparationDrain; }
+        catch (Exception error) { failures.Add(error); }
+        try { await playbackDrain; }
+        catch (Exception error) { failures.Add(error); }
+        // An obsolete clear must not close a newer selection's player after its drain completes.
+        if (generation == _previewGeneration)
         {
-            try
+            // A factory canceled during Clear can publish a failed cleanup handle while draining.
+            try { StopPlayback(); }
+            catch (Exception error) { failures.Add(error); }
+            try { await _playbackRetirement; }
+            catch (Exception error) { failures.Add(error); }
+            if (generation == _previewGeneration)
             {
-                try
+                try { await _previewJobs.RetryRetainedInputCleanupAsync(); }
+                catch (Exception error) { failures.Add(error); }
+                if (generation == _previewGeneration)
                 {
-                    await Task.WhenAll(ObserveRetirementAsync(previousTask), cancellation, _playbackRetirement);
-                }
-                finally
-                {
-                    // A factory canceled during Clear can publish a failed cleanup handle while draining.
-                    await _sharedMedia.ClearAsync();
-                    await RetrySourceRetirementsAsync();
+                    try { await RetrySourceRetirementsAsync(); }
+                    catch (Exception error) { failures.Add(error); }
                 }
             }
-            finally { previousCancellation?.Dispose(); }
+        }
+        var distinctFailures = failures.Distinct<Exception>(ReferenceEqualityComparer.Instance).ToArray();
+        if (distinctFailures.Length == 1)
+        {
+            ExceptionDispatchInfo.Capture(distinctFailures[0]).Throw();
+        }
+        if (distinctFailures.Length > 1)
+        {
+            throw new AggregateException("Video preview retirement failed.", distinctFailures);
+        }
+    }
+
+    /// <summary>Propagates the first request-drain failure without replaying a historical shutdown failure on retry.</summary>
+    /// <param name="shutdown">Whether to close admission permanently.</param>
+    /// <returns>Completion after accepted preparation and token callbacks finish, including first input-release attempts.</returns>
+    /// <remarks>Current ownership retries run separately after native playback drains, even if this drain failed. A settled historical failure
+    /// cannot permanently block a later explicit clear or shutdown retry.</remarks>
+    private async Task DrainPreviewJobsAsync(bool shutdown)
+    {
+        if (shutdown && _previewShutdownObserved) { return; }
+        try
+        {
+            if (shutdown)
+            {
+                await _previewJobs.DisposeAsync();
+            }
+            else
+            {
+                await _previewJobs.CancelAndDrainAsync();
+            }
+        }
+        finally
+        {
+            if (shutdown) { _previewShutdownObserved = true; }
         }
     }
 

@@ -8,6 +8,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 /// </summary>
 public sealed class SeqAudioGuiSourceContractTests
 {
+    /// <summary>SEQ candidates keep the content-probe fallback and unsupported diagnostics before folder publication.</summary>
     [Fact]
     public void SeqCandidates_ReachTheContentProbeBeforeFolderRowsArePublished()
     {
@@ -21,7 +22,10 @@ public sealed class SeqAudioGuiSourceContractTests
         Assert.Contains("LoadExploreFolderAsync(string path, BrowserSnapshot? snapshot) => LoadSourceAsync(path, snapshot, false)", tab);
         var folder = Method(tab, "private static AudioScanResult ScanFolder(");
         AssertBefore(folder, "FindAudioFiles(", "FormatProbe.ProbeAudio(file)");
-        var probeDecision = Between(folder, "var probe = FormatProbe.ProbeAudio(file);",
+        var probeDispatch = Between(folder, "FormatProbe.FormatProbeResult probe;",
+            "if (probe.Support == FormatProbe.FormatSupport.Unsupported)");
+        ContainsCode(probeDispatch, "else { probe = FormatProbe.ProbeAudio(file); }");
+        var probeDecision = Between(folder, "probe = FormatProbe.ProbeAudio(file);",
             "supported.Add(file)");
         Assert.Contains("probe.Support == FormatProbe.FormatSupport.Unsupported", probeDecision);
         Assert.Contains("unsupported.Add(", probeDecision);
@@ -56,6 +60,7 @@ public sealed class SeqAudioGuiSourceContractTests
         Assert.DoesNotContain("SeqExtractor.ConvertToWav", probe);
     }
 
+    /// <summary>The GUI keeps the original source and bytes through capability dispatch to the SEQ companion adapter.</summary>
     [Fact]
     public void GuiSeqAdapter_DelegatesTheOriginalAssetSourceAndBytesToTheSharedCoreAdapter()
     {
@@ -63,7 +68,8 @@ public sealed class SeqAudioGuiSourceContractTests
             "private static AudioConvertResult ConvertResolved(");
         Assert.Contains("new AudioConversionRequest(entry.Source, entry.FileName, entry.AudioFormat,", adapter);
         Assert.Contains("{ Payload = payload }", adapter);
-        Assert.Contains("AudioConversionOperation.Execute(request, cancellationToken)", adapter);
+        Assert.Contains("AudioConversionOperations.Execute(request, cancellationToken)", adapter);
+        AssertRegisteredSeqDispatchPreservesRequestAndToken();
         Assert.DoesNotContain("TryReadCompanion", adapter);
         Assert.DoesNotContain("File.ReadAllBytes", adapter);
         Assert.DoesNotContain("FileSystemAssetSource", adapter);
@@ -80,6 +86,7 @@ public sealed class SeqAudioGuiSourceContractTests
         Assert.DoesNotContain("WavWriter", dispatch);
     }
 
+    /// <summary>SEQ still prepares original bytes and follows mobile, handheld and standard interpretation before PSY-Q.</summary>
     [Fact]
     public void BatchAndPreview_KeepMobileHandheldStandardDispatchBeforePsyQSeq()
     {
@@ -88,7 +95,10 @@ public sealed class SeqAudioGuiSourceContractTests
         AssertBefore(batch, "var data = source.ReadBytes()", "payload: data");
         Assert.Contains("_ => ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions, payload: data,", batch);
         var preview = Method(operations, "private static string? ConvertFilePreview(");
-        AssertBefore(preview, "var data = parent.Source.ReadBytes()", "ConvertResolved(parent, tempDir, stem, payload: data");
+        var payload = Between(preview, "var data = parent.AudioFormat", "cancellationToken.ThrowIfCancellationRequested();");
+        ContainsCode(payload, "? null : parent.Source.ReadBytes();");
+        Assert.DoesNotContain("\"SEQ\"", payload);
+        AssertBefore(preview, "parent.Source.ReadBytes()", "ConvertResolved(parent, tempDir, stem, payload: data");
         var admission = Between(preview, "var result = parent.AudioFormat", "cancellationToken.ThrowIfCancellationRequested();");
         Assert.Contains("or \"SEQ\"", admission);
         foreach (var bank in new[] { "VAB", "KAT", "FSB3", "Zodiac SFX", "THAW XMA", "GAX", "N64 ROM" })
@@ -102,6 +112,7 @@ public sealed class SeqAudioGuiSourceContractTests
         AssertBefore(dispatch, "StandardAudioFormatSupport.ConvertToWav(", "ConvertPayload(request, data, cancellationToken)");
     }
 
+    /// <summary>GUI and CLI retain the caller's token through registered dispatch and both physical and payload SEQ routes.</summary>
     [Fact]
     public void GuiAndCliSeqConversion_PropagateCallerTokensToEverySeqEntryPoint()
     {
@@ -118,7 +129,8 @@ public sealed class SeqAudioGuiSourceContractTests
         Assert.Contains("ConvertResolved(parent, tempDir, stem, payload: data, cancellationToken: cancellationToken)", filePreview);
         var adapter = Method(operations, "private static AudioConvertResult ConvertResolved(");
         Assert.Contains("CancellationToken cancellationToken = default)", adapter);
-        Assert.Contains("AudioConversionOperation.Execute(request, cancellationToken)", adapter);
+        Assert.Contains("AudioConversionOperations.Execute(request, cancellationToken)", adapter);
+        AssertRegisteredSeqDispatchPreservesRequestAndToken();
         Assert.DoesNotContain("CancellationToken.None", adapter);
         Assert.DoesNotContain("new CancellationTokenSource", adapter);
 
@@ -141,7 +153,7 @@ public sealed class SeqAudioGuiSourceContractTests
         Assert.DoesNotContain("payload:", renamedSeq);
         Assert.Contains("\".seq\" => \"SEQ\"", cli);
         var cliAdapter = Method(cli, "private static AudioConvertResult ConvertResolved(");
-        Assert.Contains("AudioConversionOperation.Execute(request, cancellationToken)", cliAdapter);
+        Assert.Contains("ExecuteWithInputRetirement(() => AudioConversionOperations.Execute(request, cancellationToken))", cliAdapter);
         var operation = ReadSource("Core/Formats/Audio/AudioConversionOperation.cs");
         Assert.Contains("SeqExtractor.ConvertToWav(path, output, stem, cancellationToken)",
             Method(operation, "private static AudioConvertResult? ConvertPhysical("));
@@ -184,9 +196,11 @@ public sealed class SeqAudioGuiSourceContractTests
         Assert.DoesNotContain("File.Exists", failure);
 
         var loading = Method(ReadApp("AudioConverterTab.xaml.cs"), "private async Task RunAudioPreviewAsync(");
-        var ordinaryFailure = Between(loading, "catch (OperationCanceledException)", "finally");
-        AssertBefore(ordinaryFailure, "catch (Exception error)", "if (IsCurrentPreview(item, cts, token))");
-        AssertBefore(ordinaryFailure, "if (IsCurrentPreview(item, cts, token))",
+        AssertBefore(loading, "_previewJobs.RunRetainedOnContextAsync(", "await preparation;");
+        AssertBefore(loading, "await preparation;", "catch (Exception error)");
+        var ordinaryFailure = Between(loading, "catch (Exception error)", "finally");
+        AssertBefore(ordinaryFailure, "catch (Exception error)", "if (IsCurrentPreview(item, generation, token))");
+        AssertBefore(ordinaryFailure, "if (IsCurrentPreview(item, generation, token))",
             "LiveText.Bind(PreviewErrorText, TextBlock.TextProperty, \"Audio.PreviewFailed\", error.Message)");
         Assert.Contains("PreviewErrorText.Visibility = Visibility.Visible", ordinaryFailure);
         Assert.DoesNotContain("_media.ReplaceAsync", ordinaryFailure);
@@ -210,15 +224,17 @@ public sealed class SeqAudioGuiSourceContractTests
         Assert.DoesNotContain("_previewCache[", inputFailure);
         Assert.DoesNotContain("WindowsFirstMediaInput.CreateAsync", inputFailure);
         var preview = Method(tab, "private async Task RunAudioPreviewAsync(");
-        var unsupported = Between(preview, "catch (OperationCanceledException)", "finally");
-        AssertBefore(unsupported, "catch (OperationCanceledException)", "catch (Exception error)");
+        // Matching selection cancellation is handled by Shared; retained cleanup failures remain observable here.
+        AssertBefore(preview, "_previewJobs.RunRetainedOnContextAsync(", "await preparation;");
+        AssertBefore(preview, "await preparation;", "catch (Exception error)");
+        var unsupported = Between(preview, "catch (Exception error)", "finally");
         foreach (var mutation in new[]
                  {
                      "PreviewLoading.IsActive = false", "AudioIcon.Visibility = Visibility.Visible",
                      "LiveText.Bind(PreviewErrorText", "PreviewErrorText.Visibility = Visibility.Visible",
                  })
         {
-            AssertBefore(unsupported, "if (IsCurrentPreview(item, cts, token))", mutation);
+            AssertBefore(unsupported, "if (IsCurrentPreview(item, generation, token))", mutation);
         }
         Assert.Contains("\"Audio.PreviewFailed\", error.Message", unsupported);
         Assert.DoesNotContain("_media.ReplaceAsync", unsupported);
@@ -238,12 +254,14 @@ public sealed class SeqAudioGuiSourceContractTests
     {
         var tab = ReadApp("AudioConverterTab.xaml.cs");
         var preview = Method(tab, "private Task LoadAudioPreview(");
-        AssertBefore(preview, "CancelPreviewRequest()", "CancellationTokenSource.CreateLinkedTokenSource(");
+        AssertBefore(preview, "var generation = checked(++_previewGeneration)", "_previewJobs.Cancel()");
+        AssertBefore(preview, "_previewJobs.Cancel()", "StopPlayback()");
         AssertBefore(preview, "StopPlayback()", "RunAudioPreviewAsync(");
         Assert.Contains("_scanCts?.Token ?? new CancellationToken(true)", preview);
         var run = Method(tab, "private async Task RunAudioPreviewAsync(");
-        AssertBefore(run, "await previous", "if (IsCurrentPreview(item, cts, token))");
-        AssertBefore(run, "if (IsCurrentPreview(item, cts, token))", "await PrepareAudioPreviewAsync(");
+        AssertBefore(run, "_previewJobs.RunRetainedOnContextAsync(async selectionToken =>", "if (IsCurrentPreview(item, generation, selectionToken))");
+        AssertBefore(run, "if (IsCurrentPreview(item, generation, selectionToken))", "await PrepareAudioPreviewAsync(");
+        AssertBefore(run, "}, inputLease, sourceLifetime);", "await preparation;");
         var prepare = Method(tab, "private async Task PrepareAudioPreviewAsync(");
         AssertBefore(prepare, "await _playbackRetirement", "token.ThrowIfCancellationRequested()");
         AssertBefore(prepare, "PreviewErrorText.Visibility = Visibility.Collapsed", "await _media.ReplaceAsync(");
@@ -283,11 +301,14 @@ public sealed class SeqAudioGuiSourceContractTests
 
         var tab = ReadApp("AudioConverterTab.xaml.cs");
         var cancel = Method(tab, "private void CancelPreviewRequest()");
-        AssertBefore(cancel, "_previewCts = null", "cancellation.Cancel()");
-        AssertBefore(cancel, "if (_previewTask.IsCompleted)", "cancellation.Dispose()");
+        AssertBefore(cancel, "_previewGeneration = checked(_previewGeneration + 1)", "_previewJobs.Cancel()");
+        AssertBefore(cancel, "_previewToken = new CancellationToken(canceled: true)", "_previewJobs.Cancel()");
         var run = Method(tab, "private async Task RunAudioPreviewAsync(");
         var finalizer = run[run.LastIndexOf("finally", StringComparison.Ordinal)..];
-        AssertBefore(finalizer, "if (!ReferenceEquals(_previewCts, cts))", "cts.Dispose()");
+        AssertBefore(finalizer, "if (!transferred)", "await inputLease.DisposeAsync()");
+        AssertBefore(finalizer, "await inputLease.DisposeAsync()", "_retiredPreviewOwners.Add(inputLease)");
+        var drain = Method(tab, "private async Task DrainPreviewJobsAsync(");
+        AssertBefore(drain, "await _previewJobs.CancelAndDrainAsync()", "await _previewJobs.RetryRetainedInputCleanupAsync()");
         var stop = Method(tab, "private void StopPlayback()");
         Assert.Contains("_playbackRetirement = _media.ClearAsync().AsTask()", stop);
         var native = ReadShared("Slfx77.Multitool.WinUI/Playback/NativeMediaSession.cs");
@@ -306,6 +327,31 @@ public sealed class SeqAudioGuiSourceContractTests
         AssertBefore(resetSource, "ClearPreview()", "_parentFiles.Clear()");
         var load = Method(tab, "private async Task LoadSourceAsync(");
         AssertBefore(load, "await ResetExploreAsync()", "_scanTask = RunAudioScanAsync(");
+    }
+
+    /// <summary>Checks that the registered SEQ capability forwards the same request and token into the existing decoder.</summary>
+    private static void AssertRegisteredSeqDispatchPreservesRequestAndToken()
+    {
+        var registrations = ReadSource("Core/Formats/Audio/AudioConversionOperations.cs");
+        Assert.Contains("(\"SEQ\", \"audio.convert.seq\", \"Audio.Convert.SEQ\")", registrations);
+        var execute = Method(registrations, "internal static AudioConvertResult Execute(");
+        Assert.Contains("RegisterFormat(registry, format, new AudioConversionOperation())", execute);
+        ContainsCode(execute,
+            "return registry.ExecuteAsync<AudioConversionRequest, AudioConvertResult>(format.Id, request, cancellationToken).GetAwaiter().GetResult();");
+        Assert.DoesNotContain("new AudioConversionRequest(", execute);
+        Assert.DoesNotContain("CancellationToken.None", execute);
+        Assert.DoesNotContain("new CancellationTokenSource", execute);
+        var registration = Method(registrations, "private static void RegisterFormat(");
+        Assert.Contains("new AudioFormatConversionOperation(format.Format, operation)", registration);
+        var admitted = Method(ReadSource("Core/Formats/Audio/AudioFormatConversionOperation.cs"),
+            "public Task<AudioConvertResult> ExecuteAsync(");
+        Assert.Contains("return _operation.ExecuteAsync(request, cancellationToken)", admitted);
+        Assert.DoesNotContain("new AudioConversionRequest(", admitted);
+        Assert.DoesNotContain("CancellationToken.None", admitted);
+        Assert.DoesNotContain("new CancellationTokenSource", admitted);
+        var operation = Method(ReadSource("Core/Formats/Audio/AudioConversionOperation.cs"),
+            "public async Task<AudioConvertResult> ExecuteAsync(");
+        Assert.Contains("return Convert(request, cancellationToken)", operation);
     }
 
     private static void ContainsCode(string source, string expected)
