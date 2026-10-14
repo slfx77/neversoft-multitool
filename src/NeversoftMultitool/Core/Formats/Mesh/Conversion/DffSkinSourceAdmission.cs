@@ -9,30 +9,57 @@ internal static class DffSkinSourceAdmission
     private static readonly Matrix4x4 CoordinateRoot = new(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
 
     /// <summary>Matches complete original palette and per-corner domains to the existing prepared document.</summary>
-    /// <param name="document">The prepared single-atomic source document.</param>
-    /// <param name="geometry">The original geometry addressed by that atomic.</param>
-    /// <param name="skin">The original padded-RwMatrix skin declaration.</param>
+    /// <param name="document">The prepared document with one merged mesh and one unchanged palette.</param>
+    /// <param name="clump">Original atomic occurrences, geometry and padded-RwMatrix skin declarations.</param>
     /// <param name="token">Cancels palette, vertex and triangle traversal.</param>
     /// <returns>The reason to preserve compatibility, or null when every source domain is represented.</returns>
-    internal static string? Check(ModelDocument document, RwGeometry geometry, RwSkinData skin, CancellationToken token)
+    internal static string? Check(ModelDocument document, RwDffClump clump, CancellationToken token)
     {
-        if (skin.NumBones is < 1 or > 256 || skin.Bones.Length != skin.NumBones ||
-            skin.NumVertices != geometry.Vertices.Length || skin.NumVertices <= 0 ||
-            skin.BoneIndices.LongLength != skin.NumVertices * 4L || skin.BoneWeights.LongLength != skin.NumVertices * 4L)
+        var materialOffsets = new int[clump.Geometries.Length];
+        var materialCount = 0;
+        for (var index = 0; index < clump.Geometries.Length; index++)
         {
-            return "Incomplete original DFF skin arrays retain compatibility.";
+            token.ThrowIfCancellationRequested();
+            materialOffsets[index] = materialCount;
+            materialCount = checked(materialCount + clump.Geometries[index].Materials.Length);
         }
-        if (!PaletteMatches(document.Skeletons[0], skin, token))
+        if (document.Materials.Count != materialCount)
         {
-            return "Unresolved, singular or changed original DFF HAnim/inverse-bind palettes retain compatibility.";
+            return "Changed original DFF material occurrences retain compatibility.";
         }
-        if (!WeightsSupported(skin, token))
+        var primitiveIndex = 0;
+        var votes = new Dictionary<int, Dictionary<ModelVertex, ModelBoneInfluences>>();
+        foreach (var atomic in clump.Atomics)
         {
-            return "DFF weights outside the native renderer's unchanged four-slot domain retain compatibility.";
+            token.ThrowIfCancellationRequested();
+            if ((uint)atomic.GeometryIndex >= (uint)clump.Geometries.Length || atomic.SkinData is not { } skin)
+            {
+                return "Unresolved or unskinned DFF atomic occurrences retain compatibility.";
+            }
+            var geometry = clump.Geometries[atomic.GeometryIndex];
+            if (skin.NumBones is < 1 or > 256 || skin.Bones.Length != skin.NumBones ||
+                skin.NumVertices != geometry.Vertices.Length || skin.NumVertices <= 0 ||
+                skin.BoneIndices.LongLength != skin.NumVertices * 4L || skin.BoneWeights.LongLength != skin.NumVertices * 4L)
+            {
+                return "Incomplete original DFF skin arrays retain compatibility.";
+            }
+            if (!PaletteMatches(document.Skeletons[0], skin, token))
+            {
+                return "Unresolved, singular or differing original DFF HAnim/inverse-bind palettes retain compatibility.";
+            }
+            if (!WeightsSupported(skin, token))
+            {
+                return "DFF weights outside the native renderer's unchanged four-slot domain retain compatibility.";
+            }
+            if (!GeometryMatches(document.Meshes[0], geometry, skin, materialOffsets[atomic.GeometryIndex],
+                ref primitiveIndex, votes, token))
+            {
+                return "Original DFF triangle/skin correspondence or skin-aware normal voting requires compatibility.";
+            }
         }
-        if (!GeometryMatches(document.Meshes[0], geometry, skin, token))
+        if (primitiveIndex != document.Meshes[0].Primitives.Count)
         {
-            return "Original DFF triangle/skin correspondence or skin-aware normal voting requires compatibility.";
+            return "Changed original DFF primitive occurrences retain compatibility.";
         }
         return null;
     }
@@ -123,26 +150,33 @@ internal static class DffSkinSourceAdmission
     }
 
     /// <summary>Matches source triangles in the writer's material-occurrence order without dropping a corner or inventing weights.</summary>
-    private static bool GeometryMatches(ModelMesh mesh, RwGeometry geometry, RwSkinData skin, CancellationToken token)
+    private static bool GeometryMatches(ModelMesh mesh, RwGeometry geometry, RwSkinData skin, int materialOffset,
+        ref int primitiveIndex, Dictionary<int, Dictionary<ModelVertex, ModelBoneInfluences>> materialVotes,
+        CancellationToken token)
     {
         var groups = geometry.Triangles.GroupBy(static triangle => triangle.MaterialIndex).ToArray();
-        if (groups.Length != mesh.Primitives.Count)
+        if (groups.Length == 0 || groups.Length > mesh.Primitives.Count - primitiveIndex)
         {
             return false;
         }
         for (var group = 0; group < groups.Length; group++)
         {
             token.ThrowIfCancellationRequested();
-            var primitive = mesh.Primitives[group];
+            var primitive = mesh.Primitives[primitiveIndex++];
             var triangles = groups[group].ToArray();
-            if ((uint)groups[group].Key >= (uint)geometry.Materials.Length || primitive.MaterialIndex != groups[group].Key ||
+            var material = materialOffset + groups[group].Key;
+            if ((uint)groups[group].Key >= (uint)geometry.Materials.Length || primitive.MaterialIndex != material ||
                 primitive.Skin is not { SkeletonIndex: 0 } binding ||
                 primitive.Vertices.LongLength != triangles.LongLength * 3 ||
                 primitive.Indices.Length != primitive.Vertices.Length || binding.Influences.Length != primitive.Vertices.Length)
             {
                 return false;
             }
-            var votes = new Dictionary<ModelVertex, ModelBoneInfluences>();
+            if (!materialVotes.TryGetValue(material, out var votes))
+            {
+                votes = [];
+                materialVotes.Add(material, votes);
+            }
             var corner = 0;
             foreach (var triangle in triangles)
             {

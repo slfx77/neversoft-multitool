@@ -7,8 +7,8 @@ using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Maps one source-complete DFF rest skin to the existing native scene contracts.</summary>
-/// <remarks>Clips, morphs, multiple atomics and repaired skin domains retain compatibility. All four
+/// <summary>Maps source-complete DFF rest skins sharing one palette to the existing native scene contracts.</summary>
+/// <remarks>Clips, morphs, differing atomic palettes and repaired skin domains retain compatibility. All four
 /// original influence slots and inverse binds are copied without normalization or palette remapping.</remarks>
 internal static class DffSkinnedSceneAdapter
 {
@@ -40,10 +40,9 @@ internal static class DffSkinnedSceneAdapter
         token.ThrowIfCancellationRequested();
         if (document.SourceKind != ModelSourceKind.RenderWareDff ||
             document.NativeSource is not RenderWareDffNativeSource source ||
-            source.Clump.Atomics.Length != 1 || source.Clump.Geometries.Length != 1 ||
-            source.Clump.Atomics[0].GeometryIndex != 0 || source.Clump.Atomics[0].SkinData is not { } skin)
+            source.Clump.Atomics.Length == 0 || source.Clump.Geometries.Length == 0)
         {
-            return "DFF rest skin preview requires one complete original skinned atomic and geometry.";
+            return "DFF rest skin preview requires complete original skinned atomics and geometry.";
         }
         if (document.Skeletons.Count != 1 || document.Meshes.Count != 1 || document.Nodes.Count != 1 ||
             document.Nodes[0].MeshIndex != 0 || document.Nodes[0].Transform != Matrix4x4.Identity ||
@@ -51,7 +50,7 @@ internal static class DffSkinnedSceneAdapter
         {
             return "DFF rest skin preview requires the original single mesh and palette binding.";
         }
-        return DffSkinSourceAdmission.Check(document, source.Clump.Geometries[0], skin, token);
+        return DffSkinSourceAdmission.Check(document, source.Clump, token);
     }
 
     /// <summary>Copies every original influence slot without sorting, pruning or normalizing weights.</summary>
@@ -77,7 +76,7 @@ internal static class DffSkinnedSceneAdapter
     }
 
     /// <summary>Appends the original HAnim palette under its separate coordinate root, retaining mesh/source node indices.</summary>
-    /// <param name="document">The admitted source with exactly one skeleton and one identity mesh node.</param>
+    /// <param name="document">The admitted source whose atomics share one skeleton and one identity mesh node.</param>
     /// <param name="meshNodes">The ordinary copied source nodes.</param>
     /// <param name="scenes">The original scene roots.</param>
     /// <param name="token">Cancels each copied joint and completed publication.</param>
