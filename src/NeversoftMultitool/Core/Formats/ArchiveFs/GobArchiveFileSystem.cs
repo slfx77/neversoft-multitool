@@ -2,6 +2,7 @@ using Microsoft.Win32.SafeHandles;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gob;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 
@@ -13,15 +14,18 @@ namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 ///     read nor <see cref="ArchiveEntryDecoder" />'s single-codec decode applies.
 ///     <see cref="ArchiveEntry.Offset" /> indexes the index's file table instead.
 ///     The data lives either on disk (a <c>.gob</c> beside its <c>.gfc</c>, read
-///     through <see cref="RandomAccess" /> with nothing buffered) or in memory (the
-///     pair opened in place inside a <c>.nds</c>, where the parent hands over the
-///     already-read bytes — 21-60 MB depending on the cart).
+///     through <see cref="RandomAccess" />), in an independently owned bounded
+///     capture for nested admission, or in caller-provided compatibility arrays.
+///     The GFC index and existing per-chunk decoding arrays remain in memory.
 /// </summary>
+/// <remarks>Concurrent entry reads are supported. The caller retains the source lease and drains those reads
+/// before disposing the filesystem; concurrent reads and disposal are not a supported lifetime boundary.</remarks>
 public sealed class GobArchiveFileSystem : ArchiveFileSystemBase
 {
     private readonly SafeFileHandle? _handle;
     private readonly GobIndex _index;
     private readonly GobDataReader _read;
+    private readonly MediaInputOwner? _inputOwner;
 
     private GobArchiveFileSystem(
         string displayPath,
@@ -30,13 +34,15 @@ public sealed class GobArchiveFileSystem : ArchiveFileSystemBase
         IArchiveFileSystem? parent,
         GobIndex index,
         GobDataReader read,
-        SafeFileHandle? handle)
+        SafeFileHandle? handle,
+        MediaInputOwner? inputOwner = null)
         : base(displayPath, containerPath, ArchiveAssetType.Gob,
             nestingDepth, GobArchive.BuildFileList(index, read), parent)
     {
         _index = index;
         _read = read;
         _handle = handle;
+        _inputOwner = inputOwner;
     }
 
     /// <summary>Opens a <c>.gob</c> on disk together with its companion <c>.gfc</c>.</summary>
@@ -72,6 +78,114 @@ public sealed class GobArchiveFileSystem : ArchiveFileSystemBase
             GobArchive.CreateReader(gobData), null);
     }
 
+    /// <summary>Captures the complete nested GOB before resolving its original same-directory GFC companion.</summary>
+    /// <param name="parent">The borrowed parent, retained by the caller until admission has drained.</param>
+    /// <param name="entry">The exact original GOB occurrence whose complete bytes are captured.</param>
+    /// <param name="cancellationToken">Cancels admission only, without governing the published child's reads.</param>
+    /// <returns>A child owning its independent data capture, but never its parent filesystem.</returns>
+    /// <exception cref="InvalidDataException">The companion, index, declared size or chunk metadata is invalid.</exception>
+    /// <exception cref="IOException">Capture, companion reading or original-cursor retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">Input capture or final admission was canceled.</exception>
+    /// <remarks>The original primary-before-companion order, int-sized input gate, GFC parser, name lookup and
+    /// chunk decoder are preserved. Shared bounds capture buffers and owns O(GOB bytes) temporary storage;
+    /// GFC bytes, parsed tables and per-chunk codec allocations retain their existing behavior.</remarks>
+    internal static GobArchiveFileSystem OpenNested(IArchiveFileSystem parent, ArchiveEntry entry,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (parent is FileArchiveFileSystem or BufferArchiveFileSystem && entry.Size > int.MaxValue)
+        {
+            throw new InvalidDataException(
+                $"{parent.DisplayPath}::{entry.FullName}: entry size {entry.Size} exceeds the 2 GB per-entry limit.");
+        }
+
+        var source = parent.OpenRead(entry, cancellationToken);
+        var preparation = TakeNestedInput(source);
+        var owner = new MediaInputOwner(preparation);
+        try
+        {
+            InitializeNestedInput(preparation, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            var companionName = Path.GetFileName(GobArchive.GetIndexPath(entry.Name));
+            var companion = parent.FindByPath(string.IsNullOrEmpty(entry.Directory)
+                ? companionName : $"{entry.Directory}/{companionName}");
+            if (companion is not { Size: > 32 })
+            {
+                throw new InvalidDataException("A nested GOB requires its same-directory GFC index.");
+            }
+
+            var indexData = parent.ReadEntry(companion);
+            cancellationToken.ThrowIfCancellationRequested();
+            var captured = preparation.Stream;
+            var index = GobArchive.ReadIndex(indexData, captured.Length);
+            var child = new GobArchiveFileSystem($"{parent.DisplayPath}::{entry.FullName}",
+                parent.ContainerPath, parent.NestingDepth + 1, parent, index,
+                CreateCapturedReader(captured), null, owner);
+            cancellationToken.ThrowIfCancellationRequested();
+            return child;
+        }
+        catch (Exception failure)
+        {
+            AssetInputRetirement.RetireFailedAdmission(failure, [owner], "GobArchiveFileSystem.NestedInput");
+            throw;
+        }
+    }
+
+    /// <summary>Transfers the original cursor only after preparation construction accepts its capabilities.</summary>
+    /// <param name="source">The just-opened cursor, owned here even when construction fails.</param>
+    /// <returns>The existing snapshot holder owning the accepted cursor.</returns>
+    private static ArchiveSnapshotPreparation TakeNestedInput(Stream source)
+    {
+        try
+        {
+            return new ArchiveSnapshotPreparation(source, "GOB");
+        }
+        catch (Exception failure)
+        {
+            AssetInputRetirement.RetireFailedAdmission(failure,
+                [new ExploreArchiveOwner(source)], "GobArchiveFileSystem.NestedInput");
+            throw;
+        }
+    }
+
+    /// <summary>Completes capture without blocking a continuation on the synchronous caller's context.</summary>
+    /// <param name="preparation">The retained holder for the original cursor and private snapshot.</param>
+    /// <param name="cancellationToken">The admission token, checked by each bounded snapshot copy.</param>
+    private static void InitializeNestedInput(ArchiveSnapshotPreparation preparation, CancellationToken cancellationToken)
+    {
+        if (SynchronizationContext.Current is null && TaskScheduler.Current == TaskScheduler.Default)
+        {
+            preparation.Initialize(cancellationToken);
+        }
+        else
+        {
+            // Always enter the owned admission boundary; its own token checks preserve cancellation and cleanup.
+            Task.Run(() => preparation.Initialize(cancellationToken), CancellationToken.None).GetAwaiter().GetResult();
+        }
+    }
+
+    /// <summary>Reads exact chunks from the immutable captured file while serializing its borrowed cursor.</summary>
+    /// <param name="source">The complete captured stream, retained until every child read has drained.</param>
+    /// <returns>The unchanged chunk-reader contract without a complete GOB byte array.</returns>
+    private static GobDataReader CreateCapturedReader(Stream source)
+    {
+        var length = source.Length;
+        var gate = new Lock();
+        return (offset, destination) =>
+        {
+            if (offset < 0 || destination.Length > length - offset)
+            {
+                throw new InvalidDataException(
+                    $"GOB chunk range [{offset}, {offset + destination.Length}) is outside the {length}-byte data file.");
+            }
+            lock (gate)
+            {
+                using var range = new BorrowedReadOnlyRangeStream(source, offset, destination.Length);
+                range.ReadExactly(destination);
+            }
+        };
+    }
+
     /// <summary>Reconstructs the indexed logical file through the compatibility byte-array API.</summary>
     /// <param name="entry">The original table occurrence; its offset identifies the file, not a byte range.</param>
     /// <returns>The independently owned bytes after chunk and complete-file validation.</returns>
@@ -85,7 +199,7 @@ public sealed class GobArchiveFileSystem : ArchiveFileSystemBase
     /// <returns>A read-only cursor owning only its completed private snapshot, independent of the archive handle.</returns>
     /// <exception cref="InvalidDataException">The entry index, chunk integrity or declared decoded size is invalid.</exception>
     /// <exception cref="OperationCanceledException">Preparation is canceled with the caller's token.</exception>
-    /// <remarks>Existing codec arrays remain per chunk; index and nested-container memory remain application-owned.
+    /// <remarks>Existing codec arrays remain per chunk; the parsed index remains application-owned.
     /// The caller retains the source lease during preparation. Failed snapshot retirement propagates Shared's
     /// existing ownership markers; this method acquires no archive owner.</remarks>
     public override Stream OpenRead(ArchiveEntry entry, CancellationToken cancellationToken = default)
@@ -119,6 +233,10 @@ public sealed class GobArchiveFileSystem : ArchiveFileSystemBase
         if (disposing)
         {
             _handle?.Dispose();
+            if (_inputOwner is not null)
+            {
+                AssetInputRetirement.RetireOwner(_inputOwner);
+            }
         }
 
         base.Dispose(disposing);
