@@ -15,7 +15,7 @@ public sealed class RwMaterial
     public float Diffuse { get; init; }
 
     /// <summary>
-    ///     PS2 GS ALPHA register blend mode byte from Neversoft BSP material extension.
+    ///     PS2 GS ALPHA register blend mode byte from a Neversoft BSP or DFF material extension.
     ///     Decoded as: A(2)|B(2)|C(2)|D(2) where A,B,D∈{Cs,Cd,0} and C∈{As,Ad,FIX}.
     ///     Key values: 0x00=opaque, 0x44=alpha blend, 0x48=additive, 0x68=additive+FIX,
     ///     0x42=subtractive, 0x62=subtractive+FIX.

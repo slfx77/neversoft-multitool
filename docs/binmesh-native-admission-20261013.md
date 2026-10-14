@@ -49,10 +49,11 @@ are exactly four zero bytes. No corresponding native allowance is added by this
 component.
 
 The real files also carry Neversoft material/geometry/atomic extensions, morph
-metadata, HAnim bit `0x8`, and parent-extent discrepancies. The DFF material
-reader currently discards the Neversoft material extension; the existing BSP
-reader already interprets relevant alpha/FIX fields. Reusing that interpretation
-is a concrete next integration step, subject to the complete material layout.
+metadata, HAnim bit `0x8`, and parent-extent discrepancies. At this topology
+checkpoint the DFF reader discarded the Neversoft material extension. The
+[following material component](neversoft-material-payload-20261013.md) reuses
+BSP's bounded alpha/FIX decoding while preserving DFF's existing alpha policy.
+Those raw fields do not establish the complete material layout or effect.
 The HAnim flag and extent discrepancies still need source-specific evidence.
 
 Exact hashes, offsets, bytes and both diagnostic parity comparisons are retained
