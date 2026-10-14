@@ -1,6 +1,33 @@
 # Neversoft common-workflow handoff
 
-## Shared FRAME decoding adoption - October 14
+## Shared GEOMETRY prefix and morph adoption - October 14
+
+The application adopts exact Shared
+`cc96c3359b4b115b2a75a3751202bbe7028e33ea`. Complete DFF geometry
+channels and first morph arrays now execute Shared readers. NMT retains raw
+library-word layout selection, full upper-16-bit UV count, UV0 projection,
+physical-prefix salvage/default slots, signed count/allocation behavior,
+first-morph truncation exceptions, later-target unchecked skips, owned arrays
+and original diagnostic ordering. Geometry/material/animation admission stays
+application-owned; this extraction does not widen native preview support.
+
+All 41 new Shared cases pass; Full Media build has 693 warnings, zero errors and
+no scoped findings. The initial invalid test filter executed no cases; corrected
+tests passed on the same build. Full locked consumer portable build passes with
+1,456 warnings, zero errors and no new warning identities or scoped findings.
+All 182 executed consumer cases pass, including 19 new compatibility cases;
+two opt-in cases remain unrun. Full locked Windows build passes with 522 warnings,
+zero errors and no new warning identities or scoped findings. Source, locks and
+inherited staging are unchanged. Evidence packet: canonical Shared
+`TestOutput/renderware-geometry-20261014`; tracked receipt:
+`docs/validation/renderware-geometry-20261014.json`.
+
+This pin includes Bethesda's additive layered-material T1/L1 contracts at
+`6de667a4`; their presence does not qualify layered renderer/export behavior.
+BMT adapter/pin adoption, native GUI/GPU, clean recursive release, other-platform
+acceptance and existing diagnostic/advisory debt remain separate open work.
+
+## Previous Shared FRAME decoding adoption - October 14
 
 The application adopts exact Shared
 `9d68e1ba008c659a05fd5711440399f8f34ffb21`. DFF frame matrices, signed parent
