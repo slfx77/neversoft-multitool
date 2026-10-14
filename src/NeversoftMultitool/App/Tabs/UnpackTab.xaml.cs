@@ -39,6 +39,8 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     private IStringCatalog _catalog = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
     private Task _unpackTask = Task.CompletedTask;
     private Task? _disposal;
+    private RecursiveUnpackRetirement? _unpackRetirement;
+    private Exception? _independentDisposalFailure;
     private long _inputRevision;
     private long _generation;
     private bool _scanning;
@@ -209,6 +211,10 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     {
         if (_disposal is not null)
         {
+            if ((_disposal.IsFaulted || _disposal.IsCanceled) && _unpackRetirement?.HasPending == true)
+            {
+                _disposal = RetryUnpackDisposalAsync();
+            }
             return new ValueTask(_disposal);
         }
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -337,6 +343,12 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         }
         if (failures.Count > 0)
         {
+            _independentDisposalFailure = new AggregateException("Unpack pane retirement failed.", failures);
+        }
+        try { await RetireUnpackInputAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        if (failures.Count > 0)
+        {
             completion.TrySetException(new AggregateException("Unpack pane retirement failed.", failures));
         }
         else
@@ -383,6 +395,11 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
             UpdateUiState();
             var scanDrain = _scans.CancelAndDrainAsync();
             await Task.WhenAll(scanDrain, CancelAndDrainUnpackAsync());
+            if (!IsCurrentGeneration(generation))
+            {
+                return;
+            }
+            await RetireUnpackInputAsync();
             if (!IsCurrentGeneration(generation))
             {
                 return;
@@ -517,6 +534,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     /// <param name="status">Immutable input and request authority, retained after successful job cleanup.</param>
     private async Task RunUnpackAsync(string rootDir, long generation, ScopedWindowWorkflowServices status)
     {
+        var retirement = new RecursiveUnpackRetirement();
         var operation = _operations.Begin();
         var token = operation.Token;
         var dispatcher = DispatcherQueue;
@@ -566,6 +584,13 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         {
             try
             {
+                await RetireUnpackInputAsync();
+                token.ThrowIfCancellationRequested();
+                if (!IsCurrentGeneration(generation))
+                {
+                    return;
+                }
+                _unpackRetirement = retirement;
                 var progress = status.BeginProgressResource("UnpackBrowser.Progress");
                 scope = progress;
                 if (presentation is not null && IsCurrentGeneration(generation))
@@ -634,7 +659,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
                                 UpdateStats();
                             }));
                         },
-                        token);
+                        retirement, token);
                 }, token);
                 // A final synchronous scan can return no archives after cancellation without throwing.
                 token.ThrowIfCancellationRequested();
@@ -664,12 +689,22 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
                 outcome = OperationJobOutcome.Canceled;
-                terminal = DocumentText.Resource("Status.UnpackCancelled");
+                var cleanupPending = retirement.HasPending || _unpackRetirement?.HasPending == true;
+                terminal = cleanupPending
+                    ? DocumentText.Resource("Status.UnpackCleanupPending", DocumentText.Resource("Status.UnpackCancelled"))
+                    : DocumentText.Resource("Status.UnpackCancelled");
                 operation.TryApply(() =>
                 {
                     if (IsCurrentGeneration(generation))
                     {
-                        status.SetStatusResource("Status.UnpackCancelled");
+                        if (cleanupPending)
+                        {
+                            status.SetStatusResource("Status.UnpackCleanupPending", new ResourceArgument("Status.UnpackCancelled"));
+                        }
+                        else
+                        {
+                            status.SetStatusResource("Status.UnpackCancelled");
+                        }
                     }
                 });
             }
@@ -677,10 +712,18 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
             {
                 outcome = OperationJobOutcome.Faulted;
                 processingError = error;
-                terminal = DocumentText.Resource("Status.UnpackOperationFailed", error.Message);
+                var cleanupPending = retirement.HasPending || _unpackRetirement?.HasPending == true;
+                terminal = DocumentText.Resource(cleanupPending ? "Status.UnpackCleanupPending" : "Status.UnpackOperationFailed", error.Message);
                 if (!operation.TryApply(() =>
                 {
-                    if (IsCurrentGeneration(generation)) { ReportFailure(status, error); }
+                    if (IsCurrentGeneration(generation))
+                    {
+                        ReportFailure(status, error);
+                        if (cleanupPending)
+                        {
+                            status.SetStatusResource("Status.UnpackCleanupPending", error.Message);
+                        }
+                    }
                 }))
                 {
                     throw;
@@ -752,6 +795,10 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         catch (Exception error)
         {
             escapedError = error;
+        }
+        if (ReferenceEquals(_unpackRetirement, retirement) && !retirement.HasPending)
+        {
+            _unpackRetirement = null;
         }
         if (terminalObserverError is not null)
         {
@@ -911,12 +958,38 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         }
     }
 
-    /// <summary>Cancels only the captured unpack action and waits for worker, reporting and cleanup completion.</summary>
+    /// <summary>Cancels only the captured action and drains worker/reporting; pending cleanup stays with the pane.</summary>
     private async Task CancelAndDrainUnpackAsync()
     {
         var pending = _unpackTask;
         try { _operations.CancelCurrent(); }
         finally { await pending; }
+    }
+
+    /// <summary>Retries the one drained archive before another job, input replacement or final pane release.</summary>
+    /// <returns>Completion only after Shared has retired every prerequisite; failure preserves the same field.</returns>
+    private async Task RetireUnpackInputAsync()
+    {
+        if (_unpackRetirement is not { } retirement)
+        {
+            return;
+        }
+        await retirement.DisposeAsync();
+        if (ReferenceEquals(_unpackRetirement, retirement))
+        {
+            _unpackRetirement = null;
+        }
+    }
+
+    /// <summary>Retries only unfinished archive retirement after shutdown's independent owners have drained.</summary>
+    /// <returns>The fresh shutdown attempt, retaining any unrelated original shutdown failure.</returns>
+    private async Task RetryUnpackDisposalAsync()
+    {
+        await RetireUnpackInputAsync();
+        if (_independentDisposalFailure is { } failure)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
     }
 
     /// <summary>Reports live failures while keeping shutdown diagnostics independent of window controls.</summary>

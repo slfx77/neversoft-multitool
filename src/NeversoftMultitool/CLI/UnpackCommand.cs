@@ -23,11 +23,16 @@ public static class UnpackCommand
         command.Arguments.Add(inputArgument);
         command.Options.Add(verboseOption);
 
+        var retirement = new RecursiveUnpackRetirement();
+        var executionGate = new Lock();
         command.SetAction((parseResult, cancellationToken) =>
-            Task.FromResult(Execute(
-                parseResult.GetValue(inputArgument)!,
-                parseResult.GetValue(verboseOption),
-                cancellationToken)));
+        {
+            lock (executionGate)
+            {
+                return Task.FromResult(ExecuteOwned(parseResult.GetValue(inputArgument)!,
+                    parseResult.GetValue(verboseOption), retirement, cancellationToken));
+            }
+        });
 
         return command;
     }
@@ -36,8 +41,38 @@ public static class UnpackCommand
         string input,
         bool verbose,
         CancellationToken cancellationToken = default)
+        => ExecuteCore(input, verbose, null, null, cancellationToken);
+
+    /// <summary>Retains failed cleanup on this command instance until the next explicit invocation retries it.</summary>
+    /// <param name="input">The original recursive input directory.</param>
+    /// <param name="verbose">The unchanged per-archive output option.</param>
+    /// <param name="retirement">The command-owned boundary, serialized across invocations.</param>
+    /// <param name="cancellationToken">The original processing token; cleanup retries are uncanceled.</param>
+    /// <param name="extractArchive">Optional synchronous archive adapter for the same recursive dispatcher.</param>
+    /// <returns>The original zero/success or one/error-or-cancellation exit code.</returns>
+    internal static int ExecuteOwned(string input, bool verbose, RecursiveUnpackRetirement retirement,
+        CancellationToken cancellationToken, Action<string, CancellationToken>? extractArchive = null)
+        => ExecuteCore(input, verbose, retirement, extractArchive, cancellationToken);
+
+    /// <summary>Executes one serialized invocation without discarding marked archive exceptions.</summary>
+    /// <param name="input">The captured directory.</param><param name="verbose">The original diagnostic option.</param>
+    /// <param name="retirement">A persistent command owner, or null for compatibility callers that receive marked failures.</param>
+    /// <param name="cancellationToken">The processing token.</param>
+    /// <param name="extractArchive">The optional original-dispatch substitute.</param>
+    /// <returns>The original command exit code, with unfinished cleanup always reported as failure.</returns>
+    private static int ExecuteCore(string input, bool verbose, RecursiveUnpackRetirement? retirement,
+        Action<string, CancellationToken>? extractArchive, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (retirement is not null)
+        {
+            try { RetireAsync(retirement).GetAwaiter().GetResult(); }
+            catch (Exception error)
+            {
+                AnsiConsole.MarkupLine($"[red]Archive cleanup failed:[/] {Markup.Escape(error.Message)}");
+                return 1;
+            }
+        }
 
         if (!Directory.Exists(input))
         {
@@ -87,7 +122,7 @@ public static class UnpackCommand
                     AnsiConsole.MarkupLine(
                         $"Pass {pass}: [green]{newArchives.Count}[/] archives to extract");
                 },
-                cancellationToken);
+                retirement, cancellationToken, extractArchive);
 
             stopwatch.Stop();
             var extracted = results.Count(a => a.Extracted);
@@ -99,10 +134,26 @@ public static class UnpackCommand
 
             return errors == 0 ? 0 : 1;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException error) when (retirement is not null || RecursiveUnpackRetirement.GetPending(error) is null)
         {
             AnsiConsole.MarkupLine("[yellow]Cancelled.[/]");
+            if (retirement?.HasPending == true)
+            {
+                AnsiConsole.MarkupLine("[red]Archive cleanup is pending; this command instance retains it for retry.[/]");
+            }
+            return 1;
+        }
+        catch (Exception error) when (retirement?.HasPending == true)
+        {
+            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(error.Message)}");
+            AnsiConsole.MarkupLine("[red]Archive cleanup is pending; this command instance retains it for retry.[/]");
             return 1;
         }
     }
+
+    /// <summary>Awaits a fresh cleanup attempt without blocking its worker-scheduled retirement context.</summary>
+    /// <param name="retirement">The same command owner used by the preceding failed invocation.</param>
+    /// <returns>Actual completion or the unchanged cleanup exception.</returns>
+    private static async Task RetireAsync(RecursiveUnpackRetirement retirement)
+        => await retirement.DisposeAsync().ConfigureAwait(false);
 }

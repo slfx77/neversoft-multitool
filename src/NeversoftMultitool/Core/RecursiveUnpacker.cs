@@ -201,13 +201,43 @@ public static class RecursiveUnpacker
     /// <summary>
     ///     Full recursive extraction loop. Extracts all archives, rescans, repeats.
     /// </summary>
+    /// <param name="rootDir">The captured recursive input directory.</param>
+    /// <param name="onArchiveStarted">Receives each original archive before extraction.</param>
+    /// <param name="onArchiveCompleted">Receives completed success or ordinary failure rows.</param>
+    /// <param name="onPassDiscovered">Receives the newly admitted identities for each pass.</param>
+    /// <param name="ct">Cancels bounded owned capture and existing extraction boundaries.</param>
+    /// <returns>Original archive rows, including ordinary fully retired failures.</returns>
+    /// <remarks>Failures with pending retirement escape unchanged instead of discarding their Data owners.
+    /// Callers must finish that marked retirement before releasing its original dependencies.</remarks>
     public static List<ArchiveInfo> ExtractAll(
         string rootDir,
         Action<ArchiveInfo>? onArchiveStarted = null,
         Action<ArchiveInfo>? onArchiveCompleted = null,
         Action<int, List<ArchiveInfo>>? onPassDiscovered = null,
         CancellationToken ct = default)
+        => ExtractAll(rootDir, onArchiveStarted, onArchiveCompleted, onPassDiscovered, null, ct);
+
+    /// <summary>Runs the original recursive algorithm with an optional caller-owned failed-input boundary.</summary>
+    /// <param name="rootDir">The captured input directory.</param>
+    /// <param name="onArchiveStarted">The original pre-extraction callback.</param>
+    /// <param name="onArchiveCompleted">The original completed success or failure callback.</param>
+    /// <param name="onPassDiscovered">The original newly discovered pass callback.</param>
+    /// <param name="ct">Cancels bounded capture and the original between-archive/member boundaries.</param>
+    /// <param name="retirement">The caller's drained retry owner, or null for the public compatibility API.</param>
+    /// <param name="extractArchive">Optional synchronous archive adapter; null selects the original dispatcher.</param>
+    /// <returns>Original rows after all admitted work completes.</returns>
+    /// <remarks>Unmarked failures retain partial-success behavior. A marked failure publishes its failure row,
+    /// then escapes unchanged before another archive starts; its original Data owner remains available to
+    /// public callers, while application callers retain it independently of cancellation presentation.</remarks>
+    internal static List<ArchiveInfo> ExtractAll(string rootDir, Action<ArchiveInfo>? onArchiveStarted,
+        Action<ArchiveInfo>? onArchiveCompleted, Action<int, List<ArchiveInfo>>? onPassDiscovered,
+        RecursiveUnpackRetirement? retirement, CancellationToken ct,
+        Action<string, CancellationToken>? extractArchive = null)
     {
+        if (retirement?.HasPending == true)
+        {
+            throw new InvalidOperationException("The previous recursive archive input still requires retirement.");
+        }
         var allArchives = new List<ArchiveInfo>();
         // Each pass calls Scan() fresh, so an archive that failed to extract (no {stem}/ created)
         // would be rediscovered as "not extracted" forever. Track attempted paths to break the loop.
@@ -240,16 +270,27 @@ public static class RecursiveUnpacker
 
                 try
                 {
-                    ExtractArchive(archive.FilePath, ct);
+                    (extractArchive ?? ExtractArchive)(archive.FilePath, ct);
                     archive.Extracted = true;
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException error)
                 {
+                    retirement?.Capture(error);
                     throw;
                 }
                 catch (Exception ex)
                 {
                     archive.Error = ex.Message;
+                    var retained = retirement is null ? RecursiveUnpackRetirement.GetPending(ex) is not null : retirement.Capture(ex);
+                    if (retained)
+                    {
+                        try { onArchiveCompleted?.Invoke(archive); }
+                        catch (Exception observerFailure)
+                        {
+                            ex.Data["RecursiveUnpacker.CompletionFailure"] = observerFailure;
+                        }
+                        throw;
+                    }
                 }
 
                 onArchiveCompleted?.Invoke(archive);
