@@ -15,6 +15,10 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
 {
     private static readonly IReadOnlyList<IReadOnlyList<string>> SnapshotRetirementStages =
         [[StreamingMediaProcess.RetirementDataKey]];
+    private static readonly IReadOnlyList<IReadOnlyList<string>> JarRetirementStages =
+        [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]];
+    private const string JarSourceFailureKey = "RetainedArchiveInput.JarSourceFailure";
+    private static readonly IReadOnlyList<string> JarPreparationKeys = [JarSourceFailureKey];
     private readonly Stream _source;
     private readonly MediaInputOwner _owner;
     private readonly Lock _admission = new();
@@ -33,7 +37,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     /// <summary>Takes the readable, seekable stream after validating its naming path and capabilities.</summary>
     /// <param name="source">Owned only when construction succeeds; never reopened by path.</param>
     /// <param name="inputPath">Original naming and diagnostic path, independent of cursor ownership.</param>
-    /// <param name="format">One of the supported ZIP, plain/compressed PRE, PKR, BON, DDX, CUT, NDS, WAD or PAK readers.</param>
+    /// <param name="format">One of the supported ZIP, JAR, plain/compressed PRE, PKR, BON, DDX, CUT, NDS, WAD or PAK readers.</param>
     /// <param name="companions">Required ordered WAD indexes or the optional selected PAK companion.</param>
     internal RetainedArchiveInput(Stream source, string inputPath, ArchiveExtractionFormat format,
         IReadOnlyList<RetainedArchiveCompanion>? companions = null)
@@ -56,7 +60,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         {
             throw new ArgumentException("Archive input must be readable and seekable.", nameof(source));
         }
-        if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Pre or ArchiveExtractionFormat.CompressedPre or
+        if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Jar or ArchiveExtractionFormat.Pre or ArchiveExtractionFormat.CompressedPre or
             ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Wad or
             ArchiveExtractionFormat.Pak or ArchiveExtractionFormat.Ddx or ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds))
         {
@@ -139,7 +143,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Pre or ArchiveExtractionFormat.CompressedPre or
+        if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Jar or ArchiveExtractionFormat.Pre or ArchiveExtractionFormat.CompressedPre or
             ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Wad or
             ArchiveExtractionFormat.Pak or ArchiveExtractionFormat.Ddx or ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds))
         {
@@ -188,6 +192,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     internal string FormatLabel => Format switch
     {
         ArchiveExtractionFormat.Zip => "ZIP",
+        ArchiveExtractionFormat.Jar => "JAR",
         ArchiveExtractionFormat.Pre => "PRE",
         ArchiveExtractionFormat.CompressedPre => "PRE3",
         ArchiveExtractionFormat.Pkr => "PKR3",
@@ -259,6 +264,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             var entries = Format switch
             {
                 ArchiveExtractionFormat.Zip => QZipArchive.GetFileList(_source),
+                ArchiveExtractionFormat.Jar => JarArchive.GetFileList(_source, token),
                 ArchiveExtractionFormat.Pre => PreArchive.GetFileList(_source),
                 ArchiveExtractionFormat.CompressedPre => CompressedPreArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Pkr => PkrArchive.GetFileList(_source),
@@ -274,7 +280,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             Volatile.Write(ref _entries, entries.AsReadOnly());
             return true;
         }
-        catch (Exception failure) when (Format is ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds)
+        catch (Exception failure) when (Format is ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds or ArchiveExtractionFormat.Jar)
         {
             RetainSnapshotPrerequisites(failure);
             throw;
@@ -327,6 +333,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             switch (Format)
             {
                 case ArchiveExtractionFormat.Zip: QZipArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
+                case ArchiveExtractionFormat.Jar: JarArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Pre: PreArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.CompressedPre: CompressedPreArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Pkr: PkrArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
@@ -346,7 +353,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 default: throw new InvalidOperationException("Unsupported retained archive reader.");
             }
         }
-        catch (Exception failure) when (Format is ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds)
+        catch (Exception failure) when (Format is ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds or ArchiveExtractionFormat.Jar)
         {
             RetainSnapshotPrerequisites(failure);
             throw;
@@ -354,14 +361,28 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         finally { _cursor.Release(); }
     }
 
-    /// <summary>Retains marked CUT output prerequisites ahead of the original source and every release of its leases.</summary>
+    /// <summary>Retains marked CUT/NDS admission and JAR member prerequisites ahead of the source and every lease release.</summary>
     /// <param name="failure">The unchanged completed failure carrying existing Shared retirement markers.</param>
     /// <remarks>Called only under cursor exclusion. Lookup does not dispose or retry any resource; the same cached
-    /// projection is admitted once and existing Shared owners retain all retry and completed-stage state.</remarks>
+    /// projection is admitted once and existing Shared owners retain all retry and completed-stage state.
+    /// JAR's standard ZIP metadata wrapper links its original source failure through a declared preparation key;
+    /// the wrapper and its original cause remain intact.</remarks>
     private void RetainSnapshotPrerequisites(Exception failure)
     {
-        var pending = AssetInputRetirement.GetRetirement(failure, Format == ArchiveExtractionFormat.Cut ? "RetainedArchiveInput.CutRetirement" : "RetainedArchiveInput.NdsRetirement",
-            SnapshotRetirementStages, []);
+        var cacheKey = Format switch
+        {
+            ArchiveExtractionFormat.Cut => "RetainedArchiveInput.CutRetirement",
+            ArchiveExtractionFormat.Nds => "RetainedArchiveInput.NdsRetirement",
+            ArchiveExtractionFormat.Jar => "RetainedArchiveInput.JarRetirement",
+            _ => throw new InvalidOperationException("This retained reader has no snapshot retirement route.")
+        };
+        if (Format == ArchiveExtractionFormat.Jar && failure is InvalidDataException { InnerException: { } sourceFailure })
+        {
+            failure.Data[JarSourceFailureKey] = sourceFailure;
+        }
+        var pending = AssetInputRetirement.GetRetirement(failure, cacheKey,
+            Format == ArchiveExtractionFormat.Jar ? JarRetirementStages : SnapshotRetirementStages,
+            Format == ArchiveExtractionFormat.Jar ? JarPreparationKeys : []);
         if (pending is null || !_pendingOwners.Add(pending))
         {
             return;

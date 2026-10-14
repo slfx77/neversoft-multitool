@@ -1,5 +1,41 @@
 # Neversoft common-workflow handoff
 
+## Retained model actions and JAR inputs - October 14
+
+The candidate adopts exact Shared `6218a86aebfe98398ae89f3bc0d8e95a150cd850`.
+`MeshExportWorkflow` delegates admission, exact-source lease retention, stable
+failure receivers, source-last cleanup and explicit retirement retries to
+Shared `RetainedWorkflowOperation`. Its cache projection and seven original
+messages remain application-owned. The common lifecycle implementation is no
+longer duplicated in NMT.
+
+The independent Archive pane now retains accepted JAR inputs for both listing
+and extraction. Borrowed cursors remain open and reuse the existing complete
+preflight, CRC/manifest/path limits, staged output publication, naming and
+progress behavior. CUT/NDS retain their original composite retirement stages.
+JAR declares the standard ZIP metadata wrapper's source-cause link so marked
+prerequisites remain retryable before any source release. The wrapper, original
+cause and markers remain intact; arbitrary inner-exception graph traversal is
+not added.
+
+All 27 focused Shared and 91 focused consumer cases pass, including nine new
+Shared and 15 new JAR cases. Initial test-only analyzer findings and incorrect
+ZIP exception expectations have corrected successors. The corrected consumer
+test exposed a real marker-retention gap, fixed before adoption. The final Full
+locked portable build has 921 emitted warnings, zero errors and no introduced
+warning identities or scoped findings; dependency outputs were incremental,
+so this count does not clear existing diagnostic debt. The Full locked Windows build has 522 warnings, zero errors and no introduced
+warning identities or scoped findings. Scoped WinUI code review found no new
+issues; native interaction acceptance is still deferred.
+
+Source hashes, committed locks and inherited staging are preserved. Native GUI
+workflow checks, clean recursive builds, platform publishes and overall M1-M6
+acceptance remain open. Snapshot-deletion failure itself is not forced; known
+marked-prerequisite ordering/retry is exercised. Evidence packet: canonical
+Shared `TestOutput/nmt-retained-workflows-20261014`; tracked receipt:
+`docs/validation/nmt-retained-workflows-20261014.json`.
+
+
 ## Shared PS2 upload mapping adoption - October 14
 
 The application adopts exact Shared
