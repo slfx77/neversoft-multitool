@@ -1,5 +1,5 @@
-using System.Buffers.Binary;
 using System.Diagnostics.CodeAnalysis;
+using Slfx77.Multitool.Media.RenderWare;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 
@@ -21,73 +21,52 @@ internal static class RwBinMeshParser
         binMesh = null;
         unsupportedReason = Incomplete;
         cancellationToken.ThrowIfCancellationRequested();
-        if (payload.Length < 12)
+        if (!RenderWareBinMeshReader.TryRead(payload, out var view, cancellationToken) ||
+            view.Flags > 1 || !view.TotalAgrees || !ValidateBatches(view, cancellationToken))
         {
             return false;
         }
-        var flags = BinaryPrimitives.ReadUInt32LittleEndian(payload);
-        var meshCount = BinaryPrimitives.ReadUInt32LittleEndian(payload[4..]);
-        var totalIndices = BinaryPrimitives.ReadUInt32LittleEndian(payload[8..]);
-        // Exact extent bounds all subsequent count-based allocations by bytes already present.
-        if (flags > 1 || 12L + meshCount * 8L + totalIndices * 4L != payload.Length ||
-            !ValidateBatches(payload, flags, meshCount, totalIndices, cancellationToken))
-        {
-            return false;
-        }
-        var meshes = new RwBinMeshBatch[(int)meshCount];
-        var offset = 12;
-        for (var mesh = 0; mesh < meshes.Length; mesh++)
+        var meshes = new RwBinMeshBatch[view.BatchCount];
+        var mesh = 0;
+        foreach (var batch in view)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var count = (int)BinaryPrimitives.ReadUInt32LittleEndian(payload[offset..]);
-            var material = (int)BinaryPrimitives.ReadUInt32LittleEndian(payload[(offset + 4)..]);
-            offset += 8;
-            var indices = new int[count];
+            var indices = new int[batch.IndexCount];
             for (var index = 0; index < indices.Length; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                indices[index] = (int)BinaryPrimitives.ReadUInt32LittleEndian(payload[offset..]);
-                offset += 4;
+                indices[index] = (int)batch.GetIndex(index);
             }
-            meshes[mesh] = new RwBinMeshBatch(material, indices);
+            meshes[mesh++] = new RwBinMeshBatch((int)batch.MaterialIndex, indices);
         }
         cancellationToken.ThrowIfCancellationRequested();
-        binMesh = new RwBinMesh(flags, (int)totalIndices, meshes);
+        binMesh = new RwBinMesh(view.Flags, (int)view.ActualTotalIndices, meshes);
         unsupportedReason = null;
         return true;
     }
 
-    /// <summary>Checks batch extents, count agreement and representable values without allocating from untrusted counts.</summary>
-    private static bool ValidateBatches(ReadOnlySpan<byte> payload, uint flags, uint meshCount, uint totalIndices,
-        CancellationToken cancellationToken)
+    /// <summary>Applies NMT's topology admission to the complete raw structure supplied by Shared.</summary>
+    /// <param name="view">The borrowed validated batches; Shared retains raw unsigned declarations.</param>
+    /// <param name="cancellationToken">Cancels before any independently owned arrays are published.</param>
+    /// <returns>Whether every list is triangular and every material and index fits NMT's signed representation.</returns>
+    private static bool ValidateBatches(RenderWareBinMeshView view, CancellationToken cancellationToken)
     {
-        var offset = 12;
-        long observedIndices = 0;
-        for (var mesh = 0u; mesh < meshCount; mesh++)
+        foreach (var batch in view)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (payload.Length - offset < 8)
+            if (batch.MaterialIndex > int.MaxValue || view.Flags == 0 && batch.IndexCount % 3 != 0)
             {
                 return false;
             }
-            var count = BinaryPrimitives.ReadUInt32LittleEndian(payload[offset..]);
-            var material = BinaryPrimitives.ReadUInt32LittleEndian(payload[(offset + 4)..]);
-            offset += 8;
-            if (count > (payload.Length - offset) / 4 || material > int.MaxValue || flags == 0 && count % 3 != 0)
-            {
-                return false;
-            }
-            observedIndices += count;
-            for (var index = 0u; index < count; index++)
+            for (var index = 0; index < batch.IndexCount; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (BinaryPrimitives.ReadUInt32LittleEndian(payload[offset..]) > int.MaxValue)
+                if (batch.GetIndex(index) > int.MaxValue)
                 {
                     return false;
                 }
-                offset += 4;
             }
         }
-        return offset == payload.Length && observedIndices == totalIndices;
+        return true;
     }
 }
