@@ -241,6 +241,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 ArchiveExtractionFormat? retainedFormat = ArchiveExtractorRoute.ResolveExtension(path) switch
                 {
                     ".zip" or ".wpc" or ".ngc" => ArchiveExtractionFormat.Zip,
+                    ".jar" when JarArchive.IsJar(path) => ArchiveExtractionFormat.Jar,
                     ".pre" or ".prd" or ".prf" or ".prg" when CompressedPreArchive.IsCompressedPre(path)
                         => ArchiveExtractionFormat.CompressedPre,
                     ".prx" => ArchiveExtractionFormat.CompressedPre,

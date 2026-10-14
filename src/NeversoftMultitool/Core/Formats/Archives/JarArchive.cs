@@ -54,6 +54,19 @@ public static class JarArchive
         return GetFileList(archive);
     }
 
+    /// <summary>Lists central-directory occurrences from the original exclusively borrowed archive cursor.</summary>
+    /// <param name="source">Readable, seekable archive starting at absolute zero; remains open after listing.</param>
+    /// <param name="token">Cancels before parsing and before publishing the completed listing.</param>
+    /// <returns>The original ordered descriptors, including their central-directory ordinals and CRC values.</returns>
+    /// <remarks>The caller serializes access. This operation repositions the cursor; its final position is unspecified.</remarks>
+    internal static List<ArchiveEntry> GetFileList(Stream source, CancellationToken token = default)
+    {
+        using var archive = OpenBorrowedArchive(source, token);
+        var entries = GetFileList(archive);
+        token.ThrowIfCancellationRequested();
+        return entries;
+    }
+
     internal static List<ArchiveEntry> GetFileList(ZipArchive archive)
     {
         if (archive.Entries.Count > MaximumEntries)
@@ -256,6 +269,34 @@ public static class JarArchive
     {
         token.ThrowIfCancellationRequested();
         using var archive = ZipFile.OpenRead(path);
+        ExtractFiles(archive, path, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Extracts from one retained original cursor through the existing complete-member validation and staging.</summary>
+    /// <param name="source">Readable, seekable archive starting at absolute zero; borrowed through the final callback.</param>
+    /// <param name="archivePath">Original naming path, never reopened and used only for the extraction directory stem.</param>
+    /// <param name="outputDir">The destination containing the original package-stem directory.</param>
+    /// <param name="onFileExtracted">Receives the original one-based count after publication and member snapshot retirement.</param>
+    /// <param name="token">Cancels validation, bounded capture and publication without removing completed files.</param>
+    /// <remarks>The caller serializes access. The source remains open with an unspecified final position. Existing
+    /// limits, path/CRC checks and preflight remain unchanged. A failed member snapshot remains reachable through
+    /// SeekableInputSnapshot.InputRetirement on the original exception and must retire before the source owner.</remarks>
+    internal static void ExtractFiles(Stream source, string archivePath, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        using var archive = OpenBorrowedArchive(source, token);
+        ExtractFiles(archive, archivePath, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Runs the unchanged JAR preflight and complete-file publication against a caller-owned ZIP view.</summary>
+    /// <param name="archive">The borrowed central-directory archive, alive through every callback.</param>
+    /// <param name="path">The original naming path used only for the extraction stem.</param>
+    /// <param name="outputDir">The original caller-selected destination.</param>
+    /// <param name="onFileExtracted">The original completed-member progress callback.</param>
+    /// <param name="token">The original validation and publication cancellation token.</param>
+    private static void ExtractFiles(ZipArchive archive, string path, string outputDir,
+        Action<int, int>? onFileExtracted, CancellationToken token)
+    {
         var entries = GetFileList(archive);
         var root = ArchiveExtractionPath.GetContainedPath(outputDir, ArchiveNaming.GetExtractionStem(path), "JAR");
         var destinations = entries.Select(entry =>
@@ -301,6 +342,23 @@ public static class JarArchive
             }
             onFileExtracted?.Invoke(index + 1, entries.Count);
         }
+    }
+
+    /// <summary>Opens only a borrowed seekable archive, preventing ZipArchive from buffering a forward-only source.</summary>
+    /// <param name="source">The caller's original archive cursor, repositioned to absolute zero.</param>
+    /// <param name="token">Cancels before any source positioning or archive reads.</param>
+    /// <returns>A read-only ZIP view whose disposal leaves the source open.</returns>
+    /// <exception cref="ArgumentException">The source is not readable and seekable.</exception>
+    private static ZipArchive OpenBorrowedArchive(Stream source, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        token.ThrowIfCancellationRequested();
+        if (!source.CanRead || !source.CanSeek)
+        {
+            throw new ArgumentException("JAR input must be readable and seekable.", nameof(source));
+        }
+        source.Position = 0;
+        return new ZipArchive(source, ZipArchiveMode.Read, leaveOpen: true);
     }
 
     private static void ValidateName(string path)
