@@ -305,51 +305,44 @@ public static class RwDffFile
             pos += 12;
         }
 
-        // Prelit vertex colors
+        var prefixLayout = new RenderWareGeometryPrefixLayout(version < 0x34000,
+            (flags & GeometryPrelit) != 0, numUvSets);
         RwVertexColor[]? colors = null;
-        if ((flags & GeometryPrelit) != 0)
-        {
-            colors = new RwVertexColor[numVertices];
-            for (var i = 0; i < numVertices && pos + 4 <= data.Length; i++)
-            {
-                colors[i] = new RwVertexColor(data[pos], data[pos + 1], data[pos + 2], data[pos + 3]);
-                pos += 4;
-            }
-        }
-
-        // UV coordinates (only first set used)
         Vector2[]? uvs = null;
-        if (numUvSets > 0)
+        RwTriangle[] triangles;
+        // Preserve physical-prefix recovery even when the declared STRUCT or parent ends earlier.
+        if (RenderWareGeometryPrefixReader.TryRead(data.AsSpan(offset), prefixLayout, out var prefix))
         {
-            uvs = new Vector2[numVertices];
-            for (var i = 0; i < numVertices && pos + 8 <= data.Length; i++)
+            if (prefix.Layout.HasColors)
             {
-                var u = BitConverter.ToSingle(data, pos);
-                var v = BitConverter.ToSingle(data, pos + 4);
-                uvs[i] = new Vector2(u, v);
-                pos += 8;
+                colors = new RwVertexColor[prefix.VertexCount];
+                for (var i = 0; i < colors.Length; i++)
+                {
+                    var color = prefix.GetColorRgba(i);
+                    colors[i] = new RwVertexColor((byte)(color & 0xFF), (byte)((color >> 8) & 0xFF),
+                        (byte)((color >> 16) & 0xFF), (byte)(color >> 24));
+                }
             }
-
-            // Skip additional UV sets beyond the first
-            for (var set = 1; set < numUvSets; set++)
+            if (numUvSets > 0)
             {
-                pos += numVertices * 8;
+                uvs = new Vector2[prefix.VertexCount];
+                for (var i = 0; i < uvs.Length; i++)
+                {
+                    uvs[i] = prefix.GetUv(0, i);
+                }
             }
+            triangles = new RwTriangle[prefix.TriangleCount];
+            for (var i = 0; i < triangles.Length; i++)
+            {
+                var triangle = prefix.GetTriangle(i);
+                triangles[i] = new RwTriangle(triangle.V0, triangle.V1, triangle.V2, triangle.MaterialIndex);
+            }
+            pos = offset + prefix.PrefixByteLength;
         }
-
-        // Triangles: (v2:u16, v1:u16, matId:u16, v3:u16) = 8 bytes each
-        var triangles = new RwTriangle[numTriangles];
-        for (var i = 0; i < numTriangles && pos + 8 <= data.Length; i++)
+        else
         {
-            var v2 = BitConverter.ToUInt16(data, pos);
-            var v1 = BitConverter.ToUInt16(data, pos + 2);
-            var matId = BitConverter.ToUInt16(data, pos + 4);
-            var v3 = BitConverter.ToUInt16(data, pos + 6);
-            var vertex0 = v1;
-            var vertex1 = v2;
-            var vertex2 = v3;
-            triangles[i] = new RwTriangle(vertex0, vertex1, vertex2, matId);
-            pos += 8;
+            (colors, uvs, triangles) = ParseIncompleteGeometryPrefix(data, ref pos, flags,
+                numVertices, numTriangles, numUvSets);
         }
 
         // Morph targets — read first target for positions and normals
@@ -364,19 +357,55 @@ public static class RwDffFile
                 break;
             }
 
-            var bx = BitConverter.ToSingle(data, pos);
-            var by = BitConverter.ToSingle(data, pos + 4);
-            var bz = BitConverter.ToSingle(data, pos + 8);
-            var br = BitConverter.ToSingle(data, pos + 12);
-            var hasVerts = BitConverter.ToInt32(data, pos + 16) != 0;
-            var hasNorms = BitConverter.ToInt32(data, pos + 20) != 0;
-            pos += 24;
+            var hasPhysicalHeader = pos >= 0 && pos <= data.Length - RenderWareGeometryMorphReader.HeaderSize;
+            if (mt == 0 && hasPhysicalHeader &&
+                RenderWareGeometryMorphReader.TryRead(data.AsSpan(pos), numVertices, out var morph))
+            {
+                boundingSphere = morph.Header.BoundingSphere;
+                if (morph.HasPositions)
+                {
+                    vertices = new Vector3[numVertices];
+                    for (var i = 0; i < vertices.Length; i++)
+                    {
+                        vertices[i] = morph.GetPosition(i);
+                    }
+                }
+                if (morph.HasNormals)
+                {
+                    normals = new Vector3[numVertices];
+                    for (var i = 0; i < normals.Length; i++)
+                    {
+                        normals[i] = morph.GetNormal(i);
+                    }
+                }
+                pos += morph.ByteLength;
+                continue;
+            }
+
+            RenderWareGeometryMorphHeader header;
+            if (hasPhysicalHeader)
+            {
+                _ = RenderWareGeometryMorphReader.TryReadHeader(data.AsSpan(pos), out header);
+            }
+            else
+            {
+                // An unchecked legacy skip can wrap the cursor. Preserve its original BitConverter exception.
+                header = new RenderWareGeometryMorphHeader(new Vector4(
+                    BitConverter.ToSingle(data, pos), BitConverter.ToSingle(data, pos + 4),
+                    BitConverter.ToSingle(data, pos + 8), BitConverter.ToSingle(data, pos + 12)),
+                    BitConverter.ToInt32(data, pos + 16), BitConverter.ToInt32(data, pos + 20));
+            }
+            var hasVerts = header.PositionsPresence != 0;
+            var hasNorms = header.NormalsPresence != 0;
+            pos += RenderWareGeometryMorphReader.HeaderSize;
 
             if (mt == 0)
             {
-                boundingSphere = new Vector4(bx, by, bz, br);
+                boundingSphere = header.BoundingSphere;
             }
 
+            // Incomplete target zero retains the original allocations, partial reads and throwing behavior.
+            // Later targets retain unchecked skips even when their declared arrays are not physically present.
             if (hasVerts)
             {
                 if (mt == 0)
@@ -483,6 +512,70 @@ public static class RwDffFile
             Materials = materials,
             BoundingSphere = boundingSphere
         };
+    }
+
+    /// <summary>Preserves the original physical-byte salvage when a complete geometry prefix cannot be read.</summary>
+    /// <param name="data">The complete physical DFF bytes, including any bytes beyond the declared STRUCT.</param>
+    /// <param name="pos">The channel cursor after the header and optional surface properties; advanced as before.</param>
+    /// <param name="flags">The original lower sixteen geometry flag bits.</param>
+    /// <param name="numVertices">The original signed vertex count used for channel allocation.</param>
+    /// <param name="numTriangles">The original signed triangle count used for allocation.</param>
+    /// <param name="numUvSets">The UV count selected by the existing raw-version policy.</param>
+    /// <returns>Owned color, first-UV and triangle arrays, retaining null channels and unread default slots.</returns>
+    /// <remarks>
+    /// Keeps the original allocation order and cursor arithmetic. Only complete physically available
+    /// records advance the cursor; additional UV sets still advance by their full declared size.
+    /// </remarks>
+    private static (RwVertexColor[]? Colors, Vector2[]? Uvs, RwTriangle[] Triangles) ParseIncompleteGeometryPrefix(
+        byte[] data, ref int pos, int flags, int numVertices, int numTriangles, int numUvSets)
+    {
+        // Prelit vertex colors
+        RwVertexColor[]? colors = null;
+        if ((flags & GeometryPrelit) != 0)
+        {
+            colors = new RwVertexColor[numVertices];
+            for (var i = 0; i < numVertices && pos + 4 <= data.Length; i++)
+            {
+                colors[i] = new RwVertexColor(data[pos], data[pos + 1], data[pos + 2], data[pos + 3]);
+                pos += 4;
+            }
+        }
+
+        // UV coordinates (only first set used)
+        Vector2[]? uvs = null;
+        if (numUvSets > 0)
+        {
+            uvs = new Vector2[numVertices];
+            for (var i = 0; i < numVertices && pos + 8 <= data.Length; i++)
+            {
+                var u = BitConverter.ToSingle(data, pos);
+                var v = BitConverter.ToSingle(data, pos + 4);
+                uvs[i] = new Vector2(u, v);
+                pos += 8;
+            }
+
+            // Skip additional UV sets beyond the first
+            for (var set = 1; set < numUvSets; set++)
+            {
+                pos += numVertices * 8;
+            }
+        }
+
+        // Triangles: (v2:u16, v1:u16, matId:u16, v3:u16) = 8 bytes each
+        var triangles = new RwTriangle[numTriangles];
+        for (var i = 0; i < numTriangles && pos + 8 <= data.Length; i++)
+        {
+            var v2 = BitConverter.ToUInt16(data, pos);
+            var v1 = BitConverter.ToUInt16(data, pos + 2);
+            var matId = BitConverter.ToUInt16(data, pos + 4);
+            var v3 = BitConverter.ToUInt16(data, pos + 6);
+            var vertex0 = v1;
+            var vertex1 = v2;
+            var vertex2 = v3;
+            triangles[i] = new RwTriangle(vertex0, vertex1, vertex2, matId);
+            pos += 8;
+        }
+        return (colors, uvs, triangles);
     }
 
     /// <summary>Parses original atomic/skin data and separately marks unsupported static-preview plugins.</summary>
