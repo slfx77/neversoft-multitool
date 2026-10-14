@@ -1,4 +1,5 @@
 using System.Text;
+using Slfx77.Multitool.Media.RenderWare;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 
@@ -30,83 +31,99 @@ internal static class RwChunkReader
     // RW_BINMESH_PLG = 0x050E: native binary-mesh plugin chunk identifier.
     internal const uint RW_NS_MATERIAL_PLG = 0x0294AF01;
 
+    /// <summary>Reads an original declaration through Shared, preserving legacy malformed-input exceptions.</summary>
+    /// <param name="data">The borrowed encoded source.</param>
+    /// <param name="offset">The header offset, advanced only after all three words are read.</param>
+    /// <returns>The unmodified type, payload size and library identifier.</returns>
+    /// <exception cref="ArgumentException">The source does not contain a complete header.</exception>
     internal static (uint type, uint size, uint version) ReadChunkHeader(byte[] data, ref int offset)
     {
+        ArgumentNullException.ThrowIfNull(data);
+        if (RenderWareChunkReader.TryReadHeader(data, offset, data.Length, out var header))
+        {
+            offset += RenderWareChunkReader.HeaderSize;
+            return (header.Type, header.DeclaredSize, header.LibraryId);
+        }
+
+        // Only malformed input reaches these reads. Preserve BitConverter's exception type
+        // and the unchanged cursor without imposing strict payload bounds on legacy callers.
         var type = BitConverter.ToUInt32(data, offset);
         var size = BitConverter.ToUInt32(data, offset + 4);
         var version = BitConverter.ToUInt32(data, offset + 8);
-        offset += 12;
+        offset += RenderWareChunkReader.HeaderSize;
         return (type, size, version);
     }
 
+    /// <summary>Reads a STRUCT header, retaining the observed type and size on a type mismatch.</summary>
+    /// <param name="data">The borrowed encoded source.</param>
+    /// <param name="offset">The cursor advanced only for a matching complete header.</param>
+    /// <param name="endOffset">The declared parent end, clamped to physical EOF.</param>
+    /// <param name="type">The observed type, or zero if no header fits.</param>
+    /// <param name="size">The observed size, or zero if no header fits.</param>
+    /// <returns>Whether a complete STRUCT header was read.</returns>
     internal static bool TryReadStruct(byte[] data, ref int offset, int endOffset,
         out uint type, out uint size)
     {
-        type = 0;
-        size = 0;
-        if (!CanReadHeader(data, offset, endOffset))
+        var available = TryReadHeader(data, offset, endOffset, out var header);
+        type = header.Type;
+        size = header.DeclaredSize;
+        if (!available || type != RW_STRUCT)
         {
             return false;
         }
-
-        type = BitConverter.ToUInt32(data, offset);
-        size = BitConverter.ToUInt32(data, offset + 4);
-        if (type != RW_STRUCT)
-        {
-            return false;
-        }
-
-        offset += 12;
+        offset += RenderWareChunkReader.HeaderSize;
         return true;
     }
 
+    /// <summary>Reads the expected header type without changing the cursor on a mismatch or truncation.</summary>
+    /// <param name="data">The borrowed encoded source.</param>
+    /// <param name="offset">The cursor advanced only for a matching complete header.</param>
+    /// <param name="endOffset">The declared parent end, clamped to physical EOF.</param>
+    /// <param name="expectedType">The requested chunk identifier.</param>
+    /// <param name="size">The observed size even on a type mismatch, or zero if no header fits.</param>
+    /// <returns>Whether a matching complete header was read.</returns>
     internal static bool TryReadChunk(byte[] data, ref int offset, int endOffset,
         uint expectedType, out uint size)
     {
-        size = 0;
-        if (!CanReadHeader(data, offset, endOffset))
+        var available = TryReadHeader(data, offset, endOffset, out var header);
+        size = header.DeclaredSize;
+        if (!available || header.Type != expectedType)
         {
             return false;
         }
-
-        var type = BitConverter.ToUInt32(data, offset);
-        size = BitConverter.ToUInt32(data, offset + 4);
-        if (type != expectedType)
-        {
-            return false;
-        }
-
-        offset += 12;
+        offset += RenderWareChunkReader.HeaderSize;
         return true;
     }
 
-    /// <summary>
-    ///     Reads a chunk header without requiring a specific type.
-    ///     Returns false if there aren't enough bytes remaining.
-    /// </summary>
+    /// <summary>Reads any complete header without requiring the declared payload to fit.</summary>
+    /// <param name="data">The borrowed encoded source.</param>
+    /// <param name="offset">The cursor advanced only when the header fits.</param>
+    /// <param name="endOffset">The declared parent end, clamped to physical EOF.</param>
+    /// <param name="type">The observed type, or zero if no header fits.</param>
+    /// <param name="size">The observed size, or zero if no header fits.</param>
+    /// <returns>Whether a complete header was read.</returns>
     internal static bool TryReadAnyChunk(byte[] data, ref int offset, int endOffset,
         out uint type, out uint size)
     {
-        type = 0;
-        size = 0;
-        if (!CanReadHeader(data, offset, endOffset))
+        var available = TryReadHeader(data, offset, endOffset, out var header);
+        type = header.Type;
+        size = header.DeclaredSize;
+        if (!available)
         {
             return false;
         }
-
-        type = BitConverter.ToUInt32(data, offset);
-        size = BitConverter.ToUInt32(data, offset + 4);
-        offset += 12;
+        offset += RenderWareChunkReader.HeaderSize;
         return true;
     }
 
-    private static bool CanReadHeader(byte[] data, int offset, int endOffset)
-    {
-        return offset >= 0
-               && offset <= endOffset
-               && endOffset - offset >= 12
-               && offset <= data.Length - 12;
-    }
+    /// <summary>Preserves the application's physical-EOF salvage when its declared parent extends beyond the input.</summary>
+    /// <param name="data">The borrowed encoded source.</param>
+    /// <param name="offset">The proposed header offset.</param>
+    /// <param name="endOffset">The declared parent end.</param>
+    /// <param name="header">The unmodified declaration, or default when incomplete.</param>
+    /// <returns>Whether the header fits both the source and the parent.</returns>
+    private static bool TryReadHeader(byte[] data, int offset, int endOffset, out RenderWareChunkHeader header) =>
+        RenderWareChunkReader.TryReadHeader(data, offset, Math.Min(endOffset, data.Length), out header);
 
     internal static string ReadNullTerminatedString(byte[] data, int offset, int maxLength)
     {

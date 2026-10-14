@@ -1,6 +1,39 @@
 # Neversoft common-workflow handoff
 
-## Shared PSP texture layout - October 13
+## Shared RenderWare reader adoption - October 13
+
+The working application adopts exact Shared
+`443d8b5021af47aab4b8da1dc5605579ece521e0`. DFF/BSP/TXD header reads and DFF
+BinMesh structural decoding now delegate to `Slfx77.Multitool.Media.RenderWare`.
+NMT retains physical-EOF salvage, header-only acceptance, mismatch outputs and
+cursor behavior, original diagnostics, signed indices, supported flags, complete
+list triplets and independently owned output arrays. Shared preserves raw values
+for other consumers without imposing NMT's native-admission policy. Its version
+unpacker does not change NMT's existing layout selection.
+
+Shared's 34 new cases pass, including exact parent bounds, raw unsigned values,
+empty batches, cancellation and allocation-free borrowed traversal. Full Media
+build passed; eight test-only token diagnostics were corrected and the final
+34-case rerun passed with no changed-file findings. All 101 executed consumer cases pass, including eight new compatibility cases;
+12 explicit corpus cases remain unrun. Full locked-mode portable/Windows builds
+pass with zero errors. The portable build reported 1,459 warnings, including
+three new test-array findings; those were fixed and the tests-only rebuild
+reported 614 existing warnings. Windows reports 522 warnings, with no new
+identities versus its predecessor. All changed files are free of final findings.
+Source, locks and inherited staging remain intact. Existing advisory-service
+failures and diagnostic debt remain open. Evidence: canonical
+`docs/validation/renderware-readers-20261013.json`; detailed packet:
+`TestOutput/renderware-readers-20261013`.
+
+The extraction does not qualify new strip winding, HAnim, materials, rendering,
+platform-native geometry or animation. BMT adapter/pin adoption is separate;
+its PSP size correction and source-copy policy remain application-owned. World,
+clump and geometry layouts still need further extraction. PS2 GS/THUG-derived
+mappings require their own provenance disposition. Existing native interaction,
+other-platform, clean-release and diagnostic-debt gates remain open.
+
+
+## Previous shared PSP texture layout checkpoint - October 13
 
 The application adopts exact Shared `95ff7d8b68ab96958f20cc86fa0007210583f303`.
 NMT's `PspGeTextureDecoder` delegates to
