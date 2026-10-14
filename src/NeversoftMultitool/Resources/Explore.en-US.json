@@ -105,6 +105,7 @@
   "Status.MeshGifBatchCompletedWithError": "Rendered {0} GIF(s) → {1}. First error: {3}",
   "Status.MeshGifBatchCompletedWithSkippedAndError": "Rendered {0} GIF(s) → {1}, skipped {2} (no animation / no geometry). First error: {3}",
   "Status.MeshGifRendered": "Rendered {0} frames ({1:0.00}s) → {2}",
+  "Status.MeshGifRenderSkipped": "GIF render skipped: no animation frames",
   "Status.MeshAnimationNoChecked": "Check at least one matching animation to export.",
   "Status.MeshAnimationGbaClipsExported": "Exported {0} clip(s) beside {1}",
   "Status.MeshAnimationGbaNoClips": "No GBA clips could be exported.",

@@ -1,5 +1,23 @@
 # Neversoft common-workflow handoff
 
+## Single-preview PNG/GIF renders - October 14
+
+The three single-preview/source-entry routes now use the same Shared sequencing,
+confirmed-output receipts and counted completion as checked batch renders.
+Original preview bytes versus source rebuilding, skeleton/world settings, output
+names, success/error captions and outer source leases are preserved. Completed
+views remain disclosed after later failure/cancellation; zero-frame GIFs report
+an explicit skip. The private PNG helper no longer allocates a second unused list.
+
+The Full locked Windows successor passes with 311 existing warnings, zero errors
+and no introduced identities or scoped findings. The first build's S3241 finding
+is fixed. Post-build WinUI review has no actionable findings. Existing 32-case
+portable evidence is reused against unchanged operation/test sources and exact
+Shared `6218a86a`; it is not a fresh test run. Source, locks and inherited staging
+are preserved. Native GUI, rendered pixels/animation, cancellation latency, clean
+recursive builds, platforms and publishes remain open. Receipt: Shared
+`docs/validation/nmt-single-render-20261014.json`.
+
 ## Counted PNG/GIF batch exports - October 14
 
 Checked Models/Levels PNG and GIF exports now use Shared `SequentialOperation`
@@ -28,9 +46,8 @@ are preserved; the Shared pin remains exact
 `6218a86aebfe98398ae89f3bc0d8e95a150cd850`.
 
 Native GUI, rendered pixels/animation, real cancellation latency and clean
-recursive/platform/publish checks remain open. `RenderPngSingleAsync`,
-`RenderPngEntryAsync` and `RenderGifSingleAsync` retain their existing paths and
-are separate adoption work. These tests do not establish rendering fidelity.
+recursive/platform/publish checks remain open. This batch checkpoint preceded
+the single-preview adoption above. These tests do not establish rendering fidelity.
 Receipt: Shared `docs/validation/nmt-render-batch-20261014.json`; bounded packet:
 `TestOutput/nmt-render-batch-20261014`.
 
