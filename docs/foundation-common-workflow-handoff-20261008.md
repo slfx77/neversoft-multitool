@@ -1,6 +1,27 @@
 # Neversoft common-workflow handoff
 
-## Shared WORLD geometry adoption - October 14
+## Shared FRAME decoding adoption - October 14
+
+The application adopts exact Shared
+`9d68e1ba008c659a05fd5711440399f8f34ffb21`. DFF frame matrices, signed parent
+indices and raw flags now use the shared bounded 56-byte decoder. NMT retains
+its count limits, physical-buffer prefix salvage, exact cursors, extension and
+hierarchy admission, diagnostic priority and owned frame arrays. No geometry,
+skinning, winding, animation or material policy changes in this increment.
+
+Shared's 23 focused tests pass. All 163 executed consumer cases pass, including
+18 new frame compatibility cases; two opt-in cases remain unrun. Full locked
+portable/Windows builds pass with 1,456/522 warnings, zero errors and no new
+warning identities or changed-file findings. Shared Full Media: 693 warnings,
+zero errors, no scoped findings. Tested source, locks and inherited staging are
+unchanged. Packet: canonical Shared `TestOutput/renderware-frames-20261014`;
+tracked receipt: `docs/validation/renderware-frames-20261014.json`.
+
+Existing analyzer/advisory-service debt, native GUI/GPU, clean recursive release
+and platform acceptance remain open. BMT adapter/pin adoption remains separate.
+The geometry-prefix and morph extraction is a separate unqualified candidate.
+
+## Previous Shared WORLD geometry adoption - October 14
 
 The working application adopts exact Shared
 `bafe4090fc75224737a9260ec664d225900fbed3`. BSP WORLD headers, bounded sector
