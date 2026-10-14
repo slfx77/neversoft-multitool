@@ -1,5 +1,4 @@
 using NeversoftMultitool.Core.Formats.Archives;
-using NeversoftMultitool.Core.Formats.Gob;
 using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
@@ -95,6 +94,21 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
             }
         }
 
+        if (ext == ".gob")
+        {
+            try
+            {
+                return GobArchiveFileSystem.OpenNested(this, entry, cancellationToken);
+            }
+            catch (Exception failure) when (failure is InvalidDataException or IOException or ArgumentException
+                                               or OverflowException
+                && AssetInputRetirement.GetRetirement(failure, "ArchiveFileSystemBase.NestedGobRetirement",
+                    [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]], []) is null)
+            {
+                return null;
+            }
+        }
+
         byte[] data;
         try
         {
@@ -107,15 +121,12 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
         }
 
         // Nested PAKs may ship their companion data as a sibling entry in the
-        // SAME parent (THAW DATAP.WAD holds anims.pak.ps2 + anims.pab.ps2), and a
-        // nested GOB always does — the DS carts' Nitro tree holds main.gob beside
-        // main.gfc, and the blob is unreadable without that index.
+        // SAME parent (THAW DATAP.WAD holds anims.pak.ps2 + anims.pab.ps2).
         byte[]? companion = null;
         Func<byte[]>? reloadCompanion = null;
         var companionName = ext switch
         {
             ".pak" or ".apk" => Path.GetFileName(PakArchive.GetPabPath(entry.Name)),
-            ".gob" => Path.GetFileName(GobArchive.GetIndexPath(entry.Name)),
             _ => null
         };
 
