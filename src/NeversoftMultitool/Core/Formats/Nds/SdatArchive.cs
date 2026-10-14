@@ -410,7 +410,7 @@ public static class SdatArchive
     /// <param name="archivePath">The original physical archive, opened once without pathname reopening.</param>
     /// <param name="outputDir">The original extraction root, created after parsing.</param>
     /// <param name="onFileExtracted">The original completed-member callback and counts.</param>
-    /// <param name="token">Checked before opening and at the original member boundaries.</param>
+    /// <param name="token">Checked before opening, during bounded owned capture and at the original member boundaries.</param>
     /// <exception cref="IOException">Complete capture, metadata, publication or input retirement fails.</exception>
     /// <exception cref="InvalidDataException">The original grammar or member containment guard rejects input.</exception>
     /// <exception cref="OperationCanceledException">An original extraction boundary observes cancellation.</exception>
@@ -449,11 +449,11 @@ public static class SdatArchive
     /// <param name="preparation">The existing owning snapshot retained by the operation or archive jobs.</param>
     /// <param name="outputDir">The original extraction root.</param>
     /// <param name="onFileExtracted">The original completed-member callback.</param>
-    /// <param name="token">Original member cancellation boundaries; preparation remains noncancellable.</param>
+    /// <param name="token">Cancels bounded owned capture and the original member boundaries.</param>
     internal static void ExtractFiles(ArchiveSnapshotPreparation preparation, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
-        preparation.Initialize(CancellationToken.None);
+        preparation.Initialize(token);
         var input = preparation.Stream;
         input.Position = 0;
         ExtractAdmitted(input, outputDir, onFileExtracted, token);

@@ -458,6 +458,7 @@
   "Status.UnpackCompleted": "Unpacked {0} archives in {1:F2}s",
   "Status.UnpackCompletedWithErrors": "Unpacked {0} archives ({1} errors) in {2:F2}s",
   "Status.UnpackCancelled": "Unpack cancelled",
+  "Status.UnpackCleanupPending": "{0}; archive cleanup remains pending",
   "Status.UnpackOperationFailed": "Error: {0}",
   "UnpackBrowser.Progress": "Unpacking archives",
   "HashReviewer.Progress": "Confirmed: {0} | Reviewed: {1} / {2}",

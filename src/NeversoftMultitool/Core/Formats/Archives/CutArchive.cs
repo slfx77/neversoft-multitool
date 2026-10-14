@@ -188,7 +188,7 @@ public static class CutArchive
     /// <param name="cutPath">The physical source and original extraction naming path.</param>
     /// <param name="outputDir">The existing caller-selected destination.</param>
     /// <param name="onFileExtracted">The original completed-member callback.</param>
-    /// <param name="token">Cancels before opening, during path planning and between complete member writes.</param>
+    /// <param name="token">Cancels before opening, during bounded capture and path planning, and between complete member writes.</param>
     /// <exception cref="InvalidDataException">The original CUT parser or output-path admission rejects the input.</exception>
     /// <exception cref="IOException">Capture, member publication, manifest writing or output retirement fails.</exception>
     /// <exception cref="OperationCanceledException">The original extraction boundary observes cancellation.</exception>
@@ -254,11 +254,11 @@ public static class CutArchive
     /// <param name="cutPath">Original naming and manifest provenance only.</param>
     /// <param name="outputDir">The existing destination.</param>
     /// <param name="onFileExtracted">The original completed-member callback.</param>
-    /// <param name="token">Original path and member boundaries; preparation remains noncancellable.</param>
+    /// <param name="token">Cancels bounded owned capture and the original path and member boundaries.</param>
     internal static void ExtractFiles(ArchiveSnapshotPreparation preparation, string cutPath, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
-        preparation.Initialize(CancellationToken.None);
+        preparation.Initialize(token);
         ExtractAdmitted(preparation.Stream, cutPath, outputDir, onFileExtracted, token);
     }
 
