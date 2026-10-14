@@ -66,7 +66,23 @@ internal static class DdmNeutralSceneAdapter
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceIdentity);
         return TryAdapt(document, out scene, out unsupportedReason, true, sourceIdentity, cancellationToken,
-            forStaticDff: true);
+            dffPreview: DffNativePreviewKind.Static);
+    }
+
+    /// <summary>Copies a separately qualified DFF rest skin through the existing surface and geometry policies.</summary>
+    /// <param name="document">The complete parsed source, checked again before any neutral copy.</param>
+    /// <param name="sourceIdentity">The caller-retained exact occurrence label.</param>
+    /// <param name="scene">The complete native skin scene, or null on capability refusal.</param>
+    /// <param name="unsupportedReason">The original capability requiring compatibility.</param>
+    /// <param name="cancellationToken">Cancels original-domain checks and scene copying.</param>
+    /// <returns>Whether all skin, surface and geometry domains were admitted.</returns>
+    internal static bool TryAdaptSkinnedDffForNativePreview(ModelDocument document, string sourceIdentity,
+        [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceIdentity);
+        return TryAdapt(document, out scene, out unsupportedReason, true, sourceIdentity, cancellationToken,
+            dffPreview: DffNativePreviewKind.SkinnedRest);
     }
 
     /// <summary>Copies explicitly supported placed DDM content for the shared world presenter without changing model/export admission.</summary>
@@ -90,12 +106,15 @@ internal static class DdmNeutralSceneAdapter
     /// <summary>Copies one admitted scene, smoothing only direct-preview copies while preserving the export boundary.</summary>
     private static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SharedModelDocument? scene,
         out string? unsupportedReason, bool forNativePreview, string? sourceIdentity, CancellationToken cancellationToken,
-        bool forPlacedWorld = false, bool forStaticDff = false)
+        bool forPlacedWorld = false, DffNativePreviewKind dffPreview = DffNativePreviewKind.None)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
         scene = null;
-        unsupportedReason = UnsupportedReason(document, forPlacedWorld, cancellationToken, forStaticDff);
+        var forStaticDff = dffPreview != DffNativePreviewKind.None;
+        var skinned = dffPreview == DffNativePreviewKind.SkinnedRest;
+        unsupportedReason = skinned ? DffSkinnedSceneAdapter.UnsupportedReason(document, cancellationToken) : null;
+        unsupportedReason ??= UnsupportedReason(document, forPlacedWorld, cancellationToken, dffPreview);
         cancellationToken.ThrowIfCancellationRequested();
         if (unsupportedReason is not null)
         {
@@ -105,7 +124,7 @@ internal static class DdmNeutralSceneAdapter
         if (forNativePreview)
         {
             unsupportedReason = forStaticDff
-                ? StaticDffUnsupportedReason(document, out dffTextureMaterials, cancellationToken)
+                ? StaticDffUnsupportedReason(document, out dffTextureMaterials, skinned, cancellationToken)
                 : NativePreviewUnsupportedReason(document, forPlacedWorld, cancellationToken);
             if (unsupportedReason is not null)
             {
@@ -187,14 +206,21 @@ internal static class DdmNeutralSceneAdapter
                     material = variant;
                 }
                 primitives.Add(new ScenePrimitive(primitive.Name, vertices, primitive.Indices, material,
-                    SceneColorEncoding.UnsignedShortNormalized));
+                    SceneColorEncoding.UnsignedShortNormalized, skinInfluences: skinned
+                        ? DffSkinnedSceneAdapter.CopyInfluences(primitive.Skin!, cancellationToken) : null));
             }
             meshes.Add(new SceneMesh(mesh.Name, primitives));
         }
         var nodes = document.Nodes.Select(static node =>
             new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex)).ToArray();
-        scene = new SharedModelDocument(forStaticDff ? "DFF" : "DDM", document.Name, Scenes(document), nodes, meshes, materials, images, samplers,
-            sourceIdentity: sourceIdentity);
+        var scenes = Scenes(document);
+        SceneSkin[] skins = [];
+        if (skinned)
+        {
+            (nodes, scenes, skins) = DffSkinnedSceneAdapter.CreateHierarchy(document, nodes, scenes, cancellationToken);
+        }
+        scene = new SharedModelDocument(forStaticDff ? "DFF" : "DDM", document.Name, scenes, nodes, meshes, materials, images, samplers,
+            skins: skins, sourceIdentity: sourceIdentity);
         if (forPlacedWorld)
         {
             _ = ScenePoseEvaluator.CreateRetainingSourceMaterials(scene, cancellationToken);
@@ -334,10 +360,11 @@ internal static class DdmNeutralSceneAdapter
     /// <summary>Admits only already prepared ordinary DFF surfaces and retains every unsupported effect on fallback.</summary>
     /// <param name="document">The static source after common geometry and extension validation.</param>
     /// <param name="textureMaterials">Original material occurrences only when source-complete textured admission succeeds.</param>
+    /// <param name="skinned">Whether the independent original skin gate has already admitted this rest domain.</param>
     /// <param name="cancellationToken">Cancels material admission before any neutral output is published.</param>
     /// <returns>A capability reason, or null when each original material can retain its prepared portable meaning.</returns>
     private static string? StaticDffUnsupportedReason(ModelDocument document, out RwMaterial[]? textureMaterials,
-        CancellationToken cancellationToken)
+        bool skinned, CancellationToken cancellationToken)
     {
         textureMaterials = null;
         if (document.NativeSource is not RenderWareDffNativeSource source)
@@ -363,7 +390,7 @@ internal static class DdmNeutralSceneAdapter
         foreach (var atomic in source.Clump.Atomics)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (atomic is null || atomic.SkinData is not null ||
+            if (atomic is null || (!skinned && atomic.SkinData is not null) ||
                 (uint)atomic.FrameIndex >= (uint)source.Clump.Frames.Length ||
                 (uint)atomic.GeometryIndex >= (uint)source.Clump.Geometries.Length)
             {
@@ -521,8 +548,10 @@ internal static class DdmNeutralSceneAdapter
 
     /// <summary>Preserves all unsupported native rendering and deformation families on their established path.</summary>
     private static string? UnsupportedReason(ModelDocument document, bool forPlacedWorld, CancellationToken cancellationToken,
-        bool forStaticDff = false)
+        DffNativePreviewKind dffPreview = DffNativePreviewKind.None)
     {
+        var forStaticDff = dffPreview != DffNativePreviewKind.None;
+        var skinned = dffPreview == DffNativePreviewKind.SkinnedRest;
         var expectedKind = ModelSourceKind.Ddm;
         if (forPlacedWorld)
         {
@@ -540,7 +569,7 @@ internal static class DdmNeutralSceneAdapter
             }
             return forPlacedWorld ? "Only placed DDM documents use this world adapter." : "Only ordinary DDM documents use this pilot.";
         }
-        if (document.Skeletons.Count > 0 || document.Animations.Count > 0 || document.PerspectiveCameras.Count > 0)
+        if ((!skinned && document.Skeletons.Count > 0) || document.Animations.Count > 0 || document.PerspectiveCameras.Count > 0)
         {
             return "Skin, animation and camera domains retain the native exporter.";
         }
@@ -580,7 +609,7 @@ internal static class DdmNeutralSceneAdapter
             foreach (var primitive in mesh.Primitives)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (primitive.Skin is not null || primitive.MorphTargets is { Count: > 0 } ||
+                if ((!skinned && primitive.Skin is not null) || primitive.MorphTargets is { Count: > 0 } ||
                     primitive.NativeMetadata.Any(metadata => !forPlacedWorld || metadata is not MeshDrawOrderMetadata))
                 {
                     return forStaticDff

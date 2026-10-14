@@ -532,8 +532,15 @@ public static class RwDffFile
 
                 if (plgType == RW_SKIN_PLG)
                 {
-                    nativePreviewUnsupportedReason ??= "A DFF skin plugin retains the compatibility viewer.";
+                    if (skinData is not null)
+                    {
+                        nativePreviewUnsupportedReason ??= "Multiple DFF skin plugins retain the compatibility viewer.";
+                    }
                     skinData = RwDffDataSections.ParseSkinPlg(data, offset, (int)plgSize);
+                    if (skinData is null || 8L + skinData.NumVertices * 20L + skinData.NumBones * 76L != plgSize)
+                    {
+                        nativePreviewUnsupportedReason ??= "An incomplete or extended DFF skin plugin retains the compatibility viewer.";
+                    }
                 }
                 else
                 {
