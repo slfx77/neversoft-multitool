@@ -3,6 +3,7 @@ using System.Runtime.ExceptionServices;
 using Microsoft.UI.Dispatching;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.Media.Playback;
@@ -53,13 +54,15 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private bool _outputManuallySet;
     private bool _settingDefaultOutput;
     private DebouncedAction? _persistVolume;
-    private CancellationTokenSource? _previewCts;
+    private readonly LatestOnlyJob _previewJobs = new(maximumConcurrency: 1);
+    private CancellationToken _previewToken = new(canceled: true);
+    private long _previewGeneration;
+    private bool _previewShutdownObserved;
     private CancellationTokenSource? _scanCts;
     private ExploreSourceLifetime? _source;
     private readonly List<ExploreSourceLifetime> _retiredSources = [];
     private Task _scanTask = Task.CompletedTask;
     private Task _metadataTask = Task.CompletedTask;
-    private Task _previewTask = Task.CompletedTask;
     private Task? _resetTask;
     private Task? _disposeTask;
     private bool _sourceReady;
@@ -232,14 +235,14 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         catch (Exception error) { failures.Add(error); }
         try
         {
-            await Task.WhenAll(_scanTask, _metadataTask, _previewTask, _playbackRetirement, conversionDrain,
+            await Task.WhenAll(_scanTask, _metadataTask, DrainPreviewJobsAsync(shutdown: false), _playbackRetirement, conversionDrain,
                 browserDrain, Task.WhenAll(_browserActions.ToArray()), Task.WhenAll(_childLoads.Values));
         }
         catch (Exception error) { failures.Add(error); }
         finally
         {
             cancellation?.Dispose();
-            _scanTask = _metadataTask = _previewTask = Task.CompletedTask;
+            _scanTask = _metadataTask = Task.CompletedTask;
             _childLoads.Clear();
             _previewCache.Clear();
         }
@@ -322,6 +325,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             _media.Failed -= OnPlaybackFailed;
             List<Exception> failures = [];
             try { await ResetExploreAsync(); }
+            catch (Exception error) { failures.Add(error); }
+            try { await DrainPreviewJobsAsync(shutdown: true); }
             catch (Exception error) { failures.Add(error); }
             try { await _browser.DisposeAsync(); }
             catch (Exception error) { failures.Add(error); }
@@ -1673,52 +1678,67 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         PreviewErrorText.Visibility = Visibility.Collapsed;
     }
 
-    /// <summary>Serializes preview decoding and binds each request to the source being displayed.</summary>
+    /// <summary>Admits the selected source to Shared's serial preparation while playback retains its own source lease.</summary>
     /// <param name="item">The selected parent or exact child row.</param>
-    /// <returns>Completion of this request and every superseded decode ahead of it.</returns>
+    /// <returns>Completion after this selection's preparation and input cleanup; obsolete queued work never starts.</returns>
     private Task LoadAudioPreview(IListEntry item)
     {
         if (!_sourceReady || _source is not { } source || !IsCurrent(source))
         {
             return Task.CompletedTask;
         }
-        var previous = _previewTask;
-        CancelPreviewRequest();
+        var generation = checked(++_previewGeneration);
+        _previewToken = new CancellationToken(canceled: true);
+        _previewJobs.Cancel();
         StopPlayback();
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(
-            _scanCts?.Token ?? new CancellationToken(true));
-        _previewCts = cts;
+        if (!IsCurrentPreview(item, generation, CancellationToken.None))
+        {
+            return Task.CompletedTask;
+        }
         long? autoplayVersion = AudioPlayer.IsPresentationActive ? AudioPlayer.PresentationVersion : null;
-        _previewTask = RunAudioPreviewAsync(item, previous, cts, autoplayVersion);
-        return _previewTask;
+        MediaInputLease inputLease;
+        try { inputLease = source.AcquireLease(); }
+        catch (InvalidOperationException) when (!_sourceReady || !IsCurrent(source))
+        {
+            // A source retired during the synchronous native clear cannot admit another selection.
+            return Task.CompletedTask;
+        }
+        return RunAudioPreviewAsync(item, source, inputLease, generation, autoplayVersion,
+            _scanCts?.Token ?? new CancellationToken(true));
     }
 
-    /// <summary>Drains the previous decode before using mutable state, retaining cancellation for active playback.</summary>
+    /// <summary>Transfers preparation input ownership while Shared retains selection cancellation beyond preparation.</summary>
     /// <param name="item">The exact selected row.</param>
-    /// <param name="previous">The preceding complete preview operation.</param>
-    /// <param name="cts">Cancellation owned until both preparation and the selected playback lifetime end.</param>
+    /// <param name="source">The original source, captured before admission.</param>
+    /// <param name="inputLease">The synchronously acquired lease transferred on successful Shared admission.</param>
+    /// <param name="generation">The presentation identity, independent of preparation ownership.</param>
     /// <param name="autoplayVersion">The active native presentation eligible for autoplay.</param>
+    /// <param name="sourceLifetime">The original scan cancellation lifetime.</param>
     /// <returns>Completion after preparation or cancellation has settled.</returns>
-    private async Task RunAudioPreviewAsync(IListEntry item, Task previous,
-        CancellationTokenSource cts, long? autoplayVersion)
+    private async Task RunAudioPreviewAsync(IListEntry item, ExploreSourceLifetime source, MediaInputLease inputLease,
+        long generation, long? autoplayVersion, CancellationToken sourceLifetime)
     {
-        var token = cts.Token;
+        var token = sourceLifetime;
+        var transferred = false;
         try
         {
-            try { await previous; }
-            catch (Exception error) { Trace.TraceError("Previous audio preview failed: {0}", error); }
-            if (IsCurrentPreview(item, cts, token))
+            var preparation = _previewJobs.RunRetainedOnContextAsync(async selectionToken =>
             {
-                await PrepareAudioPreviewAsync(item, cts, autoplayVersion, token);
-            }
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-            // Source or selection replacement cancels obsolete work without publishing an error.
+                token = selectionToken;
+                _previewToken = selectionToken;
+                if (IsCurrentPreview(item, generation, selectionToken))
+                {
+                    await PrepareAudioPreviewAsync(item, source, generation, autoplayVersion, selectionToken);
+                }
+            }, inputLease, sourceLifetime);
+            transferred = true;
+            await preparation;
         }
         catch (Exception error)
         {
-            if (IsCurrentPreview(item, cts, token))
+            // Shared suppresses matching selection cancellation; cleanup failures remain observable even if canceled.
+            Trace.TraceError("Audio preview preparation or input retirement failed: {0}", error);
+            if (IsCurrentPreview(item, generation, token))
             {
                 PreviewLoading.IsActive = false;
                 AudioIcon.Visibility = Visibility.Visible;
@@ -1728,22 +1748,27 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         }
         finally
         {
-            // The active session keeps this source-linked token after preparation, including during
-            // waveform analysis and codec fallback. Replacement disposes it only after this task drains.
-            if (!ReferenceEquals(_previewCts, cts))
+            if (!transferred)
             {
-                cts.Dispose();
+                // Closed admission retains caller ownership; never abandon a lease that failed to transfer.
+                try { await inputLease.DisposeAsync(); }
+                catch (Exception cleanup)
+                {
+                    _retiredPreviewOwners.Add(inputLease);
+                    Trace.TraceError("Rejected audio preview input retirement failed: {0}", cleanup);
+                }
             }
         }
     }
 
     /// <summary>Prepares a source-owned audio preview without publishing stale rows or restarting a hidden pane.</summary>
     /// <param name="item">The exact selected row.</param>
-    /// <param name="cts">The active preview cancellation identity.</param>
+    /// <param name="source">The retained source captured at selection admission.</param>
+    /// <param name="generation">The active preview presentation identity.</param>
     /// <param name="token">The source-linked cancellation token.</param>
     /// <param name="autoplayVersion">The native presentation that requested playback.</param>
     /// <returns>Completion after decoding and guarded publication.</returns>
-    private async Task PrepareAudioPreviewAsync(IListEntry item, CancellationTokenSource cts,
+    private async Task PrepareAudioPreviewAsync(IListEntry item, ExploreSourceLifetime source, long generation,
         long? autoplayVersion, CancellationToken token)
     {
         await _playbackRetirement;
@@ -1807,7 +1832,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         PreviewFileNameText.Text = displayName;
         PreviewInfoText.Text = infoText;
 
-        if (_source is not { } source || !IsCurrent(source))
+        if (!IsCurrent(source))
         {
             return;
         }
@@ -1817,7 +1842,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 decoders, preparationToken),
             AudioPlayer.IsPresentationActive && autoplayVersion == AudioPlayer.PresentationVersion,
             token);
-        if (IsCurrentPreview(item, cts, token))
+        if (IsCurrentPreview(item, generation, token))
         {
             PreviewLoading.IsActive = false;
             AudioIcon.Visibility = Visibility.Visible;
@@ -1959,22 +1984,53 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         catch (Exception error) { Trace.TraceError("Audio playback retirement failed: {0}", error); }
     }
 
-    /// <summary>Stops preparation and disposes its token only after the associated decoder task has ended.</summary>
+    /// <summary>Invalidates preview presentation while Shared owns cancellation callback and token drainage.</summary>
     private void CancelPreviewRequest()
     {
-        var cancellation = _previewCts;
-        _previewCts = null;
-        if (cancellation is null)
+        _previewGeneration = checked(_previewGeneration + 1);
+        _previewToken = new CancellationToken(canceled: true);
+        _previewJobs.Cancel();
+    }
+
+    /// <summary>Drains accepted preparation and explicitly retries failed inputs only during reset or shutdown.</summary>
+    /// <param name="shutdown">Whether admission permanently closes instead of remaining available to a new source.</param>
+    /// <returns>Completion after current failed input ownership is retried; first drain and cleanup failures propagate.</returns>
+    /// <remarks>Historical shutdown failures propagate once, separately from retryable current ownership.
+    /// A successful explicit retry does not change Shared's immutable historical shutdown task.</remarks>
+    private async Task DrainPreviewJobsAsync(bool shutdown)
+    {
+        Exception? drainFailure = null;
+        if (!shutdown || !_previewShutdownObserved)
         {
-            return;
-        }
-        try { cancellation.Cancel(); }
-        finally
-        {
-            if (_previewTask.IsCompleted)
+            try
             {
-                cancellation.Dispose();
+                if (shutdown)
+                {
+                    await _previewJobs.DisposeAsync();
+                }
+                else
+                {
+                    await _previewJobs.CancelAndDrainAsync();
+                }
             }
+            catch (Exception error) { drainFailure = error; }
+            finally
+            {
+                if (shutdown) { _previewShutdownObserved = true; }
+            }
+        }
+        try { await _previewJobs.RetryRetainedInputCleanupAsync(); }
+        catch (Exception cleanup)
+        {
+            if (drainFailure is not null && !ReferenceEquals(drainFailure, cleanup))
+            {
+                throw new AggregateException("Audio preview drainage and input cleanup failed.", drainFailure, cleanup);
+            }
+            throw;
+        }
+        if (drainFailure is not null)
+        {
+            ExceptionDispatchInfo.Capture(drainFailure).Throw();
         }
     }
 
@@ -1983,7 +2039,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     /// <param name="message">The decoder or platform diagnostic.</param>
     private void OnPlaybackFailed(object? sender, string message)
     {
-        if (_disposed || !_sourceReady || _previewCts?.IsCancellationRequested != false)
+        if (_disposed || !_sourceReady || _previewToken.IsCancellationRequested)
         {
             return;
         }

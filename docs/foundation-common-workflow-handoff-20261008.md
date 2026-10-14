@@ -1,5 +1,41 @@
 # Neversoft common-workflow handoff
 
+## Retained audio/video preparation - October 14
+
+Audio and Video delegate selection admission, serialized preparation,
+cancellation callbacks, preparation input cleanup and selected-token lifetime to
+Shared `LatestOnlyJob.RunRetainedOnContextAsync`. NativeMediaSession remains the
+playback owner with independent source leases. Codecs, source/row identities,
+cache policy, captured autoplay versions and native controls stay in NMT.
+
+The adapters preserve the first drain error while still attempting explicit
+input cleanup. Distinct failures remain visible together. An obsolete Video
+clear cannot retire a newer player. Failed-input retry runs at explicit
+reset/clear/shutdown boundaries, without replaying preparation.
+
+This checkpoint adopts exact Shared
+`64f53d2899038013e26813211ba0d38ee2b8768c`. All 47 Shared scheduler cases pass,
+including 20 new; all 78 focused consumer cases pass with none skipped.
+Full locked Windows and portable builds emit 1,056/921 warnings and zero errors;
+the final tests-only successor emits 614 warnings and zero errors, reusing the
+qualified dependency outputs. There are no changed-file diagnostics. Emission
+is incremental and does not clear existing warnings or advisory-feed failures.
+Post-build WinUI review found no actionable issues.
+
+Seven tests follow the extracted scheduler while retaining source/row authority,
+cache, failure, native playback and drain ordering checks. Twelve other assertions
+were stale against pre-adoption scanning/conversion code at `68334cca`; they now
+trace the existing registered operations, retained presenter and metadata worker.
+A remaining broad cleanup assertion was scoped to its actual unpublished-source
+branch. Initial 66/78 and intermediate 77/78 results remain in the packet; both
+have this passing successor. Production stayed unchanged through those fixes.
+
+Named source hashes, locks and inherited staging are preserved. Native GUI
+playback, codec synchronization, cancellation latency, clean recursive/platform
+builds and publishes remain open. The Windows-only Hash Reviewer candidate is a
+separate uncommitted change and is excluded from this qualification.
+Receipt: Shared `docs/validation/nmt-retained-preview-20261014.json`.
+
 ## Single-preview PNG/GIF renders - October 14
 
 The three single-preview/source-entry routes now use the same Shared sequencing,
