@@ -1,6 +1,34 @@
 # Neversoft common-workflow handoff
 
-## Shared GEOMETRY prefix and morph adoption - October 14
+## Shared PS2 upload mapping adoption - October 14
+
+The application adopts exact Shared
+`8ba069e7327c998505b51c24199d23cb373dc9c3`. The page and VRAM
+mapping builders delegate the actual 8-to-32, 4-to-32 and 4-to-16 implementations
+to Shared. Superseded local kernel bodies and tables are removed. Game eligibility
+matrices, THAW-derived gates, caches, upload-format precedence, short-input fill
+and unsupported-format copy behavior remain in NMT.
+
+All seven extracted method bodies and six VRAM table declarations match their
+donors. Shared's 20 source-compatibility cases pass; Full Media build reports
+693 warnings, zero errors and no changed-file findings. Four drafted terminal
+checkpoint literals were corrected before execution; kernels were unchanged.
+Full locked consumer portable build passes with 1,456 warnings, zero errors and
+no new warning identities or scoped findings. All 118 executed affected cases
+pass; 16 opt-in cases remain unrun. Full locked Windows build passes with 522
+warnings, zero errors and no new warning identities or scoped findings. Source,
+locks and inherited staging are unchanged. Evidence packet: canonical Shared
+`TestOutput/ps2-upload-mapping-20261014`; tracked receipt:
+`docs/validation/ps2-upload-mapping-20261014.json`.
+
+The imported builders retain THUG provenance and are excluded from Shared's root
+0BSD terms. Original permission terms remain unresolved and recorded in the
+scoped notice; the authored facade/tests use 0BSD. PCSX2-influenced Z/address
+kernels and Bethesda's independent BoS mapping are outside this extraction.
+These results do not establish new hardware/engine fidelity, GUI/GPU, clean
+recursive release, bounded-cache performance or broad diagnostic clearance.
+
+## Previous Shared GEOMETRY prefix and morph adoption - October 14
 
 The application adopts exact Shared
 `cc96c3359b4b115b2a75a3751202bbe7028e33ea`. Complete DFF geometry
