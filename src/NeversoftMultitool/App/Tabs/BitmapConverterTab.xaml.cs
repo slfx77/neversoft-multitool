@@ -24,7 +24,15 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     private readonly BitmapBrowserPresentation _browser;
     private readonly ExclusiveWorkflowOperation _conversion;
     private readonly List<IAsyncDisposable> _retired = [];
-    private readonly List<IAsyncDisposable> _failedJobOwners = [];
+    private static readonly RetainedWorkflowOperationMessages InputMessages = new(
+        "No bitmap conversion action owns input retirement.",
+        "The bitmap conversion action has already drained.",
+        "Bitmap conversion input preparation failed.",
+        "Bitmap conversion and input retirement failed.",
+        "Bitmap conversion cleanup reporting failed.",
+        "Bitmap conversion input cleanup failed.",
+        "Bitmap conversion input cleanup failed.");
+    private RetainedWorkflowOperation? _conversionInputs;
     private ExploreSourceLifetime? _source;
     private LatestOnlyJob? _preview;
     private CancellationTokenSource? _scanCts;
@@ -232,7 +240,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
             try { await owner.DisposeAsync(); _retired.Remove(owner); }
             catch (Exception error) { failures.Add(error); }
         }
-        try { await RetireFailedJobOwnersAsync(); }
+        try { await RetireConversionInputsAsync(); }
         catch (Exception error) { failures.Add(error); }
         if (failures.Count > 0)
         {
@@ -692,30 +700,48 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         var plans = BitmapOutputPathPlanner.Plan(_files.Select(entry => entry.Source.DisplayName).ToArray(), _inputDir);
         var paths = _files.Select((entry, index) => (entry, plans[index].RelativePngPath))
             .ToDictionary(item => item.entry, item => item.RelativePngPath);
-        List<IAsyncDisposable> failedInputs = [];
-        var retainedInputs = new HashSet<IAsyncDisposable>(ReferenceEqualityComparer.Instance);
-        Action<IAsyncDisposable> retainInput = owner =>
-        {
-            if (retainedInputs.Add(owner))
-            {
-                failedInputs.Add(owner);
-            }
-        };
+        Action<Exception>? captureInputFailure = null;
         var requests = entries.Select(entry => new BitmapConversionRequest(entry.Source, entry.EffectiveWidth,
             Path.Combine(outputDir, paths[entry]))
         {
-            RetainCancellationRetirement = retainInput
+            CaptureInputFailure = error => captureInputFailure!(error)
         }).ToArray();
-        await RetireFailedJobOwnersAsync();
+        await RetireConversionInputsAsync();
         if (!IsCurrent(source) || !_sourceReady)
         {
             return;
         }
+        Exception? inputFailure = null;
+        var inputOwner = RetainedWorkflowOperation.CreateBatchProjected(source.AcquireLease, BitmapConversion.GetRetirement,
+            static () => { }, error => inputFailure = error, () => _conversionCts?.Cancel(), InputMessages);
+        // The outer Shared workflow owns preflight and reporting; this exact source owner survives
+        // only until its completed input cleanup succeeds, including explicit retry before another job.
+        _conversionInputs = inputOwner;
+        await inputOwner.RunAsync(() =>
+        {
+            captureInputFailure = inputOwner.CaptureInputFailure();
+            return ConvertOwnedAsync(source, entries, requests, status, captureInputFailure);
+        });
+        if (inputFailure is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(inputFailure);
+        }
+    }
+
+    /// <summary>Runs the existing conversion and native result policy while Shared retains its exact original source.</summary>
+    /// <param name="source">The immutable source captured before preflight cleanup and revalidated before admission.</param>
+    /// <param name="entries">Original rows captured before cleanup or later selection changes.</param>
+    /// <param name="requests">Original width and output plans with the admitted source owner's stable failure receiver.</param>
+    /// <param name="status">The existing immutable outer workflow status authority.</param>
+    /// <param name="captureInputFailure">The Shared receiver captured before worker processing or cancellation normalization.</param>
+    /// <returns>Completion after worker, native terminal reconciliation and original status publication.</returns>
+    private async Task ConvertOwnedAsync(ExploreSourceLifetime source, RleFileEntry[] entries,
+        BitmapConversionRequest[] requests, ScopedWindowWorkflowServices? status, Action<Exception> captureInputFailure)
+    {
         var presenter = _exportPresenter
             ?? throw new InvalidOperationException("Configure bitmap window services before conversion.");
         var progressStatus = status
             ?? throw new InvalidOperationException("Configure bitmap window services before conversion.");
-        MediaInputLease? lease = source.AcquireLease();
         using var cancellation = new CancellationTokenSource();
         _conversionCts = cancellation;
         var token = cancellation.Token;
@@ -775,53 +801,27 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
                 catch (Exception error) { presentationFailures.Add(error); }
             }
             var presented = await execution;
-            foreach (var item in presented.Operation.Results)
+            if (presented.Operation.ExecutionFailure is { } executionFailure)
             {
-                if (item.Result.InputRetirement is { } retirement)
-                {
-                    retainInput(retirement);
-                }
-            }
-            if (presented.Operation.ExecutionFailure is { } executionFailure &&
-                BitmapConversion.GetRetirement(executionFailure) is { } failedInput)
-            {
-                retainInput(failedInput);
+                captureInputFailure(executionFailure);
             }
             canceled = presented.Operation.Outcome == OperationJobOutcome.Canceled;
             // Keep retirement/observer failures outside the cooperative-cancellation catch below.
             operationFailure = GetExportFailure(presented, token.IsCancellationRequested);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { /* Completed outputs remain valid. */ }
+        catch (OperationCanceledException error) when (token.IsCancellationRequested)
+        {
+            captureInputFailure(error);
+            // Completed outputs remain valid under the existing cancellation policy.
+        }
         catch (Exception error)
         {
-            if (BitmapConversion.GetRetirement(error) is { } retirement)
-            {
-                retainInput(retirement);
-            }
+            captureInputFailure(error);
             operationFailure = error;
         }
         finally
         {
             _conversionCts = null;
-            if (lease is not null)
-            {
-                // Only the sequential worker wrote the collector before execution drained. An
-                // already-failed input remains ahead of the original source for explicit retry.
-                var owner = new MediaInputOwner([.. failedInputs, lease]);
-                if (failedInputs.Count > 0)
-                {
-                    _failedJobOwners.Add(owner);
-                }
-                else
-                {
-                    try { await owner.DisposeAsync(); }
-                    catch (Exception error)
-                    {
-                        _failedJobOwners.Add(owner);
-                        operationFailure = operationFailure is null ? error : new AggregateException(operationFailure, error);
-                    }
-                }
-            }
             try
             {
                 // Shared uses item counts while running and hides terminal progress. Keep Bitmap's
@@ -926,18 +926,18 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     /// <summary>Cancels the active conversion independently of browser navigation.</summary>
     private void CancelButton_Click(object sender, RoutedEventArgs args) => _conversionCts?.Cancel();
 
-    /// <summary>Retries failed inputs before releasing their retained original source leases.</summary>
-    private async Task RetireFailedJobOwnersAsync()
+    /// <summary>Retires the previous completed source owner without canceling an export still using it.</summary>
+    /// <returns>Completion after one explicit input cleanup attempt; a failed owner remains available for retry.</returns>
+    private async Task RetireConversionInputsAsync()
     {
-        List<Exception> failures = [];
-        foreach (var owner in _failedJobOwners.ToArray())
+        if (_conversionInputs is not { } owner || owner.IsBusy)
         {
-            try { await owner.DisposeAsync(); _failedJobOwners.Remove(owner); }
-            catch (Exception error) { failures.Add(error); }
+            return;
         }
-        if (failures.Count > 0)
+        await owner.DisposeAsync();
+        if (ReferenceEquals(_conversionInputs, owner))
         {
-            throw new AggregateException("Bitmap conversion input cleanup failed.", failures);
+            _conversionInputs = null;
         }
     }
 
@@ -998,7 +998,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
             }
         }
         catch (Exception error) { failures.Add(error); }
-        try { await RetireFailedJobOwnersAsync(); }
+        try { await RetireConversionInputsAsync(); }
         catch (Exception error) { failures.Add(error); }
         try { await _browser.DisposeAsync(); }
         catch (Exception error) { failures.Add(error); }

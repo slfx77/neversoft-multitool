@@ -4,7 +4,7 @@ using Slfx77.Multitool.Core.Operations;
 namespace NeversoftMultitool;
 
 /// <summary>Moves the existing video item operation off the UI thread without changing converter routes or results.</summary>
-internal sealed class VideoConverterTabConversionOperation : IExecutableOperation<VideoConversionRequest, SfdConvertResult>
+internal sealed class VideoConverterTabConversionOperation : IExecutableOperation<VideoConverterTabConversionInput, SfdConvertResult>
 {
     private readonly VideoConversionOperation _operation = new();
 
@@ -12,18 +12,23 @@ internal sealed class VideoConverterTabConversionOperation : IExecutableOperatio
     /// <param name="request">The existing occurrence, options, output plan and inline progress callback.</param>
     /// <param name="cancellationToken">The exact token owned by the admitted Shared job.</param>
     /// <returns>The unchanged converter result; unexpected failures still stop the batch.</returns>
-    public async Task<SfdConvertResult> ExecuteAsync(VideoConversionRequest request,
+    public async Task<SfdConvertResult> ExecuteAsync(VideoConverterTabConversionInput request,
         CancellationToken cancellationToken = default)
     {
         try
         {
-            return await Task.Run(() => _operation.ExecuteAsync(request, cancellationToken), cancellationToken)
+            return await Task.Run(() => _operation.ExecuteAsync(request.Request, cancellationToken), cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (Exception error)
         {
-            // Existing GUI cancellation followed the job's token state, including unqualified codec OCEs.
-            throw new OperationCanceledException(cancellationToken);
+            request.CaptureInputFailure(error);
+            if (error is OperationCanceledException && cancellationToken.IsCancellationRequested)
+            {
+                // Keep original marked prerequisites before applying the existing GUI own-token policy.
+                throw new OperationCanceledException(cancellationToken);
+            }
+            throw;
         }
     }
 }

@@ -179,6 +179,120 @@ public sealed class BitmapConversionOperationTests
         Assert.Equal(["snapshot"], order);
     }
 
+    /// <summary>The optional observer receives the original marked failure before ordinary recovery creates a scalar outcome.</summary>
+    /// <returns>Completion after the unchanged failed outcome and explicit retirement of the same captured prerequisite.</returns>
+    [Fact]
+    public async Task Registry_FailureObserverReceivesOriginalMarkedExceptionBeforeRecovery()
+    {
+        using var scratch = new ScratchDirectory();
+        List<string> order = [];
+        var pending = new AssetInputRetirementFixture("snapshot", order);
+        var expected = new IOException("Original bitmap failure observed before recovery.");
+        expected.Data["SeekableInputSnapshot.InputRetirement"] = pending;
+        using var source = new WavePassThroughTestSource("observed.png", () => throw expected);
+        var output = Path.Combine(scratch.Path, "not-created", "observed.png");
+        var observed = new List<Exception>();
+        IAsyncDisposable? observedRetirement = null;
+        var cancellationCallbacks = 0;
+        var request = new BitmapConversionRequest(source, null, output)
+        {
+            CaptureInputFailure = error =>
+            {
+                observed.Add(error);
+                Assert.Same(expected, error);
+                Assert.Same(pending, error.Data["SeekableInputSnapshot.InputRetirement"]);
+                Assert.Equal(0, pending.Attempts);
+                observedRetirement = BitmapConversion.GetRetirement(error);
+            },
+            RetainCancellationRetirement = _ => cancellationCallbacks++
+        };
+
+        var result = await BitmapConversionOperations.ExecuteAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Same(expected, Assert.Single(observed));
+        Assert.False(result.Success);
+        Assert.Equal((0, 0, 0), (result.LevelsWritten, result.Width, result.Height));
+        Assert.False(result.WidthAutoDetected);
+        Assert.Equal(expected.Message, result.ErrorMessage);
+        var retirement = Assert.IsAssignableFrom<IAsyncDisposable>(result.InputRetirement);
+        Assert.Same(observedRetirement, retirement);
+        Assert.Same(retirement, BitmapConversion.GetRetirement(expected));
+        Assert.Equal(0, cancellationCallbacks);
+        Assert.Equal(0, pending.Attempts);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(output)));
+        await retirement.DisposeAsync();
+        Assert.Equal(1, pending.SuccessfulDisposals);
+        Assert.Equal("snapshot", Assert.Single(order));
+    }
+
+    /// <summary>The original failure observer precedes legacy retirement notification and preserves markers through own-token normalization.</summary>
+    /// <returns>Completion after the unchanged cancellation token, original inner failure and captured owner are verified and retired.</returns>
+    [Fact]
+    public async Task Registry_CancellationObserverPrecedesRetirementCallbackAndPreservesOriginalFailure()
+    {
+        using var scratch = new ScratchDirectory();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        List<string> order = [];
+        var pending = new AssetInputRetirementFixture("snapshot", order);
+        var expected = new IOException("Original bitmap failure observed while cancellation was requested.");
+        expected.Data["SeekableInputSnapshot.InputRetirement"] = pending;
+        using var source = new WavePassThroughTestSource("cancel-observed.png", () =>
+        {
+            cancellation.Cancel();
+            throw expected;
+        });
+        var output = Path.Combine(scratch.Path, "not-created", "cancel-observed.png");
+        Exception? observed = null;
+        IAsyncDisposable? observedRetirement = null;
+        IAsyncDisposable? retained = null;
+        var callbackStage = 0;
+        var request = new BitmapConversionRequest(source, null, output)
+        {
+            CaptureInputFailure = error =>
+            {
+                Assert.Equal(0, callbackStage);
+                callbackStage = 1;
+                observed = error;
+                Assert.Same(expected, error);
+                Assert.Same(pending, error.Data["SeekableInputSnapshot.InputRetirement"]);
+                Assert.Equal(0, pending.Attempts);
+                observedRetirement = BitmapConversion.GetRetirement(error);
+            },
+            RetainCancellationRetirement = owner =>
+            {
+                Assert.Equal(1, callbackStage);
+                callbackStage = 2;
+                Assert.Same(expected, observed);
+                Assert.Same(observedRetirement, owner);
+                Assert.Equal(0, pending.Attempts);
+                retained = owner;
+            }
+        };
+
+        var actual = await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            BitmapConversionOperations.ExecuteAsync(request, cancellation.Token));
+
+        Assert.Equal(2, callbackStage);
+        Assert.Same(expected, observed);
+        Assert.Equal(cancellation.Token, actual.CancellationToken);
+        Assert.Same(expected, actual.InnerException);
+        Assert.Same(pending, actual.Data["SeekableInputSnapshot.InputRetirement"]);
+        var retirement = Assert.IsAssignableFrom<IAsyncDisposable>(retained);
+        Assert.Same(observedRetirement, retirement);
+        Assert.Same(retirement, BitmapConversion.GetRetirement(actual));
+        Assert.Equal(0, pending.Attempts);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(output)));
+        await retirement.DisposeAsync();
+        Assert.Equal(1, pending.SuccessfulDisposals);
+        Assert.Equal("snapshot", Assert.Single(order));
+    }
+
     /// <summary>Decode and source-read failures remain per-item outcomes, allowing a later valid bitmap to be written.</summary>
     [Fact]
     public async Task Batch_DecodeAndReadFailures_ContinueToValidOutput()
