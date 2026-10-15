@@ -109,6 +109,21 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
             }
         }
 
+        if (ext == ".pkr")
+        {
+            try
+            {
+                return PkrArchiveFileSystem.OpenNested(this, entry, cancellationToken);
+            }
+            catch (Exception failure) when (failure is InvalidDataException or IOException or ArgumentException
+                                               or OverflowException
+                && AssetInputRetirement.GetRetirement(failure, "ArchiveFileSystemBase.NestedPkrRetirement",
+                    [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]], []) is null)
+            {
+                return null;
+            }
+        }
+
         byte[] data;
         try
         {
