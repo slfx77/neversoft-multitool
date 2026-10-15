@@ -111,6 +111,49 @@ public sealed class SfdConverterProbeTests
         Assert.False(File.Exists(fixture.ProcessIdsPath));
     }
 
+    /// <summary>A probe that consumes stdin before quiet analysis keeps the whole-run deadline rather than a cleanup-only grace.</summary>
+    [Fact]
+    public async Task RunProbe_QuietAnalysisAfterInputEofKeepsItsDeadline()
+    {
+        using var fixture = new ProbeProcessFixture();
+        var command = fixture.Command(
+            "[Console]::OpenStandardInput().CopyTo([IO.Stream]::Null); " +
+            $"[Threading.Thread]::Sleep(3000); [Console]::Out.Write('{VideoJson}');",
+            $"cat >/dev/null; sleep 3; printf '%s' '{VideoJson}'");
+
+        var result = await Task.Run(() => SfdConverter.RunProbe(command.Executable, command.Arguments,
+                "<stdin>", null, null, [1, 2, 3], cancellationToken: TestContext.Current.CancellationToken,
+                timeout: TimeSpan.FromSeconds(30)), TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(40), TestContext.Current.CancellationToken);
+
+        Assert.NotNull(result);
+        Assert.Equal(320, result.Width);
+        Assert.Equal(3, result.FileSize);
+        fixture.AssertRecordedProcessesExited();
+    }
+
+    /// <summary>Ordinary malformed output or a nonzero exit retains the established null-result probe policy.</summary>
+    /// <param name="unsuccessfulExit">Whether valid metadata is followed by an unsuccessful process exit.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunProbe_OrdinaryOutputFailureStillReturnsNull(bool unsuccessfulExit)
+    {
+        using var fixture = new ProbeProcessFixture();
+        var output = unsuccessfulExit ? VideoJson : "invalid-json";
+        var exitCode = unsuccessfulExit ? 7 : 0;
+        var command = fixture.Command($"[Console]::Out.Write('{output}'); exit {exitCode};",
+            $"printf '%s' '{output}'; exit {exitCode}");
+
+        var result = await Task.Run(() => SfdConverter.RunProbe(command.Executable, command.Arguments,
+                "<stdin>", null, null, [], cancellationToken: TestContext.Current.CancellationToken,
+                timeout: TimeSpan.FromSeconds(30)), TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(40), TestContext.Current.CancellationToken);
+
+        Assert.Null(result);
+        fixture.AssertRecordedProcessesExited();
+    }
+
     private sealed class ProbeProcessFixture : IDisposable
     {
         private readonly string _directory;
@@ -161,14 +204,14 @@ public sealed class SfdConverterProbeTests
             Directory.Delete(_directory, true);
         }
 
-        internal (string Executable, string Arguments) Command(string windows, string unix)
+        internal (string Executable, IReadOnlyList<string> Arguments) Command(string windows, string unix)
         {
             return EncodeCommand(
                 PublishWindowsProcessIds("$PID.ToString()") + windows,
                 PublishUnixProcessIds("printf '%s' $$") + unix);
         }
 
-        internal (string Executable, string Arguments) StalledTreeCommand()
+        internal (string Executable, IReadOnlyList<string> Arguments) StalledTreeCommand()
         {
             var childArguments = "-NoLogo -NoProfile -NonInteractive -EncodedCommand " +
                                  Convert.ToBase64String(Encoding.Unicode.GetBytes("[Threading.Thread]::Sleep(60000)"));
@@ -200,14 +243,16 @@ public sealed class SfdConverterProbeTests
                    $"mv '{ShellQuote(ProcessIdsPath)}.pending' '{ShellQuote(ProcessIdsPath)}'; ";
         }
 
-        private (string Executable, string Arguments) EncodeCommand(string windows, string unix)
+        /// <summary>Builds exact platform argument tokens without changing either shim program.</summary>
+        /// <param name="windows">The complete existing Windows shim script.</param>
+        /// <param name="unix">The complete existing Unix shim script.</param>
+        /// <returns>The platform executable and literal argv used by the production Shared owner.</returns>
+        private (string Executable, IReadOnlyList<string> Arguments) EncodeCommand(string windows, string unix)
         {
             return OperatingSystem.IsWindows()
-                ? (_shell, "-NoLogo -NoProfile -NonInteractive -EncodedCommand " +
-                           Convert.ToBase64String(
-                               Encoding.Unicode.GetBytes("$ErrorActionPreference = 'Stop'; " + windows)))
-                : (_shell, "-c \"" + unix.Replace("\\", "\\\\", StringComparison.Ordinal)
-                    .Replace("\"", "\\\"", StringComparison.Ordinal) + "\"");
+                ? (_shell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand",
+                    Convert.ToBase64String(Encoding.Unicode.GetBytes("$ErrorActionPreference = 'Stop'; " + windows))])
+                : (_shell, ["-c", unix]);
         }
 
         internal async Task WaitForRecordedProcesses()

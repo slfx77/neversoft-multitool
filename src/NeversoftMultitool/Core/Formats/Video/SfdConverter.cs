@@ -2,7 +2,10 @@ using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Media.Processes;
 using System.Text.RegularExpressions;
 using NeversoftMultitool.Core.Formats.Audio;
 
@@ -21,6 +24,8 @@ public static partial class SfdConverter
     private static string? _ffmpegPath;
     private static string? _ffprobePath;
     private static volatile bool _searched;
+    private static readonly string[] StdinProbeArguments =
+        ["-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", "-i", "-"];
 
     /// <summary>
     ///     Finds ffmpeg on the system PATH. Caches the result.
@@ -112,7 +117,7 @@ public static partial class SfdConverter
             return null;
         }
 
-        return RunProbe(ffprobe, $"-v quiet -print_format json -show_format -show_streams \"{inputPath}\"",
+        return RunProbe(ffprobe, ["-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", inputPath],
             inputPath, pssAudio, psmfAudio, null, cancellationToken: cancellationToken);
     }
 
@@ -137,12 +142,24 @@ public static partial class SfdConverter
         var psmfAudio = FfmpegVideoFormats.IsPsmf(data)
             ? PsmfAudioExtractor.Probe(data, cancellationToken)
             : null;
-        return RunProbe(ffprobe, "-v quiet -print_format json -show_format -show_streams -i -",
+        return RunProbe(ffprobe, StdinProbeArguments,
             "<stdin>", null, psmfAudio, data, cancellationToken: cancellationToken);
     }
 
+    /// <summary>Runs the existing metadata probe with literal arguments and the complete-output Shared process owner.</summary>
+    /// <param name="ffprobe">The captured executable, including a supported test shim.</param>
+    /// <param name="arguments">Exact argument tokens; paths and shell programs are never reparsed or split.</param>
+    /// <param name="inputPathLabel">The original path or stdin label retained in parsed metadata.</param>
+    /// <param name="pssAudio">Existing independently inspected PSS private-audio metadata.</param>
+    /// <param name="psmfAudio">Existing independently inspected PSMF private-audio metadata.</param>
+    /// <param name="stdinData">Borrowed original encoded bytes, or null for a file-input probe.</param>
+    /// <param name="timeout">Whole-run probe deadline; null retains ten seconds.</param>
+    /// <param name="cancellationToken">Original probe cancellation; ordinary canceled probing still returns null.</param>
+    /// <returns>Recognized metadata after confirmed process retirement, or null after an ordinary failure.</returns>
+    /// <remarks>Complete JSON stdout has Shared's explicit 64 MiB bound; oversized output fails instead of
+    /// accepting a diagnostic prefix/suffix. Failed process retirement propagates its marked owner before source release.</remarks>
     internal static SfdProbeResult? RunProbe(
-        string ffprobe, string arguments, string inputPathLabel,
+        string ffprobe, IReadOnlyList<string> arguments, string inputPathLabel,
         PssAudioExtractor.PssAudioProbeResult? pssAudio,
         PsmfAudioProbeResult? psmfAudio,
         byte[]? stdinData,
@@ -153,105 +170,79 @@ public static partial class SfdConverter
             stdinData, timeout ?? TimeSpan.FromSeconds(10), cancellationToken).GetAwaiter().GetResult();
     }
 
+    /// <summary>Delegates concurrent pipes, descendants and retirement to Shared without changing game metadata interpretation.</summary>
+    /// <param name="ffprobe">The already selected executable.</param>
+    /// <param name="arguments">The exact captured argv tokens.</param>
+    /// <param name="inputPathLabel">The original source identity used by the unchanged JSON interpreter.</param>
+    /// <param name="pssAudio">Existing private PSS audio facts.</param>
+    /// <param name="psmfAudio">Existing private PSMF audio facts.</param>
+    /// <param name="stdinData">Borrowed encoded input retained until the Shared producer and process drain.</param>
+    /// <param name="timeout">The same deadline covers launch, stdin, both output pipes and process completion.</param>
+    /// <param name="cancellationToken">Cancels probing; unmarked cancellation remains an ordinary null result.</param>
+    /// <returns>Existing parsed metadata, or null after ordinary process, size, JSON or timeout failure.</returns>
+    /// <remarks>Marked cleanup errors remain observable with their exact Shared retirement owner. No output file,
+    /// playback codec selection, conversion policy or PSS/PSMF interpretation is changed.</remarks>
     private static async Task<SfdProbeResult?> RunProbeAsync(
-        string ffprobe, string arguments, string inputPathLabel,
+        string ffprobe, IReadOnlyList<string> arguments, string inputPathLabel,
         PssAudioExtractor.PssAudioProbeResult? pssAudio,
         PsmfAudioProbeResult? psmfAudio, byte[]? stdinData, TimeSpan timeout,
         CancellationToken cancellationToken = default)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);
-        using var process = new Process();
-        Task? pendingIo = null;
-        var started = false;
         try
         {
             deadline.Token.ThrowIfCancellationRequested();
-            process.StartInfo = new ProcessStartInfo
+            var startInfo = new ProcessStartInfo
             {
                 FileName = ffprobe,
-                Arguments = arguments,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
-                RedirectStandardInput = stdinData != null,
+                RedirectStandardInput = stdinData is not null,
                 CreateNoWindow = true
             };
-
-            started = process.Start();
-            if (!started)
+            foreach (var argument in arguments)
             {
-                return null;
+                startInfo.ArgumentList.Add(argument);
             }
-
-            // ffprobe can emit a complete JSON document before consuming all
-            // input. Drain BOTH pipes while feeding stdin, and apply the same
-            // deadline to input, output and process exit (not just a final wait).
-            var stdout = process.StandardOutput.ReadToEndAsync(deadline.Token);
-            var stderr = process.StandardError.ReadToEndAsync(deadline.Token);
-            var input = stdinData == null
-                ? Task.CompletedTask
-                : StartProcessInput(process.StandardInput, stdinData, deadline.Token);
-            pendingIo = Task.WhenAll(stdout, stderr, input, process.WaitForExitAsync(deadline.Token));
-            await pendingIo.WaitAsync(deadline.Token).ConfigureAwait(false);
+            Func<Stream, CancellationToken, Task>? produceInput = stdinData is null
+                ? null : (pipe, token) => WriteProbeInputAsync(pipe, stdinData, token);
+            // Input EOF must not shorten the whole-run probe deadline. The internal infinite override
+            // uses the longest supported pipe grace; public probes always retain their ten-second deadline.
+            var result = await MediaProcessRunner.RunOwnedCaptureAsync(startInfo,
+                MediaProcessOptions.MaximumCapturedOutputBytes, produceInput,
+                completionGrace: timeout > TimeSpan.Zero ? timeout : TimeSpan.FromMilliseconds(uint.MaxValue - 1d),
+                diagnosticName: "Video probe",
+                cancellationToken: deadline.Token).ConfigureAwait(false);
+            using var output = new BorrowedMemoryReadStream(result.StandardOutput);
+            using var reader = new StreamReader(output, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            var json = await reader.ReadToEndAsync(deadline.Token).ConfigureAwait(false);
             deadline.Token.ThrowIfCancellationRequested();
-            if (process.ExitCode != 0)
-            {
-                return null;
-            }
-
-            return ParseProbeJson(
-                await stdout.ConfigureAwait(false),
-                inputPathLabel,
-                pssAudio,
-                stdinData?.LongLength,
-                psmfAudio);
+            return ParseProbeJson(json, inputPathLabel, pssAudio, stdinData?.LongLength, psmfAudio);
         }
-        catch
+        catch (Exception error) when (!AudioProcessRetirement.HasRetirement(error))
         {
             return null;
         }
-        finally
+    }
+
+    /// <summary>Supplies borrowed probe bytes while accepting the existing successful early-input-close behavior.</summary>
+    /// <param name="pipe">Shared's borrowed binary stdin; Shared closes it after this task drains.</param>
+    /// <param name="data">The original caller-owned encoded bytes.</param>
+    /// <param name="cancellationToken">Shared's coordinated producer cancellation.</param>
+    /// <returns>Completion after writes finish or the child closes its input pipe.</returns>
+    /// <remarks>Shared schedules and observes the producer. No application worker, process or pipe owner is added.</remarks>
+    private static async Task WriteProbeInputAsync(Stream pipe, byte[] data, CancellationToken cancellationToken)
+    {
+        try
         {
-            // Cancelling a pipe read does not terminate ffprobe. PATH entries
-            // may also be shims launching a native child, so kill the whole
-            // tree and bound cleanup before disposing its pipe handles.
-            if (started)
-            {
-                try
-                {
-                    if (!process.HasExited)
-                    {
-                        process.Kill(true);
-                    }
-
-                    await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None)
-                        .ConfigureAwait(false);
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception
-                                               or TimeoutException or NotSupportedException)
-                {
-                    // Cleanup uses its own time limit even after caller cancellation.
-                    // Best effort when the child has already exited or the OS
-                    // declines termination; never turn cleanup into a new hang.
-                }
-            }
-
-            if (pendingIo != null)
-            {
-                try
-                {
-                    await pendingIo.WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None).ConfigureAwait(false);
-                }
-                catch
-                {
-                    // Observe any eventual pipe exception even if an OS pipe
-                    // implementation does not complete promptly after kill.
-                    _ = pendingIo.ContinueWith(task => { _ = task.Exception; }, CancellationToken.None,
-                        TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-                        TaskScheduler.Default);
-                }
-            }
+            await pipe.WriteAsync(data, cancellationToken).ConfigureAwait(false);
+            await pipe.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            // A successful ffprobe may finish before consuming the complete archive member.
         }
     }
 
