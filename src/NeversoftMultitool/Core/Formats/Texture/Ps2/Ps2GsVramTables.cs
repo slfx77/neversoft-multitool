@@ -46,18 +46,6 @@ internal static class Ps2GsVramTables
         13, 15, 29, 31
     ];
 
-    internal static readonly int[] ColumnWord16 =
-    [
-        0, 1, 4, 5, 8, 9, 12, 13, 0, 1, 4, 5, 8, 9, 12, 13,
-        2, 3, 6, 7, 10, 11, 14, 15, 2, 3, 6, 7, 10, 11, 14, 15
-    ];
-
-    internal static readonly int[] ColumnHalf16 =
-    [
-        0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1,
-        0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1
-    ];
-
     internal static readonly int[] Block4 =
     [
         0, 2, 8, 10,
