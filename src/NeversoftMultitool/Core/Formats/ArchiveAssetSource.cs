@@ -69,15 +69,19 @@ public sealed class ArchiveAssetSource(ArchiveAssetBackend backend, ArchiveEntry
 
     /// <summary>Opens the exact companion occurrence selected by the existing unique-basename rules.</summary>
     /// <param name="nameWithExtension">The original requested companion basename.</param>
+    /// <param name="maximumBytes">Maximum decoded companion extent, checked before the backend may allocate/decode it.</param>
     /// <param name="cancellationToken">Cancels opening the caller-owned cursor.</param>
     /// <returns>A caller-disposed stream, or null for an absent or ambiguous companion.</returns>
     /// <remarks>The caller retains the existing archive lease through reads and stream disposal; the backend is never owned here.</remarks>
-    internal Stream? TryOpenCompanion(string nameWithExtension, CancellationToken cancellationToken)
+    public override Stream? TryOpenCompanion(string nameWithExtension, long maximumBytes,
+        CancellationToken cancellationToken = default)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumBytes);
         cancellationToken.ThrowIfCancellationRequested();
         var companionEntry = FindCompanionEntry(nameWithExtension);
         if (companionEntry is null)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
         // Preserve the existing byte-companion admission before choosing its streaming cursor.
@@ -85,6 +89,10 @@ public sealed class ArchiveAssetSource(ArchiveAssetBackend backend, ArchiveEntry
         {
             throw new InvalidDataException(
                 $"{Backend.DisplayPath}::{companionEntry.FullName}: entry size {companionEntry.Size} exceeds the 2 GB per-entry limit.");
+        }
+        if (companionEntry.Size > maximumBytes)
+        {
+            throw new NotSupportedException("Companion input exceeds the requested byte budget.");
         }
         return Backend.FileSystem.OpenRead(companionEntry, cancellationToken);
     }

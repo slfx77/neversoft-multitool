@@ -55,6 +55,32 @@ public abstract class AssetSource
         IReadOnlyList<string> extensions,
         IReadOnlyList<string>? subdirs = null);
 
+    /// <summary>Opens the exact companion chosen by the existing source-specific resolver.</summary>
+    /// <param name="nameWithExtension">The original exact companion basename.</param>
+    /// <param name="maximumBytes">Maximum complete companion extent; streamed implementations reject known oversized members before decoding.</param>
+    /// <param name="cancellationToken">Cancels discovery and opening; the caller supplies tokens to subsequent reads.</param>
+    /// <returns>A caller-owned readable cursor at zero with an exact Length, or null for the existing absent/ambiguous result.</returns>
+    /// <exception cref="NotSupportedException">The companion exceeds the requested byte budget.</exception>
+    /// <remarks>The existing source/archive lease remains borrowed through cursor disposal. Custom byte-only
+    /// sources retain this compatibility allocation; physical/archive overrides avoid that whole-companion array.</remarks>
+    public virtual Stream? TryOpenCompanion(string nameWithExtension, long maximumBytes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumBytes);
+        cancellationToken.ThrowIfCancellationRequested();
+        var bytes = TryReadCompanion(nameWithExtension);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (bytes is null)
+        {
+            return null;
+        }
+        if (bytes.LongLength > maximumBytes)
+        {
+            throw new NotSupportedException("Companion input exceeds the requested byte budget.");
+        }
+        return new MemoryStream(bytes, writable: false);
+    }
+
     /// <summary>
     ///     For filesystem sources only: returns a real disk path to a companion so
     ///     callers that currently need paths (e.g. legacy discovery walkers) can

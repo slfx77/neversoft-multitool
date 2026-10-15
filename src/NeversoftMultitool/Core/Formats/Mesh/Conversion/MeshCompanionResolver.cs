@@ -820,7 +820,8 @@ internal static class MeshCompanionResolver
     /// <returns>The existing prepared result after the owned snapshot has retired.</returns>
     /// <remarks>
     /// Loose cursors capture original TOC-order payloads; archive cursors capture complete input. Custom
-    /// and thumbnail-observed sources keep their byte-only API so companion identity is not bypassed.
+    /// sources keep their byte-only fallback; thumbnail observers use the same bounded companion opener
+    /// and fingerprint every original companion byte during the complete capture.
     /// This path does not merge an _o archive; existing eager base/_o helpers remain unchanged.
     /// </remarks>
     internal static TResult WithDdxCompanion<TResult>(AssetSource source, string stem,
@@ -838,14 +839,9 @@ internal static class MeshCompanionResolver
             cancellationToken.ThrowIfCancellationRequested();
             ownedInput = File.OpenRead(ddxPath);
         }
-        else if (source is ArchiveAssetSource archiveSource)
-        {
-            ownedInput = archiveSource.TryOpenCompanion(stem + ".ddx", cancellationToken);
-        }
         else
         {
-            var bytes = source.TryReadCompanion(stem + ".ddx");
-            ownedInput = bytes is not null ? new MemoryStream(bytes, writable: false) : null;
+            ownedInput = source.TryOpenCompanion(stem + ".ddx", long.MaxValue, cancellationToken);
         }
         if (ownedInput is not null)
         {

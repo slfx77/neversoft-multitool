@@ -2,13 +2,16 @@ using System.Security.Cryptography;
 using System.Text;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.IO;
+using NeversoftMultitool.Core.Formats.Archives;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>Fingerprints the exact primary and companion bytes returned to static DDM and DFF preparation.</summary>
 /// <remarks>
 ///     This observer owns no source or payload cache. Call only under the original source lease on one bounded worker.
-///     Existing readers allocate their payloads before the byte-budget check; hashing itself uses bounded scratch space.
+///     Primary and legacy byte-only reads allocate before their byte-budget checks. Streamed physical/archive
+///     companions are admitted against the same budgets before capture and hashed without whole-companion arrays.
 ///     Ordered companion searches and the existing archive texture fallback are observed without changing precedence.
 ///     Explicit paths, build-tree searches and existence-only decisions remain outside this read contract.
 /// </remarks>
@@ -23,6 +26,7 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
     private readonly IncrementalHash _hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
     private long _readBytes;
     private bool _primaryRead;
+    private bool _companionReadPending;
     private bool _finished;
     private bool _readFailed;
     private bool _disposed;
@@ -103,6 +107,84 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
         {
             _readFailed = true;
             throw;
+        }
+    }
+
+    /// <summary>Records the full companion through its existing resolver while capture consumes one bounded sequential cursor.</summary>
+    /// <param name="nameWithExtension">The same exact basename used by the array companion request.</param>
+    /// <param name="maximumBytes">The caller's additional extent ceiling, combined with existing thumbnail budgets.</param>
+    /// <param name="cancellationToken">Cancels source opening and subsequent observed capture reads.</param>
+    /// <returns>An owning cursor consumed completely before disposal, or null for the same missing/ambiguous result.</returns>
+    /// <remarks>Known physical/archive extents are rejected before decoding or complete payload allocation.
+    /// The v1 transcript remains exactly kind/name/Int32 length/raw bytes, including all DDX headers, gaps and tails.
+    /// Custom byte-only sources keep their existing compatibility allocation before observation.</remarks>
+    public override Stream? TryOpenCompanion(string nameWithExtension, long maximumBytes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumBytes);
+        EnsureReading();
+        Stream? input = null;
+        try
+        {
+            var limit = Math.Min(maximumBytes, Math.Min(MaximumPayloadBytes, MaximumTotalBytes - _readBytes));
+            input = _source.TryOpenCompanion(nameWithExtension, limit, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (input is null)
+            {
+                Record("companion", nameWithExtension, null);
+                return null;
+            }
+            var length = input.Length;
+            if (length < 0 || length > limit)
+            {
+                throw new NotSupportedException("Model thumbnail input exceeds its bounded preparation byte budget.");
+            }
+            if (input.CanSeek)
+            {
+                input.Position = 0;
+            }
+            var observed = new MeshThumbnailCompanionStream(input, this, length, cancellationToken);
+            BeginRecord("companion", nameWithExtension, checked((int)length));
+            _companionReadPending = true;
+            input = null;
+            return observed;
+        }
+        catch (Exception failure)
+        {
+            _readFailed = true;
+            if (input is not null)
+            {
+                AssetInputRetirement.RetireFailedAdmission(failure,
+                    [new ExploreArchiveOwner(input)], "MeshThumbnailIdentitySource.CompanionInput");
+            }
+            throw;
+        }
+    }
+
+    /// <summary>Appends exactly the bytes returned by the active companion cursor, without framing or copying them again.</summary>
+    /// <param name="bytes">A borrowed bounded read buffer, valid only during this synchronous call.</param>
+    internal void ObserveCompanionBytes(ReadOnlySpan<byte> bytes)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _token.ThrowIfCancellationRequested();
+        if (_readFailed || _finished || !_companionReadPending)
+        {
+            throw new InvalidOperationException("The thumbnail companion transcript is not writable.");
+        }
+        _hash.AppendData(bytes);
+    }
+
+    /// <summary>Prevents identity publication after an original cursor read or retirement failure.</summary>
+    internal void FailCompanionRead() => _readFailed = true;
+
+    /// <summary>Closes the active transcript slot only after the original cursor has successfully retired.</summary>
+    /// <param name="complete">Whether every byte of the captured original extent was observed.</param>
+    internal void RetireCompanionRead(bool complete)
+    {
+        _companionReadPending = false;
+        if (!complete)
+        {
+            _readFailed = true;
         }
     }
 
@@ -297,7 +379,24 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
     private void Record(string kind, string name, byte[]? bytes)
     {
         _token.ThrowIfCancellationRequested();
-        var count = bytes?.Length ?? 0;
+        BeginRecord(kind, name, bytes?.Length ?? -1);
+        if (bytes is null)
+        {
+            return;
+        }
+        for (var offset = 0; offset < bytes.Length; offset += 64 * 1024)
+        {
+            _token.ThrowIfCancellationRequested();
+            _hash.AppendData(bytes.AsSpan(offset, Math.Min(64 * 1024, bytes.Length - offset)));
+        }
+    }
+
+    /// <summary>Appends the unchanged v1 length-prefixed record header after checking preparation and identity budgets.</summary>
+    /// <param name="kind">The original primary/companion transcript kind.</param><param name="name">Exact parser request name.</param>
+    /// <param name="length">The complete payload byte count, or minus one for missing input.</param>
+    private void BeginRecord(string kind, string name, int length)
+    {
+        var count = Math.Max(length, 0);
         if (count > MaximumPayloadBytes || _readBytes + count > MaximumTotalBytes)
         {
             throw new NotSupportedException("Model thumbnail input exceeds its bounded preparation byte budget.");
@@ -312,18 +411,9 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
         {
             writer.Write(kind);
             writer.Write(name);
-            writer.Write(bytes?.Length ?? -1);
+            writer.Write(length);
         }
         _hash.AppendData(header.GetBuffer().AsSpan(0, (int)header.Length));
-        if (bytes is null)
-        {
-            return;
-        }
-        for (var offset = 0; offset < bytes.Length; offset += 64 * 1024)
-        {
-            _token.ThrowIfCancellationRequested();
-            _hash.AppendData(bytes.AsSpan(offset, Math.Min(64 * 1024, bytes.Length - offset)));
-        }
     }
 
     /// <summary>Stops retired, failed, finalized or canceled preparation before another source read or cache publication.</summary>
@@ -337,6 +427,10 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
         if (_finished)
         {
             throw new InvalidOperationException("The thumbnail read transcript is already complete.");
+        }
+        if (_companionReadPending)
+        {
+            throw new InvalidOperationException("The previous thumbnail companion cursor has not retired.");
         }
         _token.ThrowIfCancellationRequested();
     }
