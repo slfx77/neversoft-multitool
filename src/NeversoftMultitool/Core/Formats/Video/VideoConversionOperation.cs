@@ -1,5 +1,6 @@
 using System.Runtime.ExceptionServices;
 using NeversoftMultitool.Core.Formats.Vid1;
+using NeversoftMultitool.Core.Formats.Audio;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Media.Processes;
@@ -97,10 +98,32 @@ internal sealed class VideoConversionOperation : IExecutableOperation<VideoConve
     internal static SfdConvertResult ConvertFromSource(AssetSource source, string fileName, string outputDir,
         IProgress<double>? progress = null, string? outputStem = null, CancellationToken cancellationToken = default)
     {
+        return ConvertFromSource(source, fileName, outputDir, progress, outputStem,
+            static (path, output, observer, stem, token) => ConvertFile(path, output, observer,
+                outputStem: stem, cancellationToken: token), cancellationToken);
+    }
+
+    /// <summary>Runs the original source routes while retaining staged inputs behind failed converter retirement.</summary>
+    /// <param name="source">The exact borrowed original asset; the caller keeps its source lease.</param>
+    /// <param name="fileName">The original entry leaf/relative identity used for routing and staging.</param>
+    /// <param name="outputDir">The captured destination directory.</param>
+    /// <param name="progress">The existing progress observer.</param>
+    /// <param name="outputStem">The planned output stem or null for the original filename convention.</param>
+    /// <param name="convertFile">The existing synchronous file converter, also allowing deterministic ownership checks.</param>
+    /// <param name="cancellationToken">The original preparation and conversion cancellation.</param>
+    /// <returns>The existing converter result after ordinary input retirement.</returns>
+    /// <remarks>A marked converter failure retains its process, stages and original cursor in that order; no stage is
+    /// removed while a retained encoder may still read it. Ordinary best-effort stage cleanup remains unchanged.</remarks>
+    internal static SfdConvertResult ConvertFromSource(AssetSource source, string fileName, string outputDir,
+        IProgress<double>? progress, string? outputStem,
+        Func<string, string, IProgress<double>?, string?, CancellationToken, SfdConvertResult> convertFile,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(convertFile);
         cancellationToken.ThrowIfCancellationRequested();
         if (source.FileSystemPath is { } filePath)
         {
-            return ConvertFile(filePath, outputDir, progress, outputStem: outputStem, cancellationToken: cancellationToken);
+            return convertFile(filePath, outputDir, progress, outputStem, cancellationToken);
         }
         var stem = outputStem ?? FfmpegVideoFormats.GetOutputStem(fileName);
         if (OrdinalFileName.HasExtension(fileName, ".sfd") || OrdinalFileName.HasExtension(fileName, ".bik"))
@@ -109,28 +132,45 @@ internal sealed class VideoConversionOperation : IExecutableOperation<VideoConve
                 cancellationToken: cancellationToken).GetAwaiter().GetResult();
         }
         var input = source.OpenRead(cancellationToken);
+        ArchiveVideoTempFile? staged = null;
         Exception? failure = null;
+        var retainedInput = false;
         try
         {
-            using var staged = ArchiveVideoTempFile.Write("ArchiveVideo", fileName, input, cancellationToken);
-            return ConvertFile(staged.Path, outputDir, progress, outputStem: outputStem, cancellationToken: cancellationToken);
+            staged = ArchiveVideoTempFile.Write("ArchiveVideo", fileName, input, cancellationToken);
+            return convertFile(staged.Path, outputDir, progress, outputStem, cancellationToken);
         }
         catch (Exception error)
         {
             failure = error;
+            if (AudioProcessRetirement.HasRetirement(error))
+            {
+                var prerequisites = staged is null ? new MediaInputOwner(input) : new MediaInputOwner(staged, input);
+                AudioProcessRetirement.RetainPrerequisite(error, prerequisites);
+                retainedInput = true;
+                if (staged is not null)
+                {
+                    error.Data[PreparedInputPathDataKey] = staged.Path;
+                    staged = null;
+                }
+            }
             throw;
         }
         finally
         {
-            try
+            staged?.Dispose();
+            if (!retainedInput)
             {
-                input.Dispose();
-            }
-            catch (Exception cleanupFailure) when (failure is not null &&
-                (failure.Data[StreamingMediaProcess.RetirementDataKey] is IAsyncDisposable ||
-                 failure.Data[InputRetirementDataKey] is IAsyncDisposable))
-            {
-                RetainInputFailure(failure, cleanupFailure, new MediaInputOwner(input), null, null);
+                try
+                {
+                    input.Dispose();
+                }
+                catch (Exception cleanupFailure) when (failure is not null &&
+                    (failure.Data[StreamingMediaProcess.RetirementDataKey] is IAsyncDisposable ||
+                     failure.Data[InputRetirementDataKey] is IAsyncDisposable))
+                {
+                    RetainInputFailure(failure, cleanupFailure, new MediaInputOwner(input), null, null);
+                }
             }
         }
     }
@@ -200,6 +240,11 @@ internal sealed class VideoConversionOperation : IExecutableOperation<VideoConve
             {
                 failure = error;
             }
+        }
+        if (prepared is not null && failure is not null && AudioProcessRetirement.RetainPrerequisite(failure, prepared))
+        {
+            failure.Data[PreparedInputPathDataKey] = prepared.Path;
+            prepared = null;
         }
         if (prepared is not null)
         {

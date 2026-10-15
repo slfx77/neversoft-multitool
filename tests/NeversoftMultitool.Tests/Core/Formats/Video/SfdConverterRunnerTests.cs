@@ -62,6 +62,31 @@ public sealed class SfdConverterRunnerTests
         fixture.AssertOutputUntouched();
     }
 
+    /// <summary>Actual process argv preserves spaces and apostrophes in the script, input and output filenames.</summary>
+    /// <returns>Completion after the child copies the exact named input to the exact named output.</returns>
+    [Fact]
+    public async Task RunFfmpegAsync_LiteralArgumentsPreserveSpacesAndApostrophes()
+    {
+        using var fixture = new RunnerProcessFixture();
+        using var cancellation = CompletionCancellation();
+        var inputPath = Path.Combine(fixture.OutputDirectory, "source space's.sfd");
+        var outputPath = Path.Combine(fixture.OutputDirectory, "target space's.mp4");
+        byte[] expected = [0, 255, 128, 13, 10, 65];
+        await File.WriteAllBytesAsync(inputPath, expected, TestContext.Current.CancellationToken);
+        var command = fixture.CopyCommand(inputPath, outputPath);
+
+        var result = await SfdConverter.RunFfmpegAsync(command.Executable, command.Arguments,
+                outputPath, 0, null, cancellation.Token)
+            .WaitAsync(TimeSpan.FromSeconds(45), TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(outputPath, result.OutputPath);
+        Assert.Equal(expected, await File.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken));
+        Assert.Equal(expected, await File.ReadAllBytesAsync(inputPath, TestContext.Current.CancellationToken));
+        fixture.AssertRecordedProcessesExited();
+        fixture.AssertOutputUntouched();
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -124,13 +149,17 @@ public sealed class SfdConverterRunnerTests
         // that only closes one of several inherited write handles never emits
         // EOF and cannot exercise the runner's completion-grace contract.
         using var process = new Process();
-        process.StartInfo = new ProcessStartInfo(command.Executable, command.Arguments)
+        process.StartInfo = new ProcessStartInfo(command.Executable)
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardError = true,
                 RedirectStandardInput = true
             };
+        foreach (var argument in command.Arguments)
+        {
+            process.StartInfo.ArgumentList.Add(argument);
+        }
         Assert.True(process.Start());
         var stderr = process.StandardError.ReadToEndAsync(cancellation.Token);
         var input = Task.Run(async () =>
@@ -403,14 +432,41 @@ public sealed class SfdConverterRunnerTests
             Directory.Delete(_directory, true);
         }
 
-        internal (string Executable, string Arguments) Command(string windows, string unix)
+        /// <summary>Prepends the existing atomic process-readiness marker to an exact platform shim.</summary>
+        /// <param name="windows">The original PowerShell program.</param>
+        /// <param name="unix">The original POSIX shell program.</param>
+        /// <returns>The executable and literal platform argument tokens.</returns>
+        internal (string Executable, IReadOnlyList<string> Arguments) Command(string windows, string unix)
         {
             return EncodeCommand(
                 PublishWindowsProcessIds("$PID.ToString()") + windows,
                 PublishUnixProcessIds("printf '%s' $$") + unix);
         }
 
-        internal (string Executable, string Arguments) StalledTreeCommand(
+        /// <summary>Writes a fixture-owned copy script and passes its three filenames as literal process tokens.</summary>
+        /// <param name="inputPath">The exact existing file whose bytes must be copied unchanged.</param>
+        /// <param name="outputPath">The independent destination created by the child, never parsed as shell text.</param>
+        /// <returns>The platform interpreter and exact script, input and output argument tokens.</returns>
+        internal (string Executable, IReadOnlyList<string> Arguments) CopyCommand(string inputPath, string outputPath)
+        {
+            var windows = OperatingSystem.IsWindows();
+            var scriptPath = Path.Combine(_directory, windows ? "copy space's.ps1" : "copy space's.sh");
+            var script = windows
+                ? "param([string]$inputPath, [string]$outputPath)\n$ErrorActionPreference = 'Stop'; " +
+                  PublishWindowsProcessIds("$PID.ToString()") + "[IO.File]::Copy($inputPath, $outputPath);"
+                : PublishUnixProcessIds("printf '%s' $$") + "cp -- \"$1\" \"$2\"";
+            File.WriteAllText(scriptPath, script, new UTF8Encoding(false));
+            return windows
+                ? (_shell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
+                    scriptPath, inputPath, outputPath])
+                : (_shell, [scriptPath, inputPath, outputPath]);
+        }
+
+        /// <summary>Builds the existing ready-signaled quiet parent and child with independently triggered stderr behavior.</summary>
+        /// <param name="closeStderrAfterRelease">Closes only the diagnostic pipe after the fixture release signal.</param>
+        /// <param name="progressAfterRelease">Publishes one progress line after release while both processes remain alive.</param>
+        /// <returns>The interpreter and unchanged shim program in literal argument tokens.</returns>
+        internal (string Executable, IReadOnlyList<string> Arguments) StalledTreeCommand(
             bool closeStderrAfterRelease = false, bool progressAfterRelease = false)
         {
             var childArguments = "-NoLogo -NoProfile -NonInteractive -EncodedCommand " +
@@ -480,14 +536,16 @@ public sealed class SfdConverterRunnerTests
                    $"mv '{ShellQuote(ProcessIdsPath)}.pending' '{ShellQuote(ProcessIdsPath)}'; ";
         }
 
-        private (string Executable, string Arguments) EncodeCommand(string windows, string unix)
+        /// <summary>Encodes a PowerShell program or supplies a shell program as one exact argument without manual quoting.</summary>
+        /// <param name="windows">The complete fixture program for Windows PowerShell.</param>
+        /// <param name="unix">The complete fixture program for the POSIX shell.</param>
+        /// <returns>The executable and exact literal argv consumed by the production runner.</returns>
+        private (string Executable, IReadOnlyList<string> Arguments) EncodeCommand(string windows, string unix)
         {
             return OperatingSystem.IsWindows()
-                ? (_shell, "-NoLogo -NoProfile -NonInteractive -EncodedCommand " +
-                           Convert.ToBase64String(
-                               Encoding.Unicode.GetBytes("$ErrorActionPreference = 'Stop'; " + windows)))
-                : (_shell, "-c \"" + unix.Replace("\\", "\\\\", StringComparison.Ordinal)
-                    .Replace("\"", "\\\"", StringComparison.Ordinal) + "\"");
+                ? (_shell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand",
+                    Convert.ToBase64String(Encoding.Unicode.GetBytes("$ErrorActionPreference = 'Stop'; " + windows))])
+                : (_shell, ["-c", unix]);
         }
 
         internal async Task WaitForRecordedProcesses()

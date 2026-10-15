@@ -323,9 +323,9 @@ public sealed class EncodedVideoSourceStreamTests
                 return new SfdProbeResult { Duration = TimeSpan.FromSeconds(2), Width = 16, Height = 16 };
             }, (_, arguments, stagedOutput, duration, forwardedProgress, forwardedToken, stdinData) =>
             {
-                Assert.Contains($"-i \"{path}\" -map 0:v:0? -map 0:a?", arguments, StringComparison.Ordinal);
-                Assert.Contains("-c:a aac -b:a 192k", arguments, StringComparison.Ordinal);
-                Assert.Contains("-preset fast", arguments, StringComparison.Ordinal);
+                Assert.Equal(new[] { "-y", "-i", path, "-map", "0:v:0?", "-map", "0:a?",
+                    "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-pix_fmt", "yuv420p",
+                    "-movflags", "+faststart", "-c:a", "aac", "-b:a", "192k", stagedOutput }, arguments);
                 Assert.Null(stdinData);
                 Assert.Equal(2d, duration);
                 Assert.Same(progress, forwardedProgress);
