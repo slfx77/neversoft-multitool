@@ -103,7 +103,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
-            if ((!entry.IsRwDff && entry.Format is not ("DDM" or "DDM (placed)")) || entry.IsAnimatableCharacter)
+            if (!entry.IsRwDff && (entry.Format is not ("DDM" or "DDM (placed)") || entry.IsAnimatableCharacter))
             {
                 return Diagnostic(DocumentText.Resource("Models.Thumbnail.UnsupportedFormat"));
             }
@@ -131,7 +131,14 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     (scene, unsupportedReason) = await PreparePlacedSceneAsync(prepared, entry, owner, inputs, token)
                         .ConfigureAwait(false);
                 }
-                if (scene is null)
+                // DffSkinnedSceneAdapter delegates skeleton-free documents to the strict static
+                // adapter before PreparePreview publishes SharedScene. Reuse that exact admission
+                // and copy rather than rebuilding normals/material arrays, but never capture the
+                // separately admitted skinned rest route as an idle character portrait.
+                var admittedStaticDff = !entry.IsRwDff ||
+                    prepared.SourceDocument is { Skeletons.Count: 0, Animations.Count: 0 } &&
+                    scene is { Skins.Count: 0, Animations.Count: 0 };
+                if (scene is null || !admittedStaticDff)
                 {
                     result = Diagnostic(unsupportedReason is { } reason
                         ? DocumentText.Raw(reason)
