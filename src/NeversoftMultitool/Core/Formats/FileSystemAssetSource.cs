@@ -1,3 +1,6 @@
+using NeversoftMultitool.Core.Formats.Archives;
+using Slfx77.Multitool.Core.IO;
+
 namespace NeversoftMultitool.Core.Formats;
 
 /// <summary>
@@ -49,6 +52,41 @@ public sealed class FileSystemAssetSource(string filePath) : AssetSource
     {
         var path = ResolveCompanionPath(stem, extensions, subdirs);
         return path != null ? File.ReadAllBytes(path) : null;
+    }
+
+    /// <summary>Opens the same physical companion without allocating its complete encoded payload.</summary>
+    /// <param name="nameWithExtension">The existing exact-basename request, including case/ambiguity policy.</param>
+    /// <param name="maximumBytes">Maximum captured file extent, checked on the actual opened handle.</param>
+    /// <param name="cancellationToken">Cancels before resolution and after handle admission.</param>
+    /// <returns>The independently owned original file cursor, or null for the existing missing/ambiguous result.</returns>
+    /// <remarks>Failed admission retires the opened cursor through the existing ordered helper; failed close remains marked for retry.</remarks>
+    public override Stream? TryOpenCompanion(string nameWithExtension, long maximumBytes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumBytes);
+        cancellationToken.ThrowIfCancellationRequested();
+        var path = ResolveCompanionPath(nameWithExtension);
+        if (path is null)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return null;
+        }
+        var input = File.OpenRead(path);
+        try
+        {
+            if (input.Length > maximumBytes)
+            {
+                throw new NotSupportedException("Companion input exceeds the requested byte budget.");
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            return input;
+        }
+        catch (Exception failure)
+        {
+            AssetInputRetirement.RetireFailedAdmission(failure,
+                [new ExploreArchiveOwner(input)], "FileSystemAssetSource.CompanionInput");
+            throw;
+        }
     }
 
     public override string? TryResolveCompanionPath(string nameWithExtension)
