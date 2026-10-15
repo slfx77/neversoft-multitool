@@ -9,7 +9,20 @@ namespace NeversoftMultitool.CLI;
 
 public static class StrCommand
 {
-    public static Command Create()
+    /// <summary>The ordered process/input owner whose explicit STR command retirement did not finish.</summary>
+    internal const string PendingRetirementDataKey = "StrCommand.PendingRetirement";
+
+    /// <summary>Independent STR command cleanup failures retained without replacing the original operation error.</summary>
+    internal const string RetirementCleanupDataKey = "StrCommand.RetirementCleanupFailure";
+
+    /// <summary>Creates the existing STR command with command-scoped retention of unfinished input owners.</summary>
+    /// <returns>The unchanged options and invocation behavior, with pending cleanup retried before new input.</returns>
+    public static Command Create() => Create(null);
+
+    /// <summary>Creates the same command with the existing converter seam for deterministic retirement checks.</summary>
+    /// <param name="convertOverride">The original synchronous converter or null for production STR conversion.</param>
+    /// <returns>A command whose own failed inputs remain reachable across exception normalization.</returns>
+    internal static Command Create(Func<string, string, CancellationToken, SfdConvertResult>? convertOverride)
     {
         var inputArgument = new Argument<string>("input")
         {
@@ -30,23 +43,27 @@ public static class StrCommand
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
 
-        command.SetAction((parseResult, cancellationToken) =>
+        var retirement = new VideoCommandRetirement(PendingRetirementDataKey);
+        command.SetAction((parseResult, cancellationToken) => retirement.InvokeAsync(() =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
             var verbose = parseResult.GetValue(verboseOption);
-
-            return Task.FromResult(Execute(
-                input,
-                output,
-                verbose,
-                cancellationToken: cancellationToken));
-        });
+            return Execute(input, output, verbose, convertOverride, cancellationToken);
+        }, cancellationToken));
 
         return command;
     }
 
+    /// <summary>Preserves STR batch selection, reporting and exits while retiring marked failures before propagation.</summary>
+    /// <param name="input">The original top-level source directory.</param>
+    /// <param name="output">The caller-selected output directory.</param>
+    /// <param name="verbose">Enables the existing probe and per-item messages.</param>
+    /// <param name="convertOverride">The existing synchronous converter seam or null for production conversion.</param>
+    /// <param name="cancellationToken">The original admission, conversion and reporting token.</param>
+    /// <returns>The unchanged empty/success/failure exit convention.</returns>
+    /// <remarks>Only already-owned failed prerequisites are retired. Original files stay borrowed and a marked
+    /// failure stops later input admission, preserving its exact exception and token.</remarks>
     internal static int Execute(
         string input,
         string output,
@@ -167,9 +184,10 @@ public static class StrCommand
                 }
             }
         });
-        registry.ExecuteAsync<SequentialOperationRequest<VideoConversionRequest, SfdConvertResult>,
+        VideoCommandRetirement.Execute(() => registry.ExecuteAsync<SequentialOperationRequest<VideoConversionRequest, SfdConvertResult>,
             IReadOnlyList<SequentialOperationItemResult<VideoConversionRequest, SfdConvertResult>>>(
-            VideoConversionOperations.BatchId, request, cancellationToken).GetAwaiter().GetResult();
+            VideoConversionOperations.BatchId, request, cancellationToken).GetAwaiter().GetResult(),
+            PendingRetirementDataKey, RetirementCleanupDataKey);
 
         cancellationToken.ThrowIfCancellationRequested();
         stopwatch.Stop();

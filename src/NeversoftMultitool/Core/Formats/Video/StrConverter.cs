@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
-using System.Text;
+using System.Runtime.ExceptionServices;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Processes;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Audio;
 
@@ -15,6 +17,19 @@ namespace NeversoftMultitool.Core.Formats.Video;
 public static class StrConverter
 {
     private const string ScratchAudioStem = "audio";
+    internal const string RetainedOutputPathDataKey = "StrConverter.OutputPath";
+    internal const string RetainedScratchDirectoryDataKey = "StrConverter.ScratchDirectory";
+    internal const string RetirementDiagnosticDataKey = "StrConverter.RetirementDiagnostic";
+
+    /// <summary>Encodes through one retained input lease, consuming that lease on ordinary completion or transferring it with a marked failure.</summary>
+    /// <param name="ffmpeg">The resolved encoder executable.</param><param name="args">Literal encoder arguments.</param>
+    /// <param name="reader">The retained source reader.</param><param name="metadata">Counted video geometry and timing.</param>
+    /// <param name="outputPath">The directly written destination.</param><param name="progress">Original completed-frame observer.</param>
+    /// <param name="inputOwner">Transferred nonfinal reference to generated inputs and the original stream.</param>
+    /// <param name="cancellationToken">The caller's cancellation token.</param><returns>The legacy conversion result after retirement.</returns>
+    internal delegate SfdConvertResult EncoderRunner(string ffmpeg, IReadOnlyList<string> args,
+        StrStreamReader reader, StrStreamMetadata metadata, string outputPath, IProgress<double>? progress,
+        MediaInputLease? inputOwner, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Probes an STR file through sector headers without buffering compressed frames.
@@ -71,6 +86,10 @@ public static class StrConverter
     /// <summary>
     ///     Converts an STR file to MP4 using MDEC decoding + ffmpeg encoding.
     /// </summary>
+    /// <param name="inputPath">The original STR source.</param><param name="outputDir">Destination directory.</param>
+    /// <param name="progress">Receives complete-frame fractions.</param><param name="cancellationToken">Cancels reads and encoding.</param>
+    /// <returns>The existing direct-output conversion result after ordinary retirement.</returns>
+    /// <remarks>Unfinished retirement propagates its marked original exception so callers can retain the source until explicit retry.</remarks>
     public static SfdConvertResult ConvertToMp4(
         string inputPath,
         string outputDir,
@@ -80,11 +99,19 @@ public static class StrConverter
         return ConvertToMp4Core(
             inputPath,
             outputDir,
+            () => SfdConverter.FindFfmpeg(cancellationToken),
+            File.OpenRead,
+            RunFfmpegPipeline,
             progress,
             null,
             cancellationToken);
     }
 
+    /// <summary>Converts with an already planned safe batch output stem.</summary>
+    /// <param name="inputPath">The original STR source.</param><param name="outputDir">Destination directory.</param>
+    /// <param name="outputStem">Safe selected output stem.</param><param name="progress">Original frame observer.</param>
+    /// <param name="cancellationToken">Original source and encoding cancellation.</param>
+    /// <returns>The conversion result after all ordinary input retirement.</returns>
     internal static SfdConvertResult ConvertToMp4WithStem(
         string inputPath,
         string outputDir,
@@ -92,29 +119,28 @@ public static class StrConverter
         IProgress<double>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        return ConvertToMp4Core(inputPath, outputDir, progress, outputStem, cancellationToken);
+        return ConvertToMp4Core(inputPath, outputDir, () => SfdConverter.FindFfmpeg(cancellationToken),
+            File.OpenRead, RunFfmpegPipeline, progress, outputStem, cancellationToken);
     }
 
-    /// <summary>Retains one input stream and converts successive frames without buffering the complete video.</summary>
-    /// <param name="inputPath">The source STR file.</param>
-    /// <param name="outputDir">The destination directory.</param>
-    /// <param name="progress">Receives the completed-frame fraction after each pipe write.</param>
-    /// <param name="outputStem">An optional validated destination stem.</param>
+    /// <summary>Retains generated audio and the exact original stream until the encoding owner has drained.</summary>
+    /// <param name="inputPath">The source STR file.</param><param name="outputDir">The destination directory.</param>
+    /// <param name="findFfmpeg">Resolves the encoder without opening a replacement source.</param>
+    /// <param name="openInput">Opens the single owned source stream.</param><param name="runEncoder">Consumes its supplied input lease.</param>
+    /// <param name="progress">Original completed-frame observer.</param><param name="outputStem">Optional safe output stem.</param>
     /// <param name="cancellationToken">Cancels source reads and encoding.</param>
-    /// <returns>The existing success, substitution count, or conversion failure result.</returns>
-    private static SfdConvertResult ConvertToMp4Core(
-        string inputPath,
-        string outputDir,
-        IProgress<double>? progress,
-        string? outputStem,
-        CancellationToken cancellationToken)
+    /// <returns>The existing conversion result after ordinary cleanup.</returns>
+    /// <remarks>Ordinary failures preserve best-effort deletion. Failed retirement instead propagates the original marked
+    /// exception, retaining process, generated files and source in that order for explicit retry; no MP4 staging is added.</remarks>
+    internal static SfdConvertResult ConvertToMp4Core(string inputPath, string outputDir,
+        Func<string?> findFfmpeg, Func<string, Stream> openInput, EncoderRunner runEncoder,
+        IProgress<double>? progress = null, string? outputStem = null, CancellationToken cancellationToken = default)
     {
-        var ffmpeg = SfdConverter.FindFfmpeg(cancellationToken);
+        var ffmpeg = findFfmpeg();
         if (ffmpeg == null)
         {
             return new SfdConvertResult { ErrorMessage = "ffmpeg not found on PATH" };
         }
-
         if (outputStem != null && !VideoOutputStemPlanner.IsSafeOutputStem(outputStem))
         {
             return new SfdConvertResult { ErrorMessage = "Output stem must be a safe file-name stem." };
@@ -123,21 +149,21 @@ public static class StrConverter
         Directory.CreateDirectory(outputDir);
         var outputPath = Path.Combine(outputDir,
             (outputStem ?? Path.GetFileNameWithoutExtension(inputPath)) + ".mp4");
-
-        string? tempAudioDirectory = null;
-        var encoderRetired = true;
-
+        var files = new StrConversionFiles(outputPath);
+        IAsyncDisposable? ownedInputs = files;
+        Exception? operationFailure = null;
+        SfdConvertResult? result = null;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-
-            using var input = File.OpenRead(inputPath);
+            var input = openInput(inputPath);
+            var inputOwner = new MediaInputOwner(files, input);
+            ownedInputs = inputOwner;
             var reader = new StrStreamReader(input, posterProfile: false, cancellationToken);
             if (!reader.IsStrFile(cancellationToken))
             {
                 return new SfdConvertResult { ErrorMessage = "Not a valid PS1 STR file" };
             }
-
             var metadata = reader.Scan(cancellationToken);
             if (metadata.FrameCount == 0)
             {
@@ -145,53 +171,73 @@ public static class StrConverter
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-
-            // Prepare audio track if present
-            tempAudioDirectory = Path.Combine(
-                Path.GetTempPath(),
-                "NeversoftMultitool",
-                "StrConvert",
+            files.ScratchDirectory = Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "StrConvert",
                 Guid.NewGuid().ToString("N"));
-            var tempWavPath = PrepareAudio(reader, tempAudioDirectory, cancellationToken);
-
+            var tempWavPath = PrepareAudio(reader, files.ScratchDirectory, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-
-            // Build ffmpeg args and run
-            var ffmpegArgs = BuildFfmpegArgs(metadata.Width, metadata.Height, metadata.FrameRate, tempWavPath, outputPath);
-            var result = RunFfmpegPipeline(ffmpeg, ffmpegArgs, reader, metadata,
-                outputPath, progress, cancellationToken, out encoderRetired);
-            if (!encoderRetired)
-            {
-                return new SfdConvertResult
-                {
-                    ErrorMessage = $"{result.ErrorMessage ?? "ffmpeg did not retire"}. " +
-                        $"Encoder cleanup could not confirm exit; retained output '{outputPath}' and scratch directory '{tempAudioDirectory}'."
-                };
-            }
-
-            if (!result.Success)
-            {
-                TryDeleteFile(outputPath);
-            }
-
+            var args = BuildFfmpegArgs(metadata.Width, metadata.Height, metadata.FrameRate, tempWavPath, outputPath);
+            result = runEncoder(ffmpeg, args, reader, metadata, outputPath, progress,
+                inputOwner.AcquireLease(), cancellationToken);
+            files.DeleteOutput = !result.Success;
             return result;
         }
-        catch (Exception ex)
+        catch (Exception failure)
         {
-            if (encoderRetired)
+            operationFailure = failure;
+            files.DeleteOutput = true;
+            if (AudioProcessRetirement.HasRetirement(failure))
             {
-                TryDeleteFile(outputPath);
+                files.RequireRetirement();
+                AudioProcessRetirement.RetainPrerequisite(failure, ownedInputs);
+                ownedInputs = null;
+                RecordRetainedInputs(failure, files, encoderPending: true);
+                throw;
             }
-
-            return new SfdConvertResult { ErrorMessage = ex.Message };
+            result = new SfdConvertResult { ErrorMessage = failure.Message };
+            return result;
         }
         finally
         {
-            if (encoderRetired)
+            if (ownedInputs != null)
             {
-                TryDeleteDirectory(tempAudioDirectory);
+                try
+                {
+                    ownedInputs.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                }
+                catch (Exception cleanupFailure)
+                {
+                    var primary = operationFailure ?? cleanupFailure;
+                    primary.Data[StreamingMediaProcess.RetirementDataKey] = ownedInputs;
+                    if (!ReferenceEquals(primary, cleanupFailure))
+                    {
+                        primary.Data["StrConverter.CleanupFailure"] = cleanupFailure;
+                    }
+                    if (result != null)
+                    {
+                        primary.Data[VideoConversionOperation.ConversionResultDataKey] = result;
+                    }
+                    RecordRetainedInputs(primary, files, encoderPending: false);
+                    ExceptionDispatchInfo.Capture(primary).Throw();
+                }
             }
         }
+    }
+
+    /// <summary>Attaches retained paths and the former cleanup diagnostic without replacing the original error or token.</summary>
+    /// <param name="failure">The original exception carrying an ordered retirement owner.</param>
+    /// <param name="files">The exact generated paths still associated with the conversion.</param>
+    /// <param name="encoderPending">Whether an encoder owner, rather than only input cleanup, remains unretired.</param>
+    private static void RecordRetainedInputs(Exception failure, StrConversionFiles files, bool encoderPending)
+    {
+        failure.Data[RetainedOutputPathDataKey] = files.OutputPath;
+        if (files.ScratchDirectory != null)
+        {
+            failure.Data[RetainedScratchDirectoryDataKey] = files.ScratchDirectory;
+        }
+        var diagnostic = encoderPending
+            ? "Encoder cleanup could not confirm exit" : "Conversion input cleanup did not complete";
+        failure.Data[RetirementDiagnosticDataKey] = $"{failure.Message}. {diagnostic}; " +
+            $"retained output '{files.OutputPath}' and scratch directory '{files.ScratchDirectory}'.";
     }
 
     /// <summary>Preserves byte-input callers while sharing the original channel and scratch-file policy.</summary>
@@ -332,178 +378,175 @@ public static class StrConverter
         }
     }
 
-    private static string BuildFfmpegArgs(int width, int height, double frameRate, string? audioPath, string outputPath)
+    /// <summary>Builds the unchanged STR encoding options as literal argument tokens.</summary>
+    /// <param name="width">Original frame width.</param><param name="height">Original frame height.</param>
+    /// <param name="frameRate">Source rate rounded to the existing invariant two decimals.</param>
+    /// <param name="audioPath">Prepared first-channel WAV, or null for video-only encoding.</param>
+    /// <param name="outputPath">The direct MP4 destination.</param><returns>Arguments requiring no shell parsing.</returns>
+    private static IReadOnlyList<string> BuildFfmpegArgs(int width, int height, double frameRate,
+        string? audioPath, string outputPath)
     {
         var formattedFrameRate = frameRate.ToString("F2", CultureInfo.InvariantCulture);
-        var videoInput = $"-y -f rawvideo -pix_fmt rgb24 -s {width}x{height} -r {formattedFrameRate} -i pipe:0";
-
-        return audioPath != null
-            ? $"{videoInput} -i \"{audioPath}\" -c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p -movflags +faststart " +
-              $"-c:a aac -b:a 128k -shortest \"{outputPath}\""
-            : $"{videoInput} -c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p -movflags +faststart -an \"{outputPath}\"";
+        if (audioPath != null)
+        {
+            return ["-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", $"{width}x{height}",
+                "-r", formattedFrameRate, "-i", "pipe:0", "-i", audioPath, "-c:v", "libx264", "-preset", "fast",
+                "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-c:a", "aac", "-b:a", "128k",
+                "-shortest", outputPath];
+        }
+        return ["-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", $"{width}x{height}",
+            "-r", formattedFrameRate, "-i", "pipe:0", "-c:v", "libx264", "-preset", "fast", "-crf", "23",
+            "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", outputPath];
     }
 
-    /// <summary>Pipes frames to one encoder process while retaining the borrowed reader until encoding finishes.</summary>
-    /// <param name="ffmpeg">The resolved encoder executable.</param><param name="args">The preserved encoding options.</param>
-    /// <param name="reader">The retained input reader, positioned before its first frame.</param>
-    /// <param name="metadata">Count and first-frame geometry used by the encoder.</param>
-    /// <param name="outputPath">The destination removed on cancellation or conversion failure.</param>
-    /// <param name="progress">Receives completed-frame progress.</param><param name="cancellationToken">Cancels reads and the child process.</param>
-    /// <param name="encoderRetired">Whether the encoder exited and scratch/output cleanup can safely proceed.</param>
-    /// <returns>The existing encoding result and malformed-frame substitution count.</returns>
-    private static SfdConvertResult RunFfmpegPipeline(
-        string ffmpeg, string args, StrStreamReader reader, StrStreamMetadata metadata,
-        string outputPath, IProgress<double>? progress, CancellationToken cancellationToken, out bool encoderRetired)
+    /// <summary>Preserves the existing synchronous conversion boundary while Shared owns the encoder lifecycle.</summary>
+    /// <param name="ffmpeg">The encoder executable.</param><param name="args">Literal encoding arguments.</param>
+    /// <param name="reader">The retained source reader.</param><param name="metadata">Frame geometry and count.</param>
+    /// <param name="outputPath">Direct destination.</param><param name="progress">Original frame progress observer.</param>
+    /// <param name="inputOwner">Transferred nonfinal source reference.</param><param name="cancellationToken">Original cancellation.</param>
+    /// <returns>The legacy result after process retirement.</returns>
+    private static SfdConvertResult RunFfmpegPipeline(string ffmpeg, IReadOnlyList<string> args,
+        StrStreamReader reader, StrStreamMetadata metadata, string outputPath, IProgress<double>? progress,
+        MediaInputLease? inputOwner, CancellationToken cancellationToken)
     {
-        encoderRetired = true;
-        using var process = new Process();
-        process.StartInfo = new ProcessStartInfo
-        {
-            FileName = ffmpeg,
-            Arguments = args,
-            UseShellExecute = false,
-            RedirectStandardInput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true
-        };
+        return RunFfmpegPipelineAsync(ffmpeg, args, reader, metadata, outputPath, progress, inputOwner,
+            cancellationToken: cancellationToken).GetAwaiter().GetResult();
+    }
 
-        var stderrOutput = new StringBuilder();
-        process.ErrorDataReceived += (_, e) =>
+    /// <summary>Pipes unchanged decoded frames through Shared's after-input completion and ordered retirement profile.</summary>
+    /// <param name="ffmpeg">Resolved encoder or process-test shim.</param><param name="args">Literal arguments.</param>
+    /// <param name="reader">Borrowed reader, retained by inputOwner throughout producer retirement.</param>
+    /// <param name="metadata">Counted source frames and geometry.</param><param name="outputPath">Direct destination.</param>
+    /// <param name="progress">Original synchronous completed-frame observer.</param>
+    /// <param name="inputOwner">Transferred input reference, retired even when launch validation fails.</param>
+    /// <param name="completionGrace">Grace after frame delivery/stdin closure or parent exit; null selects the original sixty seconds.</param>
+    /// <param name="cancellationToken">Original caller cancellation.</param>
+    /// <returns>The original result after confirmed retirement, including nonzero and broken-pipe policy.</returns>
+    /// <remarks>No whole-run deadline is added. Stderr retention is bounded by Shared's diagnostic budget;
+    /// ordinary CR/LF/CRLF, final and whitespace-only line interpretation is preserved within that budget.</remarks>
+    internal static async Task<SfdConvertResult> RunFfmpegPipelineAsync(string ffmpeg, IReadOnlyList<string> args,
+        StrStreamReader reader, StrStreamMetadata metadata, string outputPath, IProgress<double>? progress = null,
+        MediaInputLease? inputOwner = null, TimeSpan? completionGrace = null, CancellationToken cancellationToken = default)
+    {
+        Exception? operationFailure = null;
+        MediaProcessResult? result = null;
+        var blackFrames = 0;
+        try
         {
-            if (e.Data != null)
+            var startInfo = new ProcessStartInfo
             {
-                stderrOutput.AppendLine(e.Data);
+                FileName = ffmpeg,
+                UseShellExecute = false,
+                RedirectStandardInput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            foreach (var argument in args)
+            {
+                startInfo.ArgumentList.Add(argument);
             }
-        };
+            result = await MediaProcessRunner.RunOwnedConversionAfterInputAsync(startInfo,
+                (pipe, token) => Task.Run(() =>
+                {
+                    PipeFrames(pipe, reader, metadata, progress, token, out var cancelled, out blackFrames);
+                    if (cancelled)
+                    {
+                        token.ThrowIfCancellationRequested();
+                    }
+                }, CancellationToken.None), inputOwner: inputOwner,
+                completionGrace: completionGrace ?? TimeSpan.FromSeconds(60), diagnosticName: "STR ffmpeg",
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception failure)
+        {
+            operationFailure = failure;
+        }
 
-        // Register cancellation to kill the process if it's still running
-        using var processKillRegistration = cancellationToken.Register(static state =>
+        // Validation and pre-cancellation can fail before Shared accepts the lease. A completed nonfinal
+        // lease is idempotent; a marked pending owner is the only authority allowed to retry its own lease.
+        if (inputOwner != null && (operationFailure == null || !AudioProcessRetirement.HasRetirement(operationFailure)))
         {
             try
             {
-                if (state is Process child)
-                {
-                    child.Kill();
-                }
+                await inputOwner.DisposeAsync().ConfigureAwait(false);
             }
-            catch
+            catch (Exception cleanupFailure)
             {
-                /* process may have already exited */
+                var primary = operationFailure ?? cleanupFailure;
+                primary.Data[StreamingMediaProcess.RetirementDataKey] = inputOwner;
+                if (!ReferenceEquals(primary, cleanupFailure))
+                {
+                    primary.Data["StrConverter.CleanupFailure"] = cleanupFailure;
+                }
+                operationFailure = primary;
             }
-        }, process);
-
-        var started = false;
-        SfdConvertResult result;
-        try
-        {
-            started = process.Start();
-            encoderRetired = !started;
-            process.BeginErrorReadLine();
-            result = CompleteFfmpegPipeline(process, reader, metadata, stderrOutput,
-                outputPath, progress, cancellationToken);
         }
-        catch (Exception error)
+        if (operationFailure != null)
         {
-            // Preserve the original read, decoder, progress, or process failure for the caller.
-            result = new SfdConvertResult { ErrorMessage = error.Message };
-        }
-
-        if (started)
-        {
-            encoderRetired = RetireEncoder(process);
-        }
-
-        return result;
-    }
-
-    /// <summary>Writes successive frames and obtains the encoder result before its owner retires the process.</summary>
-    /// <param name="process">The started owned encoder with redirected input and diagnostics.</param>
-    /// <param name="reader">The borrowed source reader.</param><param name="metadata">The counted frames and first dimensions.</param>
-    /// <param name="stderrOutput">The existing asynchronous diagnostic capture.</param><param name="outputPath">The requested output.</param>
-    /// <param name="progress">Receives completed-frame progress.</param><param name="cancellationToken">Stops reads and encoding.</param>
-    /// <returns>The original success or failure result, without deleting any files still used by the child.</returns>
-    private static SfdConvertResult CompleteFfmpegPipeline(Process process, StrStreamReader reader,
-        StrStreamMetadata metadata, StringBuilder stderrOutput, string outputPath,
-        IProgress<double>? progress, CancellationToken cancellationToken)
-    {
-        PipeFrames(process.StandardInput.BaseStream, reader, metadata,
-            progress, cancellationToken, out var cancelled, out var blackFrames);
-        if (cancelled || cancellationToken.IsCancellationRequested)
-        {
-            return new SfdConvertResult { ErrorMessage = "Cancelled" };
-        }
-
-        try
-        {
-            process.StandardInput.BaseStream.Close();
-        }
-        catch
-        {
-            /* pipe may already be broken */
-        }
-
-        if (!process.WaitForExit(60_000))
-        {
-            return new SfdConvertResult { ErrorMessage = "ffmpeg timed out while completing conversion" };
-        }
-
-        // Pipe break with exit code 0 is normal when -shortest ends encoding early
-        if (process.ExitCode != 0)
-        {
-            var lastLine = stderrOutput.ToString()
-                .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-                .LastOrDefault()?.Trim();
+            if (AudioProcessRetirement.HasRetirement(operationFailure))
+            {
+                ExceptionDispatchInfo.Capture(operationFailure).Throw();
+            }
+            if (operationFailure is OperationCanceledException && cancellationToken.IsCancellationRequested)
+            {
+                return new SfdConvertResult { ErrorMessage = "Cancelled" };
+            }
             return new SfdConvertResult
             {
-                ErrorMessage = lastLine ?? $"ffmpeg exited with code {process.ExitCode}"
+                ErrorMessage = operationFailure is TimeoutException
+                    ? "ffmpeg timed out while completing conversion" : operationFailure.Message
             };
         }
-
+        var completed = result!;
+        if (completed.ExitCode != 0)
+        {
+            return new SfdConvertResult
+            {
+                ErrorMessage = GetLastDiagnosticLine(completed.StandardError) ?? $"ffmpeg exited with code {completed.ExitCode}"
+            };
+        }
         return new SfdConvertResult
         {
-            Success = true,
-            OutputPath = outputPath,
-            BlackFramesSubstituted = blackFrames
+            Success = true, OutputPath = outputPath, BlackFramesSubstituted = blackFrames
         };
     }
 
-    /// <summary>Closes the encoder input and confirms child termination before scratch files are released.</summary>
-    /// <param name="process">The exact process successfully started by this conversion.</param>
-    /// <returns>True only when exit is confirmed within the two-second cleanup grace.</returns>
-    /// <remarks>Failure leaves scratch/output intact and does not replace the conversion's original error.</remarks>
-    private static bool RetireEncoder(Process process)
+    /// <summary>Reads the final original ReadLine record without unbounded diagnostic line storage.</summary>
+    /// <param name="diagnostics">Shared's bounded decoded diagnostic capture.</param>
+    /// <returns>The trimmed last retained record, including empty whitespace records, or null for no legacy record.</returns>
+    private static string? GetLastDiagnosticLine(string diagnostics)
     {
-        try
+        var lastStart = 0;
+        var lastLength = -1;
+        var start = 0;
+        var retainsEmptyRecords = Environment.NewLine.Contains('\r');
+        var index = 0;
+        while (index < diagnostics.Length)
         {
-            process.StandardInput.BaseStream.Close();
-        }
-        catch (Exception error) when (error is IOException or InvalidOperationException)
-        {
-            // A broken or already closed pipe does not prevent waiting for the child.
-        }
-
-        try
-        {
-            if (!process.HasExited)
+            if (diagnostics[index] is not ('\r' or '\n'))
             {
-                process.Kill(entireProcessTree: true);
+                index++;
+                continue;
             }
+            var length = index - start;
+            if (length > 0 || retainsEmptyRecords)
+            {
+                lastStart = start;
+                lastLength = length;
+            }
+            if (diagnostics[index] == '\r' && index + 1 < diagnostics.Length && diagnostics[index + 1] == '\n')
+            {
+                index++;
+            }
+            index++;
+            start = index;
         }
-        catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception
-                                      or NotSupportedException)
+        if (start < diagnostics.Length)
         {
-            // Cancellation or normal exit may win the race with Kill; confirm exit independently below.
+            lastStart = start;
+            lastLength = diagnostics.Length - start;
         }
-
-        try
-        {
-            return process.WaitForExit(2_000);
-        }
-        catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception
-                                      or NotSupportedException)
-        {
-            return false;
-        }
+        return lastLength < 0 ? null : diagnostics.AsSpan(lastStart, lastLength).Trim().ToString();
     }
 
     /// <summary>
@@ -577,7 +620,9 @@ public static class StrConverter
         }
     }
 
-    private static void TryDeleteFile(string? path)
+    /// <summary>Preserves ordinary best-effort deletion of a directly written failed conversion.</summary>
+    /// <param name="path">The owned failed output, or null when no output was prepared.</param>
+    internal static void TryDeleteFile(string? path)
     {
         if (path == null)
         {
@@ -594,6 +639,8 @@ public static class StrConverter
         }
     }
 
+    /// <summary>Preserves ordinary best-effort cleanup of exclusively generated audio scratch.</summary>
+    /// <param name="path">The owned scratch directory, or null when no scratch was prepared.</param>
     internal static void TryDeleteDirectory(string? path)
     {
         if (path == null)
