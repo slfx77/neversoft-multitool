@@ -7,6 +7,7 @@ using NeversoftMultitool.Core.Formats.Video;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.WinUI.Images;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Localization;
@@ -39,6 +40,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
     private ThumbnailLoader<SfdFileEntry>? _loader;
     private BrowserLease? _lease;
     private ApplicationThumbnailCache? _cache;
+    private DecodedMediaProviderChain? _decoders;
 
     /// <summary>Creates one retained projection without changing the entries used by conversion.</summary>
     /// <param name="gallery">The shared native browser retaining its list schema and thumbnail layout.</param>
@@ -72,7 +74,10 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
     internal async Task InitializeAsync(LocalizationController localization)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_localization is not null) return;
+        if (_localization is not null)
+        {
+            return;
+        }
         _localization = localization;
         _typeFilters.Initialize(_typeSelection, localization, "Video.FilterTypes");
         localization.Language.Changed += OnLanguageChanged;
@@ -89,8 +94,23 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(cache);
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_cache is not null && !ReferenceEquals(_cache, cache))
+        {
             throw new InvalidOperationException("The video browser already has a thumbnail cache owner.");
+        }
         _cache = cache;
+    }
+
+    /// <summary>Borrows the window's existing fallback providers for ordinary posters after Windows explicitly declines.</summary>
+    /// <param name="decoders">The same ordered codec registry used by the active video player.</param>
+    internal void ConfigureMediaDecoders(DecodedMediaProviderChain decoders)
+    {
+        ArgumentNullException.ThrowIfNull(decoders);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_decoders is not null && !ReferenceEquals(_decoders, decoders))
+        {
+            throw new InvalidOperationException("The video browser codec providers are already configured.");
+        }
+        _decoders = decoders;
     }
 
     /// <summary>Replaces presentation adapters and retains the actual source snapshot for lazy video posters.</summary>
@@ -120,25 +140,50 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
                     snapshot.CancellationToken.ThrowIfCancellationRequested();
                     if (SupportsPoster(entry.FileName) &&
                         VideoPosterReference.TryCreate(source, entry.Source, entry.RelativePath) is { } reference)
+                    {
                         references.TryAdd(entry, reference);
+                    }
                 }
                 var options = Vid1DecoderOptions.Capture();
                 var scale = _gallery.XamlRoot?.RasterizationScale ?? 1;
                 var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale),
                     1, Slfx77.Multitool.Media.Video.VideoPoster.MaximumDimension);
-                _loader = new ThumbnailLoader<SfdFileEntry>(_gallery.DispatcherQueue, pixels, scale,
-                    inputOwner: _lease);
+                var decoders = _decoders ?? throw new InvalidOperationException("Video codec providers were not configured.");
+                var sourceLease = _lease ?? throw new InvalidOperationException("Video poster source ownership was lost.");
+                var producer = new VideoBrowserThumbnailProducer(snapshot, cache, decoders);
+                try
+                {
+                    _loader = new ThumbnailLoader<SfdFileEntry>(_gallery.DispatcherQueue, pixels, scale,
+                        decoderOwner: producer, inputOwner: sourceLease);
+                }
+                catch
+                {
+                    // Construction did not transfer ownership; keep dependent cleanup ahead of the original lease.
+                    _retiringOwners.Add(new MediaInputOwner(producer, sourceLease));
+                    _lease = null;
+                    throw;
+                }
                 _lease = null;
-                _loader.BeginSession((entry, size, token) => references.TryGetValue(entry, out var reference)
-                        ? ReadPoster(source, reference, size, options, cache, token) : null,
-                    snapshot.CancellationToken);
+                _loader.BeginContentSession((entry, size, token) =>
+                {
+                    if (!references.TryGetValue(entry, out var reference))
+                    {
+                        return new ThumbnailContent(null);
+                    }
+                    return IsManagedPoster(entry.FileName)
+                        ? new ThumbnailContent(ReadPoster(source, reference, size, options, cache, token))
+                        : producer.Produce(entry, reference, size, token);
+                }, snapshot.CancellationToken);
             }
             var culture = _localization?.Language.Culture ?? CultureInfo.GetCultureInfo("en-US");
             var pseudo = _localization?.Language.IsPseudoLocalized == true;
             var catalog = _localization?.Language.Catalog ?? ExploreStrings.Create(culture);
             var shared = SharedStrings.Create(culture, pseudo);
             foreach (var entry in items)
-                _tiles.Add(new VideoBrowserTile(entry, catalog, shared, references.ContainsKey(entry)));
+            {
+                _tiles.Add(new VideoBrowserTile(entry, catalog, shared, references.ContainsKey(entry),
+                    () => !_disposed && revision == _revision && snapshot?.CancellationToken.IsCancellationRequested != true));
+            }
             _tileMembership.UnionWith(_tiles);
             _updatingTypes = true;
             try
@@ -176,16 +221,29 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
             var extension = Path.GetExtension(originalFileName);
             ValueTask<DecodedImage?> operation;
             if (extension.Equals(".str", StringComparison.OrdinalIgnoreCase))
+            {
                 operation = StrCachedPoster.ReadAsync(source, reference, originalFileName, size, cache, token);
+            }
             else if (extension.Equals(".vid", StringComparison.OrdinalIgnoreCase))
+            {
                 operation = Vid1CachedPoster.ReadAsync(source, reference, originalFileName, size, options, cache, token);
+            }
             else
-                operation = FfmpegPoster.ReadAsync(source, reference, originalFileName, size, token);
+            {
+                throw new NotSupportedException("This poster requires shared Windows-first media admission.");
+            }
             return operation.AsTask().GetAwaiter().GetResult();
         }
         catch (NotSupportedException) { return null; }
         catch (UnauthorizedAccessException) { return null; }
     }
+
+    /// <summary>Preserves the existing managed game-codec poster paths independently of ordinary native admission.</summary>
+    /// <param name="fileName">The unchanged original input name.</param>
+    /// <returns>True only for the existing VID1 and STR poster adapters.</returns>
+    private static bool IsManagedPoster(string fileName) =>
+        Path.GetExtension(fileName).Equals(".vid", StringComparison.OrdinalIgnoreCase)
+        || Path.GetExtension(fileName).Equals(".str", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Admits implemented poster formats without reading media on the UI thread.</summary>
     /// <param name="fileName">The original filename, without performing a payload read on the UI thread.</param>
@@ -203,7 +261,9 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
     private void OnThumbnailRequested(object? sender, ThumbnailTile tile)
     {
         if (!_disposed && tile is VideoBrowserTile video && video.CanRequestThumbnail && _tileMembership.Contains(video))
+        {
             _loader?.Request(video);
+        }
     }
 
     /// <summary>Detaches tiles and retains each source owner until its dependent thumbnail work retires.</summary>
@@ -235,7 +295,10 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
             _updatingTypes = true;
             try { _typeSelection.ReplaceOptions([]); }
             finally { _updatingTypes = false; }
-            foreach (var tile in _tiles) tile.Dispose();
+            foreach (var tile in _tiles)
+            {
+                tile.Dispose();
+            }
             _tiles.Clear();
             _tileMembership.Clear();
             _gallery.ResetScrollPositions();
@@ -308,7 +371,10 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
     /// <param name="args">The native query-change notification.</param>
     private void OnSearchChanged(object? sender, EventArgs args)
     {
-        if (_disposed || _updatingTypes) return;
+        if (_disposed || _updatingTypes)
+        {
+            return;
+        }
         _filter.SetFilter(_toolbar.Query, MatchesType);
         // A sorted table queues its source reset first; restore only after that committed projection.
         _gallery.QueuePreviewFocusRestore();
@@ -331,10 +397,16 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
     /// <param name="args">The committed display-language notification.</param>
     private void OnLanguageChanged(object? sender, EventArgs args)
     {
-        if (_disposed || _localization is null) return;
+        if (_disposed || _localization is null)
+        {
+            return;
+        }
         var language = _localization.Language;
         var shared = SharedStrings.Create(language.Culture, language.IsPseudoLocalized);
-        foreach (var tile in _tiles) tile.SetDisplayCatalog(language.Catalog, shared);
+        foreach (var tile in _tiles)
+        {
+            tile.SetDisplayCatalog(language.Catalog, shared);
+        }
     }
 
     /// <summary>Closes admission once and shares a retryable thumbnail and settings retirement attempt.</summary>
@@ -372,7 +444,10 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
             _toolbar.SearchChanged -= OnSearchChanged;
             _typeSelection.Changed -= OnSearchChanged;
             _gallery.ThumbnailRequested -= OnThumbnailRequested;
-            if (_localization is not null) _localization.Language.Changed -= OnLanguageChanged;
+            if (_localization is not null)
+            {
+                _localization.Language.Changed -= OnLanguageChanged;
+            }
             _localization = null;
             PreviewRequested = null;
             FileTableBehavior.SetIsEnabled(_tableHost, false);

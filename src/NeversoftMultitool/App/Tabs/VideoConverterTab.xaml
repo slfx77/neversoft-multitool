@@ -9,7 +9,8 @@
     xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
   xmlns:operations="using:Slfx77.Multitool.WinUI.Operations"
-  xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
+  xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
+  xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls">
 
   <UserControl.Resources>
   </UserControl.Resources>
@@ -114,7 +115,8 @@
                         MinWidth="0"
                         Padding="0"
                         VerticalAlignment="Center"
-                        IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
+                        sharedControls:CheckBoxState.Value="{x:Bind ExportCheckState, Mode=OneWay}"
+                        Loaded="VideoCheck_Loaded" Click="VideoCheck_Click"
                         AutomationProperties.AutomationId="Video.Check"
                         AutomationProperties.Name="{x:Bind DisplayName}"
                         AutomationProperties.HelpText="{x:Bind Metadata, Mode=OneWay}" />

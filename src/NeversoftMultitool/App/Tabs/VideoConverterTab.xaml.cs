@@ -336,7 +336,10 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <summary>Uses the window's Windows-first fallback codec registration for video previews.</summary>
     /// <param name="decoders">Optional FFmpeg followed by application codec providers.</param>
     internal void ConfigureMediaDecoders(Slfx77.Multitool.Media.Playback.DecodedMediaProviderChain decoders)
-        => _previewController.ConfigureMediaDecoders(decoders);
+    {
+        _previewController.ConfigureMediaDecoders(decoders);
+        _browser.ConfigureMediaDecoders(decoders);
+    }
 
     /// <summary>Scans the current folder and lets lazy posters retain their own source lease.</summary>
     /// <param name="path">The folder selected by the window's Explore session.</param>
@@ -643,6 +646,29 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         CancelButton.Visibility = converting ? Visibility.Visible : Visibility.Collapsed;
         ConvertButton.IsEnabled = _sourceReady && hasFiles && hasOutput && _ffmpegAvailable
             && _conversionSnapshot?.CancellationToken.IsCancellationRequested != true && !converting;
+    }
+
+    /// <summary>Initializes a recycled list checkbox from its original entry without writing back presentation state.</summary>
+    /// <param name="sender">The checkbox in the existing shared gallery's custom list template.</param>
+    /// <param name="args">The native loaded notification.</param>
+    private void VideoCheck_Loaded(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && sender is CheckBox check)
+        {
+            VideoGallery.InitializeExportCheck(check);
+        }
+    }
+
+    /// <summary>Changes only an admitted current visual's export check independently of preview focus.</summary>
+    /// <param name="sender">The activating list checkbox.</param>
+    /// <param name="args">The native pointer, keyboard or automation activation.</param>
+    private void VideoCheck_Click(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && _sourceReady && _conversionSnapshot?.CancellationToken.IsCancellationRequested != true
+            && sender is CheckBox check)
+        {
+            VideoGallery.ApplyExportCheck(check);
+        }
     }
 
     /// <summary>Applies the existing batch check to every source entry, including entries hidden by search.</summary>

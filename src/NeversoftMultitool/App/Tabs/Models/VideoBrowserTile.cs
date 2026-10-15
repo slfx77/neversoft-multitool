@@ -13,21 +13,26 @@ internal sealed class VideoBrowserTile : ThumbnailItem<SfdFileEntry>, IDisposabl
     private IStringCatalog _sharedCatalog;
     private bool _disposed;
     private readonly bool _canRequestThumbnail;
+    private readonly Func<bool> _canChangeCheck;
 
     /// <summary>Borrows the exact operation entry and observes its UI-thread metadata updates.</summary>
     /// <param name="entry">The existing loose-file or archive occurrence.</param>
     /// <param name="catalog">The current application display catalog.</param>
     /// <param name="sharedCatalog">The corresponding shared display catalog.</param>
     /// <param name="canRequestThumbnail">Whether this occurrence has an admitted decoder and a retained streaming source.</param>
+    /// <param name="canChangeCheck">Revalidates the exact source attachment before a delayed visual changes its original check.</param>
     [SetsRequiredMembers]
-    internal VideoBrowserTile(SfdFileEntry entry, IStringCatalog catalog, IStringCatalog sharedCatalog, bool canRequestThumbnail = false)
+    internal VideoBrowserTile(SfdFileEntry entry, IStringCatalog catalog, IStringCatalog sharedCatalog,
+        bool canRequestThumbnail = false, Func<bool>? canChangeCheck = null)
     {
         _canRequestThumbnail = canRequestThumbnail;
+        _canChangeCheck = canChangeCheck ?? (static () => true);
         Reference = entry;
         DisplayName = entry.FileName;
         _catalog = catalog;
         _sharedCatalog = sharedCatalog;
         entry.PropertyChanged += OnEntryChanged;
+        PropertyChanged += OnThumbnailMetadataChanged;
     }
 
     /// <summary>The original sortable filename, including its extension.</summary>
@@ -61,7 +66,10 @@ internal sealed class VideoBrowserTile : ThumbnailItem<SfdFileEntry>, IDisposabl
         get => Reference.IsChecked;
         set
         {
-            if (!_disposed && Reference.IsChecked != value) Reference.IsChecked = value;
+            if (!_disposed && _canChangeCheck() && Reference.IsChecked != value)
+            {
+                Reference.IsChecked = value;
+            }
         }
     }
     /// <summary>Enables the shared native checkbox independently of preview selection.</summary>
@@ -71,10 +79,31 @@ internal sealed class VideoBrowserTile : ThumbnailItem<SfdFileEntry>, IDisposabl
     /// <summary>The video marker explicitly denotes an entry whose poster is not available.</summary>
     public override string NoArtworkGlyph => "\uE714";
     /// <summary>A known duration or explicit unavailable timing below the filename.</summary>
-    public override string Caption => string.IsNullOrWhiteSpace(DurationDisplay)
-        ? _sharedCatalog.GetString("Playback.UnknownDuration") : DurationDisplay;
+    public override string Caption
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(DurationDisplay))
+            {
+                return DurationDisplay;
+            }
+            return MediaMetadata?.Duration is { } duration ? TimeDisplay.Format(duration)
+                : _sharedCatalog.GetString("Playback.UnknownDuration");
+        }
+    }
     /// <summary>The original resolution or a localized unknown marker without changing its sort value.</summary>
-    public string ResolutionCaption => Known(ResolutionDisplay);
+    public string ResolutionCaption
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(ResolutionDisplay))
+            {
+                return ResolutionDisplay;
+            }
+            return MediaMetadata is { VideoWidth: { } width, VideoHeight: { } height } ? $"{width}x{height}"
+                : Known(ResolutionDisplay);
+        }
+    }
     /// <summary>The original stored size or a localized unknown marker without changing its sort value.</summary>
     public string SizeCaption => Known(SizeDisplay);
     /// <summary>The original resolution and size facts for the default shared list fallback.</summary>
@@ -95,7 +124,10 @@ internal sealed class VideoBrowserTile : ThumbnailItem<SfdFileEntry>, IDisposabl
     /// <param name="sharedCatalog">The corresponding shared display catalog.</param>
     internal void SetDisplayCatalog(IStringCatalog catalog, IStringCatalog sharedCatalog)
     {
-        if (_disposed) return;
+        if (_disposed)
+        {
+            return;
+        }
         _catalog = catalog;
         _sharedCatalog = sharedCatalog;
         OnPropertyChanged(nameof(StatusDisplay));
@@ -109,8 +141,18 @@ internal sealed class VideoBrowserTile : ThumbnailItem<SfdFileEntry>, IDisposabl
     /// <param name="args">The original UI-thread metadata or check notification.</param>
     private void OnEntryChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (_disposed) return;
-        OnPropertyChanged(args.PropertyName);
+        if (_disposed)
+        {
+            return;
+        }
+        if (args.PropertyName == nameof(SfdFileEntry.IsChecked))
+        {
+            NotifyCheckStateChanged();
+        }
+        else
+        {
+            OnPropertyChanged(args.PropertyName);
+        }
         OnPropertyChanged(nameof(Caption));
         OnPropertyChanged(nameof(ResolutionCaption));
         OnPropertyChanged(nameof(SizeCaption));
@@ -118,6 +160,18 @@ internal sealed class VideoBrowserTile : ThumbnailItem<SfdFileEntry>, IDisposabl
         OnPropertyChanged(nameof(Badge));
         OnPropertyChanged(nameof(BadgeVisibility));
         OnPropertyChanged(nameof(Metadata));
+    }
+
+    /// <summary>Refreshes poster-admitted metadata without changing the original probe/sort values or playback.</summary>
+    /// <param name="sender">This retained tile.</param>
+    /// <param name="args">The Shared loader's media metadata publication.</param>
+    private void OnThumbnailMetadataChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (!_disposed && args.PropertyName == nameof(MediaMetadata))
+        {
+            RefreshMetadata();
+            OnPropertyChanged(nameof(ResolutionCaption));
+        }
     }
 
     /// <summary>Makes missing display metadata explicit without changing original serialized fields.</summary>
@@ -134,9 +188,13 @@ internal sealed class VideoBrowserTile : ThumbnailItem<SfdFileEntry>, IDisposabl
     /// <summary>Detaches the borrowed entry; ongoing operations retain ownership of that entry.</summary>
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+        {
+            return;
+        }
         _disposed = true;
         Reference.PropertyChanged -= OnEntryChanged;
+        PropertyChanged -= OnThumbnailMetadataChanged;
         Reset();
     }
 }
