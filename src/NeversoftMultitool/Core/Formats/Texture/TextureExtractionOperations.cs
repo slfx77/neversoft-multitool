@@ -6,6 +6,9 @@ namespace NeversoftMultitool.Core.Formats.Texture;
 /// <summary>Registers portable texture extraction around the existing handlers without owning sources or jobs.</summary>
 internal static class TextureExtractionOperations
 {
+    /// <summary>Identifies the portable bounded parallel batch used by the actual texture export workflow.</summary>
+    internal const string ParallelBatchId = "texture.extract.batch.parallel";
+
     /// <summary>Immutable format, executable identifier and display-key metadata for the declared texture routes.</summary>
     private static readonly ReadOnlyCollection<(TextureFileFormat Format, string Id, string NameKey)> _formats =
         Array.AsReadOnly<(TextureFileFormat Format, string Id, string NameKey)>(
@@ -41,6 +44,11 @@ internal static class TextureExtractionOperations
         {
             RegisterFormat(registry, format, operation);
         }
+        registry.Register<ParallelOperationRequest<TextureExtractionRequest, TextureExtractionAttempt>,
+            ParallelOperationResult<TextureExtractionRequest, TextureExtractionAttempt>>(
+            new OperationCapability(ParallelBatchId, "TextureBrowser.ExtractAll", ["image"],
+                ["windows", "linux", "macos"], []),
+            new ParallelOperation<TextureExtractionRequest, TextureExtractionAttempt>(new TextureBatchExtractionOperation()));
     }
 
     /// <summary>Executes a declared texture registration or preserves the original dispatcher for conditional formats.</summary>

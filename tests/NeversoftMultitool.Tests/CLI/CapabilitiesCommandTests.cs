@@ -44,7 +44,7 @@ public sealed class CapabilitiesCommandTests
                 "model.export.gba-clip.both", "model.export.gba-clip.glb", "model.export.gba-clips.blend",
                 "model.export.gba-clips.both", "model.export.gba-clips.glb", "model.export.glb",
                 "script.export", "script.export.batch",
-                "texture.extract.fnt", "texture.extract.gba-image", "texture.extract.gbc-images",
+                "texture.extract.batch.parallel", "texture.extract.fnt", "texture.extract.gba-image", "texture.extract.gbc-images",
                 "texture.extract.infospace-images", "texture.extract.n64-tex", "texture.extract.nds-texture-bank",
                 "texture.extract.ngc-tex", "texture.extract.ps2-tex", "texture.extract.ps3-img", "texture.extract.psx",
                 "texture.extract.pvr", "texture.extract.standard-image", "texture.extract.thps4-pc-dat-img",
@@ -91,7 +91,7 @@ public sealed class CapabilitiesCommandTests
             .StartsWith("archive.", StringComparison.Ordinal) || item.GetProperty("id").GetString()!
             .StartsWith("texture.", StringComparison.Ordinal) || item.GetProperty("id").GetString() == "bitmap.convert")
             .ToArray();
-        Assert.Equal(33, additions.Length);
+        Assert.Equal(34, additions.Length);
         foreach (var item in additions)
         {
             var id = item.GetProperty("id").GetString()!;
