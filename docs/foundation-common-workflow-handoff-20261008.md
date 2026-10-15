@@ -2,6 +2,33 @@
 
 ## Current checkpoint — October 15
 
+Source `bc56fac08b965da9ca1a9db6bce012621b0d1e33` records exact Shared `d83bc64371760b9411c123eb77233412745c1b8c`.
+STR now uses Shared's owning conversion path with its original 60-second grace
+after frame delivery or encoder exit. Frame decoding, black-frame substitution,
+audio preparation, literal encoding options and direct-output behavior remain.
+SFD and STR share one CLI cleanup boundary: failed owners stay reachable across
+command error handling and retire before the next input is admitted. Pending
+STR cleanup drains the process, generated files, original stream, then source.
+A cleanup retry preserves a replacement output after the original was deleted.
+
+All78 affected cases pass,21new. The diagnostic-loop style successor passes its
+12 overlapping cases; the other52 scoped callable bodies are unchanged. Final
+portable/Windows builds report311/288 warnings and zero errors; initial test
+build617 warnings, incremental unchanged-test successor4 package warnings. No
+changed-file findings remain in the final builds. Post-build review is clear.
+Eight deployed dependencies match qualified producers; locks, inherited staging
+and root README remain preserved. Actual pinned Core/Processing/WinUI rebuilds
+are qualified; five unchanged producers and locked restore assets are reused.
+
+[Current receipt](../../Multitool.Shared/docs/validation/nmt-str-process-ownership-20261015.json)
+and [active matrix](../../Multitool.Shared/WORKING-STATE.md) retain exact evidence
+and limits. This is not GUI/codec fidelity, clean recursive restore or release
+acceptance. Earlier SFD/probe/PRE/native PNG results keep their recorded source.
+Next candidate: use the existing captured backend for nested SDAT sound banks,
+removing the managed whole-container copy. Its draft remains unapplied/unrun.
+
+## SFD checkpoint — October 15
+
 Source `100da11b` records exact Shared `b19cb787`. SFD encoding now delegates
 process, binary input, live diagnostics and retirement to Shared. Literal
 arguments, existing presets/maps, progress math and output publication remain.
