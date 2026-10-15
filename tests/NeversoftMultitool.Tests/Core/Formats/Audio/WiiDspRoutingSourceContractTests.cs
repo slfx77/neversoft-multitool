@@ -266,7 +266,11 @@ public sealed class WiiDspRoutingSourceContractTests
             "public static AudioConvertResult ConvertToWav(\n        AssetSource source");
         AssertBefore(streaming, "if (source.FileSystemPath is { } path)",
             "ConvertToWav(path, outputStem, outputDirectory, cancellationToken)");
-        AssertBefore(streaming, "ConvertToWav(path, outputStem, outputDirectory, cancellationToken)", "source.ReadBytes()");
+        AssertBefore(streaming, "ConvertToWav(path, outputStem, outputDirectory, cancellationToken)",
+            "AudioSourceInput.PrepareSnapshot(source, cancellationToken)");
+        AssertBefore(streaming, "AudioSourceInput.PrepareSnapshot(source, cancellationToken)",
+            "ConvertStreamToWav(snapshot.Stream, snapshot.Stream, outputStem, outputDirectory,");
+        Assert.DoesNotContain("source.ReadBytes()", streaming);
         return dispatch;
     }
 

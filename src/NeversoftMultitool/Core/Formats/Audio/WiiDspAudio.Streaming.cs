@@ -100,10 +100,20 @@ public static partial class WiiDspAudio
     }
 
     /// <summary>
-    ///     Physical assets stream directly. Archive assets retain the existing synchronous
-    ///     byte-materialization interface, with cancellation checks around that read and
-    ///     protection for the known outer carrier and exact encoded entry copies.
+    ///     Physical assets stream directly. Other assets complete a Shared seekable snapshot
+    ///     and close their original cursor before codec admission. Capture and comparison use
+    ///     bounded buffers while protecting the known carrier and exact encoded entry copies.
     /// </summary>
+    /// <param name="source">The exact borrowed asset whose owner or archive lease remains retained by its caller.</param>
+    /// <param name="outputStem">The existing plain output basename, validated after DSP preflight.</param>
+    /// <param name="outputDirectory">The existing WAV destination.</param>
+    /// <param name="cancellationToken">Cancels capture, validation, decoding and publication boundaries.</param>
+    /// <returns>The existing DSP counts, skipped preflight or ordinary conversion failure.</returns>
+    /// <exception cref="ArgumentNullException">The original source is null.</exception>
+    /// <exception cref="OperationCanceledException">The caller cancels capture or conversion.</exception>
+    /// <exception cref="IOException">Owned input retirement fails; the original exception retains retryable prerequisites.</exception>
+    /// <remarks>Sources implementing only ReadBytes retain their compatibility buffering. Before releasing the
+    /// source lease, callers retain AudioSourceInput.GetRetirement for any propagated marked failure.</remarks>
     public static AudioConvertResult ConvertToWav(
         AssetSource source, string outputStem, string outputDirectory, CancellationToken cancellationToken = default)
     {
@@ -116,12 +126,33 @@ public static partial class WiiDspAudio
 
         try
         {
+            if (source is ArchiveAssetSource { Entry.Size: > int.MaxValue } archived)
+            {
+                throw new InvalidDataException(
+                    $"{archived.Backend.DisplayPath}::{archived.Entry.FullName}: entry size {archived.Entry.Size} exceeds the 2 GB per-entry limit.");
+            }
+
             var carrierPath = (source as ArchiveAssetSource)?.Backend.ArchivePath;
-            var data = source.ReadBytes();
-            cancellationToken.ThrowIfCancellationRequested();
-            return ConvertBytesToWav(data, outputStem, outputDirectory, [carrierPath], cancellationToken);
+            var snapshot = AudioSourceInput.PrepareSnapshot(source, cancellationToken);
+            AudioConvertResult? result = null;
+            Exception? failure = null;
+            try
+            {
+                result = ConvertStreamToWav(snapshot.Stream, snapshot.Stream, outputStem, outputDirectory,
+                    [carrierPath], cancellationToken);
+                return result;
+            }
+            catch (Exception error)
+            {
+                failure = error;
+                throw;
+            }
+            finally
+            {
+                AudioSourceInput.RetireSnapshot(snapshot, failure, result);
+            }
         }
-        catch (Exception ex) when (IsConversionFailure(ex))
+        catch (Exception ex) when (IsConversionFailure(ex) && AudioSourceInput.GetRetirement(ex) is null)
         {
             cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
@@ -135,11 +166,20 @@ public static partial class WiiDspAudio
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(data);
         using var input = new MemoryStream(data, false);
-        return ConvertStreamToWav(input, data, outputStem, outputDirectory, protectedPaths, cancellationToken);
+        return ConvertStreamToWav(input, input, outputStem, outputDirectory, protectedPaths, cancellationToken);
     }
 
+    /// <summary>Validates the complete borrowed DSP input before staging one protected PCM16 WAV.</summary>
+    /// <param name="input">The seekable source positioned at the start of its complete encoded extent.</param>
+    /// <param name="encodedSource">The same complete encoded cursor for byte-copy protection, or null for the physical route.</param>
+    /// <param name="outputStem">The existing output basename.</param>
+    /// <param name="outputDirectory">The captured destination directory.</param>
+    /// <param name="protectedPaths">Original physical input or archive carrier paths protected during publication.</param>
+    /// <param name="cancellationToken">Cancels validation, comparison, decoding and publication.</param>
+    /// <returns>The existing success, skipped preflight or ordinary failure result.</returns>
+    /// <exception cref="OperationCanceledException">The original request cancels processing.</exception>
     private static AudioConvertResult ConvertStreamToWav(
-        Stream input, byte[]? sourceBytes, string outputStem, string outputDirectory,
+        Stream input, Stream? encodedSource, string outputStem, string outputDirectory,
         IReadOnlyList<string?> protectedPaths, CancellationToken cancellationToken)
     {
         try
@@ -163,7 +203,7 @@ public static partial class WiiDspAudio
             }
 
             var outputPath = Path.GetFullPath(Path.Combine(outputDirectory, outputStem + ".wav"));
-            RejectInputCopy(outputPath, sourceBytes, cancellationToken);
+            RejectInputCopy(outputPath, encodedSource, cancellationToken);
             TransactionalOutputFile.WriteTransactionally(outputPath, protectedPaths, stagedPath =>
             {
                 using (var output = new FileStream(stagedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -173,7 +213,7 @@ public static partial class WiiDspAudio
                 // The transaction pins the resolved parent before invoking us. Recheck
                 // that actual publication entry, not a possibly retargeted directory link.
                 var pinnedOutputPath = Path.Combine(Path.GetDirectoryName(stagedPath)!, Path.GetFileName(outputPath));
-                RejectInputCopy(pinnedOutputPath, sourceBytes, cancellationToken);
+                RejectInputCopy(pinnedOutputPath, encodedSource, cancellationToken);
             }, cancellationToken);
             // AudioConvertResult counts complete output WAV files, not PCM sample frames.
             return new AudioConvertResult { Success = true, SamplesWritten = 1 };
@@ -323,7 +363,14 @@ public static partial class WiiDspAudio
         }
     }
 
-    private static void RejectInputCopy(string outputPath, byte[]? source, CancellationToken cancellationToken)
+    /// <summary>Rejects an existing encoded copy with bounded reads while restoring the borrowed source cursor.</summary>
+    /// <param name="outputPath">The original or pinned publication entry to protect.</param>
+    /// <param name="source">The complete encoded input, or null for the existing physical-path route.</param>
+    /// <param name="cancellationToken">Cancels every bounded comparison read.</param>
+    /// <exception cref="InvalidDataException">The output is an exact encoded input copy.</exception>
+    /// <exception cref="IOException">The existing output or borrowed source cannot be read or restored.</exception>
+    /// <exception cref="OperationCanceledException">Comparison is canceled.</exception>
+    private static void RejectInputCopy(string outputPath, Stream? source, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (source == null || !File.Exists(outputPath))
@@ -333,23 +380,33 @@ public static partial class WiiDspAudio
 
         using var existing = new FileStream(outputPath, FileMode.Open, FileAccess.Read,
             FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.SequentialScan);
-        if (existing.Length != source.LongLength)
+        if (existing.Length != source.Length)
         {
             return;
         }
 
         Span<byte> buffer = stackalloc byte[16 * 1024];
-        var offset = 0;
-        while (offset < source.Length)
+        Span<byte> original = stackalloc byte[16 * 1024];
+        var savedPosition = source.Position;
+        try
         {
-            var count = Math.Min(buffer.Length, source.Length - offset);
-            ReadExactlyCancellable(existing, buffer[..count], cancellationToken);
-            if (!buffer[..count].SequenceEqual(source.AsSpan(offset, count)))
+            source.Position = 0;
+            for (long offset = 0; offset < source.Length;)
             {
-                return;
-            }
+                var count = (int)Math.Min(buffer.Length, source.Length - offset);
+                ReadExactlyCancellable(existing, buffer[..count], cancellationToken);
+                ReadExactlyCancellable(source, original[..count], cancellationToken);
+                if (!buffer[..count].SequenceEqual(original[..count]))
+                {
+                    return;
+                }
 
-            offset += count;
+                offset += count;
+            }
+        }
+        finally
+        {
+            source.Position = savedPosition;
         }
 
         throw new InvalidDataException("DSP output aliases an encoded input byte copy.");
