@@ -67,15 +67,24 @@ public static partial class SfdConverter
         return _ffprobePath;
     }
 
-    /// <summary>
-    ///     Probes an SFD file for metadata using ffprobe.
-    ///     Returns null if ffprobe is not available or the file cannot be probed.
-    /// </summary>
+    /// <summary>Reads path-based video metadata with the existing FFprobe and private-audio adapters.</summary>
+    /// <param name="inputPath">The original supported container path, borrowed for synchronous inspection.</param>
+    /// <returns>Recognized metadata, or null when FFprobe is unavailable or ordinary probing fails.</returns>
+    /// <remarks>PSS audio inspection uses bounded temporary ADS storage. A marked retirement failure propagates
+    /// its exact owner for caller-managed cleanup before releasing the original source.</remarks>
     public static SfdProbeResult? Probe(string inputPath)
     {
         return Probe(inputPath, CancellationToken.None);
     }
 
+    /// <summary>Reads path-based container metadata using the caller's existing cancellation lifetime.</summary>
+    /// <param name="inputPath">The borrowed original video file retained until probing finishes.</param>
+    /// <param name="cancellationToken">Cancels executable lookup, PSS ADS work and the external metadata process.</param>
+    /// <returns>Recognized metadata, or null after ordinary failure, initial cancellation or unmarked PSS cancellation.</returns>
+    /// <exception cref="OperationCanceledException">Cancellation interrupts executable lookup or another throwing probe path.</exception>
+    /// <remarks>PSS inspection closes selected temporary storage before returning. Marked errors, including
+    /// cancellation with pending retirement, propagate unchanged with their owner. Callers retain that owner
+    /// before releasing their source; this overload never disposes the borrowed original asset.</remarks>
     public static SfdProbeResult? Probe(string inputPath, CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)
@@ -85,7 +94,16 @@ public static partial class SfdConverter
 
         var ffprobe = FindFfprobe(cancellationToken);
         var isPss = Path.GetExtension(inputPath).Equals(".pss", StringComparison.OrdinalIgnoreCase);
-        var pssAudio = isPss ? PssAudioExtractor.Probe(inputPath) : null;
+        PssAudioExtractor.PssAudioProbeResult? pssAudio;
+        try
+        {
+            pssAudio = isPss ? PssAudioExtractor.Probe(inputPath, cancellationToken) : null;
+        }
+        catch (OperationCanceledException error) when (cancellationToken.IsCancellationRequested &&
+            !AudioProcessRetirement.HasRetirement(error))
+        {
+            return null;
+        }
         var psmfAudio = FfmpegVideoFormats.IsPsmf(inputPath)
             ? PsmfAudioExtractor.Probe(inputPath, cancellationToken)
             : null;
@@ -269,9 +287,15 @@ public static partial class SfdConverter
         }
     }
 
-    /// <summary>
-    ///     Converts an SFD file to MP4 (H.264 + AAC) using ffmpeg.
-    /// </summary>
+    /// <summary>Converts a path-based container to staged H.264/AAC MP4 using the existing game-audio adapters.</summary>
+    /// <param name="inputPath">The original video file retained until synchronous preparation and encoding finish.</param>
+    /// <param name="outputDir">The destination directory for the filename-derived MP4.</param>
+    /// <param name="progress">Optional progress observer for the unchanged external encoder timeline.</param>
+    /// <param name="previewQuality">Whether to retain the existing lower-latency preview encoding settings.</param>
+    /// <param name="cancellationToken">Cancels probing, PSS ADS/WAV preparation and encoder work.</param>
+    /// <returns>The published MP4 result or existing ordinary failure/Cancelled diagnostic.</returns>
+    /// <remarks>The final destination is replaced only after successful recognizable staged output. A marked
+    /// input-retirement failure propagates its exact owner rather than becoming an unowned error result.</remarks>
     public static SfdConvertResult ConvertToMp4(
         string inputPath,
         string outputDir,
@@ -291,6 +315,15 @@ public static partial class SfdConverter
             cancellationToken);
     }
 
+    /// <summary>Runs the same container conversion with the caller's complete-batch output stem.</summary>
+    /// <param name="inputPath">The borrowed original video path retained through preparation and encoding.</param>
+    /// <param name="outputDir">The captured destination directory.</param>
+    /// <param name="outputStem">The preplanned safe filename stem, independent of private staging names.</param>
+    /// <param name="progress">Optional observer for unchanged encoder progress.</param>
+    /// <param name="previewQuality">The existing preview encoding-quality choice.</param>
+    /// <param name="cancellationToken">Cancels metadata, selected PSS audio preparation and encoding.</param>
+    /// <returns>The published output or ordinary failure/Cancelled result; invalid stems produce the existing diagnostic.</returns>
+    /// <remarks>Marked retirement errors propagate unchanged with their exact prerequisites for source-last cleanup.</remarks>
     internal static SfdConvertResult ConvertToMp4WithStem(
         string inputPath,
         string outputDir,
@@ -311,6 +344,22 @@ public static partial class SfdConverter
             cancellationToken);
     }
 
+    /// <summary>Runs the path conversion with existing injectable discovery, metadata and encoder callbacks.</summary>
+    /// <param name="inputPath">The original borrowed container path, including prepared archive inputs.</param>
+    /// <param name="outputDir">The destination directory, created before the captured metadata callback runs.</param>
+    /// <param name="findFfmpeg">The existing executable resolver; it does not transfer executable ownership.</param>
+    /// <param name="probe">The existing synchronous metadata callback, invoked before conversion admission.</param>
+    /// <param name="runFfmpeg">The existing synchronous encoder callback, responsible for draining its subprocess work.</param>
+    /// <param name="progress">Optional encoder-progress observer passed through unchanged.</param>
+    /// <param name="previewQuality">The existing encoding-quality policy.</param>
+    /// <param name="outputStem">The planned safe stem, or null to use the original filename-derived convention.</param>
+    /// <param name="cancellationToken">The original token for PSS packet/count/decode/output work and encoding.</param>
+    /// <returns>The recognizable published MP4, or the existing ordinary failure/Cancelled result.</returns>
+    /// <exception cref="ArgumentNullException">An executable, metadata or encoder callback is null.</exception>
+    /// <remarks>Discovery and metadata callback failures outside the conversion boundary propagate as before.
+    /// Requested unmarked PSS preparation cancellation returns Cancelled; marked failures retain their original
+    /// exception/token and owner. Independent temporary WAV/MP4 outputs follow the existing cleanup/publication
+    /// policy and do not own the selected ADS stage retained by such a failure.</remarks>
     internal static SfdConvertResult ConvertToMp4(
         string inputPath,
         string outputDir,
@@ -364,7 +413,7 @@ public static partial class SfdConverter
             {
                 if (!TryBuildPssArguments(inputPath, stagedOutputPath, previewQuality, out arguments,
                         out tempAudioPath,
-                        out var tempError))
+                        out var tempError, cancellationToken))
                 {
                     throw new InvalidOperationException(tempError);
                 }
@@ -418,7 +467,12 @@ public static partial class SfdConverter
             File.Move(stagedOutputPath, outputPath, true);
             return new SfdConvertResult { Success = true, OutputPath = outputPath };
         }
-        catch (Exception ex)
+        catch (OperationCanceledException error) when (cancellationToken.IsCancellationRequested &&
+            !AudioProcessRetirement.HasRetirement(error))
+        {
+            return new SfdConvertResult { ErrorMessage = "Cancelled" };
+        }
+        catch (Exception ex) when (!AudioProcessRetirement.HasRetirement(ex))
         {
             return new SfdConvertResult { ErrorMessage = ex.Message };
         }
@@ -625,18 +679,32 @@ public static partial class SfdConverter
         return true;
     }
 
+    /// <summary>Prepares the independent ADS WAV input before launching the existing PSS video conversion.</summary>
+    /// <param name="inputPath">The original PSS path retained until selected audio extraction finishes.</param>
+    /// <param name="outputPath">The unchanged private MP4 destination.</param>
+    /// <param name="previewQuality">The existing encoding-quality policy.</param>
+    /// <param name="arguments">The existing video/audio input mapping on success, otherwise an empty string.</param>
+    /// <param name="tempAudioPath">The candidate WAV path on success or throw; null after ordinary extraction failure.</param>
+    /// <param name="error">The existing ordinary extraction diagnostic on false.</param>
+    /// <param name="cancellationToken">The original conversion token forwarded into bounded ADS processing.</param>
+    /// <returns>Whether a complete WAV and conversion command were prepared.</returns>
+    /// <exception cref="OperationCanceledException">Selected audio preparation observes caller cancellation.</exception>
+    /// <remarks>The caller owns independent temporary WAV cleanup. Marked ADS retirement errors propagate their
+    /// exact owner and original failure before the caller may release source prerequisites; they are not reduced
+    /// to false or a diagnostic string.</remarks>
     private static bool TryBuildPssArguments(
         string inputPath,
         string outputPath,
         bool previewQuality,
         out string arguments,
         out string? tempAudioPath,
-        out string error)
+        out string error,
+        CancellationToken cancellationToken)
     {
         tempAudioPath = Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "PssAudio",
             $"{Guid.NewGuid():N}_{Path.GetFileNameWithoutExtension(inputPath)}.wav");
 
-        if (!PssAudioExtractor.TryWriteWav(inputPath, tempAudioPath, out error))
+        if (!PssAudioExtractor.TryWriteWav(inputPath, tempAudioPath, out error, cancellationToken))
         {
             arguments = "";
             tempAudioPath = null;

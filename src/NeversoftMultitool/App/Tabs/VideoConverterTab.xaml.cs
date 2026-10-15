@@ -12,6 +12,8 @@ using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool;
@@ -44,7 +46,8 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     private string _inputDir = string.Empty;
     private bool _outputManuallySet;
     private bool _settingDefaultOutput;
-    private CancellationTokenSource? _probeCts;
+    private readonly LatestOnlyJob _probeJobs = new(maximumConcurrency: 1);
+    private bool _probeShutdownObserved;
     private readonly ScrollViewerPanGesture _panGesture = new();
     private readonly IDisposable _roundedClip;
 
@@ -139,7 +142,6 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
             return;
         }
 
-        _probeCts?.Cancel();
         _conversionSnapshot = null;
         _sourceReady = false;
         UpdateUiState();
@@ -232,6 +234,9 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         var failures = new List<Exception>();
         try { _panGesture.Dispose(); }
         catch (Exception exception) { failures.Add(exception); }
+        // Native metadata work and its read guards retire before the browser can release their source.
+        try { await DrainBackgroundProbeAsync(shutdown: true); }
+        catch (Exception exception) { failures.Add(exception); }
         var previewDisposal = DisposeOwnerAsync(_previewController);
         var browserDisposal = DisposeOwnerAsync(_browser);
         try
@@ -241,9 +246,6 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
                 _roundedClip.Dispose();
                 _roundedClipDisposed = true;
             }
-            _probeCts?.Cancel();
-            _probeCts?.Dispose();
-            _probeCts = null;
         }
         catch (Exception exception) { failures.Add(exception); }
         foreach (var disposal in new[] { previewDisposal, browserDisposal })
@@ -282,6 +284,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <returns>Completion after presentation clears; independently leased conversions continue with their original results.</returns>
     private async Task ClearPresentationAsync()
     {
+        var probeDrain = DrainBackgroundProbeAsync(shutdown: false);
         var failures = new List<Exception>();
         try { _panGesture.End(); }
         catch (Exception exception) { failures.Add(exception); }
@@ -291,6 +294,8 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         {
             UpdateUiState();
         }
+        catch (Exception exception) { failures.Add(exception); }
+        try { await probeDrain; }
         catch (Exception exception) { failures.Add(exception); }
         try { await _previewController.ClearPreviewAsync(); }
         catch (Exception exception) { failures.Add(exception); }
@@ -594,42 +599,206 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         UpdateUiState();
     }
 
-    /// <summary>
-    ///     Fills Duration/Resolution after the list is shown: ffprobe spawns a
-    ///     process per file, far too slow to run inline on a recursive scan.
-    /// </summary>
+    /// <summary>Captures one original source and schedules metadata without delaying browser publication or playback.</summary>
+    /// <remarks>The shared latest-request owner bounds probing to one worker and retains its source through guard cleanup.
+    /// Existing nonempty metadata is never replaced by this deferred browse pass.</remarks>
     private void StartBackgroundProbe()
     {
-        _probeCts?.Cancel();
-        _probeCts?.Dispose();
-        var cts = new CancellationTokenSource();
-        _probeCts = cts;
-        var token = cts.Token;
-        var entries = _items.ToList();
-
-        _ = Task.Run(() =>
+        if (_disposed || !_sourceReady)
         {
-            foreach (var entry in entries)
+            return;
+        }
+        var snapshot = _conversionSnapshot;
+        if (snapshot?.CancellationToken.IsCancellationRequested == true)
+        {
+            return;
+        }
+        var entries = _items.Select(entry => (Entry: entry, Duration: entry.DurationDisplay,
+            Resolution: entry.ResolutionDisplay)).ToArray();
+        BrowserLease? sourceLease;
+        try { sourceLease = snapshot?.AcquireLease(); }
+        catch (InvalidOperationException) when (snapshot?.CancellationToken.IsCancellationRequested == true) { return; }
+        var inputs = RetainedWorkflowOperation.CreateBatchProjected(VideoConverterTabOperations.GetProbeRetirement,
+            static () => { },
+            static error => System.Diagnostics.Trace.TraceError("Video metadata input failed: {0}", error),
+            static () => { }, new RetainedWorkflowOperationMessages(
+                "No video metadata preparation is active.", "Video metadata preparation already drained.",
+                "Video metadata inputs failed.", "Video metadata preparation and input cleanup failed.",
+                "Video metadata input cleanup reporting failed.", "Video metadata input retirement retry failed.",
+                "Video metadata input retirement failed."));
+        // The scan owns one existing source lease. Native work and guards retire before that original lease.
+        var inputOwner = sourceLease is null ? new MediaInputOwner(inputs) : new MediaInputOwner(inputs, sourceLease);
+        _ = RunBackgroundProbeAsync(snapshot, entries, inputs, inputOwner);
+    }
+
+    /// <summary>Transfers the captured input to Shared before yielding and observes admission or terminal failures.</summary>
+    /// <param name="snapshot">The exact source generation; null preserves legacy loose-folder presentation.</param>
+    /// <param name="entries">Original rows and their metadata before the deferred request begins.</param>
+    /// <param name="inputs">The request-local Shared owner of pending native and read-guard cleanup.</param>
+    /// <param name="inputOwner">Native/guard retirement followed by the already acquired source lease.</param>
+    /// <returns>Completion after this scan drains and its first ordered input-retirement attempt finishes.</returns>
+    private async Task RunBackgroundProbeAsync(BrowserSnapshot? snapshot,
+        (SfdFileEntry Entry, string Duration, string Resolution)[] entries,
+        RetainedWorkflowOperation inputs, MediaInputOwner inputOwner)
+    {
+        var admitted = false;
+        try
+        {
+            var preparation = _probeJobs.RunRetainedOnContextAsync(token =>
+                inputs.RunAsync(static () => MediaInputLease.Own(),
+                    () => ProbeEntriesAsync(snapshot, entries, inputs.CaptureInputFailure(), token)),
+                inputOwner, snapshot?.CancellationToken ?? CancellationToken.None);
+            admitted = true;
+            await preparation;
+        }
+        catch (Exception error)
+        {
+            if (!admitted)
             {
-                if (token.IsCancellationRequested)
+                try { await inputOwner.DisposeAsync(); }
+                catch (Exception cleanup)
                 {
-                    return;
+                    _previewController.RetainSourceRetirement(inputOwner);
+                    System.Diagnostics.Trace.TraceError("Video metadata admission cleanup failed: {0}", cleanup);
                 }
-
-                if (entry.Source.FileSystemPath is not { } filePath)
-                {
-                    continue;
-                }
-
-                var (duration, resolution) = VideoConverterTabOperations.ProbeFile(filePath);
-                DispatcherQueue.TryEnqueue(() =>
-                {
-                    if (_disposed || token.IsCancellationRequested) return;
-                    entry.DurationDisplay = duration;
-                    entry.ResolutionDisplay = resolution;
-                });
             }
-        }, token);
+            System.Diagnostics.Trace.TraceError("Video metadata preparation failed: {0}", error);
+        }
+    }
+
+    /// <summary>Runs native metadata and game probes on the bounded worker, queueing only unchanged empty browse fields.</summary>
+    /// <param name="snapshot">The admitted source generation, borrowed for identity checks only.</param>
+    /// <param name="entries">Original rows with their pre-request duration and resolution.</param>
+    /// <param name="captureFailure">The stable Shared receiver retaining fully published native/guard-cleanup failures.</param>
+    /// <param name="token">The retained selection token, invalidated by replacement, clear or shutdown.</param>
+    /// <returns>Completion after all admitted probes and their native source teardown finish.</returns>
+    private async Task ProbeEntriesAsync(BrowserSnapshot? snapshot,
+        (SfdFileEntry Entry, string Duration, string Resolution)[] entries,
+        Action<Exception> captureFailure, CancellationToken token)
+    {
+        try
+        {
+            await Task.Run(async () =>
+            {
+                foreach (var (entry, previousDuration, previousResolution) in entries)
+                {
+                    if (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    if (entry.Source.FileSystemPath is not { } filePath)
+                    {
+                        continue;
+                    }
+                    try
+                    {
+                        var revision = new FileInfo(filePath);
+                        var length = revision.Length;
+                        var modified = revision.LastWriteTimeUtc;
+                        var (duration, resolution) = await VideoConverterTabOperations.ProbeFileAsync(filePath, token)
+                            .ConfigureAwait(false);
+                        token.ThrowIfCancellationRequested();
+                        DispatcherQueue.TryEnqueue(() =>
+                        {
+                            if (!IsCurrentMetadataProbe(snapshot, token) || !IsSameProbeFile(filePath, length, modified))
+                            {
+                                return;
+                            }
+                            if (previousDuration.Length == 0 && entry.DurationDisplay.Length == 0 && duration.Length != 0)
+                            {
+                                entry.DurationDisplay = duration;
+                            }
+                            if (previousResolution.Length == 0 && entry.ResolutionDisplay.Length == 0 && resolution.Length != 0)
+                            {
+                                entry.ResolutionDisplay = resolution;
+                            }
+                        });
+                    }
+                    catch (Exception error)
+                    {
+                        captureFailure(error);
+                        var cleanupPending = VideoConverterTabOperations.HasPendingProbeRetirement(error);
+                        if (!cleanupPending && error is OperationCanceledException canceled
+                            && canceled.CancellationToken == token && token.IsCancellationRequested)
+                        {
+                            return;
+                        }
+                        System.Diagnostics.Trace.TraceError("Video metadata probe failed for {0}: {1}", filePath, error);
+                        if (cleanupPending)
+                        {
+                            // Stop before another native source or read guard can accumulate behind pending retirement.
+                            return;
+                        }
+                    }
+                }
+            }, token);
+        }
+        catch (OperationCanceledException error) when (error.CancellationToken == token && token.IsCancellationRequested)
+        {
+            // Cancellation before worker admission has no prepared input and is an ordinary source transition.
+        }
+    }
+
+    /// <summary>Rejects queued publication after source replacement, cancellation or application shutdown.</summary>
+    /// <param name="snapshot">The exact source captured before scheduler admission.</param>
+    /// <param name="token">Shared's retained request token, which remains valid after preparation returns.</param>
+    /// <returns>Whether this pane still presents the admitted source generation.</returns>
+    private bool IsCurrentMetadataProbe(BrowserSnapshot? snapshot, CancellationToken token)
+        => !_disposed && _sourceReady && !token.IsCancellationRequested
+           && ReferenceEquals(_conversionSnapshot, snapshot) && snapshot?.CancellationToken.IsCancellationRequested != true;
+
+    /// <summary>Discards a probe result if its original loose file has changed since preparation began.</summary>
+    /// <param name="path">The captured original file, never a name-based replacement.</param>
+    /// <param name="length">The observed byte extent before acquiring the read guard.</param>
+    /// <param name="modified">The observed UTC write time before acquiring the read guard.</param>
+    /// <returns>Whether the file still has that length and write time; inaccessible files are not published.</returns>
+    private static bool IsSameProbeFile(string path, long length, DateTime modified)
+    {
+        try
+        {
+            var current = new FileInfo(path);
+            return current.Length == length && current.LastWriteTimeUtc == modified;
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>Invalidates queued metadata, drains native work and explicitly retries failed input cleanup.</summary>
+    /// <param name="shutdown">Whether to close scheduler admission permanently.</param>
+    /// <returns>Completion after current native probes and their ordered source prerequisites retire.</returns>
+    /// <remarks>A first shutdown failure remains observable once; later shutdown attempts retry current ownership
+    /// instead of replaying the scheduler's historical result.</remarks>
+    private async Task DrainBackgroundProbeAsync(bool shutdown)
+    {
+        List<Exception> failures = [];
+        if (!shutdown || !_probeShutdownObserved)
+        {
+            try
+            {
+                if (shutdown)
+                {
+                    await _probeJobs.DisposeAsync();
+                }
+                else
+                {
+                    await _probeJobs.CancelAndDrainAsync();
+                }
+            }
+            catch (Exception error) { failures.Add(error); }
+            finally
+            {
+                if (shutdown)
+                {
+                    _probeShutdownObserved = true;
+                }
+            }
+        }
+        try { await _probeJobs.RetryRetainedInputCleanupAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        if (failures.Count != 0)
+        {
+            throw new AggregateException("Video metadata retirement failed.", failures);
+        }
     }
 
     /// <summary>Shows loaded or empty browser content and retains the existing output and ffmpeg conversion gates.</summary>

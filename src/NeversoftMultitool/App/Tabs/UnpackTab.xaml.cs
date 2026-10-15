@@ -37,7 +37,6 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     private LocalizationController? _localization;
     private NativeExportJobStatus? _exportPresentation;
     private IStringCatalog _catalog = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
-    private Task _unpackTask = Task.CompletedTask;
     private Task? _disposal;
     private RecursiveUnpackRetirement? _unpackRetirement;
     private Exception? _independentDisposalFailure;
@@ -260,7 +259,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         var scanDrain = _scans.DisposeAsync().AsTask();
         try { _operations.Dispose(); }
         catch (Exception error) { failures.Add(error); }
-        var pending = Task.WhenAll(unpackDrain, scanDrain, _unpackTask, Task.WhenAll(_requests.ToArray()));
+        var pending = Task.WhenAll(unpackDrain, scanDrain, Task.WhenAll(_requests.ToArray()));
         try { await pending; }
         catch (Exception error)
         {
@@ -505,9 +504,11 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     }
 
     /// <summary>Admits one complete extraction action using the current independent input.</summary>
+    /// <param name="sender">The existing unpack command button.</param>
+    /// <param name="e">The native click notification.</param>
     private async void UnpackButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_disposed || _scanning || _unpacking.IsBusy || !_unpackTask.IsCompleted
+        if (_disposed || _scanning || _unpacking.IsBusy
             || _archives.Count == 0 || string.IsNullOrEmpty(_rootDir))
         {
             return;
@@ -518,14 +519,11 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         var status = WindowServices.WithStatusAuthority(() => IsCurrentGeneration(generation) &&
             statusRevision == _unpackStatusRevision, token: CancellationToken.None);
         _unpackStatus = status;
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _unpackTask = completion.Task;
-        try
+        await _unpacking.RunAsync(() =>
         {
             StatusAuthorityChanged?.Invoke();
-            await _unpacking.RunAsync(() => RunUnpackAsync(rootDir, generation, status));
-        }
-        finally { completion.TrySetResult(); }
+            return RunUnpackAsync(rootDir, generation, status);
+        });
     }
 
     /// <summary>Runs the unchanged recursive algorithm while fencing callbacks to its exact pane generation.</summary>
@@ -958,13 +956,10 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         }
     }
 
-    /// <summary>Cancels only the captured action and drains worker/reporting; pending cleanup stays with the pane.</summary>
-    private async Task CancelAndDrainUnpackAsync()
-    {
-        var pending = _unpackTask;
-        try { _operations.CancelCurrent(); }
-        finally { await pending; }
-    }
+    /// <summary>Cancels the original operation and drains its admitted Shared action; pending cleanup stays with the pane.</summary>
+    /// <returns>The retained drain of the complete worker, reporting and presentation callbacks.</returns>
+    private Task CancelAndDrainUnpackAsync()
+        => _unpacking.DrainAsync(() => _operations.CancelCurrent());
 
     /// <summary>Retries the one drained archive before another job, input replacement or final pane release.</summary>
     /// <returns>Completion only after Shared has retired every prerequisite; failure preserves the same field.</returns>

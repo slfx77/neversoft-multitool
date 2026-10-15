@@ -338,13 +338,13 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         {
             mp4Path = await GetConvertedPreviewPathAsync(entry, previewPath, token);
         }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
         catch (Exception ex)
         {
-            if (!IsCurrentPreview(generation, token))
+            if (VideoConversionOperation.GetRetirement(ex) is { } retirement)
+            {
+                RetainSourceRetirement(new MediaInputOwner(retirement, sourceOwner.AcquireLease()));
+            }
+            if (ex is OperationCanceledException || !IsCurrentPreview(generation, token))
             {
                 return;
             }

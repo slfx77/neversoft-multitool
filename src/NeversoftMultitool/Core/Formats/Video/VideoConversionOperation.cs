@@ -90,7 +90,10 @@ internal sealed class VideoConversionOperation : IExecutableOperation<VideoConve
     /// <returns>The original converter result.</returns>
     /// <remarks>Archived SFD/Bink uses the existing path converter instead of whole-payload stdin staging. Original
     /// output stems and complete audio mapping remain; failed owned-input retirement is surfaced with its owner and
-    /// any completed converter result. Compressed archives and downstream decoders may still materialize payloads.</remarks>
+    /// any completed converter result. A failed ADS stage is independent after its producer unwinds; archived PSS
+    /// staging and its original cursor still retire at the existing boundary. If original cursor cleanup also fails,
+    /// the action's marked failure stays primary and retains that exact cursor for source-last retry. Compressed
+    /// archives and downstream decoders may still materialize payloads.</remarks>
     internal static SfdConvertResult ConvertFromSource(AssetSource source, string fileName, string outputDir,
         IProgress<double>? progress = null, string? outputStem = null, CancellationToken cancellationToken = default)
     {
@@ -105,9 +108,31 @@ internal sealed class VideoConversionOperation : IExecutableOperation<VideoConve
             return ConvertEncodedSourceAsync(source, fileName, outputDir, progress, stem,
                 cancellationToken: cancellationToken).GetAwaiter().GetResult();
         }
-        using var input = source.OpenRead(cancellationToken);
-        using var staged = ArchiveVideoTempFile.Write("ArchiveVideo", fileName, input, cancellationToken);
-        return ConvertFile(staged.Path, outputDir, progress, outputStem: outputStem, cancellationToken: cancellationToken);
+        var input = source.OpenRead(cancellationToken);
+        Exception? failure = null;
+        try
+        {
+            using var staged = ArchiveVideoTempFile.Write("ArchiveVideo", fileName, input, cancellationToken);
+            return ConvertFile(staged.Path, outputDir, progress, outputStem: outputStem, cancellationToken: cancellationToken);
+        }
+        catch (Exception error)
+        {
+            failure = error;
+            throw;
+        }
+        finally
+        {
+            try
+            {
+                input.Dispose();
+            }
+            catch (Exception cleanupFailure) when (failure is not null &&
+                (failure.Data[StreamingMediaProcess.RetirementDataKey] is IAsyncDisposable ||
+                 failure.Data[InputRetirementDataKey] is IAsyncDisposable))
+            {
+                RetainInputFailure(failure, cleanupFailure, new MediaInputOwner(input), null, null);
+            }
+        }
     }
 
     /// <summary>Copies one archived SFD/Bink input through Shared's bounded staging before the existing path converter.</summary>
