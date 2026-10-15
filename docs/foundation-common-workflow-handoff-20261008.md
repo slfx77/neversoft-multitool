@@ -1,6 +1,35 @@
 # Neversoft common-workflow handoff
 
-## Current checkpoint — October 15
+## Current nested PAK checkpoint — October 15
+
+Source `36247aac82cf60e7d637f3937ca707780af7f271` keeps exact clean Shared
+`d83bc64371760b9411c123eb77233412745c1b8c`. The actual application archive adapter now captures
+raw nested PAK/PAB inputs with bounded copy memory instead of requesting both
+whole-container arrays. Exact occurrences, companion precedence and original
+cleanup failures remain. Independently opened members survive parent retirement.
+
+A confirmed older bug is repaired: compressed wrapper catalogs used decoded
+offsets against encoded primary/PAB arrays. Catalogs, member reads and weak-cache
+reloads now share decoded coordinates through the existing parsers and codecs.
+Malformed Deflate companions reject admission; permissive LZSS behavior is retained.
+Wrapper whole arrays, requested member arrays, snapshot disk and synchronous codec
+and parser loops remain explicit costs.
+
+All43distinct affected cases pass across source-bound runs,22new. The coherent
+43-case run passed41; a test-only stale-cache-holder correction passed its five-case
+class (three overlapping passes). Both failed predecessors are preserved; this is
+not relabeled as a single43-pass run. Full portable/test/Windows builds report
+311/617/288warnings,zeroerrors; only the test assembly was rebuilt for that correction.
+No introduced scoped findings remain. The final5,820-input closure,33callable
+reviews and actual DLL/PDB producer/deployment comparison pass.
+
+[Receipt](../../Multitool.Shared/docs/validation/nmt-nested-pak-staging-20261015.json)
+and [active work](../../Multitool.Shared/WORKING-STATE.md) retain the exact source
+and remaining acceptance. Inherited staging/README, locks and Shared pin are
+preserved. This is not clean recursive, native GUI, private-corpus, publish,
+platform or complete M1–M6/TB1–TB6 acceptance. All other plan work remains active.
+
+## Prior common-workflow checkpoint — October 15
 
 Common-workflow implementation handoff: source `e06a3ac31914ad71eddfebad92baeca84b61939d`,
 exact clean Shared `d83bc64371760b9411c123eb77233412745c1b8c`. NMT's common controls, scheduling,
@@ -29,11 +58,10 @@ Committed source matches qualified output and8deployed pinned producers. Pin,
 locks, inherited staging/README remain. No fresh recursive restore, GUI, publish,
 platform/release acceptance or full M1–M6/TB1–TB6 completion claim.
 [Current receipt](../../Multitool.Shared/docs/validation/nmt-thumbnail-companion-stream-20261015.json).
-Next app component: OTV selected-preview ownership via existing Shared retained
-latest-only jobs, with exact resource-language identities and independent audio
-ownership. Its draft is unapplied and must close the identified final-lease retry
-gap before integration. All NMT fidelity, native/GUI, quality, licensing and
-platform/release tasks remain in the existing program.
+That OTV draft has since been integrated, followed by Data, native cleanup,
+DLS input, original extraction and MIDI publication work. Its source-bound
+receipts and canonical WORKING-STATE.md carry the current status. All NMT
+fidelity, native/GUI, quality, licensing and platform/release tasks remain.
 
 ## Live media checkpoint — October 15
 
