@@ -81,6 +81,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             FilesTableHost, ReportBrowserFailure);
         _browser.PreviewRequested += OnBrowserPreviewRequested;
         _browser.ExpansionRequested += OnBrowserExpansionRequested;
+        _browser.ChecksChanged += OnBrowserChecksChanged;
         Unloaded += AudioConverterTab_Unloaded;
 
         AudioPlayer.Volume = UserSettings.PlayerVolume;
@@ -320,6 +321,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             AudioOutputFolder.BrowseRequested -= OutputBrowseRequested;
             _browser.PreviewRequested -= OnBrowserPreviewRequested;
             _browser.ExpansionRequested -= OnBrowserExpansionRequested;
+            _browser.ChecksChanged -= OnBrowserChecksChanged;
             Unloaded -= AudioConverterTab_Unloaded;
             AudioPlayer.VolumeChanged -= OnPlaybackVolumeChanged;
             _media.Failed -= OnPlaybackFailed;
@@ -718,7 +720,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                         }
                         else
                         {
-                            isNamedAudio = AudioConverterTabOperations.IsAudioFile(archiveEntry.Name, probeData);
+                            isNamedAudio = AudioConverterTabOperations.IsAudioFile(archiveEntry.Name, probeData, token);
                         }
                     }
                 }
@@ -1269,6 +1271,59 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         EmptyStatePanel.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
         FileListCard.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
         ConvertButton.IsEnabled = hasFiles && hasOutput && _conversionController.CurrentActionStatus is null;
+        ConvertCheckedButton.IsEnabled = ConvertButton.IsEnabled && _browser.CheckedCount > 0;
+    }
+
+    /// <summary>Refreshes export availability after Shared commits checks without changing preview focus.</summary>
+    /// <param name="sender">The retained audio browser.</param>
+    /// <param name="args">The committed selection notification.</param>
+    private void OnBrowserChecksChanged(object? sender, EventArgs args)
+    {
+        if (!_disposed) { UpdateUiState(); }
+    }
+
+    /// <summary>Initializes the same committed check state when native list rows are recycled.</summary>
+    /// <param name="sender">The realized check control.</param>
+    /// <param name="args">The native loading notification.</param>
+    private void AudioCheck_Loaded(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && sender is CheckBox check) { AudioGallery.InitializeExportCheck(check); }
+    }
+
+    /// <summary>Applies only a current gallery check, leaving audition and bank expansion unchanged.</summary>
+    /// <param name="sender">The activated native check control.</param>
+    /// <param name="args">The pointer, keyboard or automation activation.</param>
+    private void AudioCheck_Click(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && _sourceReady && sender is CheckBox check)
+        {
+            try { AudioGallery.ApplyExportCheck(check); }
+            catch (Exception error) { ReportBrowserFailure(error); }
+        }
+    }
+
+    /// <summary>Checks visible parent files while retaining hidden checks and current playback.</summary>
+    /// <param name="sender">The contextual selection command.</param>
+    /// <param name="args">The native activation notification.</param>
+    private void AudioCheckVisible_Click(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && _sourceReady && _source is { } source && IsCurrent(source))
+        {
+            try { _browser.CheckVisible(); }
+            catch (Exception error) { ReportBrowserFailure(error); }
+        }
+    }
+
+    /// <summary>Clears file checks across the current catalog without altering focus or visibility.</summary>
+    /// <param name="sender">The contextual clear command.</param>
+    /// <param name="args">The native activation notification.</param>
+    private void AudioClearChecks_Click(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && _sourceReady && _source is { } source && IsCurrent(source))
+        {
+            try { _browser.ClearChecks(); }
+            catch (Exception error) { ReportBrowserFailure(error); }
+        }
     }
 
     /// <summary>Expands the exact original bank through the same lazy path used by thumbnail context commands.</summary>
@@ -1545,10 +1600,20 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             : "Auto (detected)";
     }
 
-    /// <summary>Captures one validated absolute destination before the existing controller retains source and options.</summary>
+    /// <summary>Converts the complete original catalog, independent of current visibility or checks.</summary>
     /// <param name="sender">The existing conversion command.</param>
     /// <param name="e">The native activation notification.</param>
-    private async void ConvertButton_Click(object sender, RoutedEventArgs e)
+    private async void ConvertButton_Click(object sender, RoutedEventArgs e) => await ConvertFilesAsync(false);
+
+    /// <summary>Converts only checked parent files without using the focused preview as an export selection.</summary>
+    /// <param name="sender">The checked-file conversion command.</param>
+    /// <param name="args">The native activation notification.</param>
+    private async void ConvertCheckedButton_Click(object sender, RoutedEventArgs args) => await ConvertFilesAsync(true);
+
+    /// <summary>Captures file checks, full-catalog protection and one output path before admitting the retained job.</summary>
+    /// <param name="checkedOnly">Whether the captured job contains checked parents rather than every parent file.</param>
+    /// <returns>Completion after conversion, source retirement and existing terminal reporting.</returns>
+    private async Task ConvertFilesAsync(bool checkedOnly)
     {
         if (_disposed || !_sourceReady || _source is not { } source || !IsCurrent(source)
             || _conversionController.CurrentActionStatus is not null)
@@ -1558,20 +1623,25 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         var status = PaneStatusServices;
         try
         {
+            var catalog = _parentFiles.ToArray();
+            var entries = checkedOnly ? _browser.CaptureChecked() : catalog;
+            if (entries.Count == 0) { return; }
             if (!AudioOutputFolder.TryCapturePath(out var outputDirectory) || outputDirectory is null)
             {
                 return;
             }
             var actionTask = _conversionController.ConvertAsync(
-                _parentFiles,
+                entries,
                 outputDirectory,
                 GetSelectedVabSampleRate(),
                 (DispatcherQueue, status),
                 ConvertButton,
                 CancelButton,
                 ConversionProgress,
-                source);
+                source,
+                catalog);
             status = _conversionController.GetStatusForAction(actionTask) ?? status;
+            UpdateUiState();
             await actionTask;
         }
         catch (Exception error) { ReportConversionFailure(status, error); }

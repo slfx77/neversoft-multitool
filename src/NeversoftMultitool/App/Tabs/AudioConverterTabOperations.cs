@@ -30,7 +30,7 @@ internal static partial class AudioConverterTabOperations
     /// <param name="cancellationToken">Cancels admission and each format probe that supports cancellation.</param>
     /// <returns>The existing format-specific audio eligibility verdict.</returns>
     /// <exception cref="OperationCanceledException">The caller canceled classification.</exception>
-    private static bool IsAudioFile(string path, byte[]? data, CancellationToken cancellationToken)
+    internal static bool IsAudioFile(string path, byte[]? data, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         // A full ROM is a candidate parent, never a guessed carved PTR/WBK
@@ -693,7 +693,7 @@ internal static partial class AudioConverterTabOperations
         }
 
         if (entry.AudioFormat is "SMAF" or "MIDI" or "DSP" or "THAW XMA" or "WAV" or "WMA" or "VID" or "FSB3" or "DEE" or "SMO" or "PMF" or "PCM" or "SND" or "VAG" or "KVAG"
-            or "PS3 MP3" or "PS3 FSB3" or "XMA1" or "XA")
+            or "PS3 MP3" or "PS3 FSB3" or "XMA1" or "XA" or "PSS")
         {
             return ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions,
                 cancellationToken: cancellationToken);
@@ -928,6 +928,7 @@ internal static partial class AudioConverterTabOperations
             || parent.AudioFormat.Equals("VID", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat == "ADX"
             || parent.AudioFormat == "PMF"
+            || parent.AudioFormat == "PSS"
             || parent.AudioFormat == "PCM"
             || parent.AudioFormat == "SND"
             || parent.AudioFormat == "XA"

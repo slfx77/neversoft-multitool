@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using Microsoft.UI.Xaml.Controls;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Settings;
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Localization;
@@ -34,6 +36,7 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
     private ApplicationThumbnailCache? _cache;
     private DecodedMediaProviderChain? _decoders;
     private ExploreSourceLifetime? _source;
+    private AssetSelectionCatalog<AudioFileEntry, AudioFileEntry>? _checks;
     private ThumbnailLoader<IListEntry>? _loader;
     private MediaInputOwner? _owner;
     private long _revision;
@@ -87,6 +90,13 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
     internal event EventHandler<IListEntry>? PreviewRequested;
     /// <summary>Requests lazy expansion through the existing pane decoder without selecting or playing the bank.</summary>
     internal event EventHandler<AudioFileEntry>? ExpansionRequested;
+    /// <summary>Reports committed parent-file export checks without changing focused playback or bank expansion.</summary>
+    internal event EventHandler? ChecksChanged;
+    /// <summary>Counts exact checked parent occurrences, including those hidden by search, filters or collapse.</summary>
+    internal int CheckedCount => IsCurrent ? _checks?.SelectedCount ?? 0 : 0;
+    /// <summary>Captures the checked original files and banks independently of later visibility or preview changes.</summary>
+    /// <returns>Shared's immutable capture, or no inputs when the attached source is no longer current.</returns>
+    internal IReadOnlyList<AudioFileEntry> CaptureChecked() => IsCurrent ? _checks?.CaptureSelected() ?? [] : [];
     /// <summary>Rejects UI work after source replacement, cancellation or shutdown.</summary>
     private bool IsCurrent => !_disposed && _source is { } source && !source.Snapshot.CancellationToken.IsCancellationRequested;
 
@@ -156,6 +166,7 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
         }
         source.Snapshot.CancellationToken.ThrowIfCancellationRequested();
         var decoders = _decoders ?? throw new InvalidOperationException("Audio browser services have not been configured.");
+        var checks = CreateChecks(source, entries);
         MediaInputLease? lease = null;
         AudioBrowserThumbnailProducer? producer = null;
         ThumbnailLoader<IListEntry>? loader = null;
@@ -181,6 +192,7 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
         _owner = new MediaInputOwner(loader, producer, lease);
         _loader = loader;
         _source = source;
+        _checks = checks;
         _parents = entries;
         try
         {
@@ -193,6 +205,7 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
                 .OrderBy(group => group.Key, StringComparer.Ordinal)
                 .Select(group => new BrowserTypeFilterOption(group.Key, group.Key, group.LongCount())));
             Refresh();
+            RefreshChecks();
         }
         catch (Exception failure)
         {
@@ -200,6 +213,56 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
             catch (Exception cleanup) { throw new AggregateException(failure, cleanup); }
             throw;
         }
+    }
+
+    /// <summary>Registers each original file or bank against its retained source occurrence without opening children.</summary>
+    /// <param name="source">The completed scan owning all supplied rows and archive ancestry.</param>
+    /// <param name="parents">Original parent handles in scan order; display names do not identify occurrences.</param>
+    /// <returns>An initially unchecked Shared catalog canceled by the original source generation.</returns>
+    /// <exception cref="ArgumentException">An input does not belong to the supplied folder or raw-file source.</exception>
+    /// <exception cref="NotSupportedException">A physical input has no supported retained source identity.</exception>
+    private static AssetSelectionCatalog<AudioFileEntry, AudioFileEntry> CreateChecks(
+        ExploreSourceLifetime source, IReadOnlyList<AudioFileEntry> parents)
+    {
+        var references = new Dictionary<AudioFileEntry, AssetReference>(ReferenceEqualityComparer.Instance);
+        foreach (var parent in parents)
+        {
+            references.Add(parent, GetReference(source, parent));
+        }
+        return new AssetSelectionCatalog<AudioFileEntry, AudioFileEntry>(source.Snapshot, parents,
+            parent => references[parent].Path,
+            parent => [new KeyValuePair<AudioFileEntry, AssetReference>(parent, references[parent])]);
+    }
+
+    /// <summary>Resolves the original archive ancestry, folder-relative file or directly opened raw-file root.</summary>
+    /// <param name="source">The current scan whose exact source identity is retained by the browser.</param>
+    /// <param name="entry">An original parent file or bank; cached child rows are never registered.</param>
+    /// <returns>The source's existing occurrence-qualified reference or its validated physical-file reference.</returns>
+    /// <exception cref="ArgumentException">A physical entry is outside the retained folder or differs from the raw root.</exception>
+    /// <exception cref="NotSupportedException">The entry has no supported original source identity.</exception>
+    private static AssetReference GetReference(ExploreSourceLifetime source, AudioFileEntry entry)
+    {
+        if (entry.Source is ArchiveAssetSource archive)
+        {
+            return source.GetReference(archive);
+        }
+        if (entry.Source.FileSystemPath is not { } path)
+        {
+            throw new NotSupportedException("The audio selection input has no retained occurrence identity.");
+        }
+        var original = source.Snapshot.Source;
+        var fullPath = Path.GetFullPath(path);
+        if (original is FolderAssetSource)
+        {
+            return new AssetReference(original.Id, Path.GetRelativePath(new Uri(original.Id).LocalPath, fullPath));
+        }
+        if (original is ExploreArchiveSource root && root.BorrowFileSystem() is null
+            && original.PathComparer.Equals(original.Id, new Uri(fullPath).AbsoluteUri))
+        {
+            // Raw-ROM sources enumerate this exact physical root as a path-only asset, never as an archive slot.
+            return new AssetReference(original.Id, original.DisplayName);
+        }
+        throw new ArgumentException("The audio selection input does not belong to its retained source.", nameof(entry));
     }
 
     /// <summary>Reprojects only already cached children, retaining expansion, exact focus and existing artwork.</summary>
@@ -221,6 +284,22 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
         if (!_tiles.TryGetValue(entry, out var tile))
         {
             tile = new AudioBrowserTile(entry, _catalog);
+            if (entry is AudioFileEntry parent && _checks is { } checks)
+            {
+                var parentTile = tile;
+                tile.BindExportCheck(
+                    () => IsCurrent && ReferenceEquals(_checks, checks) && checks.Contains(parent, parent)
+                        && checks.IsChecked(parent, parent),
+                    value =>
+                    {
+                        if (IsCurrent && ReferenceEquals(_checks, checks) && checks.Contains(parent, parent)
+                            && _tiles.TryGetValue(parent, out var current) && ReferenceEquals(current, parentTile))
+                        {
+                            checks.SetChecked(parent, parent, value);
+                            RefreshChecks();
+                        }
+                    });
+            }
             _tiles.Add(entry, tile);
             tile.PropertyChanged += OnTileMetadataChanged;
         }
@@ -230,6 +309,42 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
             tile.RefreshRow();
         }
         return tile;
+    }
+
+    /// <summary>Checks only currently visible original parents while retaining hidden checks and focused playback.</summary>
+    internal void CheckVisible()
+    {
+        if (!IsCurrent)
+        {
+            return;
+        }
+        _checks?.SetChecked(_filter.VisibleItems.Where(static tile => tile.IsParent)
+            .Select(static tile => (tile.Parent, tile.Parent)), true);
+        RefreshChecks();
+    }
+
+    /// <summary>Clears every parent-file check, including hidden occurrences, and reports even an already empty selection.</summary>
+    internal void ClearChecks()
+    {
+        if (!IsCurrent)
+        {
+            return;
+        }
+        _checks?.Clear();
+        RefreshChecks();
+    }
+
+    /// <summary>Refreshes existing parent check bindings after Shared commits selection without rebuilding the projection.</summary>
+    private void RefreshChecks()
+    {
+        foreach (var tile in _tiles.Values)
+        {
+            if (tile.IsParent)
+            {
+                tile.RefreshExportCheck();
+            }
+        }
+        ChecksChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Reevaluates search when Shared publishes metadata for an already admitted original tile.</summary>
@@ -362,6 +477,7 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
     private async Task ClearCoreAsync()
     {
         _source = null;
+        _checks = null;
         _gallery.ClearPreviewFocus();
         _loader = null;
         if (_owner is { } owner) { _retiring.Add(owner); _owner = null; }
@@ -376,7 +492,18 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
         _tiles.Clear();
         _parents = [];
         if (!_disposed) { _gallery.ResetScrollPositions(); }
-        await RetireOwnersAsync();
+        Exception? checkFailure = null;
+        try { ChecksChanged?.Invoke(this, EventArgs.Empty); }
+        catch (Exception error) { checkFailure = error; }
+        try { await RetireOwnersAsync(); }
+        catch (Exception cleanup) when (checkFailure is not null)
+        {
+            throw new AggregateException("Audio check presentation and artwork retirement failed.", checkFailure, cleanup);
+        }
+        if (checkFailure is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(checkFailure);
+        }
     }
 
     /// <summary>Retries unfinished ordered cleanup without repeating already successful releases.</summary>

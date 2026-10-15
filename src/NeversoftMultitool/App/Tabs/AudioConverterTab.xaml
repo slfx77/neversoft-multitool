@@ -9,7 +9,8 @@
   xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
   xmlns:operations="using:Slfx77.Multitool.WinUI.Operations"
-  xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
+  xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
+  xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls">
 
   <UserControl.Resources>
     <DataTemplate x:Key="AudioRowTemplate" x:DataType="local:AudioBrowserTile">
@@ -18,7 +19,7 @@
             ToolTipService.ToolTip="{x:Bind PresentationMetadata, Mode=OneWay}"
             AutomationProperties.HelpText="{x:Bind PresentationMetadata, Mode=OneWay}">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="32" MinWidth="32" />
+          <ColumnDefinition Width="64" MinWidth="64" />
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="0.6*" />
           <ColumnDefinition Width="60" />
@@ -27,8 +28,15 @@
           <ColumnDefinition Width="80" />
           <ColumnDefinition Width="90" />
         </Grid.ColumnDefinitions>
+        <CheckBox Grid.Column="0" Width="32" MinWidth="0" HorizontalAlignment="Left"
+                  sharedControls:CheckBoxState.Value="{x:Bind ExportCheckState, Mode=OneWay}"
+                  Visibility="{x:Bind CheckVisibility, Mode=OneWay}"
+                  Loaded="AudioCheck_Loaded" Click="AudioCheck_Click"
+                  AutomationProperties.AutomationId="Audio.ExportCheck"
+                  AutomationProperties.Name="{x:Bind FileName, Mode=OneWay}" />
         <Button
           Grid.Column="0"
+          Margin="32,0,0,0"
           Padding="0"
           MinWidth="0"
           MinHeight="0"
@@ -128,10 +136,21 @@
                                       AutomationProperties.AutomationId="Audio.BrowserToolbar">
           <browsing:BrowserFilterToolbar.Actions>
             <StackPanel Orientation="Horizontal" Spacing="4">
-              <Button Click="ExpandAll_Click" loc:LiveText.Keys="Content=UI.ExpandAll"
-                      AutomationProperties.AutomationId="Audio.ExpandAll" />
-              <Button Click="CollapseAll_Click" loc:LiveText.Keys="Content=UI.CollapseAll"
-                      AutomationProperties.AutomationId="Audio.CollapseAll" />
+              <Button AutomationProperties.AutomationId="Audio.SelectionActions" loc:LiveText.Keys="Content=UI.Options">
+                <Button.Flyout>
+                  <MenuFlyout>
+                    <MenuFlyoutItem Click="AudioCheckVisible_Click" AutomationProperties.AutomationId="Audio.CheckVisible"
+                                    loc:LiveText.Keys="Text=AudioBrowser.CheckVisible" />
+                    <MenuFlyoutItem Click="AudioClearChecks_Click" AutomationProperties.AutomationId="Audio.ClearChecks"
+                                    loc:LiveText.Keys="Text=TextureBrowser.ClearChecks" />
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem Click="ExpandAll_Click" AutomationProperties.AutomationId="Audio.ExpandAll"
+                                    loc:LiveText.Keys="Text=UI.ExpandAll" />
+                    <MenuFlyoutItem Click="CollapseAll_Click" AutomationProperties.AutomationId="Audio.CollapseAll"
+                                    loc:LiveText.Keys="Text=UI.CollapseAll" />
+                  </MenuFlyout>
+                </Button.Flyout>
+              </Button>
               <browsing:ThumbnailCacheControl x:Name="ThumbnailCacheActions"
                                               AutomationProperties.AutomationId="Audio.ThumbnailCache.Clear" />
             </StackPanel>
@@ -149,7 +168,7 @@
                   <Grid
                         Style="{StaticResource ColumnHeaderGridStyle}">
                     <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="32" MinWidth="32" />
+                      <ColumnDefinition Width="64" MinWidth="64" />
                       <ColumnDefinition Width="*" />
                       <ColumnDefinition Width="0.6*" />
                       <ColumnDefinition Width="60" />
@@ -327,12 +346,18 @@
           MinWidth="120"
           Click="CancelButton_Click"
           Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.Cancel" />
+        <Button x:Name="ConvertCheckedButton"
+                Click="ConvertCheckedButton_Click"
+                IsEnabled="False" MinWidth="120"
+                AutomationProperties.AutomationId="Audio.ConvertChecked"
+                loc:LiveText.Keys="Content=AudioBrowser.ConvertChecked" />
         <Button
           x:Name="ConvertButton"
+          AutomationProperties.AutomationId="Audio.ConvertAll"
           Click="ConvertButton_Click"
           IsEnabled="False"
           MinWidth="120"
-          Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=UI.Convert" />
+          Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=AudioBrowser.ConvertAll" />
       </StackPanel>
 
       <TextBlock Grid.Row="1" Grid.Column="0"

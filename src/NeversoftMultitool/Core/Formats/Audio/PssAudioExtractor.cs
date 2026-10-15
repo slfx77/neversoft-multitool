@@ -85,6 +85,54 @@ public static class PssAudioExtractor
         return WriteWavFromStream(stream, outputPath);
     }
 
+    /// <summary>Captures one source without a whole-container array before running the existing ADS decoder.</summary>
+    /// <param name="source">The original borrowed asset retained by its caller through any failed input retirement.</param>
+    /// <param name="stem">The existing preplanned output basename, including disambiguated physical inputs.</param>
+    /// <param name="outputDir">The unchanged WAV destination.</param>
+    /// <param name="cancellationToken">Cancels bounded capture and admission before or after synchronous decoding.</param>
+    /// <returns>The original codec/output result, counting one successful WAV as one sample.</returns>
+    /// <exception cref="ArgumentNullException">The original source is null.</exception>
+    /// <exception cref="InvalidDataException">A known archive entry exceeds its original 2 GB limit.</exception>
+    /// <exception cref="OperationCanceledException">Capture or conversion is canceled.</exception>
+    /// <exception cref="IOException">Original input access, snapshot storage or owned-input retirement fails.</exception>
+    /// <remarks>
+    /// Original cursor retirement precedes decoding, so source failures retain their identity outside codec
+    /// normalization. Failed input/snapshot retirement uses AudioSourceInput's existing markers and source-last
+    /// caller ownership. The existing ADS accumulation, channel/PCM arrays, codec loops and WAV publication
+    /// rules remain unchanged; sources implementing only ReadBytes retain their backend buffering.
+    /// </remarks>
+    internal static AudioConvertResult ConvertSourceToWav(AssetSource source, string stem, string outputDir,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (source is ArchiveAssetSource { Entry.Size: > int.MaxValue } archived)
+        {
+            throw new InvalidDataException(
+                $"{archived.Backend.DisplayPath}::{archived.Entry.FullName}: entry size {archived.Entry.Size} exceeds the 2 GB per-entry limit.");
+        }
+
+        var snapshot = AudioSourceInput.PrepareSnapshot(source, cancellationToken);
+        AudioConvertResult? result = null;
+        Exception? failure = null;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            result = WriteWavFromStream(snapshot.Stream, Path.Combine(outputDir, stem + ".wav"));
+            cancellationToken.ThrowIfCancellationRequested();
+            return result;
+        }
+        catch (Exception error)
+        {
+            failure = error;
+            throw;
+        }
+        finally
+        {
+            AudioSourceInput.RetireSnapshot(snapshot, failure, result);
+        }
+    }
+
     private static AudioConvertResult WriteWavFromStream(Stream stream, string outputPath)
     {
         return TryWriteWav(stream, outputPath, out var error)

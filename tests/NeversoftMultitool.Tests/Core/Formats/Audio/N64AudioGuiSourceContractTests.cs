@@ -335,7 +335,10 @@ public sealed class N64AudioGuiSourceContractTests
         Assert.DoesNotContain("new MediaInputOwner", source);
         var convert = Method(source, "public Task ConvertAsync(");
         ContainsCode(convert, "if (!_actionTask.IsCompleted) { return _actionTask; }");
+        Assert.Contains("IReadOnlyList<AudioFileEntry>? sourceCatalog = null", convert);
         AssertBefore(convert, "var entries = parentFiles.ToArray()", "return _workflow.RunTrackedAsync(source.AcquireLease,");
+        AssertBefore(convert, "var catalog = sourceCatalog?.ToArray() ?? entries", "return _workflow.RunTrackedAsync(source.AcquireLease,");
+        AssertBefore(convert, "var outputStems = PlanOutputStems(entries, catalog)", "return _workflow.RunTrackedAsync(source.AcquireLease,");
         Assert.Contains("_workflow.CaptureInputFailure()", convert);
         var admitted = convert[convert.IndexOf("task =>", StringComparison.Ordinal)..];
         AssertBefore(admitted, "actionTask = task", "_actionTask = task");
@@ -344,9 +347,16 @@ public sealed class N64AudioGuiSourceContractTests
         AssertBefore(admitted, "_latestStatusAction = task", "presentation.Status.WithStatusAuthority(");
         ContainsCode(admitted, "() => !_disposed && ReferenceEquals(_latestStatusAction, task), CancellationToken.None)");
         AssertBefore(admitted, "_latestActionStatus = actionStatus", "_cancellationRequested = false");
-        ContainsCode(convert, "() => RunOwnedAsync(actionTask!, entries, outputDir, vabSampleRate, midiOptions, " +
+        ContainsCode(convert, "() => RunOwnedAsync(actionTask!, entries, catalog, outputStems, outputDir, vabSampleRate, midiOptions, " +
             "(presentation.Dispatcher, actionStatus!), convertButton, cancelButton, conversionProgress, " +
             "_workflow.CaptureInputFailure())");
+        var plan = Method(source, "private static IReadOnlyList<string> PlanOutputStems(");
+        ContainsCode(plan, "AudioOutputStemPlanner.Plan(sourceCatalog " +
+            ".Select(static entry => new AudioOutputStemInput(entry.FileName, entry.RelativePath)).ToArray())");
+        ContainsCode(plan, "if (ReferenceEquals(entries, sourceCatalog)) { return stems; }");
+        Assert.Contains("new(ReferenceEqualityComparer.Instance)", plan);
+        Assert.Contains("byReference.TryAdd(sourceCatalog[index], stems[index])", plan);
+        Assert.Contains("entries.Select(entry => byReference.TryGetValue(entry, out var stem)", plan);
 
         // Trace the actual pinned owner: it publishes the same task before invoking the adapter,
         // retains the admitted source before UI callbacks, and retires failed children before that source.
@@ -372,9 +382,11 @@ public sealed class N64AudioGuiSourceContractTests
 
         var run = Method(source, "private async Task RunOwnedAsync(");
         Assert.Contains("Action<Exception> captureInputFailure", run);
-        Assert.Contains("new AudioOutputStemInput(entry.FileName, entry.RelativePath)", run);
+        Assert.Contains("AudioFileEntry[] sourceCatalog", run);
+        Assert.Contains("IReadOnlyList<string> outputStems", run);
         AssertBefore(run, "if (_disposed || _cancellationRequested)", "var batch =");
-        ContainsCode(run, "new AudioConverterTabConversionBatch(entries, outputDir, vabSampleRate, midiOptions, outputStems, captureInputFailure)");
+        ContainsCode(run, "new AudioConverterTabConversionBatch(entries, outputDir, vabSampleRate, midiOptions, outputStems, captureInputFailure) " +
+            "{ SourceCatalog = sourceCatalog }");
         ContainsCode(run,
             "dispatcher.TryEnqueue(() => ApplyProgress(actionTask, () => entry.Status = ExtractionStatus.Processing))");
         ContainsCode(run,
@@ -418,7 +430,12 @@ public sealed class N64AudioGuiSourceContractTests
 
         var batch = ReadApp("AudioConverterTabConversionBatch.cs");
         Assert.Contains("Action<Exception> CaptureInputFailure", batch);
+        Assert.Contains("SourceCatalog { get; init; } = Entries;", batch);
         var operation = ReadApp("AudioConverterTabConversionOperation.cs");
+        var preflight = Method(operation, "private static void Preflight(");
+        Assert.Contains("MidiAudio.Preflight(batch.SourceCatalog.Select(entry => entry.Source)", preflight);
+        Assert.Contains("SmafAudio.Preflight(batch.SourceCatalog.Select(entry => entry.Source)", preflight);
+        Assert.Contains("NokiaOtaOutputProtection.Preflight(batch.SourceCatalog.Select(entry => entry.Source)", preflight);
         var execute = Method(operation, "public async Task<AudioConvertResult> ExecuteAsync(");
         ContainsCode(execute,
             "return AudioConverterTabOperations.ConvertFile(request.Entry, request.Batch.OutputDir, " +
