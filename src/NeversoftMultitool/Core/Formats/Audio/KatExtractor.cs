@@ -36,8 +36,28 @@ public static class KatExtractor
         return EnumerateSamplesFromStream(stream);
     }
 
-    private static List<KatSampleInfo> EnumerateSamplesFromStream(Stream stream)
+    /// <summary>Reads original sample metadata after bounded complete capture and original-cursor retirement.</summary>
+    /// <param name="source">The borrowed bank; its source or archive lease remains owned by the caller.</param>
+    /// <param name="cancellationToken">Cancels capture, table validation and sample projection.</param>
+    /// <returns>The original zero-based sample identities, rates, encodings and nullable frame counts.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The caller's request is canceled.</exception>
+    /// <exception cref="IOException">Source capture, metadata access or owned-input retirement fails.</exception>
+    /// <remarks>The Shared snapshot bounds capture memory; existing entry-table allocation and base OpenRead fallbacks remain.</remarks>
+    public static List<KatSampleInfo> EnumerateSamples(AssetSource source,
+        CancellationToken cancellationToken = default) =>
+        ReadCapturedSource(source, stream => EnumerateSamplesFromStream(stream, cancellationToken), cancellationToken);
+
+    /// <summary>Projects the unchanged fully validated KAT table without decoding its sample payloads.</summary>
+    /// <param name="stream">The caller-owned seekable bank positioned at its header.</param>
+    /// <param name="cancellationToken">Cancels table validation and sample projection.</param>
+    /// <returns>The original supported metadata rows, or an empty list for invalid input.</returns>
+    /// <exception cref="IOException">Metadata access fails.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    private static List<KatSampleInfo> EnumerateSamplesFromStream(Stream stream,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         using var reader = new BinaryReader(stream, Encoding.ASCII, true);
 
         if (stream.Length < 4)
@@ -46,7 +66,7 @@ public static class KatExtractor
         }
 
         var entryCount = reader.ReadUInt32();
-        if (!TryReadEntries(stream, reader, entryCount, out var entries, out _))
+        if (!TryReadEntries(stream, reader, entryCount, out var entries, out _, cancellationToken))
         {
             return [];
         }
@@ -54,6 +74,7 @@ public static class KatExtractor
         var results = new List<KatSampleInfo>(entries.Length);
         for (var i = 0; i < entries.Length; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var entry = entries[i];
 
             if (entry.Size == 0 || entry.SampleRate == 0)
@@ -114,8 +135,85 @@ public static class KatExtractor
         }
     }
 
-    private static string? ExtractSingleFromStream(Stream stream, string stem, int sampleIndex, string outputDir)
+    /// <summary>Captures an original bank before extracting one raw sample through its existing decoder.</summary>
+    /// <param name="source">The borrowed bank; its source or archive lease remains owned by the caller.</param>
+    /// <param name="stem">The unchanged basename for the stem_index.wav output.</param>
+    /// <param name="sampleIndex">The original zero-based sample index.</param>
+    /// <param name="outputDir">The caller's existing preview destination.</param>
+    /// <param name="cancellationToken">Cancels capture, metadata and supported sample decoding boundaries.</param>
+    /// <returns>The original WAV path, or null for invalid, empty or unsupported samples and decoder/output failures.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The caller's request is canceled.</exception>
+    /// <exception cref="IOException">Source capture or owned-input retirement fails outside decoder normalization.</exception>
+    /// <remarks>The complete selected-entry and PCM arrays remain; only whole-bank buffering is removed.</remarks>
+    public static string? ExtractSingleSourceToWav(AssetSource source, string stem, int sampleIndex,
+        string outputDir, CancellationToken cancellationToken = default) =>
+        ReadCapturedSource(source, stream =>
+        {
+            try
+            {
+                return ExtractSingleFromStream(stream, stem, sampleIndex, outputDir, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return null;
+            }
+        }, cancellationToken);
+
+    /// <summary>Owns complete capture and retirement around metadata or the existing selected-sample policy.</summary>
+    /// <typeparam name="TResult">The unchanged metadata or path result.</typeparam>
+    /// <param name="source">The borrowed original bank, never disposed by this method.</param>
+    /// <param name="operation">The existing operation on a completed seekable snapshot positioned at zero.</param>
+    /// <param name="cancellationToken">Cancels capture and the operation's supported boundaries.</param>
+    /// <returns>The operation result after owned snapshot retirement.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The caller's request is canceled.</exception>
+    /// <exception cref="IOException">Capture, cursor closure, metadata or snapshot retirement fails.</exception>
+    /// <remarks>The original source cursor closes before operation admission. Existing retirement markers retain
+    /// active failures and completed results; the caller keeps its source lease until marked cleanup completes.</remarks>
+    private static TResult ReadCapturedSource<TResult>(AssetSource source, Func<Stream, TResult> operation,
+        CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (source is ArchiveAssetSource { Entry.Size: > int.MaxValue } archived)
+        {
+            throw new InvalidDataException(
+                $"{archived.Backend.DisplayPath}::{archived.Entry.FullName}: entry size {archived.Entry.Size} exceeds the 2 GB per-entry limit.");
+        }
+
+        var snapshot = AudioSourceInput.PrepareSnapshot(source, cancellationToken);
+        TResult result = default!;
+        Exception? failure = null;
+        try
+        {
+            result = operation(snapshot.Stream);
+            cancellationToken.ThrowIfCancellationRequested();
+            return result;
+        }
+        catch (Exception error)
+        {
+            failure = error;
+            throw;
+        }
+        finally { AudioSourceInput.RetireSnapshot(snapshot, failure, result); }
+    }
+
+    /// <summary>Decodes only the original selected entry and retains the existing raw sample output policy.</summary>
+    /// <param name="stream">The caller-owned seekable bank positioned at its header.</param>
+    /// <param name="stem">The original output basename.</param>
+    /// <param name="sampleIndex">The original zero-based sample index.</param>
+    /// <param name="outputDir">The caller's output destination.</param>
+    /// <param name="cancellationToken">Cancels metadata and the existing token-aware decoder loops.</param>
+    /// <returns>The original WAV path, or null for an invalid range, zero data, unsupported encoding or empty PCM.</returns>
+    /// <exception cref="IOException">Metadata access or WAV output fails.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    private static string? ExtractSingleFromStream(Stream stream, string stem, int sampleIndex, string outputDir,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         using var reader = new BinaryReader(stream, Encoding.ASCII, true);
 
         if (stream.Length < 4)
@@ -134,6 +232,7 @@ public static class KatExtractor
 
         stream.Position = 4 + (long)sampleIndex * EntrySize;
         var entry = ReadEntry(reader);
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (entry.Size == 0 || entry.SampleRate == 0)
         {
@@ -149,6 +248,7 @@ public static class KatExtractor
 
         stream.Position = entry.Offset;
         var rawData = reader.ReadBytes((int)entry.Size);
+        cancellationToken.ThrowIfCancellationRequested();
         if (IsAllZeros(rawData))
         {
             return null;
@@ -156,9 +256,9 @@ public static class KatExtractor
 
         var pcm = entry.Bits switch
         {
-            4 => DecodeAicaAdpcm(rawData),
-            8 => DecodePcm8(rawData),
-            0 or 16 => DecodePcm16(rawData),
+            4 => DecodeAicaAdpcm(rawData, cancellationToken),
+            8 => DecodePcm8(rawData, cancellationToken),
+            0 or 16 => DecodePcm16(rawData, cancellationToken),
             _ => []
         };
 
@@ -168,7 +268,9 @@ public static class KatExtractor
         }
 
         var wavPath = Path.Combine(outputDir, $"{stem}_{sampleIndex:D3}.wav");
+        cancellationToken.ThrowIfCancellationRequested();
         WavWriter.WritePcm16(wavPath, (int)entry.SampleRate, 1, pcm);
+        cancellationToken.ThrowIfCancellationRequested();
         return wavPath;
     }
 

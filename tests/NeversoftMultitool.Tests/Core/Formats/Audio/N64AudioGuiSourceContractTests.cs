@@ -200,8 +200,14 @@ public sealed class N64AudioGuiSourceContractTests
         var load = Method(tab, "private async Task<bool> LoadChildrenAsync(");
         ContainsCode(load, "await Task.Run( () => AudioConverterTabOperations.EnumerateChildren(parent, token), token)");
         AssertBefore(load, "var children = await Task.Run(", "parent.CachedChildren = children");
-        AssertBefore(load, "token.IsCancellationRequested || _disposed || !_parentFiles.Contains(parent)",
+        AssertBefore(load, "token.IsCancellationRequested || _disposed || !ReferenceEquals(_source, source)",
             "parent.CachedChildren = children");
+        AssertBefore(load, "!_parentFiles.Contains(parent)", "parent.CachedChildren = children");
+        AssertBefore(load, "var source = _source;", "source.AcquireLease()");
+        AssertBefore(load, "source.AcquireLease()", "var children = await Task.Run(");
+        AssertBefore(load, "AudioSourceInput.GetRetirement(ex)", "if (ex is OperationCanceledException)");
+        AssertBefore(load, "new MediaInputOwner(retirement, sourceLease)",
+            "await RetainFailedAudioProbeAsync(ex, inputs)");
 
         var request = Method(tab, "private void OnBrowserExpansionRequested(");
         AssertBefore(request, "!_disposed && _sourceReady && _parentFiles.Contains(parent)",

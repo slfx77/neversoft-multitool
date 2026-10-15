@@ -211,6 +211,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             return KatExtractor.ExtractSourceToWav(source, stem, output, cancellationToken);
         }
 
+        if (request.Payload is null && request.AudioFormat == "VAB")
+        {
+            return VabExtractor.ExtractSourceToWav(source, stem, output, request.SampleRate, cancellationToken);
+        }
+
         if (request.Payload is null && request.AudioFormat == "PMF")
         {
             return PsmfAudioExtractor.ConvertSourceToWav(source, stem, output, cancellationToken);

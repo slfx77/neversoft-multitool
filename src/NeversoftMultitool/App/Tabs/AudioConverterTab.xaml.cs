@@ -1351,14 +1351,25 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     /// <param name="parent">The original parent row.</param>
     /// <param name="token">The originating source cancellation token.</param>
     /// <returns>Whether the children or failure diagnostic still belong to the current row.</returns>
+    /// <remarks>The source lease is captured before scheduling. Failed cursor or snapshot retirement is
+    /// retained ahead of that lease before cancellation or stale-row handling can suppress its diagnostic.</remarks>
     private async Task<bool> LoadChildrenAsync(AudioFileEntry parent, CancellationToken token)
     {
+        var source = _source;
+        if (source is null)
+        {
+            return false;
+        }
+
+        MediaInputLease? sourceLease = null;
         var status = StatusServices;
         try
         {
+            sourceLease = source.AcquireLease();
             var children = await Task.Run(
                 () => AudioConverterTabOperations.EnumerateChildren(parent, token), token);
-            if (token.IsCancellationRequested || _disposed || !_parentFiles.Contains(parent))
+            if (token.IsCancellationRequested || _disposed || !ReferenceEquals(_source, source)
+                || !_parentFiles.Contains(parent))
             {
                 return false;
             }
@@ -1377,14 +1388,26 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             _browser.Refresh();
             return true;
         }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
         catch (Exception ex)
         {
+            if (AudioSourceInput.GetRetirement(ex) is { } retirement)
+            {
+                IAsyncDisposable inputs = retirement;
+                if (sourceLease is not null)
+                {
+                    inputs = new MediaInputOwner(retirement, sourceLease);
+                    sourceLease = null;
+                }
+                await RetainFailedAudioProbeAsync(ex, inputs);
+            }
+            if (ex is OperationCanceledException)
+            {
+                return false;
+            }
+
             Trace.TraceError("Audio child metadata failed: {0}", ex);
-            if (token.IsCancellationRequested || _disposed || !_parentFiles.Contains(parent))
+            if (token.IsCancellationRequested || _disposed || !ReferenceEquals(_source, source)
+                || !_parentFiles.Contains(parent))
             {
                 return false;
             }
@@ -1395,6 +1418,14 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             status.SetStatus($"{parent.FileName}: {ex.Message}");
             _browser.Refresh();
             return true;
+        }
+        finally
+        {
+            if (sourceLease is not null)
+            {
+                try { await sourceLease.DisposeAsync(); }
+                catch (Exception error) { await RetainFailedAudioProbeAsync(error, sourceLease); }
+            }
         }
     }
 

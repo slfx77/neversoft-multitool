@@ -39,11 +39,32 @@ public static class VabExtractor
         return EnumerateSamplesFromStream(stream);
     }
 
-    private static List<VabSampleInfo> EnumerateSamplesFromStream(Stream stream)
+    /// <summary>Enumerates an original asset after its complete encoded bank has been captured and its cursor closed.</summary>
+    /// <param name="source">The borrowed asset; its source or archive lease remains owned by the caller.</param>
+    /// <param name="cancellationToken">Cancels capture, metadata reads and traversal between samples.</param>
+    /// <returns>The original nonzero sample identities, suggested rates and nullable decoded frame counts.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The caller's request is canceled.</exception>
+    /// <exception cref="IOException">Source capture, metadata access or owned-cursor retirement fails.</exception>
+    /// <remarks>Shared's seekable snapshot bounds capture memory; it owns temporary disk proportional to the bank.
+    /// A source using the base OpenRead implementation can still allocate its existing ReadBytes payload.</remarks>
+    public static List<VabSampleInfo> EnumerateSamples(AssetSource source,
+        CancellationToken cancellationToken = default) =>
+        ReadCapturedSource(source, stream => EnumerateSamplesFromStream(stream, cancellationToken), cancellationToken);
+
+    /// <summary>Projects the unchanged bank layout and per-sample end markers from a borrowed seekable cursor.</summary>
+    /// <param name="stream">The input positioned at the VAB header; ownership remains with the caller.</param>
+    /// <param name="cancellationToken">Cancels metadata reads and traversal between samples.</param>
+    /// <returns>The original ordered sample metadata, or an empty list for an unrecognized header.</returns>
+    /// <exception cref="IOException">The borrowed cursor cannot supply the existing metadata grammar.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    private static List<VabSampleInfo> EnumerateSamplesFromStream(Stream stream,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         using var reader = new BinaryReader(stream, Encoding.ASCII, true);
 
-        var layout = ReadLayout(reader);
+        var layout = ReadLayout(reader, cancellationToken);
         if (layout == null)
         {
             return [];
@@ -53,6 +74,7 @@ public static class VabExtractor
         var sampleOffset = layout.VagDataOffset + layout.VagSizes[0];
         for (var v = 1; v <= layout.Header.VagCount && v < VagSizeTableEntries; v++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var size = layout.VagSizes[v];
             if (size <= 0)
             {
@@ -63,6 +85,7 @@ public static class VabExtractor
             if (IsDataRangeWithinStream(sampleOffset, size, stream.Length))
             {
                 decodedFrameCount = CountDecodedSamples(stream, sampleOffset, size);
+                cancellationToken.ThrowIfCancellationRequested();
             }
 
             results.Add(new VabSampleInfo(
@@ -118,12 +141,52 @@ public static class VabExtractor
         }
     }
 
+    /// <summary>Prepares one original bank with bounded capture memory before extracting a selected waveform.</summary>
+    /// <param name="source">The borrowed asset whose source or archive lease remains owned by the caller.</param>
+    /// <param name="stem">The unchanged basename for the stem_index.wav preview output.</param>
+    /// <param name="sampleIndex">The original one-based VAG index, including sparse bank slots.</param>
+    /// <param name="outputDir">The caller's existing preview destination.</param>
+    /// <param name="sampleRate">A positive override, or zero to use the original tone-table rate.</param>
+    /// <param name="cancellationToken">Cancels capture, metadata and the boundaries around decoding and writing.</param>
+    /// <returns>The original WAV path, or null for a decoder, selected-range or output failure.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The caller's request is canceled.</exception>
+    /// <exception cref="IOException">Source capture or owned-input retirement fails before or after decoding.</exception>
+    /// <remarks>The existing complete selected-VAG and PCM allocations remain; only whole-bank buffering is removed.</remarks>
+    public static string? ExtractSingleSourceToWav(AssetSource source, string stem, int sampleIndex,
+        string outputDir, int sampleRate = 0, CancellationToken cancellationToken = default) =>
+        ReadCapturedSource(source, stream =>
+        {
+            try
+            {
+                return ExtractSingleToWavFromStream(stream, stem, sampleIndex, outputDir, sampleRate, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return null;
+            }
+        }, cancellationToken);
+
+    /// <summary>Extracts one admitted waveform through the existing decoder and filename/rate policy.</summary>
+    /// <param name="stream">The caller-owned seekable bank cursor positioned at its header.</param>
+    /// <param name="stem">The original output basename.</param>
+    /// <param name="sampleIndex">The original one-based VAG index.</param>
+    /// <param name="outputDir">The caller's output destination.</param>
+    /// <param name="sampleRate">A positive override, or zero for tone-table interpretation.</param>
+    /// <param name="cancellationToken">Cancels metadata and boundaries around complete waveform decoding and writing.</param>
+    /// <returns>The WAV path, or null for an invalid index, range or empty waveform.</returns>
+    /// <exception cref="IOException">Existing metadata reads or WAV writing fail.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
     private static string? ExtractSingleToWavFromStream(
-        Stream stream, string stem, int sampleIndex, string outputDir, int sampleRate)
+        Stream stream, string stem, int sampleIndex, string outputDir, int sampleRate,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         using var reader = new BinaryReader(stream, Encoding.ASCII, true);
 
-        var layout = ReadLayout(reader);
+        var layout = ReadLayout(reader, cancellationToken);
         if (layout == null || sampleIndex < 1 || sampleIndex > layout.Header.VagCount ||
             sampleIndex >= VagSizeTableEntries)
         {
@@ -139,6 +202,7 @@ public static class VabExtractor
         var currentOffset = layout.VagDataOffset;
         for (var v = 0; v < sampleIndex; v++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             currentOffset += layout.VagSizes[v];
         }
 
@@ -149,7 +213,9 @@ public static class VabExtractor
 
         stream.Position = currentOffset;
         var vagData = reader.ReadBytes(size);
+        cancellationToken.ThrowIfCancellationRequested();
         var pcm = SpuAdpcm.Decode(vagData);
+        cancellationToken.ThrowIfCancellationRequested();
         if (pcm.Length == 0)
         {
             return null;
@@ -158,6 +224,7 @@ public static class VabExtractor
         var wavPath = Path.Combine(outputDir, $"{stem}_{sampleIndex:D3}.wav");
         var resolvedSampleRate = sampleRate > 0 ? sampleRate : GetSuggestedSampleRate(layout, sampleIndex);
         WavWriter.WritePcm16(wavPath, resolvedSampleRate, 1, pcm);
+        cancellationToken.ThrowIfCancellationRequested();
         return wavPath;
     }
 
@@ -190,12 +257,88 @@ public static class VabExtractor
         }
     }
 
-    private static AudioConvertResult ExtractToWavFromStream(
-        Stream stream, string stem, string outputDir, int sampleRate)
+    /// <summary>Captures one complete original bank before applying its unchanged sample preflight and extraction.</summary>
+    /// <param name="source">The borrowed asset whose source or archive lease remains owned by the caller.</param>
+    /// <param name="stem">The preplanned bank subdirectory name.</param>
+    /// <param name="outputDir">The caller's output root.</param>
+    /// <param name="sampleRate">A positive override, or zero for tone-table interpretation; the default remains 11025 Hz.</param>
+    /// <param name="cancellationToken">Cancels capture, metadata, preflight and boundaries between waveform outputs.</param>
+    /// <returns>The original extraction result; decoder and output failures retain their ErrorMessage policy.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The caller's request is canceled; successful prior outputs remain.</exception>
+    /// <exception cref="IOException">Source capture or owned-input retirement fails outside decoder normalization.</exception>
+    /// <remarks>Capture completes and its source cursor closes before any output is opened. Per-VAG and PCM arrays remain.</remarks>
+    public static AudioConvertResult ExtractSourceToWav(AssetSource source, string stem, string outputDir,
+        int sampleRate = DefaultSampleRate, CancellationToken cancellationToken = default) =>
+        ReadCapturedSource(source, stream =>
+        {
+            try
+            {
+                return ExtractToWavFromStream(stream, stem, outputDir, sampleRate, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (Exception error)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return new AudioConvertResult { ErrorMessage = error.Message };
+            }
+        }, cancellationToken);
+
+    /// <summary>Owns one Shared snapshot around a caller's existing metadata or decoder policy.</summary>
+    /// <typeparam name="TResult">The unchanged metadata, path or conversion result.</typeparam>
+    /// <param name="source">The borrowed original asset; this method owns only its opened cursor and completed snapshot.</param>
+    /// <param name="operation">The existing operation over the completed seekable bank positioned at zero.</param>
+    /// <param name="cancellationToken">Cancels complete capture and the original operation's supported boundaries.</param>
+    /// <returns>The operation result after snapshot retirement.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The caller's request is canceled.</exception>
+    /// <exception cref="IOException">Capture, cursor closure, metadata or snapshot retirement fails.</exception>
+    /// <remarks>Capture and original cursor closure precede operation admission. Failed retirement retains an active
+    /// failure or completed result through AudioSourceInput's existing markers without owning the source lease.</remarks>
+    private static TResult ReadCapturedSource<TResult>(AssetSource source, Func<Stream, TResult> operation,
+        CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (source is ArchiveAssetSource { Entry.Size: > int.MaxValue } archived)
+        {
+            throw new InvalidDataException(
+                $"{archived.Backend.DisplayPath}::{archived.Entry.FullName}: entry size {archived.Entry.Size} exceeds the 2 GB per-entry limit.");
+        }
+
+        var snapshot = AudioSourceInput.PrepareSnapshot(source, cancellationToken);
+        TResult result = default!;
+        Exception? failure = null;
+        try
+        {
+            result = operation(snapshot.Stream);
+            cancellationToken.ThrowIfCancellationRequested();
+            return result;
+        }
+        catch (Exception error)
+        {
+            failure = error;
+            throw;
+        }
+        finally { AudioSourceInput.RetireSnapshot(snapshot, failure, result); }
+    }
+
+    /// <summary>Preflights every original waveform before writing ordered outputs through the existing SPU decoder.</summary>
+    /// <param name="stream">The caller-owned seekable bank cursor positioned at its header.</param>
+    /// <param name="stem">The original bank subdirectory name.</param>
+    /// <param name="outputDir">The output root retained by the caller.</param>
+    /// <param name="sampleRate">A positive override, or zero for tone-table interpretation.</param>
+    /// <param name="cancellationToken">Cancels metadata, preflight and the boundaries around each waveform decode/write.</param>
+    /// <returns>The original validation error or successful waveform count.</returns>
+    /// <exception cref="IOException">Existing metadata reads or WAV writing fail.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled; successful prior outputs remain.</exception>
+    private static AudioConvertResult ExtractToWavFromStream(
+        Stream stream, string stem, string outputDir, int sampleRate, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         using var reader = new BinaryReader(stream, Encoding.ASCII, true);
 
-        var layout = ReadLayout(reader);
+        var layout = ReadLayout(reader, cancellationToken);
         if (layout == null)
         {
             return new AudioConvertResult { ErrorMessage = "Invalid VAB header (missing pBAV magic)" };
@@ -204,6 +347,7 @@ public static class VabExtractor
         var preflightOffset = layout.VagDataOffset;
         for (var v = 0; v < VagSizeTableEntries; v++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var size = layout.VagSizes[v];
             if (size <= 0)
             {
@@ -229,6 +373,7 @@ public static class VabExtractor
         var currentOffset = layout.VagDataOffset;
         for (var v = 0; v < VagSizeTableEntries; v++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var size = layout.VagSizes[v];
             if (size <= 0)
             {
@@ -239,13 +384,16 @@ public static class VabExtractor
             {
                 stream.Position = currentOffset;
                 var vagData = reader.ReadBytes(size);
+                cancellationToken.ThrowIfCancellationRequested();
                 var pcm = SpuAdpcm.Decode(vagData);
+                cancellationToken.ThrowIfCancellationRequested();
 
                 if (pcm.Length > 0)
                 {
                     var wavPath = Path.Combine(outDir, $"{v:D3}.wav");
                     var resolvedSampleRate = sampleRate > 0 ? sampleRate : GetSuggestedSampleRate(layout, v);
                     WavWriter.WritePcm16(wavPath, resolvedSampleRate, 1, pcm);
+                    cancellationToken.ThrowIfCancellationRequested();
                     filesWritten++;
                 }
             }
@@ -264,28 +412,44 @@ public static class VabExtractor
                size <= streamLength - offset;
     }
 
-    private static VabLayout? ReadLayout(BinaryReader reader)
+    /// <summary>Reads the unchanged header, complete program/tone tables and fixed VAG size table.</summary>
+    /// <param name="reader">The borrowed seekable bank reader positioned at its header.</param>
+    /// <param name="cancellationToken">Cancels between bounded metadata reads.</param>
+    /// <returns>The original layout, or null when the header is unrecognized.</returns>
+    /// <exception cref="IOException">The original table grammar cannot be read.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    private static VabLayout? ReadLayout(BinaryReader reader, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var header = ReadHeader(reader);
         if (header == null)
         {
             return null;
         }
 
-        var programToneCounts = ReadProgramToneCounts(reader, header.ProgramCount);
-        var toneMap = ReadToneMap(reader, header.ProgramCount, header.VagCount, programToneCounts);
-        var vagSizes = ReadVagSizes(reader);
+        var programToneCounts = ReadProgramToneCounts(reader, header.ProgramCount, cancellationToken);
+        var toneMap = ReadToneMap(reader, header.ProgramCount, header.VagCount, programToneCounts, cancellationToken);
+        var vagSizes = ReadVagSizes(reader, cancellationToken);
 
         return new VabLayout(header, vagSizes, toneMap, reader.BaseStream.Position);
     }
 
-    private static int[] ReadProgramToneCounts(BinaryReader reader, int programCount)
+    /// <summary>Reads each original program's first-byte tone count without changing table stride.</summary>
+    /// <param name="reader">The borrowed bank reader.</param>
+    /// <param name="programCount">The original header's program count.</param>
+    /// <param name="cancellationToken">Cancels between program entries.</param>
+    /// <returns>One tone count per original program.</returns>
+    /// <exception cref="IOException">The table cannot be read.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    private static int[] ReadProgramToneCounts(BinaryReader reader, int programCount,
+        CancellationToken cancellationToken)
     {
         var toneCounts = new int[programCount];
         reader.BaseStream.Position = ProgramTableOffset;
 
         for (var programIndex = 0; programIndex < programCount; programIndex++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             toneCounts[programIndex] = reader.ReadByte();
             reader.BaseStream.Position += ProgramEntrySize - 1;
         }
@@ -293,11 +457,21 @@ public static class VabExtractor
         return toneCounts;
     }
 
+    /// <summary>Retains the original per-VAG majority tone and earliest-occurrence tie-breaking policy.</summary>
+    /// <param name="reader">The borrowed bank reader.</param>
+    /// <param name="programCount">The original number of programs.</param>
+    /// <param name="vagCount">The original highest waveform index.</param>
+    /// <param name="programToneCounts">The previously read counts, one per program.</param>
+    /// <param name="cancellationToken">Cancels between fixed-size tone entries.</param>
+    /// <returns>The original tone interpretation, or an empty map for an incomplete tone table.</returns>
+    /// <exception cref="IOException">The tone table cannot be read.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
     private static Dictionary<int, VabToneInfo> ReadToneMap(
         BinaryReader reader,
         int programCount,
         int vagCount,
-        int[] programToneCounts)
+        int[] programToneCounts,
+        CancellationToken cancellationToken)
     {
         var toneInfos = new Dictionary<int, List<VabToneInfo>>();
         reader.BaseStream.Position = ProgramTableOffset + ProgramSlots * ProgramEntrySize;
@@ -307,6 +481,7 @@ public static class VabExtractor
             var toneCount = Math.Min(programToneCounts[programIndex], TonesPerProgram);
             for (var toneIndex = 0; toneIndex < TonesPerProgram; toneIndex++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var toneBytes = reader.ReadBytes(ToneEntrySize);
                 if (toneBytes.Length < ToneEntrySize)
                 {
@@ -336,6 +511,7 @@ public static class VabExtractor
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return toneInfos.ToDictionary(
             static pair => pair.Key,
             static pair => pair.Value
@@ -346,11 +522,18 @@ public static class VabExtractor
                 .First());
     }
 
-    private static int[] ReadVagSizes(BinaryReader reader)
+    /// <summary>Reads all 256 original encoded waveform extents in eight-byte units.</summary>
+    /// <param name="reader">The borrowed bank reader positioned at the size table.</param>
+    /// <param name="cancellationToken">Cancels between size entries.</param>
+    /// <returns>The complete original byte extents, including reserved and zero slots.</returns>
+    /// <exception cref="IOException">The size table cannot be read.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    private static int[] ReadVagSizes(BinaryReader reader, CancellationToken cancellationToken)
     {
         var vagSizes = new int[VagSizeTableEntries];
         for (var i = 0; i < VagSizeTableEntries; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             vagSizes[i] = reader.ReadUInt16() * 8;
         }
 
