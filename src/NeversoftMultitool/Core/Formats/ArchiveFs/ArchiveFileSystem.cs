@@ -3,6 +3,7 @@ using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.N64;
 using NeversoftMultitool.Core.Formats.Nds;
+using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Processes;
 
@@ -271,12 +272,16 @@ public static class ArchiveFileSystem
         List<ArchiveEntry> entries;
         try
         {
+            if (type == ArchiveAssetType.Pak)
+            {
+                return OpenNestedPak(data, entryName, displayPath, containerPath, nestingDepth,
+                    parent, reload, companionData, reloadCompanion);
+            }
             entries = type switch
             {
                 ArchiveAssetType.Pre => PreArchive.GetFileList(data),
                 ArchiveAssetType.CompressedPre => CompressedPreArchive.GetFileList(data),
                 ArchiveAssetType.Pkr => PkrArchive.GetFileList(data),
-                ArchiveAssetType.Pak => PakArchive.GetFileList(data, companionData != null, entryName),
                 ArchiveAssetType.Sdat => SdatArchive.BuildFileList(data),
                 ArchiveAssetType.J2meResource => J2MeResourceArchive.GetFileList(data),
                 ArchiveAssetType.Zodiac => ZodiacArchive.GetFileList(data),
@@ -298,6 +303,70 @@ public static class ArchiveFileSystem
         return new BufferArchiveFileSystem(
             data, displayPath, containerPath, type.Value, nestingDepth, entries, parent,
             reload, companionData, reloadCompanion);
+    }
+
+    /// <summary>Shares decoded PAK coordinates between nested listing, members and weak-buffer reloads.</summary>
+    /// <param name="data">The completely admitted encoded primary bytes, borrowed for preparation only.</param>
+    /// <param name="entryName">The original primary name retaining platform suffix interpretation.</param>
+    /// <param name="displayPath">The unchanged nested display identity.</param>
+    /// <param name="containerPath">The original outer container path, never reopened here.</param>
+    /// <param name="nestingDepth">The already admitted child nesting depth.</param>
+    /// <param name="parent">The borrowed original filesystem, retained through use by its caller.</param>
+    /// <param name="reload">Reloads encoded primary bytes from the exact original parent occurrence.</param>
+    /// <param name="companionData">The selected encoded PAB or MPK bytes, or null when absent.</param>
+    /// <param name="reloadCompanion">Reloads that exact encoded companion when its decoded buffer is collected.</param>
+    /// <returns>A weak-buffer child using decoded coordinates, or null for the existing empty catalog gate.</returns>
+    /// <remarks>Existing wrapper decoders retain complete encoded and decoded arrays. Temporary views borrow
+    /// those bytes without taking the parent or its lease. Reload closures retain only original reload callbacks
+    /// and the captured codec; they do not pin decoded arrays. Synchronous codecs retain their existing lack of
+    /// token checks. Malformed wrapped companions now fail admission instead of exposing encoded member bytes.</remarks>
+    private static BufferArchiveFileSystem? OpenNestedPak(byte[] data, string entryName, string displayPath,
+        string containerPath, int nestingDepth, IArchiveFileSystem? parent, Func<byte[]> reload,
+        byte[]? companionData, Func<byte[]>? reloadCompanion)
+    {
+        var (coordinates, codec) = PakArchive.DecodeWrapper(data);
+        using var input = new BorrowedMemoryReadStream(coordinates);
+        using var prepared = new PakArchivePreparation(input, entryName);
+        prepared.Initialize();
+        var entries = PakArchive.GetFileList(prepared, companionData is not null);
+        if (entries.Count == 0)
+        {
+            return null;
+        }
+        var companion = companionData is null ? null : DecodeNestedPakCompanion(companionData, codec);
+        Func<byte[]>? companionReload = reloadCompanion is null ? null
+            : () => DecodeNestedPakCompanion(reloadCompanion(), codec);
+        return new BufferArchiveFileSystem(coordinates, displayPath, containerPath,
+            ArchiveAssetType.Pak, nestingDepth, entries, parent, () => ReloadNestedPak(reload, codec),
+            companion, companionReload);
+    }
+
+    /// <summary>Recreates primary decoded coordinates without changing the captured wrapper interpretation.</summary>
+    /// <param name="reload">The original parent-occurrence callback supplying encoded primary bytes.</param>
+    /// <param name="codec">The codec captured when the original catalog was admitted.</param>
+    /// <returns>The unchanged decoder's independently owned coordinate array.</returns>
+    /// <exception cref="InvalidDataException">Reloaded bytes no longer use the catalog's wrapper interpretation.</exception>
+    /// <remarks>Original callback failures and retirement markers propagate without normalization or cleanup.</remarks>
+    private static byte[] ReloadNestedPak(Func<byte[]> reload, PakArchive.PakWrapperCodec codec)
+    {
+        var (coordinates, currentCodec) = PakArchive.DecodeWrapper(reload());
+        if (currentCodec != codec)
+        {
+            throw new InvalidDataException("PAK reload no longer matches its captured wrapper interpretation.");
+        }
+        return coordinates;
+    }
+
+    /// <summary>Uses the existing primary-selected codec to restore the selected companion's decoded coordinates.</summary>
+    /// <param name="encoded">The complete original companion bytes, borrowed by the existing view.</param>
+    /// <param name="codec">The original primary wrapper interpretation; None preserves raw companion bytes.</param>
+    /// <returns>The exact raw or decoded companion coordinate array.</returns>
+    /// <remarks>No original parent or source is owned or reopened. Invalid wrapper data propagates through
+    /// existing admission or reload failure policy; the existing LZSS whole-array fallback remains.</remarks>
+    private static byte[] DecodeNestedPakCompanion(byte[] encoded, PakArchive.PakWrapperCodec codec)
+    {
+        using var companion = new PakArchiveData(encoded);
+        return PakArchivePreparation.DecodeCompanion(companion, codec);
     }
 
     /// <summary>

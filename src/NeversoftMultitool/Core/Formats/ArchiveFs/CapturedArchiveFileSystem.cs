@@ -8,7 +8,7 @@ using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 
-/// <summary>Reads nested PKR, PRE-family and SDAT archives from independent bounded captures instead of retained container arrays.</summary>
+/// <summary>Reads nested PKR, PRE-family, SDAT and unwrapped PAK archives from independent bounded captures.</summary>
 /// <remarks>The caller retains its source lease and drains reads before filesystem disposal. Member preparation
 /// is serialized; admitted member cursors own separate snapshots and survive this filesystem's retirement.
 /// The original grammars, eager complete-input admission and requested-entry array API remain unchanged.</remarks>
@@ -23,23 +23,147 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
     ];
     private readonly Lock _gate = new();
     private readonly ArchiveSnapshotPreparation _preparation;
+    private readonly ArchiveSnapshotPreparation? _companion;
     private readonly MediaInputOwner _inputOwner;
     private bool _disposed;
 
     /// <summary>Adopts a completely captured archive after the original member cursor has retired.</summary>
     /// <param name="parent">The borrowed original archive, never owned by this child.</param>
     /// <param name="entry">The exact selected occurrence, used only for original display identity.</param>
-    /// <param name="type">The original PKR, plain/compressed PRE or SDAT entry interpretation.</param>
+    /// <param name="type">The original PKR, plain/compressed PRE, SDAT or unwrapped PAK interpretation.</param>
     /// <param name="entries">The unchanged ordered catalog.</param>
     /// <param name="preparation">The initialized holder of the private captured input.</param>
     /// <param name="inputOwner">The existing owner retaining that holder through retryable retirement.</param>
+    /// <param name="companion">The exact selected PAK companion capture, or null when none was admitted.</param>
     private CapturedArchiveFileSystem(IArchiveFileSystem parent, ArchiveEntry entry, ArchiveAssetType type, List<ArchiveEntry> entries,
-        ArchiveSnapshotPreparation preparation, MediaInputOwner inputOwner)
+        ArchiveSnapshotPreparation preparation, MediaInputOwner inputOwner, ArchiveSnapshotPreparation? companion = null)
         : base($"{parent.DisplayPath}::{entry.FullName}", parent.ContainerPath, type,
             parent.NestingDepth + 1, entries, parent)
     {
         _preparation = preparation;
+        _companion = companion;
         _inputOwner = inputOwner;
+    }
+
+    /// <summary>Captures an unwrapped nested PAK and its exact optional sibling without whole-container arrays.</summary>
+    /// <param name="parent">The borrowed original filesystem, retained through admission by its caller.</param>
+    /// <param name="entry">The exact primary occurrence; its name retains original platform interpretation.</param>
+    /// <param name="cancellationToken">Cancels complete captures and admission, not subsequent child reads.</param>
+    /// <returns>The independently captured child, or null to retain the existing compressed-wrapper fallback.</returns>
+    /// <remarks>The bounded raw probe does not decode wrappers. Nonraw inputs close this probe cursor before
+    /// returning to the legacy array route. Raw inputs close both original cursors before publication. The
+    /// original descriptor-size companion gate, first path occurrence and unreadable-companion policy remain.</remarks>
+    /// <exception cref="InvalidDataException">A raw table has no entries or a captured range violates its old limit.</exception>
+    /// <exception cref="IOException">Capture or original-cursor retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">Capture or admission was canceled.</exception>
+    internal static CapturedArchiveFileSystem? TryOpenNestedPak(IArchiveFileSystem parent, ArchiveEntry entry,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (parent is FileArchiveFileSystem or BufferArchiveFileSystem && entry.Size > int.MaxValue)
+        {
+            throw new InvalidDataException(
+                $"{parent.DisplayPath}::{entry.FullName}: entry size {entry.Size} exceeds the 2 GB per-entry limit.");
+        }
+
+        const string retirementPrefix = "CapturedArchiveFileSystem.NestedPakInput";
+        var source = OpenOriginal(parent, entry, cancellationToken);
+        var preparation = TakeNestedInput(source, "PAK", retirementPrefix);
+        var owner = new MediaInputOwner(preparation);
+        try
+        {
+            bool isRaw;
+            using (var input = ArchiveSnapshotPreparation.BorrowInput(source, "PAK"))
+            using (var probe = new PakArchiveData(input))
+            {
+                isRaw = PakArchive.IsPakTable(probe);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!isRaw)
+            {
+                try
+                {
+                    AssetInputRetirement.RetireOwner(owner);
+                }
+                catch (Exception failure)
+                {
+                    failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
+                    throw;
+                }
+                return null;
+            }
+
+            InitializeNestedInput(preparation, cancellationToken);
+            // Recheck the stable capture before the preparation API can choose a wrapper decoder.
+            using (var capturedProbe = new PakArchiveData(preparation.Stream))
+            {
+                if (!PakArchive.IsPakTable(capturedProbe))
+                {
+                    throw new InvalidDataException("The captured nested PAK is not an unwrapped table.");
+                }
+            }
+            var companion = TryCapturePakCompanion(parent, entry, cancellationToken);
+            if (companion is not null)
+            {
+                owner = new MediaInputOwner(companion, owner);
+            }
+            using var prepared = new PakArchivePreparation(preparation.Stream, entry.Name);
+            prepared.Initialize();
+            var entries = PakArchive.GetFileList(prepared, companion is not null);
+            if (entries.Count == 0)
+            {
+                throw new InvalidDataException("The nested PAK contains no entries.");
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            return new CapturedArchiveFileSystem(parent, entry, ArchiveAssetType.Pak, entries,
+                preparation, owner, companion);
+        }
+        catch (Exception failure)
+        {
+            AssetInputRetirement.RetireFailedAdmission(failure, [owner], retirementPrefix);
+            throw;
+        }
+    }
+
+    /// <summary>Captures only the first original same-directory PAB or MPK selected by the existing path index.</summary>
+    /// <param name="parent">The borrowed filesystem supplying original path occurrence precedence.</param>
+    /// <param name="primary">The original primary name and directory, without another primary lookup.</param>
+    /// <param name="cancellationToken">Cancels optional capture; cancellation and marked cleanup remain terminal.</param>
+    /// <returns>The completely captured companion, or null for a stub, missing or ordinarily unreadable sibling.</returns>
+    private static ArchiveSnapshotPreparation? TryCapturePakCompanion(IArchiveFileSystem parent, ArchiveEntry primary,
+        CancellationToken cancellationToken)
+    {
+        var name = Path.GetFileName(PakArchive.GetPabPath(primary.Name));
+        var entry = parent.FindByPath(string.IsNullOrEmpty(primary.Directory) ? name : $"{primary.Directory}/{name}");
+        if (entry is not { Size: > 32 })
+        {
+            return null;
+        }
+
+        const string retirementPrefix = "CapturedArchiveFileSystem.NestedPakCompanion";
+        MediaInputOwner? owner = null;
+        try
+        {
+            var source = OpenOriginal(parent, entry, cancellationToken);
+            var preparation = TakeNestedInput(source, "PAB", retirementPrefix);
+            owner = new MediaInputOwner(preparation);
+            InitializeNestedInput(preparation, cancellationToken);
+            return preparation;
+        }
+        catch (Exception failure)
+        {
+            if (owner is not null)
+            {
+                AssetInputRetirement.RetireFailedAdmission(failure, [owner], retirementPrefix);
+            }
+            if (failure is InvalidDataException or IOException or ArgumentException or OverflowException
+                && AssetInputRetirement.GetRetirement(failure, retirementPrefix + ".OptionalRetirement",
+                    [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]], []) is null)
+            {
+                return null;
+            }
+            throw;
+        }
     }
 
     /// <summary>Captures the exact nested PKR, PRE-family or SDAT occurrence before applying its existing detector and metadata parser.</summary>
@@ -202,8 +326,8 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            var storedSize = ValidateStoredRange(entry);
-            using var stored = new BorrowedReadOnlyRangeStream(_preparation.Stream, entry.Offset, storedSize);
+            var (source, position, storedSize) = ResolveStoredRange(entry);
+            using var stored = new BorrowedReadOnlyRangeStream(source, position, storedSize);
             var bytes = new byte[storedSize];
             stored.ReadExactly(bytes);
             return ArchiveEntryDecoder.Decode(Type, entry, bytes);
@@ -226,8 +350,8 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
         {
             cancellationToken.ThrowIfCancellationRequested();
             ObjectDisposedException.ThrowIf(_disposed, this);
-            var storedSize = ValidateStoredRange(entry);
-            using var stored = new BorrowedReadOnlyRangeStream(_preparation.Stream, entry.Offset, storedSize);
+            var (source, position, storedSize) = ResolveStoredRange(entry);
+            using var stored = new BorrowedReadOnlyRangeStream(source, position, storedSize);
             if (entry.IsCompressed && Type == ArchiveAssetType.CompressedPre)
             {
                 return PreEntrySnapshot.Open(stored, storedSize, entry.Size, cancellationToken);
@@ -240,10 +364,10 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
 
     /// <summary>Preserves the former buffer backend's integer and complete stored-range admission.</summary>
     /// <param name="entry">The requested descriptor using the existing format's stored-size interpretation.</param>
-    /// <returns>The checked integer-sized stored payload extent.</returns>
+    /// <returns>The exact borrowed primary or companion, resolved position and checked stored extent.</returns>
     /// <exception cref="InvalidDataException">The decoded size exceeds the array limit or the stored range is invalid.</exception>
     /// <exception cref="OverflowException">The existing stored-size integer conversion overflows.</exception>
-    private int ValidateStoredRange(ArchiveEntry entry)
+    private (Stream Source, long Position, int StoredSize) ResolveStoredRange(ArchiveEntry entry)
     {
         if (entry.Size > int.MaxValue)
         {
@@ -251,14 +375,33 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
                 $"{DisplayPath}::{entry.FullName}: entry size {entry.Size} exceeds the 2 GB per-entry limit.");
         }
         var storedSize = checked((int)ArchiveEntryDecoder.GetStoredSize(Type, entry));
-        var sourceLength = _preparation.Stream.Length;
-        if (!IsRangeWithin(entry.Offset, storedSize, sourceLength))
+        var source = _preparation.Stream;
+        var position = entry.Offset;
+        if (Type == ArchiveAssetType.Pak)
+        {
+            if (entry.InCompanion)
+            {
+                if (_companion is null)
+                {
+                    throw new InvalidDataException(
+                        $"{DisplayPath}::{entry.FullName}: companion-resident entry but no data file found.");
+                }
+                source = _companion.Stream;
+            }
+            else if (!IsRangeWithin(position, storedSize, source.Length) && _companion is not null)
+            {
+                position -= source.Length;
+                source = _companion.Stream;
+            }
+        }
+        var sourceLength = source.Length;
+        if (!IsRangeWithin(position, storedSize, sourceLength))
         {
             throw new InvalidDataException(
-                $"{DisplayPath}::{entry.FullName}: data range starting at {entry.Offset} with length {storedSize} " +
+                $"{DisplayPath}::{entry.FullName}: data range starting at {position} with length {storedSize} " +
                 $"is outside the container (length {sourceLength}).");
         }
-        return storedSize;
+        return (source, position, storedSize);
     }
 
     /// <summary>Closes read admission and retries the same captured-input owner after earlier cleanup failure.</summary>

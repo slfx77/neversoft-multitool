@@ -154,6 +154,25 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
             }
         }
 
+        if (ext is ".pak" or ".apk")
+        {
+            try
+            {
+                var captured = CapturedArchiveFileSystem.TryOpenNestedPak(this, entry, cancellationToken);
+                if (captured is not null)
+                {
+                    return captured;
+                }
+            }
+            catch (Exception failure) when (failure is InvalidDataException or IOException or ArgumentException
+                                               or OverflowException
+                && AssetInputRetirement.GetRetirement(failure, "ArchiveFileSystemBase.NestedPakRetirement",
+                    [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]], []) is null)
+            {
+                return null;
+            }
+        }
+
         byte[] data;
         try
         {
