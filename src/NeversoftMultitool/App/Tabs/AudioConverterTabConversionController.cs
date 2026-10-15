@@ -167,7 +167,10 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
     /// <param name="cancelButton">The workflow's cancellation control.</param>
     /// <param name="conversionProgress">The native progress display.</param>
     /// <param name="source">The exact admitted source, retained independently until failed inputs can retire.</param>
+    /// <param name="sourceCatalog">The complete original ordered parent catalog for naming and input protection;
+    /// null preserves the legacy selected-row catalog. Every selected row must be present by reference.</param>
     /// <returns>The complete job task; repeated activation observes an existing job without overlapping writes.</returns>
+    /// <exception cref="ArgumentException">A selected row is absent from the supplied complete source catalog.</exception>
     public Task ConvertAsync(
         IReadOnlyList<AudioFileEntry> parentFiles,
         string outputDir,
@@ -176,7 +179,8 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
         Button convertButton,
         Button cancelButton,
         ProgressBar conversionProgress,
-        ExploreSourceLifetime source)
+        ExploreSourceLifetime source,
+        IReadOnlyList<AudioFileEntry>? sourceCatalog = null)
     {
         if (_disposed)
         {
@@ -196,11 +200,13 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
         }
 
         var entries = parentFiles.ToArray();
+        var catalog = sourceCatalog?.ToArray() ?? entries;
+        var outputStems = PlanOutputStems(entries, catalog);
         var midiOptions = MidiRenderOptions.FromSettings();
         Task? actionTask = null;
         ScopedWindowWorkflowServices? actionStatus = null;
         return _workflow.RunTrackedAsync(source.AcquireLease,
-            () => RunOwnedAsync(actionTask!, entries, outputDir, vabSampleRate, midiOptions,
+            () => RunOwnedAsync(actionTask!, entries, catalog, outputStems, outputDir, vabSampleRate, midiOptions,
                 (presentation.Dispatcher, actionStatus!), convertButton, cancelButton, conversionProgress,
                 _workflow.CaptureInputFailure()), task =>
             {
@@ -215,9 +221,35 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
             });
     }
 
+    /// <summary>Retains Convert All collision names when a checked subset is exported.</summary>
+    /// <param name="entries">The frozen selected rows in conversion order.</param>
+    /// <param name="sourceCatalog">The frozen complete original parent catalog, or the same selected snapshot for legacy callers.</param>
+    /// <returns>Selected stems from the complete catalog plan, matched by exact parent reference.</returns>
+    /// <exception cref="ArgumentException">A selected row is not part of the complete catalog.</exception>
+    private static IReadOnlyList<string> PlanOutputStems(AudioFileEntry[] entries, AudioFileEntry[] sourceCatalog)
+    {
+        var stems = AudioOutputStemPlanner.Plan(sourceCatalog
+            .Select(static entry => new AudioOutputStemInput(entry.FileName, entry.RelativePath)).ToArray());
+        if (ReferenceEquals(entries, sourceCatalog))
+        {
+            return stems;
+        }
+
+        Dictionary<AudioFileEntry, string> byReference = new(ReferenceEqualityComparer.Instance);
+        for (var index = 0; index < sourceCatalog.Length; index++)
+        {
+            byReference.TryAdd(sourceCatalog[index], stems[index]);
+        }
+        return entries.Select(entry => byReference.TryGetValue(entry, out var stem)
+            ? stem
+            : throw new ArgumentException("A selected audio row is absent from the complete source catalog.")).ToArray();
+    }
+
     /// <summary>Adapts captured rows to Shared execution while the surrounding action retains their source.</summary>
     /// <param name="actionTask">The complete admitted action used to fence native presentation.</param>
     /// <param name="entries">The exact original ordered parent rows.</param>
+    /// <param name="sourceCatalog">The frozen complete parent catalog used only to protect original inputs.</param>
+    /// <param name="outputStems">Selected output stems from the frozen complete catalog's naming plan.</param>
     /// <param name="outputDir">The preflighted destination directory.</param>
     /// <param name="vabSampleRate">The captured VAB-only rate.</param>
     /// <param name="midiOptions">The captured MIDI rendering settings.</param>
@@ -227,7 +259,8 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
     /// <param name="conversionProgress">The original percentage display.</param>
     /// <param name="captureInputFailure">The shared owner's action-local receiver for original failures before normalization.</param>
     /// <returns>Completion after worker and original terminal presentation behavior.</returns>
-    private async Task RunOwnedAsync(Task actionTask, AudioFileEntry[] entries, string outputDir, int vabSampleRate,
+    private async Task RunOwnedAsync(Task actionTask, AudioFileEntry[] entries, AudioFileEntry[] sourceCatalog,
+        IReadOnlyList<string> outputStems, string outputDir, int vabSampleRate,
         MidiRenderOptions midiOptions, (DispatcherQueue Dispatcher, ScopedWindowWorkflowServices Status) presentation,
         Button convertButton, Button cancelButton, ProgressBar conversionProgress, Action<Exception> captureInputFailure)
     {
@@ -254,9 +287,6 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
             ApplyPresentation(actionTask, () => conversionProgress.Value = 0);
             ApplyPresentation(actionTask, () => _exportStatus!.Visibility = Visibility.Visible);
             using var scope = status.BeginProgressResource("Progress.AudioConverting");
-            var outputStems = AudioOutputStemPlanner.Plan(entries
-                .Select(static entry => new AudioOutputStemInput(entry.FileName, entry.RelativePath)).ToArray());
-
             if (_disposed || _cancellationRequested)
             {
                 ApplyTerminal(actionTask, () => status.SetStatusResource("Status.AudioConversionCanceled"));
@@ -264,7 +294,7 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
             }
 
             var batch = new AudioConverterTabConversionBatch(entries, outputDir, vabSampleRate, midiOptions, outputStems,
-                captureInputFailure);
+                captureInputFailure) { SourceCatalog = sourceCatalog };
             var inputs = entries.Select((entry, index) => new AudioConverterTabConversionInput(batch, index, () =>
                 dispatcher.TryEnqueue(() => ApplyProgress(actionTask,
                     () => entry.Status = ExtractionStatus.Processing))));

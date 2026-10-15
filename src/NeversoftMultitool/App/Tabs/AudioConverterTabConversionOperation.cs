@@ -67,7 +67,7 @@ internal sealed class AudioConverterTabConversionOperation :
             }).ToArray();
         if (midiOutputs.Length > 0)
         {
-            MidiAudio.Preflight(batch.Entries.Select(entry => entry.Source), midiOutputs, batch.MidiOptions, token);
+            MidiAudio.Preflight(batch.SourceCatalog.Select(entry => entry.Source), midiOutputs, batch.MidiOptions, token);
         }
         var smafOutputs = batch.Entries.Select((entry, index) => (entry, index))
             .Where(item => item.entry.AudioFormat == "SMAF")
@@ -78,9 +78,9 @@ internal sealed class AudioConverterTabConversionOperation :
             }).ToArray();
         if (smafOutputs.Length > 0)
         {
-            SmafAudio.Preflight(batch.Entries.Select(entry => entry.Source), smafOutputs, token);
+            SmafAudio.Preflight(batch.SourceCatalog.Select(entry => entry.Source), smafOutputs, token);
         }
-        NokiaOtaOutputProtection.Preflight(batch.Entries.Select(entry => entry.Source),
+        NokiaOtaOutputProtection.Preflight(batch.SourceCatalog.Select(entry => entry.Source),
             batch.Entries.Select((entry, index) => (entry, index))
                 .Where(item => item.entry.AudioFormat == "OTA")
                 .Select(item => Path.Combine(batch.OutputDir, batch.OutputStems[item.index] + ".wav")), token);

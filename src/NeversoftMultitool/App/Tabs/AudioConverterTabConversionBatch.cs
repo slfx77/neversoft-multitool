@@ -10,4 +10,8 @@ namespace NeversoftMultitool;
 /// <param name="OutputStems">The existing collision-safe output plan.</param>
 /// <param name="CaptureInputFailure">Passes original failures to the shared action owner before normalization.</param>
 internal sealed record AudioConverterTabConversionBatch(AudioFileEntry[] Entries, string OutputDir, int VabSampleRate,
-    MidiRenderOptions MidiOptions, IReadOnlyList<string> OutputStems, Action<Exception> CaptureInputFailure);
+    MidiRenderOptions MidiOptions, IReadOnlyList<string> OutputStems, Action<Exception> CaptureInputFailure)
+{
+    /// <summary>Gets the frozen complete parent catalog for input protection, including unchecked rows.</summary>
+    public IReadOnlyList<AudioFileEntry> SourceCatalog { get; init; } = Entries;
+}
