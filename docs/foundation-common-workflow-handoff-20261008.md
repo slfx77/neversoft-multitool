@@ -2,6 +2,41 @@
 
 ## Current checkpoint — October 15
 
+Common-workflow implementation handoff: source `e06a3ac31914ad71eddfebad92baeca84b61939d`,
+exact clean Shared `d83bc64371760b9411c123eb77233412745c1b8c`. NMT's common controls, scheduling,
+native transport and operation owners are integrated. This checkpoint permits
+independent OTV adoption while BMT remains peer-owned; NMT is not complete.
+
+| Routes | Shared implementation in the consumer | Open work |
+| --- | --- | --- |
+| Shell, sources, settings | Persistent panes, window services, browser source and localization. | Native DPI/theme/picker/shutdown and wider localization acceptance. |
+| Scripts | Structured workspace/content/details and retained GUI/CLI sequential export. | Parsed/decompiler graph allocations, byte-only fallbacks and format coverage. |
+| Textures, bitmaps | Shared gallery/filter/cache/image controls and retained conversion. | Wider native/archive/format and memory acceptance. |
+| Audio, video | Shared gallery/checks, native media, waveforms, retained preparation and executable conversions; STR/SFD process ownership extracted. | Real timing/A/V/seeks, custom codecs/tracks and remaining adapter buffers. |
+| Models, levels | Native scene/world/map/inspection controls and bounded thumbnail companions. | Richer skins/materials/animation, picking/focus, actual source replacement and compatibility-backend retirement. |
+| Archive, unpack, hashes | Shared presentation/actions/process owners with app readers. | Remaining format arrays, cancellation/retirement interaction and format fidelity. |
+
+The final component streams full DDX companions for thumbnail identity instead of
+allocating their complete arrays. Original resolution and v1 keys remain,
+including unused/gap/tail bytes; known source bounds precede backend decoding.
+Primary/non-DDX/byte-only fallback arrays and individual decoder materialization
+remain explicit. All14new cases pass:78Windows-applicable passes and one unchanged
+Linux-only skip. Full portable/tests/Windows311/617/288warnings,zeroerrors; three
+method-order warnings are repaired with all48callable hashes unchanged. The
+existing regex warning remains on identical untouched code, not a new exemption.
+
+Committed source matches qualified output and8deployed pinned producers. Pin,
+locks, inherited staging/README remain. No fresh recursive restore, GUI, publish,
+platform/release acceptance or full M1–M6/TB1–TB6 completion claim.
+[Current receipt](../../Multitool.Shared/docs/validation/nmt-thumbnail-companion-stream-20261015.json).
+Next app component: OTV selected-preview ownership via existing Shared retained
+latest-only jobs, with exact resource-language identities and independent audio
+ownership. Its draft is unapplied and must close the identified final-lease retry
+gap before integration. All NMT fidelity, native/GUI, quality, licensing and
+platform/release tasks remain in the existing program.
+
+## Live media checkpoint — October 15
+
 Source `9f457e114957f13a1dcf90d3bad88613490cebfc` keeps exact Shared `d83bc64371760b9411c123eb77233412745c1b8c`.
 Current Audio/Video preview instructions, metadata and errors now use existing
 Shared live localization. Captured display values refresh without media/source
