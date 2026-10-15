@@ -1,47 +1,58 @@
+// SPDX-License-Identifier: 0BSD
+
 using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 
-/// <summary>Reads a nested PKR from an independent bounded capture instead of a retained container array.</summary>
+/// <summary>Reads nested PKR and PRE-family archives from independent bounded captures instead of retained container arrays.</summary>
 /// <remarks>The caller retains its source lease and drains reads before filesystem disposal. Member preparation
 /// is serialized; admitted member cursors own separate snapshots and survive this filesystem's retirement.
-/// The original PKR grammar, eager complete-input admission and requested-entry array API remain unchanged.</remarks>
-internal sealed class PkrArchiveFileSystem : ArchiveFileSystemBase
+/// The original grammars, eager complete-input admission and requested-entry array API remain unchanged.</remarks>
+internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
 {
+    private static readonly IReadOnlyList<IReadOnlyList<string>> ParentRetirementStages =
+    [
+        [StreamingMediaProcess.RetirementDataKey],
+        ["PreEntrySnapshot.EncodedInputRetirement"],
+        ["PreEntrySnapshot.DecodedInputRetirement"],
+        ["SeekableInputSnapshot.InputRetirement"]
+    ];
     private readonly Lock _gate = new();
     private readonly ArchiveSnapshotPreparation _preparation;
     private readonly MediaInputOwner _inputOwner;
     private bool _disposed;
 
-    /// <summary>Adopts a completely captured PKR after the original member cursor has retired.</summary>
+    /// <summary>Adopts a completely captured archive after the original member cursor has retired.</summary>
     /// <param name="parent">The borrowed original archive, never owned by this child.</param>
     /// <param name="entry">The exact selected occurrence, used only for original display identity.</param>
-    /// <param name="entries">The unchanged ordered PKR catalog.</param>
+    /// <param name="type">The original PKR, plain PRE or compressed PRE entry interpretation.</param>
+    /// <param name="entries">The unchanged ordered catalog.</param>
     /// <param name="preparation">The initialized holder of the private captured input.</param>
     /// <param name="inputOwner">The existing owner retaining that holder through retryable retirement.</param>
-    private PkrArchiveFileSystem(IArchiveFileSystem parent, ArchiveEntry entry, List<ArchiveEntry> entries,
+    private CapturedArchiveFileSystem(IArchiveFileSystem parent, ArchiveEntry entry, ArchiveAssetType type, List<ArchiveEntry> entries,
         ArchiveSnapshotPreparation preparation, MediaInputOwner inputOwner)
-        : base($"{parent.DisplayPath}::{entry.FullName}", parent.ContainerPath, ArchiveAssetType.Pkr,
+        : base($"{parent.DisplayPath}::{entry.FullName}", parent.ContainerPath, type,
             parent.NestingDepth + 1, entries, parent)
     {
         _preparation = preparation;
         _inputOwner = inputOwner;
     }
 
-    /// <summary>Captures the exact nested PKR occurrence before applying its existing metadata parser.</summary>
+    /// <summary>Captures the exact nested PKR or PRE-family occurrence before applying its existing detector and metadata parser.</summary>
     /// <param name="parent">The original filesystem, retained by the caller through admission.</param>
     /// <param name="entry">The exact original occurrence, without a basename or path lookup.</param>
     /// <param name="cancellationToken">Cancels bounded capture and final admission, not later child reads.</param>
     /// <returns>A child owning only its private complete snapshot.</returns>
-    /// <exception cref="InvalidDataException">The original size limit, PKR grammar or nonempty catalog gate fails.</exception>
+    /// <exception cref="InvalidDataException">The original size, grammar, PRX content or nonempty catalog gate fails.</exception>
     /// <exception cref="IOException">Input capture, private storage or original-cursor retirement fails.</exception>
     /// <exception cref="OperationCanceledException">Capture or final admission was canceled.</exception>
     /// <remarks>All encoded bytes are admitted before parsing. Successful preparation closes the original
     /// cursor before the child is published. Failed cleanup remains a marked prerequisite of source retirement.
     /// Copy memory is bounded; the complete capture still requires O(container bytes) temporary disk.</remarks>
-    internal static PkrArchiveFileSystem OpenNested(IArchiveFileSystem parent, ArchiveEntry entry,
+    internal static CapturedArchiveFileSystem OpenNested(IArchiveFileSystem parent, ArchiveEntry entry,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -51,41 +62,99 @@ internal sealed class PkrArchiveFileSystem : ArchiveFileSystemBase
                 $"{parent.DisplayPath}::{entry.FullName}: entry size {entry.Size} exceeds the 2 GB per-entry limit.");
         }
 
-        var source = parent.OpenRead(entry, cancellationToken);
-        var preparation = TakeNestedInput(source);
+        var extension = ArchiveTypeDetector.GetArchiveExtension(entry.Name);
+        var pkr = extension == ".pkr";
+        var retirementPrefix = pkr ? "PkrArchiveFileSystem.NestedInput" : "CapturedArchiveFileSystem.NestedPreInput";
+        var source = OpenOriginal(parent, entry, cancellationToken);
+        var preparation = TakeNestedInput(source, pkr ? "PKR" : "PRE", retirementPrefix);
         var owner = new MediaInputOwner(preparation);
         try
         {
             InitializeNestedInput(preparation, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            var entries = PkrArchive.GetFileList(preparation.Stream);
+            var input = preparation.Stream;
+            var type = DetectCapturedType(input, extension);
+            var entries = type switch
+            {
+                ArchiveAssetType.Pkr => PkrArchive.GetFileList(input),
+                ArchiveAssetType.CompressedPre => CompressedPreArchive.GetFileList(input),
+                _ => PreArchive.GetFileList(input)
+            };
             if (entries.Count == 0)
             {
-                throw new InvalidDataException("The nested PKR contains no entries.");
+                throw new InvalidDataException(pkr ? "The nested PKR contains no entries." : "The nested PRE contains no entries.");
             }
             cancellationToken.ThrowIfCancellationRequested();
-            return new PkrArchiveFileSystem(parent, entry, entries, preparation, owner);
+            return new CapturedArchiveFileSystem(parent, entry, type, entries, preparation, owner);
         }
         catch (Exception failure)
         {
-            AssetInputRetirement.RetireFailedAdmission(failure, [owner], "PkrArchiveFileSystem.NestedInput");
+            AssetInputRetirement.RetireFailedAdmission(failure, [owner], retirementPrefix);
+            throw;
+        }
+    }
+
+    /// <summary>Preserves the existing compressed revision probe and refuses non-PRE PRX content before plain fallback.</summary>
+    /// <param name="input">The complete privately captured archive, borrowed and reset by each existing reader.</param>
+    /// <param name="extension">The already admitted PKR or PRE-family extension.</param>
+    /// <returns>The unchanged entry interpretation for the existing metadata and member decoders.</returns>
+    /// <exception cref="InvalidDataException">A PRX is not a recognized compressed PRE revision.</exception>
+    private static ArchiveAssetType DetectCapturedType(Stream input, string extension)
+    {
+        if (extension == ".pkr")
+        {
+            return ArchiveAssetType.Pkr;
+        }
+        if (CompressedPreArchive.IsCompressedPre(input))
+        {
+            return ArchiveAssetType.CompressedPre;
+        }
+        if (extension == ".prx")
+        {
+            throw new InvalidDataException("The nested PRX is not a supported compressed PRE archive.");
+        }
+        return ArchiveAssetType.Pre;
+    }
+
+    /// <summary>Opens the exact parent occurrence without losing a failed encoded or decoded member-snapshot prerequisite.</summary>
+    /// <param name="parent">The borrowed original parent retained by the caller.</param>
+    /// <param name="entry">The exact original member whose cursor is requested.</param>
+    /// <param name="cancellationToken">Cancels parent decoding and original-cursor admission.</param>
+    /// <returns>The original owning member cursor, transferred to capture preparation by its caller.</returns>
+    /// <remarks>No cleanup runs here. Failed parent preparation remains marked before the caller can normalize an error.</remarks>
+    private static Stream OpenOriginal(IArchiveFileSystem parent, ArchiveEntry entry, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return parent.OpenRead(entry, cancellationToken);
+        }
+        catch (Exception failure)
+        {
+            var pending = AssetInputRetirement.GetRetirement(failure, "CapturedArchiveFileSystem.ParentInputRetirement",
+                ParentRetirementStages, []);
+            if (pending is not null)
+            {
+                failure.Data[StreamingMediaProcess.RetirementDataKey] = pending;
+            }
             throw;
         }
     }
 
     /// <summary>Transfers the opened cursor only after the existing preparation holder accepts it.</summary>
     /// <param name="source">The just-opened cursor, owned here even if holder construction fails.</param>
+    /// <param name="formatName">The existing PKR or PRE preparation label.</param>
+    /// <param name="retirementPrefix">PKR's preserved marker prefix, or the PRE-family marker prefix.</param>
     /// <returns>The holder that will close the original cursor after complete capture.</returns>
-    private static ArchiveSnapshotPreparation TakeNestedInput(Stream source)
+    private static ArchiveSnapshotPreparation TakeNestedInput(Stream source, string formatName, string retirementPrefix)
     {
         try
         {
-            return new ArchiveSnapshotPreparation(source, "PKR");
+            return new ArchiveSnapshotPreparation(source, formatName);
         }
         catch (Exception failure)
         {
             AssetInputRetirement.RetireFailedAdmission(failure,
-                [new ExploreArchiveOwner(source)], "PkrArchiveFileSystem.NestedInput");
+                [new ExploreArchiveOwner(source)], retirementPrefix);
             throw;
         }
     }
@@ -106,7 +175,7 @@ internal sealed class PkrArchiveFileSystem : ArchiveFileSystemBase
         }
     }
 
-    /// <summary>Reads the requested stored array through the existing PKR entry decoder.</summary>
+    /// <summary>Reads the requested stored array through the existing type-specific entry decoder.</summary>
     /// <param name="entry">The original range descriptor, including its compression flag and stored size.</param>
     /// <returns>The same independently owned raw or decoded bytes as the former buffer backend.</returns>
     /// <exception cref="InvalidDataException">The original array limit, range or decoded-size validation fails.</exception>
@@ -124,7 +193,7 @@ internal sealed class PkrArchiveFileSystem : ArchiveFileSystemBase
         }
     }
 
-    /// <summary>Prepares a requested raw or compressed PKR member without entry-sized staging arrays.</summary>
+    /// <summary>Prepares a requested raw, zlib or LZSS member without entry-sized staging arrays.</summary>
     /// <param name="entry">The original range descriptor, without another name lookup.</param>
     /// <param name="cancellationToken">Cancels capture, exact decoded-length validation and final admission.</param>
     /// <returns>An independent read-only cursor whose disposal retires its own private member snapshot.</returns>
@@ -142,14 +211,18 @@ internal sealed class PkrArchiveFileSystem : ArchiveFileSystemBase
             ObjectDisposedException.ThrowIf(_disposed, this);
             var storedSize = ValidateStoredRange(entry);
             using var stored = new BorrowedReadOnlyRangeStream(_preparation.Stream, entry.Offset, storedSize);
-            return entry.IsCompressed
+            if (entry.IsCompressed && Type == ArchiveAssetType.CompressedPre)
+            {
+                return PreEntrySnapshot.Open(stored, storedSize, entry.Size, cancellationToken);
+            }
+            return entry.IsCompressed && Type == ArchiveAssetType.Pkr
                 ? PkrEntrySnapshot.Open(stored, entry.Size, cancellationToken)
                 : SnapshotArchiveEntryStream.CaptureRaw(stored, storedSize, cancellationToken);
         }
     }
 
     /// <summary>Preserves the former buffer backend's integer and complete stored-range admission.</summary>
-    /// <param name="entry">The requested descriptor using the existing PKR stored-size interpretation.</param>
+    /// <param name="entry">The requested descriptor using the existing format's stored-size interpretation.</param>
     /// <returns>The checked integer-sized stored payload extent.</returns>
     /// <exception cref="InvalidDataException">The decoded size exceeds the array limit or the stored range is invalid.</exception>
     /// <exception cref="OverflowException">The existing stored-size integer conversion overflows.</exception>
