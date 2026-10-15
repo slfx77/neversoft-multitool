@@ -354,6 +354,16 @@ internal static partial class AudioConverterTabOperations
             return EnumerateXaChannels(XaExtractor.ProbeSource(parent.Source, cancellationToken).Channels, parent);
         }
 
+        if (parent.AudioFormat == "VAB" && parent.CueSheets.Count == 0)
+        {
+            return ProjectVabSamples(parent, VabExtractor.EnumerateSamples(parent.Source, cancellationToken));
+        }
+
+        if (parent.AudioFormat == "KAT" && parent.CueSheets.Count == 0)
+        {
+            return ProjectKatSamples(parent, KatExtractor.EnumerateSamples(parent.Source, cancellationToken));
+        }
+
         return EnumerateChildren(parent, parent.Source.ReadBytes(), cancellationToken);
     }
 
@@ -502,42 +512,48 @@ internal static partial class AudioConverterTabOperations
         var cues = EnumerateResolvedCueChildren(parent, data);
         return cues.Count > 0
             ? cues
-            : VabExtractor.EnumerateSamples(data)
-                .Select(sample => new AudioSampleEntry
-                {
-                    Parent = parent,
-                    SampleIndex = sample.Index,
-                    Encoding = "SPU-ADPCM",
-                    SampleRate = sample.SampleRate,
-                    Channels = 1,
-                    DataSize = sample.DataSize,
-                    DurationSeconds = AudioDurationProbe.FromDecodedFrames(
-                        sample.DecodedFrameCount,
-                        sample.SampleRate)
-                })
-                .ToList();
+            : ProjectVabSamples(parent, VabExtractor.EnumerateSamples(data));
     }
+
+    /// <summary>Projects raw VAB samples without changing their ordinals, authored rates or decoded duration.</summary>
+    /// <param name="parent">The retained bank row that owns the projected samples.</param>
+    /// <param name="samples">Metadata from the existing byte or bounded source reader, in bank order.</param>
+    /// <returns>Rows retaining the original parent and sample identity.</returns>
+    private static List<AudioSampleEntry> ProjectVabSamples(AudioFileEntry parent,
+        IEnumerable<VabExtractor.VabSampleInfo> samples) => samples.Select(sample => new AudioSampleEntry
+        {
+            Parent = parent,
+            SampleIndex = sample.Index,
+            Encoding = "SPU-ADPCM",
+            SampleRate = sample.SampleRate,
+            Channels = 1,
+            DataSize = sample.DataSize,
+            DurationSeconds = AudioDurationProbe.FromDecodedFrames(sample.DecodedFrameCount, sample.SampleRate)
+        }).ToList();
 
     private static List<AudioSampleEntry> EnumerateKatChildren(AudioFileEntry parent, byte[] data)
     {
         var cues = EnumerateResolvedCueChildren(parent, data);
         return cues.Count > 0
             ? cues
-            : KatExtractor.EnumerateSamples(data)
-                .Select(sample => new AudioSampleEntry
-                {
-                    Parent = parent,
-                    SampleIndex = sample.Index,
-                    Encoding = sample.Encoding,
-                    SampleRate = sample.SampleRate,
-                    Channels = sample.Channels,
-                    DataSize = sample.DataSize,
-                    DurationSeconds = AudioDurationProbe.FromDecodedFrames(
-                        sample.DecodedFrameCount,
-                        sample.SampleRate)
-                })
-                .ToList();
+            : ProjectKatSamples(parent, KatExtractor.EnumerateSamples(data));
     }
+
+    /// <summary>Projects raw KAT samples without changing source ordinals, encoding, rates or duration.</summary>
+    /// <param name="parent">The retained bank row owning the sample identities.</param>
+    /// <param name="samples">Original ordered metadata from the byte or bounded source route.</param>
+    /// <returns>Rows retaining the original bank and zero-based sample identity.</returns>
+    private static List<AudioSampleEntry> ProjectKatSamples(AudioFileEntry parent,
+        IEnumerable<KatExtractor.KatSampleInfo> samples) => samples.Select(sample => new AudioSampleEntry
+        {
+            Parent = parent,
+            SampleIndex = sample.Index,
+            Encoding = sample.Encoding,
+            SampleRate = sample.SampleRate,
+            Channels = sample.Channels,
+            DataSize = sample.DataSize,
+            DurationSeconds = AudioDurationProbe.FromDecodedFrames(sample.DecodedFrameCount, sample.SampleRate)
+        }).ToList();
 
     private static List<AudioSampleEntry> EnumerateResolvedCueChildren(AudioFileEntry parent, byte[] bankData)
     {
@@ -653,9 +669,10 @@ internal static partial class AudioConverterTabOperations
         var source = entry.Source;
         // Physical AT3 retains complete preparation: its path decoder's short fallback probe can miss later RIFF chunks.
         if (entry.AudioFormat == "ADX" || entry.AudioFormat == "AT3" && source.FileSystemPath is null
-            || entry.AudioFormat == "KAT" && entry.CueSheets.Count == 0)
+            || entry.AudioFormat is "KAT" or "VAB" && entry.CueSheets.Count == 0)
         {
-            return ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions,
+            return ConvertResolved(entry, outputDir, outputStem,
+                sampleRate: entry.AudioFormat == "VAB" ? vabSampleRate : 0, midiOptions: midiOptions,
                 cancellationToken: cancellationToken);
         }
 
@@ -808,6 +825,11 @@ internal static partial class AudioConverterTabOperations
         if (item is AudioFileEntry { AudioFormat: "N64 ROM" })
         {
             return null; // A ROM parent has no single playable timeline.
+        }
+
+        if (item is AudioFileEntry { AudioFormat: "VAB" or "KAT" })
+        {
+            return null; // Bank parents have no single playable timeline; their sample and cue rows own playback.
         }
         // Legacy decoders can finish after cancellation. Keep their files separate from a replacement
         // preview, and wait for the caller to drain preparation before retiring the owning directory.
@@ -992,6 +1014,18 @@ internal static partial class AudioConverterTabOperations
         {
             return XaExtractor.ExtractChannelToWav(
                 parentEntry.Source, stem, sample.SampleIndex, tempDir, cancellationToken);
+        }
+
+        if (parentEntry.AudioFormat == "VAB" && (sample.CueSheet is null || sample.CueIndex is null))
+        {
+            return VabExtractor.ExtractSingleSourceToWav(parentEntry.Source, stem, sample.SampleIndex,
+                tempDir, vabSampleRate, cancellationToken);
+        }
+
+        if (parentEntry.AudioFormat == "KAT" && (sample.CueSheet is null || sample.CueIndex is null))
+        {
+            return KatExtractor.ExtractSingleSourceToWav(parentEntry.Source, stem, sample.SampleIndex,
+                tempDir, cancellationToken);
         }
 
         var data = parentEntry.Source.ReadBytes();
