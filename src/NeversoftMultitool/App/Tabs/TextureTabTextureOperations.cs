@@ -224,28 +224,6 @@ internal static class TextureTabTextureOperations
         };
     }
 
-    /// <summary>Executes the portable texture operation using the original UI row's borrowed source and options.</summary>
-    /// <param name="entry">The original row; its source owner remains retained by the caller.</param>
-    /// <param name="outputDir">The captured destination directory.</param>
-    /// <param name="createSubDirs">Whether applicable formats create their established per-input directories.</param>
-    /// <param name="writeDds">Whether PSX extraction includes DDS output.</param>
-    /// <param name="writeMipAtlas">Whether PSX extraction includes its mip atlas.</param>
-    /// <param name="cancellationToken">Cancels admission and the existing cancellable format branches.</param>
-    /// <returns>The established row counters and skip/success flags.</returns>
-    public static (int totalTex, int writtenTex, bool skipped, bool success) ExtractTextures(
-        PsxFileEntry entry,
-        string outputDir,
-        bool createSubDirs,
-        bool writeDds,
-        bool writeMipAtlas,
-        CancellationToken cancellationToken = default)
-    {
-        var result = TextureExtractionOperations.Execute(new TextureExtractionRequest(
-            entry.Source, entry.FileName, entry.RelativePath, entry.Format, outputDir,
-            createSubDirs, writeDds, writeMipAtlas), cancellationToken);
-        return (result.TotalTextures, result.TexturesWritten, result.Skipped, result.Success);
-    }
-
     /// <summary>Returns original decoded surfaces and applicable source palettes from the same selected read.</summary>
     /// <param name="source">The retained source, read through the existing format decoder.</param>
     /// <param name="textureIndex">The original container ordinal; standalone N64/PVR records have only ordinal zero.</param>

@@ -48,7 +48,16 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private CancellationTokenSource? _scanCts;
     private ExploreSourceLifetime? _source;
     private readonly List<ExploreSourceLifetime> _retiredSources = [];
-    private readonly List<MediaInputLease> _failedExportLeases = [];
+    private static readonly RetainedWorkflowOperationMessages ExportInputMessages = new(
+        "No texture extraction action owns input retirement.",
+        "The texture extraction action has already drained.",
+        "Texture extraction input preparation failed.",
+        "Texture extraction and input cleanup failed.",
+        "Texture extraction cleanup reporting failed.",
+        "Texture export input cleanup failed.",
+        "Texture export input cleanup failed.");
+    private readonly RetainedWorkflowOperation _exportInputs;
+    private Exception? _reportedExportInputFailure;
     private readonly ExclusiveWorkflowOperation _extraction;
     private Task _scanTask = Task.CompletedTask;
     private Task _countTask = Task.CompletedTask;
@@ -79,6 +88,9 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 Trace.TraceError("Texture extraction failed: {0}", error);
                 _extractionStatus?.SetStatusResource("Status.TextureExtractionFailed", error.Message);
             });
+        // Outer export admission serializes this report slot without rebinding a source owner.
+        _exportInputs = RetainedWorkflowOperation.CreateBatchProjected(static _ => null, static () => { },
+            error => _reportedExportInputFailure = error, static () => { }, ExportInputMessages);
         _browser = new TextureBrowserPresentation(TextureGallery, TextureSearchToolbar, TextureCacheActions, TextureTableHost);
         _browser.PreviewRequested += Browser_PreviewRequested;
         _browser.ChecksChanged += Browser_ChecksChanged;
@@ -259,7 +271,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         }
         try
         {
-            await RetireFailedExportLeasesAsync();
+            await _exportInputs.RetryRetainedInputsAsync();
         }
         catch (Exception error)
         {
@@ -366,7 +378,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         }
         try
         {
-            await RetireFailedExportLeasesAsync();
+            // The outer action has drained, so its input reporter remains live through source release.
+            await _exportInputs.DisposeAsync();
         }
         catch (Exception error)
         {
@@ -971,7 +984,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         var createSubDirs = CreateSubDirsCheckbox.IsChecked == true;
         var writeDds = WriteDdsCheckbox.IsChecked == true;
         var writeMipAtlas = WriteMipAtlasCheckbox.IsChecked == true;
-        await RetireFailedExportLeasesAsync();
+        await _exportInputs.RetryRetainedInputsAsync();
         if (!IsCurrent(source) || !_sourceReady)
         {
             return;
@@ -1012,116 +1025,110 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         var totalFiles = entries.Count;
         var token = cts.Token;
         var dispatcher = DispatcherQueue;
-        var completed = new SequentialOperationItemResult<PsxFileEntry, TextureExtractionResult>?[totalFiles];
-        var lease = source.AcquireLease();
+        var requests = entries.Select(entry => new TextureExtractionRequest(
+            entry.Source, entry.FileName, entry.RelativePath, entry.Format, outputDir,
+            createSubDirs, writeDds, writeMipAtlas)).ToArray();
+        IReadOnlyList<SequentialOperationItemResult<TextureExtractionRequest, TextureExtractionAttempt>> completed = [];
         Exception? operationFailure = null;
         List<Exception> presentationFailures = [];
         long nativeRevision = 0;
-        try
+        var workerStarted = false;
+        _reportedExportInputFailure = null;
+        await _exportInputs.RunAsync(source.AcquireLease, async () =>
         {
-            _cts = cts;
-            nativeRevision = exportStatus.Begin(totalFiles, presentationFailures.Add);
+            workerStarted = true;
             try
             {
-                if (CanPresentExport(source, presentationRevision))
-                {
-                    ApplyExportPresentation(source, presentationRevision,
-                        () => ExtractionStatusText.Visibility = Visibility.Visible);
-                }
-                else
-                {
-                    // Source replacement may reenter native setup; the accepted export keeps its lease.
-                    exportStatus.Clear();
-                }
-            }
-            catch (Exception error) { presentationFailures.Add(error); }
-            await Parallel.ForEachAsync(Enumerable.Range(0, totalFiles),
-                new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, 4) },
-                (index, workerToken) =>
-            {
-                var entry = entries[index];
-                dispatcher.TryEnqueue(() =>
-                {
-                    if (IsCurrent(source) && ReferenceEquals(_cts, cts))
-                    {
-                        entry.Status = ExtractionStatus.Processing;
-                    }
-                });
-                TextureExtractionResult result;
-                Exception? itemFailure = null;
+                _cts = cts;
+                nativeRevision = exportStatus.Begin(totalFiles, presentationFailures.Add);
                 try
                 {
-                    var (totalTex, writtenTex, skipped, success) =
-                        TextureTabTextureOperations.ExtractTextures(
-                            entry,
-                            outputDir,
-                            createSubDirs,
-                            writeDds,
-                            writeMipAtlas,
-                            workerToken);
-
-                    result = new TextureExtractionResult(totalTex, writtenTex, skipped, success);
-                }
-                catch (OperationCanceledException) when (workerToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception error)
-                {
-                    result = new TextureExtractionResult(0, 0, false, false, error.Message);
-                    itemFailure = error;
-                }
-
-                // Each worker owns one occurrence slot. Preserve the terminal result before any
-                // logging, queued presentation or progress observer can fail or run after retirement.
-                var terminal = new SequentialOperationItemResult<PsxFileEntry, TextureExtractionResult>(index, entry, result);
-                completed[index] = terminal;
-                if (!result.Success && !result.Skipped)
-                {
-                    Interlocked.Increment(ref failures);
-                }
-                if (itemFailure is not null)
-                {
-                    Trace.TraceError("Texture export failed for {0}: {1}", entry.RelativePath, itemFailure);
-                }
-                dispatcher.TryEnqueue(() =>
-                {
-                    if (IsCurrent(source) && ReferenceEquals(_cts, cts))
+                    if (CanPresentExport(source, presentationRevision))
                     {
-                        ApplyExtractionResult(terminal);
+                        ApplyExportPresentation(source, presentationRevision,
+                            () => ExtractionStatusText.Visibility = Visibility.Visible);
                     }
-                });
-                var processed = Interlocked.Increment(ref filesProcessed);
-                scope.Report(processed, totalFiles);
-                exportStatus.Report(nativeRevision, processed);
-                return ValueTask.CompletedTask;
-            });
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-            // Completed outputs remain; the captured source lease is released after all workers stop.
-        }
-        catch (Exception error)
-        {
-            operationFailure = error;
-        }
-        finally
-        {
-            if (ReferenceEquals(_cts, cts))
-            {
-                _cts = null;
+                    else
+                    {
+                        // Source replacement may reenter native setup; the accepted export keeps its lease.
+                        exportStatus.Clear();
+                    }
+                }
+                catch (Exception error) { presentationFailures.Add(error); }
+                var request = new ParallelOperationRequest<TextureExtractionRequest, TextureExtractionAttempt>(requests,
+                    Math.Min(Environment.ProcessorCount, 4),
+                    starting: (index, _) => dispatcher.TryEnqueue(() =>
+                    {
+                        if (IsCurrent(source) && ReferenceEquals(_cts, cts))
+                        {
+                            entries[index].Status = ExtractionStatus.Processing;
+                        }
+                    }),
+                    completed: item =>
+                    {
+                        // Shared records this exact occurrence before logging or queued observers can fail.
+                        var entry = entries[item.Index];
+                        if (item.Result.Failure is { } itemFailure)
+                        {
+                            Trace.TraceError("Texture export failed for {0}: {1}", entry.RelativePath, itemFailure);
+                        }
+                        dispatcher.TryEnqueue(() =>
+                        {
+                            if (IsCurrent(source) && ReferenceEquals(_cts, cts))
+                            {
+                                ApplyExtractionResult(entry, item.Result.Result);
+                            }
+                        });
+                    },
+                    progress: processed =>
+                    {
+                        scope.Report(processed, totalFiles);
+                        exportStatus.Report(nativeRevision, processed);
+                    });
+                var result = await ApplicationOperations.Create()
+                    .ExecuteAsync<ParallelOperationRequest<TextureExtractionRequest, TextureExtractionAttempt>,
+                        ParallelOperationResult<TextureExtractionRequest, TextureExtractionAttempt>>(
+                        TextureExtractionOperations.ParallelBatchId, request, token);
+                completed = result.Results;
+                filesProcessed = result.ProcessedCount;
+                failures = completed.Count(item => !item.Result.Result.Success && !item.Result.Result.Skipped);
+                if (result.ExecutionFailure is { } executionFailure)
+                {
+                    ExceptionDispatchInfo.Throw(executionFailure);
+                }
             }
-            try
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                await lease.DisposeAsync();
+                // Completed outputs remain; the captured source lease is released after all workers stop.
             }
             catch (Exception error)
             {
-                _failedExportLeases.Add(lease);
-                operationFailure = operationFailure is null
-                    ? error
-                    : new AggregateException("Texture extraction and input cleanup failed.", operationFailure, error);
+                operationFailure = error;
             }
+            finally
+            {
+                if (ReferenceEquals(_cts, cts))
+                {
+                    _cts = null;
+                }
+            }
+        });
+        var inputFailure = _reportedExportInputFailure;
+        _reportedExportInputFailure = null;
+        if (!workerStarted)
+        {
+            // Original acquisition failure precedes native job and terminal presentation admission.
+            if (inputFailure is not null)
+            {
+                ExceptionDispatchInfo.Throw(inputFailure);
+            }
+            return;
+        }
+        if (inputFailure is not null)
+        {
+            operationFailure = operationFailure is null
+                ? inputFailure
+                : new AggregateException("Texture extraction and input cleanup failed.", operationFailure, inputFailure);
         }
         if (IsCurrent(source))
         {
@@ -1132,15 +1139,16 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 {
                     break;
                 }
-                if (terminal is null || !currentRows.Contains(terminal.Input))
+                var entry = entries[terminal.Index];
+                if (!currentRows.Contains(entry))
                 {
                     continue;
                 }
                 try
                 {
-                    // The awaited worker drain publishes every slot. Cancellation and failed input
-                    // cleanup do not invalidate outputs already confirmed by their original occurrence.
-                    ApplyExtractionResult(terminal);
+                    // The Shared terminal receipt includes returns before observer failure or cancellation.
+                    // Source cleanup does not invalidate already confirmed original occurrences.
+                    ApplyExtractionResult(entry, terminal.Result.Result);
                 }
                 catch (Exception error)
                 {
@@ -1171,8 +1179,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         try
         {
             // Recorded occurrences remain authoritative even if logging failed before progress advanced.
-            exportStatus.Complete(nativeRevision, completed.Count(item => item is not null),
-                completed.Count(item => item?.Result is { Success: true, Skipped: false }), outcome,
+            exportStatus.Complete(nativeRevision, completed.Count,
+                completed.Count(item => item.Result.Result is { Success: true, Skipped: false }), outcome,
                 operationFailure?.Message ?? presentationFailures.FirstOrDefault()?.Message);
         }
         catch (Exception error) { presentationFailures.Add(error); }
@@ -1249,41 +1257,18 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     }
 
     /// <summary>Publishes one recorded result onto its exact original row without changing checks or preview focus.</summary>
-    /// <param name="completed">The immutable occurrence and terminal counts; the caller validates source and action authority.</param>
-    private static void ApplyExtractionResult(SequentialOperationItemResult<PsxFileEntry, TextureExtractionResult> completed)
+    /// <param name="entry">The exact original occurrence; the caller validates source and action authority.</param>
+    /// <param name="result">The unchanged terminal texture counts and flags.</param>
+    private static void ApplyExtractionResult(PsxFileEntry entry, TextureExtractionResult result)
     {
-        var result = completed.Result;
-        completed.Input.TextureCount = result.TotalTextures;
-        completed.Input.ExtractedCount = result.TexturesWritten;
-        completed.Input.Status = (result.Skipped, result.Success) switch
+        entry.TextureCount = result.TotalTextures;
+        entry.ExtractedCount = result.TexturesWritten;
+        entry.Status = (result.Skipped, result.Success) switch
         {
             (true, _) => ExtractionStatus.Skipped,
             (_, true) => ExtractionStatus.Done,
             _ => ExtractionStatus.Error
         };
-    }
-
-    /// <summary>Retries original failed cleanup handles before admitting more work or completing shutdown.</summary>
-    /// <returns>Completion after all retained handles succeed; unsuccessful handles remain owned for another retry.</returns>
-    private async Task RetireFailedExportLeasesAsync()
-    {
-        List<Exception> failures = [];
-        foreach (var lease in _failedExportLeases.ToArray())
-        {
-            try
-            {
-                await lease.DisposeAsync();
-                _failedExportLeases.Remove(lease);
-            }
-            catch (Exception error)
-            {
-                failures.Add(error);
-            }
-        }
-        if (failures.Count > 0)
-        {
-            throw new AggregateException("Texture export input cleanup failed.", failures);
-        }
     }
 
     /// <summary>Requests cancellation while the export coordinator continues to retain and drain its inputs.</summary>
