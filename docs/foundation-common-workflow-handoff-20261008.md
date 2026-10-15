@@ -1,5 +1,31 @@
 # Neversoft common-workflow handoff
 
+## Hash, texture and script preview lifetimes - October 14
+
+Hash Reviewer, Textures and Script Contents now reuse the existing Shared retained
+latest-only scheduler for their complete asynchronous preparation/publication.
+Local predecessor CTS/task and completion-set/TCS bookkeeping is removed.
+Texture inputs retain their exact original source lease; script readers retain
+independent leases through the existing factory and native content control.
+Source/selection guards precede invalidation and native publication. Independent
+image-channel and native-reader transitions still drain during reset/shutdown;
+failed input owners stay reachable for explicit retries.
+
+This changes lifecycle ownership, not decoding, palette provenance, mip choices,
+script grammars, scan/export policy or independent inputs. Hash-only Windows
+qualification was interrupted without a completion receipt; it is not counted
+as passing. The combined Full locked Windows successor passes with 308 emitted
+warnings, zero errors and no changed-file diagnostics. Already-qualified Windows
+dependency outputs at exact Shared `64f53d28` were reused; this is not a clean
+recursive build. Post-build WinUI review found no actionable issues. All 64
+existing focused texture/mip/palette tests pass, none skipped, using the unchanged
+portable test payload. Prior 47 scheduler passes are reused, not rerun.
+
+Source, locks and inherited staging are preserved. Native GUI interaction,
+held-channel/reset fault injection, clean recursive/platform/publish checks and
+existing diagnostic debt remain open. Receipt: Shared
+`docs/validation/nmt-preview-lifetimes-20261014.json`.
+
 ## Retained audio/video preparation - October 14
 
 Audio and Video delegate selection admission, serialized preparation,

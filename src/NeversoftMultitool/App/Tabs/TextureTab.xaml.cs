@@ -5,6 +5,7 @@ using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
@@ -12,6 +13,7 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Texture;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models;
@@ -39,7 +41,10 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private bool _outputManuallySet;
     private bool _settingDefaultOutput;
     private bool _outputInitialized;
-    private CancellationTokenSource? _previewCts;
+    private readonly LatestOnlyJob _previewJobs = new(1);
+    private readonly List<MediaInputLease> _rejectedPreviewLeases = [];
+    private long _previewRevision;
+    private bool _previewShutdownObserved;
     private CancellationTokenSource? _scanCts;
     private ExploreSourceLifetime? _source;
     private readonly List<ExploreSourceLifetime> _retiredSources = [];
@@ -47,7 +52,6 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private readonly ExclusiveWorkflowOperation _extraction;
     private Task _scanTask = Task.CompletedTask;
     private Task _countTask = Task.CompletedTask;
-    private Task _previewTask = Task.CompletedTask;
     private IReadOnlyList<DecodedImage> _previewImages = [];
     private ScenePalette? _previewPalette;
     private ExploreSourceLifetime? _previewImagesSource;
@@ -222,6 +226,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         catch (Exception error) { failures.Add(error); }
         try { ClearPreview(); }
         catch (Exception error) { failures.Add(error); }
+        var previewDrain = DrainTexturePreviewsAsync(shutdown: _disposed);
         var thumbnails = _browser.ClearAsync();
         _items.Clear();
         _parentFiles.Clear();
@@ -229,7 +234,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         SetScanIndicator(false, "");
         try
         {
-            await Task.WhenAll(_scanTask, _countTask, _previewTask, _expandTask, thumbnails);
+            await Task.WhenAll(_scanTask, _countTask, previewDrain, _expandTask, thumbnails);
         }
         catch (Exception error)
         {
@@ -238,7 +243,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         finally
         {
             cancellation?.Dispose();
-            _scanTask = _countTask = _previewTask = _expandTask = Task.CompletedTask;
+            _scanTask = _countTask = _expandTask = Task.CompletedTask;
         }
         foreach (var retired in _retiredSources.ToArray())
         {
@@ -344,6 +349,12 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         catch (Exception error)
         {
             failures.Add(error);
+        }
+        // A reset already in flight may have captured reusable rather than permanent preview drainage.
+        if (!_previewShutdownObserved)
+        {
+            try { await DrainTexturePreviewsAsync(shutdown: true); }
+            catch (Exception error) { failures.Add(error); }
         }
         try
         {
@@ -1325,52 +1336,142 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         }
     }
 
-    /// <summary>Serializes preview preparation and cancels superseded selection without disposing live tokens.</summary>
+    /// <summary>Captures the original input before Shared admits one serial, source-bound preview action.</summary>
     /// <param name="source">The current retained source.</param>
     /// <param name="parent">The selected texture container.</param>
     /// <param name="texture">The selected child, or null to discover and preview the first child.</param>
     private void StartTexturePreview(ExploreSourceLifetime source, PsxFileEntry parent, PsxTextureEntry? texture)
     {
-        ClearPreviewImages();
-        _previewCts?.Cancel();
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(_scanCts!.Token);
-        _previewCts = cts;
-        _previewTask = LoadTexturePreviewAsync(_previewTask, source, parent, texture, cts);
+        IListEntry selected = texture is null ? parent : texture;
+        if (_scanCts is not { } scan || !IsCurrent(source) || !_sourceReady
+            || !_parentFiles.Contains(parent) || !_browser.IsFocused(selected))
+        {
+            return;
+        }
+        var sourceLifetime = scan.Token;
+        var revision = checked(++_previewRevision);
+        _previewJobs.Cancel();
+        ClearPreviewImages(revision);
+        if (!IsCurrentTexturePreview(source, parent, selected, revision, sourceLifetime))
+        {
+            return;
+        }
+        MediaInputLease inputLease;
+        try { inputLease = source.AcquireLease(); }
+        catch (InvalidOperationException) when (!IsCurrent(source) || !_sourceReady)
+        {
+            return;
+        }
+        catch (OperationCanceledException) when (source.Snapshot.CancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        _ = RunTexturePreviewAsync(source, parent, texture, selected, revision, inputLease, sourceLifetime);
     }
 
-    /// <summary>Drains the preceding selection, then decodes and publishes only the still-current preview.</summary>
-    /// <param name="previous">The full preceding continuation that may still be reading the same archive.</param>
+    /// <summary>Transfers the captured lease before preparation and observes failures without publishing after its drain.</summary>
+    /// <param name="source">The original retained source, captured before admission.</param>
+    /// <param name="parent">The original container whose child discovery may still be needed.</param>
+    /// <param name="texture">The exact child, or null for first-child discovery.</param>
+    /// <param name="selected">The original focused parent or child, independent of discovered children.</param>
+    /// <param name="revision">The selection revision captured before native controls can reenter.</param>
+    /// <param name="inputLease">The synchronously acquired input transferred on successful Shared admission.</param>
+    /// <param name="sourceLifetime">The original scan lifetime, also governing never-started queued work.</param>
+    /// <returns>Completion after accepted work and initial input cleanup, or rejected input retirement.</returns>
+    private async Task RunTexturePreviewAsync(ExploreSourceLifetime source, PsxFileEntry parent,
+        PsxTextureEntry? texture, IListEntry selected, long revision, MediaInputLease inputLease,
+        CancellationToken sourceLifetime)
+    {
+        var transferred = false;
+        Exception? failure = null;
+        try
+        {
+            var preparation = _previewJobs.RunRetainedOnContextAsync(
+                token => LoadTexturePreviewAsync(source, parent, texture, selected, revision, token),
+                inputLease, sourceLifetime);
+            transferred = true;
+            await preparation;
+        }
+        catch (Exception error)
+        {
+            failure = error;
+        }
+        finally
+        {
+            if (!transferred)
+            {
+                // Publish rejected ownership before asynchronous cleanup can reenter reset or shutdown.
+                _rejectedPreviewLeases.Add(inputLease);
+                try
+                {
+                    await inputLease.DisposeAsync();
+                    _rejectedPreviewLeases.Remove(inputLease);
+                }
+                catch (Exception error)
+                {
+                    Trace.TraceError("Rejected texture preview input retirement failed: {0}", error);
+                }
+            }
+        }
+        if (failure is not null)
+        {
+            // Accepted action errors are projected inside the serial slot; cleanup and scheduler faults stay observable.
+            Trace.TraceError("Texture preview preparation or input retirement failed: {0}", failure);
+            if (!transferred && IsCurrentTexturePreview(source, parent, selected, revision, sourceLifetime))
+            {
+                ClearTexturePreviewPresentation(revision);
+                if (IsCurrentTexturePreview(source, parent, selected, revision, sourceLifetime))
+                {
+                    LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "Status.TexturePreviewFailed", failure.Message);
+                }
+            }
+        }
+    }
+
+    /// <summary>Decodes and publishes one current preview while Shared retains its input and serial worker slot.</summary>
     /// <param name="source">The retained source generation.</param>
     /// <param name="parent">The selected container.</param>
     /// <param name="texture">An explicit child or null for first-child discovery.</param>
-    /// <param name="cts">Cancellation owned and disposed by this complete continuation.</param>
-    /// <returns>Completion after preparation, current-source presentation, and cancellation-owner disposal.</returns>
-    private async Task LoadTexturePreviewAsync(Task previous, ExploreSourceLifetime source, PsxFileEntry parent,
-        PsxTextureEntry? texture, CancellationTokenSource cts)
+    /// <param name="selected">The exact parent or child that originally owned preview focus.</param>
+    /// <param name="revision">The selection revision used to reject reentrant or superseded publication.</param>
+    /// <param name="token">Shared's source-linked selection token.</param>
+    /// <returns>Completion after discovery, decoding, publication and accepted channel conversion settle.</returns>
+    private async Task LoadTexturePreviewAsync(ExploreSourceLifetime source, PsxFileEntry parent,
+        PsxTextureEntry? texture, IListEntry selected, long revision, CancellationToken token)
     {
-        var token = cts.Token;
         try
         {
-            await previous;
             token.ThrowIfCancellationRequested();
-            if (!IsCurrent(source) || !_parentFiles.Contains(parent))
+            if (!IsCurrentTexturePreview(source, parent, selected, revision, token))
             {
                 return;
             }
             TexturePreview.SetLoading(true);
+            if (!IsCurrentTexturePreview(source, parent, selected, revision, token))
+            {
+                return;
+            }
             LiveText.SetValue(PreviewInfoText, TextBlock.TextProperty, "");
+            if (!IsCurrentTexturePreview(source, parent, selected, revision, token))
+            {
+                return;
+            }
             if (texture is null)
             {
                 await Task.Run(() => EnsureChildren(parent), token);
-                if (!IsCurrent(source) || token.IsCancellationRequested)
+                if (!IsCurrentTexturePreview(source, parent, selected, revision, token))
                 {
                     return;
                 }
                 ExpandEntry(parent);
+                if (!IsCurrentTexturePreview(source, parent, selected, revision, token))
+                {
+                    return;
+                }
                 texture = parent.CachedChildren?.FirstOrDefault();
                 if (texture is null)
                 {
-                    ClearPreview();
+                    ClearTexturePreviewPresentation(revision);
                     return;
                 }
             }
@@ -1381,7 +1482,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 () => TextureTabTextureOperations.GetPreviewImages(
                     parent.Source, texture.Index, parent.Format, paletteLocation, token), token);
 
-            if (!IsCurrent(source) || token.IsCancellationRequested)
+            if (!IsCurrentTexturePreview(source, parent, selected, revision, token))
             {
                 return;
             }
@@ -1392,17 +1493,31 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 _previewPalette = preview.Palette;
                 _previewImagesSource = source;
                 TexturePreview.SetSource(preview.Images[0]);
-                TexturePreview.SetPalette(_previewPalette);
+                if (!IsCurrentTexturePreview(source, parent, selected, revision, token))
+                {
+                    return;
+                }
+                TexturePreview.SetPalette(preview.Palette);
+                if (!IsCurrentTexturePreview(source, parent, selected, revision, token))
+                {
+                    return;
+                }
                 TexturePreview.SetMipLevels(preview.Images.Select((image, level) =>
                     new ImageMipOption(level, image.Width, image.Height)));
-                LiveText.SetValue(PreviewInfoText, TextBlock.TextProperty,
-                    $"{texture.PaletteType}\n{texture.NameDisplay}"
-                    + (texture.AnchorDisplay is { } anchor ? $"\n{anchor}" : ""));
+                if (IsCurrentTexturePreview(source, parent, selected, revision, token))
+                {
+                    LiveText.SetValue(PreviewInfoText, TextBlock.TextProperty,
+                        $"{texture.PaletteType}\n{texture.NameDisplay}"
+                        + (texture.AnchorDisplay is { } anchor ? $"\n{anchor}" : ""));
+                }
             }
             else
             {
-                ClearPreview();
-                LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "Status.TexturePreviewUnavailable");
+                ClearTexturePreviewPresentation(revision);
+                if (IsCurrentTexturePreview(source, parent, selected, revision, token))
+                {
+                    LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "Status.TexturePreviewUnavailable");
+                }
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -1411,19 +1526,98 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         }
         catch (Exception error)
         {
-            if (IsCurrent(source) && !token.IsCancellationRequested)
+            if (IsCurrentTexturePreview(source, parent, selected, revision, token))
             {
-                ClearPreview();
-                LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "Status.TexturePreviewFailed", error.Message);
+                ClearTexturePreviewPresentation(revision);
+                if (IsCurrentTexturePreview(source, parent, selected, revision, token))
+                {
+                    LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "Status.TexturePreviewFailed", error.Message);
+                }
             }
         }
         finally
         {
-            if (ReferenceEquals(_previewCts, cts))
+            try
             {
-                _previewCts = null;
+                await TexturePreview.ChannelUpdate;
             }
-            cts.Dispose();
+            finally
+            {
+                if (IsCurrentTexturePreview(source, parent, selected, revision, token))
+                {
+                    TexturePreview.SetLoading(false);
+                }
+            }
+        }
+    }
+
+    /// <summary>Checks source, original row and selection authority before touching retained preview controls.</summary>
+    /// <param name="source">The exact source owner captured before admission.</param>
+    /// <param name="parent">The original container that must still belong to this source.</param>
+    /// <param name="selected">The parent or child whose retained preview focus admitted the action.</param>
+    /// <param name="revision">The generation captured before native presentation can reenter.</param>
+    /// <param name="token">The original source token before admission, or Shared selection token afterward.</param>
+    /// <returns>Whether all original source and selection authority remains current.</returns>
+    private bool IsCurrentTexturePreview(ExploreSourceLifetime source, PsxFileEntry parent, IListEntry selected,
+        long revision, CancellationToken token) => revision == _previewRevision && !token.IsCancellationRequested
+        && _sourceReady && IsCurrent(source) && _parentFiles.Contains(parent) && _browser.IsFocused(selected);
+
+    /// <summary>Drains preview work and channels, then explicitly retries retained inputs during reset or shutdown.</summary>
+    /// <param name="shutdown">Whether Shared permanently closes admission rather than permitting another source.</param>
+    /// <returns>Completion after every current cleanup owner is visited, preserving distinct original failures.</returns>
+    /// <remarks>Shared's historical shutdown fault is observed once; later shutdown attempts retry current ownership only.</remarks>
+    private async Task DrainTexturePreviewsAsync(bool shutdown)
+    {
+        List<Exception> failures = [];
+        if (!shutdown || !_previewShutdownObserved)
+        {
+            try
+            {
+                if (shutdown)
+                {
+                    await _previewJobs.DisposeAsync();
+                }
+                else
+                {
+                    await _previewJobs.CancelAndDrainAsync();
+                }
+            }
+            catch (Exception error) { failures.Add(error); }
+            finally
+            {
+                if (shutdown) { _previewShutdownObserved = true; }
+            }
+        }
+        // Mip/channel choices can start work outside preparation; Clear cancels but does not await that worker.
+        try { await TexturePreview.ChannelUpdate; }
+        catch (Exception error)
+        {
+            if (!failures.Contains(error, ReferenceEqualityComparer.Instance)) { failures.Add(error); }
+        }
+        try { await _previewJobs.RetryRetainedInputCleanupAsync(); }
+        catch (Exception error)
+        {
+            if (!failures.Contains(error, ReferenceEqualityComparer.Instance)) { failures.Add(error); }
+        }
+        foreach (var inputLease in _rejectedPreviewLeases.ToArray())
+        {
+            try
+            {
+                await inputLease.DisposeAsync();
+                _rejectedPreviewLeases.Remove(inputLease);
+            }
+            catch (Exception error)
+            {
+                if (!failures.Contains(error, ReferenceEqualityComparer.Instance)) { failures.Add(error); }
+            }
+        }
+        if (failures.Count == 1)
+        {
+            ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        }
+        if (failures.Count > 1)
+        {
+            throw new AggregateException("Texture preview retirement failed.", failures);
         }
     }
 
@@ -1470,23 +1664,46 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         TexturePreview.SetPalette(_previewPalette);
     }
 
-    /// <summary>Releases retained decoder arrays and removes obsolete authored-level choices without changing focus.</summary>
-    private void ClearPreviewImages()
+    /// <summary>Releases decoder arrays and authored-level choices without clearing a reentrant newer selection.</summary>
+    /// <param name="revision">The selection revision that still owns the immediate clear.</param>
+    private void ClearPreviewImages(long revision)
     {
+        if (revision != _previewRevision)
+        {
+            return;
+        }
         _previewImages = [];
         _previewPalette = null;
         _previewImagesSource = null;
         TexturePreview.SetPalette(null);
-        TexturePreview.SetMipLevels([]);
+        if (revision == _previewRevision)
+        {
+            TexturePreview.SetMipLevels([]);
+        }
+    }
+
+    /// <summary>Clears one current image and its details without canceling its own accepted preparation.</summary>
+    /// <param name="revision">The source-and-selection revision that owns the clear.</param>
+    private void ClearTexturePreviewPresentation(long revision)
+    {
+        ClearPreviewImages(revision);
+        if (revision != _previewRevision)
+        {
+            return;
+        }
+        TexturePreview.Clear();
+        if (revision == _previewRevision)
+        {
+            LiveText.SetValue(PreviewInfoText, TextBlock.TextProperty, "");
+        }
     }
 
     /// <summary>Cancels outstanding preview preparation and clears its presentation without retiring its source early.</summary>
     private void ClearPreview()
     {
-        ClearPreviewImages();
-        _previewCts?.Cancel();
-        TexturePreview.Clear();
-        LiveText.SetValue(PreviewInfoText, TextBlock.TextProperty, "");
+        var revision = checked(++_previewRevision);
+        _previewJobs.Cancel();
+        ClearTexturePreviewPresentation(revision);
     }
 
     private void TextureTab_Unloaded(object sender, RoutedEventArgs e)
