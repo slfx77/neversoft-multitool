@@ -113,11 +113,26 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
         {
             try
             {
-                return PkrArchiveFileSystem.OpenNested(this, entry, cancellationToken);
+                return CapturedArchiveFileSystem.OpenNested(this, entry, cancellationToken);
             }
             catch (Exception failure) when (failure is InvalidDataException or IOException or ArgumentException
                                                or OverflowException
                 && AssetInputRetirement.GetRetirement(failure, "ArchiveFileSystemBase.NestedPkrRetirement",
+                    [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]], []) is null)
+            {
+                return null;
+            }
+        }
+
+        if (ext is ".pre" or ".prx" or ".prd" or ".prf" or ".prg")
+        {
+            try
+            {
+                return CapturedArchiveFileSystem.OpenNested(this, entry, cancellationToken);
+            }
+            catch (Exception failure) when (failure is InvalidDataException or IOException or ArgumentException
+                                               or OverflowException
+                && AssetInputRetirement.GetRetirement(failure, "ArchiveFileSystemBase.NestedPreRetirement",
                     [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]], []) is null)
             {
                 return null;
