@@ -12,6 +12,8 @@ using Slfx77.Multitool.Media.Playback;
 using Windows.Media.Playback;
 using Slfx77.Multitool.WinUI.Playback;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Slfx77.Multitool.WinUI.Localization;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -218,7 +220,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
                 {
                     // Retired selection work cannot publish a replacement preview error.
                 }
-                catch (Exception exception) { ShowCurrentPreviewError(generation, $"Preview error: {exception.Message}", selectionToken); }
+                catch (Exception exception) { ShowCurrentPreviewError(generation, "VideoPreview.Error", selectionToken, exception.Message); }
             }, sourceOwner, snapshot?.CancellationToken ?? CancellationToken.None);
             transferred = true;
             await preparation;
@@ -228,8 +230,8 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             // Shared suppresses matching selection cancellation; cleanup failures remain observable even if canceled.
             System.Diagnostics.Trace.TraceError("Video source retirement failed: {0}", exception);
             ShowCurrentPreviewError(generation, transferred
-                ? $"Source retirement failed: {exception.Message}"
-                : $"Preview error: {exception.Message}", token);
+                ? "VideoPreview.SourceRetirementFailed"
+                : "VideoPreview.Error", token, exception.Message);
         }
         finally
         {
@@ -241,7 +243,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
                 {
                     _retiredSourceOwners.Add(sourceOwner);
                     System.Diagnostics.Trace.TraceError("Video source retirement failed: {0}", cleanup);
-                    ShowCurrentPreviewError(generation, $"Source retirement failed: {cleanup.Message}", token);
+                    ShowCurrentPreviewError(generation, "VideoPreview.SourceRetirementFailed", token, cleanup.Message);
                 }
             }
         }
@@ -284,7 +286,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             {
                 _retiredSourceOwners.Add(new MediaInputOwner(stagedOwner, sourceOwner.AcquireLease()));
             }
-            ShowCurrentPreviewError(generation, $"Preview prep failed: {ex.Message}", token);
+            ShowCurrentPreviewError(generation, "VideoPreview.PreparationFailed", token, ex.Message);
             return;
         }
 
@@ -329,7 +331,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
 
         if (!ffmpegAvailable)
         {
-            ShowCurrentPreviewError(generation, "ffmpeg required for preview", token);
+            ShowCurrentPreviewError(generation, "VideoPreview.FfmpegRequired", token);
             return;
         }
 
@@ -349,7 +351,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
                 return;
             }
 
-            ShowCurrentPreviewError(generation, $"Preview error: {ex.Message}", token);
+            ShowCurrentPreviewError(generation, "VideoPreview.Error", token, ex.Message);
             return;
         }
 
@@ -366,7 +368,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             return;
         }
 
-        ShowCurrentPreviewError(generation, "Failed to convert for preview", token);
+        ShowCurrentPreviewError(generation, "VideoPreview.ConversionFailed", token);
     }
 
     /// <summary>Reuses the existing full-transcode cache without opening a second playback session or restaging input.</summary>
@@ -444,8 +446,9 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             {
                 _view.PreviewLoading.IsActive = false;
                 _view.VideoPlaceholderPanel.Visibility = Visibility.Visible;
-                _view.PreviewFileNameText.Text = string.Empty;
-                _view.PreviewInfoText.Text = string.Empty;
+                LiveText.SetValue(_view.PreviewFileNameText, TextBlock.TextProperty, string.Empty);
+                LiveText.SetValue(_view.PreviewInfoText, TextBlock.TextProperty, string.Empty);
+                LiveText.SetValue(_view.PreviewErrorText, TextBlock.TextProperty, string.Empty);
                 _view.PreviewErrorText.Visibility = Visibility.Collapsed;
             }
         }
@@ -545,14 +548,17 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     private bool IsCurrentPreview(long generation, CancellationToken token)
         => !_disposed && generation == _previewGeneration && !token.IsCancellationRequested;
 
-    /// <summary>Shows failures only for the current selection so retired sources cannot replace its status.</summary>
-    /// <param name="generation">The preview identity.</param><param name="token">Its source-linked token.</param>
-    /// <param name="message">The existing user-facing failure text.</param>
-    private void ShowCurrentPreviewError(long generation, string message, CancellationToken token)
+    /// <summary>Binds a current selection's display message without translating its captured decoder diagnostic.</summary>
+    /// <param name="generation">The original preview identity, rejected after source replacement.</param>
+    /// <param name="resourceKey">The application-owned presentation message.</param>
+    /// <param name="token">The original selection cancellation lifetime.</param>
+    /// <param name="arguments">Captured source values or diagnostics, unchanged by later language switches.</param>
+    private void ShowCurrentPreviewError(long generation, string resourceKey, CancellationToken token,
+        params object?[] arguments)
     {
         if (IsCurrentPreview(generation, token))
         {
-            ShowPreviewError(message);
+            ShowPreviewError(resourceKey, arguments);
         }
     }
 
@@ -778,7 +784,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             when (ReferenceEquals(decline, conversionWithoutOutput))
         {
             // Preserve the original converter's status-only no-output outcome without inventing an admission error.
-            ShowCurrentPreviewError(generation, "Failed to convert for preview", token);
+            ShowCurrentPreviewError(generation, "VideoPreview.ConversionFailed", token);
             return;
         }
         if (IsCurrentPreview(generation, token))
@@ -1013,39 +1019,38 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         }
     }
 
-    /// <summary>Displays native admission and asynchronous decoder failures for the session's current selection.</summary>
+    /// <summary>Wraps an original native/codec diagnostic in the current window's live preview caption.</summary>
+    /// <param name="sender">The existing native session whose failure has already passed its source-generation guards.</param>
+    /// <param name="message">The unchanged decoder or platform diagnostic, retained as a display argument.</param>
     private void SharedPlaybackFailed(object? sender, string message)
     {
         if (!_disposed)
         {
-            ShowPreviewError(message);
+            ShowPreviewError("VideoPreview.Error", message);
         }
     }
 
+    /// <summary>Publishes source data and live unknown metadata without replacing the retained playback session.</summary>
+    /// <param name="entry">The accepted source row whose display values are captured before asynchronous preparation.</param>
     private void ShowPreviewShell(SfdFileEntry entry)
     {
         _view.PreviewLoading.IsActive = true;
         _view.VideoPlaceholderPanel.Visibility = Visibility.Collapsed;
+        LiveText.SetValue(_view.PreviewErrorText, TextBlock.TextProperty, string.Empty);
         _view.PreviewErrorText.Visibility = Visibility.Collapsed;
 
-        _view.PreviewFileNameText.Text = entry.FileName;
-        var infoItems = new List<string>();
-        if (!string.IsNullOrEmpty(entry.ResolutionDisplay))
-        {
-            infoItems.Add(entry.ResolutionDisplay);
-        }
-
-        if (!string.IsNullOrEmpty(entry.DurationDisplay))
-        {
-            infoItems.Add(entry.DurationDisplay);
-        }
-
-        if (!string.IsNullOrEmpty(entry.SizeDisplay))
-        {
-            infoItems.Add(entry.SizeDisplay);
-        }
-
-        _view.PreviewInfoText.Text = string.Join(" | ", infoItems);
+        LiveText.SetValue(_view.PreviewFileNameText, TextBlock.TextProperty, entry.FileName);
+        object resolution = string.IsNullOrWhiteSpace(entry.ResolutionDisplay)
+            ? new ResourceArgument("VideoBrowser.ValueUnknown")
+            : entry.ResolutionDisplay;
+        object duration = string.IsNullOrWhiteSpace(entry.DurationDisplay)
+            ? new ResourceArgument("VideoBrowser.ValueUnknown")
+            : entry.DurationDisplay;
+        object size = string.IsNullOrWhiteSpace(entry.SizeDisplay)
+            ? new ResourceArgument("VideoBrowser.ValueUnknown")
+            : entry.SizeDisplay;
+        LiveText.Bind(_view.PreviewInfoText, TextBlock.TextProperty,
+            "VideoPreview.Metadata", resolution, duration, size);
     }
 
     /// <summary>Lets Shared drain native requests before detaching its player and retiring the retained source.</summary>
@@ -1311,7 +1316,10 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     private readonly record struct PlaybackTrace(DateTime Utc, string Event, MediaPlaybackState State,
         double Position, double Rate, bool? PlayEnabled, double? RequestedPosition);
 
-    private void ShowPreviewError(string message)
+    /// <summary>Refreshes only the existing error display while native playback and diagnostic ownership stay unchanged.</summary>
+    /// <param name="resourceKey">The application presentation message to retain across language changes.</param>
+    /// <param name="arguments">Original source values or decoder diagnostics, never interpreted as resource identifiers.</param>
+    private void ShowPreviewError(string resourceKey, params object?[] arguments)
     {
         if (_disposed)
         {
@@ -1320,7 +1328,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
 
         _view.PreviewLoading.IsActive = false;
         _view.VideoPlaceholderPanel.Visibility = Visibility.Visible;
-        _view.PreviewErrorText.Text = message;
+        LiveText.Bind(_view.PreviewErrorText, TextBlock.TextProperty, resourceKey, arguments);
         _view.PreviewErrorText.Visibility = Visibility.Visible;
     }
 

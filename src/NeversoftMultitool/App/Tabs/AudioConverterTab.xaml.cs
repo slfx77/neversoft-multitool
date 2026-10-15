@@ -37,6 +37,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private ScopedWindowWorkflowServices? _paneStatus;
     private IExploreSourceActions? _sourceActions;
     private readonly List<AudioFileEntry> _parentFiles = [];
+    /// <summary>Captured display values for current-source N64 rows; language changes never reload a catalog.</summary>
+    private readonly Dictionary<AudioFileEntry, (int Playable, int Unavailable, bool HasPinnedCueMap, string? CueMapReason)>
+        _n64PreviewInfo = [];
     private readonly Dictionary<AudioPreviewCacheKey, string> _previewCache = [];
 
 
@@ -222,6 +225,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         try { ClearPreview(); }
         catch (Exception error) { failures.Add(error); }
         _parentFiles.Clear();
+        _n64PreviewInfo.Clear();
         UpdateUiState();
         var conversionDrain = _conversionController.CancelAndDrainAsync();
         try { _conversionController.ClearPresentation(); }
@@ -895,6 +899,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                             // Bank children are independent timelines; no parent duration requires reading the bank.
                             duration = null;
                         }
+                        else if (entry.AudioFormat == "ADX")
+                        {
+                            duration = AdxDecoder.ProbeSource(entry.Source, token)?.DurationSeconds;
+                        }
                         else
                         {
                             var data = entry.Source.ReadBytes();
@@ -1438,6 +1446,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             {
                 var playable = children.Count(static child => child.IsPlayable);
                 var catalog = parent.N64Session!.GetCatalog(token);
+                _n64PreviewInfo[parent] = (playable, children.Count - playable,
+                    catalog.HasPinnedCueMap, catalog.CueMapUnavailableReason);
                 var cueMapNotice = catalog.HasPinnedCueMap
                     ? ""
                     : $"Cue map unavailable: {catalog.CueMapUnavailableReason ?? "no executable-pinned mapping for this ROM"}. ";
@@ -1762,25 +1772,121 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         }
     }
 
+    /// <summary>Binds current bank instructions and captured catalog metadata without a language-triggered source operation.</summary>
+    /// <param name="parent">The exact selected parent row, never identified by its display name.</param>
     private void ShowParentInfo(AudioFileEntry parent)
     {
-        if (_disposed)
+        if (_disposed || !_sourceReady || !ReferenceEquals(_browser.SelectedEntry, parent))
         {
             return;
         }
         ClearPreview(); // Cancel any child decode before showing a non-playing parent.
-        PreviewPlaceholderText.Visibility = Visibility.Collapsed;
-        PreviewFileNameText.Text = parent.FileName;
-        PreviewInfoText.Text = parent.AudioFormat switch
+        if (_disposed || !_sourceReady || !ReferenceEquals(_browser.SelectedEntry, parent))
         {
-            "N64 ROM" => parent.Details ?? "Expand to validate the ROM and enumerate effect/fixed-cue references.",
-            "XA" => "Multi-channel XA stream\nSelect a channel to preview",
-            _ => $"{parent.AudioFormat} soundbank\nSelect a sample to preview"
-        };
+            return;
+        }
+        PreviewPlaceholderText.Visibility = Visibility.Collapsed;
+        LiveText.SetValue(PreviewFileNameText, TextBlock.TextProperty, parent.FileName);
+        switch (parent.AudioFormat)
+        {
+            case "N64 ROM":
+                if (_n64PreviewInfo.TryGetValue(parent, out var info))
+                {
+                    PaneStatusServices.Localization.Bind(PreviewInfoText, TextBlock.TextProperty, catalog =>
+                    {
+                        var summary = catalog.Format("AudioPreview.N64Summary", info.Playable, info.Unavailable);
+                        var notice = catalog.GetString("AudioPreview.N64Notice");
+                        if (info.HasPinnedCueMap)
+                        {
+                            return catalog.Format("AudioPreview.N64Information", summary, notice);
+                        }
+                        var reason = info.CueMapReason ?? catalog.GetString("AudioPreview.N64CueMapUnknownReason");
+                        return catalog.Format("AudioPreview.N64InformationWithCueMap", summary, reason, notice);
+                    });
+                }
+                else if (parent.Details is { Length: > 0 } details)
+                {
+                    LiveText.Bind(PreviewInfoText, TextBlock.TextProperty,
+                        "AudioPreview.N64InstructionsWithDiagnostic", details);
+                }
+                else
+                {
+                    LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "AudioPreview.N64Instructions");
+                }
+                break;
+            case "XA":
+                LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "AudioPreview.XaInstructions");
+                break;
+            default:
+                LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "AudioPreview.BankInstructions", parent.AudioFormat);
+                break;
+        }
         PreviewLoading.IsActive = false;
         AudioIcon.Visibility = Visibility.Visible;
-
         PreviewErrorText.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Localizes authored reference labels while preserving source filenames, identifiers and their invariant padding.</summary>
+    /// <param name="sample">The exact selected sample or cue whose identifying values are captured for display.</param>
+    private void BindSamplePreviewName(AudioSampleEntry sample)
+    {
+        if (sample.N64Entry is { } n64)
+        {
+            var index = n64.Id.Index.ToString("D4", System.Globalization.CultureInfo.InvariantCulture);
+            if (n64.Id.CueSource is { } cueSource)
+            {
+                LiveText.Bind(PreviewFileNameText, TextBlock.TextProperty, "AudioPreview.N64CueName",
+                    sample.ParentFileName, cueSource, index);
+            }
+            else
+            {
+                LiveText.Bind(PreviewFileNameText, TextBlock.TextProperty, "AudioPreview.N64EffectName",
+                    sample.ParentFileName, index);
+            }
+            return;
+        }
+        if (sample.CueIndex is { } cueIndex && sample.CueSheet is { } sheet)
+        {
+            var cue = cueIndex.ToString("D3", System.Globalization.CultureInfo.InvariantCulture);
+            var index = sample.SampleIndex.ToString("D3", System.Globalization.CultureInfo.InvariantCulture);
+            if (sample.Parent.CueSheets.Count > 1)
+            {
+                LiveText.Bind(PreviewFileNameText, TextBlock.TextProperty, "AudioPreview.NamedSheetCueName",
+                    sample.ParentFileName, sheet.FileName, cue, index);
+            }
+            else
+            {
+                LiveText.Bind(PreviewFileNameText, TextBlock.TextProperty, "AudioPreview.CueName",
+                    sample.ParentFileName, cue, index);
+            }
+            return;
+        }
+        LiveText.SetValue(PreviewFileNameText, TextBlock.TextProperty, $"{sample.ParentFileName} — {sample.IndexDisplay}");
+    }
+
+    /// <summary>Formats captured codec/rate/channel data and optional N64 fidelity text without touching playback.</summary>
+    /// <param name="sample">The selected sample's stable metadata, copied before the retained display callback is registered.</param>
+    private void BindSamplePreviewInfo(AudioSampleEntry sample)
+    {
+        var encoding = sample.Encoding;
+        var rate = sample.SampleRate;
+        var channelKey = sample.Channels switch
+        {
+            > 1 => "AudioPreview.Stereo",
+            1 => "AudioPreview.Mono",
+            _ => "AudioPreview.ChannelsUnknown"
+        };
+        var n64 = sample.N64Entry is not null;
+        PaneStatusServices.Localization.Bind(PreviewInfoText, TextBlock.TextProperty, catalog =>
+        {
+            var channels = catalog.GetString(channelKey);
+            var information = rate > 0
+                ? catalog.Format("AudioPreview.SampleMetadata", encoding, rate, channels)
+                : catalog.Format("AudioPreview.SampleMetadataUnknownRate", encoding, channels);
+            return n64
+                ? catalog.Format("AudioPreview.FormatNotice", information, catalog.GetString("AudioPreview.N64Notice"))
+                : information;
+        });
     }
 
     /// <summary>Admits the selected source to Shared's serial preparation while playback retains its own source lease.</summary>
@@ -1892,8 +1998,6 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
 
         AudioPreviewCacheKey cacheKey;
         var midiOptions = MidiRenderOptions.FromSettings();
-        string displayName;
-        string infoText;
 
         if (item is AudioFileEntry parent)
         {
@@ -1904,13 +2008,21 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                     "SMAF" => SmafPortableFmRenderer.RenderModel + ":" + SmafPortableFmRenderer.ExpectedTableSha256,
                     _ => null
                 });
-            displayName = parent.FileName;
-            infoText = parent.AudioFormat switch
+            LiveText.SetValue(PreviewFileNameText, TextBlock.TextProperty, parent.FileName);
+            switch (parent.AudioFormat)
             {
-                "MIDI" => $"MIDI\n{MidiAudio.AuditionNotice}",
-                "SMAF" => $"SMAF\n{SmafPortableFmRenderer.Notice}",
-                _ => parent.AudioFormat
-            };
+                case "MIDI":
+                    LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "AudioPreview.FormatNotice",
+                        parent.AudioFormat, new ResourceArgument("AudioPreview.MidiNotice"));
+                    break;
+                case "SMAF":
+                    LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "AudioPreview.FormatNotice",
+                        parent.AudioFormat, new ResourceArgument("AudioPreview.SmafNotice"));
+                    break;
+                default:
+                    LiveText.SetValue(PreviewInfoText, TextBlock.TextProperty, parent.AudioFormat);
+                    break;
+            }
         }
         else if (item is AudioSampleEntry sample)
         {
@@ -1923,19 +2035,14 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             // Cue indices repeat across sheets and can target the same bank
             // sample. The child object is the exact session-local selection.
             cacheKey = new AudioPreviewCacheKey(sample, null, vabSampleRate);
-            displayName = $"{sample.ParentFileName} — {sample.IndexDisplay}";
-            infoText = sample.N64Entry == null
-                ? sample.InfoDisplay
-                : $"{sample.InfoDisplay}\n{N64AudioOutput.FidelityNotice}";
+            BindSamplePreviewName(sample);
+            BindSamplePreviewInfo(sample);
         }
         else
         {
             ClearPreview();
             return;
         }
-
-        PreviewFileNameText.Text = displayName;
-        PreviewInfoText.Text = infoText;
 
         if (!IsCurrent(source))
         {
@@ -2167,8 +2274,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         PreviewLoading.IsActive = false;
         AudioIcon.Visibility = Visibility.Visible;
 
-        PreviewFileNameText.Text = "";
-        PreviewInfoText.Text = "";
+        LiveText.SetValue(PreviewFileNameText, TextBlock.TextProperty, string.Empty);
+        LiveText.SetValue(PreviewInfoText, TextBlock.TextProperty, string.Empty);
         LiveText.SetValue(PreviewErrorText, TextBlock.TextProperty, string.Empty);
         PreviewErrorText.Visibility = Visibility.Collapsed;
 

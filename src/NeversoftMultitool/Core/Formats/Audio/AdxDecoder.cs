@@ -12,6 +12,8 @@ public static class AdxDecoder
     private const int HeaderSize = 18;
 
     /// <summary>Reads validated ADX timeline metadata without decoding audio.</summary>
+    /// <param name="data">The complete borrowed encoded input, never modified.</param>
+    /// <returns>The original declared timeline, or null for invalid input or any existing byte-reader failure.</returns>
     public static AdxProbeResult? Probe(byte[] data)
     {
         try
@@ -19,37 +21,83 @@ public static class AdxDecoder
             using var stream = new MemoryStream(data, false);
             using var reader = new BinaryReader(stream, Encoding.ASCII, true);
             var header = ReadHeader(reader);
-            if (header == null ||
-                header.Encoding != 3 ||
-                header.BitsPerSample != 4 ||
-                header.BlockSize <= 2 ||
-                header.ChannelCount == 0 ||
-                header.SampleRate <= 0 ||
-                header.TotalSamples <= 0 ||
-                header.DataOffset < HeaderSize ||
-                header.DataOffset > stream.Length)
-            {
-                return null;
-            }
-
-            var samplesPerFrame = (header.BlockSize - 2) * 2;
-            var framesPerChannel = ((long)header.TotalSamples + samplesPerFrame - 1) / samplesPerFrame;
-            var requiredPayloadBytes = framesPerChannel * header.ChannelCount * header.BlockSize;
-            if (requiredPayloadBytes > stream.Length - header.DataOffset)
-            {
-                return null;
-            }
-
-            return new AdxProbeResult(
-                header.SampleRate,
-                header.ChannelCount,
-                header.TotalSamples,
-                header.TotalSamples / (double)header.SampleRate);
+            return DescribeProbe(header, stream.Length);
         }
         catch
         {
             return null;
         }
+    }
+
+    /// <summary>Reads ADX metadata from one original source cursor without materializing a seekable encoded payload.</summary>
+    /// <param name="source">The borrowed asset whose source lease remains retained by its caller.</param>
+    /// <param name="cancellationToken">Cancels cursor admission, bounded header reads and any forward-input snapshot.</param>
+    /// <returns>The same validated declared timeline as the byte probe, or null for an ordinary malformed header or extent.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled before or during source access.</exception>
+    /// <exception cref="IOException">Original source access, the array-sized extent or owned-cursor retirement fails.</exception>
+    /// <remarks>Seekable sources read only the 18-byte header and trust their captured remaining Length; unread payload
+    /// bytes are not decoded or revalidated. Forward-only sources use AudioSourceInput's existing complete seekable
+    /// snapshot, with bounded copy memory and O(input bytes) temporary disk before metadata validation. That existing
+    /// helper establishes forward input length before the array-envelope check, so oversized forward input can also
+    /// consume temporary storage before rejection. Prepared extents retain the former byte-array envelope.
+    /// Known source failures and failed retirement remain observable,
+    /// with existing retry owners preceding the caller-retained source; base OpenRead fallbacks may still allocate.</remarks>
+    internal static AdxProbeResult? ProbeSource(AssetSource source, CancellationToken cancellationToken = default)
+    {
+        return AudioSourceInput.Execute(source, input =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var length = input.Length;
+            if (length > Array.MaxLength)
+            {
+                throw new IOException("ADX input exceeds the supported encoded byte-array extent.");
+            }
+            if (length < HeaderSize)
+            {
+                return null;
+            }
+            var bytes = new byte[HeaderSize];
+            input.ReadExactly(bytes);
+            cancellationToken.ThrowIfCancellationRequested();
+            using var headerInput = new MemoryStream(bytes, writable: false);
+            using var reader = new BinaryReader(headerInput, Encoding.ASCII, leaveOpen: true);
+            return DescribeProbe(ReadHeader(reader), length);
+        }, cancellationToken);
+    }
+
+    /// <summary>Applies the unchanged ADX header and required-payload arithmetic to a captured complete extent.</summary>
+    /// <param name="header">The original 18-byte parser result, or null for an unrecognized magic.</param>
+    /// <param name="length">The byte input length or stable source cursor's captured remaining extent.</param>
+    /// <returns>The same rate, channels, sample count and fractional duration, or null for ordinary codec rejection.</returns>
+    private static AdxProbeResult? DescribeProbe(AdxHeader? header, long length)
+    {
+        if (header == null ||
+            header.Encoding != 3 ||
+            header.BitsPerSample != 4 ||
+            header.BlockSize <= 2 ||
+            header.ChannelCount == 0 ||
+            header.SampleRate <= 0 ||
+            header.TotalSamples <= 0 ||
+            header.DataOffset < HeaderSize ||
+            header.DataOffset > length)
+        {
+            return null;
+        }
+
+        var samplesPerFrame = (header.BlockSize - 2) * 2;
+        var framesPerChannel = ((long)header.TotalSamples + samplesPerFrame - 1) / samplesPerFrame;
+        var requiredPayloadBytes = framesPerChannel * header.ChannelCount * header.BlockSize;
+        if (requiredPayloadBytes > length - header.DataOffset)
+        {
+            return null;
+        }
+
+        return new AdxProbeResult(
+            header.SampleRate,
+            header.ChannelCount,
+            header.TotalSamples,
+            header.TotalSamples / (double)header.SampleRate);
     }
 
     /// <summary>

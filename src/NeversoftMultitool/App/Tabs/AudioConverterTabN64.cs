@@ -1,5 +1,5 @@
 using Microsoft.UI.Xaml;
-using NeversoftMultitool.CLI;
+using Microsoft.UI.Xaml.Controls;
 
 namespace NeversoftMultitool;
 
@@ -14,13 +14,30 @@ public sealed partial class AudioConverterTab
         _sourceReady && _source is { } source && IsCurrent(source) && !token.IsCancellationRequested && generation == _previewGeneration
         && ReferenceEquals(_browser.SelectedEntry, item);
 
+    /// <summary>Localizes the selected unavailable reference while keeping its original diagnostic and identity intact.</summary>
+    /// <param name="sample">The exact selected N64 reference, rejected if source replacement changes selection.</param>
     private void ShowUnavailableSample(AudioSampleEntry sample)
     {
+        if (_disposed || !_sourceReady || !ReferenceEquals(_browser.SelectedEntry, sample))
+        {
+            return;
+        }
         ClearPreview();
+        if (_disposed || !_sourceReady || !ReferenceEquals(_browser.SelectedEntry, sample))
+        {
+            return;
+        }
         PreviewPlaceholderText.Visibility = Visibility.Collapsed;
-        PreviewFileNameText.Text = $"{sample.ParentFileName} — {sample.IndexDisplay}";
-        PreviewInfoText.Text = N64AudioOutput.FidelityNotice;
-        PreviewErrorText.Text = sample.UnavailableReason ?? "This reference cannot be rendered in isolation.";
+        BindSamplePreviewName(sample);
+        LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "AudioPreview.N64Notice");
+        if (sample.UnavailableReason is { } reason)
+        {
+            LiveText.Bind(PreviewErrorText, TextBlock.TextProperty, "AudioPreview.UnavailableReferenceDiagnostic", reason);
+        }
+        else
+        {
+            LiveText.Bind(PreviewErrorText, TextBlock.TextProperty, "AudioPreview.UnavailableReference");
+        }
         PreviewErrorText.Visibility = Visibility.Visible;
         AudioIcon.Visibility = Visibility.Visible;
         PreviewLoading.IsActive = false;
