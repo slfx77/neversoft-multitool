@@ -35,7 +35,8 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private ExploreSourceLifetime? _source;
     private LatestOnlyJob? _details;
     private Task _scanTask = Task.CompletedTask;
-    private Task _contentTask = Task.CompletedTask;
+    private readonly LatestOnlyJob _contents = new(1);
+    private bool _contentShutdownObserved;
     private readonly List<IAsyncDisposable> _retiredContentOwners = [];
     private ScriptFileEntry? _contentFile;
     private long _contentRevision;
@@ -219,48 +220,44 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         UpdateScriptPresentationActivity();
     }
 
-    /// <summary>Schedules one tracked lazy binding for the original focused file and its known captured extent.</summary>
+    /// <summary>Admits one serial lazy binding for the exact original focused file and its captured extent.</summary>
     private void RequestScriptContents()
     {
         if (_disposed || !_contentsInitialized || !_sourceReady || !IsContentsSelected || !_presentationActivity.IsActive
             || _source is not { } source || !IsCurrent(source) || _focusedFile is not { ByteLength: >= 0 } file
-            || ReferenceEquals(_contentFile, file))
+            || !_parentFiles.Any(candidate => ReferenceEquals(candidate, file)) || ReferenceEquals(_contentFile, file))
         {
             return;
         }
         _contentFile = file;
         var revision = ++_contentRevision;
-        StartTrackedContentWork(previous => BindScriptContentsAsync(previous, file, source, revision));
+        _ = RunScriptContentBindingAsync(file, source, revision);
     }
 
-    /// <summary>Publishes content drainage before callbacks can reenter and admit a newer file or source.</summary>
-    /// <param name="work">One binding or clearance borrowing the preceding published task.</param>
-    private void StartTrackedContentWork(Func<Task, Task> work)
+    /// <summary>Uses Shared admission and observes terminal faults without changing accepted presentation after its drain.</summary>
+    /// <param name="file">The original focused row captured before admission.</param>
+    /// <param name="source">The exact source retained until browsing preparation drains.</param>
+    /// <param name="revision">The admitted file or source binding generation.</param>
+    /// <returns>Completion after accepted binding and stale-reader cleanup, or an observed admission failure.</returns>
+    private async Task RunScriptContentBindingAsync(ScriptFileEntry file, ExploreSourceLifetime source, long revision)
     {
-        var previous = _contentTask;
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _contentTask = completion.Task;
-        _ = CompleteTrackedContentWorkAsync(() => work(previous), completion);
-    }
-
-    /// <summary>Observes every admitted content fault and completes its already published drainage marker.</summary>
-    /// <param name="work">The existing native binding or clearance implementation.</param>
-    /// <param name="completion">The marker published before native notifications or factory callbacks run.</param>
-    /// <returns>Observed completion; failures remain in the pane's retained diagnostic and input owners.</returns>
-    private async Task CompleteTrackedContentWorkAsync(Func<Task> work, TaskCompletionSource completion)
-    {
+        var admitted = false;
+        var sourceLifetime = source.Snapshot.CancellationToken;
         try
         {
-            await work();
+            var preparation = _contents.RunRetainedOnContextAsync(
+                token => BindScriptContentsAsync(file, source, revision, token), sourceLifetime: sourceLifetime);
+            admitted = true;
+            await preparation;
         }
         catch (Exception error)
         {
-            _contentTransitionFailure = error;
+            if (!admitted && IsCurrentContentBinding(file, source, revision, sourceLifetime))
+            {
+                _contentTransitionFailure = error;
+                _contentFile = null;
+            }
             System.Diagnostics.Trace.TraceError("Script contents transition failed: {0}", error);
-        }
-        finally
-        {
-            completion.TrySetResult();
         }
     }
 
@@ -268,36 +265,37 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     /// <param name="file">The source-qualified row captured before factory admission.</param>
     /// <param name="source">The original source lifetime retained by the reader.</param>
     /// <param name="revision">The file or source binding generation.</param>
+    /// <param name="token">The original source token before admission, or Shared's retained selection token afterward.</param>
     /// <returns>Whether the current pane still owns this exact content binding.</returns>
-    private bool IsCurrentContentBinding(ScriptFileEntry file, ExploreSourceLifetime source, long revision) =>
-        !_disposed && _sourceReady && revision == _contentRevision && IsCurrent(source)
+    private bool IsCurrentContentBinding(ScriptFileEntry file, ExploreSourceLifetime source, long revision,
+        CancellationToken token) => !token.IsCancellationRequested
+        && !_disposed && _sourceReady && revision == _contentRevision && IsCurrent(source)
         && ReferenceEquals(_focusedFile, file) && ReferenceEquals(_contentFile, file);
 
-    /// <summary>Drains the previous binding, creates one native reader and retires any stale untransferred result.</summary>
-    /// <param name="previous">The preceding tracked factory or clearance task.</param>
+    /// <summary>Creates one native reader in Shared's serial slot and retires any stale untransferred result.</summary>
     /// <param name="file">The exact focused row, including its captured occurrence and extent.</param>
     /// <param name="source">The existing source owner; no second browser session is created.</param>
     /// <param name="revision">The admitted file-binding generation.</param>
+    /// <param name="token">Shared's source-linked token, canceled by replacement, clearance or shutdown.</param>
     /// <returns>Observed completion, with failed input retirement retained for source reset.</returns>
-    private async Task BindScriptContentsAsync(Task previous, ScriptFileEntry file, ExploreSourceLifetime source,
-        long revision)
+    private async Task BindScriptContentsAsync(ScriptFileEntry file, ExploreSourceLifetime source,
+        long revision, CancellationToken token)
     {
         AssetContentReader? reader = null;
         var submitted = false;
         try
         {
-            await previous;
-            if (!IsCurrentContentBinding(file, source, revision))
+            if (!IsCurrentContentBinding(file, source, revision, token))
             {
                 return;
             }
             await ContentsPane.ClearAsync();
-            if (!IsCurrentContentBinding(file, source, revision) || file.ByteLength is not { } length)
+            if (!IsCurrentContentBinding(file, source, revision, token) || file.ByteLength is not { } length)
             {
                 return;
             }
             reader = await ScriptContentReaderFactory.CreateAsync(file.Source, file.Reference, length, source);
-            if (!IsCurrentContentBinding(file, source, revision))
+            if (!IsCurrentContentBinding(file, source, revision, token))
             {
                 return;
             }
@@ -305,7 +303,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             reader = null; // Shared owns the incoming reader immediately, including failed or rejected replacement.
             submitted = true;
             await ContentsPane.SetReaderAsync(transferred);
-            if (IsCurrentContentBinding(file, source, revision))
+            if (IsCurrentContentBinding(file, source, revision, token))
             {
                 _contentTransitionFailure = null;
             }
@@ -333,28 +331,33 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         }
     }
 
-    /// <summary>Invalidates only file/source contents and immediately cancels Shared work before awaiting old factories.</summary>
-    private void ClearScriptContentsForFileChange()
+    /// <summary>Invalidates only the current file's contents and immediately clears native work while preparation drains.</summary>
+    /// <param name="file">The exact newly focused original file.</param>
+    /// <param name="source">The source that owned the selection before native availability updates could reenter.</param>
+    private void ClearScriptContentsForFileChange(ScriptFileEntry file, ExploreSourceLifetime source)
     {
-        ++_contentRevision;
-        _contentFile = null;
-        if (_contentsInitialized && !_contentsDisposalStarted)
+        if (!_sourceReady || !IsCurrent(source) || !ReferenceEquals(_focusedFile, file))
         {
-            var revision = _contentRevision;
-            StartTrackedContentWork(previous => ObserveContentClearAsync(previous, DrainScriptContentsAsync(), revision));
+            return;
         }
+        var revision = ++_contentRevision;
+        _contentFile = null;
+        var preparation = _contents.CancelAndDrainAsync();
+        var clearance = _contentsInitialized && !_contentsDisposalStarted
+            ? DrainScriptContentsAsync() : Task.CompletedTask;
+        _ = ObserveContentClearAsync(preparation, clearance, revision);
     }
 
-    /// <summary>Observes both in-flight factories and immediate Shared clearance so later reset cannot lose either drain.</summary>
-    /// <param name="previous">All previously admitted content work.</param>
+    /// <summary>Observes Shared preparation and the native control's independently retained immediate clear transition.</summary>
+    /// <param name="preparation">The Shared drain of content work admitted before this file change.</param>
     /// <param name="clearance">The Shared control's immediate cancel-and-clear transition.</param>
     /// <param name="revision">The file/source generation that owns this clearance's diagnostic state.</param>
     /// <returns>Completion after both tasks, with any retained control-owned reader available for a later retry.</returns>
-    private async Task ObserveContentClearAsync(Task previous, Task clearance, long revision)
+    private async Task ObserveContentClearAsync(Task preparation, Task clearance, long revision)
     {
         try
         {
-            await Task.WhenAll(previous, clearance);
+            await Task.WhenAll(preparation, clearance);
             if (revision == _contentRevision)
             {
                 _contentTransitionFailure = null;
@@ -546,6 +549,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         _navigationRevision++;
         _contentRevision++;
         _contentFile = null;
+        var contentWorkDrain = _contents.CancelAndDrainAsync();
         List<Exception> failures = [];
         try { ContentsPane.SetPresentationActive(false); }
         catch (Exception error) { failures.Add(error); }
@@ -577,13 +581,12 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         }
         catch (Exception error) { failures.Add(error); }
         UpdateUiState();
-        try { await Task.WhenAll(_scanTask, detailDrain, _contentTask, contentDrain); }
+        try { await Task.WhenAll(_scanTask, detailDrain, contentWorkDrain, contentDrain); }
         catch (Exception error) { failures.Add(error); }
         finally
         {
             cancellation?.Dispose();
             _scanTask = Task.CompletedTask;
-            _contentTask = Task.CompletedTask;
         }
         foreach (var owner in _retiredContentOwners.ToArray())
         {
@@ -679,6 +682,13 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         var exportDrain = _exporter.DisposeAsync();
         try { await ResetExploreAsync(); }
         catch (Exception error) { failures.Add(error); }
+        // Close admission even when disposal joined a source reset that started before shutdown.
+        if (!_contentShutdownObserved)
+        {
+            try { await RetireContentOwnerAsync(_contents); }
+            catch (Exception error) { failures.Add(error); }
+            finally { _contentShutdownObserved = true; }
+        }
         try { await exportDrain; }
         catch (Exception error) { failures.Add(error); }
         _contentsDisposalStarted = true;
@@ -1122,7 +1132,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         }
         _focusedFile = selected;
         UpdateContentsAvailability();
-        ClearScriptContentsForFileChange();
+        ClearScriptContentsForFileChange(selected, source);
         RequestScriptContents();
         _focusedNode = null;
         RestoreFileFocus();

@@ -39,7 +39,6 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     private List<HashReviewEntry> _reviewQueue = [];
     private ReviewSession _session = new();
     private readonly LatestOnlyJob _preview = new(1);
-    private readonly HashSet<Task> _previewRequests = [];
     private long _previewRevision;
     private long _inputRevision;
     private bool _inputChanging;
@@ -458,9 +457,9 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         NextPageButton.IsEnabled = startIdx + PageSize < totalFiltered;
     }
 
-    /// <summary>Loads one captured texture request through Shared's bounded latest-only worker and image controls.</summary>
+    /// <summary>Tracks captured texture lookup, publication and channel completion through Shared's retained latest-only action.</summary>
     /// <param name="entry">The original selected hash row, retained solely for publication authority.</param>
-    /// <returns>Completion after lookup, publication and any accepted image-channel conversion have settled.</returns>
+    /// <returns>Completion after lookup, publication and accepted image-channel conversion settle.</returns>
     private async Task LoadTexturePreviewAsync(HashReviewEntry entry)
     {
         if (_disposed || _inputChanging || ReviewCard.BrowserPanel.IsCollapsed)
@@ -471,11 +470,10 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         var buildsDir = _buildsDir;
         var files = entry.Files.ToArray();
         var hash = entry.HashValue;
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _previewRequests.Add(completion.Task);
+        var admitted = false;
         try
         {
-            // Mesh-only hashes can't be previewed as textures
+            // These synchronous branches keep their immediate presentation without queuing a parser.
             if (entry.Type == "mesh")
             {
                 LiveText.Bind(TextureDimensionsText, TextBlock.TextProperty, "HashReviewer.MeshOnly");
@@ -487,70 +485,123 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
                 return;
             }
             TexturePreview.SetLoading(true);
-            await _preview.RunAsync(token =>
+            if (!IsCurrentPreview(entry, revision))
             {
-                token.ThrowIfCancellationRequested();
-                var diagnostics = new List<string>();
-                // The existing lookup owns and closes each loose FileStream/BinaryReader inside this worker.
-                // It is synchronous: canceled in-flight parsing drains before this request releases its slot.
-                var pixels = PsxTextureReviewLookup.TryExtractFromAllFiles(buildsDir, files, hash, diagnostics);
-                token.ThrowIfCancellationRequested();
-                return (Pixels: pixels, Diagnostics: diagnostics.ToArray());
-            }, result =>
+                return;
+            }
+            var preparation = _preview.RunRetainedOnContextAsync(async token =>
             {
-                if (!IsCurrentPreview(entry, revision))
+                try
                 {
-                    return;
-                }
-                if (result.Pixels is not { } image)
-                {
-                    TexturePreview.Clear();
-                    if (result.Diagnostics.Length == 0)
+                    var result = await Task.Run(() =>
                     {
-                        LiveText.Bind(TextureDimensionsText, TextBlock.TextProperty, "HashReviewer.NoPsxFiles");
+                        token.ThrowIfCancellationRequested();
+                        var diagnostics = new List<string>();
+                        // Lookup owns each loose cursor; uncooperative parsing keeps this serial slot until it drains.
+                        var pixels = PsxTextureReviewLookup.TryExtractFromAllFiles(buildsDir, files, hash, diagnostics);
+                        token.ThrowIfCancellationRequested();
+                        return (Pixels: pixels, Diagnostics: diagnostics.ToArray());
+                    }, token);
+                    token.ThrowIfCancellationRequested();
+                    if (!IsCurrentPreview(entry, revision))
+                    {
+                        return;
+                    }
+                    if (result.Pixels is not { } image)
+                    {
+                        TexturePreview.Clear();
+                        if (!IsCurrentPreview(entry, revision))
+                        {
+                            return;
+                        }
+                        if (result.Diagnostics.Length == 0)
+                        {
+                            LiveText.Bind(TextureDimensionsText, TextBlock.TextProperty, "HashReviewer.NoPsxFiles");
+                        }
+                        else
+                        {
+                            LiveText.SetValue(TextureDimensionsText, TextBlock.TextProperty,
+                                string.Join("; ", result.Diagnostics));
+                        }
+                        if (IsCurrentPreview(entry, revision))
+                        {
+                            ToolTipService.SetToolTip(TextureDimensionsText, string.Join(Environment.NewLine, result.Diagnostics));
+                        }
                     }
                     else
                     {
-                        LiveText.SetValue(TextureDimensionsText, TextBlock.TextProperty,
-                            string.Join("; ", result.Diagnostics));
+                        TexturePreview.SetSource(new DecodedImage(image.Width, image.Height, image.Rgba));
+                        if (IsCurrentPreview(entry, revision))
+                        {
+                            LiveText.SetValue(TextureDimensionsText, TextBlock.TextProperty, $"{image.Width} x {image.Height}");
+                        }
                     }
-                    ToolTipService.SetToolTip(TextureDimensionsText, string.Join(Environment.NewLine, result.Diagnostics));
-                    return;
                 }
-                TexturePreview.SetSource(new DecodedImage(image.Width, image.Height, image.Rgba));
-                LiveText.SetValue(TextureDimensionsText, TextBlock.TextProperty, $"{image.Width} x {image.Height}");
-            });
-            if (IsCurrentPreview(entry, revision))
-            {
-                await TexturePreview.ChannelUpdate;
-                if (IsCurrentPreview(entry, revision) && TexturePreview.ChannelError is { } channelError)
+                catch (Exception ex)
                 {
-                    LiveText.Bind(TextureDimensionsText, TextBlock.TextProperty, "HashReviewer.PreviewFailed", channelError.Message);
+                    // Preserve the ordinary latest-only route's cancellation and obsolete-error suppression.
+                    if (ex is not OperationCanceledException && !token.IsCancellationRequested && IsCurrentPreview(entry, revision))
+                    {
+                        ReportTexturePreviewFailure(entry, revision, ex);
+                    }
                 }
-            }
+                finally
+                {
+                    // Clear cancels, but does not await, the channel worker. Keep the serial slot through its drain.
+                    try
+                    {
+                        await TexturePreview.ChannelUpdate;
+                        if (!token.IsCancellationRequested && IsCurrentPreview(entry, revision)
+                            && TexturePreview.ChannelError is { } channelError)
+                        {
+                            LiveText.Bind(TextureDimensionsText, TextBlock.TextProperty, "HashReviewer.PreviewFailed", channelError.Message);
+                        }
+                    }
+                    finally
+                    {
+                        if (!token.IsCancellationRequested && IsCurrentPreview(entry, revision))
+                        {
+                            TexturePreview.SetLoading(false);
+                        }
+                    }
+                }
+            });
+            admitted = true;
+            await preparation;
+        }
+        catch (Exception ex) when (!admitted)
+        {
+            ReportTexturePreviewFailure(entry, revision, ex);
         }
         catch (Exception ex)
         {
+            // Observe accepted request failures without publishing UI after Shared has released its serial slot.
+            // This does not change the original request or any retained cancellation/drain failure.
             Trace.TraceError("Hash Reviewer preview failed: {0}", ex);
-            if (IsCurrentPreview(entry, revision))
-            {
-                TexturePreview.Clear();
-                LiveText.Bind(TextureDimensionsText, TextBlock.TextProperty, "HashReviewer.PreviewFailed", ex.Message);
-            }
         }
         finally
         {
-            try
+            // Shared alone finishes admitted requests; a canceled queued action cannot clear a newer loading state.
+            if (!admitted && IsCurrentPreview(entry, revision))
             {
-                if (IsCurrentPreview(entry, revision))
-                {
-                    TexturePreview.SetLoading(false);
-                }
+                TexturePreview.SetLoading(false);
             }
-            finally
+        }
+    }
+
+    /// <summary>Traces the original preview failure and displays it only while its exact selection remains current.</summary>
+    /// <param name="entry">The original selected row that admitted the request.</param>
+    /// <param name="revision">The source-and-selection revision captured before preparation.</param>
+    /// <param name="error">The original lookup, channel or presentation exception.</param>
+    private void ReportTexturePreviewFailure(HashReviewEntry entry, long revision, Exception error)
+    {
+        Trace.TraceError("Hash Reviewer preview failed: {0}", error);
+        if (IsCurrentPreview(entry, revision))
+        {
+            TexturePreview.Clear();
+            if (IsCurrentPreview(entry, revision))
             {
-                _previewRequests.Remove(completion.Task);
-                completion.TrySetResult();
+                LiveText.Bind(TextureDimensionsText, TextBlock.TextProperty, "HashReviewer.PreviewFailed", error.Message);
             }
         }
     }
@@ -586,7 +637,6 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
             StatusAuthorityChanged?.Invoke();
             InvalidatePreview();
             await _preview.CancelAndDrainAsync();
-            await Task.WhenAll(_previewRequests.ToArray());
             await TexturePreview.ChannelUpdate;
             var retired = !_disposed && revision == _inputRevision;
             if (retired)
@@ -644,8 +694,6 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         try { HashDetails.Dispose(); }
         catch (Exception error) { failures.Add(error); }
         try { await _preview.DisposeAsync(); }
-        catch (Exception error) { failures.Add(error); }
-        try { await Task.WhenAll(_previewRequests.ToArray()); }
         catch (Exception error) { failures.Add(error); }
         try
         {
