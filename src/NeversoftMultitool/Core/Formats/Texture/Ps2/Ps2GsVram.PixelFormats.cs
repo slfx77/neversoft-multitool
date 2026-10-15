@@ -33,25 +33,17 @@ internal sealed partial class Ps2GsVram
 
     // ---- PSMCT16 addressing ----
 
+    /// <summary>Uses Shared's original 16-bit address kernel with this application's color-layout table.</summary>
+    /// <param name="dbp">The captured base pointer in 256-byte blocks.</param>
+    /// <param name="dbw">The captured buffer width in 64-pixel units.</param>
+    /// <param name="x">The original horizontal pixel coordinate.</param>
+    /// <param name="y">The original vertical pixel coordinate.</param>
+    /// <param name="signedMode">Selects the existing PSMCT16S table instead of PSMCT16.</param>
+    /// <returns>The unchanged word address and halfword selector before existing depth/bounds processing.</returns>
     private static (int wordAddr, int half) GetWordAddressPSMCT16(uint dbp, uint dbw, int x, int y, bool signedMode)
     {
-        var pageX = x / 64;
-        var pageY = y / 64;
-        var page = (int)(pageX + pageY * dbw);
-
-        var blockX = x % 64 / 16;
-        var blockY = y % 64 / 8;
-        var block = (signedMode ? Block16S : Block16)[blockY * 4 + blockX];
-
-        var colY = y % 8;
-        var column = colY / 2;
-        var cy = colY % 2;
-        var cx = x % 16;
-        var word = ColumnWord16[cx + cy * 16];
-        var half = ColumnHalf16[cx + cy * 16];
-
-        var addr = (int)(dbp * 64) + page * 2048 + block * 64 + column * 16 + word;
-        return (addr, half);
+        return Slfx77.Multitool.Media.Images.Ps2Gs16Addressing.GetWordAddress(dbp, dbw, x, y,
+            signedMode ? Block16S : Block16);
     }
 
     private static (int wordAddr, int half) GetWordAddressPSMZ16(uint dbp, uint dbw, int x, int y, bool signedMode)
