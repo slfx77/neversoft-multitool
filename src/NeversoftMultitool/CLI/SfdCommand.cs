@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.CommandLine;
 using System.Diagnostics;
 using NeversoftMultitool.Core.Formats.Video;
@@ -9,7 +10,22 @@ namespace NeversoftMultitool.CLI;
 
 public static class SfdCommand
 {
-    public static Command Create()
+    /// <summary>The ordered process/input owner whose explicit CLI retirement retry did not finish.</summary>
+    internal const string PendingRetirementDataKey = "SfdCommand.PendingRetirement";
+
+    /// <summary>Independent CLI retirement failures attached without replacing the original operation error.</summary>
+    internal const string RetirementCleanupDataKey = "SfdCommand.RetirementCleanupFailure";
+
+    /// <summary>Creates the existing video command with command-scoped retention of unfinished process inputs.</summary>
+    /// <returns>The unchanged CLI contract, retrying retained cleanup before another invocation can admit input.</returns>
+    public static Command Create() => Create(null, null);
+
+    /// <summary>Creates the same command with deterministic converter and verbose-probe adapters for ownership checks.</summary>
+    /// <param name="convertOverride">The existing synchronous converter seam; null uses production conversion.</param>
+    /// <param name="probeOverride">Optional verbose metadata callback; null preserves the original probe policy.</param>
+    /// <returns>A command retaining only its own unfinished input owners across invocation error reporting.</returns>
+    internal static Command Create(Func<string, string, CancellationToken, SfdConvertResult>? convertOverride,
+        Func<string, CancellationToken, SfdProbeResult?>? probeOverride)
     {
         var inputArgument = new Argument<string>("input")
         {
@@ -31,18 +47,27 @@ public static class SfdCommand
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
 
-        command.SetAction((parseResult, cancellationToken) =>
+        // Embedded hosts may normalize invocation exceptions while retaining this exact command instance.
+        var pendingRetirements = new ConcurrentDictionary<IAsyncDisposable, byte>(ReferenceEqualityComparer.Instance);
+        command.SetAction(async (parseResult, cancellationToken) =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            await RetryPendingRetirementsAsync(pendingRetirements, cancellationToken).ConfigureAwait(false);
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
             var verbose = parseResult.GetValue(verboseOption);
 
-            return Task.FromResult(Execute(
-                input,
-                output,
-                verbose,
-                cancellationToken: cancellationToken));
+            try
+            {
+                return ExecuteCore(input, output, verbose, convertOverride, probeOverride, cancellationToken);
+            }
+            catch (Exception failure)
+            {
+                if (failure.Data[PendingRetirementDataKey] is IAsyncDisposable retirement)
+                {
+                    pendingRetirements.TryAdd(retirement, 0);
+                }
+                throw;
+            }
         });
 
         return command;
@@ -62,6 +87,19 @@ public static class SfdCommand
         bool verbose,
         Func<string, string, CancellationToken, SfdConvertResult>? convertOverride = null,
         CancellationToken cancellationToken = default)
+        => ExecuteCore(input, output, verbose, convertOverride, null, cancellationToken);
+
+    /// <summary>Preserves existing batch execution and includes verbose metadata callbacks inside the retirement boundary.</summary>
+    /// <param name="input">The original top-level input directory.</param>
+    /// <param name="output">The captured destination directory.</param>
+    /// <param name="verbose">Enables the unchanged completed-item metadata reporting.</param>
+    /// <param name="convertOverride">Optional existing converter seam.</param>
+    /// <param name="probeOverride">Optional completed-item probe seam; no format or playback policy is changed.</param>
+    /// <param name="cancellationToken">The exact invocation token checked before admission and after execution.</param>
+    /// <returns>The original empty/success/failure exit convention.</returns>
+    private static int ExecuteCore(string input, string output, bool verbose,
+        Func<string, string, CancellationToken, SfdConvertResult>? convertOverride,
+        Func<string, CancellationToken, SfdProbeResult?>? probeOverride, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -133,7 +171,15 @@ public static class SfdCommand
                 totalConverted++;
                 if (verbose)
                 {
-                    var probe = convertOverride == null ? SfdConverter.Probe(file, cancellationToken) : null;
+                    SfdProbeResult? probe = null;
+                    if (probeOverride is not null)
+                    {
+                        probe = probeOverride(file, cancellationToken);
+                    }
+                    else if (convertOverride is null)
+                    {
+                        probe = SfdConverter.Probe(file, cancellationToken);
+                    }
                     cancellationToken.ThrowIfCancellationRequested();
                     var info = probe != null
                         ? $"{probe.ResolutionDisplay}, {probe.DurationDisplay}"
@@ -153,10 +199,10 @@ public static class SfdCommand
                 }
             }
         });
-        VideoConversionOperations.Create(convertOverride).ExecuteAsync<
+        ExecuteWithInputRetirement(() => VideoConversionOperations.Create(convertOverride).ExecuteAsync<
             SequentialOperationRequest<VideoConversionRequest, SfdConvertResult>,
             IReadOnlyList<SequentialOperationItemResult<VideoConversionRequest, SfdConvertResult>>>(
-            VideoConversionOperations.BatchId, request, cancellationToken).GetAwaiter().GetResult();
+            VideoConversionOperations.BatchId, request, cancellationToken).GetAwaiter().GetResult());
 
         cancellationToken.ThrowIfCancellationRequested();
         stopwatch.Stop();
@@ -167,6 +213,61 @@ public static class SfdCommand
 
         cancellationToken.ThrowIfCancellationRequested();
         return totalFailed > 0 ? 1 : 0;
+    }
+
+    /// <summary>Retries a marked conversion or reporting failure's ordered inputs before CLI error reporting resumes.</summary>
+    /// <param name="operation">The existing synchronous batch, including its completed-item reporting callbacks.</param>
+    /// <exception cref="ArgumentNullException">The operation callback is null.</exception>
+    /// <remarks>The same original error and cancellation token propagate after one retirement attempt. A failed
+    /// retry remains reachable with independent cleanup diagnostics and stops the batch before another input is
+    /// admitted. Only prerequisites already owned by the failure are retired; original files stay borrowed.</remarks>
+    internal static void ExecuteWithInputRetirement(Action operation)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        try
+        {
+            operation();
+        }
+        catch (Exception failure)
+        {
+            if (VideoConversionOperation.GetRetirement(failure) is { } retirement)
+            {
+                try
+                {
+                    retirement.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                }
+                catch (Exception cleanupFailure)
+                {
+                    failure.Data[PendingRetirementDataKey] = retirement;
+                    if (!ReferenceEquals(failure, cleanupFailure))
+                    {
+                        var previous = failure.Data[RetirementCleanupDataKey] as Exception;
+                        failure.Data[RetirementCleanupDataKey] = previous is null
+                            ? cleanupFailure
+                            : new AggregateException(previous, cleanupFailure);
+                    }
+                }
+            }
+            throw;
+        }
+    }
+
+    /// <summary>Retries only this command's retained failed owners before new invocation input is admitted.</summary>
+    /// <param name="pending">The command-local owners kept across exception normalization.</param>
+    /// <param name="cancellationToken">The next invocation's admission token; it does not cancel old owners.</param>
+    /// <returns>Completion after every captured owner retires; failed owners remain reachable for later retry.</returns>
+    /// <exception cref="OperationCanceledException">Admission is canceled before another retirement attempt.</exception>
+    /// <remarks>Only successful cleanup removes an owner. New invocation source paths are not opened during retry.</remarks>
+    private static async Task RetryPendingRetirementsAsync(ConcurrentDictionary<IAsyncDisposable, byte> pending,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        foreach (var owner in pending.Keys)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await owner.DisposeAsync().ConfigureAwait(false);
+            pending.TryRemove(owner, out _);
+        }
     }
 
     internal static string[] SelectCandidatePaths(IEnumerable<string> paths)

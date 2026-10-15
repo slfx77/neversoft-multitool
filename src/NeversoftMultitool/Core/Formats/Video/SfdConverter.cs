@@ -1,13 +1,13 @@
 using System.Buffers.Binary;
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Media.Processes;
-using System.Text.RegularExpressions;
 using NeversoftMultitool.Core.Formats.Audio;
+using NeversoftMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Video;
 
@@ -16,7 +16,7 @@ namespace NeversoftMultitool.Core.Formats.Video;
 ///     SFD files are MPEG-PS containers with MPEG-1 video and ADX audio,
 ///     used in Dreamcast games (Spider-Man DC, THPS2 DC).
 /// </summary>
-public static partial class SfdConverter
+public static class SfdConverter
 {
     internal const string InvalidMp4OutputError =
         "ffmpeg completed successfully but did not produce a recognizable MP4 file.";
@@ -207,7 +207,7 @@ public static partial class SfdConverter
                 startInfo.ArgumentList.Add(argument);
             }
             Func<Stream, CancellationToken, Task>? produceInput = stdinData is null
-                ? null : (pipe, token) => WriteProbeInputAsync(pipe, stdinData, token);
+                ? null : (pipe, token) => WriteProcessInputAsync(pipe, stdinData, token);
             // Input EOF must not shorten the whole-run probe deadline. The internal infinite override
             // uses the longest supported pipe grace; public probes always retain their ten-second deadline.
             var result = await MediaProcessRunner.RunOwnedCaptureAsync(startInfo,
@@ -227,13 +227,13 @@ public static partial class SfdConverter
         }
     }
 
-    /// <summary>Supplies borrowed probe bytes while accepting the existing successful early-input-close behavior.</summary>
+    /// <summary>Supplies borrowed probe or encode bytes while accepting the existing successful early-input-close behavior.</summary>
     /// <param name="pipe">Shared's borrowed binary stdin; Shared closes it after this task drains.</param>
     /// <param name="data">The original caller-owned encoded bytes.</param>
     /// <param name="cancellationToken">Shared's coordinated producer cancellation.</param>
     /// <returns>Completion after writes finish or the child closes its input pipe.</returns>
     /// <remarks>Shared schedules and observes the producer. No application worker, process or pipe owner is added.</remarks>
-    private static async Task WriteProbeInputAsync(Stream pipe, byte[] data, CancellationToken cancellationToken)
+    private static async Task WriteProcessInputAsync(Stream pipe, byte[] data, CancellationToken cancellationToken)
     {
         try
         {
@@ -242,39 +242,7 @@ public static partial class SfdConverter
         }
         catch (IOException)
         {
-            // A successful ffprobe may finish before consuming the complete archive member.
-        }
-    }
-
-    private static Task StartProcessInput(StreamWriter input, byte[] data, CancellationToken cancellationToken)
-    {
-        // Schedule pipe writes off the caller thread. The caller cancels and observes this
-        // task before disposing the process; late pipe faults are observed during cleanup.
-        return Task.Run(() => WriteProcessInputAsync(input, data, cancellationToken), cancellationToken);
-    }
-
-    private static async Task WriteProcessInputAsync(StreamWriter input, byte[] data, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await input.BaseStream.WriteAsync(data, cancellationToken).ConfigureAwait(false);
-            await input.BaseStream.FlushAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (IOException)
-        {
-            // A probe or decoder may close stdin before accepting the whole
-            // archive member. Keep draining diagnostics and check its exit code.
-        }
-        finally
-        {
-            try
-            {
-                input.Close();
-            }
-            catch (Exception ex) when (ex is IOException or InvalidOperationException)
-            {
-                // The child already exited and closed the pipe; nothing to flush.
-            }
+            // A successful ffprobe or encoder may finish before consuming the complete archive member.
         }
     }
 
@@ -349,8 +317,8 @@ public static partial class SfdConverter
     /// <exception cref="ArgumentNullException">An executable, metadata or encoder callback is null.</exception>
     /// <remarks>Discovery and metadata callback failures outside the conversion boundary propagate as before.
     /// Requested unmarked PSS preparation cancellation returns Cancelled; marked failures retain their original
-    /// exception/token and owner. Independent temporary WAV/MP4 outputs follow the existing cleanup/publication
-    /// policy and do not own the selected ADS stage retained by such a failure.</remarks>
+    /// exception/token and owner. Generated WAV/OMA and MP4 stages are retained behind an unfinished process;
+    /// ordinary outcomes retain the existing cleanup/publication policy. Original source paths remain borrowed.</remarks>
     internal static SfdConvertResult ConvertToMp4(
         string inputPath,
         string outputDir,
@@ -395,10 +363,11 @@ public static partial class SfdConverter
 
         var totalSeconds = probeResult?.Duration.TotalSeconds ?? 0;
         string? tempAudioPath = null;
+        var retainedStages = false;
 
         try
         {
-            string arguments;
+            IReadOnlyList<string> arguments;
 
             if (Path.GetExtension(inputPath).Equals(".pss", StringComparison.OrdinalIgnoreCase))
             {
@@ -458,6 +427,12 @@ public static partial class SfdConverter
             File.Move(stagedOutputPath, outputPath, true);
             return new SfdConvertResult { Success = true, OutputPath = outputPath };
         }
+        catch (Exception failure) when (AudioProcessRetirement.HasRetirement(failure))
+        {
+            RetainConversionStages(failure, tempAudioPath, stagedOutputPath);
+            retainedStages = true;
+            throw;
+        }
         catch (OperationCanceledException error) when (cancellationToken.IsCancellationRequested &&
             !AudioProcessRetirement.HasRetirement(error))
         {
@@ -469,8 +444,11 @@ public static partial class SfdConverter
         }
         finally
         {
-            TryDeleteFile(tempAudioPath);
-            TryDeletePath(stagedOutputPath);
+            if (!retainedStages)
+            {
+                TryDeleteFile(tempAudioPath);
+                TryDeletePath(stagedOutputPath);
+            }
         }
     }
 
@@ -502,6 +480,19 @@ public static partial class SfdConverter
             cancellationToken);
     }
 
+    /// <summary>Runs the existing byte-input conversion with injectable executable, metadata and encoder adapters.</summary>
+    /// <param name="data">Borrowed encoded bytes retained until input delivery and process retirement finish.</param>
+    /// <param name="stem">The caller's validated output filename stem.</param>
+    /// <param name="outputDir">The captured output directory containing the private MP4 stage.</param>
+    /// <param name="findFfmpeg">The original executable resolver.</param>
+    /// <param name="probe">The original format metadata interpreter.</param>
+    /// <param name="runFfmpeg">The owning encoder adapter using complete literal arguments.</param>
+    /// <param name="progress">The unchanged encoder progress observer.</param>
+    /// <param name="previewQuality">Selects the existing preview preset.</param>
+    /// <param name="cancellationToken">The original preparation, encoding and publication cancellation.</param>
+    /// <returns>The original normal result after validation/publication, or ordinary failure diagnostic.</returns>
+    /// <remarks>Marked retirement errors propagate unchanged with generated audio/output stages retained behind
+    /// the unfinished encoder; callers must retire that owner before their original source lease.</remarks>
     internal static SfdConvertResult ConvertToMp4(
         byte[] data,
         string stem,
@@ -546,10 +537,11 @@ public static partial class SfdConverter
 
         var totalSeconds = probeResult?.Duration.TotalSeconds ?? 0;
         string? tempAudioPath = null;
+        var retainedStages = false;
 
         try
         {
-            string arguments;
+            IReadOnlyList<string> arguments;
             if (FfmpegVideoFormats.IsPsmf(data))
             {
                 if (!TryBuildPsmfArguments(
@@ -600,35 +592,52 @@ public static partial class SfdConverter
             File.Move(stagedOutputPath, outputPath, true);
             return new SfdConvertResult { Success = true, OutputPath = outputPath };
         }
+        catch (Exception failure) when (AudioProcessRetirement.HasRetirement(failure))
+        {
+            RetainConversionStages(failure, tempAudioPath, stagedOutputPath);
+            retainedStages = true;
+            throw;
+        }
         catch (Exception ex)
         {
             return new SfdConvertResult { ErrorMessage = ex.Message };
         }
         finally
         {
-            TryDeleteFile(tempAudioPath);
-            TryDeletePath(stagedOutputPath);
+            if (!retainedStages)
+            {
+                TryDeleteFile(tempAudioPath);
+                TryDeletePath(stagedOutputPath);
+            }
         }
     }
 
-    private static string BuildPassthroughArguments(string? inputPath, string outputPath, bool previewQuality)
+    /// <summary>Builds literal passthrough tokens, retaining every optional audio stream and the existing encode settings.</summary>
+    /// <param name="inputPath">Borrowed path or null for binary stdin; never quoted or split.</param>
+    /// <param name="outputPath">The caller-owned private MP4 stage.</param>
+    /// <param name="previewQuality">Selects the original fast or ultrafast preset.</param>
+    /// <returns>The exact argument sequence for the existing input, mapping and output policy.</returns>
+    private static IReadOnlyList<string> BuildPassthroughArguments(string? inputPath, string outputPath, bool previewQuality)
     {
-        // Bink can carry multiple language/audio tracks. Keep the same explicit
-        // mapping for filesystem and archive/stdin inputs; ffmpeg's automatic
-        // selection otherwise silently keeps only one audio stream. Optional
-        // maps also preserve support for video-only and audio-only sources.
-        // Specialized PSS/PSMF routes retain their separate audio-input maps.
-        var inputArgument = inputPath != null ? $"\"{inputPath}\"" : "-";
-        return $"-y -i {inputArgument} -map 0:v:0? -map 0:a? {VideoEncodeArgs(previewQuality)} " +
-               $"-c:a aac -b:a 192k \"{outputPath}\"";
+        return ["-y", "-i", inputPath ?? "-", "-map", "0:v:0?", "-map", "0:a?",
+            .. VideoEncodeArgs(previewQuality), "-c:a", "aac", "-b:a", "192k", outputPath];
     }
 
+    /// <summary>Prepares an optional independent ATRAC3+ OMA input and preserves the original PSMF video/audio maps.</summary>
+    /// <param name="inputPath">The original path, or null when encoded bytes are delivered through stdin.</param>
+    /// <param name="inputData">Borrowed encoded bytes when no path is supplied.</param>
+    /// <param name="outputPath">The caller-owned private MP4 stage.</param>
+    /// <param name="previewQuality">Selects the original H.264 preset.</param>
+    /// <param name="arguments">Complete literal encoder tokens on success, otherwise an empty list.</param>
+    /// <param name="tempAudioPath">The generated OMA path retained by the caller, or null for absent audio.</param>
+    /// <param name="error">The existing extraction diagnostic on failure.</param>
+    /// <returns>Whether format inspection and the required independent audio input completed.</returns>
     private static bool TryBuildPsmfArguments(
         string? inputPath,
         byte[]? inputData,
         string outputPath,
         bool previewQuality,
-        out string arguments,
+        out IReadOnlyList<string> arguments,
         out string? tempAudioPath,
         out string error)
     {
@@ -644,17 +653,16 @@ public static partial class SfdConverter
             : PsmfAudioExtractor.TryWriteOma(inputData!, candidateAudioPath, out audio, out error);
         if (!extracted)
         {
-            arguments = "";
+            arguments = [];
             return false;
         }
 
-        var inputArgument = inputPath != null ? $"\"{inputPath}\"" : "-";
+        var inputArgument = inputPath ?? "-";
         if (!audio.HasAudio)
         {
             tempAudioPath = null;
-            arguments =
-                $"-y -i {inputArgument} -map 0:v:0 -an {VideoEncodeArgs(previewQuality)} " +
-                $"\"{outputPath}\"";
+            arguments = ["-y", "-i", inputArgument, "-map", "0:v:0", "-an",
+                .. VideoEncodeArgs(previewQuality), outputPath];
             error = "";
             return true;
         }
@@ -662,10 +670,9 @@ public static partial class SfdConverter
         // FFmpeg's MPEG-PS demuxer does not expose PSP's private ATRAC stream,
         // but its OMA demuxer and native ATRAC3+ decoder do. -xerror makes a
         // decoder error fail the conversion instead of leaving shortened audio.
-        arguments =
-            $"-y -xerror -i {inputArgument} -i \"{candidateAudioPath}\" " +
-            $"-map 0:v:0 -map 1:a:0 {VideoEncodeArgs(previewQuality)} " +
-            $"-c:a aac -b:a 192k -shortest \"{outputPath}\"";
+        arguments = ["-y", "-xerror", "-i", inputArgument, "-i", candidateAudioPath,
+            "-map", "0:v:0", "-map", "1:a:0", .. VideoEncodeArgs(previewQuality),
+            "-c:a", "aac", "-b:a", "192k", "-shortest", outputPath];
         error = "";
         return true;
     }
@@ -674,7 +681,7 @@ public static partial class SfdConverter
     /// <param name="inputPath">The original PSS path retained until selected audio extraction finishes.</param>
     /// <param name="outputPath">The unchanged private MP4 destination.</param>
     /// <param name="previewQuality">The existing encoding-quality policy.</param>
-    /// <param name="arguments">The existing video/audio input mapping on success, otherwise an empty string.</param>
+    /// <param name="arguments">The existing video/audio input mapping on success, otherwise an empty token list.</param>
     /// <param name="tempAudioPath">The candidate WAV path on success or throw; null after ordinary extraction failure.</param>
     /// <param name="error">The existing ordinary extraction diagnostic on false.</param>
     /// <param name="cancellationToken">The original conversion token forwarded into bounded ADS processing.</param>
@@ -687,7 +694,7 @@ public static partial class SfdConverter
         string inputPath,
         string outputPath,
         bool previewQuality,
-        out string arguments,
+        out IReadOnlyList<string> arguments,
         out string? tempAudioPath,
         out string error,
         CancellationToken cancellationToken)
@@ -697,31 +704,38 @@ public static partial class SfdConverter
 
         if (!PssAudioExtractor.TryWriteWav(inputPath, tempAudioPath, out error, cancellationToken))
         {
-            arguments = "";
+            arguments = [];
             tempAudioPath = null;
             return false;
         }
 
-        arguments =
-            $"-y -i \"{inputPath}\" -i \"{tempAudioPath}\" -map 0:v:0 -map 1:a:0 {VideoEncodeArgs(previewQuality)} -c:a aac -b:a 192k -shortest \"{outputPath}\"";
+        arguments = ["-y", "-i", inputPath, "-i", tempAudioPath, "-map", "0:v:0", "-map", "1:a:0",
+            .. VideoEncodeArgs(previewQuality), "-c:a", "aac", "-b:a", "192k", "-shortest", outputPath];
         error = "";
         return true;
     }
 
-    /// <summary>
-    ///     Shared H.264 encode options. faststart moves the moov atom to the
-    ///     front (seekable/streamable output, matching the STR/VID paths);
-    ///     previews trade compression for startup latency with ultrafast.
-    /// </summary>
-    private static string VideoEncodeArgs(bool previewQuality)
+    /// <summary>Returns the existing H.264 options, including faststart and the preview-specific preset.</summary>
+    /// <param name="previewQuality">True selects ultrafast; false selects fast.</param>
+    /// <returns>Literal encoder argument tokens; no source or output paths are included.</returns>
+    private static string[] VideoEncodeArgs(bool previewQuality)
     {
-        var preset = previewQuality ? "ultrafast" : "fast";
-        return $"-c:v libx264 -preset {preset} -crf 23 -pix_fmt yuv420p -movflags +faststart";
+        return ["-c:v", "libx264", "-preset", previewQuality ? "ultrafast" : "fast",
+            "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
     }
 
+    /// <summary>Runs the owning asynchronous encode from the existing worker/CLI synchronous boundary.</summary>
+    /// <param name="ffmpeg">The selected encoder executable.</param>
+    /// <param name="arguments">Complete literal argument tokens.</param>
+    /// <param name="outputPath">The private output stage; publication remains with the caller.</param>
+    /// <param name="totalSeconds">Known duration or zero for indeterminate progress.</param>
+    /// <param name="progress">The original progress observer.</param>
+    /// <param name="cancellationToken">The caller's original cancellation.</param>
+    /// <param name="stdinData">Borrowed encoded bytes, or null for path input.</param>
+    /// <returns>The original conversion result after process and input delivery retire.</returns>
     private static SfdConvertResult RunFfmpeg(
         string ffmpeg,
-        string arguments,
+        IReadOnlyList<string> arguments,
         string outputPath,
         double totalSeconds,
         IProgress<double>? progress,
@@ -732,145 +746,78 @@ public static partial class SfdConverter
             cancellationToken, stdinData).GetAwaiter().GetResult();
     }
 
-    /// <summary>
-    ///     Feeds archive bytes and drains progress concurrently with the process
-    ///     lifetime. Encoding has no arbitrary whole-movie deadline: cancellation
-    ///     is always observed, and the completion grace begins only after stderr
-    ///     closes or the process exits. Publication and staged-file deletion stay
-    ///     with the caller, never this process runner.
-    /// </summary>
+    /// <summary>Delegates encoding pipes, live progress and ordered process retirement to Shared.</summary>
+    /// <param name="ffmpeg">The already selected encoder or test shim.</param>
+    /// <param name="arguments">Exact argument tokens; no shell quoting or reparsing is performed.</param>
+    /// <param name="outputPath">The caller-owned output stage, never published or deleted by this method.</param>
+    /// <param name="totalSeconds">Duration for the original centisecond timestamp interpretation.</param>
+    /// <param name="progress">The original synchronous observer; callback failures abort encoding.</param>
+    /// <param name="cancellationToken">Original caller cancellation; ordinary cancellation returns Cancelled.</param>
+    /// <param name="stdinData">Borrowed binary input or null for path inputs.</param>
+    /// <param name="shutdownTimeout">Completion grace after stderr EOF or parent exit; null selects thirty seconds.</param>
+    /// <returns>The existing success, nonzero-exit, cancellation, timeout or ordinary-error result after confirmed retirement.</returns>
+    /// <remarks>No whole-run deadline is added. Marked failed process retirement propagates unchanged so callers retain
+    /// audio/output/input stages before their source leases. Producer completion alone never starts the completion grace.</remarks>
     internal static async Task<SfdConvertResult> RunFfmpegAsync(
-        string ffmpeg,
-        string arguments,
-        string outputPath,
-        double totalSeconds,
-        IProgress<double>? progress,
-        CancellationToken cancellationToken,
-        byte[]? stdinData = null,
+        string ffmpeg, IReadOnlyList<string> arguments, string outputPath, double totalSeconds,
+        IProgress<double>? progress, CancellationToken cancellationToken, byte[]? stdinData = null,
         TimeSpan? shutdownTimeout = null)
     {
-        using var ioCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        using var process = new Process();
-        var started = false;
-        Task? pendingIo = null;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var completionGrace = shutdownTimeout ?? TimeSpan.FromSeconds(30);
-            if (completionGrace <= TimeSpan.Zero)
-            {
-                throw new ArgumentOutOfRangeException(nameof(shutdownTimeout));
-            }
-
-            process.StartInfo = new ProcessStartInfo
+            var startInfo = new ProcessStartInfo
             {
                 FileName = ffmpeg,
-                Arguments = arguments,
                 UseShellExecute = false,
                 RedirectStandardError = true,
-                RedirectStandardInput = stdinData != null,
+                RedirectStandardInput = stdinData is not null,
                 CreateNoWindow = true
             };
-            started = process.Start();
-            if (!started)
+            foreach (var argument in arguments)
             {
-                return new SfdConvertResult { ErrorMessage = "ffmpeg could not be started" };
+                startInfo.ArgumentList.Add(argument);
             }
-
-            var stderr = ReadConversionProgressAsync(
-                process.StandardError, totalSeconds, progress, ioCancellation.Token);
-            var input = stdinData == null
-                ? Task.CompletedTask
-                : StartProcessInput(process.StandardInput, stdinData, ioCancellation.Token);
-            var exit = process.WaitForExitAsync(ioCancellation.Token);
-            pendingIo = Task.WhenAll(stderr, input, exit);
-
-            // Do not block in EndOfStream/ReadLine before checking Cancel. Also
-            // observe a progress-reader failure immediately, even if the child
-            // remains alive waiting for input or with a blocked diagnostic pipe.
-            var completed = await Task.WhenAny(stderr, exit).WaitAsync(cancellationToken).ConfigureAwait(false);
-            await completed.ConfigureAwait(false);
-            await pendingIo.WaitAsync(completionGrace, cancellationToken).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            return process.ExitCode == 0
+            var parser = new SfdConversionProgress(totalSeconds, progress);
+            Func<Stream, CancellationToken, Task>? produceInput = stdinData is null
+                ? null : (pipe, token) => WriteProcessInputAsync(pipe, stdinData, token);
+            var result = await MediaProcessRunner.RunOwnedConversionAsync(startInfo, produceInput,
+                parser.ConsumeAsync, parser.CompleteAsync, completionGrace: shutdownTimeout,
+                diagnosticName: "ffmpeg", cancellationToken: cancellationToken).ConfigureAwait(false);
+            return result.ExitCode == 0
                 ? new SfdConvertResult { Success = true, OutputPath = outputPath }
-                : new SfdConvertResult { ErrorMessage = $"ffmpeg exited with code {process.ExitCode}" };
+                : new SfdConvertResult { ErrorMessage = $"ffmpeg exited with code {result.ExitCode}" };
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException error) when (cancellationToken.IsCancellationRequested &&
+            !AudioProcessRetirement.HasRetirement(error))
         {
             return new SfdConvertResult { ErrorMessage = "Cancelled" };
         }
-        catch (TimeoutException)
+        catch (TimeoutException error) when (!AudioProcessRetirement.HasRetirement(error))
         {
             return new SfdConvertResult { ErrorMessage = "ffmpeg timed out while completing conversion" };
         }
-        catch (Exception ex)
+        catch (Exception error) when (!AudioProcessRetirement.HasRetirement(error))
         {
-            return new SfdConvertResult { ErrorMessage = ex.Message };
-        }
-        finally
-        {
-            await ioCancellation.CancelAsync().ConfigureAwait(false);
-            if (started)
-            {
-                try
-                {
-                    // PATH shims can own a native child. Kill only our process
-                    // tree, and never let failed OS cleanup become another hang.
-                    if (!process.HasExited)
-                    {
-                        process.Kill(true);
-                    }
-
-                    await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None).ConfigureAwait(false);
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception
-                                               or TimeoutException or NotSupportedException)
-                {
-                    // The process is already gone or cannot be signalled; the caller reports the real failure.
-                }
-            }
-
-            if (pendingIo != null)
-            {
-                try
-                {
-                    await pendingIo.WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None).ConfigureAwait(false);
-                }
-                catch
-                {
-                    // All input/output work remains owned and observed, even
-                    // when an OS pipe completes only after Process.Dispose.
-                    _ = pendingIo.ContinueWith(task => { _ = task.Exception; }, CancellationToken.None,
-                        TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-                        TaskScheduler.Default);
-                }
-            }
+            return new SfdConvertResult { ErrorMessage = error.Message };
         }
     }
 
-    private static async Task ReadConversionProgressAsync(
-        StreamReader stderr, double totalSeconds, IProgress<double>? progress, CancellationToken cancellationToken)
+    /// <summary>Retains generated audio and MP4 stages behind the failed process before a caller may release its input.</summary>
+    /// <param name="failure">The original exception carrying the existing process retirement owner.</param>
+    /// <param name="audioPath">The independently generated WAV/OMA input, if one was prepared.</param>
+    /// <param name="outputPath">The caller's private MP4 stage, even when only partially written.</param>
+    /// <remarks>Only explicitly generated files are adopted; original paths and output directories remain borrowed.</remarks>
+    private static void RetainConversionStages(Exception failure, string? audioPath, string outputPath)
     {
-        while (await stderr.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+        var output = new TransactionalTemporaryFile(outputPath);
+        var stages = audioPath is null ? new MediaInputOwner(output)
+            : new MediaInputOwner(new TransactionalTemporaryFile(audioPath), output);
+        AudioProcessRetirement.RetainPrerequisite(failure, stages);
+        failure.Data["SfdConverter.StagedOutputPath"] = outputPath;
+        if (audioPath is not null)
         {
-            if (progress == null || totalSeconds <= 0)
-            {
-                continue;
-            }
-
-            var match = TimePattern().Match(line);
-            if (!match.Success)
-            {
-                continue;
-            }
-
-            var currentSeconds =
-                double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) * 3600 +
-                double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture) * 60 +
-                double.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture) +
-                double.Parse(match.Groups[4].Value, CultureInfo.InvariantCulture) / 100.0;
-            progress.Report(Math.Min(currentSeconds / totalSeconds, 1.0));
+            failure.Data["SfdConverter.PreparedAudioPath"] = audioPath;
         }
     }
 
@@ -1066,12 +1013,9 @@ public static partial class SfdConverter
         }
     }
 
-    [GeneratedRegex(@"time=(\d{2}):(\d{2}):(\d{2})\.(\d{2})")]
-    private static partial Regex TimePattern();
-
     internal delegate SfdConvertResult FfmpegRunner(
         string ffmpeg,
-        string arguments,
+        IReadOnlyList<string> arguments,
         string outputPath,
         double totalSeconds,
         IProgress<double>? progress,

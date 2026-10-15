@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Text;
-using System.Text.RegularExpressions;
 using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Video;
 using NeversoftMultitool.Tests.Core.Formats.Audio;
@@ -9,6 +8,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Video;
 
 public sealed class SfdConverterTests
 {
+    private static readonly string[] ExpectedPsmfStreamMaps = ["-map", "0:v:0", "-map", "1:a:0"];
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
@@ -22,12 +23,12 @@ public sealed class SfdConverterTests
             (_, arguments, outputPath, _, _, _, stdinData) =>
             {
                 calls++;
-                var inputArgument = byteInput ? "-" : $"\"{fixture.InputPath}\"";
+                var inputArgument = byteInput ? "-" : fixture.InputPath;
                 var preset = previewQuality ? "ultrafast" : "fast";
                 Assert.Equal(
-                    $"-y -i {inputArgument} -map 0:v:0? -map 0:a? " +
-                    $"-c:v libx264 -preset {preset} -crf 23 -pix_fmt yuv420p -movflags +faststart " +
-                    $"-c:a aac -b:a 192k \"{outputPath}\"",
+                    new[] { "-y", "-i", inputArgument, "-map", "0:v:0?", "-map", "0:a?",
+                        "-c:v", "libx264", "-preset", preset, "-crf", "23", "-pix_fmt", "yuv420p",
+                        "-movflags", "+faststart", "-c:a", "aac", "-b:a", "192k", outputPath },
                     arguments);
                 if (byteInput)
                 {
@@ -66,25 +67,14 @@ public sealed class SfdConverterTests
             SfdConverter.FfmpegRunner runner =
                 (_, arguments, outputPath, _, _, _, stdinData) =>
                 {
-                    Assert.Contains("-xerror", arguments, StringComparison.Ordinal);
-                    Assert.Contains("-map 0:v:0 -map 1:a:0", arguments, StringComparison.Ordinal);
-                    Assert.DoesNotContain("-map 0:a?", arguments, StringComparison.Ordinal);
-                    Assert.Contains("-shortest", arguments, StringComparison.Ordinal);
+                    Assert.Equal(new[] { "-y", "-xerror", "-i", byteInput ? "-" : inputPath, "-i" },
+                        arguments.Take(5));
+                    Assert.Equal(ExpectedPsmfStreamMaps, arguments.Skip(6).Take(4));
+                    Assert.DoesNotContain("0:a?", arguments);
+                    Assert.Contains("-shortest", arguments);
                     Assert.Equal(byteInput, stdinData != null);
-                    if (byteInput)
-                    {
-                        Assert.Contains("-i - -i", arguments, StringComparison.Ordinal);
-                    }
-                    else
-                    {
-                        Assert.Contains($"-i \"{inputPath}\" -i", arguments, StringComparison.Ordinal);
-                    }
-
-                    var match = Regex.Match(
-                        arguments,
-                        "\\\"([^\\\"]+\\.oma)\\\"");
-                    Assert.True(match.Success, arguments);
-                    temporaryOma = match.Groups[1].Value;
+                    temporaryOma = arguments[5];
+                    Assert.EndsWith(".oma", temporaryOma, StringComparison.OrdinalIgnoreCase);
                     Assert.True(File.Exists(temporaryOma));
                     Assert.True(File.ReadAllBytes(temporaryOma).AsSpan(0, 4).SequenceEqual("EA3\0"u8));
 
@@ -139,9 +129,10 @@ public sealed class SfdConverterTests
             SfdConverter.FfmpegRunner runner =
                 (_, arguments, outputPath, _, _, _, _) =>
                 {
-                    Assert.Contains("-map 0:v:0 -an", arguments, StringComparison.Ordinal);
-                    Assert.DoesNotContain("-map 0:a?", arguments, StringComparison.Ordinal);
-                    Assert.DoesNotContain(".oma", arguments, StringComparison.OrdinalIgnoreCase);
+                    Assert.Equal(new[] { "-y", "-i", byteInput ? "-" : inputPath, "-map", "0:v:0", "-an" },
+                        arguments.Take(6));
+                    Assert.DoesNotContain("0:a?", arguments);
+                    Assert.DoesNotContain(arguments, argument => argument.EndsWith(".oma", StringComparison.OrdinalIgnoreCase));
                     File.WriteAllBytes(outputPath, BuildMp4());
                     return new SfdConvertResult { Success = true, OutputPath = outputPath };
                 };
@@ -291,7 +282,7 @@ public sealed class SfdConverterTests
             (_, arguments, outputPath, _, _, _, stdinData) =>
             {
                 stagedPath = outputPath;
-                Assert.Contains(outputPath, arguments, StringComparison.Ordinal);
+                Assert.Contains(outputPath, arguments);
                 Assert.Equal(byteInput, stdinData != null);
                 File.WriteAllBytes(outputPath, validMp4);
                 return new SfdConvertResult { Success = true, OutputPath = outputPath };
