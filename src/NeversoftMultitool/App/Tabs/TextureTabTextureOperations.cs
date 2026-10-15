@@ -255,7 +255,7 @@ internal static class TextureTabTextureOperations
         }
         if (format == TextureFileFormat.Pvr)
         {
-            var pvrImages = textureIndex == 0 ? PvrFileDecoder.DecodePreviewImages(source.ReadBytes(), token) : null;
+            var pvrImages = textureIndex == 0 ? PvrFileDecoder.DecodePreviewImages(source, token) : null;
             return pvrImages is null ? null : (pvrImages, null);
         }
         if (format != TextureFileFormat.N64Tex)

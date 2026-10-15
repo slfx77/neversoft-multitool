@@ -64,6 +64,10 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
         }
 
         var stem = entry.OutputStem ?? TextureSourceDecoding.StripCompoundExtension(entry.FileName);
+        if (entry.Format == TextureFileFormat.Pvr)
+        {
+            return ExtractPvr(entry.Source, outputDir, stem, createSubDirs, cancellationToken);
+        }
         var data = entry.Source.ReadBytes();
 
         return entry.Format switch
@@ -80,7 +84,6 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
             TextureFileFormat.XbxImg => ExtractXbxImage(data, outputDir, stem, createSubDirs, entry.Format),
             TextureFileFormat.Thps4PcDatImg =>
                 ExtractXbxImage(data, outputDir, stem, createSubDirs, entry.Format),
-            TextureFileFormat.Pvr => ExtractPvr(data, outputDir, stem, createSubDirs),
             TextureFileFormat.N64Tex => ExtractN64Texture(data, outputDir, stem, createSubDirs),
             TextureFileFormat.GbaImage => ExtractGbaImages(data, outputDir, stem),
             TextureFileFormat.NdsTextureBank =>
@@ -397,20 +400,27 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
     }
 
     /// <summary>Exports one PowerVR image using the existing decoder and output layout.</summary>
-    /// <param name="data">The original reader payload.</param>
+    /// <param name="source">The original source retained by the caller until any failed cleanup retires.</param>
     /// <param name="outputDir">The captured destination directory.</param>
     /// <param name="stem">The established output stem.</param>
     /// <param name="createSubDirs">Whether to use the format's established per-input directory.</param>
+    /// <param name="cancellationToken">Cancels source preparation and decoding before PNG output begins.</param>
     /// <returns>The existing output counts and success/skip flags.</returns>
     private static TextureExtractionResult ExtractPvr(
-        byte[] data,
+        AssetSource source,
         string outputDir,
         string stem,
-        bool createSubDirs)
+        bool createSubDirs, CancellationToken cancellationToken)
     {
+        // Retire encoded input before output-directory creation or publication, as the original ReadBytes preflight did.
+        var decoded = PvrFileDecoder.DecodeToRgba(source, cancellationToken);
         var outPath = BuildSingleTextureOutputPath(outputDir, stem, createSubDirs);
-        var ok = PvrFileDecoder.DecodeToPng(data, outPath);
-        return new(1, ok ? 1 : 0, false, ok);
+        if (decoded is not { } image)
+        {
+            return new(1, 0, false, false);
+        }
+        ImageWriter.WritePng(outPath, image.Width, image.Height, image.Rgba);
+        return new(1, 1, false, true);
     }
 
     /// <summary>Exports an N64 texture and stored mip companions while counting one logical texture.</summary>

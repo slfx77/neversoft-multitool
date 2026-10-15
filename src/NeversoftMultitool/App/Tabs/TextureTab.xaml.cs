@@ -12,6 +12,7 @@ using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Texture;
+using NeversoftMultitool.Core.Formats.Texture.Pvr;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Workflows;
@@ -42,7 +43,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private bool _settingDefaultOutput;
     private bool _outputInitialized;
     private readonly LatestOnlyJob _previewJobs = new(1);
-    private readonly List<MediaInputLease> _rejectedPreviewLeases = [];
+    private readonly List<PvrPreviewInput> _rejectedPreviewLeases = [];
     private long _previewRevision;
     private bool _previewShutdownObserved;
     private CancellationTokenSource? _scanCts;
@@ -89,7 +90,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 _extractionStatus?.SetStatusResource("Status.TextureExtractionFailed", error.Message);
             });
         // Outer export admission serializes this report slot without rebinding a source owner.
-        _exportInputs = RetainedWorkflowOperation.CreateBatchProjected(static _ => null, static () => { },
+        _exportInputs = RetainedWorkflowOperation.CreateBatchProjected(PvrFileDecoder.GetInputRetirement, static () => { },
             error => _reportedExportInputFailure = error, static () => { }, ExportInputMessages);
         _browser = new TextureBrowserPresentation(TextureGallery, TextureSearchToolbar, TextureCacheActions, TextureTableHost);
         _browser.PreviewRequested += Browser_PreviewRequested;
@@ -1036,6 +1037,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         _reportedExportInputFailure = null;
         await _exportInputs.RunAsync(source.AcquireLease, async () =>
         {
+            var captureInputFailure = _exportInputs.CaptureInputFailure();
             workerStarted = true;
             try
             {
@@ -1070,6 +1072,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                         var entry = entries[item.Index];
                         if (item.Result.Failure is { } itemFailure)
                         {
+                            captureInputFailure(itemFailure);
                             Trace.TraceError("Texture export failed for {0}: {1}", entry.RelativePath, itemFailure);
                         }
                         dispatcher.TryEnqueue(() =>
@@ -1097,12 +1100,14 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                     ExceptionDispatchInfo.Throw(executionFailure);
                 }
             }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            catch (OperationCanceledException error) when (token.IsCancellationRequested)
             {
+                captureInputFailure(error);
                 // Completed outputs remain; the captured source lease is released after all workers stop.
             }
             catch (Exception error)
             {
+                captureInputFailure(error);
                 operationFailure = error;
             }
             finally
@@ -1360,20 +1365,21 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     /// <param name="texture">The exact child, or null for first-child discovery.</param>
     /// <param name="selected">The original focused parent or child, independent of discovered children.</param>
     /// <param name="revision">The selection revision captured before native controls can reenter.</param>
-    /// <param name="inputLease">The synchronously acquired input transferred on successful Shared admission.</param>
+    /// <param name="inputLease">The original lease retained by the ordered preview-input adapter through admission or rejected cleanup.</param>
     /// <param name="sourceLifetime">The original scan lifetime, also governing never-started queued work.</param>
     /// <returns>Completion after accepted work and initial input cleanup, or rejected input retirement.</returns>
     private async Task RunTexturePreviewAsync(ExploreSourceLifetime source, PsxFileEntry parent,
         PsxTextureEntry? texture, IListEntry selected, long revision, MediaInputLease inputLease,
         CancellationToken sourceLifetime)
     {
+        var inputOwner = new PvrPreviewInput(inputLease);
         var transferred = false;
         Exception? failure = null;
         try
         {
             var preparation = _previewJobs.RunRetainedOnContextAsync(
-                token => LoadTexturePreviewAsync(source, parent, texture, selected, revision, token),
-                inputLease, sourceLifetime);
+                token => LoadTexturePreviewAsync(source, parent, texture, selected, revision, inputOwner.CaptureFailure, token),
+                inputOwner, sourceLifetime);
             transferred = true;
             await preparation;
         }
@@ -1386,11 +1392,11 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             if (!transferred)
             {
                 // Publish rejected ownership before asynchronous cleanup can reenter reset or shutdown.
-                _rejectedPreviewLeases.Add(inputLease);
+                _rejectedPreviewLeases.Add(inputOwner);
                 try
                 {
-                    await inputLease.DisposeAsync();
-                    _rejectedPreviewLeases.Remove(inputLease);
+                    await inputOwner.DisposeAsync();
+                    _rejectedPreviewLeases.Remove(inputOwner);
                 }
                 catch (Exception error)
                 {
@@ -1420,9 +1426,11 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     /// <param name="selected">The exact parent or child that originally owned preview focus.</param>
     /// <param name="revision">The selection revision used to reject reentrant or superseded publication.</param>
     /// <param name="token">Shared's source-linked selection token.</param>
+    /// <param name="captureInputFailure">Retains original marked cursor/snapshot failures before cancellation or display normalization.</param>
     /// <returns>Completion after discovery, decoding, publication and accepted channel conversion settle.</returns>
     private async Task LoadTexturePreviewAsync(ExploreSourceLifetime source, PsxFileEntry parent,
-        PsxTextureEntry? texture, IListEntry selected, long revision, CancellationToken token)
+        PsxTextureEntry? texture, IListEntry selected, long revision, Action<Exception> captureInputFailure,
+        CancellationToken token)
     {
         try
         {
@@ -1505,12 +1513,14 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 }
             }
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (OperationCanceledException error) when (token.IsCancellationRequested)
         {
+            captureInputFailure(error);
             // The next selection or source owns presentation.
         }
         catch (Exception error)
         {
+            captureInputFailure(error);
             if (IsCurrentTexturePreview(source, parent, selected, revision, token))
             {
                 ClearTexturePreviewPresentation(revision);
