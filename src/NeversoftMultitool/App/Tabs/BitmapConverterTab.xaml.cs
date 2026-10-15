@@ -39,7 +39,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     private CancellationTokenSource? _conversionCts;
     private ExportJobPresenter<BitmapConversionRequest, BitmapConversionOutcome>? _exportPresenter;
     private long? _presentedConversionGeneration;
-    private Task _scanTask = Task.CompletedTask;
+    private ExclusiveWorkflowOperation? _scanOperation;
     private Task? _resetTask;
     private Task? _disposeTask;
     private RleFileEntry? _focused;
@@ -198,6 +198,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     {
         var scanCancellation = _scanCts;
         _scanCts = null;
+        var scanOperation = _scanOperation;
         var preview = _preview;
         _preview = null;
         if (_source is { } source)
@@ -220,6 +221,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
             }
         }
         catch (Exception error) { failures.Add(error); }
+        var scanDrain = scanOperation?.DisposeAsync().AsTask() ?? Task.CompletedTask;
         var previewDrain = preview?.DisposeAsync().AsTask() ?? Task.CompletedTask;
         var thumbnailDrain = _browser.ClearAsync();
         _files.Clear();
@@ -228,12 +230,15 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         UpdateUiState();
         ScanProgressRing.IsActive = false;
         ScanProgressRing.Visibility = Visibility.Collapsed;
-        try { await Task.WhenAll(_scanTask, previewDrain, thumbnailDrain); }
+        try { await Task.WhenAll(scanDrain, previewDrain, thumbnailDrain); }
         catch (Exception error) { failures.Add(error); }
         finally
         {
             scanCancellation?.Dispose();
-            _scanTask = Task.CompletedTask;
+            if (ReferenceEquals(_scanOperation, scanOperation))
+            {
+                _scanOperation = null;
+            }
         }
         foreach (var owner in _retired.ToArray())
         {
@@ -275,8 +280,10 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         _source = source;
         _preview = new LatestOnlyJob(1);
         _scanCts = CancellationTokenSource.CreateLinkedTokenSource(snapshot.CancellationToken);
-        _scanTask = ScanAsync(path, directory, source, _scanCts.Token);
-        await _scanTask;
+        var token = _scanCts.Token;
+        var scan = new ExclusiveWorkflowOperation(static () => { }, static () => { }, static _ => { });
+        _scanOperation = scan;
+        await scan.RunTrackedUntilRetiredAsync(() => ScanAsync(path, directory, source, token));
     }
 
     /// <summary>Publishes only a complete current scan; partial scans remain owned until reset.</summary>
