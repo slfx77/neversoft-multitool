@@ -196,6 +196,22 @@ internal static class TextureTabTextureOperations
         };
     }
 
+    /// <summary>Uses bounded original-source decoding for selected PVR child discovery.</summary>
+    /// <param name="parent">The exact parent row whose source and archive occurrence remain caller-retained.</param>
+    /// <param name="token">Cancels PVR cursor preparation, decoding reads and completed-result publication.</param>
+    /// <returns>The unchanged PVR child identity and metadata, or the existing child list for other formats.</returns>
+    /// <exception cref="OperationCanceledException">The selected PVR request is canceled before publication.</exception>
+    /// <exception cref="IOException">Reading or input cleanup fails; the caller captures marked cleanup before normalization.</exception>
+    /// <remarks>The caller retains its source lease through failed cleanup. Non-PVR parsing keeps its existing path.</remarks>
+    public static List<PsxTextureEntry> EnumerateSelectedChildren(PsxFileEntry parent, CancellationToken token)
+    {
+        if (parent.Format == TextureFileFormat.Pvr)
+        {
+            return BuildPvrEntries(PvrFileDecoder.DecodeToRgba(parent.Source, token), parent);
+        }
+        return EnumerateChildren(parent);
+    }
+
     public static List<PsxTextureEntry> EnumerateChildren(PsxFileEntry parent)
     {
         var source = parent.Source;
@@ -517,9 +533,19 @@ internal static class TextureTabTextureOperations
             : [];
     }
 
-    private static List<PsxTextureEntry> BuildPvrEntries(byte[] data, PsxFileEntry parent)
+    /// <summary>Keeps legacy byte-based discovery on the same original base decoder and child-row construction.</summary>
+    /// <param name="data">The existing complete encoded input, borrowed unchanged.</param>
+    /// <param name="parent">The exact parent retained by the legacy listing or expansion caller.</param>
+    /// <returns>The original single child or unavailable empty list.</returns>
+    private static List<PsxTextureEntry> BuildPvrEntries(byte[] data, PsxFileEntry parent) =>
+        BuildPvrEntries(PvrFileDecoder.DecodeToRgba(data), parent);
+
+    /// <summary>Builds the original standalone child row from an already decoded base without changing its identity.</summary>
+    /// <param name="pvr">The original base decode, or null for the existing unavailable result.</param>
+    /// <param name="parent">The same retained parent used by checks, focus and source navigation.</param>
+    /// <returns>One original ordinal-zero row with the existing name and dimensions, or an empty list.</returns>
+    private static List<PsxTextureEntry> BuildPvrEntries((byte[] Rgba, int Width, int Height)? pvr, PsxFileEntry parent)
     {
-        var pvr = PvrFileDecoder.DecodeToRgba(data);
         return pvr != null
             ?
             [
