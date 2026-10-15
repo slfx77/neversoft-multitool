@@ -806,7 +806,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             return;
         }
 
-        EnsureChildren(parent);
+        EnsureChildren(parent, token: CancellationToken.None);
         if (parent.CachedChildren!.Count == 1)
         {
             // Single-texture file discovered on first expand (count enumeration
@@ -841,7 +841,15 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         _browser.Refresh();
     }
 
-    private static void EnsureChildren(PsxFileEntry parent)
+    /// <summary>Retains existing lazy-child failure behavior while selected PVR reads use their admitted input owner.</summary>
+    /// <param name="parent">The exact parent whose child cache is populated once.</param>
+    /// <param name="captureInputFailure">Selected-preview ownership callback, called before PVR errors become empty children.</param>
+    /// <param name="token">The selected preview token; legacy expansion callers keep the existing default.</param>
+    /// <exception cref="OperationCanceledException">Selected PVR preparation is canceled; the original marked error remains captured.</exception>
+    /// <remarks>Ordinary expansion, expand-all and non-PVR discovery keep their original parsing policy. Requested
+    /// selected-PVR cancellation leaves the cache unset so later selection can retry; the existing caller suppresses stale presentation.</remarks>
+    private static void EnsureChildren(PsxFileEntry parent, Action<Exception>? captureInputFailure = null,
+        CancellationToken token = default)
     {
         if (parent.CachedChildren != null)
         {
@@ -850,11 +858,22 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
 
         try
         {
-            parent.CachedChildren = TextureTabTextureOperations.EnumerateChildren(
-                parent);
+            parent.CachedChildren = parent.Format == TextureFileFormat.Pvr && captureInputFailure is not null
+                ? TextureTabTextureOperations.EnumerateSelectedChildren(parent, token)
+                : TextureTabTextureOperations.EnumerateChildren(parent);
         }
-        catch
+        catch (OperationCanceledException error) when (parent.Format == TextureFileFormat.Pvr
+            && captureInputFailure is not null && token.IsCancellationRequested)
         {
+            captureInputFailure(error);
+            throw;
+        }
+        catch (Exception error)
+        {
+            if (parent.Format == TextureFileFormat.Pvr)
+            {
+                captureInputFailure?.Invoke(error);
+            }
             parent.CachedChildren = [];
         }
     }
@@ -885,7 +904,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 foreach (var parent in parents)
                 {
                     token.ThrowIfCancellationRequested();
-                    EnsureChildren(parent);
+                    EnsureChildren(parent, token: CancellationToken.None);
                 }
             }, token);
         }
@@ -1451,7 +1470,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             }
             if (texture is null)
             {
-                await Task.Run(() => EnsureChildren(parent), token);
+                await Task.Run(() => EnsureChildren(parent, captureInputFailure, token), token);
                 if (!IsCurrentTexturePreview(source, parent, selected, revision, token))
                 {
                     return;
