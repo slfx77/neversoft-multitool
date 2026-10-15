@@ -13,6 +13,12 @@ public static class AudioDurationProbe
     private const int XaRawFramesPerGroup = 4 * 28;
     private const int XaRawSampleRate = 37800;
 
+    /// <summary>Reads the established format-specific timeline duration from borrowed encoded bytes.</summary>
+    /// <param name="audioFormat">The invariant audio format identifier used by existing dispatch.</param>
+    /// <param name="data">The original caller-owned encoded payload, which remains unchanged.</param>
+    /// <returns>The known duration in seconds, or null for unsupported, malformed or indeterminate metadata.</returns>
+    /// <remarks>Ordinary decoder failures become unknown duration. A marked input-retirement failure propagates
+    /// with its exact owner for caller-managed cleanup before source release; it is never reduced to null.</remarks>
     public static double? Probe(string audioFormat, byte[] data)
     {
         try
@@ -43,11 +49,23 @@ public static class AudioDurationProbe
                 _ => null
             };
         }
-        catch
+        catch (Exception error) when (!AudioProcessRetirement.HasRetirement(error))
         {
             return null;
         }
     }
+
+    /// <summary>Reads selected first-stream PSS duration without a whole-container metadata array.</summary>
+    /// <param name="source">The original borrowed occurrence protected by the caller's existing source lease.</param>
+    /// <param name="cancellationToken">Cancels packet reads, selected ADS staging and channel counting.</param>
+    /// <returns>The established duration in seconds, or null for ordinary malformed or unsupported metadata.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The source probe observes caller cancellation.</exception>
+    /// <remarks>The readable cursor and selected ADS stage retire before return. Original source errors retain
+    /// their identity; failed cleanup retains exact ordered owners that the caller must capture before releasing
+    /// its source lease. This method never disposes the borrowed asset itself.</remarks>
+    public static double? ProbePss(AssetSource source, CancellationToken cancellationToken = default)
+        => PssAudioExtractor.ProbeSource(source, cancellationToken)?.DurationSeconds;
 
     /// <summary>Reads the original Xbox PCM duration through an owned cursor without a complete payload array.</summary>
     /// <param name="source">The borrowed asset whose source or archive lease remains retained by the caller.</param>

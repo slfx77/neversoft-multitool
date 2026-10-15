@@ -12,6 +12,7 @@ using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
@@ -39,6 +40,8 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     private List<HashReviewEntry> _reviewQueue = [];
     private ReviewSession _session = new();
     private readonly LatestOnlyJob _preview = new(1);
+    private readonly ExclusiveWorkflowOperation _inputActions;
+    private ScopedWindowWorkflowServices? _inputStatus;
     private long _previewRevision;
     private long _inputRevision;
     private bool _inputChanging;
@@ -52,6 +55,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     public HashReviewerTab()
     {
         InitializeComponent();
+        _inputActions = new ExclusiveWorkflowOperation(UpdateInputUiState, UpdateInputUiState, ReportInputFailure);
         CandidateSearchToolbar.SearchChanged += CandidateSearchChanged;
         ReviewCard.BrowserPanel.CollapsedChanged += PreviewPanelCollapsedChanged;
     }
@@ -120,42 +124,83 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
 
     // ── File Pickers ────────────────────────────────────────────────────
 
+    /// <summary>Admits the complete independent builds-folder picker and input replacement through Shared.</summary>
+    /// <param name="sender">The existing folder browse button.</param>
+    /// <param name="e">The native click notification.</param>
     private async void BuildsBrowse_Click(object sender, RoutedEventArgs e)
     {
-        if (_disposed)
+        await RunInputActionAsync(async status =>
         {
-            return;
-        }
-        var path = await WindowServices.PickFolderAsync();
-        if (path == null || _disposed || !await RetirePreviewForInputAsync())
-        {
-            return;
-        }
+            var path = await status.PickFolderAsync();
+            if (path == null || _disposed || !await RetirePreviewForInputAsync())
+            {
+                return;
+            }
 
-        _buildsDir = path;
-        BuildsDirText.Text = _buildsDir;
-        _session.BuildsDir = _buildsDir;
-
-        TryLoadAndStart();
+            _buildsDir = path;
+            BuildsDirText.Text = _buildsDir;
+            _session.BuildsDir = _buildsDir;
+            TryLoadAndStart();
+        });
     }
 
+    /// <summary>Admits the complete independent candidate-file picker and input replacement through Shared.</summary>
+    /// <param name="sender">The existing JSON browse button.</param>
+    /// <param name="e">The native click notification.</param>
     private async void CandidatesBrowse_Click(object sender, RoutedEventArgs e)
     {
-        if (_disposed)
+        await RunInputActionAsync(async status =>
         {
-            return;
-        }
-        var path = await WindowServices.PickFileAsync([".json"]);
-        if (path == null || _disposed || !await RetirePreviewForInputAsync())
+            var path = await status.PickFileAsync([".json"]);
+            if (path == null || _disposed || !await RetirePreviewForInputAsync())
+            {
+                return;
+            }
+
+            _candidatesPath = path;
+            CandidatesPathText.Text = _candidatesPath;
+            _session.CandidatesPath = _candidatesPath;
+            TryLoadAndStart();
+        });
+    }
+
+    /// <summary>Captures pane authority before Shared admits one complete picker, retirement and input-commit action.</summary>
+    /// <param name="action">The existing picker and its domain-specific path assignment and review loading.</param>
+    /// <returns>Completion after the accepted action and presentation callbacks drain; busy/closed requests do nothing.</returns>
+    private Task RunInputActionAsync(Func<ScopedWindowWorkflowServices, Task> action)
+    {
+        if (_disposed || _inputActions.IsBusy)
         {
-            return;
+            return Task.CompletedTask;
         }
+        // Review inputs are independent of Explore; a successful replacement must not expire its own picker diagnostic.
+        var status = WindowServices.WithStatusAuthority(() => !_disposed, token: CancellationToken.None);
+        _inputStatus = status;
+        return _inputActions.RunAsync(async () =>
+        {
+            if (!_disposed)
+            {
+                await action(status);
+            }
+        });
+    }
 
-        _candidatesPath = path;
-        CandidatesPathText.Text = _candidatesPath;
-        _session.CandidatesPath = _candidatesPath;
+    /// <summary>Disables both input commands for the whole admitted action without changing review confirmation controls.</summary>
+    private void UpdateInputUiState()
+    {
+        BuildsBrowseButton.IsEnabled = !_disposed && !_inputActions.IsBusy;
+        CandidatesBrowseButton.IsEnabled = !_disposed && !_inputActions.IsBusy;
+    }
 
-        TryLoadAndStart();
+    /// <summary>Reports picker/action failures through captured independent pane authority, preserving existing preview errors.</summary>
+    /// <param name="error">The original action or presentation-callback failure supplied by Shared.</param>
+    private void ReportInputFailure(Exception error)
+    {
+        Trace.TraceError("Hash Reviewer input action failed: {0}", error);
+        if (!_disposed)
+        {
+            _inputStatus?.SetStatusResource("HashReviewer.LoadFailed", error.Message);
+        }
     }
 
     // ── Loading ─────────────────────────────────────────────────────────
@@ -664,7 +709,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Closes preview admission and awaits every accepted loose-file read before window resources retire.</summary>
+    /// <summary>Closes input admission and drains accepted pickers and loose-file reads before window resources retire.</summary>
     /// <returns>The retained shutdown task; image cleanup failures may be retried without reopening admission.</returns>
     public ValueTask DisposeAsync()
     {
@@ -685,12 +730,16 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         return new ValueTask(_disposal);
     }
 
-    /// <summary>Completes the already-published shutdown marker after worker and native image cleanup attempts.</summary>
+    /// <summary>Drains complete input actions before attempting worker, native image and retained layout cleanup.</summary>
     /// <param name="completion">The retained marker shared with window shutdown.</param>
     /// <returns>Completion after all failures or success have been published to the marker.</returns>
     private async Task CompleteDisposalAsync(TaskCompletionSource completion)
     {
         List<Exception> failures = [];
+        // Closing admission is synchronous; an already-open picker remains owned until it returns.
+        // Its disposed/revision checks prevent it committing input or touching controls during shutdown.
+        try { await _inputActions.DisposeAsync(); }
+        catch (Exception error) { failures.Add(error); }
         try { HashDetails.Dispose(); }
         catch (Exception error) { failures.Add(error); }
         try { await _preview.DisposeAsync(); }

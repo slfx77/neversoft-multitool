@@ -238,7 +238,8 @@
                Grid.Row="0" Grid.Column="1"
                IsReadOnly="True"
                Style="{StaticResource IoTextBoxStyle}" />
-      <Button Grid.Row="0" Grid.Column="2"
+      <Button x:Name="BuildsBrowseButton" Grid.Row="0" Grid.Column="2"
+              AutomationProperties.AutomationId="HashReviewer.BuildsBrowse"
               MinWidth="120"
               Click="BuildsBrowse_Click"  loc:LiveText.Keys="Content=UI.Browse" />
 
@@ -248,7 +249,8 @@
                Grid.Row="1" Grid.Column="1"
                IsReadOnly="True"
                Style="{StaticResource IoTextBoxStyle}" />
-      <Button Grid.Row="1" Grid.Column="2"
+      <Button x:Name="CandidatesBrowseButton" Grid.Row="1" Grid.Column="2"
+              AutomationProperties.AutomationId="HashReviewer.CandidatesBrowse"
               MinWidth="120"
               Click="CandidatesBrowse_Click"  loc:LiveText.Keys="Content=UI.Browse" />
     </Grid>

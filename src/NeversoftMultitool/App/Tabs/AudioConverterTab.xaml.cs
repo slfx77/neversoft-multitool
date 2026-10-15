@@ -865,6 +865,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                         {
                             duration = AudioDurationProbe.ProbePmf(entry.Source, token);
                         }
+                        else if (entry.AudioFormat == "PSS")
+                        {
+                            duration = AudioDurationProbe.ProbePss(entry.Source, token);
+                        }
                         else if (entry.AudioFormat == "PCM")
                         {
                             duration = AudioDurationProbe.ProbePcm(entry.Source, token);
