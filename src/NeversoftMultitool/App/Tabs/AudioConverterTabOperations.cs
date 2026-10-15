@@ -22,7 +22,17 @@ internal static partial class AudioConverterTabOperations
     public static bool IsAudioFile(string path) => IsAudioFile(path, null);
 
     public static bool IsAudioFile(string path, byte[]? data)
+        => IsAudioFile(path, data, CancellationToken.None);
+
+    /// <summary>Classifies existing audio candidates with cancellable content probes during directory scans.</summary>
+    /// <param name="path">The original candidate name or loose-file path.</param>
+    /// <param name="data">Optional already-owned bytes; no new copy is made.</param>
+    /// <param name="cancellationToken">Cancels admission and each format probe that supports cancellation.</param>
+    /// <returns>The existing format-specific audio eligibility verdict.</returns>
+    /// <exception cref="OperationCanceledException">The caller canceled classification.</exception>
+    private static bool IsAudioFile(string path, byte[]? data, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         // A full ROM is a candidate parent, never a guessed carved PTR/WBK
         // pair. Keep unsupported ROMs visible with their catalog diagnostic.
         if (IsN64RomCandidate(path))
@@ -38,8 +48,8 @@ internal static partial class AudioConverterTabOperations
         if (LatePlatformAudio.HasSupportedFileName(path))
         {
             return data != null
-                ? LatePlatformAudio.Probe(path, data) != null
-                : File.Exists(path) && ProbeLatePlatformFile(path, CancellationToken.None) != null;
+                ? LatePlatformAudio.Probe(path, data, cancellationToken) != null
+                : File.Exists(path) && ProbeLatePlatformFile(path, cancellationToken) != null;
         }
 
         if (ThawXmaBank.HasSupportedFileName(path)
@@ -62,7 +72,7 @@ internal static partial class AudioConverterTabOperations
                 {
                     ".dee" => Thps4PcDeeAudio.Probe(data) != null,
                     ".smo" => Thps4PcSmoAudio.Probe(data) != null,
-                    _ => PsmfAudioExtractor.Probe(data)?.HasAudio == true
+                    _ => PsmfAudioExtractor.Probe(data, cancellationToken)?.HasAudio == true
                 };
             }
 
@@ -72,18 +82,17 @@ internal static partial class AudioConverterTabOperations
             {
                 return ext switch
                 {
-                    ".dee" => Thps4PcDeeAudio.Probe(path) != null,
-                    ".smo" => Thps4PcSmoAudio.Probe(path) != null,
-                    _ => PsmfAudioExtractor.Probe(path)?.HasAudio == true
+                    ".dee" => Thps4PcDeeAudio.Probe(path, cancellationToken) != null,
+                    ".smo" => Thps4PcSmoAudio.Probe(path, cancellationToken) != null,
+                    _ => PsmfAudioExtractor.Probe(path, cancellationToken)?.HasAudio == true
                 };
             }
 
             return false;
         }
 
-        // A GBA cartridge is audio only when it carries the GAX engine, and the
-        // signature is a string anywhere in the image, so the gate reads it - the
-        // same way the DEE/SMO probes read theirs.
+        // The GAX banner can occur anywhere; loose discovery scans bounded chunks
+        // while already-owned archive bytes keep the existing span verdict.
         if (ext == ".gba")
         {
             if (data != null)
@@ -91,7 +100,14 @@ internal static partial class AudioConverterTabOperations
                 return GbaGaxCatalog.IsSupported(data);
             }
 
-            return File.Exists(path) && GbaGaxCatalog.IsSupported(File.ReadAllBytes(path));
+            if (!File.Exists(path))
+            {
+                return false;
+            }
+
+            using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+                4096, FileOptions.SequentialScan);
+            return GbaGaxCatalog.IsSupported(input, cancellationToken);
         }
 
         return SupportedExtensions.Contains(ext);
@@ -136,7 +152,7 @@ internal static partial class AudioConverterTabOperations
                 latePlatformMetadata?.Add(file, metadata);
                 audioFiles.Add(file);
             }
-            else if (IsAudioFile(file))
+            else if (IsAudioFile(file, null, cancellationToken))
             {
                 audioFiles.Add(file);
             }

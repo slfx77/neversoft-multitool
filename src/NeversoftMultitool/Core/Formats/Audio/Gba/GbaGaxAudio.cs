@@ -39,7 +39,8 @@ public static class GbaGaxAudio
     // The version token that follows changed across builds: early ("v1.99d")
     // carries a leading 'v', later ("3.05A") does not — so the fingerprint stops
     // before it. The trailing space keeps it from matching unrelated text.
-    private static ReadOnlySpan<byte> EngineSignature => "GAX Sound Engine "u8;
+    /// <summary>The exact generation-independent banner, including its trailing space.</summary>
+    internal static ReadOnlySpan<byte> EngineSignature => "GAX Sound Engine "u8;
 
     /// <summary>True when the ROM carries the GAX engine fingerprint string.</summary>
     public static bool IsGaxRom(ReadOnlySpan<byte> rom)

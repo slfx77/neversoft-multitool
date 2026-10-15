@@ -30,6 +30,54 @@ public static class GbaGaxCatalog
         return rom.Length >= 0xC0 && GbaGaxAudio.IsGaxRom(rom);
     }
 
+    /// <summary>Recognizes the existing GAX banner without buffering the complete ROM.</summary>
+    /// <param name="rom">The readable borrowed input, consumed from its current position.</param>
+    /// <param name="cancellationToken">Cancels before and after each bounded synchronous read.</param>
+    /// <returns>True when a complete banner and at least 192 input bytes have been observed.</returns>
+    /// <remarks>
+    ///     Reads at most 4 KiB at once, retains only banner overlap, and stops once recognition succeeds.
+    ///     Does not inspect length, seek, restore the cursor or close the input. This is a content gate;
+    ///     catalog enumeration and rendering still validate their original complete ROM bytes.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">The input is null.</exception>
+    /// <exception cref="ArgumentException">The input is not readable.</exception>
+    /// <exception cref="OperationCanceledException">The caller canceled recognition.</exception>
+    /// <exception cref="IOException">The input cannot be read.</exception>
+    public static bool IsSupported(Stream rom, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(rom);
+        if (!rom.CanRead)
+        {
+            throw new ArgumentException("GAX recognition requires a readable input.", nameof(rom));
+        }
+
+        Span<byte> buffer = stackalloc byte[4096];
+        var retained = 0;
+        var observed = 0;
+        var found = false;
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var read = rom.Read(buffer[retained..]);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (read == 0)
+            {
+                return false;
+            }
+
+            observed = Math.Min(0xC0, observed + read);
+            var available = retained + read;
+            found |= GbaGaxAudio.IsGaxRom(buffer[..available]);
+            if (found && observed >= 0xC0)
+            {
+                return true;
+            }
+
+            retained = Math.Min(GbaGaxAudio.EngineSignature.Length - 1, available);
+            buffer[(available - retained)..available].CopyTo(buffer);
+        }
+    }
+
     /// <summary>
     ///     Every song and stored sample in the ROM, songs first. Returns an empty
     ///     list rather than throwing when the ROM is not a GAX image, so a scan can

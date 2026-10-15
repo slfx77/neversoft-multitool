@@ -7,20 +7,23 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 /// </summary>
 public sealed class CompressedAudioCancellationSourceContractTests
 {
+    /// <summary>Original loose and archived bank routes retain the same metadata cancellation token.</summary>
     [Fact]
     public void GuiBankEnumeration_ForwardsTheExistingLifetimeTokenToLooseAndArchiveProbes()
     {
         var operations = ReadSource("App/Tabs/AudioConverterTabOperations.cs");
         var enumerate = Method(operations, "public static List<AudioSampleEntry> EnumerateChildren(");
         Assert.Contains("ThawXmaBank.Probe(xmaPath, cancellationToken)", enumerate);
-        Assert.Contains("ThawXmaBank.Probe(wadData, indexData, cancellationToken)", enumerate);
+        Assert.Contains("ThawXmaBank.ProbeSource(parent.Source, parent.FileName, cancellationToken)", enumerate);
         Assert.Contains("Fsb3AudioBank.Probe(path, cancellationToken)", enumerate);
+        Assert.Contains("Fsb3AudioBank.Probe(parent.Source, cancellationToken)", enumerate);
         Assert.Contains("EnumerateChildren(parent, parent.Source.ReadBytes(), cancellationToken)", enumerate);
         var bytes = Method(operations, "internal static List<AudioSampleEntry> EnumerateChildren(");
         Assert.Contains("CancellationToken cancellationToken = default", bytes);
         Assert.Contains("Fsb3AudioBank.Probe(data, cancellationToken)", bytes);
     }
 
+    /// <summary>Ordinary error translation still checks cancellation after filters exclude retained failures.</summary>
     [Fact]
     public void AdapterFailureTranslation_RechecksCancellationBeforeReturningOrdinaryErrors()
     {
@@ -32,14 +35,21 @@ public sealed class CompressedAudioCancellationSourceContractTests
                  })
         {
             var source = ReadSource(path);
-            const string start = "catch (Exception ex) when (ex is not OperationCanceledException)\n        {\n";
+            // PSMF's retained conversion failure is translated after capture; its two direct
+            // demux error boundaries still throw cancellation before returning ordinary errors.
+            var start = path.EndsWith("PsmfAudioExtractor.cs", StringComparison.Ordinal)
+                ? "catch (Exception ex) when (ex is not OperationCanceledException)"
+                : "catch (Exception ex) when (ex is not OperationCanceledException";
+            const string body = "\n        {\n";
             var count = 0;
             for (var index = source.IndexOf(start, StringComparison.Ordinal);
                  index >= 0;
                  index = source.IndexOf(start, index + start.Length, StringComparison.Ordinal))
             {
+                var opening = source.IndexOf(body, index, StringComparison.Ordinal);
+                Assert.True(opening > index, path);
                 Assert.StartsWith("            cancellationToken.ThrowIfCancellationRequested();",
-                    source[(index + start.Length)..], StringComparison.Ordinal);
+                    source[(opening + body.Length)..], StringComparison.Ordinal);
                 count++;
             }
 
@@ -47,12 +57,14 @@ public sealed class CompressedAudioCancellationSourceContractTests
         }
     }
 
+    /// <summary>GUI source and prepared conversion routes forward their original job token.</summary>
     [Fact]
     public void GuiBatch_ForwardsItsExistingTokenToAllCompressedConverters()
     {
         var operations = ReadSource("App/Tabs/AudioConverterTabOperations.cs");
         var batch = Method(operations, "public static AudioConvertResult ConvertFile(");
-        Assert.Equal(2, AssertTokenOnEveryCall(batch, "ConvertResolved("));
+        // Raw uncued banks, source-backed routes and prepared payload fallback each dispatch once.
+        Assert.Equal(3, AssertTokenOnEveryCall(batch, "ConvertResolved("));
         Assert.Contains("_ => ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions, payload: data,",
             batch);
         AssertGuiOperationForwarding(operations);
@@ -65,6 +77,7 @@ public sealed class CompressedAudioCancellationSourceContractTests
         Assert.Contains("\"SEQ\" => SeqExtractor.ConvertToWav(request.Source, data, stem, output, cancellationToken)", payload);
     }
 
+    /// <summary>Preview preparation and each original bank sample route retain cancellation forwarding.</summary>
     [Fact]
     public void GuiPreview_ForwardsTokensThroughFilesAndLooseOrArchiveBankSamples()
     {
@@ -83,13 +96,15 @@ public sealed class CompressedAudioCancellationSourceContractTests
         AssertCompressedOperationTokens();
 
         var sample = Method(operations, "private static string? ConvertSamplePreview(");
-        Assert.Equal(2, AssertTokenOnEveryCall(sample, "ThawXmaBank.ConvertSingleToWav("));
+        Assert.Equal(1, AssertTokenOnEveryCall(sample, "ThawXmaBank.ConvertSingleToWav("));
+        Assert.Equal(1, AssertTokenOnEveryCall(sample, "ThawXmaBank.ConvertSingleSourceToWav("));
         Assert.Equal(2, AssertTokenOnEveryCall(sample, "Fsb3AudioBank.ConvertSingleToWav("));
         Assert.Contains("cancellationToken.ThrowIfCancellationRequested();", sample);
         Assert.DoesNotContain("catch", sample);
         Assert.DoesNotContain("catch", file);
     }
 
+    /// <summary>CLI routes retain cancellation, original source identity and retirement-aware error handling.</summary>
     [Fact]
     public void Cli_ForwardsTokensToBanksAdaptersAndBothAtracStemPaths()
     {
@@ -107,7 +122,9 @@ public sealed class CompressedAudioCancellationSourceContractTests
             ".Where(path =>\n            {\n                cancellationToken.ThrowIfCancellationRequested();",
             candidates);
         var convert = Method(cli, "private static AudioConvertResult ConvertFile(");
-        Assert.Equal(8, AssertTokenOnEveryCall(convert, "ConvertResolved("));
+        // SMAF, MIDI, mobile, physical, standard, same-stem legacy, SEQ, renamed VID,
+        // renamed streamed formats and prepared legacy fallback retain the original token.
+        Assert.Equal(10, AssertTokenOnEveryCall(convert, "ConvertResolved("));
         Assert.Contains("if (outputStem.Equals(legacyStem, StringComparison.Ordinal))", convert);
         Assert.Contains("ConvertResolved(file, format, outputStem, outputDirectory, sampleRate, midiOptions,\n" +
                         "                    cancellationToken: cancellationToken)", convert);
@@ -118,7 +135,7 @@ public sealed class CompressedAudioCancellationSourceContractTests
         Assert.Contains("new AudioConversionRequest(new FileSystemAssetSource(file), Path.GetFileName(file), format,",
             resolved);
         Assert.Contains("outputDirectory, outputStem, effectiveRate, midiOptions) { Payload = payload }", resolved);
-        Assert.Contains("AudioConversionOperation.Execute(request, cancellationToken)", resolved);
+        Assert.Contains("AudioConversionOperations.Execute(request, cancellationToken)", resolved);
         var operation = AssertCompressedOperationTokens();
         var physical = Method(operation, "private static AudioConvertResult? ConvertPhysical(");
         Assert.Contains("if (!stem.Equals(Path.GetFileNameWithoutExtension(path), StringComparison.Ordinal))\n" +
@@ -126,11 +143,15 @@ public sealed class CompressedAudioCancellationSourceContractTests
         Assert.Contains("\"AT3\" => At3Decoder.ConvertToWav(path, output, cancellationToken)", physical);
         Assert.Contains("\"AT3\" => At3Decoder.ConvertToWav(data, outputStem, outputDirectory, cancellationToken)",
             ReadSource("Core/Formats/Audio/HandheldAudioFormatSupport.cs"));
-        Assert.Contains("catch (Exception ex) when (ex is not OperationCanceledException)", convert);
+        Assert.Contains("catch (Exception ex) when (ex is not OperationCanceledException", convert);
+        Assert.Contains("&& ex.Data[PendingRetirementDataKey] is null)", convert);
+        Assert.Contains("return ExecuteWithInputRetirement(() => AudioConversionOperations.Execute(request, cancellationToken));",
+            resolved);
         Assert.DoesNotContain("catch (Exception ex)\n", convert);
-        Assert.Contains(
-            "cancellationToken: cancellationToken,\n                midiOptions: midiOptions);\n            cancellationToken.ThrowIfCancellationRequested();",
-            Method(cli, "internal static int Execute("));
+        var execute = Method(cli, "internal static int Execute(");
+        Assert.Contains("new AudioCommandConversionOperation(static (request, token) => ConvertFile(", execute);
+        Assert.Contains("request.OutputDirectory, request.SampleRate, request.MidiOptions, token)))", execute);
+        Assert.Contains("operation.ExecuteAsync(batch, cancellationToken).GetAwaiter().GetResult();", execute);
     }
 
     [Fact]
@@ -164,6 +185,7 @@ public sealed class CompressedAudioCancellationSourceContractTests
         Assert.Contains("if (File.Exists(trimmedPath))", source);
     }
 
+    /// <summary>PMF demux loops retain cancellation and its owning OMA cleanup preserves original failures.</summary>
     [Fact]
     public void PmfDemux_ObservesCancellationPerPacketFrameAndCopyAndCleansScratchOwnership()
     {
@@ -178,26 +200,42 @@ public sealed class CompressedAudioCancellationSourceContractTests
             "for (var offset = 0; offset < audio.FrameBodies.Length;)\n            {\n                cancellationToken.ThrowIfCancellationRequested();",
             source);
         Assert.Contains("foreach (var scratch in privateStreams.Values)", source);
-        Assert.Contains("TryDeleteFile(omaPath)", source);
-        Assert.DoesNotContain("catch (Exception ex)\n", source);
+        Assert.Contains("var omaOwner = new TransactionalTemporaryFile(omaPath);", source);
+        Assert.Contains("failure = RetireOma(omaOwner, omaPath, failure, result);", source);
+        Assert.Contains("failure = cancellationToken.IsCancellationRequested\n" +
+                        "                ? AudioProcessRetirement.TranslateCancellation(ex, cancellationToken)\n" +
+                        "                : ex;", source);
+        Assert.Contains("ExceptionDispatchInfo.Capture(failure).Throw();", source);
         Assert.Contains("transcoder ?? StrictFfmpegAudioConverter.RunFfmpegWithXError, cancellationToken", source);
     }
 
+    /// <summary>Checks GUI dispatch through the existing registry and unchanged portable converter.</summary>
+    /// <param name="operations">The application operation-helper source.</param>
     private static void AssertGuiOperationForwarding(string operations)
     {
         var resolved = Method(operations, "private static AudioConvertResult ConvertResolved(");
         Assert.Contains("new AudioConversionRequest(entry.Source, entry.FileName, entry.AudioFormat,", resolved);
         Assert.Contains("outputDirectory, outputStem, sampleRate, midiOptions) { Payload = payload }", resolved);
-        Assert.Contains("AudioConversionOperation.Execute(request, cancellationToken)", resolved);
+        Assert.Contains("AudioConversionOperations.Execute(request, cancellationToken)", resolved);
         Assert.DoesNotContain("catch", resolved);
+        var dispatcher = Method(ReadSource("Core/Formats/Audio/AudioConversionOperations.cs"),
+            "internal static AudioConvertResult Execute(");
+        Assert.Contains("return registry.ExecuteAsync<AudioConversionRequest, AudioConvertResult>(format.Id, request,\n" +
+                        "                cancellationToken).GetAwaiter().GetResult();", dispatcher);
+        Assert.Contains("return AudioConversionOperation.Execute(request, cancellationToken);", dispatcher);
+        var registered = Method(ReadSource("Core/Formats/Audio/AudioFormatConversionOperation.cs"),
+            "public Task<AudioConvertResult> ExecuteAsync(");
+        Assert.Contains("return _operation.ExecuteAsync(request, cancellationToken);", registered);
     }
 
+    /// <summary>Checks original physical, prepared and shared dispatcher cancellation wiring.</summary>
+    /// <returns>The portable converter source used for additional route assertions.</returns>
     private static string AssertCompressedOperationTokens()
     {
         var operation = ReadSource("Core/Formats/Audio/AudioConversionOperation.cs");
         var execute = Method(operation, "internal static AudioConvertResult Execute(");
-        Assert.Contains("cancellationToken.ThrowIfCancellationRequested();\n" +
-                        "        return Convert(request, cancellationToken);", execute);
+        Assert.Contains("cancellationToken.ThrowIfCancellationRequested();", execute);
+        Assert.Equal(1, AssertTokenOnEveryCall(execute, "Convert("));
         var convert = Method(operation, "private static AudioConvertResult Convert(");
         Assert.Contains("var source = request.Source;", convert);
         Assert.Contains("if (request.Payload is null && source.FileSystemPath is { } path\n" +
