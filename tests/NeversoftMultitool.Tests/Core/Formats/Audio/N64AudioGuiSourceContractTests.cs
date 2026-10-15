@@ -309,7 +309,7 @@ public sealed class N64AudioGuiSourceContractTests
 
     }
 
-    /// <summary>Checks shared job ownership, action identity, cancellation forwarding and terminal UI reconciliation.</summary>
+    /// <summary>Checks shared action/source ownership, exact task identity, cancellation and unchanged terminal row policy.</summary>
     [Fact]
     public void BatchController_PropagatesCancellationAndRetainsIdentityForQueuedTerminalStatus()
     {
@@ -319,29 +319,71 @@ public sealed class N64AudioGuiSourceContractTests
         ContainsCode(initialize, "new ExportJobPresenter<AudioConverterTabConversionInput, AudioConvertResult>( " +
             "new AudioConverterTabConversionOperation(), progress, status, cancel, localization, " +
             "static result => result.Success && !result.Skipped)");
-        // The presenter now owns the same Shared sequential job and forwards its execution and cancellation.
         var presenter = ReadSource("../../shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Operations/TypedExportJobPresenter.cs");
         Assert.Contains("OwnedSequentialJob<TInput, TResult>", presenter);
         Assert.Contains("execution = _job.RunAsync(request, inputOwner, cancellationToken)",
             Method(presenter, "public Task<ExportPresentationResult<TInput, TResult>> RunAsync("));
         Assert.Contains("_job.Cancel()", Method(presenter, "public void Cancel()"));
+
+        var constructor = Method(source, "internal AudioConverterTabConversionController()");
+        ContainsCode(constructor, "RetainedWorkflowOperation.CreateBatchProjected(AudioSourceInput.GetRetirement, static () => { }, " +
+            "static error => ExceptionDispatchInfo.Capture(error).Throw(), CancelCurrent, Messages)");
+        Assert.DoesNotContain("TaskCompletionSource", source);
+        Assert.DoesNotContain("FinishAsync", source);
+        Assert.DoesNotContain("_failedInputOwners", source);
+        Assert.DoesNotContain("DrainCapturedActionAsync", source);
+        Assert.DoesNotContain("new MediaInputOwner", source);
         var convert = Method(source, "public Task ConvertAsync(");
         ContainsCode(convert, "if (!_actionTask.IsCompleted) { return _actionTask; }");
-        AssertBefore(convert, "var entries = parentFiles.ToArray()", "_actionTask = completion.Task");
-        AssertBefore(convert, "_actionTask = completion.Task", "FinishAsync(RunAsync(");
-        var retained = Method(source, "private async Task RunAsync(");
-        AssertBefore(retained, "source.AcquireLease()", "await RunOwnedAsync(");
-        AssertBefore(retained, "await RunOwnedAsync(", "new MediaInputOwner([.. failedInputs, sourceLease])");
+        AssertBefore(convert, "var entries = parentFiles.ToArray()", "return _workflow.RunTrackedAsync(source.AcquireLease,");
+        Assert.Contains("_workflow.CaptureInputFailure()", convert);
+        var admitted = convert[convert.IndexOf("task =>", StringComparison.Ordinal)..];
+        AssertBefore(admitted, "actionTask = task", "_actionTask = task");
+        AssertBefore(admitted, "_actionTask = task", "_presentedAction = task");
+        AssertBefore(admitted, "_presentedAction = task", "_latestStatusAction = task");
+        AssertBefore(admitted, "_latestStatusAction = task", "presentation.Status.WithStatusAuthority(");
+        ContainsCode(admitted, "() => !_disposed && ReferenceEquals(_latestStatusAction, task), CancellationToken.None)");
+        AssertBefore(admitted, "_latestActionStatus = actionStatus", "_cancellationRequested = false");
+        ContainsCode(convert, "() => RunOwnedAsync(actionTask!, entries, outputDir, vabSampleRate, midiOptions, " +
+            "(presentation.Dispatcher, actionStatus!), convertButton, cancelButton, conversionProgress, " +
+            "_workflow.CaptureInputFailure())");
+
+        // Trace the actual pinned owner: it publishes the same task before invoking the adapter,
+        // retains the admitted source before UI callbacks, and retires failed children before that source.
+        var retainedSource = ReadSource("../../shared/Multitool.Shared/src/Slfx77.Multitool.Core/Workflows/RetainedWorkflowOperation.cs");
+        var tracked = Method(retainedSource, "public Task RunTrackedAsync(");
+        ContainsCode(tracked, "return _operation.RunTrackedAsync(() => RunRetainedAsync(action, acquireSourceLease, tracked: true)");
+        AssertBefore(tracked, "_trackedAction = task", "admitted?.Invoke(task)");
+        var exclusiveSource = ReadSource("../../shared/Multitool.Shared/src/Slfx77.Multitool.Core/Workflows/ExclusiveWorkflowOperation.cs");
+        var sharedAdmission = Method(exclusiveSource, "public Task RunTrackedAsync(");
+        Assert.Contains("if (_busy) return _activeTask!", sharedAdmission);
+        AssertBefore(sharedAdmission, "_pending.Add(completion.Task)", "CompleteTrackedAsync(action, admitted, completion)");
+        var trackedCompletion = Method(exclusiveSource, "private async Task CompleteTrackedAsync(");
+        AssertBefore(trackedCompletion, "admitted?.Invoke(completion.Task)", "await action()");
+        var retained = Method(retainedSource, "private async Task RunRetainedAsync(");
+        AssertBefore(retained, "var lease = acquireSourceLease()", "if (tracked) _refresh()");
+        AssertBefore(retained, "var lease = acquireSourceLease()", "await action()");
+        AssertBefore(retained, "_captureInputFailure = captureFailure", "await action()");
+        AssertBefore(retained, "await action()", "new MediaInputOwner([.. failedInputs, lease])");
+        AssertBefore(retained, "new MediaInputOwner([.. failedInputs, lease])", "_failedInputs.Add((owner, failure))");
+        var capture = Method(retainedSource, "private void CaptureFailure(");
+        AssertBefore(capture, "_projectFailure(error)", "observedInputs.Add(input)");
+        AssertBefore(capture, "observedInputs.Add(input)", "failedInputs.Add(input)");
+
         var run = Method(source, "private async Task RunOwnedAsync(");
+        Assert.Contains("Action<Exception> captureInputFailure", run);
         Assert.Contains("new AudioOutputStemInput(entry.FileName, entry.RelativePath)", run);
         AssertBefore(run, "if (_disposed || _cancellationRequested)", "var batch =");
-        ContainsCode(run, "new AudioConverterTabConversionBatch(entries, outputDir, vabSampleRate, midiOptions, outputStems, failedInputs.Add)");
+        ContainsCode(run, "new AudioConverterTabConversionBatch(entries, outputDir, vabSampleRate, midiOptions, outputStems, captureInputFailure)");
         ContainsCode(run,
             "dispatcher.TryEnqueue(() => ApplyProgress(actionTask, () => entry.Status = ExtractionStatus.Processing))");
         ContainsCode(run,
             "dispatcher.TryEnqueue(() => ApplyProgress(actionTask, () => { ApplyResult(item.Input.Entry, item.Result);");
         AssertBefore(run, "await presenter.RunAsync(request, cancellationToken: CancellationToken.None)", "result = presentationResult.Operation");
         AssertBefore(run, "result = presentationResult.Operation", "ThrowIfFailed(presentationResult)");
+        var normalization = run[run.IndexOf("catch (Exception ex) when", StringComparison.Ordinal)..];
+        AssertBefore(normalization, "captureInputFailure(ex)", "Trace.TraceError(");
+        AssertBefore(normalization, "captureInputFailure(ex)", "entry.Details = ex.Message");
         var terminal = run[run.IndexOf("stopwatch.Stop();", StringComparison.Ordinal)..];
         Assert.Contains("result.Outcome == OperationJobOutcome.Canceled || _cancellationRequested", terminal);
         ContainsCode(terminal, "else { completedNormally = true; ApplyTerminal(actionTask, () => { " +
@@ -359,25 +401,37 @@ public sealed class N64AudioGuiSourceContractTests
         ContainsCode(applyTerminal, "if (!_disposed && ReferenceEquals(_actionTask, actionTask)) { mutation(); }");
         var requestCancellation = Method(source, "internal void CancelCurrent()");
         AssertBefore(requestCancellation, "_cancellationRequested = true", "_presenter?.Cancel()");
-        var cancel = Method(source, "public async Task CancelAndDrainAsync()");
-        AssertBefore(cancel, "var actionTask = _actionTask", "CancelCurrent()");
-        ContainsCode(cancel, "try { CancelCurrent(); } catch (Exception error) { failures.Add(error); } " +
-            "try { await DrainCapturedActionAsync(actionTask); } catch (Exception error) { failures.Add(error); }");
-        AssertBefore(cancel, "await DrainCapturedActionAsync(actionTask)", "await RetryFailedInputsAsync(failures)");
-        var drain = Method(source, "private async Task DrainCapturedActionAsync(");
-        AssertBefore(drain, "await actionTask", "ReferenceEquals(_actionTask, actionTask) && actionTask.IsCompleted");
-        AssertBefore(drain, "ReferenceEquals(_actionTask, actionTask) && actionTask.IsCompleted", "_actionTask = Task.CompletedTask");
+        Assert.Contains("public Task CancelAndDrainAsync() => _workflow.CancelAndDrainAsync();", source);
+        var cancel = Method(retainedSource, "public Task CancelAndDrainAsync()");
+        AssertBefore(cancel, "_reusableDrain = completion.Task", "CompleteReusableDrainAsync(_trackedAction, completion)");
+        var drain = Method(retainedSource, "private async Task CompleteReusableDrainAsync(");
+        AssertBefore(drain, "_operation.DrainAsync(", "await ObserveTrackedActionAsync(");
+        AssertBefore(drain, "_cancel()", "await ObserveTrackedActionAsync(");
+        AssertBefore(drain, "await ObserveTrackedActionAsync(", "await RetryFailedInputsAsync(failures)");
+        var observed = Method(retainedSource, "private async Task ObserveTrackedActionAsync(");
+        AssertBefore(observed, "await trackedAction", "if (ReferenceEquals(_trackedAction, trackedAction)) _trackedAction = null");
+        var dispose = Method(source, "public async ValueTask DisposeAsync()");
+        AssertBefore(dispose, "_disposed = true", "_workflow.DisposeAsync().AsTask()");
+        AssertBefore(dispose, "_workflow.DisposeAsync().AsTask()", "await _presenter.DisposeAsync()");
+        AssertBefore(dispose, "await _presenter.DisposeAsync()", "await retirement");
+        Assert.Contains("ThrowRetirementFailures(failures)", dispose);
+
+        var batch = ReadApp("AudioConverterTabConversionBatch.cs");
+        Assert.Contains("Action<Exception> CaptureInputFailure", batch);
         var operation = ReadApp("AudioConverterTabConversionOperation.cs");
         var execute = Method(operation, "public async Task<AudioConvertResult> ExecuteAsync(");
         ContainsCode(execute,
             "return AudioConverterTabOperations.ConvertFile(request.Entry, request.Batch.OutputDir, " +
             "request.Batch.VabSampleRate, request.Batch.OutputStems[request.Index], " +
             "request.Batch.MidiOptions, cancellationToken);");
-        AssertBefore(execute, "request.Batch.RetainRetirement(retirement)",
+        AssertBefore(execute, "request.Batch.CaptureInputFailure(error)",
             "if (error is OperationCanceledException && cancellationToken.IsCancellationRequested)");
+        AssertBefore(execute, "request.Batch.CaptureInputFailure(error)", "return new AudioConvertResult { ErrorMessage = error.Message }");
         ContainsCode(execute, "if (error is OperationCanceledException && cancellationToken.IsCancellationRequested) { throw; }");
-        Assert.Contains("catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)", execute);
-        Assert.Contains("throw new OperationCanceledException(cancellationToken);", execute);
+        Assert.DoesNotContain("AudioSourceInput.GetRetirement", execute);
+        var cancellation = execute[execute.LastIndexOf("catch (OperationCanceledException error)", StringComparison.Ordinal)..];
+        Assert.Contains("when (cancellationToken.IsCancellationRequested)", cancellation);
+        AssertBefore(cancellation, "request.Batch.CaptureInputFailure(error)", "throw new OperationCanceledException(cancellationToken)");
     }
 
     private static void AssertBefore(string source, string first, string second)

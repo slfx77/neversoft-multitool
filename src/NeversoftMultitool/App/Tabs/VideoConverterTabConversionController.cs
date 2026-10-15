@@ -7,6 +7,8 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Video;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.WinUI.Operations;
 
@@ -16,18 +18,32 @@ namespace NeversoftMultitool;
 /// <remarks>Entry points run on the pane's UI thread. Archive entries must belong to the retained Explore source.</remarks>
 internal sealed class VideoConverterTabConversionController : IDisposable, IAsyncDisposable
 {
-    private ExportJobPresenter<VideoConversionRequest, SfdConvertResult>? _jobs;
-    private readonly HashSet<IAsyncDisposable> _failedInputOwners = [];
-    // Shared owns processing, tokens and result accounting. This task also encloses caller-side
-    // UI setup, terminal row reconciliation and retention of any failed source-release handle.
+    private ExportJobPresenter<VideoConverterTabConversionInput, SfdConvertResult>? _jobs;
+    private static readonly RetainedWorkflowOperationMessages Messages = new(
+        "No video conversion action owns input retirement.",
+        "The video conversion action has already drained.",
+        "Video conversion input preparation failed.",
+        "Video conversion and cleanup failed.",
+        "Video conversion cleanup reporting failed.",
+        "Video conversion input retirement failed again.",
+        "Video conversion retirement failed.");
+    private readonly RetainedWorkflowOperation _workflow;
+    // The Shared owner's exact task remains the existing status and native presentation identity.
     private Task _actionTask = Task.CompletedTask;
     private Task? _latestStatusAction;
     private Task? _presentedAction;
     private ScopedWindowWorkflowServices? _latestActionStatus;
     private Task? _disposal;
-    private bool _jobDrainObserved;
+    private bool _presenterDrainObserved;
     private bool _disposed;
     private bool _cancellationRequested;
+
+    /// <summary>Retains existing independent job cancellation while Shared owns action and source retirement.</summary>
+    internal VideoConverterTabConversionController()
+    {
+        _workflow = RetainedWorkflowOperation.CreateBatchProjected(VideoConversionOperation.GetRetirement, static () => { },
+            static error => ExceptionDispatchInfo.Capture(error).Throw(), CancelCurrent, Messages);
+    }
 
     /// <summary>Gets whether the complete admitted action still owns conversion and source cleanup.</summary>
     public bool IsRunning => !_actionTask.IsCompleted;
@@ -58,8 +74,8 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
     /// <summary>Stops publication and requests cancellation without disposing resources still used by the worker.</summary>
     public void Dispose() => _ = ObserveDisposalAsync();
 
-    /// <summary>Closes admission, drains the complete action and retries retained failed source releases.</summary>
-    /// <returns>The shared attempt; later calls retry failed cleanup without replaying completed processing.</returns>
+    /// <summary>Publishes shared composite retirement before presenter or source callbacks can reenter shutdown.</summary>
+    /// <returns>The same facade task during an attempt; a failed attempt can retry unfinished Shared input cleanup.</returns>
     public ValueTask DisposeAsync()
     {
         if (_disposal is null || _disposal.IsFaulted || _disposal.IsCanceled)
@@ -73,6 +89,41 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
         return new ValueTask(_disposal);
     }
 
+    /// <summary>Joins existing presenter retirement with Shared action ownership without replaying old presenter failures.</summary>
+    /// <param name="completion">The facade marker published before cancellation can reenter this controller.</param>
+    /// <returns>Completion after both independent owners settle and the original failures reach the facade.</returns>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        var retirement = _workflow.DisposeAsync().AsTask();
+        List<Exception> failures = [];
+        if (!_presenterDrainObserved)
+        {
+            try
+            {
+                if (_jobs is not null)
+                {
+                    await _jobs.DisposeAsync();
+                }
+            }
+            catch (Exception error) { failures.Add(error); }
+            finally
+            {
+                // Presenter failures arrive only after its actual processing and callbacks have drained.
+                _presenterDrainObserved = true;
+            }
+        }
+        try { await retirement; }
+        catch (Exception error) { failures.Add(error); }
+        if (failures.Count == 0)
+        {
+            completion.TrySetResult();
+        }
+        else
+        {
+            completion.TrySetException(new AggregateException("Video conversion retirement failed.", failures));
+        }
+    }
+
     /// <summary>Observes asynchronous retirement for the synchronous compatibility entry point.</summary>
     /// <returns>Completion after shutdown diagnostics have been recorded.</returns>
     private async Task ObserveDisposalAsync()
@@ -84,62 +135,6 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
         catch (Exception error)
         {
             Trace.TraceError("Video conversion retirement failed: {0}", error);
-        }
-    }
-
-    /// <summary>Reports drain errors before allowing later attempts to retry only the still-owned source handles.</summary>
-    /// <param name="completion">The attempt published before cancellation or cleanup can reenter.</param>
-    /// <returns>Completion after every retained input owner has received a release attempt.</returns>
-    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
-    {
-        List<Exception> failures = [];
-        if (!_jobDrainObserved)
-        {
-            var actionTask = _actionTask;
-            var jobs = _jobs?.DisposeAsync().AsTask() ?? Task.CompletedTask;
-            var drain = Task.WhenAll(jobs, actionTask);
-            try
-            {
-                await drain;
-            }
-            catch (Exception error)
-            {
-                if (drain.Exception is { } aggregate)
-                {
-                    failures.AddRange(aggregate.InnerExceptions);
-                }
-                else
-                {
-                    failures.Add(error);
-                }
-            }
-            finally
-            {
-                // The shared presenter reports cancellation/cleanup errors only after actual drainage.
-                // Their handles are retained by the completed action; do not replay its historical fault.
-                _jobDrainObserved = true;
-                _actionTask = Task.CompletedTask;
-            }
-        }
-        foreach (var owner in _failedInputOwners.ToArray())
-        {
-            try
-            {
-                await owner.DisposeAsync();
-                _failedInputOwners.Remove(owner);
-            }
-            catch (Exception error)
-            {
-                failures.Add(error);
-            }
-        }
-        if (failures.Count == 0)
-        {
-            completion.TrySetResult();
-        }
-        else
-        {
-            completion.TrySetException(new AggregateException("Video conversion retirement failed.", failures));
         }
     }
 
@@ -175,50 +170,35 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
             presentation.Status.SetStatusResource("Status.VideoConversionNoCheckedFiles");
             return Task.CompletedTask;
         }
-        _jobs ??= new ExportJobPresenter<VideoConversionRequest, SfdConvertResult>(
+        _jobs ??= new ExportJobPresenter<VideoConverterTabConversionInput, SfdConvertResult>(
             new VideoConverterTabConversionOperation(), conversion.Progress, conversion.Status, cancelButton,
             presentation.Status.Localization, static result => result.Success);
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _actionTask = completion.Task;
-        _latestStatusAction = completion.Task;
-        _presentedAction = completion.Task;
-        _latestActionStatus = presentation.Status.WithStatusAuthority(
-            () => !_disposed && ReferenceEquals(_latestStatusAction, completion.Task), CancellationToken.None);
-        _cancellationRequested = false;
-        _ = FinishAsync(RunAsync(completion.Task, items, outputDir,
-            (presentation.Dispatcher, _latestActionStatus), convertButton, cancelButton,
-            conversion, snapshot), completion);
-        return completion.Task;
-    }
-
-    /// <summary>Completes the task published before any row notification can reenter conversion or shutdown.</summary>
-    /// <param name="execution">The owned execution, including source lease cleanup.</param>
-    /// <param name="completion">The already-published completion owner observed by activation, cancellation and disposal.</param>
-    /// <returns>Completion after transferring the original terminal state without leaving an unobserved worker failure.</returns>
-    private static async Task FinishAsync(Task execution, TaskCompletionSource completion)
-    {
-        try
-        {
-            await execution.ConfigureAwait(false);
-            completion.TrySetResult();
-        }
-        catch (OperationCanceledException exception)
-        {
-            completion.TrySetCanceled(exception.CancellationToken);
-        }
-        catch (Exception exception)
-        {
-            completion.TrySetException(exception);
-        }
+        Task? actionTask = null;
+        ScopedWindowWorkflowServices? actionStatus = null;
+        return _workflow.RunTrackedAsync(() => MediaInputLease.Own(snapshot?.AcquireLease()),
+            () => RunAsync(actionTask!, items, outputDir, (presentation.Dispatcher, actionStatus!),
+                convertButton, cancelButton, conversion, snapshot, _workflow.CaptureInputFailure()), task =>
+            {
+                actionTask = task;
+                _actionTask = task;
+                _latestStatusAction = task;
+                _presentedAction = task;
+                actionStatus = presentation.Status.WithStatusAuthority(
+                    () => !_disposed && ReferenceEquals(_latestStatusAction, task), CancellationToken.None);
+                _latestActionStatus = actionStatus;
+                _cancellationRequested = false;
+            });
     }
 
     /// <summary>Requests cancellation and keeps the conversion controls busy until the worker has actually stopped.</summary>
     /// <returns>Completion of the current job's cancellation and cleanup.</returns>
-    public Task CancelAsync()
+    public Task CancelAsync() => _workflow.CancelAndDrainAsync();
+
+    /// <summary>Requests the existing presenter cancellation without releasing inputs used by its worker.</summary>
+    private void CancelCurrent()
     {
         _cancellationRequested = true;
         _jobs?.Cancel();
-        return _actionTask;
     }
 
     /// <summary>Runs shared execution with immutable plans, inline observations and one independently retained source lease.</summary>
@@ -229,24 +209,24 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
     /// <param name="convertButton">The workflow's conversion control.</param>
     /// <param name="cancelButton">The workflow's cancellation control.</param>
     /// <param name="conversion">The retained native batch progress and live-localized inline status controls.</param>
-    /// <param name="snapshot">The actual source owner; its browsing token is not linked to this independent job.</param>
-    /// <returns>Completion after the worker and all source ownership have ended.</returns>
+    /// <param name="snapshot">The captured source identity used to validate archived occurrences; its token is not linked.</param>
+    /// <param name="captureInputFailure">The action-local Shared receiver for original marked errors before normalization.</param>
+    /// <returns>Completion after the worker and native terminal reconciliation; Shared then retires its retained source.</returns>
     private async Task RunAsync(Task actionTask, SfdFileEntry[] items, string outputDir,
         (DispatcherQueue Dispatcher, ScopedWindowWorkflowServices Status) presentation,
         Button convertButton, Button cancelButton,
-        (ProgressBar Progress, TextBlock Status) conversion, BrowserSnapshot? snapshot)
+        (ProgressBar Progress, TextBlock Status) conversion, BrowserSnapshot? snapshot,
+        Action<Exception> captureInputFailure)
     {
         var dispatcher = presentation.Dispatcher;
         var status = presentation.Status;
         var jobs = _jobs ?? throw new InvalidOperationException("Video export presentation has not been admitted.");
         var conversionProgress = conversion.Progress;
-        BrowserLease? sourceLease = null;
         var completedIndex = -1;
-        OperationJobResult<VideoConversionRequest, SfdConvertResult>? result = null;
+        OperationJobResult<VideoConverterTabConversionInput, SfdConvertResult>? result = null;
         List<Exception> failures = [];
         try
         {
-            sourceLease = snapshot?.AcquireLease();
             foreach (var item in items)
             {
                 if (item.Source is ArchiveAssetSource archiveEntry
@@ -269,8 +249,9 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
             var stopwatch = Stopwatch.StartNew();
             var outputStems = VideoOutputStemPlanner.Plan(items.Select(static entry =>
                 new VideoOutputStemInput(entry.FileName, entry.RelativePath)).ToArray());
-            var request = new SequentialOperationRequest<VideoConversionRequest, SfdConvertResult>(
-                items.Select((entry, index) => new VideoConversionRequest(entry.Source, entry.FileName,
+            var request = new SequentialOperationRequest<VideoConverterTabConversionInput, SfdConvertResult>(
+                items.Select((entry, index) => new VideoConverterTabConversionInput(
+                    new VideoConversionRequest(entry.Source, entry.FileName,
                     entry.RelativePath, outputDir, outputStems[index], new VideoConversionProgress(progress =>
                     {
                         if (CanPublishProgress(actionTask) && Volatile.Read(ref completedIndex) < index)
@@ -284,7 +265,7 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
                                 entry.ConvertProgress = progress * 100;
                             }
                         }));
-                    }))),
+                    })), captureInputFailure)),
                 starting: (index, _) => dispatcher.TryEnqueue(() => ApplyProgress(actionTask, () =>
                     items[index].Status = ExtractionStatus.Processing)),
                 completed: completed =>
@@ -305,9 +286,8 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
             }
             else
             {
-                // Conversion retains its captured input independently of later browsing cancellation.
-                var execution = jobs.RunAsync(request, inputOwner: sourceLease, cancellationToken: CancellationToken.None);
-                sourceLease = null; // Successful admission transfers this exact lease to Shared.
+                // The retained workflow owns the source through this complete action, independently of browsing.
+                var execution = jobs.RunAsync(request, cancellationToken: CancellationToken.None);
                 // A row/setup notification may have replaced the displayed source before Shared admission.
                 // Retain processing while revoking the newly admitted local display for that old source.
                 if (!CanPresent(actionTask))
@@ -318,7 +298,7 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
                     }
                     catch (Exception error)
                     {
-                        // Admission already transferred the lease; observe the result even if native clearing fails.
+                        // Shared already owns processing; observe it even when native clearing fails.
                         failures.Add(error);
                     }
                     try
@@ -333,10 +313,6 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
                 }
                 var displayed = await execution;
                 result = displayed.Operation;
-                if (result.FailedInputOwner is { } failedOwner)
-                {
-                    _failedInputOwners.Add(failedOwner);
-                }
                 displayed.ThrowIfUnreportedFailure();
                 if (result.Outcome == OperationJobOutcome.Canceled || _cancellationRequested)
                 {
@@ -357,6 +333,7 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
         }
         catch (Exception error)
         {
+            captureInputFailure(error);
             failures.Add(error);
         }
         finally
@@ -387,18 +364,6 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
             catch (Exception error)
             {
                 failures.Add(error);
-            }
-            if (sourceLease is not null)
-            {
-                try
-                {
-                    await sourceLease.DisposeAsync();
-                }
-                catch (Exception error)
-                {
-                    _failedInputOwners.Add(sourceLease);
-                    failures.Add(error);
-                }
             }
         }
         if (failures.Count == 1)

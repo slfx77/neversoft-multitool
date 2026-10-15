@@ -27,6 +27,7 @@ internal sealed class BitmapConversionOperation : IExecutableOperation<BitmapCon
         }
         catch (OperationCanceledException error) when (cancellationToken.IsCancellationRequested)
         {
+            request.CaptureInputFailure?.Invoke(error);
             RetainCancellationRetirement(request, error);
             throw;
         }
@@ -34,6 +35,7 @@ internal sealed class BitmapConversionOperation : IExecutableOperation<BitmapCon
                                      (error is IOException or InvalidDataException or UnauthorizedAccessException or
                                          ArgumentException or NotSupportedException))
         {
+            request.CaptureInputFailure?.Invoke(error);
             var retirement = BitmapConversion.GetRetirement(error);
             if (cancellationToken.IsCancellationRequested)
             {
@@ -42,6 +44,11 @@ internal sealed class BitmapConversionOperation : IExecutableOperation<BitmapCon
             }
             return Task.FromResult(new BitmapConversionOutcome(false, 0, error.Message,
                 InputRetirement: retirement));
+        }
+        catch (Exception error)
+        {
+            request.CaptureInputFailure?.Invoke(error);
+            throw;
         }
     }
 

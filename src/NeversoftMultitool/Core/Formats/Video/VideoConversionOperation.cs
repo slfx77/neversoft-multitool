@@ -18,6 +18,14 @@ internal sealed class VideoConversionOperation : IExecutableOperation<VideoConve
     /// <summary>The converter result retained when a later owned-input cleanup failure must be surfaced.</summary>
     internal const string ConversionResultDataKey = "VideoConversionOperation.Result";
 
+    /// <summary>Projects existing failed process and prepared-input markers for source-last explicit retirement.</summary>
+    /// <param name="error">The original completed conversion failure before caller cancellation normalization.</param>
+    /// <returns>The cached ordered owner, or null when the failure carries no recognized prerequisite.</returns>
+    /// <exception cref="ArgumentNullException">The failure is null.</exception>
+    internal static IAsyncDisposable? GetRetirement(Exception error)
+        => AssetInputRetirement.GetRetirement(error, "VideoConversionOperation.Retirement",
+            [[StreamingMediaProcess.RetirementDataKey], [InputRetirementDataKey]], []);
+
     /// <summary>The borrowed loose-file override; archive inputs still use the production conversion dispatcher.</summary>
     private readonly Func<string, string, CancellationToken, SfdConvertResult>? _convertOverride;
 

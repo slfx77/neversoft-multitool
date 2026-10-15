@@ -34,11 +34,7 @@ internal sealed class AudioConverterTabConversionOperation :
                 }
                 catch (Exception error)
                 {
-                    var retirement = AudioSourceInput.GetRetirement(error);
-                    if (retirement is not null)
-                    {
-                        request.Batch.RetainRetirement(retirement);
-                    }
+                    request.Batch.CaptureInputFailure(error);
                     if (error is OperationCanceledException && cancellationToken.IsCancellationRequested)
                     {
                         throw;
@@ -48,8 +44,9 @@ internal sealed class AudioConverterTabConversionOperation :
                 }
             }, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException error) when (cancellationToken.IsCancellationRequested)
         {
+            request.Batch.CaptureInputFailure(error);
             // Legacy decoders may throw an unqualified OCE. Shared identifies cancellation by
             // its exact token, while this adapter preserves the GUI's own-token-state policy.
             throw new OperationCanceledException(cancellationToken);
