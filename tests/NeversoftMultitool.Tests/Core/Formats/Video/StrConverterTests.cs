@@ -8,6 +8,7 @@ public class StrConverterTests
 {
     private const int XaSectorSize = 2336;
 
+    /// <summary>Verifies literal arguments retain the invariant two-decimal rate under a comma-decimal culture.</summary>
     [Fact]
     public void BuildFfmpegArgs_UsesInvariantFrameRate()
     {
@@ -21,7 +22,7 @@ public class StrConverterTests
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
 
-            var arguments = Assert.IsType<string>(method.Invoke(null, [
+            var arguments = Assert.IsAssignableFrom<IReadOnlyList<string>>(method.Invoke(null, [
                 320,
                 240,
                 12.5,
@@ -29,8 +30,10 @@ public class StrConverterTests
                 "output.mp4"
             ]));
 
-            Assert.Contains("-r 12.50", arguments, StringComparison.Ordinal);
-            Assert.DoesNotContain("12,50", arguments, StringComparison.Ordinal);
+            var rateIndex = arguments.ToList().IndexOf("-r");
+            Assert.True(rateIndex >= 0);
+            Assert.Equal("12.50", arguments[rateIndex + 1]);
+            Assert.DoesNotContain("12,50", arguments);
         }
         finally
         {

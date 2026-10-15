@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.CommandLine;
 using System.Diagnostics;
 using NeversoftMultitool.Core.Formats.Video;
@@ -47,28 +46,14 @@ public static class SfdCommand
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
 
-        // Embedded hosts may normalize invocation exceptions while retaining this exact command instance.
-        var pendingRetirements = new ConcurrentDictionary<IAsyncDisposable, byte>(ReferenceEqualityComparer.Instance);
-        command.SetAction(async (parseResult, cancellationToken) =>
+        var retirement = new VideoCommandRetirement(PendingRetirementDataKey);
+        command.SetAction((parseResult, cancellationToken) => retirement.InvokeAsync(() =>
         {
-            await RetryPendingRetirementsAsync(pendingRetirements, cancellationToken).ConfigureAwait(false);
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
             var verbose = parseResult.GetValue(verboseOption);
-
-            try
-            {
-                return ExecuteCore(input, output, verbose, convertOverride, probeOverride, cancellationToken);
-            }
-            catch (Exception failure)
-            {
-                if (failure.Data[PendingRetirementDataKey] is IAsyncDisposable retirement)
-                {
-                    pendingRetirements.TryAdd(retirement, 0);
-                }
-                throw;
-            }
-        });
+            return ExecuteCore(input, output, verbose, convertOverride, probeOverride, cancellationToken);
+        }, cancellationToken));
 
         return command;
     }
@@ -215,60 +200,11 @@ public static class SfdCommand
         return totalFailed > 0 ? 1 : 0;
     }
 
-    /// <summary>Retries a marked conversion or reporting failure's ordered inputs before CLI error reporting resumes.</summary>
-    /// <param name="operation">The existing synchronous batch, including its completed-item reporting callbacks.</param>
-    /// <exception cref="ArgumentNullException">The operation callback is null.</exception>
-    /// <remarks>The same original error and cancellation token propagate after one retirement attempt. A failed
-    /// retry remains reachable with independent cleanup diagnostics and stops the batch before another input is
-    /// admitted. Only prerequisites already owned by the failure are retired; original files stay borrowed.</remarks>
+    /// <summary>Retries a marked conversion or reporting failure before preserving its original CLI error.</summary>
+    /// <param name="operation">The original batch, including completed-item reporting callbacks.</param>
+    /// <remarks>The shared application policy retains the existing SFD marker keys and exact failed owner.</remarks>
     internal static void ExecuteWithInputRetirement(Action operation)
-    {
-        ArgumentNullException.ThrowIfNull(operation);
-        try
-        {
-            operation();
-        }
-        catch (Exception failure)
-        {
-            if (VideoConversionOperation.GetRetirement(failure) is { } retirement)
-            {
-                try
-                {
-                    retirement.DisposeAsync().AsTask().GetAwaiter().GetResult();
-                }
-                catch (Exception cleanupFailure)
-                {
-                    failure.Data[PendingRetirementDataKey] = retirement;
-                    if (!ReferenceEquals(failure, cleanupFailure))
-                    {
-                        var previous = failure.Data[RetirementCleanupDataKey] as Exception;
-                        failure.Data[RetirementCleanupDataKey] = previous is null
-                            ? cleanupFailure
-                            : new AggregateException(previous, cleanupFailure);
-                    }
-                }
-            }
-            throw;
-        }
-    }
-
-    /// <summary>Retries only this command's retained failed owners before new invocation input is admitted.</summary>
-    /// <param name="pending">The command-local owners kept across exception normalization.</param>
-    /// <param name="cancellationToken">The next invocation's admission token; it does not cancel old owners.</param>
-    /// <returns>Completion after every captured owner retires; failed owners remain reachable for later retry.</returns>
-    /// <exception cref="OperationCanceledException">Admission is canceled before another retirement attempt.</exception>
-    /// <remarks>Only successful cleanup removes an owner. New invocation source paths are not opened during retry.</remarks>
-    private static async Task RetryPendingRetirementsAsync(ConcurrentDictionary<IAsyncDisposable, byte> pending,
-        CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        foreach (var owner in pending.Keys)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            await owner.DisposeAsync().ConfigureAwait(false);
-            pending.TryRemove(owner, out _);
-        }
-    }
+        => VideoCommandRetirement.Execute(operation, PendingRetirementDataKey, RetirementCleanupDataKey);
 
     internal static string[] SelectCandidatePaths(IEnumerable<string> paths)
     {
