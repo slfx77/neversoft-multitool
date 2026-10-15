@@ -6,7 +6,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <remarks>One sequential caller executes each occurrence once. Renderers and source leases remain caller-owned.</remarks>
 internal sealed class MeshRenderBatchOperation : IExecutableOperation<int, MeshRenderItemResult>
 {
-    private readonly Action<int, CancellationToken, Action<string>> _render;
+    private readonly Func<int, CancellationToken, Action<string>, Task> _render;
     private readonly Action<Exception>? _captureInputFailure;
     private readonly SequentialOperationItemResult<int, MeshRenderItemResult>?[] _results;
 
@@ -18,6 +18,16 @@ internal sealed class MeshRenderBatchOperation : IExecutableOperation<int, MeshR
     /// File existence is never evidence of publication. The renderer must not retain its callback.</remarks>
     internal MeshRenderBatchOperation(int count, Action<int, CancellationToken, Action<string>> render,
         Action<Exception>? captureInputFailure = null)
+        : this(count, AdaptRenderer(count, render), captureInputFailure)
+    {
+    }
+
+    /// <summary>Captures an asynchronous renderer while retaining the same publication and failure contract.</summary>
+    /// <param name="count">The immutable input occurrence count.</param>
+    /// <param name="render">Completes only after its native work, writes and publication callbacks drain.</param>
+    /// <param name="captureInputFailure">Retains failed prerequisites after the renderer publishes their ownership markers.</param>
+    private MeshRenderBatchOperation(int count, Func<int, CancellationToken, Action<string>, Task> render,
+        Action<Exception>? captureInputFailure)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
         ArgumentNullException.ThrowIfNull(render);
@@ -25,6 +35,31 @@ internal sealed class MeshRenderBatchOperation : IExecutableOperation<int, MeshR
         _captureInputFailure = captureInputFailure;
         _results = new SequentialOperationItemResult<int, MeshRenderItemResult>?[count];
         Results = Array.AsReadOnly(_results);
+    }
+
+    /// <summary>Creates the existing render operation for a fully awaited native or asynchronous writer.</summary>
+    /// <param name="count">The immutable input occurrence count.</param>
+    /// <param name="render">Reports each complete file before starting another and does not retain the callback after return.</param>
+    /// <param name="captureInputFailure">Observes the original failure after results and retirement markers are available.</param>
+    /// <returns>One operation with the same result slots and partial-success rules as synchronous rendering.</returns>
+    internal static MeshRenderBatchOperation CreateAsync(int count,
+        Func<int, CancellationToken, Action<string>, Task> render, Action<Exception>? captureInputFailure = null)
+        => new(count, render, captureInputFailure);
+
+    /// <summary>Adapts the original synchronous renderer without scheduling a second worker or changing argument admission.</summary>
+    /// <param name="count">Validated first, retaining the existing constructor's error precedence.</param>
+    /// <param name="render">The original synchronous render and publication delegate.</param>
+    /// <returns>A callback that completes immediately after the synchronous renderer returns.</returns>
+    private static Func<int, CancellationToken, Action<string>, Task> AdaptRenderer(int count,
+        Action<int, CancellationToken, Action<string>> render)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentNullException.ThrowIfNull(render);
+        return (index, token, onPublished) =>
+        {
+            render(index, token, onPublished);
+            return Task.CompletedTask;
+        };
     }
 
     /// <summary>Gets independent result snapshots after execution drains, including partial multi-view publications.</summary>
@@ -41,11 +76,22 @@ internal sealed class MeshRenderBatchOperation : IExecutableOperation<int, MeshR
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, _results.Length);
+        return ExecuteAdmittedAsync(index, cancellationToken);
+    }
+
+    /// <summary>Awaits one admitted renderer before reconciling complete paths, cancellation and original failures.</summary>
+    /// <param name="index">The already validated original occurrence.</param>
+    /// <param name="cancellationToken">The original job token, passed unchanged to rendering.</param>
+    /// <returns>The settled per-item result, after all render callbacks drain.</returns>
+    /// <remarks>Precondition failures remain synchronous in ExecuteAsync. A renderer failure is observed only
+    /// after its awaited work finishes; partial paths are recorded before the existing failure observer runs.</remarks>
+    private async Task<MeshRenderItemResult> ExecuteAdmittedAsync(int index, CancellationToken cancellationToken)
+    {
         List<string> paths = [];
         MeshRenderItemResult result;
         try
         {
-            _render(index, cancellationToken, paths.Add);
+            await _render(index, cancellationToken, paths.Add).ConfigureAwait(false);
             result = new(Array.AsReadOnly(paths.ToArray()), null);
         }
         catch (Exception error)
@@ -64,7 +110,7 @@ internal sealed class MeshRenderBatchOperation : IExecutableOperation<int, MeshR
         }
 
         _results[index] = new(index, index, result);
-        return Task.FromResult(result);
+        return result;
     }
 
     /// <summary>Preserves original render and presentation causes when terminal reporting cannot finish normally.</summary>

@@ -312,6 +312,149 @@ public sealed class MeshRenderBatchOperationTests : IDisposable
         Assert.Equal("later.gif", Assert.Single(results[1].Result.OutputPaths));
     }
 
+    /// <summary>An asynchronous renderer retains its occurrence until the awaited writes finish, without publishing an early result.</summary>
+    /// <returns>The complete immutable receipt after the explicitly held renderer continuation drains.</returns>
+    [Fact]
+    public async Task AsyncRendererMustFinishBeforeResultAndCompletionPublication()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<SequentialOperationItemResult<int, MeshRenderItemResult>> observed = [];
+        var adapter = MeshRenderBatchOperation.CreateAsync(1, async (index, actualToken, published) =>
+        {
+            Assert.Equal(0, index);
+            Assert.Equal(token, actualToken);
+            published("first.png");
+            started.SetResult();
+            await release.Task.WaitAsync(actualToken);
+            published("second.png");
+        });
+        var execution = new SequentialOperation<int, MeshRenderItemResult>(adapter).ExecuteAsync(
+            new SequentialOperationRequest<int, MeshRenderItemResult>(OneInput, completed: observed.Add), token);
+
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(10), token);
+            Assert.False(execution.IsCompleted);
+            Assert.Null(adapter.Results[0]);
+            Assert.Empty(observed);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        var result = Assert.Single(await execution).Result;
+        Assert.True(result.Succeeded);
+        Assert.Null(result.Error);
+        Assert.Equal(2, result.OutputPaths.Count);
+        Assert.Equal("first.png", result.OutputPaths[0]);
+        Assert.Equal("second.png", result.OutputPaths[1]);
+        Assert.Same(result, Assert.Single(observed).Result);
+        Assert.Same(result, adapter.Results[0]!.Result);
+    }
+
+    /// <summary>A failure after an actual asynchronous suspension keeps prior writes and reaches the original failure observer before later inputs run.</summary>
+    /// <returns>The partial first receipt and successful later receipt from unchanged Shared sequencing.</returns>
+    [Fact]
+    public async Task AsyncFailureRetainsPartialWritesAndContinuesWithOriginalCause()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var original = new IOException("A later asynchronous capture failed.");
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<Exception> failures = [];
+        List<SequentialOperationItemResult<int, MeshRenderItemResult>> observed = [];
+        var adapter = MeshRenderBatchOperation.CreateAsync(2, async (index, actualToken, published) =>
+        {
+            Assert.Equal(token, actualToken);
+            if (index == 0)
+            {
+                published("partial.png");
+                started.SetResult();
+                await release.Task.WaitAsync(actualToken);
+                throw original;
+            }
+            Assert.Same(original, Assert.Single(failures));
+            published("later.png");
+        }, failures.Add);
+        var execution = new SequentialOperation<int, MeshRenderItemResult>(adapter).ExecuteAsync(
+            new SequentialOperationRequest<int, MeshRenderItemResult>(TwoInputs, completed: observed.Add), token);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(10), token);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        var results = await execution;
+
+        Assert.Equal(2, results.Count);
+        Assert.Equal(results, observed);
+        Assert.Same(original, results[0].Result.Error);
+        Assert.Equal("partial.png", Assert.Single(results[0].Result.OutputPaths));
+        Assert.False(results[0].Result.Succeeded);
+        Assert.True(results[1].Result.Succeeded);
+        Assert.Equal("later.png", Assert.Single(results[1].Result.OutputPaths));
+        Assert.Same(results[0].Result, adapter.Results[0]!.Result);
+        Assert.Same(original, Assert.Single(failures));
+    }
+
+    /// <summary>Cancellation after an awaited confirmed write preserves its exact error and receipt before suppressing completion and later inputs.</summary>
+    /// <returns>The original cancellation after the failure observer has retained the interrupted item.</returns>
+    [Fact]
+    public async Task AsyncCancellationRetainsConfirmedReceiptBeforeFailureObserver()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var original = new OperationCanceledException("Asynchronous capture interrupted after a write.", cancellation.Token);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<int> calls = [];
+        List<Exception> failures = [];
+        List<SequentialOperationItemResult<int, MeshRenderItemResult>> observed = [];
+        MeshRenderBatchOperation adapter = null!;
+        adapter = MeshRenderBatchOperation.CreateAsync(2, async (index, token, published) =>
+        {
+            Assert.Equal(cancellation.Token, token);
+            calls.Add(index);
+            published("confirmed.png");
+            started.SetResult();
+            await release.Task.WaitAsync(TestContext.Current.CancellationToken);
+            await cancellation.CancelAsync();
+            throw original;
+        }, error =>
+        {
+            Assert.Same(original, error);
+            var partial = Assert.IsType<MeshRenderItemResult>(adapter.Results[0]?.Result);
+            Assert.Same(original, partial.Error);
+            Assert.Equal("confirmed.png", Assert.Single(partial.OutputPaths));
+            failures.Add(error);
+        });
+        var execution = new SequentialOperation<int, MeshRenderItemResult>(adapter).ExecuteAsync(
+            new SequentialOperationRequest<int, MeshRenderItemResult>(TwoInputs, completed: observed.Add), cancellation.Token);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        var failure = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution);
+
+        Assert.Same(original, failure);
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+        Assert.Same(original, Assert.Single(failures));
+        Assert.Equal(0, Assert.Single(calls));
+        Assert.Empty(observed);
+        Assert.Null(adapter.Results[1]);
+        Assert.False(adapter.Results[0]!.Result.Succeeded);
+    }
+
     /// <summary>A status failure retains the exact worker cause even when terminal completion succeeds.</summary>
     [Fact]
     public void StatusFailureRetainsWorkerCauseWithoutCompletionFailure()

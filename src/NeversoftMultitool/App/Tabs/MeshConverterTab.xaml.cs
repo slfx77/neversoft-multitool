@@ -2432,6 +2432,31 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             return;
         }
 
+        MeshNativePngCaptureSource? nativeSource = null;
+        try
+        {
+            if (!selectedNeedsExportRebuild && selectedEntry is not null && _preview is not null)
+            {
+                _preview.TryAcquireNativePngSource(selectedEntry, selectedStem, out nativeSource);
+            }
+        }
+        catch (Exception error)
+        {
+            // Publish any failed acquisition ownership before applying the existing preparation-error policy.
+            _exportWorkflow.CaptureInputFailure()(error);
+            if (error is not OperationCanceledException && !_disposed &&
+                ReferenceEquals(_browser.SelectedEntry, selectedEntry))
+            {
+                status.SetStatusResource("Status.ModelCapturePreparationFailed", error.Message);
+            }
+            return;
+        }
+        if (nativeSource is not null)
+        {
+            await RenderNativePngAsync(nativeSource, size, azimuth, elevation, objectReview);
+            return;
+        }
+
         byte[]? previewGlb;
         try { previewGlb = _preview is not null ? await _preview.GetCaptureGlbAsync() : ModelViewer.LastGlbBytes; }
         catch (OperationCanceledException) { return; }
@@ -2530,6 +2555,58 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                 WorldzoneTimeOfDay.Day, 1f,
                 ReferenceEquals(checkedEntries[0], selectedEntry) ? visibilityOverrides : null,
                 includeLevelObjects: true);
+        }
+    }
+
+    /// <summary>Chooses the existing PNG destination while retaining the exact native source captured before the picker.</summary>
+    /// <param name="source">The transferred static document, captured name and original source lease.</param>
+    /// <param name="size">The captured render long edge.</param>
+    /// <param name="azimuth">The captured single-view azimuth.</param>
+    /// <param name="elevation">The captured single-view elevation.</param>
+    /// <param name="objectReview">Whether to use the existing folder picker and five-view preset.</param>
+    /// <returns>Completion after destination selection, rendering and exact input retirement.</returns>
+    /// <remarks>Only a successful batch-runner handoff transfers ownership. Canceling a picker or shutting down
+    /// before rendering retires the same source here; failed cleanup is marked before the outer workflow observes it.</remarks>
+    private async Task RenderNativePngAsync(MeshNativePngCaptureSource source, int size, float azimuth,
+        float elevation, bool objectReview)
+    {
+        MeshNativePngCaptureSource? pending = source;
+        Exception? failure = null;
+        try
+        {
+            if (objectReview)
+            {
+                var outputDir = await ExportStatus.PickFolderAsync();
+                if (!_disposed && outputDir is not null)
+                {
+                    pending = null;
+                    await _batchRunner.RenderPngNativeAsync(source, outputDir, source.Name,
+                        size, azimuth, elevation, true);
+                }
+            }
+            else
+            {
+                var outputPath = await ExportStatus.PickSaveFileAsync(Path.GetFileName(source.Name),
+                    "PNG image", [".png"], CancellationToken.None);
+                if (!_disposed && outputPath is not null && Path.GetDirectoryName(outputPath) is { Length: > 0 } outputDir)
+                {
+                    pending = null;
+                    await _batchRunner.RenderPngNativeAsync(source, outputDir, Path.GetFileNameWithoutExtension(outputPath),
+                        size, azimuth, elevation, false);
+                }
+            }
+        }
+        catch (Exception error)
+        {
+            failure = error;
+        }
+        if (pending is not null)
+        {
+            failure = await MeshConverterTabBatchRunner.RetireNativePngInputsAsync(new MediaInputOwner(pending), failure);
+        }
+        if (failure is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
         }
     }
 
