@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: 0BSD
+
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Presentation;
+using Slfx77.Multitool.Media.Processes;
+using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
+using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
+
+namespace NeversoftMultitool;
+
+/// <summary>Retains one admitted immutable native model and its exact original source across an independent PNG action.</summary>
+/// <remarks>
+///     The document owns its encoded image, material and geometry data; this source never borrows prepared viewport
+///     pixels. Keep its root open throughout all captures, then retire the native capture owner before disposing
+///     this source. Per-view native inputs hold nonfinal references; the final root retains failed source cleanup
+///     for an explicit retry. Capture admission and final retirement are serialized by the existing export action.
+/// </remarks>
+internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
+{
+    private readonly MediaInputOwner _inputs;
+
+    /// <summary>Validates immutable capture facts before acquiring one exact original source lease.</summary>
+    /// <param name="document">The already admitted normalized scene owning its source arrays and encoded images.</param>
+    /// <param name="state">Immutable state copied from the exact acknowledged static native presentation.</param>
+    /// <param name="name">The output name captured before any picker or asynchronous work.</param>
+    /// <param name="acquireSourceLease">Synchronously acquires the already selected original source, without rebinding.</param>
+    /// <exception cref="ArgumentNullException">The document, captured state or source factory is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The scene ordinal is outside the document.</exception>
+    /// <exception cref="ArgumentException">The captured name is null, empty or whitespace, or the state selects animation.</exception>
+    /// <exception cref="InvalidOperationException">The source factory returns no lease or its scan is incomplete.</exception>
+    /// <exception cref="ObjectDisposedException">The original source has begun retirement.</exception>
+    /// <exception cref="OperationCanceledException">Source replacement wins before source acquisition.</exception>
+    internal MeshNativePngCaptureSource(SharedModelDocument document, SceneCaptureState state, string name,
+        Func<MediaInputLease> acquireSourceLease)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(acquireSourceLease);
+        if ((uint)state.SceneIndex >= (uint)document.Scenes.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(state));
+        }
+        if (state.ClipIndex is not null || state.AnimationLayers is { Count: > 0 })
+        {
+            throw new ArgumentException("Native PNG capture requires an authored rest presentation.", nameof(state));
+        }
+
+        Document = document;
+        State = state;
+        Name = name;
+        _inputs = new MediaInputOwner(acquireSourceLease() ??
+            throw new InvalidOperationException("The original PNG capture source supplied no lease."));
+    }
+
+    /// <summary>Gets the exact immutable document retained independently of the preview request.</summary>
+    internal SharedModelDocument Document { get; }
+
+    /// <summary>Gets immutable acknowledged lighting and scene identity; no native pixels or resources are borrowed.</summary>
+    internal SceneCaptureState State { get; }
+
+    /// <summary>Gets the original presented scene ordinal retained for every fresh native input.</summary>
+    internal int SceneIndex => State.SceneIndex;
+
+    /// <summary>Gets the captured output name, unaffected by later selection, language or source changes.</summary>
+    internal string Name { get; }
+
+    /// <summary>Creates a fresh single-use native input with an independent lease on the same original source.</summary>
+    /// <param name="token">The independent export token; later browsing cancellation is not linked.</param>
+    /// <returns>A normalized-coordinate input transferring its lease only after validation succeeds.</returns>
+    /// <exception cref="ObjectDisposedException">Final capture-source retirement has begun.</exception>
+    /// <exception cref="OperationCanceledException">The export was canceled before admission.</exception>
+    /// <exception cref="AggregateException">Input construction and release both fail; the original failure retains the failed lease.</exception>
+    /// <remarks>No decoding, document copying or native allocation occurs here. The caller must drain all native
+    /// inputs before releasing this root; fresh inputs never reacquire a canceled browsing source.</remarks>
+    internal async Task<NativeSceneInput> AcquireAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var lease = _inputs.AcquireLease();
+        try
+        {
+            return new NativeSceneInput(Document, SceneIndex, lease);
+        }
+        catch (Exception failure)
+        {
+            try
+            {
+                await lease.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception cleanup)
+            {
+                failure.Data[StreamingMediaProcess.RetirementDataKey] = lease;
+                throw new AggregateException("Native PNG input preparation and source release failed.", failure, cleanup);
+            }
+            throw;
+        }
+    }
+
+    /// <summary>Closes per-view admission and retires the exact original source after all native readers drain.</summary>
+    /// <returns>The existing ordered release attempt; failed final source cleanup remains retryable on this root.</returns>
+    /// <remarks>The owning export action retires its NativeSceneCapture first. Do not release this root while a
+    /// capture input is active; an outstanding final lease would then own actual retirement and its retries.</remarks>
+    public ValueTask DisposeAsync() => _inputs.DisposeAsync();
+}

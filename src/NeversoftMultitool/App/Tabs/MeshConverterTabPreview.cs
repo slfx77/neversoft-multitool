@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -126,6 +127,61 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
 
     /// <summary>Reports current prepared content without requiring a compatibility encoding.</summary>
     public bool HasPreview => _current is { Published: true } request && IsCurrent(request);
+
+    /// <summary>Retains one exact ordinary native scene before an independent PNG action opens its destination picker.</summary>
+    /// <param name="expectedEntry">The original selected occurrence captured by the export action.</param>
+    /// <param name="name">The already captured output name, retained unchanged if browsing later moves elsewhere.</param>
+    /// <param name="source">A new owned capture source, or null when the existing compatibility route is required.</param>
+    /// <returns>True only for the same successfully presented static document, scene and native request.</returns>
+    /// <exception cref="ArgumentNullException">The expected entry is null.</exception>
+    /// <exception cref="ArgumentException">The captured name is null, empty or whitespace.</exception>
+    /// <exception cref="InvalidOperationException">The exact source scan has not completed.</exception>
+    /// <exception cref="ObjectDisposedException">The exact original source has already begun retirement.</exception>
+    /// <exception cref="OperationCanceledException">The original source was replaced before its independent lease was acquired.</exception>
+    /// <remarks>
+    ///     Call on the serialized presentation context before yielding. Capability refusals acquire nothing;
+    ///     source-acquisition failures remain observable. The admitted document owns its encoded image and geometry
+    ///     arrays, so later preview retirement does not invalidate capture. No native viewport buffers are borrowed.
+    /// </remarks>
+    internal bool TryAcquireNativePngSource(MeshFileEntry expectedEntry, string name,
+        [NotNullWhen(true)] out MeshNativePngCaptureSource? source)
+    {
+        ArgumentNullException.ThrowIfNull(expectedEntry);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        source = null;
+        if (_current is not { Published: true, NativeShown: true, IsLevel: false, WorldSource: null,
+                FallbackTask: null, NativeFailure: null } request || !IsCurrent(request) ||
+            !ReferenceEquals(request.Entry, expectedEntry) || _native is null || _nativeHost is null ||
+            request.Result is not { SharedScene: { } document, NativeWorldCandidate: false } result ||
+            expectedEntry.SourceLifetime is not { } originalSource || expectedEntry.IsLevelContent ||
+            document.Animations.Count != 0 ||
+            MeshGuiRenderPolicy.RequiresEntryRebuild(expectedEntry.IsPakWorldzone,
+                expectedEntry.HasSupportedLevelObjectCompanion, expectedEntry.SupportsExplicitXbxSkeleton,
+                expectedEntry.HasSupportedCollisionOverlayCompanion))
+        {
+            return false;
+        }
+
+        var state = _nativeHost.View.Snapshot;
+        if (state.State != NativeSceneViewState.Presented || !state.CanCapture || !state.IsSourceCurrent ||
+            state.Failure is not null || state.RetainedCleanupFailures != 0 ||
+            !ReferenceEquals(state.Document, document) || state.SceneIndex is not { } sceneIndex ||
+            (uint)sceneIndex >= (uint)document.Scenes.Count || state.ClipIndex is not null || state.IsPlaying ||
+            state.AnimationTimeline is not null || !_native.IsCurrent(result, request.Snapshot, state.RequestIdentity))
+        {
+            return false;
+        }
+
+        var captureState = _nativeHost.View.CaptureState();
+        if (captureState.SceneIndex != sceneIndex || captureState.ClipIndex is not null ||
+            captureState.AnimationLayers is { Count: > 0 })
+        {
+            return false;
+        }
+
+        source = new MeshNativePngCaptureSource(document, captureState, name, originalSource.AcquireLease);
+        return true;
+    }
 
     /// <summary>Reports completed native drainage, never just the renderer's initial Disposed state.</summary>
     public bool NativeResourcesRetired => (_native is null ||
