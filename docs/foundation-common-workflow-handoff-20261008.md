@@ -2,6 +2,28 @@
 
 ## Current checkpoint — October 15
 
+Source `08388e37f4fd2ad9daee1f62845e04b77b25da69` keeps exact Shared `d83bc64371760b9411c123eb77233412745c1b8c`.
+Nested SDAT sound banks now use the existing captured PKR/PRE backend instead
+of requesting a managed whole-container array. The original SDAT parser,
+catalog order/names/occurrences and member bytes remain. Source capture is
+bounded; independent member cursors survive parent retirement. Requested member
+arrays and O(container-size) temporary disk remain explicit costs.
+
+All89affected cases pass,8new, including the existing real-cart catalog/header
+check. Full portable/tests/Windows builds311/617/288warnings,zeroerrors and no
+changed-file findings. The initial test-only missing namespace import is fixed;
+production was unchanged and its passing portable output was reused. Post-build
+review is clear. All8deployed dependencies match qualified producers; pin, locks,
+inherited staging and README remain preserved. No Shared API/runtime change.
+
+[Current receipt](../../Multitool.Shared/docs/validation/nmt-nested-sdat-20261015.json)
+and [active matrix](../../Multitool.Shared/WORKING-STATE.md) retain exact source
+and limits. This is focused integration, not GUI, soundtrack decoding, platform
+publishes or complete program acceptance. Earlier STR/SFD/native evidence below
+keeps its recorded source; no previously passed cohort was repeated for reassurance.
+
+## STR checkpoint — October 15
+
 Source `bc56fac08b965da9ca1a9db6bce012621b0d1e33` records exact Shared `d83bc64371760b9411c123eb77233412745c1b8c`.
 STR now uses Shared's owning conversion path with its original 60-second grace
 after frame delivery or encoder exit. Frame decoding, black-frame substitution,
