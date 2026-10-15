@@ -139,6 +139,21 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
             }
         }
 
+        if (ext == ".sdat")
+        {
+            try
+            {
+                return CapturedArchiveFileSystem.OpenNested(this, entry, cancellationToken);
+            }
+            catch (Exception failure) when (failure is InvalidDataException or IOException or ArgumentException
+                                               or OverflowException
+                && AssetInputRetirement.GetRetirement(failure, "ArchiveFileSystemBase.NestedSdatRetirement",
+                    [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]], []) is null)
+            {
+                return null;
+            }
+        }
+
         byte[] data;
         try
         {
