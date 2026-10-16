@@ -1,6 +1,49 @@
 # Neversoft common-workflow handoff
 
-## Current PSS preparation checkpoint — October 16
+## Current PSS playback integration checkpoint — October 16
+
+Application source `9173d65f86cff46823ff91e6ccca975ecc93aed6` adopts exact
+Shared `62b230588b0c64514b7e8f5cd20f03dcfd47ca37`. The production codec registry
+and original-container preview route now compose MPEG video with qualified
+private ADS PCM under Shared's existing native player, source ownership and
+clock. The first decoded picture is retained; PCM sample zero uses that actual
+picture's timestamp, independently of audio PES timestamps. ADS/WAV preparation
+uses bounded disk stages rather than whole-video transcoding or whole-PCM arrays.
+
+Admission is intentionally limited to one MPEG-2 video occurrence and one A0
+PCM16/code1/stereo/48 kHz/512-byte-interleave ADS stream with the engine private
+prefix throughout. Other profiles retain conversion. Windows still probes
+first; the required private-track identity and engine timing interpretation
+cannot be satisfied by a video-only/native count-based result. FFmpeg and
+application decoders follow the existing Shared fallback policy.
+
+All 151 distinct affected NMT cases pass (53 new). After final changes, the 29
+affected provider/preparation cases repeat successfully, including the real ATVI
+picture and PCM oracle. Final isolated portable/Windows/test builds pass with
+311/288/617 warnings and zero errors, using recorded producers from the initial
+normal-reference build. No final touched-file findings remain. S1854 has one
+method-scoped documented exception for exceptional ownership checkpoints.
+Six PDB groups match 23 executable source bindings; nine deployed Shared
+assemblies match their pinned producers. This is processing and build evidence,
+not native GUI or full-length synchronization acceptance.
+
+The earlier one-0x00-prelude explanation below is withdrawn explicitly. The
+actual PES prefix is `FF A0 00 00`; existing A0+3 extraction is correct. Local
+engine code ignores audio PES PTS and co-starts continuous PCM with the first
+displayed decoded picture. THUG and THAW final ATVI inputs are byte-identical,
+so the two paths represent one unique fixture, not independent game coverage.
+
+Still open: Shared's immediate exclusive-file-access checks intermittently fail
+in a combined media cohort (including unchanged cases). Standalone probes pass;
+live Restart Manager reported zero owners. No cause or speculative runtime fix
+is claimed. Native GUI pause/seek/source replacement, full-length A/V timing,
+other PSS revisions and PSMF/private ATRAC remain outstanding. Foundation GUI
+remains stopped after physical Escape. Advanced fidelity, release, quality and
+licensing requirements remain active.
+
+[Source-bound receipt](../../Multitool.Shared/docs/validation/nmt-pss-native-playback-20261016.json).
+
+## Prior PSS preparation checkpoint — October 16
 
 Application source `d08726b6f55b1fb21d92c36c5443436d7c7a5477` adds a strict,
 bounded private-audio inventory beside the existing compatible PSS probe and
