@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats.Audio;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
@@ -225,6 +226,231 @@ public sealed class AdxSourceConversionTests
         Assert.True(cursor.CanRead);
         Assert.Equal(0, cursor.DisposeCount);
         Assert.Empty(Directory.GetFiles(output.Path));
+    }
+
+    /// <summary>Actual registered ADX operations preserve nonzero channel histories and clip the final block exactly.</summary>
+    /// <param name="route">Physical, source-captured or explicitly prepared conversion ownership.</param>
+    /// <param name="channels">The source channel count, including an accepted count above stereo.</param>
+    /// <returns>Completion after independent exact PCM, route and source-lifetime assertions.</returns>
+    [Theory]
+    [InlineData("source", 1)]
+    [InlineData("source", 2)]
+    [InlineData("source", 3)]
+    [InlineData("physical", 2)]
+    [InlineData("physical", 3)]
+    [InlineData("prepared", 2)]
+    [InlineData("prepared", 3)]
+    public async Task ActualOperationPreservesNonzeroChannelsAndPartialFinalBlock(string route, int channels)
+    {
+        using var output = new AudioConversionTestDirectory();
+        var bytes = CreateNonzeroAdx(channels, tail: 17);
+        var unchanged = bytes.ToArray();
+        var inputPath = Path.Combine(output.Path, "original.adx");
+        if (route == "physical")
+        {
+            await File.WriteAllBytesAsync(inputPath, bytes, TestContext.Current.CancellationToken);
+        }
+        using var cursor = new BinkProbeTestStream(bytes, bytes.Length, maximumRead: 13, seekable: false);
+        var physicalPath = route == "source" ? null : inputPath;
+        using var source = new WavePassThroughTestSource("original.adx", () =>
+            route == "source" ? cursor : throw new InvalidOperationException("This route must not open the asset cursor."),
+            physicalPath);
+        var stem = route == "physical" ? "original" : "planned";
+        var request = new AudioConversionRequest(source, source.EntryName, "ADX", output.Path, stem)
+        {
+            Payload = route == "prepared" ? bytes : null
+        };
+
+        var result = await ApplicationOperations.Create().ExecuteAsync<AudioConversionRequest, AudioConvertResult>(
+            "audio.convert.adx", request, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.False(result.Skipped);
+        Assert.Equal(1, result.SamplesWritten);
+        AssertNonzeroAdxWave(Path.Combine(output.Path, stem + ".wav"), channels);
+        Assert.Equal(unchanged, bytes);
+        Assert.Equal(route == "source" ? 1 : 0, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        if (route == "source")
+        {
+            Assert.True(cursor.Closed);
+            Assert.Equal(bytes.Length, cursor.BytesRead);
+            Assert.Equal(1, cursor.DisposeCount);
+            Assert.InRange(cursor.MaximumRequested, 1, 64 * 1024);
+        }
+        if (route == "physical")
+        {
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(inputPath, TestContext.Current.CancellationToken));
+        }
+        Assert.Equal(route == "physical" ? 2 : 1, Directory.GetFiles(output.Path).Length);
+    }
+
+    /// <summary>Production physical and prepared helper paths preserve existing output when payload delivery is canceled.</summary>
+    /// <param name="physical">Whether the physical ownership helper opens and retires the injected exact source cursor.</param>
+    /// <returns>Completion after original-token cancellation and removal of the incomplete sibling stage.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PayloadCancellationPreservesExistingDestinationAndExactToken(bool physical)
+    {
+        using var output = new AudioConversionTestDirectory();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var bytes = CreateNonzeroAdx(2);
+        var inputPath = Path.Combine(output.Path, "original.adx");
+        await File.WriteAllBytesAsync(inputPath, bytes, TestContext.Current.CancellationToken);
+        var destination = Path.Combine(output.Path, "original.wav");
+        byte[] previous = [1, 7, 9, 4];
+        await File.WriteAllBytesAsync(destination, previous, TestContext.Current.CancellationToken);
+        using var cursor = new BinkProbeTestStream(bytes, bytes.Length);
+        cursor.AfterRead = _ =>
+        {
+            if (cursor.BytesRead > 18 + 18)
+            {
+                cancellation.Cancel();
+            }
+        };
+        var opens = 0;
+
+        var actual = Assert.ThrowsAny<OperationCanceledException>(() =>
+        {
+            if (physical)
+            {
+                AdxDecoder.ConvertPhysicalToWav(inputPath, output.Path, cancellation.Token, path =>
+                {
+                    Assert.Equal(inputPath, path);
+                    opens++;
+                    return cursor;
+                });
+            }
+            else
+            {
+                AdxDecoder.ConvertPreparedToWav(cursor, "original", output.Path, cancellation.Token);
+            }
+        });
+
+        Assert.Equal(cancellation.Token, actual.CancellationToken);
+        Assert.True(cursor.BytesRead > 18);
+        Assert.Equal(previous, await File.ReadAllBytesAsync(destination, TestContext.Current.CancellationToken));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(inputPath, TestContext.Current.CancellationToken));
+        Assert.Equal(2, Directory.GetFiles(output.Path).Length);
+        Assert.Equal(physical ? 1 : 0, opens);
+        Assert.Equal(physical, cursor.Closed);
+        Assert.Equal(physical ? 1 : 0, cursor.DisposeCount);
+    }
+
+    /// <summary>An ordinary prepared-input read failure preserves the prior destination while keeping the borrowed cursor open.</summary>
+    /// <returns>Completion after the existing error result and sibling-stage cleanup assertions.</returns>
+    [Fact]
+    public async Task PreparedPayloadFailurePreservesExistingOutputAndBorrowedCursor()
+    {
+        using var output = new AudioConversionTestDirectory();
+        var bytes = CreateNonzeroAdx(2);
+        var readFailure = new IOException("Prepared ADX payload read failed.");
+        using var cursor = new BinkProbeTestStream(bytes, bytes.Length)
+        {
+            ReadFailure = readFailure, FailAfterBytes = 18 + 18
+        };
+        var destination = Path.Combine(output.Path, "planned.wav");
+        byte[] previous = [8, 6, 7, 5, 3, 0, 9];
+        await File.WriteAllBytesAsync(destination, previous, TestContext.Current.CancellationToken);
+
+        var result = AdxDecoder.ConvertPreparedToWav(cursor, "planned", output.Path, TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.False(result.Skipped);
+        Assert.Equal(readFailure.Message, result.ErrorMessage);
+        Assert.Equal(previous, await File.ReadAllBytesAsync(destination, TestContext.Current.CancellationToken));
+        Assert.Equal(destination, Assert.Single(Directory.GetFiles(output.Path)));
+        Assert.True(cursor.CanRead);
+        Assert.Equal(0, cursor.DisposeCount);
+        Assert.True(cursor.ReadFailureRaised);
+    }
+
+    /// <summary>Actual physical and prepared operations refuse to replace a known source carrying ADX under a WAV filename.</summary>
+    /// <param name="prepared">Whether explicit bytes retain precedence while the known source path remains protected.</param>
+    /// <returns>Completion after original bytes, zero asset openings and no partial-stage assertions.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ActualKnownPathOperationRejectsSourceAliasBeforePublication(bool prepared)
+    {
+        using var output = new AudioConversionTestDirectory();
+        var bytes = CreateNonzeroAdx(2);
+        var inputPath = Path.Combine(output.Path, "original.wav");
+        await File.WriteAllBytesAsync(inputPath, bytes, TestContext.Current.CancellationToken);
+        using var source = new WavePassThroughTestSource("original.wav", () =>
+            throw new InvalidOperationException("Physical conversion must not open the asset cursor."), inputPath);
+
+        var request = new AudioConversionRequest(source, source.EntryName, "ADX", output.Path, "original")
+        {
+            Payload = prepared ? bytes : null
+        };
+        var result = await new AudioConversionOperation().ExecuteAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.False(result.Skipped);
+        Assert.Equal("output path aliases, or is byte-identical to, a protected source file", result.ErrorMessage);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(inputPath, TestContext.Current.CancellationToken));
+        Assert.Equal(inputPath, Assert.Single(Directory.GetFiles(output.Path)));
+        Assert.Equal(0, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Builds two nonzero ADX block groups with a three-sample final group and independent channel histories.</summary>
+    /// <param name="channels">The original one-to-three-channel count.</param>
+    /// <param name="tail">Unused bytes that source capture must still admit completely.</param>
+    /// <returns>Complete ADX bytes whose zero-highpass coefficients produce independently calculable integer ramps.</returns>
+    private static byte[] CreateNonzeroAdx(int channels, int tail = 0)
+    {
+        const int samples = 35;
+        const int blockBytes = 18;
+        const int blockGroups = 2;
+        var bytes = new byte[18 + blockGroups * channels * blockBytes + tail];
+        BinaryPrimitives.WriteUInt16BigEndian(bytes, 0x8000);
+        BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(2), 14);
+        bytes[4] = 3;
+        bytes[5] = blockBytes;
+        bytes[6] = 4;
+        bytes[7] = (byte)channels;
+        BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(8), 44_100);
+        BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(12), samples);
+        for (var group = 0; group < blockGroups; group++)
+        {
+            for (var channel = 0; channel < channels; channel++)
+            {
+                var offset = 18 + (group * channels + channel) * blockBytes;
+                var scale = channel == 1 ? (short)1 : (short)0;
+                BinaryPrimitives.WriteInt16BigEndian(bytes.AsSpan(offset), scale);
+                var packed = channel switch { 0 => (byte)0x11, 1 => (byte)0xFF, _ => (byte)0x22 };
+                bytes.AsSpan(offset + 2, blockBytes - 2).Fill(packed);
+            }
+        }
+        return bytes;
+    }
+
+    /// <summary>Checks exact source-derived PCM ramps independently of the ADX decoder and clips at the authored sample count.</summary>
+    /// <param name="path">The actual output produced by the operation.</param>
+    /// <param name="channels">The original one-to-three-channel order.</param>
+    private static void AssertNonzeroAdxWave(string path, int channels)
+    {
+        const int samples = 35;
+        var bytes = File.ReadAllBytes(path);
+        Assert.Equal(44 + samples * channels * sizeof(short), bytes.Length);
+        Assert.Equal(channels, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(22)));
+        Assert.Equal(44_100, BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(24)));
+        for (var frame = 0; frame < samples; frame++)
+        {
+            var triangular = (frame + 1) * (frame + 2) / 2;
+            for (var channel = 0; channel < channels; channel++)
+            {
+                var factor = channel switch { 0 => 1, 1 => -2, _ => 2 };
+                var expected = (short)(factor * triangular);
+                var offset = 44 + (frame * channels + channel) * sizeof(short);
+                Assert.Equal(expected, BinaryPrimitives.ReadInt16LittleEndian(bytes.AsSpan(offset)));
+            }
+        }
     }
 
     /// <summary>Constructs complete zero-valued ADX blocks and optional trailing encoded bytes independently of the parser.</summary>

@@ -294,7 +294,7 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
 
         return request.AudioFormat switch
         {
-            "ADX" => AdxDecoder.ConvertToWav(path, output),
+            "ADX" => AdxDecoder.ConvertPhysicalToWav(path, output, cancellationToken),
             "XA" => XaDecoder.ConvertToWav(path, output),
             "VAB" => VabExtractor.ExtractToWav(path, output, request.SampleRate),
             "VAG" => VagDecoder.ConvertToWav(path, output, request.SampleRate),
@@ -322,7 +322,7 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
         return request.AudioFormat switch
         {
             "Zodiac SFX" => ZodiacSoundBank.ConvertToWav(data, stem, output),
-            "ADX" => AdxDecoder.ConvertToWav(data, stem, output),
+            "ADX" => AdxDecoder.ConvertToWav(data, stem, output, request.Source.FileSystemPath, cancellationToken),
             "XA" => XaDecoder.ConvertToWav(data, stem, output),
             "VAB" => VabExtractor.ExtractToWav(data, stem, output, request.SampleRate),
             "VAG" => VagDecoder.ConvertToWav(data, stem, output, request.SampleRate),
