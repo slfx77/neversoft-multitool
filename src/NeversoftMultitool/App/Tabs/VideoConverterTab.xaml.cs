@@ -631,7 +631,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         _ = RunBackgroundProbeAsync(snapshot, entries, inputs, inputOwner);
     }
 
-    /// <summary>Transfers the captured input to Shared before yielding and observes admission or terminal failures.</summary>
+    /// <summary>Transfers captured input cleanup to Shared even when closed admission prevents metadata preparation.</summary>
     /// <param name="snapshot">The exact source generation; null preserves legacy loose-folder presentation.</param>
     /// <param name="entries">Original rows and their metadata before the deferred request begins.</param>
     /// <param name="inputs">The request-local Shared owner of pending native and read-guard cleanup.</param>
@@ -641,27 +641,15 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         (SfdFileEntry Entry, string Duration, string Resolution)[] entries,
         RetainedWorkflowOperation inputs, MediaInputOwner inputOwner)
     {
-        var admitted = false;
         try
         {
-            var preparation = _probeJobs.RunRetainedOnContextAsync(token =>
+            await _probeJobs.RunOwnedRetainedOnContextAsync(token =>
                 inputs.RunAsync(static () => MediaInputLease.Own(),
                     () => ProbeEntriesAsync(snapshot, entries, inputs.CaptureInputFailure(), token)),
                 inputOwner, snapshot?.CancellationToken ?? CancellationToken.None);
-            admitted = true;
-            await preparation;
         }
         catch (Exception error)
         {
-            if (!admitted)
-            {
-                try { await inputOwner.DisposeAsync(); }
-                catch (Exception cleanup)
-                {
-                    _previewController.RetainSourceRetirement(inputOwner);
-                    System.Diagnostics.Trace.TraceError("Video metadata admission cleanup failed: {0}", cleanup);
-                }
-            }
             System.Diagnostics.Trace.TraceError("Video metadata preparation failed: {0}", error);
         }
     }
@@ -766,35 +754,37 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <summary>Invalidates queued metadata, drains native work and explicitly retries failed input cleanup.</summary>
     /// <param name="shutdown">Whether to close scheduler admission permanently.</param>
     /// <returns>Completion after current native probes and their ordered source prerequisites retire.</returns>
-    /// <remarks>A first shutdown failure remains observable once; later shutdown attempts retry current ownership
-    /// instead of replaying the scheduler's historical result.</remarks>
+    /// <remarks>A first shutdown failure remains observable once; later attempts freshly drain rejected-input cleanup
+    /// before retrying current ownership, without replaying the scheduler's historical result.</remarks>
     private async Task DrainBackgroundProbeAsync(bool shutdown)
     {
         List<Exception> failures = [];
-        if (!shutdown || !_probeShutdownObserved)
+        try
         {
-            try
+            if (shutdown && !_probeShutdownObserved)
             {
-                if (shutdown)
-                {
-                    await _probeJobs.DisposeAsync();
-                }
-                else
-                {
-                    await _probeJobs.CancelAndDrainAsync();
-                }
+                await _probeJobs.DisposeAsync();
             }
-            catch (Exception error) { failures.Add(error); }
-            finally
+            else
             {
-                if (shutdown)
-                {
-                    _probeShutdownObserved = true;
-                }
+                // Fresh drainage includes rejected-input cleanup admitted after the original shutdown snapshot.
+                await _probeJobs.CancelAndDrainAsync();
+            }
+        }
+        catch (Exception error) { failures.Add(error); }
+        finally
+        {
+            if (shutdown)
+            {
+                _probeShutdownObserved = true;
             }
         }
         try { await _probeJobs.RetryRetainedInputCleanupAsync(); }
         catch (Exception error) { failures.Add(error); }
+        if (failures.Count == 0 && _probeJobs.HasRetainedInputs)
+        {
+            failures.Add(new InvalidOperationException("Video metadata inputs still retain source cleanup."));
+        }
         if (failures.Count != 0)
         {
             throw new AggregateException("Video metadata retirement failed.", failures);
