@@ -1,6 +1,34 @@
 # Neversoft common-workflow handoff
 
-## Current Models/Levels export localization - October 16
+## Current owned PSMF audio preparation - October 16
+
+Source `1d9117a2fc5c61b783e474e110a5b8a799ade8e2` retains unchanged exact clean
+Shared `5ee33b3c75dbb259618e2bdeb0fb3ad20bc92429`. Physical, prepared-byte and
+borrowed-stream conversion now use the same owning compressed OMA preparation.
+The actual bounded demux exposes throwing format/I/O/cancellation behavior for
+playback while its legacy bool/error wrapper remains. Decoder retirement precedes
+file deletion; failed preparation cleanup preserves the original error and exact
+retryable owner/path. No complete movie or decoded PCM buffer is introduced.
+
+All 72 affected cases pass, including 16 new ownership/failure cases and the
+unchanged real shaba soundtrack's exact OMA hash. Three explicit broader corpus
+cases remain unrun. Normal Full portable/tests/Windows builds pass with
+313/617/290 existing warnings, zero errors and no touched-file findings.
+Five source/PDB bindings and two test deployments match. Eight initial test-only
+async-I/O warnings were repaired before execution; production portable was not
+rebuilt for that correction. The original 310 status entries and staging remain.
+
+Direct PSMF playback is not yet registered. The [timing contract](formats/psmf-playback.md)
+records pinned references and verified packet-to-AU pointers. Next: map bounded
+OMA PCM reads and replay seeks onto those source timestamps, then compose through
+Shared's existing clock/session. No RIFF delay, inferred trim or player-mute policy
+was added. Native GUI stays stopped; full suite, platforms, fidelity, quality,
+licensing and release acceptance remain open.
+
+Receipt: `Multitool.Shared/docs/validation/nmt-psmf-prepared-input-20261016.json`.
+
+
+## Previous Models/Levels export localization - October 16
 
 Source `d8ad1924a9bb2d0fc19466c152355d45f169a9aa` retains exact clean Shared
 `5ee33b3c75dbb259618e2bdeb0fb3ad20bc92429`. Existing Shared bindings now own the
