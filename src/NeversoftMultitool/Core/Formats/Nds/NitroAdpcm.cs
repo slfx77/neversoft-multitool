@@ -49,18 +49,33 @@ internal static class NitroAdpcm
             return 0;
         }
 
-        var header = (uint)(block[0] | (block[1] << 8) | (block[2] << 16) | (block[3] << 24));
-        var predictor = (short)(header & 0xFFFF);
-        var index = (int)((header >> 16) & 0x7F);
-        if (index > 88)
-        {
-            index = 88;
-        }
+        Initialize(block, out var predictor, out var index);
+        return DecodePayload(block[HeaderSize..], destination, ref predictor, ref index);
+    }
 
+    /// <summary>Initializes one block's predictor and clamped step index without emitting the header sample.</summary>
+    /// <param name="header">At least four bytes of the original block header.</param>
+    /// <param name="predictor">The signed little-endian initial predictor.</param>
+    /// <param name="index">The original seven-bit step index, clamped to the table.</param>
+    internal static void Initialize(ReadOnlySpan<byte> header, out short predictor, out int index)
+    {
+        predictor = (short)(header[0] | (header[1] << 8));
+        index = Math.Min(header[2] & 0x7F, 88);
+    }
+
+    /// <summary>Decodes low then high nibbles while carrying the exact block state across encoded windows.</summary>
+    /// <param name="payload">Encoded bytes following the original block header.</param>
+    /// <param name="destination">At most two output samples per byte; an odd limit clips the final high nibble.</param>
+    /// <param name="predictor">The block predictor, updated after each emitted sample.</param>
+    /// <param name="index">The clamped step-table index, updated after each emitted sample.</param>
+    /// <returns>The number of samples written.</returns>
+    internal static int DecodePayload(ReadOnlySpan<byte> payload, Span<short> destination,
+        ref short predictor, ref int index)
+    {
         var written = 0;
-        for (var i = HeaderSize; i < block.Length && written < destination.Length; i++)
+        for (var i = 0; i < payload.Length && written < destination.Length; i++)
         {
-            var packed = block[i];
+            var packed = payload[i];
             written += Step(packed & 0x0F, ref predictor, ref index, destination, written);
             if (written >= destination.Length)
             {

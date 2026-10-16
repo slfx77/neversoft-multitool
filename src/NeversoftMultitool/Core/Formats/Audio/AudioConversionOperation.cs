@@ -17,7 +17,7 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
     /// one bounded process input. Archived PMF uses its existing stream demuxer. Unprepared Xbox PCM uses bounded
     /// complete ADPCM blocks; unprepared SND preserves decoder state across bounded nibble windows, and unprepared XA
     /// preserves complete header admission and per-channel predictor history across bounded sound-group windows.
-    /// Unprepared HWAS uses fixed encoded/PCM windows and retains the authored per-block codec resets.
+    /// Unprepared NDS waves use fixed encoded/PCM windows, preserving content dispatch, channel blocks and codec resets.
     /// Prepared payloads and other physical routes retain their existing boundaries.</remarks>
     public async Task<AudioConvertResult> ExecuteAsync(AudioConversionRequest request,
         CancellationToken cancellationToken = default)
@@ -161,9 +161,9 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
                     : WiiDspAudio.ConvertToWav(source, stem, output, cancellationToken);
         }
 
-        if (request.Payload is null && request.AudioFormat == "HWAS")
+        if (request.Payload is null && request.AudioFormat is "SWAV" or "STRM" or "HWAS")
         {
-            return NdsAudioDecoder.ConvertHwasSourceToWav(source, stem, output, cancellationToken);
+            return NdsAudioDecoder.ConvertNdsSourceToWav(source, stem, output, cancellationToken);
         }
 
         if (request.Payload is null && request.AudioFormat == "PCM")

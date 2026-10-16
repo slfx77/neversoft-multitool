@@ -263,55 +263,319 @@ public sealed class AudioConversionOperationTests
         Assert.False(source.Disposed);
     }
 
-    /// <summary>Positive Nitro content retains the old content-based dispatch despite a HWAS format label.</summary>
-    /// <param name="format">The positively identified Nitro format retained by legacy content dispatch.</param>
+    /// <summary>Content-based NDS dispatch survives mismatched canonical labels without restoring a byte-array fallback.</summary>
+    /// <param name="format">The actual source content.</param>
+    /// <param name="label">The independently supplied canonical NDS operation label.</param>
     /// <returns>Completion after exact legacy PCM and original stream-retirement assertions.</returns>
     [Theory]
-    [InlineData("SWAV")]
-    [InlineData("STRM")]
-    public async Task HwasLabelKeepsPositiveNitroContentCompatibility(string format)
+    [InlineData("SWAV", "HWAS")]
+    [InlineData("STRM", "HWAS")]
+    [InlineData("HWAS", "SWAV")]
+    [InlineData("HWAS", "STRM")]
+    [InlineData("SWAV", "STRM")]
+    [InlineData("STRM", "SWAV")]
+    public async Task NdsLabelKeepsOriginalContentDispatch(string format, string label)
     {
         using var directory = new AudioConversionTestDirectory();
-        var bytes = new byte[format == "SWAV" ? 40 : 68];
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(12), 16);
-        if (format == "SWAV")
+        var bytes = format switch
         {
-            "SWAV"u8.CopyTo(bytes);
-            "DATA"u8.CopyTo(bytes.AsSpan(16));
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(20), 24);
-            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(26), 22050);
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(32), 1);
-            bytes.AsSpan(36).Fill(0x87);
-        }
-        else
-        {
-            "STRM"u8.CopyTo(bytes);
-            "HEAD"u8.CopyTo(bytes.AsSpan(16));
-            bytes[26] = 1;
-            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(28), 22050);
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(36), 4);
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(40), 64);
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(44), 1);
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(48), 4);
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(52), 4);
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(56), 4);
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(60), 4);
-            bytes.AsSpan(64).Fill(0x87);
-        }
+            "SWAV" => BuildSwavPayload(0, 4, 16),
+            "STRM" => BuildStrmPayload(0, 1),
+            _ => BuildHwasPayload(65, 64, 1)
+        };
         var reference = Path.Combine(directory.Path, "reference");
         Assert.True(NdsAudioDecoder.ConvertToWav(bytes, "expected", reference).Success);
         using var cursor = new LatePlatformAudioTestStream(bytes);
-        using var source = new WavePassThroughTestSource("actually-nitro.hwas", () => cursor);
+        using var source = new WavePassThroughTestSource("mislabeled." + label.ToLowerInvariant(), () => cursor);
 
-        var result = await new AudioConversionOperation().ExecuteAsync(
-            new AudioConversionRequest(source, source.EntryName, "HWAS", directory.Path, "compatible"),
+        var result = await ApplicationOperations.Create().ExecuteAsync<AudioConversionRequest, AudioConvertResult>(
+            "audio.convert." + label.ToLowerInvariant(),
+            new AudioConversionRequest(source, source.EntryName, label, directory.Path, "compatible"),
             TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(await File.ReadAllBytesAsync(Path.Combine(reference, "expected.wav"), TestContext.Current.CancellationToken),
             await File.ReadAllBytesAsync(Path.Combine(directory.Path, "compatible.wav"), TestContext.Current.CancellationToken));
+        Assert.Equal(1, source.Opens);
         Assert.Equal(0, source.Reads);
         Assert.True(cursor.Closed);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Actual Nitro operations preserve exact PCM across formats, channels, source shapes and authored large blocks.</summary>
+    /// <param name="asynchronous">Whether registered asynchronous execution or the existing synchronous handler is used.</param>
+    /// <param name="format">The canonical registered Nitro format label.</param>
+    /// <param name="waveType">PCM8, PCM16 or ADPCM as authored in the source.</param>
+    /// <param name="channels">One for SWAV, or the original one/two STRM channel count.</param>
+    /// <param name="route">Archive, forward-only, physical, renamed or one-byte-short source shape.</param>
+    /// <returns>Completion after exact legacy WAV, bounded reads and original source ownership checks.</returns>
+    [Theory]
+    [InlineData(false, "SWAV", 0, 1, "archive")]
+    [InlineData(true, "SWAV", 1, 1, "forward")]
+    [InlineData(false, "SWAV", 2, 1, "physical")]
+    [InlineData(true, "STRM", 0, 1, "archive")]
+    [InlineData(false, "STRM", 0, 2, "forward")]
+    [InlineData(true, "STRM", 1, 1, "physical")]
+    [InlineData(false, "STRM", 1, 2, "archive")]
+    [InlineData(true, "STRM", 2, 1, "archive")]
+    [InlineData(false, "STRM", 2, 2, "renamed")]
+    [InlineData(true, "STRM", 2, 2, "short-tail")]
+    public async Task NitroSourceOperationPreservesExactPcmAndBoundedInput(bool asynchronous, string format,
+        int waveType, int channels, string route)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var swavHeaderBytes = route == "forward" ? 40 : 16;
+        var bytes = format == "SWAV" ? BuildSwavPayload(waveType, 16408, swavHeaderBytes)
+            : BuildStrmPayload(waveType, channels, route == "short-tail");
+        var reference = Path.Combine(directory.Path, "reference");
+        Assert.True(NdsAudioDecoder.ConvertToWav(bytes, "expected", reference).Success);
+        var name = "original." + format.ToLowerInvariant();
+        var originalPath = Path.Combine(directory.Path, name);
+        var physical = route is "physical" or "renamed";
+        if (physical)
+        {
+            await File.WriteAllBytesAsync(originalPath, bytes, TestContext.Current.CancellationToken);
+        }
+        using var observed = new LatePlatformAudioTestStream(bytes, seekable: route != "forward");
+        Stream? opened = null;
+        using var source = new WavePassThroughTestSource(name, () =>
+            opened = physical ? File.OpenRead(originalPath) : observed, physical ? originalPath : null);
+        var stem = route == "renamed" ? "different.output" : "original";
+        var request = new AudioConversionRequest(source, name, format, directory.Path, stem);
+
+        var result = asynchronous
+            ? await ApplicationOperations.Create().ExecuteAsync<AudioConversionRequest, AudioConvertResult>(
+                "audio.convert." + format.ToLowerInvariant(), request, TestContext.Current.CancellationToken)
+            : AudioConversionOperation.Execute(request, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.False(result.Skipped);
+        Assert.Equal(1, result.SamplesWritten);
+        Assert.Equal(await File.ReadAllBytesAsync(Path.Combine(reference, "expected.wav"), TestContext.Current.CancellationToken),
+            await File.ReadAllBytesAsync(Path.Combine(directory.Path, stem + ".wav"), TestContext.Current.CancellationToken));
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.NotNull(opened);
+        Assert.False(opened.CanRead);
+        if (!physical)
+        {
+            Assert.True(observed.Closed);
+            Assert.InRange(observed.MaximumRequestedBytes, 1, 64 * 1024);
+            Assert.Equal(0, observed.MetadataReads);
+        }
+        else
+        {
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(originalPath, TestContext.Current.CancellationToken));
+        }
+    }
+
+    /// <summary>Prepared Nitro bytes bypass unavailable original streams and keep the existing byte API's output.</summary>
+    /// <param name="format">The canonical registered Nitro interpretation.</param>
+    /// <returns>Completion after exact prepared output and zero original source access.</returns>
+    [Theory]
+    [InlineData("SWAV")]
+    [InlineData("STRM")]
+    public async Task NitroPreparedPayloadCannotOpenOriginal(string format)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var bytes = format == "SWAV" ? BuildSwavPayload(2, 32, 40) : BuildStrmPayload(1, 2);
+        var unchanged = bytes.ToArray();
+        var reference = Path.Combine(directory.Path, "reference");
+        Assert.True(NdsAudioDecoder.ConvertToWav(bytes, "expected", reference).Success);
+        var name = "original." + format.ToLowerInvariant();
+        using var source = new WavePassThroughTestSource(name, () =>
+            throw new InvalidOperationException("Prepared Nitro must not open the source."), Path.Combine(directory.Path, "absent", name));
+        var request = new AudioConversionRequest(source, name, format, directory.Path, "prepared") { Payload = bytes };
+
+        var result = await ApplicationOperations.Create().ExecuteAsync<AudioConversionRequest, AudioConvertResult>(
+            "audio.convert." + format.ToLowerInvariant(), request, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(unchanged, bytes);
+        Assert.Equal(0, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.Equal(await File.ReadAllBytesAsync(Path.Combine(reference, "expected.wav"), TestContext.Current.CancellationToken),
+            await File.ReadAllBytesAsync(Path.Combine(directory.Path, "prepared.wav"), TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Malformed and zero-frame Nitro inputs retain the byte decoder's ordered result before output creation.</summary>
+    /// <param name="format">The canonical Nitro source route.</param>
+    /// <param name="variant">An invalid rate, ordinary empty stream or accepted header with a later invalid block start.</param>
+    [Theory]
+    [InlineData("SWAV", "rate")]
+    [InlineData("STRM", "rate")]
+    [InlineData("SWAV", "empty")]
+    [InlineData("STRM", "empty")]
+    [InlineData("STRM", "late-start")]
+    public void NitroSourceOperationKeepsMalformedAndEmptyResults(string format, string variant)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var swavPayloadBytes = variant == "empty" ? 0 : 4;
+        var bytes = format == "SWAV" ? BuildSwavPayload(0, swavPayloadBytes, 16)
+            : BuildStrmPayload(0, 1);
+        if (variant == "rate")
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(format == "SWAV" ? 26 : 28), 0);
+        }
+        else if (format == "STRM")
+        {
+            Array.Resize(ref bytes, variant == "late-start" ? 65 : 64);
+            bytes[26] = variant == "late-start" ? (byte)2 : (byte)1;
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(36), 0);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(40), 64);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(44), variant == "late-start" ? 2u : 1u);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(48), 1);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(52), 0);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(56), 0);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(60), 0);
+        }
+        var expected = NdsAudioDecoder.ConvertToWav(bytes, "expected", Path.Combine(directory.Path, "legacy"));
+        using var cursor = new LatePlatformAudioTestStream(bytes);
+        using var source = new WavePassThroughTestSource("invalid." + format.ToLowerInvariant(), () => cursor);
+        var output = Path.Combine(directory.Path, "not-created");
+
+        var result = AudioConversionOperations.Execute(
+            new AudioConversionRequest(source, source.EntryName, format, output, "planned"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected.Success, result.Success);
+        Assert.Equal(expected.Skipped, result.Skipped);
+        Assert.Equal(expected.ErrorMessage, result.ErrorMessage);
+        Assert.Equal(expected.SamplesWritten, result.SamplesWritten);
+        Assert.True(cursor.Closed);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>Both Nitro families preserve an existing WAV when cancellation interrupts actual payload delivery.</summary>
+    /// <param name="format">The canonical Nitro source route.</param>
+    /// <returns>Completion after original-token cancellation and transactional output retirement.</returns>
+    [Theory]
+    [InlineData("SWAV")]
+    [InlineData("STRM")]
+    public async Task NitroPayloadCancellationPreservesDestinationAndToken(string format)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var bytes = format == "SWAV" ? BuildSwavPayload(2, 32772, 40) : BuildStrmPayload(2, 2);
+        using var cursor = new LatePlatformAudioTestStream(bytes, allowRead: (position, _) =>
+        {
+            if (position > 8192)
+            {
+                cancellation.Cancel();
+            }
+            return true;
+        });
+        using var source = new WavePassThroughTestSource("cancel." + format.ToLowerInvariant(), () => cursor);
+        var destination = Path.Combine(directory.Path, "kept.wav");
+        byte[] prior = [8, 4, 2, 1];
+        await File.WriteAllBytesAsync(destination, prior, TestContext.Current.CancellationToken);
+
+        var actual = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new AudioConversionOperation().ExecuteAsync(
+                new AudioConversionRequest(source, source.EntryName, format, directory.Path, "kept"), cancellation.Token));
+
+        Assert.Equal(cancellation.Token, actual.CancellationToken);
+        Assert.Equal(prior, await File.ReadAllBytesAsync(destination, TestContext.Current.CancellationToken));
+        Assert.Equal(destination, Assert.Single(Directory.EnumerateFiles(directory.Path)));
+        Assert.True(cursor.Closed);
+        Assert.False(source.Disposed);
+        Assert.Equal(0, source.Reads);
+    }
+
+    /// <summary>Nitro conversion retains published success and only retries a failed original input close.</summary>
+    /// <param name="format">The canonical Nitro source route.</param>
+    /// <returns>Completion after cleanup-only retry without another source opening or conversion.</returns>
+    [Theory]
+    [InlineData("SWAV")]
+    [InlineData("STRM")]
+    public async Task NitroFinalInputFailureRetainsPublishedSuccess(string format)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var close = new IOException("Original Nitro input close failed.");
+        var bytes = format == "SWAV" ? BuildSwavPayload(0, 32, 16) : BuildStrmPayload(0, 2);
+        using var cursor = new LatePlatformAudioTestStream(bytes) { CloseFailure = close, CloseFailuresRemaining = 1 };
+        using var source = new WavePassThroughTestSource("close." + format.ToLowerInvariant(), () => cursor);
+
+        var actual = await Assert.ThrowsAsync<IOException>(() => new AudioConversionOperation().ExecuteAsync(
+            new AudioConversionRequest(source, source.EntryName, format, directory.Path, "completed"),
+            TestContext.Current.CancellationToken));
+
+        Assert.Same(close, actual);
+        Assert.True(Assert.IsType<AudioConvertResult>(actual.Data["AudioSourceInput.OperationResult"]).Success);
+        Assert.Equal(22050, ReadWaveRate(Path.Combine(directory.Path, "completed.wav")));
+        Assert.False(cursor.Closed);
+        var retirement = AudioSourceInput.GetRetirement(actual);
+        Assert.NotNull(retirement);
+        await retirement.DisposeAsync();
+        Assert.True(cursor.Closed);
+        Assert.Equal(2, cursor.DisposeAttempts);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Virtual Nitro extents retain the PCM output cap without reading payload or allocating complete samples.</summary>
+    /// <param name="format">The canonical Nitro source route.</param>
+    /// <returns>Completion after the original output-limit failure with only bounded metadata reads.</returns>
+    [Theory]
+    [InlineData("SWAV")]
+    [InlineData("STRM")]
+    public async Task NitroSourceOperationRetainsPcmLimitBeforePayload(string format)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        byte[] bytes;
+        long declaredLength;
+        long samples;
+        if (format == "SWAV")
+        {
+            bytes = BuildSwavPayload(0, 4, 492);
+            Array.Resize(ref bytes, 512);
+            var payloadBytes = (Array.MaxLength / 2 + 4) / 4 * 4;
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(496), checked((uint)(20 + payloadBytes)));
+            // The wave-info fields follow the DATA header at 492 and end at byte512.
+            bytes[500] = 0;
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(502), 22050);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(506), 0);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(508), (uint)(payloadBytes / 4));
+            samples = payloadBytes;
+            declaredLength = 512L + payloadBytes;
+        }
+        else
+        {
+            bytes = BuildStrmPayload(0, 1);
+            Array.Resize(ref bytes, 512);
+            var frames = Array.MaxLength / 2 + 1;
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(36), (uint)frames);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(40), 512);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(44), 1);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(48), 1);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(52), 0);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(56), 1);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(60), (uint)frames);
+            samples = frames;
+            declaredLength = 513;
+        }
+        using var cursor = new LatePlatformAudioTestStream(bytes) { DeclaredLength = declaredLength };
+        using var source = new WavePassThroughTestSource("oversized." + format.ToLowerInvariant(), () => cursor);
+        var output = Path.Combine(directory.Path, "not-created");
+
+        var result = await new AudioConversionOperation().ExecuteAsync(
+            new AudioConversionRequest(source, source.EntryName, format, output, "oversized"),
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.False(result.Skipped);
+        Assert.StartsWith($"PCM16 payload requires {samples * sizeof(short)} bytes, exceeding the runtime byte-array limit.",
+            result.ErrorMessage);
+        Assert.EndsWith("(Parameter 'samples')", result.ErrorMessage);
+        Assert.True(cursor.Closed);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(output));
+        Assert.InRange(cursor.BytesRead, 1, 600);
     }
 
     /// <summary>Unprepared late-platform dispatch probes one original occurrence without falling back to a complete byte array.</summary>
@@ -750,6 +1014,82 @@ public sealed class AudioConversionOperationTests
         Assert.False(File.Exists(System.IO.Path.Combine(directory.Path, "second.wav")));
         Assert.False(good.Disposed);
         Assert.False(bad.Disposed);
+    }
+
+    /// <summary>Builds a loop-flagged mono SWAV with variable DATA offset and trailing non-payload bytes.</summary>
+    /// <param name="waveType">The source PCM8/PCM16/ADPCM interpretation.</param>
+    /// <param name="payloadBytes">A nonnegative multiple of four describing complete loop words.</param>
+    /// <param name="headerBytes">The declared DATA block offset.</param>
+    /// <returns>The complete independent Nitro fixture.</returns>
+    private static byte[] BuildSwavPayload(int waveType, int payloadBytes, int headerBytes)
+    {
+        var bytes = new byte[headerBytes + 20 + payloadBytes + 16];
+        "SWAV"u8.CopyTo(bytes);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(12), checked((ushort)headerBytes));
+        "DATA"u8.CopyTo(bytes.AsSpan(headerBytes));
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(headerBytes + 4), checked((uint)(20 + payloadBytes)));
+        bytes[headerBytes + 8] = (byte)waveType;
+        bytes[headerBytes + 9] = 1;
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(headerBytes + 10), 22050);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(headerBytes + 16), (uint)(payloadBytes / 4));
+        for (var index = 0; index < payloadBytes; index++)
+        {
+            bytes[headerBytes + 20 + index] = unchecked((byte)(index * 13 + 0x67));
+        }
+        if (waveType == 2 && payloadBytes >= 4)
+        {
+            BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(headerBytes + 20), -1234);
+            bytes[headerBytes + 22] = 5;
+            bytes[headerBytes + 23] = 0;
+        }
+        bytes.AsSpan(headerBytes + 20 + payloadBytes).Fill(0xEE);
+        return bytes;
+    }
+
+    /// <summary>Builds two authored channel blocks with a partial final block and optional accepted final-byte omission.</summary>
+    /// <param name="waveType">PCM8, PCM16 or ADPCM interpretation.</param>
+    /// <param name="channels">The original one/two-channel order.</param>
+    /// <param name="shortFinalByte">Whether only the final stored channel lacks its last declared byte.</param>
+    /// <returns>The complete source with large channel blocks and exact declared frame arithmetic.</returns>
+    private static byte[] BuildStrmPayload(int waveType, int channels, bool shortFinalByte = false)
+    {
+        const int blockBytes = 40008;
+        var lastBytes = waveType == 2 ? 10 : 7;
+        var blockSamples = waveType switch { 0 => blockBytes, 1 => blockBytes / 2, _ => (blockBytes - 4) * 2 };
+        var lastSamples = waveType switch { 0 => lastBytes + 2, 1 => lastBytes / 2 + 2, _ => (lastBytes - 4) * 2 - 1 };
+        var bytes = new byte[80 + (blockBytes + lastBytes) * channels - (shortFinalByte ? 1 : 0)];
+        "STRM"u8.CopyTo(bytes);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(12), 16);
+        "HEAD"u8.CopyTo(bytes.AsSpan(16));
+        bytes[24] = (byte)waveType;
+        bytes[25] = 1;
+        bytes[26] = (byte)channels;
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(28), 22050);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(36), (uint)(blockSamples + lastSamples));
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(40), 80);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(44), 2);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(48), blockBytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(52), (uint)blockSamples);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(56), (uint)lastBytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(60), (uint)lastSamples);
+        for (var index = 80; index < bytes.Length; index++)
+        {
+            bytes[index] = unchecked((byte)(index * 13 + 0x67));
+        }
+        if (waveType == 2)
+        {
+            for (var block = 0; block < 2; block++)
+            {
+                for (var channel = 0; channel < channels; channel++)
+                {
+                    var offset = block == 0 ? 80 + channel * blockBytes : 80 + blockBytes * channels + channel * lastBytes;
+                    BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(offset), (short)(1000 * (channel + 1) * (block + 1)));
+                    bytes[offset + 2] = (byte)(5 + channel);
+                    bytes[offset + 3] = 0;
+                }
+            }
+        }
+        return bytes;
     }
 
     /// <summary>Builds one independent HWAS header with deterministic audio bytes and deliberately nonzero stored padding.</summary>
