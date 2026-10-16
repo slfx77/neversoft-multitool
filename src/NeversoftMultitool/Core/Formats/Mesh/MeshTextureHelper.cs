@@ -2,6 +2,7 @@ using NeversoftMultitool.Core.Formats.Archives;
 using Pfim;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Mesh;
 
@@ -178,7 +179,7 @@ internal static class MeshTextureHelper
         });
 
         using var ms = new MemoryStream();
-        img.SaveAsPng(ms);
+        PngExporter.WriteImage(img, ms, CancellationToken.None);
         return ms.ToArray();
     }
 
@@ -216,7 +217,7 @@ internal static class MeshTextureHelper
         });
 
         using var ms = new MemoryStream();
-        image.SaveAsPng(ms);
+        PngExporter.WriteImage(image, ms, CancellationToken.None);
         return ms.ToArray();
     }
 
@@ -238,7 +239,7 @@ internal static class MeshTextureHelper
         });
 
         using var ms = new MemoryStream();
-        image.SaveAsPng(ms);
+        PngExporter.WriteImage(image, ms, CancellationToken.None);
         return ms.ToArray();
     }
 
@@ -282,7 +283,7 @@ internal static class MeshTextureHelper
         });
 
         using var ms = new MemoryStream();
-        img.SaveAsPng(ms);
+        PngExporter.WriteImage(img, ms, CancellationToken.None);
         return (ms.ToArray(), true);
     }
 
@@ -334,7 +335,7 @@ internal static class MeshTextureHelper
         }
 
         using var ms = new MemoryStream();
-        image.SaveAsPng(ms);
+        PngExporter.WriteImage(image, ms, CancellationToken.None);
         return (ms.ToArray(), true);
     }
 
@@ -387,7 +388,7 @@ internal static class MeshTextureHelper
         });
 
         using var ms = new MemoryStream();
-        image.SaveAsPng(ms);
+        PngExporter.WriteImage(image, ms, CancellationToken.None);
         return ms.ToArray();
     }
 
@@ -463,14 +464,14 @@ internal static class MeshTextureHelper
             }
 
             using var img = Image.LoadPixelData<Bgra32>(image.Data, image.Width, image.Height);
-            img.SaveAsPng(ms);
+            PngExporter.WriteImage(img, ms, CancellationToken.None);
             return (ms.ToArray(), hasAlpha);
         }
 
         if (image.Format == ImageFormat.Rgb24)
         {
             using var img = Image.LoadPixelData<Bgr24>(image.Data, image.Width, image.Height);
-            img.SaveAsPng(ms);
+            PngExporter.WriteImage(img, ms, CancellationToken.None);
             return (ms.ToArray(), false);
         }
 

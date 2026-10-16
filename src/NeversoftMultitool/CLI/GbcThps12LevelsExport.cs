@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Formats.Gbc;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Spectre.Console;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.CLI;
 
@@ -152,7 +153,7 @@ internal static partial class GbcThps12LevelsExport
                 var rgba = new byte[checked(image.Width * image.Height * 4)];
                 image.CopyPixelDataTo(rgba);
                 using var encoded = new MemoryStream();
-                image.SaveAsPng(encoded);
+                PngExporter.WriteImage(image, encoded, CancellationToken.None);
                 var png = encoded.ToArray();
                 _rasters.Add(new GbcLevelsCommand.Raster(index, "initialBackground", path, image.Width, image.Height,
                     Hash(rgba), Hash(png)));

@@ -6,6 +6,7 @@ using NeversoftMultitool.Core.Formats.Gbc;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Spectre.Console;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.CLI;
 
@@ -175,7 +176,7 @@ public static class GbcSpriteAnimationCommand
 
                 using var image = Image.LoadPixelData<Rgba32>(rgba, canvas.Width, canvas.Height);
                 using var encoded = new MemoryStream();
-                image.SaveAsPng(encoded);
+                PngExporter.WriteImage(image, encoded, CancellationToken.None);
                 var png = encoded.ToArray();
                 var template = frame.Reference.Template!;
                 var art = frame.Reference.Art!;

@@ -2,6 +2,7 @@ using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Gbc;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Rendering.Level2d;
 
@@ -108,7 +109,7 @@ public sealed class GbcLevel2DSource : ILevel2DSource
                           ?? throw new ArgumentException("This GBC level does not provide the requested layer",
                               nameof(layer));
         using var stream = new MemoryStream();
-        image.SaveAsPng(stream);
+        PngExporter.WriteImage(image, stream, CancellationToken.None);
         if (stream.Length > 32 * 1024 * 1024)
         {
             throw new InvalidDataException("GBC level PNG exceeds its output bound");

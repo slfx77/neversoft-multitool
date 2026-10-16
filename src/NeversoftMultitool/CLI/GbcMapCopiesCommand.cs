@@ -7,6 +7,7 @@ using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Spectre.Console;
 using Copies = NeversoftMultitool.Core.Formats.Gbc.GbcThps3MapCopyCatalog;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.CLI;
 
@@ -193,7 +194,7 @@ public static class GbcMapCopiesCommand
                 var pixels = new byte[image.Width * image.Height * 4];
                 image.CopyPixelDataTo(pixels);
                 using var stream = new MemoryStream();
-                image.SaveAsPng(stream);
+                PngExporter.WriteImage(image, stream, CancellationToken.None);
                 var bytes = stream.ToArray();
                 Add(path, kind, bytes);
                 return new RasterInfo(path, kind, image.Width, image.Height, Hash(pixels), Hash(bytes));
