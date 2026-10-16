@@ -9,6 +9,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using NeversoftMultitool.CLI;
@@ -608,6 +609,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     // ─── I/O + shared UI state ────────────────────────────────────────────
 
+    /// <summary>Updates checked export eligibility and retains a live localized caption for the complete checked batch.</summary>
     private void UpdateUiState()
     {
         var hasFiles = _items.Count > 0;
@@ -622,7 +624,16 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var hiddenChecked = _browser.Query.Length == 0
             ? 0
             : _items.Count(i => i.IsChecked && !_browser.MatchesFilter(i));
-        ConvertButton.Content = MeshGuiFileFilterPolicy.ConvertButtonLabel(checkedCount, hiddenChecked);
+        var convertKey = (checkedCount, hiddenChecked > 0) switch
+        {
+            (0, true) => "Models.Convert.NoneHidden",
+            (1, true) => "Models.Convert.OneHidden",
+            (_, true) => "Models.Convert.ManyHidden",
+            (0, false) => "UI.ConvertFiles",
+            (1, false) => "Models.Convert.One",
+            _ => "Models.Convert.Many"
+        };
+        Localization.Bind(ConvertButton, ContentProperty, convertKey, checkedCount, hiddenChecked);
         ConvertButton.IsEnabled = !_disposed && _exportWorkflow?.IsBusy != true && checkedCount > 0 && hasFormat;
         UpdateRenderButtons();
     }
@@ -2231,7 +2242,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             includeLevelObjects: true);
     }
 
-    /// <summary>Selects an export path through the admitted window without creating an output placeholder.</summary>
+    /// <summary>Selects an export path with file-type labels from the admitted window's current display catalog.</summary>
     /// <param name="entries">The original checked rows retained by the accepted export action.</param>
     /// <param name="outputFormat">The chosen output format and unchanged native extension filters.</param>
     /// <returns>The selected directory and optional stem, or null on dismissal or pane retirement.</returns>
@@ -2252,14 +2263,15 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
 
         var stem = MeshConverterTabFileScanner.StripCompoundExtension(entries[0].FileName);
+        var catalog = status.Localization.Language.Catalog;
         var path = outputFormat switch
         {
             MeshOutputFormat.Blend => await status.PickSaveFileAsync(
-                Path.GetFileName(stem), "Blender model", [".blend"], CancellationToken.None),
+                Path.GetFileName(stem), catalog.GetString("Models.Export.FileType.Blender"), [".blend"], CancellationToken.None),
             MeshOutputFormat.Both => await status.PickSaveFileAsync(
-                Path.GetFileName(stem), "Model files", [".glb", ".blend"], CancellationToken.None),
+                Path.GetFileName(stem), catalog.GetString("Models.Export.FileType.Both"), [".glb", ".blend"], CancellationToken.None),
             _ => await status.PickSaveFileAsync(
-                Path.GetFileName(stem), "glTF model", [".glb"], CancellationToken.None)
+                Path.GetFileName(stem), catalog.GetString("Models.Export.FileType.Glb"), [".glb"], CancellationToken.None)
         };
         if (_disposed || path == null)
         {
@@ -2290,17 +2302,23 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         return (directory, outputStem);
     }
 
+    /// <summary>Confirms companion replacement with live bindings on the admitted window's existing dialog controller.</summary>
+    /// <param name="companionPath">The original companion path whose filename is captured as a raw display argument.</param>
+    /// <returns>True only when the same dialog's primary replacement action is selected.</returns>
     private async Task<bool> ConfirmCompanionOverwriteAsync(string companionPath)
     {
+        var localization = ExportStatus.Localization;
+        var fileName = Path.GetFileName(companionPath);
         var dialog = new ContentDialog
         {
-            Title = "Replace both model files?",
-            Content = $"{Path.GetFileName(companionPath)} already exists beside the file you selected.",
-            PrimaryButtonText = "Replace both",
-            CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot
         };
+        AutomationProperties.SetAutomationId(dialog, "Models.CompanionOverwriteDialog");
+        localization.Bind(dialog, ContentDialog.TitleProperty, "Models.Export.ReplaceBoth.Title");
+        localization.Bind(dialog, ContentDialog.ContentProperty, "Models.Export.ReplaceBoth.Content", fileName);
+        localization.Bind(dialog, ContentDialog.PrimaryButtonTextProperty, "Models.Export.ReplaceBoth.Action");
+        localization.Bind(dialog, ContentDialog.CloseButtonTextProperty, "UI.Cancel");
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 

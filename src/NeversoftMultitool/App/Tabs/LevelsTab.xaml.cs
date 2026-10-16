@@ -90,6 +90,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private readonly long _previewVisibilityToken;
     private BrowserSnapshot? _previewSnapshot;
 
+    /// <summary>The window-owned localization controller used by retained export choices.</summary>
+    private LocalizationController? _localization;
+
     /// <summary>Set while the projection change is refilling the direction picker.</summary>
     private bool _refillingDirections;
 
@@ -282,12 +285,27 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         _browser.ConfigureThumbnailCache(cache);
     }
 
-    /// <summary>Initializes retained shared panels and restores browser preferences with the window's live localization.</summary>
+    /// <summary>Initializes shared panels and binds existing export choices without changing their selections.</summary>
     /// <param name="localization">The containing window's retained localization owner.</param>
     /// <returns>Completion after the saved browser mode has been restored.</returns>
     internal Task InitializeBrowserAsync(LocalizationController localization)
     {
         LevelsWorkspace.Initialize(localization, "UI.Levels", "UI.Options", "Levels");
+        _localization = localization;
+        foreach (var item in ProjectionCombo.Items)
+        {
+            if (item is ComboBoxItem { Tag: LevelExportProjection projection } choice)
+            {
+                localization.BindChoice(choice, $"Levels.Render.Projection.{projection}");
+            }
+        }
+        foreach (var item in DirectionCombo.Items)
+        {
+            if (item is ComboBoxItem { Tag: LevelExportView view } choice)
+            {
+                localization.BindChoice(choice, $"Levels.Render.Direction{view.StemSuffix}");
+            }
+        }
         return _browser.InitializeAsync(localization);
     }
 
@@ -1312,8 +1330,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     }
 
     /// <summary>
-    ///     The direction names change with the projection ("North at top" only means
-    ///     something looking straight down), so the picker is rebuilt per projection.
+    ///     Rebuilds choices for the current projection and selects the first direction.
+    ///     New captions use the window's localization owner; later language changes update them in place.
     /// </summary>
     private void RefillDirections()
     {
@@ -1321,7 +1339,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         DirectionCombo.Items.Clear();
         foreach (var view in LevelExportProjections.Directions(SelectedProjection))
         {
-            DirectionCombo.Items.Add(new ComboBoxItem { Content = view.Label, Tag = view });
+            var choice = new ComboBoxItem { Content = view.Label, Tag = view };
+            _localization?.BindChoice(choice, $"Levels.Render.Direction{view.StemSuffix}");
+            DirectionCombo.Items.Add(choice);
         }
 
         DirectionCombo.SelectedIndex = 0;
