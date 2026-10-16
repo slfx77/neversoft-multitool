@@ -88,7 +88,7 @@ public static class PssAudioExtractor
         Exception? failure = null;
         try
         {
-            if (!TryReadAdsStream(stream, out adsStream, out _, cancellationToken))
+            if (!TryReadAdsStream(stream, out adsStream, out _, cancellationToken: cancellationToken))
             {
                 return null;
             }
@@ -119,6 +119,117 @@ public static class PssAudioExtractor
                 RetireAdsSnapshot(adsStream.Snapshot, failure);
             }
         }
+    }
+
+    /// <summary>Inspects private-audio support and source-clock facts without treating unknown or damaged tracks as silence.</summary>
+    /// <param name="stream">The borrowed original readable PSS cursor, consumed in packet order and left open.</param>
+    /// <param name="cancellationToken">Cancels packet reads, bounded ADS staging, and sample-layout validation.</param>
+    /// <returns>The complete packet inventory and selected ADS result, with structurally admitted packet timestamp candidates when available.</returns>
+    /// <exception cref="ArgumentNullException">The borrowed cursor is null.</exception>
+    /// <exception cref="OperationCanceledException">Requested inspection is canceled.</exception>
+    /// <exception cref="IOException">Original input, temporary ADS storage, or owned-stage retirement fails.</exception>
+    /// <remarks>Compatibility probe and conversion methods retain their existing error policy. This stricter admission
+    /// preserves non-format operational and retirement failures; format diagnostics are returned explicitly. A program
+    /// stream map or unrecognized private packet prevents an audio-absence claim. Packet timestamp candidates do not
+    /// establish semantic sample-zero timing, continuous decoded audio, or a common unwrapped clock epoch.</remarks>
+    internal static PssPlaybackAudioInspection InspectForPlayback(Stream stream, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        cancellationToken.ThrowIfCancellationRequested();
+        var facts = new PssPlaybackPacketFacts();
+        AdsStream adsStream = default;
+        var acquired = false;
+        Exception? failure = null;
+        try
+        {
+            if (!TryReadAdsStream(stream, out adsStream, out var error, facts, cancellationToken))
+            {
+                return CreateMissingAdsPlaybackInspection(facts, error);
+            }
+            acquired = true;
+            if (facts.IsTruncated || facts.HasMalformedPesHeader)
+            {
+                return CreatePlaybackInspection(facts, PssPlaybackAudioState.Malformed,
+                    diagnostic: "PSS packet listing or PES timestamp header is malformed.");
+            }
+            if (facts.HasUnboundedPacket)
+            {
+                return CreatePlaybackInspection(facts, PssPlaybackAudioState.OtherAudio,
+                    diagnostic: "Zero-length MPEG packet boundaries are not qualified for playback admission.");
+            }
+            var duration = GetDurationSeconds(adsStream, cancellationToken);
+            var supported = adsStream.Codec is Pcm16Codec or Pcm16CodecVariant or PsxAdpcmCodec or PsxAdpcmCodecVariant;
+            var metadata = new PssAudioProbeResult(GetCodecName(adsStream.Codec), adsStream.SampleRate,
+                adsStream.Channels, adsStream.Interleave) { DurationSeconds = duration };
+            if (supported && duration is null)
+            {
+                return CreatePlaybackInspection(facts, PssPlaybackAudioState.Malformed,
+                    diagnostic: "Selected ADS data does not contain complete nonempty sample frames.");
+            }
+            return CreatePlaybackInspection(facts,
+                supported ? PssPlaybackAudioState.SupportedAds : PssPlaybackAudioState.UnsupportedAds, metadata,
+                supported ? null : $"Unsupported ADS codec 0x{adsStream.Codec:X8}",
+                supported ? facts.GetAdsPresentationTimestamp(adsStream.Codec, adsStream.Channels, adsStream.Interleave) : null);
+        }
+        catch (Exception error)
+        {
+            failure = error;
+            throw;
+        }
+        finally
+        {
+            if (acquired)
+            {
+                RetireAdsSnapshot(adsStream.Snapshot, failure);
+            }
+        }
+    }
+
+    /// <summary>Classifies a missing or rejected ADS stream without reducing an incomplete or unclassified listing to silence.</summary>
+    /// <param name="facts">The completed bounded packet-walk observations.</param>
+    /// <param name="error">The established ordinary selected-ADS format diagnostic.</param>
+    /// <returns>Malformed, other-audio, or confirmed-absence metadata with the original native identities.</returns>
+    private static PssPlaybackAudioInspection CreateMissingAdsPlaybackInspection(PssPlaybackPacketFacts facts, string error)
+    {
+        if (facts.IsTruncated || facts.HasMalformedPesHeader || !facts.HasPackets || facts.SelectedPrivateStreamId is not null)
+        {
+            return CreatePlaybackInspection(facts, PssPlaybackAudioState.Malformed, diagnostic: error);
+        }
+        if (facts.HasUnboundedPacket)
+        {
+            return CreatePlaybackInspection(facts, PssPlaybackAudioState.OtherAudio,
+                diagnostic: "Zero-length MPEG packet boundaries are not qualified for playback admission.");
+        }
+        if (facts.HasOtherAudioLikePackets)
+        {
+            return CreatePlaybackInspection(facts, PssPlaybackAudioState.OtherAudio,
+                diagnostic: "Audio-like MPEG packets require interpretation outside the selected ADS adapter.");
+        }
+        return CreatePlaybackInspection(facts, PssPlaybackAudioState.Absent);
+    }
+
+    /// <summary>Copies bounded inspection facts into an immutable playback-admission result.</summary>
+    /// <param name="facts">The completed packet walk, without retained packet buffers.</param>
+    /// <param name="state">The selected support or diagnostic state.</param>
+    /// <param name="audio">Validated selected ADS metadata, when available.</param>
+    /// <param name="diagnostic">The ordinary format or unsupported-codec diagnostic.</param>
+    /// <param name="adsTimestamp">A structurally admitted header-bearing ADS packet PTS candidate, not verified sample-zero timing.</param>
+    /// <returns>The source identities and conservative clock facts without owning any source or temporary stage.</returns>
+    private static PssPlaybackAudioInspection CreatePlaybackInspection(PssPlaybackPacketFacts facts,
+        PssPlaybackAudioState state, PssAudioProbeResult? audio = null, string? diagnostic = null, long? adsTimestamp = null)
+    {
+        return new PssPlaybackAudioInspection
+        {
+            State = state,
+            Audio = audio,
+            Diagnostic = diagnostic,
+            SelectedPrivateStreamId = facts.SelectedPrivateStreamId,
+            FirstVideoStreamId = facts.FirstVideoStreamId,
+            HasOtherAudioLikePackets = facts.HasOtherAudioLikePackets,
+            HasAdditionalPrivateAudioStreams = facts.HasAdditionalPrivateAudioStreams,
+            FirstVideoPresentationTimestamp90Khz = facts.FirstVideoPresentationTimestamp90Khz,
+            FirstAdsPresentationTimestamp90Khz = adsTimestamp
+        };
     }
 
     /// <summary>Converts the first selected ADS stream to the existing filename-derived WAV output.</summary>
@@ -266,7 +377,7 @@ public static class PssAudioExtractor
         Exception? failure = null;
         try
         {
-            if (!TryReadAdsStream(stream, out adsStream, out error, cancellationToken))
+            if (!TryReadAdsStream(stream, out adsStream, out error, cancellationToken: cancellationToken))
             {
                 return false;
             }
@@ -337,6 +448,7 @@ public static class PssAudioExtractor
     /// <param name="stream">The borrowed PSS cursor consumed in packet order without requiring seeking.</param>
     /// <param name="adsStream">The owning selected snapshot and borrowed bounded body reader on success.</param>
     /// <param name="error">The established ordinary parse/staging diagnostic on false.</param>
+    /// <param name="playbackFacts">Optional strict playback inventory; null retains compatibility error normalization.</param>
     /// <param name="cancellationToken">Checked around packet reads, stage writes and admission.</param>
     /// <returns>True for an admitted ADS header and positive clamped body; false after ordinary failure.</returns>
     /// <exception cref="OperationCanceledException">The requested packet scan or staging is canceled.</exception>
@@ -344,7 +456,7 @@ public static class PssAudioExtractor
     /// packet payload; later header/body bytes may span packets. Success transfers the exact stage to adsStream.
     /// Failed stage retirement escapes with an ordered owner before any outer source can retire.</remarks>
     private static bool TryReadAdsStream(Stream stream, out AdsStream adsStream, out string error,
-        CancellationToken cancellationToken = default)
+        PssPlaybackPacketFacts? playbackFacts = null, CancellationToken cancellationToken = default)
     {
         adsStream = default;
         SeekableInputSnapshot? snapshot = null;
@@ -355,14 +467,20 @@ public static class PssAudioExtractor
             snapshot = SeekableInputSnapshot.CreateGenerated((adsBytes, token) =>
             {
                 byte? audioStreamId = null;
-                while (TryReadNextPacket(stream, out var streamId, out var packet, token))
+                while (TryReadNextPacket(stream, out var streamId, out var packet, playbackFacts, token))
                 {
                     token.ThrowIfCancellationRequested();
-                    if (streamId != PrivateStream1Id ||
-                        !TryFindPrivateAudioPayload(packet, out var candidateStreamId, out var payload))
+                    playbackFacts?.ObservePacket(streamId, packet);
+                    if (streamId != PrivateStream1Id)
                     {
                         continue;
                     }
+                    if (!TryFindPrivateAudioPayload(packet, out var candidateStreamId, out var payload))
+                    {
+                        playbackFacts?.ObserveUnrecognizedPrivatePacket();
+                        continue;
+                    }
+                    playbackFacts?.ObservePrivateAudio(candidateStreamId);
                     audioStreamId ??= candidateStreamId;
                     if (candidateStreamId != audioStreamId.Value)
                     {
@@ -375,6 +493,7 @@ public static class PssAudioExtractor
                         {
                             continue;
                         }
+                        playbackFacts?.ObserveAdsHeader(packet, payload, adsOffset);
                         adsBytes.Write(payload[adsOffset..]);
                         sawAdsHeader = true;
                     }
@@ -402,7 +521,8 @@ public static class PssAudioExtractor
             failure = ex;
             PromoteGeneratedRetirement(ex);
             if (AudioProcessRetirement.HasRetirement(ex) ||
-                ex is OperationCanceledException && cancellationToken.IsCancellationRequested)
+                ex is OperationCanceledException && cancellationToken.IsCancellationRequested ||
+                playbackFacts is not null && ex is not InvalidDataException)
             {
                 throw;
             }
@@ -581,12 +701,13 @@ public static class PssAudioExtractor
     /// <param name="stream">The borrowed readable PSS cursor, advanced without being closed.</param>
     /// <param name="streamId">The accepted MPEG stream identifier when a complete packet is returned.</param>
     /// <param name="packet">At most 65,535 newly owned bytes, or an empty/truncated packet on false.</param>
+    /// <param name="playbackFacts">Optional playback collector notified when a declared packet is truncated.</param>
     /// <param name="cancellationToken">Cancels prefix scanning, payload reads and pack stuffing.</param>
     /// <returns>True for one complete packet; false at EOF or a truncated declared packet.</returns>
     /// <exception cref="OperationCanceledException">The requested packet scan is canceled.</exception>
     /// <exception cref="IOException">The original cursor fails while supplying packet bytes.</exception>
     private static bool TryReadNextPacket(Stream stream, out byte streamId, out byte[] packet,
-        CancellationToken cancellationToken)
+        PssPlaybackPacketFacts? playbackFacts, CancellationToken cancellationToken)
     {
         packet = [];
         streamId = 0;
@@ -598,6 +719,7 @@ public static class PssAudioExtractor
                 case PackHeaderId:
                     if (!TrySkipPackHeader(stream, cancellationToken))
                     {
+                        playbackFacts?.MarkTruncated();
                         return false;
                     }
 
@@ -611,12 +733,14 @@ public static class PssAudioExtractor
                         var packetLength = ReadUInt16BigEndian(stream);
                         if (packetLength < 0)
                         {
+                            playbackFacts?.MarkTruncated();
                             return false;
                         }
 
                         packet = new byte[packetLength];
                         if (!TryReadExactly(stream, packet, cancellationToken))
                         {
+                            playbackFacts?.MarkTruncated();
                             return false;
                         }
 
