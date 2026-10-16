@@ -18,6 +18,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using NeversoftMultitool.Core.Formats.Video;
+using NeversoftMultitool.Core.Formats.Audio;
 
 namespace NeversoftMultitool;
 
@@ -291,19 +292,28 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         }
 
         string previewPath;
-        bool useSharedContainer;
+        MediaDecoderRequirements? containerRequirements;
         try
         {
             token.ThrowIfCancellationRequested();
             previewPath = stagedPreview?.Path ?? entry.Source.FileSystemPath
                 ?? throw new InvalidOperationException("The video source has no prepared input path.");
-            // Qualify only the shortcut, retaining content-based private-audio preparation.
-            useSharedContainer = await Task.Run(() => UsesSharedContainerPlayback(previewPath), token);
+            // Qualify the original container without allowing a video-only decoder to hide private audio.
+            containerRequirements = await Task.Run(
+                () => GetSharedContainerRequirements(previewPath, entry.FileName, token), token);
             token.ThrowIfCancellationRequested();
         }
         catch (Exception failure)
         {
-            if (stagedPreview is not null)
+            if (VideoConversionOperation.GetRetirement(failure) is { } inspectionRetirement)
+            {
+                // An incomplete ADS retirement still depends on these exact prepared bytes and source generation.
+                var sourceLease = sourceOwner.AcquireLease();
+                RetainSourceRetirement(stagedPreview is null
+                    ? new MediaInputOwner(inspectionRetirement, sourceLease)
+                    : new MediaInputOwner(inspectionRetirement, stagedPreview, sourceLease));
+            }
+            else if (stagedPreview is not null)
             {
                 await RetirePreparedStageAsync(new MediaInputOwner(stagedPreview), failure);
             }
@@ -318,11 +328,11 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             }
             return;
         }
-        if (useSharedContainer)
+        if (containerRequirements is not null)
         {
             // The existing stage transfers on entry; no second archive copy is needed.
             await StartSharedCodecPlaybackAsync(entry, sourceOwner, reference, autoplayVersion, generation, token,
-                stagedPreview, ffmpegAvailable);
+                stagedPreview, ffmpegAvailable, containerRequirements);
             return;
         }
 
@@ -645,15 +655,29 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     private static bool OrdinalIsVid(string fileName)
         => fileName.EndsWith(".vid", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Qualifies original-container playback without bypassing the existing private-audio adapters.</summary>
-    /// <param name="preparedPath">The original or completed private stage, retained unchanged during these bounded header checks.</param>
-    /// <returns>True only for the existing ordinary-video format gate outside PSS/PSMF audio preparation.</returns>
-    /// <remarks>A false result preserves the original conversion route; native codec admission still examines actual bytes.</remarks>
-    private static bool UsesSharedContainerPlayback(string preparedPath) =>
-        FfmpegVideoFormats.IsFfmpegVideo(preparedPath) &&
-        !OrdinalFileName.HasExtension(preparedPath, ".pss") &&
-        !OrdinalFileName.HasExtension(preparedPath, ".pmf") &&
-        !FfmpegVideoFormats.IsPsmf(preparedPath);
+    /// <summary>Qualifies original-container playback while retaining application-specific private audio requirements.</summary>
+    /// <param name="preparedPath">The unchanged loose file or retained private archive stage.</param>
+    /// <param name="originalFileName">The source name used for explicit application format admission.</param>
+    /// <param name="cancellationToken">Cancels bounded PSS inspection before playback preparation.</param>
+    /// <returns>Required selected tracks, or null to preserve the existing complete conversion route.</returns>
+    /// <exception cref="InvalidDataException">A recognized PSS packet listing is malformed.</exception>
+    /// <exception cref="IOException">Original reads or temporary ADS retirement fail.</exception>
+    /// <exception cref="OperationCanceledException">Source inspection is canceled.</exception>
+    private static MediaDecoderRequirements? GetSharedContainerRequirements(string preparedPath,
+        string originalFileName, CancellationToken cancellationToken)
+    {
+        // PSMF carries separately interpreted private ATRAC audio, including files with a generic PSS suffix.
+        if (OrdinalFileName.HasExtension(preparedPath, ".pmf") || FfmpegVideoFormats.IsPsmf(preparedPath))
+        {
+            return null;
+        }
+        if (PssPlaybackPolicy.IsPss(new MediaDecoderInput(preparedPath, Path.GetFileName(originalFileName))))
+        {
+            using var stream = File.OpenRead(preparedPath);
+            return PssPlaybackPolicy.GetRequirements(PssAudioExtractor.InspectForPlayback(stream, cancellationToken));
+        }
+        return FfmpegVideoFormats.IsFfmpegVideo(preparedPath) ? MediaDecoderRequirements.None : null;
+    }
 
     /// <summary>Lets Windows admit the original input before the shared FFmpeg/application codec chain and native delivery bridge.</summary>
     /// <param name="entry">The exact loose or archived occurrence.</param>
@@ -662,16 +686,17 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     /// <param name="autoplayVersion">Captured pane activation.</param><param name="generation">Selection identity.</param>
     /// <param name="token">Cancellation for the complete playback lifetime.</param>
     /// <param name="preparedStage">Optional validated archive stage; ownership transfers on entry, including a rejected factory.</param>
-    /// <param name="ffmpegAvailable">Captured legacy conversion capability for ordinary qualified containers; STR/VID keep the default.</param>
+    /// <param name="ffmpegAvailable">Captured legacy conversion capability after clean final provider decline; STR/VID keep the default.</param>
+    /// <param name="requirements">Required selected source tracks; null preserves ordinary container admission.</param>
     private async Task StartSharedCodecPlaybackAsync(SfdFileEntry entry, MediaInputOwner sourceOwner, AssetReference? reference,
         long? autoplayVersion, long generation, CancellationToken token, ArchiveVideoTempFile? preparedStage = null,
-        bool ffmpegAvailable = false)
+        bool ffmpegAvailable = false, MediaDecoderRequirements? requirements = null)
     {
         var stageOwner = preparedStage is null ? null : new MediaInputOwner(preparedStage);
         try
         {
             await ReplaceSharedCodecInputAsync(entry, sourceOwner, reference, autoplayVersion, generation,
-                preparedStage, stageOwner, ffmpegAvailable, token);
+                preparedStage, stageOwner, ffmpegAvailable, requirements, token);
         }
         catch (Exception failure)
         {
@@ -697,11 +722,13 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     /// <param name="preparedStage">The already completed original-name stage, or null for the existing path.</param>
     /// <param name="stageOwner">The stage root retained by the caller until adoption or failure finishes.</param>
     /// <param name="ffmpegAvailable">Captured legacy conversion capability, used only after clean universal decoded decline.</param>
+    /// <param name="requirements">Selected-track requirements established by the application source inspection.</param>
     /// <returns>Completion after native source admission, with playback retaining its independent source and stage leases.</returns>
     /// <remarks>Shared owns late native replacement; the optional hook only prepares an eligible converted input.</remarks>
     private async Task ReplaceSharedCodecInputAsync(SfdFileEntry entry, MediaInputOwner sourceOwner,
         AssetReference? reference, long? autoplayVersion, long generation,
-        ArchiveVideoTempFile? preparedStage, MediaInputOwner? stageOwner, bool ffmpegAvailable, CancellationToken token)
+        ArchiveVideoTempFile? preparedStage, MediaInputOwner? stageOwner, bool ffmpegAvailable,
+        MediaDecoderRequirements? requirements, CancellationToken token)
     {
         var decoders = _decoders ?? throw new InvalidOperationException("Video codec providers were not configured.");
         MediaDecoderProvidersDeclinedException? conversionWithoutOutput = null;
@@ -732,9 +759,11 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
                             return staged.Path;
                         }, preparationToken);
                     }
-                    var input = new MediaDecoderInput(path, Path.GetFileName(entry.FileName), reference);
-                    // This flag was captured only by the qualified ordinary-container route; STR/VID pass false.
-                    NativeMediaFinalDeclineRecovery? lateRecovery = ffmpegAvailable
+                    var input = new MediaDecoderInput(path, Path.GetFileName(entry.FileName), reference, requirements);
+                    // Only ordinary native tracks can use late converted selection mapping. Engine-private PSS
+                    // requirements deliberately use the decoded provider route before native playback starts.
+                    NativeMediaFinalDeclineRecovery? lateRecovery = ffmpegAvailable &&
+                        (requirements is null || requirements.Tracks.All(track => track.Codec is null && track.NativeId is null))
                         ? (context, inputLease, recoveryToken) => RecoverLateConvertedPreviewAsync(
                             context, inputLease, input, entry, generation, recoveryToken)
                         : null;

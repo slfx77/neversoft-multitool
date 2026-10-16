@@ -56,13 +56,52 @@ internal static class PssPlaybackTestData
     /// <param name="ads">The independent ADS fragment, including its header only when authored by the caller.</param>
     /// <param name="timestamp">The original packet PTS, or null.</param>
     /// <param name="streamId">The A0–AF native private identity.</param>
+    /// <param name="enginePrefix">Whether FF precedes the native ID at the declared PES payload boundary.</param>
     /// <returns>The complete private PES fixture.</returns>
-    internal static byte[] Private(ReadOnlySpan<byte> ads, long? timestamp, byte streamId = 0xA0)
+    internal static byte[] Private(ReadOnlySpan<byte> ads, long? timestamp, byte streamId = 0xA0, bool enginePrefix = false)
     {
+        if (enginePrefix)
+        {
+            return EnginePrivate(ads, timestamp, streamId);
+        }
         var payload = new byte[3 + ads.Length];
         payload[0] = streamId;
         ads.CopyTo(payload.AsSpan(3));
         return Pes(0xBD, payload, timestamp);
+    }
+
+    /// <summary>Writes the source engine's FF/native-ID/00/00 private prefix at the declared PES payload boundary.</summary>
+    /// <param name="ads">The original independently authored ADS header or continuation fragment.</param>
+    /// <param name="timestamp">The packet PTS candidate, or null without inventing a continuation clock.</param>
+    /// <param name="streamId">The native A0–AF private identity.</param>
+    /// <returns>The complete bounded engine-prefix private PES packet.</returns>
+    internal static byte[] EnginePrivate(ReadOnlySpan<byte> ads, long? timestamp, byte streamId = 0xA0)
+    {
+        var payload = new byte[4 + ads.Length];
+        payload[0] = 0xFF;
+        payload[1] = streamId;
+        ads.CopyTo(payload.AsSpan(4));
+        return Pes(0xBD, payload, timestamp);
+    }
+
+    /// <summary>Splits independent ADS bytes across engine-prefix packets without deriving timestamps from byte positions.</summary>
+    /// <param name="ads">The complete independently authored ADS header and body.</param>
+    /// <param name="maximumPayload">The bounded ADS fragment extent, excluding the private/PES prefixes.</param>
+    /// <returns>The complete selected stream, with a first-packet PTS and untimestamped continuations.</returns>
+    internal static byte[] PacketizeEngineAds(ReadOnlySpan<byte> ads, int maximumPayload = 65000)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPayload);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumPayload, 65000);
+        using var output = new MemoryStream();
+        var first = true;
+        while (!ads.IsEmpty)
+        {
+            var count = Math.Min(maximumPayload, ads.Length);
+            output.Write(EnginePrivate(ads[..count], first ? 3938L : null));
+            first = false;
+            ads = ads[count..];
+        }
+        return output.ToArray();
     }
 
     /// <summary>Concatenates caller-authored packets without adding padding or changing their boundaries.</summary>
