@@ -1,6 +1,39 @@
 # Neversoft common-workflow handoff
 
-## Current nested Deflate checkpoint — October 16
+## Current physical Deflate checkpoint — October 16
+
+Source `a8c571aa08834816fa705d6067307790e7a0d005` retains exact Shared
+`692e6ace083050b91669a2fe545e95e06aa1a151`. Physical Deflate PAK/PAB preparation
+now uses bounded decoded snapshots through the same helper as nested archives.
+The preparation also serves direct extraction. Original primary/PAB handles,
+borrowed cursors and decoded snapshots retire in order; no naming path is
+reopened. Independent requested member streams survive archive retirement.
+Raw file admission, LZSS weak arrays/reloads, catalogs and empty/stub policies remain.
+
+All 46 distinct affected cases pass without skips, including 21 new cases.
+The final corrected preparation class repeats 15 cases; the other 31 passed on
+the same unchanged application and unchanged test sources. Full isolated portable
+and Windows builds pass with 311/288 existing warnings, zero errors and no
+findings in changed runtime files. Final focused compilation takes 8.73 seconds,
+with six existing linked-type/package warnings and no selected-file findings.
+The intentional sync-dispose bridge assertion has a narrow documented S6966
+exception. Actual portable/native PDBs match all five runtime files; the final
+test PDB matches all six selected classes and its application matches the producer.
+
+Initial missing-import, stale-plan rejection, two report-option admission errors
+(no tests executed), and the test reader's three oversized raw-read failures
+remain recorded. Test-only fixes did not repeat application builds. The final
+171 temporary files (72,597,997 bytes) are removed; earlier focused attempts were
+also cleaned. Shared's exact focused profile is committed at `f6f1fae6` with 47
+passing Python helper checks.
+
+Inherited staging/four deletions, README and consumer pin remain unchanged.
+No GUI input after physical Escape. Native/corpus, clean recursive builds,
+platform/publish, broader quality/licensing and M1-M6/TB1-TB6 remain open.
+LZSS buffering, explicit whole-array APIs and proportional temporary disk remain
+separate costs. [Receipt](../../Multitool.Shared/docs/validation/nmt-physical-deflate-capture-20261016.json).
+
+## Prior nested Deflate checkpoint — October 16
 
 Source `1c3274d00437558c74742701ad17bf745e0d760a` keeps exact Shared
 `692e6ace083050b91669a2fe545e95e06aa1a151`. Nested Deflate-wrapped PAK/PAB
