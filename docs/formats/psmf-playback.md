@@ -12,10 +12,29 @@ output directory. Prepared-file retirement follows decoder retirement; a failed
 deletion retains the exact owner and path for an explicit retry. No complete
 movie or decoded PCM buffer is added.
 
-Direct decoded playback is **not registered yet**. Windows-first admission and
-the existing conversion fallback retain their current behavior. OMA extraction
-removes original PSMF timestamps, so opening the OMA alone cannot establish its
-relationship to the video clock.
+The application provider is now implemented and registered after Windows and
+Shared's optional FFmpeg fallback. Its affected portable tests and Windows build pass; native GUI acceptance
+remains open. The provider verifies original
+PSMF bytes and the revision-0012 track inventory before opening codec components.
+It combines original H.264 video with privately demuxed ATRAC3+ audio through
+Shared's existing decoder/session and MediaPlayerElement bridge. No full movie
+transcode or application frame timer is added. Clean unavailable components can
+use the existing conversion fallback; malformed source, I/O, cancellation and
+pending cleanup remain failures.
+
+`PsmfAudioClock` binds PES PTS to pointer-selected access units and retains at most
+1,048,576 anchors. Reads stop at anchor boundaries. Rational sample progression
+preserves quantization and positive gaps. The audio clock's whole 33-bit wrap
+epoch is aligned to the actual decoded video clock; a half-period ambiguity
+remains unsupported rather than moving tracks to an invented common start.
+Original private-stream identity replaces the generated OMA track identity.
+
+`PsmfAudioDecoder` keeps the full decoded capacity, with no inferred trim or mute.
+Seeking resets the child decoder to its own origin, replays/discards bounded
+4,096-frame windows and returns the actual source-clock sample position. A
+canceled or failed seek blocks reads until a complete seek succeeds. Its existing
+Shared owner retires the decoder before the generated OMA file. Waveform identity
+includes the actual codec identity and original clock recipe.
 
 ## Established timing inputs
 
@@ -49,23 +68,24 @@ This is not evidence for discarding exactly 2,048 source samples or clipping PCM
 at the header end. Emulator policy is distinct from verified THUG2 scheduling
 and Sony hardware behavior.
 
-## Next integration
+## Remaining acceptance
 
-1. Associate validated source PTS with the pointer-selected AU. Preserve original
-   occurrence identity, timestamp quantization and supported wrap/discontinuity rules.
-2. Adapt bounded OMA PCM reads onto that source timeline. Keep decoder state,
-   source-derived timing and any explicit presentation policy separate.
-3. Seek by reopening/replaying from frame zero and discarding bounded windows;
-   compare linear and seeked PCM rather than assuming arbitrary-AU decoder restart.
-4. Compose the mapped audio child with original H.264 video through Shared's
-   existing decoder/session and native clock. Drain children before releasing
-   OMA, preparation and original source ownership.
-5. Verify first-frame readiness, audio/video timing, pause/seek/replay,
-   cancellation, replacement and failed retirement in the actual consumer.
+Normal Full portable, test-project and Windows consumer builds pass with
+313/625/290 warnings, zero errors and no findings in the changed files. The
+initial provider/nullability and test-only analyzer findings were repaired before
+acceptance. All 201 affected cases pass, including 84 new cases, real H.264 and
+ATRAC samples from the compact original movie, exact OMA bytes and repeatable PCM
+after a reset/replay seek. Four explicit corpus cases remain unrun. Fourteen
+source/PDB bindings and two actual test deployments match. These are component
+and compiled-consumer results, not a full suite or native playback claim.
 
-The scoped implementation can proceed using these contracts without requiring
-hardware capture first. Exact game scheduling and hardware parity remain wider
-acceptance work. No new delay, trim or player-mute policy has been implemented.
+The native player still needs first-frame readiness, audible A/V synchronization,
+pause/seek/replay, source replacement and shutdown verification. Exact THUG2
+scheduling and hardware parity remain separate from source-grounded codec
+composition. Additional PSMF revisions or unsupported clock discontinuities
+require their own evidence before admission; no flag silently enables them.
 
-Primary-reference details and measured packet coordinates are recorded in
+Pinned primary references and measured packet coordinates are recorded in
 `Multitool.Shared/TestOutput/nmt-psmf-prepared-input-20261016/timing-references.json`.
+Current implementation qualification is recorded separately under
+`Multitool.Shared/TestOutput/nmt-psmf-playback-20261016/`.
