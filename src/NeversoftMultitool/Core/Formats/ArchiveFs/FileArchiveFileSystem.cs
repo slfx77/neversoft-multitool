@@ -149,14 +149,15 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
         }, openPrimary);
     }
 
-    /// <summary>Captures one PAK and its selected PAB or MPK for metadata, members and wrapped-buffer reloads.</summary>
+    /// <summary>Captures one PAK and its selected PAB or MPK for metadata and subsequent member reads.</summary>
     /// <param name="path">The original primary path supplying platform semantics and companion selection.</param>
     /// <param name="openPrimary">Optional primary opener; every returned handle is consumed before further I/O.</param>
     /// <param name="openCompanion">Optional selected-companion opener, with the same ownership transfer.</param>
-    /// <returns>A raw file filesystem or an owned weak-buffer filesystem; empty wrapped tables retain their null result.</returns>
-    /// <remarks>Raw admission reads the complete original before metadata. Wrapped inputs reuse existing decoders
-    /// and arrays. Preparations and borrowed cursors retire before publication; marked failures keep their original
-    /// prerequisites ahead of captured companion and primary handles. No reload opens a naming path.</remarks>
+    /// <returns>A raw file, bounded Deflate snapshot or LZSS weak-buffer filesystem; empty wrapped tables retain their null result.</returns>
+    /// <remarks>Raw admission reads the complete original before metadata. Deflate retains decoded private files
+    /// and their preparation until filesystem retirement; LZSS retains its existing weak arrays and reloads.
+    /// Marked failures keep original prerequisites ahead of captured companion and primary handles.
+    /// Neither snapshot reads nor weak-buffer reloads reopen a naming path.</remarks>
     internal static IArchiveFileSystem? OpenPakWithListing(string path,
         Func<string, SafeFileHandle>? openPrimary = null, Func<string, SafeFileHandle>? openCompanion = null)
     {
@@ -208,11 +209,20 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
             }
 
             byte[]? companionData = null;
+            Stream? companionCoordinates = null;
             if (codec != PakArchive.PakWrapperCodec.None && companionHandle is not null)
             {
                 var companion = new ReadOnlyFileRangeStream(companionHandle, 0, companionLength);
                 cursorOwner = new MediaInputOwner(new ExploreArchiveOwner(companion), cursorOwner);
-                companionData = prepared.GetCompanion(companion)?.ReadAllBytes();
+                var companionPayload = prepared.GetCompanion(companion);
+                if (codec == PakArchive.PakWrapperCodec.Deflate)
+                {
+                    companionCoordinates = companionPayload?.GetPayloadStream();
+                }
+                else
+                {
+                    companionData = companionPayload?.ReadAllBytes();
+                }
             }
             if (entries is null)
             {
@@ -235,6 +245,12 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
             else if (entries.Count == 0)
             {
                 filesystem = null;
+            }
+            else if (codec == PakArchive.PakWrapperCodec.Deflate)
+            {
+                var retainedOwner = new MediaInputOwner(preparationOwner, cursorOwner, sourceOwner);
+                return CapturedArchiveFileSystem.CreatePhysicalPak(path, entries,
+                    prepared.Data.GetPayloadStream(), companionCoordinates, retainedOwner);
             }
             else
             {

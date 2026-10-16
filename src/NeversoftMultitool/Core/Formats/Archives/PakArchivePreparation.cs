@@ -1,21 +1,31 @@
+// SPDX-License-Identifier: 0BSD
+
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Processes;
+
 namespace NeversoftMultitool.Core.Formats.Archives;
 
-/// <summary>Retains PAK parsing coordinates and any decoded wrapper buffers without owning original inputs.</summary>
+/// <summary>Retains PAK parsing coordinates and private decoded storage without owning original inputs.</summary>
 /// <remarks>
 ///     Capture this holder before initialization so failed preparation remains reachable for cleanup.
 ///     Callers serialize initialization, metadata, extraction and disposal with their existing input owner.
-///     Wrapped inputs retain decoded buffers; Deflate reads original streams directly while LZSS retains its
-///     existing whole-file buffering. Raw inputs use a bounded parser cache.
+///     Deflate uses bounded private snapshots; LZSS retains its existing whole-file buffering. Raw inputs use
+///     a bounded parser cache. Retirement closes views before snapshots and never closes borrowed originals.
 /// </remarks>
 internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
 {
     private readonly Stream _source;
     private PakArchiveData? _data;
     private PakArchiveData? _companionData;
+    private SeekableInputSnapshot? _snapshot;
+    private SeekableInputSnapshot? _companionSnapshot;
+    private IAsyncDisposable? _pendingRetirement;
     private Stream? _companionSource;
     private PakArchive.PakWrapperCodec _codec;
     private bool _isArchive;
     private bool _companionInitialized;
+    private bool _closing;
     private bool _disposed;
 
     /// <summary>Validates borrowed capabilities and the naming path without seeking, reading or inspecting length.</summary>
@@ -69,32 +79,70 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
         }
     }
 
-    /// <summary>Probes the bounded raw view first, then borrows Deflate input or retains the existing LZSS fallback.</summary>
+    /// <summary>Probes raw coordinates, validates a bounded Deflate snapshot, then retains the existing LZSS fallback.</summary>
+    /// <exception cref="IOException">Original input, temporary storage or rejected-snapshot retirement fails.</exception>
+    /// <remarks>Invalid decoded tables retire before the original LZSS fallback; a failed retirement closes admission.</remarks>
     internal void Initialize()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(_closing, this);
         if (IsInitialized)
         {
             return;
         }
-        _source.Position = 0;
-        _data ??= new PakArchiveData(_source);
-        if (PakArchive.IsPakTable(_data))
+        try
         {
-            _isArchive = true;
-        }
-        else
-        {
-            var (decoded, codec) = PakArchive.DecodeWrapper(_source);
-            if (codec != PakArchive.PakWrapperCodec.None)
+            _source.Position = 0;
+            _data ??= new PakArchiveData(_source);
+            if (PakArchive.IsPakTable(_data))
+            {
+                _isArchive = true;
+            }
+            else
             {
                 _data.Dispose();
-                _data = new PakArchiveData(decoded);
+                _data = null;
+                _source.Position = 0;
+                _snapshot = PakDeflateSnapshot.TryCreate(_source);
+                if (_snapshot is not null)
+                {
+                    _data = new PakArchiveData(_snapshot.Stream);
+                    if (PakArchive.IsPakTable(_data))
+                    {
+                        _codec = PakArchive.PakWrapperCodec.Deflate;
+                        _isArchive = true;
+                    }
+                    else
+                    {
+                        _data.Dispose();
+                        _data = null;
+                        try
+                        {
+                            _snapshot.Dispose();
+                            _snapshot = null;
+                        }
+                        catch
+                        {
+                            _closing = true;
+                            throw;
+                        }
+                    }
+                }
+                if (_codec != PakArchive.PakWrapperCodec.Deflate)
+                {
+                    var (decoded, codec) = PakArchive.DecodeLzssOrRaw(_source);
+                    _data = new PakArchiveData(decoded);
+                    _codec = codec;
+                    _isArchive = codec != PakArchive.PakWrapperCodec.None;
+                }
             }
-            _codec = codec;
-            _isArchive = codec != PakArchive.PakWrapperCodec.None;
+            IsInitialized = true;
         }
-        IsInitialized = true;
+        catch (Exception failure)
+        {
+            _closing |= _snapshot is not null;
+            RetainPreparationFailure(failure);
+            throw;
+        }
     }
 
     /// <summary>Prepares the exact captured companion lazily and reuses its raw or decoded coordinates.</summary>
@@ -120,22 +168,43 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
         {
             throw new ArgumentException("PAK companion must be readable and seekable.", nameof(companion));
         }
-        _companionSource = companion;
-        companion.Position = 0;
-        _companionData ??= new PakArchiveData(companion);
-        if (_companionData.Length <= 32)
+        try
         {
-            _companionData.Dispose();
-            _companionData = null;
+            _companionSource = companion;
+            companion.Position = 0;
+            _companionData ??= new PakArchiveData(companion);
+            if (_companionData.Length <= 32)
+            {
+                _companionData.Dispose();
+                _companionData = null;
+            }
+            else if (_codec == PakArchive.PakWrapperCodec.Deflate)
+            {
+                companion.Position = 0;
+                _companionSnapshot = PakDeflateSnapshot.TryCreate(companion);
+                if (_companionSnapshot is null)
+                {
+                    throw new InvalidDataException(
+                        "PAK companion .pab did not inflate with the archive's deflate wrapper.");
+                }
+                _companionData.Dispose();
+                _companionData = new PakArchiveData(_companionSnapshot.Stream);
+            }
+            else if (_codec != PakArchive.PakWrapperCodec.None)
+            {
+                var decoded = DecodeCompanion(_companionData, _codec);
+                _companionData.Dispose();
+                _companionData = new PakArchiveData(decoded);
+            }
+            _companionInitialized = true;
+            return _companionData;
         }
-        else if (_codec != PakArchive.PakWrapperCodec.None)
+        catch (Exception failure)
         {
-            var decoded = DecodeCompanion(_companionData, _codec);
-            _companionData.Dispose();
-            _companionData = new PakArchiveData(decoded);
+            _closing |= _companionSnapshot is not null;
+            RetainPreparationFailure(failure);
+            throw;
         }
-        _companionInitialized = true;
-        return _companionData;
     }
 
     /// <summary>Reuses the original companion decode bridge without preparing another primary coordinate array.</summary>
@@ -164,33 +233,69 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
     /// <summary>Rejects use after retirement or before the primary preparation has completed.</summary>
     private void EnsureInitialized()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(_closing, this);
         if (!IsInitialized)
         {
             throw new InvalidOperationException("The PAK input has not completed preparation.");
         }
     }
 
-    /// <summary>Releases private views and decoded buffers; original streams stay with their responsible owner.</summary>
+    /// <summary>Retains already attempted partial-storage cleanup without retrying it or releasing borrowed originals.</summary>
+    /// <param name="failure">The original preparation failure and its known completed retirement markers.</param>
+    /// <remarks>The same holder is published for explicit retry; no metadata or extraction resumes after failed cleanup.</remarks>
+    private void RetainPreparationFailure(Exception failure)
+    {
+        var pending = AssetInputRetirement.GetRetirement(failure, "PakArchivePreparation.PendingRetirement",
+            [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]], []);
+        if (pending is not null)
+        {
+            _pendingRetirement = pending;
+            _closing = true;
+        }
+        if (_closing)
+        {
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = this;
+        }
+    }
+
+    /// <summary>Retires private views and snapshots in order while leaving every original source open.</summary>
+    /// <remarks>Failed cleanup closes admission and remains retryable through this same holder.</remarks>
     public void Dispose()
+    {
+        AssetInputRetirement.RetireOwner(new MediaInputOwner(this));
+    }
+
+    /// <summary>Drains marked prerequisites, views and decoded snapshots before marking retirement complete.</summary>
+    /// <returns>Completion after private resources retire; a failed stage is retained for explicit retry.</returns>
+    public async ValueTask DisposeAsync()
     {
         if (_disposed)
         {
             return;
         }
-        _companionData?.Dispose();
-        _companionData = null;
-        _data?.Dispose();
-        _data = null;
-        _companionSource = null;
-        _disposed = true;
-    }
-
-    /// <summary>Provides owner-compatible retirement without invoking disposal on any borrowed source.</summary>
-    /// <returns>A completed task after the private memory resources have been released.</returns>
-    public ValueTask DisposeAsync()
-    {
-        Dispose();
-        return ValueTask.CompletedTask;
+        _closing = true;
+        try
+        {
+            if (_pendingRetirement is not null)
+            {
+                await _pendingRetirement.DisposeAsync().ConfigureAwait(false);
+                _pendingRetirement = null;
+            }
+            _companionData?.Dispose();
+            _companionData = null;
+            _data?.Dispose();
+            _data = null;
+            _companionSnapshot?.Dispose();
+            _companionSnapshot = null;
+            _snapshot?.Dispose();
+            _snapshot = null;
+            _companionSource = null;
+            _disposed = true;
+        }
+        catch (Exception failure)
+        {
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = this;
+            throw;
+        }
     }
 }

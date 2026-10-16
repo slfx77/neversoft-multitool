@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: 0BSD
 
 using System.IO.Compression;
-using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Media.Processes;
 
-namespace NeversoftMultitool.Core.Formats.ArchiveFs;
+namespace NeversoftMultitool.Core.Formats.Archives;
 
 /// <summary>Prepares existing headerless PAK Deflate coordinates without retaining a complete decoded array.</summary>
 internal static class PakDeflateSnapshot

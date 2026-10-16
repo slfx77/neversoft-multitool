@@ -8,7 +8,7 @@ using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 
-/// <summary>Reads nested PKR, PRE-family, SDAT, mobile and raw or Deflate-wrapped PAK archives from bounded captures.</summary>
+/// <summary>Reads captured nested archives and physical Deflate-wrapped PAKs from bounded snapshots.</summary>
 /// <remarks>The caller retains its source lease and drains reads before filesystem disposal. Member preparation
 /// is serialized; admitted member cursors own separate snapshots and survive this filesystem's retirement.
 /// The original grammars, eager complete-input admission and requested-entry array API remain unchanged.</remarks>
@@ -43,6 +43,38 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
         _primary = primary;
         _companion = companion;
         _inputOwner = inputOwner;
+    }
+
+    /// <summary>Adopts prepared coordinates with their original physical archive identity.</summary>
+    /// <param name="path">The original display and container path, never reopened for member reads.</param>
+    /// <param name="entries">The complete ordered catalog parsed from these same coordinates.</param>
+    /// <param name="primary">The stable primary coordinate stream retained by the owner.</param>
+    /// <param name="companion">The selected stable companion coordinate stream, or null.</param>
+    /// <param name="inputOwner">The retryable owner transferred after successful construction.</param>
+    private CapturedArchiveFileSystem(string path, List<ArchiveEntry> entries, Stream primary,
+        Stream? companion, MediaInputOwner inputOwner)
+        : base(Path.GetFileName(path), path, ArchiveAssetType.Pak, 0, entries, null)
+    {
+        _primary = primary;
+        _companion = companion;
+        _inputOwner = inputOwner;
+    }
+
+    /// <summary>Adopts a physical Deflate PAK's prepared coordinates and original source lifetime without copying.</summary>
+    /// <param name="path">The original primary display and container path, never reopened.</param>
+    /// <param name="entries">The unchanged descriptors parsed from the same decoded primary.</param>
+    /// <param name="primary">The prepared primary snapshot stream.</param>
+    /// <param name="companion">The prepared selected PAB snapshot stream, or null.</param>
+    /// <param name="inputOwner">The owner retiring preparation, borrowed cursors and original handles in order.</param>
+    /// <returns>The filesystem owning these inputs after successful construction.</returns>
+    /// <exception cref="ArgumentNullException">A required coordinate, catalog or owner is null.</exception>
+    internal static CapturedArchiveFileSystem CreatePhysicalPak(string path, List<ArchiveEntry> entries,
+        Stream primary, Stream? companion, MediaInputOwner inputOwner)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        ArgumentNullException.ThrowIfNull(primary);
+        ArgumentNullException.ThrowIfNull(inputOwner);
+        return new CapturedArchiveFileSystem(path, entries, primary, companion, inputOwner);
     }
 
     /// <summary>Captures a raw or Deflate-wrapped nested PAK and its exact optional sibling without container arrays.</summary>
