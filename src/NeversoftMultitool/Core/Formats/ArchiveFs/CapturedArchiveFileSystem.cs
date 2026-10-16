@@ -8,7 +8,7 @@ using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 
-/// <summary>Reads nested PKR, PRE-family, SDAT, mobile and unwrapped PAK archives from independent bounded captures.</summary>
+/// <summary>Reads nested PKR, PRE-family, SDAT, mobile and raw or Deflate-wrapped PAK archives from bounded captures.</summary>
 /// <remarks>The caller retains its source lease and drains reads before filesystem disposal. Member preparation
 /// is serialized; admitted member cursors own separate snapshots and survive this filesystem's retirement.
 /// The original grammars, eager complete-input admission and requested-entry array API remain unchanged.</remarks>
@@ -22,37 +22,38 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
         ["SeekableInputSnapshot.InputRetirement"]
     ];
     private readonly Lock _gate = new();
-    private readonly ArchiveSnapshotPreparation _preparation;
-    private readonly ArchiveSnapshotPreparation? _companion;
+    private readonly Stream _primary;
+    private readonly Stream? _companion;
     private readonly MediaInputOwner _inputOwner;
     private bool _disposed;
 
     /// <summary>Adopts a completely captured archive after the original member cursor has retired.</summary>
     /// <param name="parent">The borrowed original archive, never owned by this child.</param>
     /// <param name="entry">The exact selected occurrence, used only for original display identity.</param>
-    /// <param name="type">The original PKR, PRE, SDAT, mobile or unwrapped PAK interpretation.</param>
+    /// <param name="type">The original PKR, PRE, SDAT, mobile or PAK interpretation.</param>
     /// <param name="entries">The unchanged ordered catalog.</param>
-    /// <param name="preparation">The initialized holder of the private captured input.</param>
-    /// <param name="inputOwner">The existing owner retaining that holder through retryable retirement.</param>
-    /// <param name="companion">The exact selected PAK companion capture, or null when none was admitted.</param>
+    /// <param name="primary">The stable raw or decoded coordinates retained by the input owner.</param>
+    /// <param name="inputOwner">The existing owner retaining every private cursor through retryable retirement.</param>
+    /// <param name="companion">The exact selected PAK companion coordinates, or null when none was admitted.</param>
     private CapturedArchiveFileSystem(IArchiveFileSystem parent, ArchiveEntry entry, ArchiveAssetType type, List<ArchiveEntry> entries,
-        ArchiveSnapshotPreparation preparation, MediaInputOwner inputOwner, ArchiveSnapshotPreparation? companion = null)
+        Stream primary, MediaInputOwner inputOwner, Stream? companion = null)
         : base($"{parent.DisplayPath}::{entry.FullName}", parent.ContainerPath, type,
             parent.NestingDepth + 1, entries, parent)
     {
-        _preparation = preparation;
+        _primary = primary;
         _companion = companion;
         _inputOwner = inputOwner;
     }
 
-    /// <summary>Captures an unwrapped nested PAK and its exact optional sibling without whole-container arrays.</summary>
+    /// <summary>Captures a raw or Deflate-wrapped nested PAK and its exact optional sibling without container arrays.</summary>
     /// <param name="parent">The borrowed original filesystem, retained through admission by its caller.</param>
     /// <param name="entry">The exact primary occurrence; its name retains original platform interpretation.</param>
     /// <param name="cancellationToken">Cancels complete captures and admission, not subsequent child reads.</param>
-    /// <returns>The independently captured child, or null to retain the existing compressed-wrapper fallback.</returns>
-    /// <remarks>The bounded raw probe does not decode wrappers. Nonraw inputs close this probe cursor before
-    /// returning to the legacy array route. Raw inputs close both original cursors before publication. The
-    /// original descriptor-size companion gate, first path occurrence and unreadable-companion policy remain.</remarks>
+    /// <returns>The independently captured child, or null to retain the existing LZSS or unsupported-input fallback.</returns>
+    /// <remarks>Original bytes are captured and their cursor retired before probing. Deflate coordinates use
+    /// bounded private files; encoded captures retire once those decoded coordinates are admitted. No wrapped
+    /// input is published unless the unchanged PAK table probe succeeds. The descriptor-size companion gate,
+    /// first path occurrence and unreadable-companion policy remain. LZSS retains its weak-array fallback.</remarks>
     /// <exception cref="InvalidDataException">A raw table has no entries or a captured range violates its old limit.</exception>
     /// <exception cref="IOException">Capture or original-cursor retirement fails.</exception>
     /// <exception cref="OperationCanceledException">Capture or admission was canceled.</exception>
@@ -69,45 +70,61 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
         const string retirementPrefix = "CapturedArchiveFileSystem.NestedPakInput";
         var source = OpenOriginal(parent, entry, cancellationToken);
         var preparation = TakeNestedInput(source, "PAK", retirementPrefix);
-        var owner = new MediaInputOwner(preparation);
+        var encodedOwner = new MediaInputOwner(preparation);
+        var owner = encodedOwner;
         try
         {
+            InitializeNestedInput(preparation, cancellationToken);
+            var primary = preparation.Stream;
             bool isRaw;
-            using (var input = ArchiveSnapshotPreparation.BorrowInput(source, "PAK"))
-            using (var probe = new PakArchiveData(input))
+            using (var probe = new PakArchiveData(primary))
             {
                 isRaw = PakArchive.IsPakTable(probe);
             }
             cancellationToken.ThrowIfCancellationRequested();
-            if (!isRaw)
+            var wrapped = !isRaw;
+            if (wrapped)
             {
-                try
+                primary.Position = 0;
+                var decoded = PakDeflateSnapshot.TryCreate(primary, cancellationToken);
+                if (decoded is null)
                 {
-                    AssetInputRetirement.RetireOwner(owner);
+                    RetirePakInput(owner);
+                    return null;
                 }
-                catch (Exception failure)
+                owner = new MediaInputOwner(new ExploreArchiveOwner(decoded), owner);
+                primary = decoded.Stream;
+                using (var probe = new PakArchiveData(primary))
                 {
-                    failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
-                    throw;
+                    isRaw = PakArchive.IsPakTable(probe);
                 }
-                return null;
-            }
-
-            InitializeNestedInput(preparation, cancellationToken);
-            // Recheck the stable capture before the preparation API can choose a wrapper decoder.
-            using (var capturedProbe = new PakArchiveData(preparation.Stream))
-            {
-                if (!PakArchive.IsPakTable(capturedProbe))
+                if (!isRaw)
                 {
-                    throw new InvalidDataException("The captured nested PAK is not an unwrapped table.");
+                    RetirePakInput(owner);
+                    return null;
                 }
+                RetirePakInput(encodedOwner);
             }
             var companion = TryCapturePakCompanion(parent, entry, cancellationToken);
+            Stream? companionCoordinates = companion?.Stream;
             if (companion is not null)
             {
-                owner = new MediaInputOwner(companion, owner);
+                var companionOwner = new MediaInputOwner(companion);
+                owner = new MediaInputOwner(companionOwner, owner);
+                if (wrapped)
+                {
+                    var decoded = PakDeflateSnapshot.TryCreate(companionCoordinates!, cancellationToken);
+                    if (decoded is null)
+                    {
+                        throw new InvalidDataException(
+                            "PAK companion .pab did not inflate with the archive's deflate wrapper.");
+                    }
+                    owner = new MediaInputOwner(new ExploreArchiveOwner(decoded), owner);
+                    companionCoordinates = decoded.Stream;
+                    RetirePakInput(companionOwner);
+                }
             }
-            using var prepared = new PakArchivePreparation(preparation.Stream, entry.Name);
+            using var prepared = new PakArchivePreparation(primary, entry.Name);
             prepared.Initialize();
             var entries = PakArchive.GetFileList(prepared, companion is not null);
             if (entries.Count == 0)
@@ -116,11 +133,27 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
             }
             cancellationToken.ThrowIfCancellationRequested();
             return new CapturedArchiveFileSystem(parent, entry, ArchiveAssetType.Pak, entries,
-                preparation, owner, companion);
+                primary, owner, companionCoordinates);
         }
         catch (Exception failure)
         {
             AssetInputRetirement.RetireFailedAdmission(failure, [owner], retirementPrefix);
+            throw;
+        }
+    }
+
+    /// <summary>Retires a completed preparation without immediately retrying a failed cleanup during admission.</summary>
+    /// <param name="owner">The exact source or snapshot owner to retire.</param>
+    /// <exception cref="Exception">Cleanup fails; the same retryable owner remains on the original exception.</exception>
+    private static void RetirePakInput(MediaInputOwner owner)
+    {
+        try
+        {
+            AssetInputRetirement.RetireOwner(owner);
+        }
+        catch (Exception failure)
+        {
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
             throw;
         }
     }
@@ -232,7 +265,7 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
                 throw new InvalidDataException($"The nested {formatName} contains no entries.");
             }
             cancellationToken.ThrowIfCancellationRequested();
-            return new CapturedArchiveFileSystem(parent, entry, type, entries, preparation, owner);
+            return new CapturedArchiveFileSystem(parent, entry, type, entries, preparation.Stream, owner);
         }
         catch (Exception failure)
         {
@@ -402,7 +435,7 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
                 $"{DisplayPath}::{entry.FullName}: entry size {entry.Size} exceeds the 2 GB per-entry limit.");
         }
         var storedSize = checked((int)ArchiveEntryDecoder.GetStoredSize(Type, entry));
-        var source = _preparation.Stream;
+        var source = _primary;
         var position = entry.Offset;
         if (Type == ArchiveAssetType.Pak)
         {
@@ -413,12 +446,12 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
                     throw new InvalidDataException(
                         $"{DisplayPath}::{entry.FullName}: companion-resident entry but no data file found.");
                 }
-                source = _companion.Stream;
+                source = _companion;
             }
             else if (!IsRangeWithin(position, storedSize, source.Length) && _companion is not null)
             {
                 position -= source.Length;
-                source = _companion.Stream;
+                source = _companion;
             }
         }
         var sourceLength = source.Length;
