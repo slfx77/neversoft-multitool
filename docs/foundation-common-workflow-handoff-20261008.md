@@ -1,6 +1,41 @@
 # Neversoft common-workflow handoff
 
-## Current bounded Nitro conversion - October 16
+## Current bounded ADX conversion - October 16
+
+Source `3b5b0dfb0db5b1efb15a5fc25759334a4926b3df` retains exact clean Shared
+`5ee33b3c75dbb259618e2bdeb0fb3ad20bc92429`. The actual GUI/CLI operation now decodes
+physical, prepared and snapshotted ADX through one bounded block-group writer
+and existing Shared transactional output/WAV serialization. Public signatures,
+codec arithmetic, all 1..255 channels, final clipping, output names/results and
+original source-capture/retirement precedence remain. Decoder arrays total at
+most 260,355 bytes, independent of track length; existing encoded-input and
+PCM-size caps remain. Default OpenRead/ReadBytes and prepared byte arrays retain
+their existing allocation boundaries; source snapshots still use temporary disk.
+
+All 63 focused cases pass, including 29 new cases. Normal Full portable and
+Windows application builds pass with 313/290 warnings and no changed-file
+findings. The focused compile takes 6.22 seconds with six existing warnings;
+its 13-file input does not qualify the full test project. One real Dreamcast
+AMB_HANGAR.ADX produces the exact same 21,114,924-byte WAV as the previous decoder.
+Thirteen source/PDB bindings and two deployment files match.
+
+Deliberate repairs: all ADX output preserves an existing destination on failure
+or cancellation and rejects known original-path aliases. Mutable input ending
+after preflight now fails closed instead of publishing a short WAV. Final input
+retirement can still fail after successful publication; output rollback is not
+promised then. OS snapshot-final-dispose fault injection remains unverified.
+
+The original 310 status entries, staging/four deletions, README, locks and pin
+are preserved. Temporary focused output and both comparison WAVs were removed.
+Native playback/GUI, platform publishes, remaining migration/fidelity/domain,
+repository-wide quality/licensing and M1-M6/TB1-TB6 acceptance remain open.
+GUI remains stopped. Next implementation: Models/Levels live export localization
+using existing Shared bindings, preserving tags, selection and CLI/output labels.
+
+Receipt: `Multitool.Shared/docs/validation/nmt-adx-streaming-20261016.json`.
+Packet: `Multitool.Shared/TestOutput/nmt-adx-streaming-20261016`.
+
+## Previous bounded Nitro checkpoint - October 16
 
 Source `e5a7ccaa8b3d95deb3e7bae2e529407253071ccb` retains exact clean Shared
 `5ee33b3c75dbb259618e2bdeb0fb3ad20bc92429`. Unprepared SWAV/STRM/HWAS use the actual
