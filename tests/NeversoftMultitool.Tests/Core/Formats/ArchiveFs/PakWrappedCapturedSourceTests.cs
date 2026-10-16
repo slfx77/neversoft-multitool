@@ -9,16 +9,15 @@ using NeversoftMultitool.Tests.Core.Formats.Audio;
 
 namespace NeversoftMultitool.Tests.Core.Formats.ArchiveFs;
 
-/// <summary>Checks wrapped PAK weak buffers and reloads against the same original captured physical sources.</summary>
+/// <summary>Checks LZSS weak buffers and wrapped-empty admission against captured physical sources.</summary>
 public sealed class PakWrappedCapturedSourceTests
 {
     private static readonly byte[] FirstBytes = [11, 12, 13];
     private static readonly byte[] SecondBytes = [21, 22, 23, 24];
 
-    /// <summary>Deflate and LZSS preserve original primary and PAB bytes initially and after deterministic weak eviction.</summary>
-    /// <param name="layout">Four for headerless Deflate or five for all-literal LZSS.</param>
+    /// <summary>LZSS preserves original primary and PAB bytes initially and after deterministic weak eviction.</summary>
+    /// <param name="layout">Five for the retained all-literal LZSS array route.</param>
     [Theory]
-    [InlineData(4)]
     [InlineData(5)]
     public async Task InitialAndWeakReloadReadsKeepCapturedInputsAfterBothPathsChange(int layout)
     {
@@ -92,9 +91,8 @@ public sealed class PakWrappedCapturedSourceTests
     }
 
     /// <summary>Owner and reload callbacks keep encoded handles reachable without pinning either decoded coordinate array.</summary>
-    /// <param name="layout">The existing Deflate or LZSS wrapper route.</param>
+    /// <param name="layout">The retained LZSS wrapper route.</param>
     [Theory]
-    [InlineData(4)]
     [InlineData(5)]
     public async Task DecodedCoordinateArraysCanCollectWhileCapturedSourceRemainsUsable(int layout)
     {

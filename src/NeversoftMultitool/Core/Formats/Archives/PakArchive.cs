@@ -225,6 +225,21 @@ public static class PakArchive
         {
             return (inflated, PakWrapperCodec.Deflate);
         }
+        return DecodeLzssOrRaw(source);
+    }
+
+    /// <summary>Runs the existing whole-file LZSS fallback after a caller has already rejected Deflate.</summary>
+    /// <param name="source">The borrowed readable, seekable original input, rewound before buffering.</param>
+    /// <returns>The LZSS coordinates only when they validate as a PAK table; otherwise the original bytes.</returns>
+    /// <exception cref="IOException">Reading the complete original input fails.</exception>
+    /// <remarks>This helper deliberately performs no second Deflate attempt and retains the existing LZSS array policy.</remarks>
+    internal static (byte[] Data, PakWrapperCodec Codec) DecodeLzssOrRaw(Stream source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (!source.CanRead || !source.CanSeek)
+        {
+            throw new ArgumentException("PAK input must be readable and seekable.", nameof(source));
+        }
         source.Position = 0;
         var raw = SourceFileRead.ReadToEndBytes(source, Array.MaxLength, CancellationToken.None);
         var lzss = LzssDecoder.DecodeToEnd(raw);
@@ -691,9 +706,9 @@ public static class PakArchive
             prepared.Initialize();
             return prepared;
         }
-        catch
+        catch (Exception failure)
         {
-            prepared.Dispose();
+            AssetInputRetirement.RetireFailedAdmission(failure, [prepared], "PakArchive.Preparation");
             throw;
         }
     }
@@ -724,7 +739,7 @@ public static class PakArchive
     /// <param name="outputDir">The destination root checked for every entry before publication begins.</param>
     /// <param name="onFileExtracted">Receives historical completed-entry counts, excluding zero-byte table slots.</param>
     /// <param name="token">Cancels between entries; cancellation in the final callback still completes successfully.</param>
-    /// <remarks>Raw reads and all entry copies are bounded. Existing wrapped codecs still buffer complete files.</remarks>
+    /// <remarks>Raw reads, Deflate snapshots and all entry copies are bounded. LZSS retains its complete-file array fallback.</remarks>
     internal static void ExtractFiles(PakArchivePreparation prepared, Stream? companion, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
