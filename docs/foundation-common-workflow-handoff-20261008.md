@@ -1,5 +1,31 @@
 # Neversoft common-workflow handoff
 
+## Current nested mobile checkpoint — October 16
+
+Source `ba97dd2d39e8670a9f2045ea64a0421fe9dd65fe` keeps exact Shared
+`692e6ace083050b91669a2fe545e95e06aa1a151`. Already supported nested J2ME
+`res*.raw`, Zodiac `.dat` and DTRZ `.dz` containers now use the existing
+bounded capture and stream parsers. Original occurrence, names, order, range
+and compression semantics remain. Independent members survive parent retirement;
+close failures retain their cleanup prerequisites. Temporary container/member disk,
+metadata and explicitly requested arrays remain costs.
+
+All 25 focused cases pass with no skips. Full isolated portable and Windows
+application builds pass with 311/288 existing warnings and zero errors. The native
+log has no diagnostics in the two changed runtime files. Portable compiler text
+was observed but not retained by the original redirection; no portable diagnostic
+clearance is claimed. A test-only token correction reused the same application.
+The final focused test build took 6.86 seconds; its 171 disposable files
+(72,350,416 bytes) were removed. The exact second maintained tool profile has
+37 passing helper cases. Actual PDBs match all five committed source files.
+
+Inherited staging, four intentional deletions, README, locks and pin remain.
+NMT startup was observed before this component; its next inspector action was
+stopped by the owner's physical Escape. No further GUI input is authorized.
+Native/corpus interaction, clean recursive/platform/publish checks, quality,
+licensing and the rest of M1–M6/TB1–TB6 remain open.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-nested-mobile-capture-20261016.json).
+
 ## Current structured-property checkpoint — October 15
 
 Source `f77048e669d977fd414d97cd18e93ebcca1656b4` adopts exact clean Shared
