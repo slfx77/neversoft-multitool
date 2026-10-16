@@ -43,7 +43,6 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private bool _settingDefaultOutput;
     private bool _outputInitialized;
     private readonly LatestOnlyJob _previewJobs = new(1);
-    private readonly List<PvrPreviewInput> _rejectedPreviewLeases = [];
     private long _previewRevision;
     private bool _previewShutdownObserved;
     private CancellationTokenSource? _scanCts;
@@ -1392,49 +1391,16 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         CancellationToken sourceLifetime)
     {
         var inputOwner = new PvrPreviewInput(inputLease);
-        var transferred = false;
-        Exception? failure = null;
         try
         {
-            var preparation = _previewJobs.RunRetainedOnContextAsync(
+            await _previewJobs.RunOwnedRetainedOnContextAsync(
                 token => LoadTexturePreviewAsync(source, parent, texture, selected, revision, inputOwner.CaptureFailure, token),
                 inputOwner, sourceLifetime);
-            transferred = true;
-            await preparation;
         }
         catch (Exception error)
         {
-            failure = error;
-        }
-        finally
-        {
-            if (!transferred)
-            {
-                // Publish rejected ownership before asynchronous cleanup can reenter reset or shutdown.
-                _rejectedPreviewLeases.Add(inputOwner);
-                try
-                {
-                    await inputOwner.DisposeAsync();
-                    _rejectedPreviewLeases.Remove(inputOwner);
-                }
-                catch (Exception error)
-                {
-                    Trace.TraceError("Rejected texture preview input retirement failed: {0}", error);
-                }
-            }
-        }
-        if (failure is not null)
-        {
             // Accepted action errors are projected inside the serial slot; cleanup and scheduler faults stay observable.
-            Trace.TraceError("Texture preview preparation or input retirement failed: {0}", failure);
-            if (!transferred && IsCurrentTexturePreview(source, parent, selected, revision, sourceLifetime))
-            {
-                ClearTexturePreviewPresentation(revision);
-                if (IsCurrentTexturePreview(source, parent, selected, revision, sourceLifetime))
-                {
-                    LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "Status.TexturePreviewFailed", failure.Message);
-                }
-            }
+            Trace.TraceError("Texture preview preparation or input retirement failed: {0}", error);
         }
     }
 
@@ -1579,28 +1545,26 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     /// <summary>Drains preview work and channels, then explicitly retries retained inputs during reset or shutdown.</summary>
     /// <param name="shutdown">Whether Shared permanently closes admission rather than permitting another source.</param>
     /// <returns>Completion after every current cleanup owner is visited, preserving distinct original failures.</returns>
-    /// <remarks>Shared's historical shutdown fault is observed once; later shutdown attempts retry current ownership only.</remarks>
+    /// <remarks>Shared's historical shutdown fault is observed once; later attempts freshly drain rejected-input cleanup before explicit retry.</remarks>
     private async Task DrainTexturePreviewsAsync(bool shutdown)
     {
         List<Exception> failures = [];
-        if (!shutdown || !_previewShutdownObserved)
+        try
         {
-            try
+            if (shutdown && !_previewShutdownObserved)
             {
-                if (shutdown)
-                {
-                    await _previewJobs.DisposeAsync();
-                }
-                else
-                {
-                    await _previewJobs.CancelAndDrainAsync();
-                }
+                await _previewJobs.DisposeAsync();
             }
-            catch (Exception error) { failures.Add(error); }
-            finally
+            else
             {
-                if (shutdown) { _previewShutdownObserved = true; }
+                // Fresh drainage includes owning rejection cleanup admitted after the original shutdown snapshot.
+                await _previewJobs.CancelAndDrainAsync();
             }
+        }
+        catch (Exception error) { failures.Add(error); }
+        finally
+        {
+            if (shutdown) { _previewShutdownObserved = true; }
         }
         // Mip/channel choices can start work outside preparation; Clear cancels but does not await that worker.
         try { await TexturePreview.ChannelUpdate; }
@@ -1613,17 +1577,9 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         {
             if (!failures.Contains(error, ReferenceEqualityComparer.Instance)) { failures.Add(error); }
         }
-        foreach (var inputLease in _rejectedPreviewLeases.ToArray())
+        if (failures.Count == 0 && _previewJobs.HasRetainedInputs)
         {
-            try
-            {
-                await inputLease.DisposeAsync();
-                _rejectedPreviewLeases.Remove(inputLease);
-            }
-            catch (Exception error)
-            {
-                if (!failures.Contains(error, ReferenceEqualityComparer.Instance)) { failures.Add(error); }
-            }
+            failures.Add(new InvalidOperationException("Texture preview inputs still retain source cleanup."));
         }
         if (failures.Count == 1)
         {
