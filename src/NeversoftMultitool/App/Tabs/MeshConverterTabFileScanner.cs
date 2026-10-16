@@ -351,7 +351,8 @@ internal static class MeshConverterTabFileScanner
                     rootDir: "",
                     iskinStems,
                     pspCutRigMap,
-                    pspPakRigMap);
+                    pspPakRigMap,
+                    ct);
             AddIfNotNull(results, entry);
 
             if (progress != null)
@@ -564,13 +565,23 @@ internal static class MeshConverterTabFileScanner
     ///     Tries each per-format scan in suffix-priority order for a single entry
     ///     (used by archive enumeration where one entry can only match one format).
     /// </summary>
+    /// <param name="source">The original archive occurrence, retained by the caller through scanning.</param>
+    /// <param name="displayPath">The original archive-qualified path displayed in the Models list.</param>
+    /// <param name="rootDir">The root used to format the relative display path.</param>
+    /// <param name="iskinStems">Existing loose skinned variants used to exclude duplicate PS2 rows.</param>
+    /// <param name="pspCutRigMap">The existing CUT-local PSP skeleton bindings, when available.</param>
+    /// <param name="pspPakRigMap">The existing PAK-local PSP skeleton bindings, when available.</param>
+    /// <param name="ct">Cancels before and after complete ambiguous-payload admission.</param>
+    /// <returns>The format-specific row retaining its original source, or null when no reader accepts it.</returns>
+    /// <exception cref="OperationCanceledException">The archive scan was canceled.</exception>
     private static MeshFileEntry? TryScanEntry(
         AssetSource source,
         string displayPath,
         string rootDir,
         HashSet<string>? iskinStems,
         PspCutSkinRigResolver.Map? pspCutRigMap,
-        PspPakSkinRigResolver.Map? pspPakRigMap)
+        PspPakSkinRigResolver.Map? pspPakRigMap,
+        CancellationToken ct)
     {
         var name = source.EntryName;
         if (MeshTypeDetector.IsObjectDdm(name))
@@ -579,20 +590,25 @@ internal static class MeshConverterTabFileScanner
         }
 
         var route = MeshTypeDetector.DetectByName(name);
+        byte[]? preparedData = null;
 
         // Bare .skin/.mdl carry no kind in their name — resolve from content so a
         // THAW PC scene reaches the scene reader instead of the PS2 skin reader.
         if (route is { Kind: MeshFileKind.None, RequiresContentProbe: true })
         {
-            route = MeshTypeDetector.DetectNested(name, source.ReadBytes());
+            ct.ThrowIfCancellationRequested();
+            preparedData = source.ReadBytes();
+            ct.ThrowIfCancellationRequested();
+            route = MeshTypeDetector.DetectNested(name, preparedData);
+            ct.ThrowIfCancellationRequested();
         }
 
         return route.Kind switch
         {
-            MeshFileKind.Ps2Scene => ScanPs2SceneFile(source, displayPath, rootDir, iskinStems),
+            MeshFileKind.Ps2Scene => ScanPs2SceneFile(source, displayPath, rootDir, iskinStems, preparedData),
             MeshFileKind.Ps2Geom => ScanPs2GeomFile(source, displayPath, rootDir),
             MeshFileKind.XbxScene => ScanXbxSceneFile(
-                source, displayPath, rootDir, pspCutRigMap, pspPakRigMap),
+                source, displayPath, rootDir, pspCutRigMap, pspPakRigMap, preparedData),
             MeshFileKind.Collision => ScanColFile(source, displayPath, rootDir),
             MeshFileKind.RenderWareDff => ScanRwDffFile(source, displayPath, rootDir),
             MeshFileKind.RenderWareBsp => ScanRwBspFile(source, displayPath, rootDir),
@@ -1115,12 +1131,20 @@ internal static class MeshConverterTabFileScanner
         }
     }
 
+    /// <summary>Builds PS2 metadata from the admitted payload while retaining the original source for later work.</summary>
+    /// <param name="source">The original source supplying identity and future export or preview reads.</param>
+    /// <param name="displayPath">The original physical or archive-qualified display path.</param>
+    /// <param name="rootDir">The root used for relative display paths.</param>
+    /// <param name="iskinStems">Existing loose skinned variants used to exclude duplicate rows.</param>
+    /// <param name="preparedData">The complete ambiguous-routing payload, or null to read the source normally.</param>
+    /// <returns>The original PS2 row projection, or null when reading or parsing fails.</returns>
     private static MeshFileEntry? ScanPs2SceneFile(
-        AssetSource source, string displayPath, string rootDir, HashSet<string>? iskinStems)
+        AssetSource source, string displayPath, string rootDir, HashSet<string>? iskinStems,
+        byte[]? preparedData = null)
     {
         try
         {
-            var data = source.ReadBytes();
+            var data = preparedData ?? source.ReadBytes();
             var fileName = source.EntryName;
             var lower = fileName.ToLowerInvariant();
             var stem = StripCompoundExtension(fileName);
@@ -1221,16 +1245,25 @@ internal static class MeshConverterTabFileScanner
         }
     }
 
+    /// <summary>Builds scene metadata using the admitted payload and original companion-resolution source.</summary>
+    /// <param name="source">The original source retained in the returned row.</param>
+    /// <param name="displayPath">The original physical or archive-qualified display path.</param>
+    /// <param name="rootDir">The root used for relative display paths.</param>
+    /// <param name="pspCutRigMap">The existing CUT-local PSP skeleton bindings, when available.</param>
+    /// <param name="pspPakRigMap">The existing PAK-local PSP skeleton bindings, when available.</param>
+    /// <param name="preparedData">The complete ambiguous-routing payload, or null to read the source normally.</param>
+    /// <returns>The existing scene row projection, or null when reading or parsing fails.</returns>
     private static MeshFileEntry? ScanXbxSceneFile(
         AssetSource source,
         string displayPath,
         string rootDir,
         PspCutSkinRigResolver.Map? pspCutRigMap = null,
-        PspPakSkinRigResolver.Map? pspPakRigMap = null)
+        PspPakSkinRigResolver.Map? pspPakRigMap = null,
+        byte[]? preparedData = null)
     {
         try
         {
-            var data = source.ReadBytes();
+            var data = preparedData ?? source.ReadBytes();
             var fileName = source.EntryName;
 
             XbxScene scene;
