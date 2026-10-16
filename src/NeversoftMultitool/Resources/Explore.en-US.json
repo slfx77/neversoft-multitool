@@ -458,6 +458,7 @@
   "Script.Detail.Commands": "Commands ({0})",
   "Script.Detail.Script": "Script ({0} ops)",
   "Script.Detail.RawHex": "Raw Hex",
+  "Script.Detail.HierarchyLimit": "Hierarchical expansion exceeds the detail limit. Complete original summaries are shown.",
   "Script.Detail.MissingLink": "{0} (missing)",
   "Script.Detail.AmbiguousLink": "{0} (ambiguous: {1} matches)",
   "Script.Detail.NodeCaption": "Node #{0}  |  Offset 0x{1}",

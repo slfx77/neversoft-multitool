@@ -67,9 +67,9 @@ public sealed class ScriptDocumentAdapterTests
         Assert.Equal("X: 1.25  Y: -2.50  Z: 3.00", Resolve(document.Sections[0].Lines[0]));
         Assert.Equal("X: 90.00°  Y: -45.50°  Z: 0.00°", Resolve(document.Sections[1].Lines[0]));
         Assert.Equal(ExpectedCommands,
-            document.Sections[2].Lines.Select(Resolve).ToArray());
+            document.Sections[2].Properties.Select(property => Resolve(property.Value)).ToArray());
         Assert.Equal(ExpectedOperations,
-            document.Sections[3].Lines.Select(Resolve).ToArray());
+            document.Sections[3].Properties.Select(property => Resolve(property.Value)).ToArray());
         Assert.Equal("0123456789ABCDEF0123456789ABCDEF" + Environment.NewLine + "abcd",
             Resolve(document.Text!));
         Assert.Equal("Raw Hex", Resolve(Assert.Single(document.Facts).Value));
@@ -225,7 +225,7 @@ public sealed class ScriptDocumentAdapterTests
                 Script = [new TrgScriptOp { Opcode = "1", Name = "Number", Value = 2.5f }]
             }).CreateItemDocument(0, TestContext.Current.CancellationToken);
             Assert.Equal("X: 1.50  Y: 0.00  Z: 0.00", Resolve(document.Sections[0].Lines[0]));
-            Assert.Equal("Set(1.5)", Resolve(document.Sections[1].Lines[0]));
+            Assert.Equal("Set(1.5)", Resolve(document.Sections[1].Properties[0].Value));
             Assert.Equal("1  Number  2.5", Resolve(document.Sections[2].Lines[0]));
         }
         finally
@@ -272,6 +272,71 @@ public sealed class ScriptDocumentAdapterTests
     {
         var node = new TrgNode { Links = Enumerable.Repeat(0, StructuredDocument.MaximumRows + 1).ToList() };
         Assert.Throws<ArgumentOutOfRangeException>(() => Trg(node).CreateItemDocument(0, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Exposes already parsed arguments and tuple components in original order without changing collapsed source summaries.</summary>
+    [Fact]
+    public void TrgChildren_KeepDuplicateNamesIndependentAndCopyParsedValues()
+    {
+        var arguments = new List<object> { "raw {text}", 7, -1.25f };
+        object[] tuple = [2, -3.5, "opaque"];
+        var node = new TrgNode
+        {
+            Commands = [new TrgCommand { Name = "Set", Args = arguments }, new TrgCommand { Name = "Set", Args = [9] }],
+            Script = [new TrgScriptOp { Opcode = "0x01", Name = "Move", Value = tuple }]
+        };
+        var document = Trg(node).CreateItemDocument(0, TestContext.Current.CancellationToken);
+        arguments.Clear();
+        tuple[0] = 99;
+        node.Commands.Clear();
+        var first = document.Sections[0].Properties[0];
+        Assert.Equal("Set(\"raw {text}\", 7, -1.25)", Resolve(first.Value));
+        Assert.Equal("[0]", Resolve(first.Name));
+        Assert.Equal("raw {text}", Resolve(first.Children[0].Value));
+        Assert.Equal("7", Resolve(first.Children[1].Value));
+        Assert.Equal("-1.25", Resolve(first.Children[2].Value));
+        Assert.Equal("[1]", Resolve(document.Sections[0].Properties[1].Name));
+        Assert.Equal("9", Resolve(Assert.Single(document.Sections[0].Properties[1].Children).Value));
+        Assert.Equal("2", Resolve(document.Sections[1].Properties[0].Children[0].Value));
+        var tree = new DocumentPropertyTree();
+        tree.SetDocument(document);
+        Assert.True(tree.SetExpanded("sections.0.0", true));
+        Assert.False(tree.IsExpanded("sections.0.1"));
+    }
+
+    /// <summary>A formerly readable large argument summary remains complete when added descendants exceed the shared row limit.</summary>
+    [Fact]
+    public void TrgHierarchyLimitFallsBackToCompleteOriginalSummary()
+    {
+        var arguments = Enumerable.Repeat<object>(7, StructuredDocument.MaximumRows).ToList();
+        var command = new TrgCommand { Name = "Many", Args = arguments };
+        var document = Trg(new TrgNode { Commands = [command] }).CreateItemDocument(0, TestContext.Current.CancellationToken);
+        var line = Resolve(Assert.Single(Assert.Single(document.Sections).Lines));
+        Assert.Equal("Many(" + string.Join(", ", arguments) + ")", line);
+        Assert.Empty(document.Sections[0].Properties);
+        Assert.NotNull(document.Note);
+    }
+
+    /// <summary>Null and scalar operations remain leaves and no hierarchy is invented for QB token ranges.</summary>
+    [Fact]
+    public void TrgChildren_OmitsUnavailableStructureAndKeepsQbText()
+    {
+        var node = new TrgNode
+        {
+            Commands = [new TrgCommand { Name = "End" }],
+            Script = [new TrgScriptOp { Name = "Number", Opcode = "1", Value = 2.5f }]
+        };
+        var document = Trg(node).CreateItemDocument(0, TestContext.Current.CancellationToken);
+        Assert.Equal("End", Resolve(Assert.Single(document.Sections[0].Lines)));
+        Assert.Equal("1  Number  2.5", Resolve(Assert.Single(document.Sections[1].Lines)));
+        Assert.Empty(document.Sections[0].Properties);
+        Assert.Empty(document.Sections[1].Properties);
+        var qb = new ScriptDocumentAdapter(new object(), 1, new AssetReference("source", "original.qb"), QbFixture(), TestContext.Current.CancellationToken)
+            .CreateFileDocument(cancellationToken: TestContext.Current.CancellationToken);
+        var tree = new DocumentPropertyTree();
+        tree.SetDocument(qb);
+        Assert.False(tree.HasHierarchy);
+        Assert.NotNull(qb.Text);
     }
 
     /// <summary>Creates a source-qualified adapter for a bounded synthetic trigger file.</summary>
