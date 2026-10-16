@@ -74,6 +74,57 @@ public sealed class HwasStreamTests(TestPaths paths)
         Assert.Throws<InvalidDataException>(() => HwasStream.Parse(file));
     }
 
+    /// <summary>Bounded delivery preserves exact PCM across window/reset boundaries and excludes stored padding.</summary>
+    /// <param name="payloadBytes">Audio-bearing bytes, including odd and partial-window extents.</param>
+    /// <param name="blockSize">Authored reset stride, independent of the fixed conversion window.</param>
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(129, 64)]
+    [InlineData(4097, 64)]
+    [InlineData(16401, 8192)]
+    [InlineData(32769, 16384)]
+    public void BoundedDecodePreservesExactWordsAndPadding(int payloadBytes, int blockSize)
+    {
+        var payload = Enumerable.Range(0, payloadBytes).Select(index => unchecked((byte)(index * 37 + 0x87))).ToArray();
+        var bytes = BuildStream(payload, blockSize);
+        bytes.AsSpan(512 + payload.Length).Fill(0x77);
+        var parsed = HwasStream.Parse(bytes);
+        var header = HwasStream.ParseHeader(bytes.AsSpan(0, 512), bytes.LongLength);
+        using var input = new MemoryStream(bytes, writable: false) { Position = 512 };
+        using var output = new MemoryStream();
+
+        HwasStream.WritePcm16(input, output, header.BlockSize, header.DataBytes, TestContext.Current.CancellationToken);
+
+        var actual = output.ToArray();
+        var expected = parsed.Decode();
+        Assert.Equal(expected.Length * sizeof(short), actual.Length);
+        for (var sample = 0; sample < expected.Length; sample++)
+        {
+            Assert.Equal(expected[sample], BinaryPrimitives.ReadInt16LittleEndian(actual.AsSpan(sample * sizeof(short))));
+        }
+        Assert.Equal(512 + payload.Length, input.Position);
+        Assert.True(input.CanRead);
+        Assert.True(output.CanWrite);
+    }
+
+    /// <summary>Decoder working allocation stays fixed when the soundtrack grows by more than two hundred windows.</summary>
+    [Fact]
+    public void BoundedDecodeDoesNotAllocateEncodedOrPcmSoundtracks()
+    {
+        var small = new byte[4096];
+        var large = new byte[1024 * 1024 + 1];
+        using var warmup = new MemoryStream(small, writable: false);
+        HwasStream.WritePcm16(warmup, Stream.Null, 16384, small.Length, TestContext.Current.CancellationToken);
+        using var input = new MemoryStream(large, writable: false);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        HwasStream.WritePcm16(input, Stream.Null, 16384, large.Length, TestContext.Current.CancellationToken);
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.InRange(allocated, 0, 64 * 1024);
+        Assert.Equal(large.Length, input.Position);
+    }
+
     [CorpusTheory]
     [InlineData(DhjBuild, DhjRom, "vvobj/generated/gob/main.gob", 22, 31_076_086)]
     [InlineData(PgBuild, PgRom, "gob/mainUS.gob", 13, 26_015_965)]

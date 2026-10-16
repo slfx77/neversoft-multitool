@@ -99,19 +99,34 @@ public sealed class HwasStream
     ///     contradicts the file's own size — the size identities are exact across the
     ///     corpus, so a file that fails one is not this format.
     /// </summary>
+    /// <param name="data">Complete original bytes, including the stored padding retained by this array API.</param>
+    /// <returns>A parsed stream borrowing the supplied array.</returns>
     public static HwasStream Parse(byte[] data)
     {
         ArgumentNullException.ThrowIfNull(data);
+        var header = ParseHeader(data, data.LongLength);
+        return new HwasStream(data, header.BlockSize, header.SampleRate, header.Channels, header.DataBytes);
+    }
+
+    /// <summary>Validates the original HWAS fields against the captured complete source extent.</summary>
+    /// <param name="data">At least the 512-byte header, borrowed without retaining its storage.</param>
+    /// <param name="fileLength">The actual complete encoded extent, including stored padding.</param>
+    /// <returns>The declared reset stride, rate, channel count and audio-bearing byte count.</returns>
+    /// <exception cref="InvalidDataException">Magic, geometry or the original size identities are invalid.</exception>
+    /// <exception cref="OverflowException">The audio-bearing byte count exceeds the existing signed extent.</exception>
+    internal static (int BlockSize, int SampleRate, int Channels, int DataBytes) ParseHeader(
+        ReadOnlySpan<byte> data, long fileLength)
+    {
         if (!IsHwas(data))
         {
             throw new InvalidDataException("Not a Vicarious Visions .hwas stream.");
         }
 
-        var blockSize = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(4));
-        var sampleRate = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(8));
-        var channels = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(12));
-        var storedBytes = BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(20)) & 0xFFFFFFFF;
-        var dataBytes = BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(24)) & 0xFFFFFFFF;
+        var blockSize = BinaryPrimitives.ReadInt32LittleEndian(data[4..]);
+        var sampleRate = BinaryPrimitives.ReadInt32LittleEndian(data[8..]);
+        var channels = BinaryPrimitives.ReadInt32LittleEndian(data[12..]);
+        var storedBytes = BinaryPrimitives.ReadInt64LittleEndian(data[20..]) & 0xFFFFFFFF;
+        var dataBytes = BinaryPrimitives.ReadInt64LittleEndian(data[24..]) & 0xFFFFFFFF;
 
         if (blockSize <= 0 || (blockSize & (blockSize - 1)) != 0)
         {
@@ -128,7 +143,7 @@ public sealed class HwasStream
             throw new InvalidDataException($"hwas channel count {channels} is not 1 or 2.");
         }
 
-        if (HeaderBytes + storedBytes != data.Length)
+        if (HeaderBytes + storedBytes != fileLength)
         {
             throw new InvalidDataException("hwas stored size does not match the file length.");
         }
@@ -138,37 +153,86 @@ public sealed class HwasStream
             throw new InvalidDataException("hwas payload size exceeds the stored size.");
         }
 
-        return new HwasStream(data, blockSize, sampleRate, channels, (int)dataBytes);
+        return (blockSize, sampleRate, channels, checked((int)dataBytes));
     }
 
-    /// <summary>
-    ///     Decodes the whole stream to interleaved PCM16, resetting the codec at every
-    ///     block boundary.
-    /// </summary>
+    /// <summary>Decodes the whole stream to interleaved PCM16 using the same kernel as bounded conversion.</summary>
+    /// <returns>One sample pair per audio-bearing byte, excluding stored padding.</returns>
     public short[] Decode()
     {
         var samples = new short[SampleCount];
         var predictor = 0;
         var index = 0;
-        var at = 0;
+        DecodeBytes(_data.AsSpan(HeaderBytes, DataBytes), samples, 0, BlockSize, ref predictor, ref index);
+        return samples;
+    }
 
-        for (var i = 0; i < DataBytes; i++)
+    /// <summary>Writes exact PCM16 words from an already admitted HWAS payload using fixed-size windows.</summary>
+    /// <param name="input">Borrowed readable cursor positioned immediately after the complete header.</param>
+    /// <param name="output">Borrowed writable PCM destination, left open and without a WAVE header.</param>
+    /// <param name="blockSize">The positive power-of-two reset stride returned by header admission.</param>
+    /// <param name="dataBytes">The admitted audio-bearing byte count; stored padding is never read or decoded.</param>
+    /// <param name="cancellationToken">The original job token, checked between every bounded read and write.</param>
+    /// <exception cref="OperationCanceledException">The original job is canceled.</exception>
+    /// <exception cref="IOException">Reading, writing or completing an encoded window fails.</exception>
+    /// <remarks>Owns no streams and uses 36 KiB of working arrays regardless of soundtrack duration or reset stride.</remarks>
+    internal static void WritePcm16(Stream input, Stream output, int blockSize, int dataBytes,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        const int encodedWindow = 4096;
+        var encoded = new byte[encodedWindow];
+        var samples = new short[encodedWindow * 2];
+        var pcm = new byte[encodedWindow * 2 * sizeof(short)];
+        var predictor = 0;
+        var index = 0;
+        var position = 0;
+        while (position < dataBytes)
         {
-            if (i % BlockSize == 0)
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = Math.Min(encoded.Length, dataBytes - position);
+            input.ReadExactly(encoded.AsSpan(0, count));
+            cancellationToken.ThrowIfCancellationRequested();
+            DecodeBytes(encoded.AsSpan(0, count), samples, position, blockSize, ref predictor, ref index);
+            for (var sample = 0; sample < count * 2; sample++)
+            {
+                BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(sample * sizeof(short), sizeof(short)), samples[sample]);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            output.Write(pcm.AsSpan(0, count * 2 * sizeof(short)));
+            cancellationToken.ThrowIfCancellationRequested();
+            position += count;
+        }
+    }
+
+    /// <summary>Decodes each low then high nibble while retaining state between windows and resetting at authored boundaries.</summary>
+    /// <param name="encoded">Audio-bearing bytes in original order.</param>
+    /// <param name="samples">Storage for two exact signed samples per input byte.</param>
+    /// <param name="firstByte">The window's original payload-relative byte offset.</param>
+    /// <param name="blockSize">The validated reset stride from the source header.</param>
+    /// <param name="predictor">Continuous predictor state except at each reset boundary.</param>
+    /// <param name="index">Continuous step-table index except at each reset boundary.</param>
+    private static void DecodeBytes(ReadOnlySpan<byte> encoded, Span<short> samples, int firstByte, int blockSize,
+        ref int predictor, ref int index)
+    {
+        for (var offset = 0; offset < encoded.Length; offset++)
+        {
+            if ((firstByte + offset) % blockSize == 0)
             {
                 predictor = 0;
                 index = 0;
             }
-
-            var packed = _data[HeaderBytes + i];
-            // The encoder writes the low nibble first, so the decoder reads it first.
-            samples[at++] = Step(packed & 0x0F, ref predictor, ref index);
-            samples[at++] = Step(packed >> 4, ref predictor, ref index);
+            var packed = encoded[offset];
+            samples[offset * 2] = Step(packed & 0x0F, ref predictor, ref index);
+            samples[offset * 2 + 1] = Step(packed >> 4, ref predictor, ref index);
         }
-
-        return samples;
     }
 
+    /// <summary>Advances the source codec using its four separately truncating shifts and original predictor clamp.</summary>
+    /// <param name="code">One four-bit encoded sample.</param>
+    /// <param name="predictor">Predictor updated and clamped to the signed PCM16 range.</param>
+    /// <param name="index">Step index updated and clamped to the existing table.</param>
+    /// <returns>The exact next PCM16 sample.</returns>
     private static short Step(int code, ref int predictor, ref int index)
     {
         var step = (int)StepTable[index];

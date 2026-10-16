@@ -8,6 +8,312 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 /// <summary>Checks actual common conversion against synthetic rates, retained bytes, companions and cancellation.</summary>
 public sealed class AudioConversionOperationTests
 {
+    /// <summary>The actual shared GUI/CLI operation streams HWAS from physical, renamed and archived sources.</summary>
+    /// <param name="asynchronous">Whether the registered worker or conditional synchronous handler executes.</param>
+    /// <param name="route">The source shape and original-name behavior to preserve.</param>
+    /// <param name="channels">The authored channel count retained in the WAV.</param>
+    /// <returns>Completion after exact WAV, bounded cursor and borrowed-source assertions.</returns>
+    [Theory]
+    [InlineData(false, "archive", 1)]
+    [InlineData(true, "archive", 1)]
+    [InlineData(false, "forward", 2)]
+    [InlineData(true, "forward", 2)]
+    [InlineData(false, "physical", 1)]
+    [InlineData(true, "physical", 1)]
+    [InlineData(false, "renamed", 2)]
+    [InlineData(true, "renamed", 2)]
+    public async Task HwasSourceOperationPreservesExactWaveAndBoundedInput(bool asynchronous, string route, int channels)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var bytes = BuildHwasPayload(16401, 8192, channels);
+        var reference = Path.Combine(directory.Path, "reference");
+        Assert.True(NdsAudioDecoder.ConvertToWav(bytes, "expected", reference).Success);
+        var originalPath = Path.Combine(directory.Path, "original.hwas");
+        var physical = route is "physical" or "renamed";
+        if (physical)
+        {
+            await File.WriteAllBytesAsync(originalPath, bytes, TestContext.Current.CancellationToken);
+        }
+        using var observed = new LatePlatformAudioTestStream(bytes, seekable: route != "forward");
+        Stream? opened = null;
+        using var source = new WavePassThroughTestSource("original.hwas", () =>
+            opened = physical ? File.OpenRead(originalPath) : observed, physical ? originalPath : null);
+        var stem = route == "renamed" ? "different.output" : "original";
+        var request = new AudioConversionRequest(source, source.EntryName, "HWAS", directory.Path, stem);
+
+        var result = asynchronous
+            ? await ApplicationOperations.Create().ExecuteAsync<AudioConversionRequest, AudioConvertResult>(
+                "audio.convert.hwas", request, TestContext.Current.CancellationToken)
+            : AudioConversionOperation.Execute(request, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.False(result.Skipped);
+        Assert.Equal(1, result.SamplesWritten);
+        Assert.Equal(await File.ReadAllBytesAsync(Path.Combine(reference, "expected.wav"), TestContext.Current.CancellationToken),
+            await File.ReadAllBytesAsync(Path.Combine(directory.Path, stem + ".wav"), TestContext.Current.CancellationToken));
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.NotNull(opened);
+        Assert.False(opened.CanRead);
+        if (!physical)
+        {
+            Assert.True(observed.Closed);
+            Assert.InRange(observed.MaximumRequestedBytes, 1, 64 * 1024);
+            Assert.Equal(route == "forward" ? bytes.Length : 512 + 16401, observed.BytesRead);
+            Assert.Equal(0, observed.MetadataReads);
+        }
+        if (physical)
+        {
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(originalPath, TestContext.Current.CancellationToken));
+        }
+    }
+
+    /// <summary>Explicit HWAS bytes retain precedence over unavailable original streams and physical names.</summary>
+    /// <param name="asynchronous">Whether the registered worker or synchronous dispatcher executes.</param>
+    /// <returns>Completion after exact output and zero original-access assertions.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HwasPreparedPayloadCannotOpenOriginal(bool asynchronous)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var bytes = BuildHwasPayload(65, 64, 2);
+        var original = bytes.ToArray();
+        using var source = new WavePassThroughTestSource("original.hwas", () =>
+            throw new InvalidOperationException("Prepared HWAS must not open its source."),
+            Path.Combine(directory.Path, "absent", "original.hwas"));
+        var request = new AudioConversionRequest(source, source.EntryName, "HWAS", directory.Path, "prepared") { Payload = bytes };
+
+        var result = asynchronous
+            ? await new AudioConversionOperation().ExecuteAsync(request, TestContext.Current.CancellationToken)
+            : AudioConversionOperations.Execute(request, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(1, result.SamplesWritten);
+        Assert.Equal(original, bytes);
+        Assert.Equal(0, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.Equal(22019, ReadWaveRate(Path.Combine(directory.Path, "prepared.wav")));
+    }
+
+    /// <summary>Streaming HWAS keeps original malformed, foreign and empty results without creating output directories.</summary>
+    /// <param name="variant">The single original admission rule or empty/foreign content to exercise.</param>
+    [Theory]
+    [InlineData("block")]
+    [InlineData("rate")]
+    [InlineData("channels")]
+    [InlineData("stored")]
+    [InlineData("payload")]
+    [InlineData("foreign")]
+    [InlineData("empty")]
+    public void HwasSourceOperationKeepsOriginalAdmissionResults(string variant)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var bytes = BuildHwasPayload(variant == "empty" ? 0 : 17, 64, 1);
+        switch (variant)
+        {
+            case "block": BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(4), 63); break;
+            case "rate": BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(8), 0); break;
+            case "channels": BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(12), 3); break;
+            case "stored": BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(20), 0); break;
+            case "payload": BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(24), bytes.Length); break;
+            case "foreign": bytes[0] = 0; break;
+        }
+        var expected = NdsAudioDecoder.ConvertToWav(bytes, "expected", Path.Combine(directory.Path, "legacy"));
+        using var cursor = new LatePlatformAudioTestStream(bytes);
+        using var source = new WavePassThroughTestSource("broken.hwas", () => cursor);
+        var output = Path.Combine(directory.Path, "not-created");
+
+        var result = AudioConversionOperations.Execute(
+            new AudioConversionRequest(source, source.EntryName, "HWAS", output, "planned"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected.Success, result.Success);
+        Assert.Equal(expected.Skipped, result.Skipped);
+        Assert.Equal(expected.ErrorMessage, result.ErrorMessage);
+        Assert.Equal(expected.SamplesWritten, result.SamplesWritten);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.True(cursor.Closed);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>The actual HWAS operation retains the existing PCM size cap before reading any payload or opening output.</summary>
+    /// <returns>Completion after header-only admission, original error formatting and borrowed-source assertions.</returns>
+    [Fact]
+    public async Task HwasSourceOperationRejectsExistingPcmLimitBeforePayloadOrOutput()
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var bytes = BuildHwasPayload(0, 16384, 1);
+        var dataBytes = Array.MaxLength / 4 + 1;
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(20), dataBytes);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(24), dataBytes);
+        using var cursor = new LatePlatformAudioTestStream(bytes) { DeclaredLength = 512L + dataBytes };
+        using var source = new WavePassThroughTestSource("oversized.hwas", () => cursor);
+        var output = Path.Combine(directory.Path, "not-created");
+
+        var result = await new AudioConversionOperation().ExecuteAsync(
+            new AudioConversionRequest(source, source.EntryName, "HWAS", output, "oversized"),
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.False(result.Skipped);
+        Assert.StartsWith($"PCM16 payload requires {(long)dataBytes * 4} bytes, exceeding the runtime byte-array limit.",
+            result.ErrorMessage);
+        Assert.EndsWith("(Parameter 'samples')", result.ErrorMessage);
+        Assert.Equal(0, result.SamplesWritten);
+        Assert.Equal(512, cursor.BytesRead);
+        Assert.True(cursor.Closed);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(output));
+        Assert.Empty(Directory.EnumerateFiles(directory.Path));
+    }
+
+    /// <summary>Cancellation after real payload reading preserves the original destination and original token.</summary>
+    /// <returns>Completion after staged output is retired without publishing incomplete PCM.</returns>
+    [Fact]
+    public async Task HwasPayloadCancellationPreservesDestinationAndToken()
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var bytes = BuildHwasPayload(16385, 16384, 1);
+        long read = 0;
+        using var cursor = new LatePlatformAudioTestStream(bytes)
+        {
+            AfterRead = () =>
+            {
+                read += 7;
+                if (read > 512 + 4096 + 128)
+                {
+                    cancellation.Cancel();
+                }
+            }
+        };
+        using var source = new WavePassThroughTestSource("cancel.hwas", () => cursor);
+        var destination = Path.Combine(directory.Path, "kept.wav");
+        byte[] prior = [1, 9, 8, 4];
+        await File.WriteAllBytesAsync(destination, prior, TestContext.Current.CancellationToken);
+        var request = new AudioConversionRequest(source, source.EntryName, "HWAS", directory.Path, "kept");
+
+        var actual = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new AudioConversionOperation().ExecuteAsync(request, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, actual.CancellationToken);
+        Assert.True(cursor.BytesRead > 512 + 4096);
+        Assert.Equal(prior, await File.ReadAllBytesAsync(destination, TestContext.Current.CancellationToken));
+        Assert.Equal(destination, Assert.Single(Directory.EnumerateFiles(directory.Path)));
+        Assert.True(cursor.Closed);
+        Assert.False(source.Disposed);
+        Assert.Equal(0, source.Reads);
+    }
+
+    /// <summary>Original read failures remain exceptions rather than ordinary malformed-codec results.</summary>
+    /// <returns>Completion after exact failure identity and original-owner assertions.</returns>
+    [Fact]
+    public async Task HwasSourceReadFailurePreservesOriginalIdentity()
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var failure = new IOException("original HWAS cursor failed");
+        using var cursor = new LatePlatformAudioTestStream(BuildHwasPayload(65, 64, 1)) { ReadFailure = failure };
+        using var source = new WavePassThroughTestSource("fault.hwas", () => cursor);
+
+        var actual = await Assert.ThrowsAsync<IOException>(() => new AudioConversionOperation().ExecuteAsync(
+            new AudioConversionRequest(source, source.EntryName, "HWAS", directory.Path, "failed"),
+            TestContext.Current.CancellationToken));
+
+        Assert.Same(failure, actual);
+        Assert.True(cursor.Closed);
+        Assert.False(source.Disposed);
+        Assert.Equal(0, source.Reads);
+        Assert.Empty(Directory.EnumerateFiles(directory.Path));
+    }
+
+    /// <summary>A failed final cursor close preserves published output and a retry handle without rerunning conversion.</summary>
+    /// <returns>Completion after retrying only the exact failed input owner.</returns>
+    [Fact]
+    public async Task HwasFinalInputFailureRetainsSuccessAndCleanupOnlyRetry()
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var close = new IOException("original HWAS close failed");
+        using var cursor = new LatePlatformAudioTestStream(BuildHwasPayload(65, 64, 1))
+        {
+            CloseFailure = close, CloseFailuresRemaining = 1
+        };
+        using var source = new WavePassThroughTestSource("close.hwas", () => cursor);
+
+        var actual = await Assert.ThrowsAsync<IOException>(() => new AudioConversionOperation().ExecuteAsync(
+            new AudioConversionRequest(source, source.EntryName, "HWAS", directory.Path, "completed"),
+            TestContext.Current.CancellationToken));
+
+        Assert.Same(close, actual);
+        Assert.True(Assert.IsType<AudioConvertResult>(actual.Data["AudioSourceInput.OperationResult"]).Success);
+        Assert.Equal(22019, ReadWaveRate(Path.Combine(directory.Path, "completed.wav")));
+        Assert.False(cursor.Closed);
+        var retirement = AudioSourceInput.GetRetirement(actual);
+        Assert.NotNull(retirement);
+        await retirement.DisposeAsync();
+        Assert.True(cursor.Closed);
+        Assert.Equal(2, cursor.DisposeAttempts);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Positive Nitro content retains the old content-based dispatch despite a HWAS format label.</summary>
+    /// <param name="format">The positively identified Nitro format retained by legacy content dispatch.</param>
+    /// <returns>Completion after exact legacy PCM and original stream-retirement assertions.</returns>
+    [Theory]
+    [InlineData("SWAV")]
+    [InlineData("STRM")]
+    public async Task HwasLabelKeepsPositiveNitroContentCompatibility(string format)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var bytes = new byte[format == "SWAV" ? 40 : 68];
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(12), 16);
+        if (format == "SWAV")
+        {
+            "SWAV"u8.CopyTo(bytes);
+            "DATA"u8.CopyTo(bytes.AsSpan(16));
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(20), 24);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(26), 22050);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(32), 1);
+            bytes.AsSpan(36).Fill(0x87);
+        }
+        else
+        {
+            "STRM"u8.CopyTo(bytes);
+            "HEAD"u8.CopyTo(bytes.AsSpan(16));
+            bytes[26] = 1;
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(28), 22050);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(36), 4);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(40), 64);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(44), 1);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(48), 4);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(52), 4);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(56), 4);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(60), 4);
+            bytes.AsSpan(64).Fill(0x87);
+        }
+        var reference = Path.Combine(directory.Path, "reference");
+        Assert.True(NdsAudioDecoder.ConvertToWav(bytes, "expected", reference).Success);
+        using var cursor = new LatePlatformAudioTestStream(bytes);
+        using var source = new WavePassThroughTestSource("actually-nitro.hwas", () => cursor);
+
+        var result = await new AudioConversionOperation().ExecuteAsync(
+            new AudioConversionRequest(source, source.EntryName, "HWAS", directory.Path, "compatible"),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(await File.ReadAllBytesAsync(Path.Combine(reference, "expected.wav"), TestContext.Current.CancellationToken),
+            await File.ReadAllBytesAsync(Path.Combine(directory.Path, "compatible.wav"), TestContext.Current.CancellationToken));
+        Assert.Equal(0, source.Reads);
+        Assert.True(cursor.Closed);
+    }
+
     /// <summary>Unprepared late-platform dispatch probes one original occurrence without falling back to a complete byte array.</summary>
     /// <param name="asynchronous">Whether the asynchronous handler or existing synchronous dispatcher is used.</param>
     /// <returns>Completion after strict unsupported-content and borrowed-owner assertions.</returns>
@@ -444,6 +750,29 @@ public sealed class AudioConversionOperationTests
         Assert.False(File.Exists(System.IO.Path.Combine(directory.Path, "second.wav")));
         Assert.False(good.Disposed);
         Assert.False(bad.Disposed);
+    }
+
+    /// <summary>Builds one independent HWAS header with deterministic audio bytes and deliberately nonzero stored padding.</summary>
+    /// <param name="payloadBytes">Audio-bearing bytes, excluding padding.</param>
+    /// <param name="blockSize">Authored codec reset stride.</param>
+    /// <param name="channels">Authored channel count.</param>
+    /// <returns>A complete synthetic source with exact original size identities.</returns>
+    private static byte[] BuildHwasPayload(int payloadBytes, int blockSize, int channels)
+    {
+        var stored = (payloadBytes + 511) / 512 * 512;
+        var bytes = new byte[512 + stored];
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes, 0x68776173);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(4), blockSize);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(8), 22019);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(12), channels);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(20), stored);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(24), payloadBytes);
+        for (var index = 0; index < payloadBytes; index++)
+        {
+            bytes[512 + index] = unchecked((byte)(index * 37 + 0x87));
+        }
+        bytes.AsSpan(512 + payloadBytes).Fill(0x77);
+        return bytes;
     }
 
     /// <summary>Reads the actual PCM WAV header emitted by conversion.</summary>
