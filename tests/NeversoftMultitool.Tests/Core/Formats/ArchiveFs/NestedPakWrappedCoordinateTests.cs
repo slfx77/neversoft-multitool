@@ -8,17 +8,16 @@ using PakFixture = NeversoftMultitool.Tests.Core.Formats.Archives.PakRetainedArc
 
 namespace NeversoftMultitool.Tests.Core.Formats.ArchiveFs;
 
-/// <summary>Exercises repaired wrapped nested PAK coordinates through the existing buffer and parent reload contracts.</summary>
+/// <summary>Exercises legacy LZSS weak coordinates and malformed Deflate admission without changing codec interpretation.</summary>
 public sealed class NestedPakWrappedCoordinateTests
 {
     private static readonly byte[] FirstPayload = [11, 23, 37, 41, 53];
     private static readonly byte[] SecondPayload = [67, 71, 83, 97, 101, 113];
 
-    /// <summary>Decoded primary/PAB arrays can collect and reload from original parent callbacks while both read APIs retain exact bytes.</summary>
-    /// <param name="layout">The existing Deflate or all-literal LZSS wrapper.</param>
+    /// <summary>LZSS primary/PAB arrays can collect and reload from original parent callbacks while both read APIs retain exact bytes.</summary>
+    /// <param name="layout">The existing all-literal LZSS wrapper, which retains its original array policy.</param>
     /// <returns>Completion after a prepared member also survives both filesystem retirements.</returns>
     [Theory]
-    [InlineData(4)]
     [InlineData(5)]
     public async Task WeakCoordinatesReloadFromOriginalParentAndKeepIndependentMembers(int layout)
     {
@@ -60,7 +59,7 @@ public sealed class NestedPakWrappedCoordinateTests
     [Fact]
     public void PrimaryReloadRetainsCapturedWrapperInterpretation()
     {
-        var pair = PakFixture.Pair(4, FirstPayload, SecondPayload);
+        var pair = PakFixture.Pair(5, FirstPayload, SecondPayload);
         var reloads = 0;
         using var parent = CreateParent(pair.Primary, pair.Companion!, pair.Name, () => reloads++);
         using var opened = parent.TryOpenNested(parent.Entries[0], TestContext.Current.CancellationToken);
