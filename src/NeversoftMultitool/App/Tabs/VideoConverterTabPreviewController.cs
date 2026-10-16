@@ -658,18 +658,19 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     /// <summary>Qualifies original-container playback while retaining application-specific private audio requirements.</summary>
     /// <param name="preparedPath">The unchanged loose file or retained private archive stage.</param>
     /// <param name="originalFileName">The source name used for explicit application format admission.</param>
-    /// <param name="cancellationToken">Cancels bounded PSS inspection before playback preparation.</param>
+    /// <param name="cancellationToken">Cancels bounded PSS or PSMF inspection before playback preparation.</param>
     /// <returns>Required selected tracks, or null to preserve the existing complete conversion route.</returns>
-    /// <exception cref="InvalidDataException">A recognized PSS packet listing is malformed.</exception>
+    /// <exception cref="InvalidDataException">A recognized PSS or PSMF packet listing is malformed.</exception>
     /// <exception cref="IOException">Original reads or temporary ADS retirement fail.</exception>
     /// <exception cref="OperationCanceledException">Source inspection is canceled.</exception>
     private static MediaDecoderRequirements? GetSharedContainerRequirements(string preparedPath,
         string originalFileName, CancellationToken cancellationToken)
     {
-        // PSMF carries separately interpreted private ATRAC audio, including files with a generic PSS suffix.
-        if (OrdinalFileName.HasExtension(preparedPath, ".pmf") || FfmpegVideoFormats.IsPsmf(preparedPath))
+        // Strict source inspection must include private ATRAC that a general probe can omit.
+        if (IsPsmfInput(preparedPath))
         {
-            return null;
+            using var stream = File.OpenRead(preparedPath);
+            return PsmfPlaybackPolicy.GetRequirements(PsmfAudioExtractor.InspectForPlayback(stream, cancellationToken));
         }
         if (PssPlaybackPolicy.IsPss(new MediaDecoderInput(preparedPath, Path.GetFileName(originalFileName))))
         {
@@ -678,6 +679,12 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         }
         return FfmpegVideoFormats.IsFfmpegVideo(preparedPath) ? MediaDecoderRequirements.None : null;
     }
+
+    /// <summary>Recognizes PSMF by its original prepared suffix or validated container signature before applying PSS rules.</summary>
+    /// <param name="preparedPath">The exact loose or retained archive-stage path.</param>
+    /// <returns>Whether the existing PSMF reader must inspect the complete original track inventory.</returns>
+    private static bool IsPsmfInput(string preparedPath) =>
+        OrdinalFileName.HasExtension(preparedPath, ".pmf") || FfmpegVideoFormats.IsPsmf(preparedPath);
 
     /// <summary>Lets Windows admit the original input before the shared FFmpeg/application codec chain and native delivery bridge.</summary>
     /// <param name="entry">The exact loose or archived occurrence.</param>
@@ -825,14 +832,14 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     /// <summary>Prepares one late converted input within Shared's existing owning replacement task.</summary>
     /// <param name="context">The exact final decline and copied original native selection.</param>
     /// <param name="inputLease">The transferred original-input lease, closed on every outcome.</param>
-    /// <param name="originalInput">The exact input captured by this qualified ordinary-container registration.</param>
+    /// <param name="originalInput">The exact input captured by this qualified container registration.</param>
     /// <param name="entry">The same source occurrence used by the existing conversion cache.</param>
     /// <param name="generation">The accepted selection identity.</param>
     /// <param name="token">The existing source/replacement lifetime.</param>
     /// <returns>An owning converted input without recursive fallback, or null to preserve the exact decline.</returns>
     /// <remarks>
-    ///     Conversion has no selected-track option. Strict all-stream probing must establish a sole actual occurrence
-    ///     for each observed enabled kind over the original bytes. The actual converted output must pass the same
+    ///     Conversion has no selected-track option. Strict source inspection must establish a sole actual occurrence
+    ///     for each observed enabled kind over the original bytes, including PSMF private audio. The actual output must pass the same
     ///     inventory check and native admission before adoption; no multitrack correspondence is inferred.
     /// </remarks>
     private async Task<PreparedMediaInput?> RecoverLateConvertedPreviewAsync(NativeMediaFinalDeclineContext context,
@@ -875,7 +882,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
 
     /// <summary>Validates sole source/output occurrences before admitting the existing converted cache result.</summary>
     /// <param name="context">The copied native observations and still-leased original input.</param>
-    /// <param name="originalInput">The exact input identity registered by this qualified ordinary-container route.</param>
+    /// <param name="originalInput">The exact input identity registered by this qualified container route.</param>
     /// <param name="entry">The source occurrence used by the conversion cache.</param>
     /// <param name="generation">The accepted preview identity.</param>
     /// <param name="token">The owning replacement/source lifetime.</param>
@@ -894,11 +901,29 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         {
             return null;
         }
-        // Windows may omit unsupported tracks; inspect the exact retained container with the strict all-stream probe.
-        var original = await FfmpegMediaProbe.ReadAsync(ffprobe, context.Input.PreparedPath, token).ConfigureAwait(false);
-        if (!MatchesSoleSourceInventory(context, original))
+        PsmfPlaybackInspection? psmf = null;
+        FfmpegMediaProbeResult? original = null;
+        if (IsPsmfInput(context.Input.PreparedPath))
         {
-            return null;
+            // General probes can omit the private soundtrack. Reuse the original reader on these retained bytes.
+            psmf = await Task.Run(() =>
+            {
+                using var stream = File.OpenRead(context.Input.PreparedPath);
+                return PsmfAudioExtractor.InspectForPlayback(stream, token);
+            }, token).ConfigureAwait(false);
+            if (!PsmfPlaybackPolicy.MatchesNativeInventory(psmf, context.NativeTracks!))
+            {
+                return null;
+            }
+        }
+        else
+        {
+            // Windows may omit unsupported tracks; ordinary containers retain their strict all-stream probe.
+            original = await FfmpegMediaProbe.ReadAsync(ffprobe, context.Input.PreparedPath, token).ConfigureAwait(false);
+            if (!MatchesSoleSourceInventory(context, original))
+            {
+                return null;
+            }
         }
         var convertedPath = await GetConvertedPreviewPathAsync(entry, context.Input.PreparedPath, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
@@ -908,7 +933,8 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         }
         // Check actual cache/output bytes rather than inferring output selection from the converter's command.
         var converted = await FfmpegMediaProbe.ReadAsync(ffprobe, convertedPath, token).ConfigureAwait(false);
-        if (!MatchesConvertedInventory(original, converted))
+        if (!(psmf is null ? MatchesConvertedInventory(original!, converted) :
+                PsmfPlaybackPolicy.MatchesConvertedInventory(psmf, converted.Tracks)))
         {
             throw new InvalidDataException("Converted preview has an unexpected audio/video track layout.");
         }

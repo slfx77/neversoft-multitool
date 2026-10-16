@@ -94,6 +94,24 @@ public static class PsmfAudioExtractor
         return audio.Metadata;
     }
 
+    /// <summary>Qualifies original-container playback inventory during the existing bounded complete packet and ATRAC walk.</summary>
+    /// <param name="stream">The borrowed readable, seekable original PSMF input, consumed but left open.</param>
+    /// <param name="cancellationToken">Cancels fixed-size directory reads and bounded packet/frame processing.</param>
+    /// <returns>An immutable original-layout candidate, unsupported inventory, or malformed-source finding.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="IOException">Original header, packet or frame access fails.</exception>
+    /// <exception cref="OperationCanceledException">The original caller cancels inspection.</exception>
+    /// <remarks>Eligibility requires matching declared and observed tracks. It does not establish Windows codec support
+    /// or a custom-decoder clock. Legacy probing and OMA extraction do not enable these additional inventory checks.</remarks>
+    internal static PsmfPlaybackInspection InspectForPlayback(Stream stream, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        var inventory = new PsmfPlaybackInventory();
+        var parsed = TryRead(stream, out var audio, out _, inventory: inventory, cancellationToken: cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return inventory.Complete(parsed ? audio.Metadata : null);
+    }
+
     /// <summary>Reads original PMF soundtrack metadata without materializing the complete movie.</summary>
     /// <param name="source">The original asset retained by its caller through cursor or marked retirement.</param>
     /// <param name="cancellationToken">Cancels source preparation and the existing strict demux scan.</param>
@@ -440,6 +458,7 @@ public static class PsmfAudioExtractor
     /// <param name="outputChannel">The selected original channel allowed to write frame bodies.</param>
     /// <param name="packetObserver">An optional synchronous observer of original private packet facts.</param>
     /// <param name="accessUnitObserver">An optional synchronous observer of complete valid frames.</param>
+    /// <param name="inventory">Optional strict declared-versus-observed playback inventory, independent of legacy acceptance.</param>
     /// <param name="cancellationToken">Cancels bounded packet reads and frame processing.</param>
     /// <returns>Whether a video-only source or one complete supported ATRAC stream was admitted.</returns>
     /// <exception cref="IOException">The original cursor or borrowed body destination fails.</exception>
@@ -447,7 +466,8 @@ public static class PsmfAudioExtractor
     private static bool TryRead(
         Stream stream, out PsmfAudioStream audio, out string error, Stream? frameOutput = null,
         byte? outputChannel = null, Action<PsmfAudioPacketTiming>? packetObserver = null,
-        Action<PsmfAudioAccessUnit>? accessUnitObserver = null, CancellationToken cancellationToken = default)
+        Action<PsmfAudioAccessUnit>? accessUnitObserver = null, PsmfPlaybackInventory? inventory = null,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         audio = PsmfAudioStream.Empty;
@@ -455,14 +475,17 @@ public static class PsmfAudioExtractor
         if (!stream.CanRead || !stream.CanSeek)
         {
             error = "PSMF input must be readable and seekable";
+            inventory?.MarkUnsupported(error);
             return false;
         }
 
         if (!TryReadPsmfBounds(stream, out var streamStart, out var streamEnd, out error))
         {
+            inventory?.MarkMalformed(error);
             return false;
         }
 
+        inventory?.ReadDirectory(stream, streamStart, cancellationToken);
         stream.Position = streamStart;
         var privateStreams = new Dictionary<byte, PsmfAudioFrameAccumulator>();
         byte[]? packetBuffer = null;
@@ -477,6 +500,7 @@ public static class PsmfAudioExtractor
                 if (!TryReadStartCode(stream, streamEnd, out var streamId))
                 {
                     error = "PSMF packet boundary does not contain a start code";
+                    inventory?.MarkMalformed(error);
                     return false;
                 }
 
@@ -485,6 +509,7 @@ public static class PsmfAudioExtractor
                     if (!TrySkipPackHeader(stream, streamEnd))
                     {
                         error = "PSMF pack header is truncated";
+                        inventory?.MarkMalformed(error);
                         return false;
                     }
 
@@ -502,18 +527,22 @@ public static class PsmfAudioExtractor
                 if (streamId is < 0xBB or > 0xEF)
                 {
                     error = $"Unsupported PSMF start code 0x{streamId:X2}";
+                    inventory?.MarkUnsupported(error);
                     return false;
                 }
 
                 if (!TryReadPacketLength(stream, streamEnd, out var packetLength))
                 {
                     error = $"PSMF packet 0x{streamId:X2} is truncated";
+                    inventory?.MarkMalformed(error);
                     return false;
                 }
 
                 if (streamId != PrivateStream1Id)
                 {
-                    stream.Position += packetLength;
+                    var packetEnd = stream.Position + packetLength;
+                    inventory?.ObservePacket(streamId, stream, packetLength, cancellationToken);
+                    stream.Position = packetEnd;
                     continue;
                 }
 
@@ -521,8 +550,11 @@ public static class PsmfAudioExtractor
                 stream.ReadExactly(packetBuffer.AsSpan(0, packetLength));
                 if (!TryGetPrivatePayload(packetBuffer.AsMemory(0, packetLength), out var channel, out var payload, out error))
                 {
+                    inventory?.MarkMalformed(error);
                     return false;
                 }
+
+                inventory?.ObservePrivate(channel, packetBuffer.AsSpan(0, packetLength));
 
                 if (!privateStreams.TryGetValue(channel, out var elementaryStream))
                 {
@@ -539,6 +571,7 @@ public static class PsmfAudioExtractor
             }
 
             cancellationToken.ThrowIfCancellationRequested();
+            inventory?.MarkWalkComplete();
             if (privateStreams.Count == 0)
             {
                 audio = PsmfAudioStream.Empty;
@@ -552,6 +585,7 @@ public static class PsmfAudioExtractor
             if (atracCandidates.Length == 0)
             {
                 error = "PSMF private stream does not contain ATRAC3+ frames";
+                inventory?.MarkUnsupported(error);
                 return false;
             }
 
@@ -559,11 +593,17 @@ public static class PsmfAudioExtractor
             {
                 error =
                     $"PSMF contains {atracCandidates.Length} ATRAC3+ streams; multiple-track muxing is not supported";
+                inventory?.MarkUnsupported(error);
                 return false;
             }
 
             var candidate = atracCandidates[0];
-            return candidate.Value.TryComplete(candidate.Key, privatePacketCounts[candidate.Key], out audio, out error);
+            var complete = candidate.Value.TryComplete(candidate.Key, privatePacketCounts[candidate.Key], out audio, out error);
+            if (!complete)
+            {
+                inventory?.MarkMalformed(error);
+            }
+            return complete;
         }
         finally
         {
