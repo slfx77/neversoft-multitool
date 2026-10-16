@@ -14,8 +14,8 @@ counts, picker labels and the overwrite dialog. All 124 assertions against the
 actual rebuilt catalog pass: original Core count/level labels, fallback,
 pseudo-localization, raw filenames and unchanged process cultures. Normal Full
 portable/Windows consumer builds pass with 313/290 existing warnings, zero errors
-and no touched-file findings. Both pane PDBs and both embedded catalogs match the
-frozen source. Post-build WinUI review finds no actionable introduced issue.
+and no touched-file findings. Both pane sources match the Windows PDB; both embedded catalogs match
+the frozen resource. Post-build WinUI review finds no actionable introduced issue.
 
 Live native caption/selection/dialog refresh, keyboard/DPI/layout checks remain
 OPEN while Foundation GUI access is stopped. Catalog checks are not GUI evidence.
