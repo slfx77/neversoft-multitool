@@ -112,7 +112,7 @@ public sealed class PakRetainedStreamingTests : IDisposable
         await using var prepared = new PakArchivePreparation(primary, Missing(fixture.Name));
         Assert.False(prepared.IsInitialized);
         Assert.Equal(0, primary.MaximumRead);
-        prepared.Initialize();
+        prepared.Initialize(TestContext.Current.CancellationToken);
         Assert.True(PakArchive.IsPakArchive(prepared));
         Assert.Equal(2, PakArchive.GetFileList(prepared, companion is not null).Count);
 
@@ -144,7 +144,7 @@ public sealed class PakRetainedStreamingTests : IDisposable
         foreach (var companion in unavailable)
         {
             using var prepared = new PakArchivePreparation(primary, Missing(fixture.Name));
-            prepared.Initialize();
+            prepared.Initialize(TestContext.Current.CancellationToken);
             Assert.True(PakArchive.IsPakArchive(prepared));
             Assert.Equal(2, PakArchive.GetFileList(prepared).Count);
             var callbacks = 0;
@@ -168,7 +168,7 @@ public sealed class PakRetainedStreamingTests : IDisposable
         var fixture = PakRetainedArchiveFixture.Pair(0, first, second, secondPhysicalOffset: 131_072);
         using var primary = new SingleInputArchiveReadProbe(fixture.Primary);
         await using var prepared = new PakArchivePreparation(primary, Missing(fixture.Name));
-        prepared.Initialize();
+        prepared.Initialize(TestContext.Current.CancellationToken);
         var destination = Output("fixture.pak", "assets/second.bin");
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         await File.WriteAllBytesAsync(destination, oldSecond, token);
@@ -201,7 +201,7 @@ public sealed class PakRetainedStreamingTests : IDisposable
             using var primary = new SingleInputArchiveReadProbe(cases[index]);
             using var companion = new SingleInputArchiveReadProbe(new byte[96]);
             using var prepared = new PakArchivePreparation(primary, Missing("fixture.pak.ps2"));
-            prepared.Initialize();
+            prepared.Initialize(TestContext.Current.CancellationToken);
             Assert.Equal(index == 0, PakArchive.IsPakArchive(prepared));
             Assert.Empty(PakArchive.GetFileList(prepared));
             var callbacks = 0;
@@ -224,7 +224,7 @@ public sealed class PakRetainedStreamingTests : IDisposable
             ("assets/near.unknown.more", 0x52D95838, 3, wave));
         using var primary = new SingleInputArchiveReadProbe(bytes);
         await using var prepared = new PakArchivePreparation(primary, Missing("fixture.pak.ps2"));
-        prepared.Initialize();
+        prepared.Initialize(TestContext.Current.CancellationToken);
         Assert.Equal(["assets/sound.unknown", "assets/near.unknown.more"],
             PakArchive.GetFileList(prepared).Select(static entry => entry.FullName));
         var progress = new List<(int Current, int Total)>();

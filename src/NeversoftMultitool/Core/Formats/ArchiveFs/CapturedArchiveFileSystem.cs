@@ -8,7 +8,7 @@ using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 
-/// <summary>Reads captured nested archives and physical Deflate-wrapped PAKs from bounded snapshots.</summary>
+/// <summary>Reads captured nested archives and physical wrapped PAKs from bounded snapshots.</summary>
 /// <remarks>The caller retains its source lease and drains reads before filesystem disposal. Member preparation
 /// is serialized; admitted member cursors own separate snapshots and survive this filesystem's retirement.
 /// The original grammars, eager complete-input admission and requested-entry array API remain unchanged.</remarks>
@@ -60,7 +60,7 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
         _inputOwner = inputOwner;
     }
 
-    /// <summary>Adopts a physical Deflate PAK's prepared coordinates and original source lifetime without copying.</summary>
+    /// <summary>Adopts a physical wrapped PAK's prepared coordinates and original source lifetime without copying.</summary>
     /// <param name="path">The original primary display and container path, never reopened.</param>
     /// <param name="entries">The unchanged descriptors parsed from the same decoded primary.</param>
     /// <param name="primary">The prepared primary snapshot stream.</param>
@@ -77,15 +77,15 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
         return new CapturedArchiveFileSystem(path, entries, primary, companion, inputOwner);
     }
 
-    /// <summary>Captures a raw or Deflate-wrapped nested PAK and its exact optional sibling without container arrays.</summary>
+    /// <summary>Captures a raw, Deflate or LZSS nested PAK and its exact optional sibling without container arrays.</summary>
     /// <param name="parent">The borrowed original filesystem, retained through admission by its caller.</param>
     /// <param name="entry">The exact primary occurrence; its name retains original platform interpretation.</param>
     /// <param name="cancellationToken">Cancels complete captures and admission, not subsequent child reads.</param>
-    /// <returns>The independently captured child, or null to retain the existing LZSS or unsupported-input fallback.</returns>
-    /// <remarks>Original bytes are captured and their cursor retired before probing. Deflate coordinates use
+    /// <returns>The independently captured child, or null to retain the existing unsupported-input fallback.</returns>
+    /// <remarks>Original bytes are captured and their cursor retired before probing. Wrapped coordinates use
     /// bounded private files; encoded captures retire once those decoded coordinates are admitted. No wrapped
     /// input is published unless the unchanged PAK table probe succeeds. The descriptor-size companion gate,
-    /// first path occurrence and unreadable-companion policy remain. LZSS retains its weak-array fallback.</remarks>
+    /// first path occurrence and unreadable-companion policy remain.</remarks>
     /// <exception cref="InvalidDataException">A raw table has no entries or a captured range violates its old limit.</exception>
     /// <exception cref="IOException">Capture or original-cursor retirement fails.</exception>
     /// <exception cref="OperationCanceledException">Capture or admission was canceled.</exception>
@@ -115,26 +115,18 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
             }
             cancellationToken.ThrowIfCancellationRequested();
             var wrapped = !isRaw;
+            var codec = PakArchive.PakWrapperCodec.None;
             if (wrapped)
             {
-                primary.Position = 0;
-                var decoded = PakDeflateSnapshot.TryCreate(primary, cancellationToken);
-                if (decoded is null)
+                var decoded = TryPreparePakWrapper(primary, cancellationToken);
+                if (decoded.Snapshot is null)
                 {
                     RetirePakInput(owner);
                     return null;
                 }
-                owner = new MediaInputOwner(new ExploreArchiveOwner(decoded), owner);
-                primary = decoded.Stream;
-                using (var probe = new PakArchiveData(primary))
-                {
-                    isRaw = PakArchive.IsPakTable(probe);
-                }
-                if (!isRaw)
-                {
-                    RetirePakInput(owner);
-                    return null;
-                }
+                owner = new MediaInputOwner(new ExploreArchiveOwner(decoded.Snapshot), owner);
+                primary = decoded.Snapshot.Stream;
+                codec = decoded.Codec;
                 RetirePakInput(encodedOwner);
             }
             var companion = TryCapturePakCompanion(parent, entry, cancellationToken);
@@ -145,7 +137,9 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
                 owner = new MediaInputOwner(companionOwner, owner);
                 if (wrapped)
                 {
-                    var decoded = PakDeflateSnapshot.TryCreate(companionCoordinates!, cancellationToken);
+                    var decoded = codec == PakArchive.PakWrapperCodec.Deflate
+                        ? PakDeflateSnapshot.TryCreate(companionCoordinates!, cancellationToken)
+                        : PakLzssSnapshot.Create(companionCoordinates!, cancellationToken);
                     if (decoded is null)
                     {
                         throw new InvalidDataException(
@@ -157,7 +151,7 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
                 }
             }
             using var prepared = new PakArchivePreparation(primary, entry.Name);
-            prepared.Initialize();
+            prepared.Initialize(cancellationToken);
             var entries = PakArchive.GetFileList(prepared, companion is not null);
             if (entries.Count == 0)
             {
@@ -170,6 +164,62 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
         catch (Exception failure)
         {
             AssetInputRetirement.RetireFailedAdmission(failure, [owner], retirementPrefix);
+            throw;
+        }
+    }
+
+    /// <summary>Applies the original Deflate-before-LZSS table admission without container-sized arrays.</summary>
+    /// <param name="encoded">The separately retained seekable encoded primary.</param>
+    /// <param name="cancellationToken">Cancels decoding, table validation and final admission.</param>
+    /// <returns>The accepted owning snapshot and codec, or no snapshot when neither decoded table is recognized.</returns>
+    /// <exception cref="IOException">Encoded input, private storage or rejected-stage retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The original admission token is canceled.</exception>
+    private static (SeekableInputSnapshot? Snapshot, PakArchive.PakWrapperCodec Codec) TryPreparePakWrapper(
+        Stream encoded, CancellationToken cancellationToken)
+    {
+        encoded.Position = 0;
+        var decoded = PakDeflateSnapshot.TryCreate(encoded, cancellationToken);
+        if (decoded is not null)
+        {
+            decoded = ValidatePakSnapshot(decoded, cancellationToken);
+            if (decoded is not null)
+            {
+                return (decoded, PakArchive.PakWrapperCodec.Deflate);
+            }
+        }
+        encoded.Position = 0;
+        decoded = ValidatePakSnapshot(PakLzssSnapshot.Create(encoded, cancellationToken), cancellationToken);
+        return (decoded, decoded is null ? PakArchive.PakWrapperCodec.None : PakArchive.PakWrapperCodec.Lzss);
+    }
+
+    /// <summary>Transfers a decoded snapshot only after its unchanged PAK table probe succeeds.</summary>
+    /// <param name="snapshot">The snapshot whose ownership transfers to this validation boundary.</param>
+    /// <param name="cancellationToken">Cancels final validation before ownership can leave this boundary.</param>
+    /// <returns>The same owning snapshot, or null after complete rejected-stage retirement.</returns>
+    /// <exception cref="Exception">Validation or retirement fails, preserving retryable owner markers.</exception>
+    private static SeekableInputSnapshot? ValidatePakSnapshot(SeekableInputSnapshot snapshot,
+        CancellationToken cancellationToken)
+    {
+        var owner = new MediaInputOwner(new ExploreArchiveOwner(snapshot));
+        try
+        {
+            bool recognized;
+            using (var probe = new PakArchiveData(snapshot.Stream))
+            {
+                recognized = PakArchive.IsPakTable(probe);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (recognized)
+            {
+                return snapshot;
+            }
+            RetirePakInput(owner);
+            return null;
+        }
+        catch (Exception failure)
+        {
+            AssetInputRetirement.RetireFailedAdmission(failure, [owner],
+                "CapturedArchiveFileSystem.PakWrapperValidation");
             throw;
         }
     }

@@ -56,7 +56,7 @@ public sealed class PakDeflateRetainedStreamingTests : IDisposable
         using var companion = companionBytes is null ? null : new SingleInputArchiveReadProbe(companionBytes);
         await using var prepared = new PakArchivePreparation(primary, MissingPath());
         primary.Position = primary.Length;
-        prepared.Initialize();
+        prepared.Initialize(TestContext.Current.CancellationToken);
         Assert.True(PakArchive.IsPakArchive(prepared));
         Assert.Equal(["assets/first.bin", "assets/second.bin"],
             PakArchive.GetFileList(prepared, separate).Select(static entry => entry.FullName));
@@ -123,7 +123,7 @@ public sealed class PakDeflateRetainedStreamingTests : IDisposable
         {
             using var source = new SingleInputArchiveReadProbe(bytes);
             await using var prepared = new PakArchivePreparation(source, MissingPath());
-            prepared.Initialize();
+            prepared.Initialize(TestContext.Current.CancellationToken);
 
             Assert.False(PakArchive.IsPakArchive(prepared));
             Assert.Empty(PakArchive.GetFileList(prepared));
@@ -145,7 +145,7 @@ public sealed class PakDeflateRetainedStreamingTests : IDisposable
         using var primary = new SingleInputArchiveReadProbe(pair.Primary);
         using var companion = new SingleInputArchiveReadProbe(pair.Companion!);
         await using var prepared = new PakArchivePreparation(primary, MissingPath());
-        prepared.Initialize();
+        prepared.Initialize(TestContext.Current.CancellationToken);
         Assert.True(PakArchive.IsPakArchive(prepared));
 
         PakArchive.ExtractFiles(prepared, companion, _directory, token: token);
@@ -174,7 +174,7 @@ public sealed class PakDeflateRetainedStreamingTests : IDisposable
         using var primary = new SingleInputArchiveReadProbe(pair.Primary);
         using var companion = new QZipExtractionReadProbe(encoded) { FailureOffset = 50_000 };
         await using var prepared = new PakArchivePreparation(primary, MissingPath());
-        prepared.Initialize();
+        prepared.Initialize(TestContext.Current.CancellationToken);
         var existing = Output("assets/first.bin");
         Directory.CreateDirectory(Path.GetDirectoryName(existing)!);
         byte[] previous = [91, 92, 93];

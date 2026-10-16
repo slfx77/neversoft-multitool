@@ -7,10 +7,6 @@ namespace NeversoftMultitool.Core.BinaryIO;
 /// </summary>
 public static class LzssDecoder
 {
-    private const int RingBufferSize = 4096;
-    private const int MatchLimit = 18;
-    private const int Threshold = 2;
-
     /// <summary>
     ///     Decompresses LZSS-encoded data.
     /// </summary>
@@ -76,58 +72,47 @@ public static class LzssDecoder
     ///     to a target length. Same ring-buffer semantics as
     ///     <see cref="Decode(ReadOnlySpan{byte}, int)" />.
     /// </summary>
+    /// <param name="compressed">The complete borrowed headerless encoded bytes.</param>
+    /// <returns>All decoded complete tokens before EOF; an incomplete final token is ignored.</returns>
     public static byte[] DecodeToEnd(ReadOnlySpan<byte> compressed)
     {
-        var output = new MemoryStream(compressed.Length * 2);
-        var textBuf = new byte[RingBufferSize + MatchLimit - 1];
-        textBuf.AsSpan(0, RingBufferSize - MatchLimit).Fill(0x20);
-
-        var r = RingBufferSize - MatchLimit;
-        var inPos = 0;
-        uint flags = 0;
-
-        while (inPos < compressed.Length)
-        {
-            flags >>= 1;
-            if ((flags & 256) == 0)
-            {
-                flags = compressed[inPos++] | 0xFF00u;
-                if (inPos >= compressed.Length)
-                {
-                    break;
-                }
-            }
-
-            if ((flags & 1) != 0)
-            {
-                var c = compressed[inPos++];
-                output.WriteByte(c);
-                textBuf[r++] = c;
-                r &= RingBufferSize - 1;
-            }
-            else
-            {
-                if (inPos + 1 >= compressed.Length)
-                {
-                    break;
-                }
-
-                int i = compressed[inPos++];
-                int j = compressed[inPos++];
-
-                i |= (j & 0xF0) << 4;
-                j = (j & 0x0F) + Threshold;
-
-                for (var k = 0; k <= j; k++)
-                {
-                    var c = textBuf[(i + k) & (RingBufferSize - 1)];
-                    output.WriteByte(c);
-                    textBuf[r++] = c;
-                    r &= RingBufferSize - 1;
-                }
-            }
-        }
-
+        using var output = new MemoryStream(compressed.Length * 2);
+        var state = new LzssDecodeState(compressed, output);
+        state.DecodeToEnd();
         return output.ToArray();
+    }
+
+    /// <summary>Decodes a headerless LZSS payload to EOF using fixed-size input, output and history buffers.</summary>
+    /// <param name="compressed">Readable borrowed input positioned at the complete encoded payload.</param>
+    /// <param name="output">Writable borrowed destination; failure may leave a decoded prefix.</param>
+    /// <param name="cancellationToken">Cancels before decoding and between bounded input/output operations.</param>
+    /// <returns>The number of decoded bytes written to the destination.</returns>
+    /// <exception cref="ArgumentNullException">Either borrowed stream is null.</exception>
+    /// <exception cref="ArgumentException">The input cannot read or the output cannot write.</exception>
+    /// <exception cref="OperationCanceledException">The caller cancels decoding.</exception>
+    /// <exception cref="IOException">Reading or writing the borrowed streams fails.</exception>
+    /// <exception cref="OverflowException">The decoded byte count exceeds the supported signed 64-bit range.</exception>
+    /// <remarks>
+    ///     A trailing flag, missing literal or incomplete match returns the decoded prefix, matching the
+    ///     existing headerless array API. Successful decoding consumes the input through EOF. Neither
+    ///     stream is disposed, rewound or flushed; input and output need not support seeking or lengths.
+    ///     The exact-size overloads retain their strict truncation behavior.
+    /// </remarks>
+    public static long DecodeToEnd(Stream compressed, Stream output,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(compressed);
+        ArgumentNullException.ThrowIfNull(output);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!compressed.CanRead)
+        {
+            throw new ArgumentException("The compressed input must be readable.", nameof(compressed));
+        }
+        if (!output.CanWrite)
+        {
+            throw new ArgumentException("The decoded output must be writable.", nameof(output));
+        }
+        var state = new LzssDecodeState(compressed, output, cancellationToken);
+        return state.DecodeToEnd();
     }
 }

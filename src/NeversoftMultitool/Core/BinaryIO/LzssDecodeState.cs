@@ -1,6 +1,6 @@
 namespace NeversoftMultitool.Core.BinaryIO;
 
-/// <summary>Runs the declared-length Neversoft LZSS grammar over borrowed spans or bounded stream buffers.</summary>
+/// <summary>Runs the Neversoft LZSS grammar to a declared length or EOF over borrowed bounded storage.</summary>
 /// <remarks>One instance serves one decode. It never disposes or flushes the caller's streams.</remarks>
 internal ref struct LzssDecodeState
 {
@@ -11,12 +11,13 @@ internal ref struct LzssDecodeState
     private readonly Span<byte> _output;
     private readonly Stream? _inputStream;
     private readonly Stream? _outputStream;
+    private readonly CancellationToken _cancellationToken;
     private byte[]? _inputBuffer;
     private byte[]? _outputBuffer;
     private int _inputPosition;
     private int _inputCount;
     private int _outputCount;
-    private int _written;
+    private long _written;
 
     /// <summary>Borrows existing span storage for the original memory-returning API.</summary>
     /// <param name="compressed">The unchanged encoded input.</param>
@@ -31,10 +32,22 @@ internal ref struct LzssDecodeState
     /// <summary>Borrows streams, allocating fixed I/O buffers only when bytes are needed.</summary>
     /// <param name="compressed">The readable input at its encoded payload start.</param>
     /// <param name="output">The writable output at its desired append position.</param>
-    internal LzssDecodeState(Stream compressed, Stream output)
+    /// <param name="cancellationToken">Cancels before decoding and between bounded I/O operations.</param>
+    internal LzssDecodeState(Stream compressed, Stream output, CancellationToken cancellationToken = default)
     {
         this = default;
         _inputStream = compressed;
+        _outputStream = output;
+        _cancellationToken = cancellationToken;
+    }
+
+    /// <summary>Reuses the same EOF grammar for the existing array-returning API.</summary>
+    /// <param name="compressed">The unchanged borrowed encoded bytes.</param>
+    /// <param name="output">The existing growable array API destination.</param>
+    internal LzssDecodeState(ReadOnlySpan<byte> compressed, Stream output)
+    {
+        this = default;
+        _compressed = compressed;
         _outputStream = output;
     }
 
@@ -46,13 +59,36 @@ internal ref struct LzssDecodeState
     /// <exception cref="InvalidDataException">The encoded grammar ends before producing the declared size.</exception>
     internal void Decode(int decompressedSize)
     {
+        DecodeCore(decompressedSize);
+        if (_written != decompressedSize)
+        {
+            throw new InvalidDataException(
+                $"LZSS stream ended after {_written} of {decompressedSize} decompressed bytes.");
+        }
+        WriteBufferedOutput();
+    }
+
+    /// <summary>Returns all complete tokens before EOF, tolerating an unfinished final token.</summary>
+    /// <returns>The complete decoded byte count, which is not limited to an array-sized destination.</returns>
+    internal long DecodeToEnd()
+    {
+        DecodeCore(null);
+        WriteBufferedOutput();
+        return _written;
+    }
+
+    /// <summary>Shares literal, match, overlapping-copy and ring-wrap behavior between both stopping policies.</summary>
+    /// <param name="decompressedSize">The exact stopping target, or null to read through encoded EOF.</param>
+    private void DecodeCore(long? decompressedSize)
+    {
+        _cancellationToken.ThrowIfCancellationRequested();
         Span<byte> ring = stackalloc byte[RingSize];
         ring.Clear();
         ring[..(RingSize - MatchLimit)].Fill(0x20);
         var ringPosition = RingSize - MatchLimit;
         uint flags = 0;
 
-        while (_written < decompressedSize)
+        while (decompressedSize is null || _written < decompressedSize.Value)
         {
             flags >>= 1;
             if ((flags & 256) == 0)
@@ -89,7 +125,9 @@ internal ref struct LzssDecodeState
                 }
                 var offset = low | ((high & 0xF0) << 4);
                 var length = (high & 0x0F) + 3;
-                for (var index = 0; index < length && _written < decompressedSize; index++)
+                for (var index = 0;
+                     index < length && (decompressedSize is null || _written < decompressedSize.Value);
+                     index++)
                 {
                     var value = ring[(offset + index) & (RingSize - 1)];
                     WriteByte(value);
@@ -98,12 +136,6 @@ internal ref struct LzssDecodeState
                 }
             }
         }
-        if (_written != decompressedSize)
-        {
-            throw new InvalidDataException(
-                $"LZSS stream ended after {_written} of {decompressedSize} decompressed bytes.");
-        }
-        WriteBufferedOutput();
     }
 
     /// <summary>Reads one logical encoded byte while allowing bounded physical stream lookahead.</summary>
@@ -120,9 +152,11 @@ internal ref struct LzssDecodeState
         }
         if (_inputPosition == _inputCount)
         {
+            _cancellationToken.ThrowIfCancellationRequested();
             _inputBuffer ??= new byte[BufferSize];
             _inputPosition = 0;
             _inputCount = _inputStream.Read(_inputBuffer.AsSpan());
+            _cancellationToken.ThrowIfCancellationRequested();
             if (_inputCount == 0)
             {
                 return -1;
@@ -138,12 +172,13 @@ internal ref struct LzssDecodeState
     {
         if (_outputStream is null)
         {
-            _output[_written++] = value;
+            _output[checked((int)_written)] = value;
+            _written = checked(_written + 1);
             return;
         }
         _outputBuffer ??= new byte[BufferSize];
         _outputBuffer[_outputCount++] = value;
-        _written++;
+        _written = checked(_written + 1);
         if (_outputCount == BufferSize)
         {
             WriteBufferedOutput();
@@ -153,10 +188,12 @@ internal ref struct LzssDecodeState
     /// <summary>Writes completed buffered bytes without closing or flushing the borrowed destination.</summary>
     private void WriteBufferedOutput()
     {
+        _cancellationToken.ThrowIfCancellationRequested();
         if (_outputCount != 0)
         {
             _outputStream!.Write(_outputBuffer.AsSpan(0, _outputCount));
             _outputCount = 0;
+            _cancellationToken.ThrowIfCancellationRequested();
         }
     }
 }
