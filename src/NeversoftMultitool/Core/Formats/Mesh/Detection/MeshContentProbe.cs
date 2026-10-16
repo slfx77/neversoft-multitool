@@ -221,7 +221,10 @@ internal static class MeshContentProbe
             return Scene(route, "THAW Scene");
         }
 
-        if (data.Length >= 256)
+        // The PAK predicates exclude THAW skins using their buffer length. A
+        // prefix must use the complete extent for that same exclusion.
+        var isThawSkin = ThawPs2SkinFile.IsThawPs2Skin(data, fileSize);
+        if (data.Length >= 256 && !isThawSkin)
         {
             if (ThawPs2SkinFile.IsPakSkin(data))
             {
@@ -234,7 +237,7 @@ internal static class MeshContentProbe
             }
         }
 
-        if (ThawPs2SkinFile.IsThawPs2Skin(data, fileSize))
+        if (isThawSkin)
         {
             return Ps2(route, Ps2SceneSubFormat.ThawSkin, "THAW/Pre-compiled PS2 Scene");
         }
