@@ -147,29 +147,7 @@ public static class PssAudioExtractor
                 return CreateMissingAdsPlaybackInspection(facts, error);
             }
             acquired = true;
-            if (facts.IsTruncated || facts.HasMalformedPesHeader)
-            {
-                return CreatePlaybackInspection(facts, PssPlaybackAudioState.Malformed,
-                    diagnostic: "PSS packet listing or PES timestamp header is malformed.");
-            }
-            if (facts.HasUnboundedPacket)
-            {
-                return CreatePlaybackInspection(facts, PssPlaybackAudioState.OtherAudio,
-                    diagnostic: "Zero-length MPEG packet boundaries are not qualified for playback admission.");
-            }
-            var duration = GetDurationSeconds(adsStream, cancellationToken);
-            var supported = adsStream.Codec is Pcm16Codec or Pcm16CodecVariant or PsxAdpcmCodec or PsxAdpcmCodecVariant;
-            var metadata = new PssAudioProbeResult(GetCodecName(adsStream.Codec), adsStream.SampleRate,
-                adsStream.Channels, adsStream.Interleave) { DurationSeconds = duration };
-            if (supported && duration is null)
-            {
-                return CreatePlaybackInspection(facts, PssPlaybackAudioState.Malformed,
-                    diagnostic: "Selected ADS data does not contain complete nonempty sample frames.");
-            }
-            return CreatePlaybackInspection(facts,
-                supported ? PssPlaybackAudioState.SupportedAds : PssPlaybackAudioState.UnsupportedAds, metadata,
-                supported ? null : $"Unsupported ADS codec 0x{adsStream.Codec:X8}",
-                supported ? facts.GetAdsPresentationTimestamp(adsStream.Codec, adsStream.Channels, adsStream.Interleave) : null);
+            return ClassifyPlaybackAds(facts, adsStream, cancellationToken);
         }
         catch (Exception error)
         {
@@ -182,6 +160,132 @@ public static class PssAudioExtractor
             {
                 RetireAdsSnapshot(adsStream.Snapshot, failure);
             }
+        }
+    }
+
+    /// <summary>Captures and classifies selected ADS audio once, retaining its bounded stage for later native-playback WAV preparation.</summary>
+    /// <param name="stream">The borrowed original PSS cursor, consumed but never closed by this factory.</param>
+    /// <param name="cancellationToken">Cancels packet demux, ADS staging, and metadata validation.</param>
+    /// <returns>An owning preparation, including explicit non-admitted inventory results when no supported ADS writer exists.</returns>
+    /// <exception cref="ArgumentNullException">The borrowed cursor is null.</exception>
+    /// <exception cref="OperationCanceledException">The requested preparation is canceled.</exception>
+    /// <exception cref="IOException">Input, ADS staging, or failed-admission retirement fails.</exception>
+    /// <remarks>Success transfers the exact selected ADS stage. The caller must retire the preparation before its
+    /// original source lease. Failed admission preserves the existing ordered retirement markers and original failure.</remarks>
+    internal static PssPlaybackAudioPreparation PrepareForPlayback(Stream stream, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        cancellationToken.ThrowIfCancellationRequested();
+        var facts = new PssPlaybackPacketFacts();
+        AdsStream adsStream = default;
+        var ownsSnapshot = false;
+        Exception? failure = null;
+        try
+        {
+            if (!TryReadAdsStream(stream, out adsStream, out var error, facts, cancellationToken))
+            {
+                return new PssPlaybackAudioPreparation(CreateMissingAdsPlaybackInspection(facts, error));
+            }
+            ownsSnapshot = true;
+            var inspection = ClassifyPlaybackAds(facts, adsStream, cancellationToken);
+            Action<Stream, CancellationToken>? writer = null;
+            if (inspection.State == PssPlaybackAudioState.SupportedAds)
+            {
+                writer = (output, token) => WritePreparedWave(adsStream, output, token);
+            }
+            var preparation = new PssPlaybackAudioPreparation(inspection, adsStream.Snapshot, writer);
+            ownsSnapshot = false;
+            return preparation;
+        }
+        catch (Exception error)
+        {
+            failure = error;
+            throw;
+        }
+        finally
+        {
+            if (ownsSnapshot)
+            {
+                RetireAdsSnapshot(adsStream.Snapshot, failure);
+            }
+        }
+    }
+
+    /// <summary>Classifies the same admitted ADS stage for inspection and retained playback preparation.</summary>
+    /// <param name="facts">The complete original packet inventory.</param>
+    /// <param name="adsStream">The borrowed admitted header, body reader, and exact retained stage.</param>
+    /// <param name="cancellationToken">Cancels bounded sample-layout validation.</param>
+    /// <returns>Immutable support, original codec, prefix, and packet timestamp facts without transferring ownership.</returns>
+    private static PssPlaybackAudioInspection ClassifyPlaybackAds(PssPlaybackPacketFacts facts, AdsStream adsStream,
+        CancellationToken cancellationToken)
+    {
+        if (facts.IsTruncated || facts.HasMalformedPesHeader)
+        {
+            return CreatePlaybackInspection(facts, PssPlaybackAudioState.Malformed,
+                diagnostic: "PSS packet listing or PES timestamp header is malformed.", originalAdsCodec: adsStream.Codec);
+        }
+        if (facts.HasUnboundedPacket)
+        {
+            return CreatePlaybackInspection(facts, PssPlaybackAudioState.OtherAudio,
+                diagnostic: "Zero-length MPEG packet boundaries are not qualified for playback admission.", originalAdsCodec: adsStream.Codec);
+        }
+        var duration = GetDurationSeconds(adsStream, cancellationToken);
+        var supported = adsStream.Codec is Pcm16Codec or Pcm16CodecVariant or PsxAdpcmCodec or PsxAdpcmCodecVariant;
+        var metadata = new PssAudioProbeResult(GetCodecName(adsStream.Codec), adsStream.SampleRate,
+            adsStream.Channels, adsStream.Interleave) { DurationSeconds = duration };
+        if (supported && duration is null)
+        {
+            return CreatePlaybackInspection(facts, PssPlaybackAudioState.Malformed,
+                diagnostic: "Selected ADS data does not contain complete nonempty sample frames.", originalAdsCodec: adsStream.Codec);
+        }
+        return CreatePlaybackInspection(facts,
+            supported ? PssPlaybackAudioState.SupportedAds : PssPlaybackAudioState.UnsupportedAds, metadata,
+            supported ? null : $"Unsupported ADS codec 0x{adsStream.Codec:X8}",
+            supported ? facts.GetAdsPresentationTimestamp(adsStream.Codec, adsStream.Channels, adsStream.Interleave) : null,
+            adsStream.Codec);
+    }
+
+    /// <summary>Validates and writes the established PCM16 WAV from a retained ADS body without repeating original demux.</summary>
+    /// <param name="adsStream">The prepared immutable ADS metadata and bounded body reader.</param>
+    /// <param name="output">The borrowed writable stream positioned at the intended WAV start, left open.</param>
+    /// <param name="cancellationToken">Cancels sample counting, bounded reads, and output writes.</param>
+    /// <exception cref="ArgumentException">The destination is not writable or complete samples exceed the established output limit.</exception>
+    /// <exception cref="NotSupportedException">The selected codec is not an implemented ADS writer.</exception>
+    /// <exception cref="OperationCanceledException">The requested WAV production is canceled.</exception>
+    /// <exception cref="IOException">The prepared ADS stage or borrowed destination fails.</exception>
+    private static void WritePreparedWave(AdsStream adsStream, Stream output, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!output.CanWrite)
+        {
+            throw new ArgumentException("Prepared PSS WAV output must be writable.", nameof(output));
+        }
+        long[]? channelFrames = null;
+        long samples;
+        switch (adsStream.Codec)
+        {
+            case Pcm16Codec:
+            case Pcm16CodecVariant:
+                samples = adsStream.Body.CountPcmSamples(cancellationToken);
+                break;
+            case PsxAdpcmCodec:
+            case PsxAdpcmCodecVariant:
+                channelFrames = adsStream.Body.CountAdpcmFrames(cancellationToken);
+                samples = channelFrames.Max() * adsStream.Channels;
+                break;
+            default:
+                throw new NotSupportedException($"Unsupported ADS codec 0x{adsStream.Codec:X8}");
+        }
+        ValidateOutputSampleCount(samples, adsStream.Channels);
+        cancellationToken.ThrowIfCancellationRequested();
+        WavWriter.WritePcm16Header(output, adsStream.SampleRate, adsStream.Channels, samples / adsStream.Channels);
+        if (channelFrames is null)
+        {
+            adsStream.Body.WritePcm16(output, cancellationToken);
+        }
+        else
+        {
+            adsStream.Body.WriteAdpcm(output, channelFrames, cancellationToken);
         }
     }
 
@@ -214,19 +318,24 @@ public static class PssAudioExtractor
     /// <param name="audio">Validated selected ADS metadata, when available.</param>
     /// <param name="diagnostic">The ordinary format or unsupported-codec diagnostic.</param>
     /// <param name="adsTimestamp">A structurally admitted header-bearing ADS packet PTS candidate, not verified sample-zero timing.</param>
+    /// <param name="originalAdsCodec">The exact admitted original ADS codec or revision, or null without a valid header.</param>
     /// <returns>The source identities and conservative clock facts without owning any source or temporary stage.</returns>
     private static PssPlaybackAudioInspection CreatePlaybackInspection(PssPlaybackPacketFacts facts,
-        PssPlaybackAudioState state, PssAudioProbeResult? audio = null, string? diagnostic = null, long? adsTimestamp = null)
+        PssPlaybackAudioState state, PssAudioProbeResult? audio = null, string? diagnostic = null, long? adsTimestamp = null,
+        uint? originalAdsCodec = null)
     {
         return new PssPlaybackAudioInspection
         {
             State = state,
             Audio = audio,
+            OriginalAdsCodec = originalAdsCodec,
             Diagnostic = diagnostic,
             SelectedPrivateStreamId = facts.SelectedPrivateStreamId,
             FirstVideoStreamId = facts.FirstVideoStreamId,
             HasOtherAudioLikePackets = facts.HasOtherAudioLikePackets,
             HasAdditionalPrivateAudioStreams = facts.HasAdditionalPrivateAudioStreams,
+            HasAdditionalVideoStreams = facts.HasAdditionalVideoStreams,
+            HasEnginePrivatePrefix = state != PssPlaybackAudioState.Malformed && facts.HasEnginePrivatePrefix,
             FirstVideoPresentationTimestamp90Khz = facts.FirstVideoPresentationTimestamp90Khz,
             FirstAdsPresentationTimestamp90Khz = adsTimestamp
         };
@@ -480,7 +589,7 @@ public static class PssAudioExtractor
                         playbackFacts?.ObserveUnrecognizedPrivatePacket();
                         continue;
                     }
-                    playbackFacts?.ObservePrivateAudio(candidateStreamId);
+                    playbackFacts?.ObservePrivateAudio(candidateStreamId, packet, payload);
                     audioStreamId ??= candidateStreamId;
                     if (candidateStreamId != audioStreamId.Value)
                     {

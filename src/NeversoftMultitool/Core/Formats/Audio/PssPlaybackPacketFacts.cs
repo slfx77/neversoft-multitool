@@ -8,6 +8,9 @@ internal sealed class PssPlaybackPacketFacts
     private int _selectedPacketCount;
     private int _firstAdsPacketBodyBytes;
     private long? _firstAdsPacketTimestamp;
+    private bool _allSelectedPacketsHaveEnginePrefix = true;
+    private bool _lastSelectedPacketHasEnginePrefix;
+    private bool _headerStartsAfterEnginePrefix;
 
     /// <summary>Gets whether the packet walker completed a recognized MPEG packet.</summary>
     internal bool HasPackets { get; private set; }
@@ -36,6 +39,13 @@ internal sealed class PssPlaybackPacketFacts
     /// <summary>Gets whether another native private identity occurs alongside the selected stream.</summary>
     internal bool HasAdditionalPrivateAudioStreams { get; private set; }
 
+    /// <summary>Gets whether the complete packet walk contains another native video stream identity.</summary>
+    internal bool HasAdditionalVideoStreams { get; private set; }
+
+    /// <summary>Gets whether the complete selected stream has the source-engine prefix and immediate first-header boundary.</summary>
+    internal bool HasEnginePrivatePrefix => _selectedPacketCount > 0 && _allSelectedPacketsHaveEnginePrefix &&
+        _headerStartsAfterEnginePrefix && !IsTruncated && !HasMalformedPesHeader && !HasUnboundedPacket;
+
     /// <summary>Records recognized packet identities without retaining encoded packet data.</summary>
     /// <param name="streamId">The MPEG stream identifier preceding the supplied bounded packet.</param>
     /// <param name="packet">The borrowed bytes after the two-byte packet-length field.</param>
@@ -61,6 +71,10 @@ internal sealed class PssPlaybackPacketFacts
                     FirstVideoPresentationTimestamp90Khz = timestamp;
                 }
             }
+            else if (FirstVideoStreamId.Value != streamId)
+            {
+                HasAdditionalVideoStreams = true;
+            }
         }
         else if (streamId == 0xBD)
         {
@@ -76,12 +90,16 @@ internal sealed class PssPlaybackPacketFacts
 
     /// <summary>Tracks first-stream selection and additional native private identities.</summary>
     /// <param name="streamId">The A0–AF identity found by the existing private-payload scanner.</param>
-    internal void ObservePrivateAudio(byte streamId)
+    /// <param name="packet">The original bounded PES packet.</param>
+    /// <param name="payload">The selected borrowed payload after the existing three-byte native prefix.</param>
+    internal void ObservePrivateAudio(byte streamId, ReadOnlySpan<byte> packet, ReadOnlySpan<byte> payload)
     {
         SelectedPrivateStreamId ??= streamId;
         if (streamId == SelectedPrivateStreamId.Value)
         {
             _selectedPacketCount++;
+            _lastSelectedPacketHasEnginePrefix = HasEnginePrefix(streamId, packet, payload);
+            _allSelectedPacketsHaveEnginePrefix &= _lastSelectedPacketHasEnginePrefix;
         }
         else
         {
@@ -95,17 +113,46 @@ internal sealed class PssPlaybackPacketFacts
     /// <param name="adsOffset">The SShd signature offset found by the unchanged demux rule.</param>
     internal void ObserveAdsHeader(ReadOnlySpan<byte> packet, ReadOnlySpan<byte> payload, int adsOffset)
     {
+        if (_selectedPacketCount == 1 && adsOffset == 0 && _lastSelectedPacketHasEnginePrefix)
+        {
+            _headerStartsAfterEnginePrefix = true;
+        }
         if (_selectedPacketCount != 1 || adsOffset != 0 || payload.Length < 0x28)
         {
             return;
         }
-        if (!TryReadTimestamp(packet, out var timestamp, out var pesPayloadOffset) ||
-            pesPayloadOffset != packet.Length - payload.Length - 3)
+        if (!TryReadTimestamp(packet, out var timestamp, out var pesPayloadOffset))
+        {
+            return;
+        }
+        var nativePrefixOffset = packet.Length - payload.Length - 3;
+        if (pesPayloadOffset != nativePrefixOffset && !_lastSelectedPacketHasEnginePrefix)
         {
             return;
         }
         _firstAdsPacketTimestamp = timestamp;
         _firstAdsPacketBodyBytes = payload.Length - 0x28;
+    }
+
+    /// <summary>Matches the source-engine four-byte prefix at the declared MPEG-2 PES payload boundary.</summary>
+    /// <param name="streamId">The selected native A0–AF identity.</param>
+    /// <param name="packet">The complete borrowed packet after its length field.</param>
+    /// <param name="payload">The existing payload after native ID and two zero bytes.</param>
+    /// <returns>Whether the exact prefix is FF/native-ID/00/00, with no unclassified intervening bytes.</returns>
+    private bool HasEnginePrefix(byte streamId, ReadOnlySpan<byte> packet, ReadOnlySpan<byte> payload)
+    {
+        if (packet.Length < 3 || (packet[0] & 0xC0) != 0x80)
+        {
+            return false;
+        }
+        _ = TryReadTimestamp(packet, out _, out var payloadOffset);
+        if (HasMalformedPesHeader || payloadOffset + 4 > packet.Length ||
+            payloadOffset + 1 != packet.Length - payload.Length - 3)
+        {
+            return false;
+        }
+        return packet[payloadOffset] == 0xFF && packet[payloadOffset + 1] == streamId &&
+               packet[payloadOffset + 2] == 0 && packet[payloadOffset + 3] == 0;
     }
 
     /// <summary>Admits the selected header-bearing packet PTS as a candidate only when initial complete sample data fits for every channel.</summary>

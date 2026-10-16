@@ -14,6 +14,9 @@ internal sealed record PssPlaybackAudioInspection
     /// <summary>Gets validated selected ADS metadata, including unsupported codec identity when available.</summary>
     internal PssAudioExtractor.PssAudioProbeResult? Audio { get; init; }
 
+    /// <summary>Gets the exact original ADS codec or revision when a valid selected ADS header was admitted.</summary>
+    internal uint? OriginalAdsCodec { get; init; }
+
     /// <summary>Gets the ordinary format diagnostic, or null when the selected result needs no diagnostic.</summary>
     internal string? Diagnostic { get; init; }
 
@@ -28,6 +31,13 @@ internal sealed record PssPlaybackAudioInspection
 
     /// <summary>Gets whether packets identify at least one additional A0–AF private stream.</summary>
     internal bool HasAdditionalPrivateAudioStreams { get; init; }
+
+    /// <summary>Gets whether another E0–EF video identity occurs alongside the first selected video stream.</summary>
+    internal bool HasAdditionalVideoStreams { get; init; }
+
+    /// <summary>Gets whether every selected packet has the engine's FF/native-ID/00/00 PES payload prefix and its first header starts immediately afterward.</summary>
+    /// <remarks>This is a framing fact; the source-specific playback adapter must still declare and qualify its clock policy.</remarks>
+    internal bool HasEnginePrivatePrefix { get; init; }
 
     /// <summary>Gets the first video packet's validated MPEG-2 PES PTS when that packet also contains payload bytes.</summary>
     internal long? FirstVideoPresentationTimestamp90Khz { get; init; }

@@ -8,7 +8,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 /// <param name="paths">The existing assembly fixture locating optional private corpus inputs.</param>
 public sealed class PssPlaybackInspectionTests(TestPaths paths)
 {
-    /// <summary>The available THAW PS2 fixture retains ADS metadata while its one-byte header prelude leaves the audio origin unknown.</summary>
+    /// <summary>The available THAW PS2 fixture retains ADS metadata and its recognized FF/native-ID/00/00 packet timestamp candidate.</summary>
     [Fact]
     public void RepresentativeThawPssRetainsPrivateAudioWithoutInventingAudioOrigin()
     {
@@ -31,10 +31,12 @@ public sealed class PssPlaybackInspectionTests(TestPaths paths)
         Assert.Equal(48000, result.Audio.SampleRate);
         Assert.Equal(2, result.Audio.Channels);
         Assert.Equal(512, result.Audio.Interleave);
+        Assert.Equal(1U, result.OriginalAdsCodec);
+        Assert.True(result.HasEnginePrivatePrefix);
         Assert.Equal(509440 / 48000d, result.Audio.DurationSeconds);
         Assert.Equal(3938L, result.FirstVideoPresentationTimestamp90Khz);
-        // One 0x00 byte separates the private prefix from SShd; the packet PTS is not an admitted audio-origin candidate.
-        Assert.Null(result.FirstAdsPresentationTimestamp90Khz);
+        // The recognized prefix admits the original packet PTS; sample-zero mapping remains a separate engine policy.
+        Assert.Equal(3938L, result.FirstAdsPresentationTimestamp90Khz);
     }
 
     /// <summary>Valid video-only packets establish absence without requiring an ADS parse failure to mean silence.</summary>
@@ -304,6 +306,53 @@ public sealed class PssPlaybackInspectionTests(TestPaths paths)
         Assert.Equal(PssPlaybackAudioState.OtherAudio, result.State);
         Assert.Contains("Zero-length", result.Diagnostic!);
         Assert.Null(result.FirstVideoPresentationTimestamp90Khz);
+    }
+
+    /// <summary>Engine-prefix admission requires every selected packet and the first header boundary to match without guessing skipped bytes.</summary>
+    /// <param name="variant">All-engine framing, a legacy continuation, a preceding selected fragment, or leading bytes before SShd.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void EnginePrefixRequiresConsistentSelectedFraming(int variant)
+    {
+        var ads = PssStreamingTestData.CreateAds([1, 0, 2, 0], 1, 0);
+        var bytes = variant switch
+        {
+            0 => PssPlaybackTestData.Join(PssPlaybackTestData.EnginePrivate(ads.AsSpan(0, 42), 3938),
+                PssPlaybackTestData.EnginePrivate(ads.AsSpan(42), null)),
+            1 => PssPlaybackTestData.Join(PssPlaybackTestData.EnginePrivate(ads.AsSpan(0, 42), 3938),
+                PssPlaybackTestData.Private(ads.AsSpan(42), null)),
+            2 => PssPlaybackTestData.Join(PssPlaybackTestData.EnginePrivate("preamble"u8, 3938),
+                PssPlaybackTestData.EnginePrivate(ads, 7777)),
+            _ => PssPlaybackTestData.EnginePrivate(PssPlaybackTestData.Join([0], ads), 3938)
+        };
+        using var input = new MemoryStream(bytes);
+
+        var result = PssAudioExtractor.InspectForPlayback(input, TestContext.Current.CancellationToken);
+
+        Assert.Equal(PssPlaybackAudioState.SupportedAds, result.State);
+        Assert.Equal(variant == 0, result.HasEnginePrivatePrefix);
+        Assert.Equal(1U, result.OriginalAdsCodec);
+    }
+
+    /// <summary>Repeated packets retain one video identity, while a distinct native video ID remains explicit for profile admission.</summary>
+    /// <param name="differentVideo">Whether the second packet belongs to another native video stream.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AdditionalVideoIdentityRemainsExplicit(bool differentVideo)
+    {
+        var bytes = PssPlaybackTestData.Join(PssPlaybackTestData.Pes(0xE0, [1], 3938),
+            PssPlaybackTestData.Pes(differentVideo ? (byte)0xE1 : (byte)0xE0, [2], 5000));
+        using var input = new MemoryStream(bytes);
+
+        var result = PssAudioExtractor.InspectForPlayback(input, TestContext.Current.CancellationToken);
+
+        Assert.Equal((byte)0xE0, result.FirstVideoStreamId);
+        Assert.Equal(differentVideo, result.HasAdditionalVideoStreams);
+        Assert.Equal(3938L, result.FirstVideoPresentationTimestamp90Khz);
     }
 
     /// <summary>Short forward-only reads remain bounded, and the inspection does not close the original cursor.</summary>

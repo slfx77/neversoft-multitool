@@ -52,7 +52,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
     /// <summary>Creates the application with Windows-first playback and an optional installed FFmpeg fallback.</summary>
     public MainWindow() : this([new Core.Formats.Video.StrMediaDecoderProvider(),
-        new Core.Formats.Vid1.Vid1MediaDecoderProvider(), new Core.Formats.Audio.XaMediaDecoderProvider()])
+        new Core.Formats.Vid1.Vid1MediaDecoderProvider(), new Core.Formats.Audio.XaMediaDecoderProvider(),
+        new Core.Formats.Audio.PssMediaDecoderProvider()])
     {
     }
 
