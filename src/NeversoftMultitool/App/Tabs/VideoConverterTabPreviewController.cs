@@ -194,7 +194,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             _previewJobs.Cancel();
             StopPlayback();
             if (!IsCurrentPreview(generation, CancellationToken.None)) { return; }
-            var preparation = _previewJobs.RunRetainedOnContextAsync(async selectionToken =>
+            var preparation = _previewJobs.RunOwnedRetainedOnContextAsync(async selectionToken =>
             {
                 token = selectionToken;
                 try
@@ -238,7 +238,8 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         {
             if (!transferred)
             {
-                // Shared rejects closed admission before transfer; the adapter still owns this original input.
+                // Fallible cancellation, playback retirement or an obsolete selection can leave before admission.
+                // An attempted owning admission already retains rejected inputs, so only this preamble releases here.
                 try { await sourceOwner.DisposeAsync(); }
                 catch (Exception cleanup)
                 {
@@ -485,6 +486,11 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
                     try { await RetrySourceRetirementsAsync(); }
                     catch (Exception error) { failures.Add(error); }
                 }
+                if (generation == _previewGeneration && failures.Count == 0 &&
+                    (_previewJobs.HasRetainedInputs || _retiredSourceOwners.Count != 0))
+                {
+                    failures.Add(new InvalidOperationException("Video preview inputs still retain source cleanup."));
+                }
             }
         }
         var distinctFailures = failures.Distinct<Exception>(ReferenceEqualityComparer.Instance).ToArray();
@@ -501,14 +507,13 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     /// <summary>Propagates the first request-drain failure without replaying a historical shutdown failure on retry.</summary>
     /// <param name="shutdown">Whether to close admission permanently.</param>
     /// <returns>Completion after accepted preparation and token callbacks finish, including first input-release attempts.</returns>
-    /// <remarks>Current ownership retries run separately after native playback drains, even if this drain failed. A settled historical failure
-    /// cannot permanently block a later explicit clear or shutdown retry.</remarks>
+    /// <remarks>Current ownership retries run separately after native playback drains, even if this drain failed. Later shutdown attempts
+    /// freshly drain late rejected-input cleanup without replaying the historical shutdown result.</remarks>
     private async Task DrainPreviewJobsAsync(bool shutdown)
     {
-        if (shutdown && _previewShutdownObserved) { return; }
         try
         {
-            if (shutdown)
+            if (shutdown && !_previewShutdownObserved)
             {
                 await _previewJobs.DisposeAsync();
             }

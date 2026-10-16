@@ -1918,22 +1918,21 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             _scanCts?.Token ?? new CancellationToken(true));
     }
 
-    /// <summary>Transfers preparation input ownership while Shared retains selection cancellation beyond preparation.</summary>
+    /// <summary>Gives Shared preparation-input ownership even when closed admission rejects the selected work.</summary>
     /// <param name="item">The exact selected row.</param>
     /// <param name="source">The original source, captured before admission.</param>
-    /// <param name="inputLease">The synchronously acquired lease transferred on successful Shared admission.</param>
+    /// <param name="inputLease">The synchronously acquired unique lease transferred to Shared's admitted or rejected-input cleanup.</param>
     /// <param name="generation">The presentation identity, independent of preparation ownership.</param>
     /// <param name="autoplayVersion">The active native presentation eligible for autoplay.</param>
     /// <param name="sourceLifetime">The original scan cancellation lifetime.</param>
-    /// <returns>Completion after preparation or cancellation has settled.</returns>
+    /// <returns>Completion after preparation or rejection and the first input cleanup attempt have settled.</returns>
     private async Task RunAudioPreviewAsync(IListEntry item, ExploreSourceLifetime source, MediaInputLease inputLease,
         long generation, long? autoplayVersion, CancellationToken sourceLifetime)
     {
         var token = sourceLifetime;
-        var transferred = false;
         try
         {
-            var preparation = _previewJobs.RunRetainedOnContextAsync(async selectionToken =>
+            await _previewJobs.RunOwnedRetainedOnContextAsync(async selectionToken =>
             {
                 token = selectionToken;
                 _previewToken = selectionToken;
@@ -1942,8 +1941,6 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                     await PrepareAudioPreviewAsync(item, source, generation, autoplayVersion, selectionToken);
                 }
             }, inputLease, sourceLifetime);
-            transferred = true;
-            await preparation;
         }
         catch (Exception error)
         {
@@ -1955,19 +1952,6 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 AudioIcon.Visibility = Visibility.Visible;
                 LiveText.Bind(PreviewErrorText, TextBlock.TextProperty, "Audio.PreviewFailed", error.Message);
                 PreviewErrorText.Visibility = Visibility.Visible;
-            }
-        }
-        finally
-        {
-            if (!transferred)
-            {
-                // Closed admission retains caller ownership; never abandon a lease that failed to transfer.
-                try { await inputLease.DisposeAsync(); }
-                catch (Exception cleanup)
-                {
-                    _retiredPreviewOwners.Add(inputLease);
-                    Trace.TraceError("Rejected audio preview input retirement failed: {0}", cleanup);
-                }
             }
         }
     }
@@ -2206,30 +2190,28 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
 
     /// <summary>Drains accepted preparation and explicitly retries failed inputs only during reset or shutdown.</summary>
     /// <param name="shutdown">Whether admission permanently closes instead of remaining available to a new source.</param>
-    /// <returns>Completion after current failed input ownership is retried; first drain and cleanup failures propagate.</returns>
+    /// <returns>Completion after current failed input ownership is retried; distinct drain and cleanup failures propagate in that order.</returns>
     /// <remarks>Historical shutdown failures propagate once, separately from retryable current ownership.
-    /// A successful explicit retry does not change Shared's immutable historical shutdown task.</remarks>
+    /// Later attempts freshly drain rejected-input cleanup before retrying failed inputs. Pending ownership prevents success;
+    /// a successful explicit retry does not change Shared's immutable historical shutdown task.</remarks>
     private async Task DrainPreviewJobsAsync(bool shutdown)
     {
         Exception? drainFailure = null;
-        if (!shutdown || !_previewShutdownObserved)
+        try
         {
-            try
+            if (shutdown && !_previewShutdownObserved)
             {
-                if (shutdown)
-                {
-                    await _previewJobs.DisposeAsync();
-                }
-                else
-                {
-                    await _previewJobs.CancelAndDrainAsync();
-                }
+                await _previewJobs.DisposeAsync();
             }
-            catch (Exception error) { drainFailure = error; }
-            finally
+            else
             {
-                if (shutdown) { _previewShutdownObserved = true; }
+                await _previewJobs.CancelAndDrainAsync();
             }
+        }
+        catch (Exception error) { drainFailure = error; }
+        finally
+        {
+            if (shutdown) { _previewShutdownObserved = true; }
         }
         try { await _previewJobs.RetryRetainedInputCleanupAsync(); }
         catch (Exception cleanup)
@@ -2243,6 +2225,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         if (drainFailure is not null)
         {
             ExceptionDispatchInfo.Capture(drainFailure).Throw();
+        }
+        if (_previewJobs.HasRetainedInputs)
+        {
+            throw new InvalidOperationException("Audio preview inputs still retain source cleanup.");
         }
     }
 
