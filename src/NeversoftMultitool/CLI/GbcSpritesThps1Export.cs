@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Gbc;
 using SixLabors.ImageSharp;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.CLI;
 
@@ -141,7 +142,7 @@ internal static class GbcSpritesThps1Export
                     var rgba = new byte[image.Width * image.Height * 4];
                     image.CopyPixelDataTo(rgba);
                     using var encoded = new MemoryStream();
-                    image.SaveAsPng(encoded);
+                    PngExporter.WriteImage(image, encoded, CancellationToken.None);
                     var png = encoded.ToArray();
                     rasters.Add(new GbcSpritesCommand.Raster(context.Index, frame.Index, selection.ClothingIndex, path,
                         image.Width, image.Height,

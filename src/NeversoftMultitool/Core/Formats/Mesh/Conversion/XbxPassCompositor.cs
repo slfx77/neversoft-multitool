@@ -2,6 +2,7 @@ using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -144,7 +145,7 @@ internal static class XbxPassCompositor
             }
 
             using var ms = new MemoryStream();
-            canvas.SaveAsPng(ms);
+            PngExporter.WriteImage(canvas, ms, CancellationToken.None);
             return (ms.ToArray(), composited);
         }
         finally

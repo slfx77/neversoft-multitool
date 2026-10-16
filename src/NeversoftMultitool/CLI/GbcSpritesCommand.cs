@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
 using SixLabors.ImageSharp;
 using Spectre.Console;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.CLI;
 
@@ -291,7 +292,7 @@ public static class GbcSpritesCommand
                     var rgba = new byte[image.Width * image.Height * 4];
                     image.CopyPixelDataTo(rgba);
                     using var encoded = new MemoryStream();
-                    image.SaveAsPng(encoded);
+                    PngExporter.WriteImage(image, encoded, CancellationToken.None);
                     var png = encoded.ToArray();
                     rasters.Add(new Raster(context.Index, frame.Index, selection.ClothingIndex, path, image.Width,
                         image.Height,
