@@ -212,29 +212,12 @@ internal sealed class PssPlaybackPacketFacts
         }
         var required = flags == 3 ? 10 : 5;
         if (flags == 1 || packet[2] < required ||
-            !TryReadTimestampField(packet.Slice(3, 5), flags == 3 ? 3 : 2, out timestamp) ||
-            flags == 3 && !TryReadTimestampField(packet.Slice(8, 5), 1, out _))
+            !MpegPesTimestamp.TryReadField(packet.Slice(3, 5), flags == 3 ? 3 : 2, out timestamp) ||
+            flags == 3 && !MpegPesTimestamp.TryReadField(packet.Slice(8, 5), 1, out _))
         {
             HasMalformedPesHeader = true;
             return false;
         }
-        return true;
-    }
-
-    /// <summary>Validates one literal five-byte PES timestamp field before combining its 33 payload bits.</summary>
-    /// <param name="field">Exactly five borrowed bytes from a validated PES header extent.</param>
-    /// <param name="prefix">The required PTS-only, PTS-with-DTS, or DTS field prefix.</param>
-    /// <param name="timestamp">The original unsigned 33-bit field value on success.</param>
-    /// <returns>Whether the prefix and all three marker bits are valid.</returns>
-    private static bool TryReadTimestampField(ReadOnlySpan<byte> field, int prefix, out long timestamp)
-    {
-        timestamp = 0;
-        if (field[0] >> 4 != prefix || (field[0] & 1) == 0 || (field[2] & 1) == 0 || (field[4] & 1) == 0)
-        {
-            return false;
-        }
-        timestamp = ((long)(field[0] >> 1) & 7) << 30 | (long)field[1] << 22 |
-                    (long)(field[2] >> 1) << 15 | (long)field[3] << 7 | (uint)(field[4] >> 1);
         return true;
     }
 }
