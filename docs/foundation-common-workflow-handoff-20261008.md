@@ -1,6 +1,38 @@
 # Neversoft common-workflow handoff
 
-## Current PSMF timing reader checkpoint — October 16
+## Current Windows-first PSMF admission — October 16
+
+Source `34f5addd04cd8c90e0650625208ed698062c19db` retains exact Shared
+`5ee33b3c75dbb259618e2bdeb0fb3ad20bc92429`. The actual Video preview now uses
+the same bounded reader to prove matching declared and observed original tracks
+before offering the original PSMF to installed Windows codecs. Initial coverage
+is revision0012, one nonempty video occurrence and zero or one complete ATRAC
+soundtrack, with matching channels and frequency-code2/44.1kHz. Unsupported
+layouts retain complete conversion; malformed input, I/O and cancellation retain
+their classifications. BF control packets do not manufacture an audio track.
+
+Late native failure re-inspects the retained PSMF instead of trusting an FFmpeg
+inventory that can omit private audio. Existing enabled-selection, generation,
+source identity and retirement guards remain. Actual converted H.264/AAC stream
+counts and Windows admission are verified before adopting a recovered input.
+No independent player, clock, demuxer, dependency or Shared pin was introduced.
+
+All173 affected cases pass,45new; three optional corpus cases were not run.
+Full/isolated portable/test/Windows builds:313/617/290warnings, zero errors and
+no changed-file diagnostics. Fourteen source/PDB bindings and eighteen scoped
+deployments match. Inherited310statusentries, staged index/four deletions,
+README and locks remain exact. Four terminal logs959938→34025bytes are retained
+losslessly in the bounded run packet.
+
+**Acceptance remains open:** installed Windows codecs and live late recovery,
+plus direct custom-decoded ATRAC priming, packet/AU/sample timing and seeking.
+This admission step does not qualify A/V synchronization, native GUI behavior,
+full PSMF coverage, broader M1–M6/TB1–TB6 work or release readiness. Foundation
+GUI interaction remains stopped. Canonical receipt:
+`Multitool.Shared/docs/validation/nmt-psmf-native-admission-20261016.json`.
+
+
+## Historical raw PSMF timing reader checkpoint — October 16
 
 Source `b84b37ac42ef72e9cced838faabe16a6c7f65b57` retains exact Shared
 `5ee33b3c75dbb259618e2bdeb0fb3ad20bc92429`. The existing bounded reader now
