@@ -1,5 +1,40 @@
 # Neversoft common-workflow handoff
 
+## Current bounded PSMF checkpoint — October 16
+
+Application source `b83a155fad72d937fb59d404ffcef727f1536a65` retains exact
+Shared `62b230588b0c64514b7e8f5cd20f03dcfd47ca37`. Existing PSMF probe and OMA
+conversion callers now use one bounded PES buffer and fixed framing state per
+private channel. Complete elementary streams and stripped frame-body arrays
+are removed. Validation finishes before opening the destination; a second pass
+writes compressed bodies directly from the retained immutable input. Original
+selection, malformed/silent input, cancellation and retirement policy remain.
+Duration arithmetic also avoids the former signed-int overflow after 1,048,576 frames.
+
+All 73 affected checks pass, 20 new. The real PSP shaba soundtrack remains exactly
+81,856bytes/SHA256 `25e5c011f972eb8f483331b7bf23449a7b363222992446982e968b4de1f153cf`.
+Three opt-in corpus cases were not run. Final Full portable/Windows builds pass
+with 311/288 warnings and zero errors; eight executable source/PDB bindings match.
+The final test deployment was incremental (4 warnings), following full initial
+test compilation617 warnings. No introduced final touched-file findings remain.
+
+Canonical Shared `32fe5bfbe3a4503c84463f04d4b3d3613f310650` separately adds an
+actual native root-process wait before input release; its36 affected checks pass.
+NMT has not adopted it. A stronger descendant snapshot experiment was withdrawn:
+real conhost children can exit before cleanup captures them, so lifetime tracking
+is still needed. Existing descendant checks remain unchanged in committed code.
+
+Direct PSMF playback is still outstanding. Its original audio AU0 PTS 85820
+precedes video/header 90000; OMA drops original AU timestamps and is not evidence
+for PSS co-start or a presentation-window/priming rule. Next integrate original
+private timing and actual seeking through existing Shared composition, then
+adopt the exact new runtime with that consumer change. Native GUI, full timing,
+platform/publish, quality, licensing and broader program gates remain open.
+Foundation GUI stays stopped after owner Escape. Existing four staged deletions,
+README, other dirty source, peer BMT work and all consumer pins are preserved.
+
+[Source-bound receipt](../../Multitool.Shared/docs/validation/psmf-bounded-extraction-process-retirement-20261016.json).
+
 ## Current PSS playback integration checkpoint — October 16
 
 Application source `9173d65f86cff46823ff91e6ccca975ecc93aed6` adopts exact
