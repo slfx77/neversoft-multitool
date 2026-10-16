@@ -1,6 +1,41 @@
 # Neversoft common-workflow handoff
 
-## Current native camera-control checkpoint — October 16
+## Current PSS preparation checkpoint — October 16
+
+Application source `d08726b6f55b1fb21d92c36c5443436d7c7a5477` adds a strict,
+bounded private-audio inventory beside the existing compatible PSS probe and
+conversion paths. It distinguishes absent, supported ADS, unsupported ADS,
+other audio and malformed data; it preserves original track identities,
+cancellation, operational failures and retryable input retirement.
+
+Canonical Shared `272745037e225096bd734fba24b935c6a66fa885` separately supplies
+required selected-track admission, same-clock video/audio composition and PCM
+metadata preservation under the existing session. This application still pins
+exact clean `a8aced2f1daaeadb87a89e6f631c9843e041a5d9`; production PSS preview
+and provider registration have not adopted the new components.
+
+All 98 affected NMT cases pass (35 new, including one real THAW input), alongside
+134 scoped Shared cases. Full isolated portable/Windows/test builds pass with
+311/288/617 warnings and zero errors; no final introduced scoped findings.
+Runtime and selected-test sources correspond to their actual PDBs. The other
+63 unchanged NMT cases ran before the final two test-only corrections; only the
+affected 35-case class was rerun. This is not full-suite or GUI acceptance.
+
+The real PSS has private PCM16LE ADS, stereo 48 kHz, 512-byte interleave and 509440
+frames. Its first video PTS is3938. One0x00 byte precedes SShd after the legacy
+three-byte private prefix, so strict audio origin stays unknown. The initial
+real-test expectation of 3938 was corrected; production admission was unchanged.
+FFmpeg detects its video but misses its private audio. No synchronized playback
+claim follows from first packet timestamps.
+
+Next: qualify private framing and decoded sample-zero/continuity; implement the
+application PSS provider and adopt Shared's exact commit when integrating it.
+Keep the existing whole-MP4 fallback until direct playback passes. PSMF/PMF
+private ATRAC remains separate. GUI remains stopped after physical Escape.
+Source-hashed callable reviews, wider M1-M6/TB1-TB6 and release gates remain open.
+[Receipt](../../Multitool.Shared/docs/validation/pss-shared-playback-preparation-20261016.json).
+
+## Prior native camera-control checkpoint — October 16
 
 This consumer adopts exact Shared `a8aced2f1daaeadb87a89e6f631c9843e041a5d9`.
 Its existing model/world/level adapters already delegate presentation activity to
@@ -32,13 +67,9 @@ Foundation GUI stays stopped after physical Escape. M1-M6/TB1-TB6, wider fidelit
 quality, licensing and platform/release gates remain open.
 [Receipt](../../Multitool.Shared/docs/validation/native-camera-controls-activity-20261016.json).
 
-Next substantive media slice: PSS/PSMF currently wait for full MP4 preparation.
-STR/VID1 already use Shared BYOC. PSS private ADS audio must be inventoried and
-retained explicitly; video-only Windows/FFmpeg admission must not silently drop it.
-Reuse existing bounded ADS/WAV preparation, existing decoded-media session/clock
-and FFmpeg/PCM sources, then qualify composed track origins, seek positions and
-retirement before replacing the current fallback. PSMF's private ATRAC path needs
-separate qualification. This is an unclaimed next component, not delivered support.
+PSS preparation has advanced as recorded above; its production provider and
+preview integration remain unclaimed and unfinished. STR/VID1 already use Shared
+BYOC. Video-only admission must not silently drop known private audio.
 
 ## Prior physical Deflate checkpoint — October 16
 
@@ -849,7 +880,7 @@ competing mobile signatures and extensionless policy retain their existing gates
 KVAG DAT admission preserves its complete extent and 64 MiB mobile limit.
 
 Full portable/test/Windows builds pass without changed-file findings. All170
-affected checks pass,35new, including one actual archived Zodiac song matching
+affected checks pass,35 new, including one actual archived Zodiac song matching
 independent FFmpeg PCM; two additional independent all-nibble checks pass.
 Two actual portable CLI runs validate12 complete WAV outputs and collision
 names against independent samples. Native interaction, broader codec/corpus
@@ -881,7 +912,7 @@ verify the first declared data extent through bounded reads without payload
 arrays or snapshots. The existing GUI worker delegates duration to the portable
 probe, retaining source leases, cancellation and publication guards. RIFF rules,
 nullable duration and ordered retirement remain shared with conversion.
-Full portable311/0, tests613/0 and Windows311/0 pass with zero scoped findings.
+Full portable 311/0, tests613/0 and Windows311/0 pass with zero scoped findings.
 149 affected cases/15new and six CLI compatibility cases pass; nine explicit
 corpus cases are unrun. Source is committed, jobs are terminal and closed logs
 are losslessly compressed. Native/corpus and all M1-M6/TB1-TB6 remain open.
@@ -892,7 +923,7 @@ The SND successor above closes that source conversion/metadata gap.
 clean Shared `6d6c50c6`. GUI conversion/audition and normal/disambiguated CLI
 execute bounded complete-block decoding through the existing operation.
 Exact samples, RIFF rules, byte-payload precedence, decoded-size cap, errors,
-stems and ordered output/input retirement remain. Full portable311/0,
+stems and ordered output/input retirement remain. Full portable 311/0,
 tests613/0 and Windows311/0 pass;120 affected cases/22new pass, nine explicit
 corpus cases unrun. Six CLI compatibility cases and four actual conversion
 runs/six exact-sample WAVs pass. Zero scoped findings; native/corpus and full
@@ -928,7 +959,7 @@ one strict borrowed span/stream parser. Loose/archive scans retain format and
 nullable duration; XMA unknown duration is prepared without another probe.
 Existing bounded ranges/snapshots and ordered retryable cleanup remain owners.
 
-Full portable311/0, tests613/0 and Windows311/0 pass.99 affected cases/21new pass;
+Full portable 311/0, tests613/0 and Windows311/0 pass.99 affected cases/21new pass;
 two explicit corpus sweeps were not selected. Six actual CLI cases retain all63
 descriptors/help. Initial new test/UI findings have passing successors; two
 inherited exact FSB header comparisons remain quality debt. Native interaction,
