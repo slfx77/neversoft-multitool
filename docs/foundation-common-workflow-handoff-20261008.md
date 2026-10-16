@@ -1,6 +1,40 @@
 # Neversoft common-workflow handoff
 
-## Current audio/video preparation ownership - October 16
+## Current PNG processing checkpoint - October 16
+
+Source `217dd8139c31a6d7c2c2476e537a5eb040fd3e90` keeps exact clean Shared
+`9ab174108958c8d8df2e62892100dc0f110777af`. All 31 direct PNG encodes in
+21 Core/CLI files now delegate the complete borrowed image and original
+stream/path to Shared. Native pixel types, frames, metadata, alpha, encoder
+policy, output limits, batch planning and source ownership remain. Explicit
+`CancellationToken.None` preserves the existing noncancelable encode boundary.
+The three Xbox wrapper calls already delegate to Shared and remain unchanged.
+
+All 45 selected synthetic/cartridge cases pass, no failures/skips. This includes
+the complete 3,392-frame THPS3 export; the cohort took 13m47s and is not a routine
+check for unrelated changes. Full portable/test/Windows builds pass with
+313/625/290 existing warnings, zero errors and no introduced findings. The
+43 touched-file findings in each application build match the prior diagnostics
+on unchanged lines/code/column/message. There are 64 source/PDB bindings and
+24 matching deployed files. An initial cancellation-warning candidate was
+corrected before execution; an interrupted test build resumed without repeating
+the completed portable build. Six logs were compressed losslessly to45,662bytes.
+Original 310 inherited status entries, staged index and 26 protected README/lock
+paths remain. No Shared runtime/dependency/pin, GUI or other-consumer change.
+
+Receipt: `Multitool.Shared/docs/validation/nmt-shared-png-20261016.json`.
+Pfim BGR/BGRA branches and the texture-oracle writer lack direct route coverage
+in this selected cohort. GUI/platform/clean-checkout/quality/licensing and full
+M1-M6/TB1-TB6 acceptance remain open.
+
+The next candidate is uncommitted and unbuilt in four production/resource files
+and three existing tests: actual PAK, Disc and NextGen handler registrations,
+with 13 new synthetic cases. Its conditional companions stay reader-owned;
+required-dependency fields describe only invariant requirements. Separate Xbox
+CLI reader/diagnostic/output policy remains a follow-up. Single-layer GBC PNG
+buffer removal is also pending. No new build overlaps the completed PNG run.
+
+## Media preparation ownership checkpoint - October 16
 
 Source `d127011e3ea16c8a5c5bbd998fe8ba6189b20cf5` keeps exact clean Shared
 `9ab174108958c8d8df2e62892100dc0f110777af`. Audio preview, video metadata and
@@ -23,9 +57,9 @@ Receipt: `Multitool.Shared/docs/validation/nmt-media-owned-admission-20261016.js
 
 All four NMT retained preparation callers with owned inputs now use owning
 admission; Hash/Scripts calls without inputs retain their existing contract.
-Next: reconcile the inherited NMT implementation into a complete reviewable
-application checkpoint and close concrete remaining common-route gaps from the
-existing checklist. Native/platform/fidelity/domain/quality/licensing/release
+The later live reconciliation found no missing uncommitted application runtime:
+the 310 inherited entries are research/tests/goldens/documentation/hooks/release/
+licensing. Preserve those separately. Current implementation work is above. Native/platform/fidelity/domain/quality/licensing/release
 acceptance and the full M1-M6/TB1-TB6 program remain open.
 
 ## Retained preview input cleanup checkpoint - October 16
