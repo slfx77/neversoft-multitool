@@ -1,6 +1,34 @@
 # Neversoft common-workflow handoff
 
-## Current retained preview input cleanup - October 16
+## Current audio/video preparation ownership - October 16
+
+Source `d127011e3ea16c8a5c5bbd998fe8ba6189b20cf5` keeps exact clean Shared
+`9ab174108958c8d8df2e62892100dc0f110777af`. Audio preview, video metadata and
+video preview now use Shared owning retained admission. Video still owns its
+fallible pre-admission cancellation/playback/early-return cleanup; independent
+staging/native-failure roots remain. Later shutdown freshly drains late rejected
+inputs before existing explicit retry. Source/generation/autoplay/clock/codec,
+native-player and metadata publication behavior remain.
+
+Full Windows application compilation passes with 290 warnings, zero errors and
+no introduced finding. The strict runner stopped for review after compilation:
+all six touched-file findings exactly match the preceding build on unchanged
+source lines, diagnostic code, column and message. They remain quality debt; no
+suppression or passing-build repeat occurred. Three source/PDB bindings match,
+and 32 qualified portable/test/Shared payloads are unchanged. No portable code
+changed or tests were rerun. The earlier 48 cases retain their recorded scope.
+Original 310 changes, staging and 26 protected README/lock paths remain. The one
+terminal log is compressed losslessly. Native interaction remains unverified.
+Receipt: `Multitool.Shared/docs/validation/nmt-media-owned-admission-20261016.json`.
+
+All four NMT retained preparation callers with owned inputs now use owning
+admission; Hash/Scripts calls without inputs retain their existing contract.
+Next: reconcile the inherited NMT implementation into a complete reviewable
+application checkpoint and close concrete remaining common-route gaps from the
+existing checklist. Native/platform/fidelity/domain/quality/licensing/release
+acceptance and the full M1-M6/TB1-TB6 program remain open.
+
+## Retained preview input cleanup checkpoint - October 16
 
 Source `e079879ec8a000946724f6f092bcf71736b9996e` records exact clean Shared
 `9ab174108958c8d8df2e62892100dc0f110777af`. Existing native presenter, PNG capture
@@ -24,12 +52,6 @@ The original 310 changes, staging and 26 protected README/lock paths remain.
 Four terminal logs were compressed losslessly; no backup, payload copy, GUI or
 WSL was started. Receipt:
 `Multitool.Shared/docs/validation/nmt-preview-owned-cleanup-20261016.json`.
-
-Next: use the same owning admission for video background metadata, then audio/video
-preview inputs. Preserve independent staging/native-failure retirement owners;
-Hash/Scripts calls without preparation inputs do not need an owning rename.
-Native GUI, full dirty-source checkpoint/platform publishes and all remaining
-M1-M6/TB1-TB6/fidelity/domain/quality/licensing/release obligations remain open.
 
 ## Direct PSMF codec composition checkpoint - October 16
 
