@@ -1,6 +1,28 @@
 # Neversoft common-workflow handoff
 
-## Current nested mobile checkpoint — October 16
+## Current nested Deflate checkpoint — October 16
+
+Source `1c3274d00437558c74742701ad17bf745e0d760a` keeps exact Shared
+`692e6ace083050b91669a2fe545e95e06aa1a151`. Nested Deflate-wrapped PAK/PAB
+now uses bounded complete source captures and decoded temporary files. The original
+PAK grammar, catalog, exact same-directory companion and member APIs remain.
+Encoded captures retire after decoded admission; members retain independent
+snapshots after source retirement. LZSS retains its weak-array fallback.
+
+All 21 selected cases pass without skips, 17 new. Full isolated portable and
+Windows builds pass with 311/288 existing warnings, zero errors and no findings
+in the changed runtime files. Actual PDBs match all five source files. The focused
+test build takes 6.93 seconds; 171 temporary files (72,408,377 bytes) are removed.
+Earlier test-formatting findings and an invalid empty-stream fixture retain
+separate evidence. Those test-only corrections reused the application build.
+
+This closes the nested Deflate buffering path; physical wrapped PAK preparation
+still retains decoded arrays. Decoded temporary disk and metadata remain costs;
+the actual 2 GiB boundary and wider private-corpus/platform/GUI acceptance are open.
+Inherited staging/deletions, README, locks and pin remain. No GUI since physical
+Escape; no publication. [Receipt](../../Multitool.Shared/docs/validation/nmt-nested-deflate-capture-20261016.json).
+
+## Prior nested mobile checkpoint — October 16
 
 Source `ba97dd2d39e8670a9f2045ea64a0421fe9dd65fe` keeps exact Shared
 `692e6ace083050b91669a2fe545e95e06aa1a151`. Already supported nested J2ME
@@ -26,7 +48,7 @@ Native/corpus interaction, clean recursive/platform/publish checks, quality,
 licensing and the rest of M1–M6/TB1–TB6 remain open.
 [Receipt](../../Multitool.Shared/docs/validation/nmt-nested-mobile-capture-20261016.json).
 
-## Current structured-property checkpoint — October 15
+## Prior structured-property checkpoint — October 15
 
 Source `f77048e669d977fd414d97cd18e93ebcca1656b4` adopts exact clean Shared
 `692e6ace083050b91669a2fe545e95e06aa1a151` through normal project references.
@@ -53,7 +75,7 @@ quality/licensing and all wider M1–M6/TB1–TB6/fidelity work remain open.
 and [active work](../../Multitool.Shared/WORKING-STATE.md) separate this component
 from complete application acceptance.
 
-## Current nested PAK checkpoint — October 15
+## Prior nested PAK checkpoint — October 15
 
 Source `36247aac82cf60e7d637f3937ca707780af7f271` keeps exact clean Shared
 `d83bc64371760b9411c123eb77233412745c1b8c`. The actual application archive adapter now captures
@@ -613,7 +635,7 @@ replay seeking, archive OpenRead buffering and the missing application-codec
 waveform cache fingerprint remain explicit limits. Earlier checkpoints and
 other acceptance gaps below remain in force.
 
-## Current codec-cache checkpoint — October 13
+## Prior codec-cache checkpoint — October 13
 
 The primary application now adopts exact Shared
 `8e7fe705633ae390a5d8cc657ba3fdddcb800bf8`. XA/STR and qualified VID1 audio
@@ -2255,7 +2277,7 @@ limits; they are the references for the concise route map below.
 
 `Program.BuildRootCommand` adds its factory-produced commands directly to the root; the non-Windows project excludes App/XAML. Eight representative CLI files were inspected, not every command or nested option: Audio, Archive, Unpack, QB, TRG, SFD, STR and VID. Audio/video batches reuse Shared sequencing and Core conversion; Archive uses retained inputs and `ArchiveExtractionOperation`; Unpack uses `RecursiveUnpacker`; QB/TRG share `ScriptExportOperation` and `ScriptOutputPathPlanner`. Discovery, format admission, banners/statistics, options and exit policies remain legitimate CLI adapters. No second executable-operation framework was identified in this sample. Specialized inspection/animation commands do not imply missing GUI destinations.
 
-### Current continuation boundary
+### Prior continuation boundary
 
 A bounded registration/delegation reconciliation confirms ten panes: seven Explore
 routes plus independent Archive, Unpack and Hash Reviewer; Settings is separate.
