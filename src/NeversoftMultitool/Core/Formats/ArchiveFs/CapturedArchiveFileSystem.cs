@@ -8,7 +8,7 @@ using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 
-/// <summary>Reads nested PKR, PRE-family, SDAT and unwrapped PAK archives from independent bounded captures.</summary>
+/// <summary>Reads nested PKR, PRE-family, SDAT, mobile and unwrapped PAK archives from independent bounded captures.</summary>
 /// <remarks>The caller retains its source lease and drains reads before filesystem disposal. Member preparation
 /// is serialized; admitted member cursors own separate snapshots and survive this filesystem's retirement.
 /// The original grammars, eager complete-input admission and requested-entry array API remain unchanged.</remarks>
@@ -30,7 +30,7 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
     /// <summary>Adopts a completely captured archive after the original member cursor has retired.</summary>
     /// <param name="parent">The borrowed original archive, never owned by this child.</param>
     /// <param name="entry">The exact selected occurrence, used only for original display identity.</param>
-    /// <param name="type">The original PKR, plain/compressed PRE, SDAT or unwrapped PAK interpretation.</param>
+    /// <param name="type">The original PKR, PRE, SDAT, mobile or unwrapped PAK interpretation.</param>
     /// <param name="entries">The unchanged ordered catalog.</param>
     /// <param name="preparation">The initialized holder of the private captured input.</param>
     /// <param name="inputOwner">The existing owner retaining that holder through retryable retirement.</param>
@@ -166,7 +166,7 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
         }
     }
 
-    /// <summary>Captures the exact nested PKR, PRE-family or SDAT occurrence before applying its existing detector and metadata parser.</summary>
+    /// <summary>Captures the exact nested occurrence before applying its existing metadata grammar and naming gate.</summary>
     /// <param name="parent">The original filesystem, retained by the caller through admission.</param>
     /// <param name="entry">The exact original occurrence, without a basename or path lookup.</param>
     /// <param name="cancellationToken">Cancels bounded capture and final admission, not later child reads.</param>
@@ -192,6 +192,7 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
         {
             ".pkr" => "PkrArchiveFileSystem.NestedInput",
             ".sdat" => "CapturedArchiveFileSystem.NestedSdatInput",
+            ".raw" or ".dat" or ".dz" => "CapturedArchiveFileSystem.NestedMobileInput",
             _ => "CapturedArchiveFileSystem.NestedPreInput"
         };
         var source = OpenOriginal(parent, entry, cancellationToken);
@@ -199,6 +200,9 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
         {
             ".pkr" => "PKR",
             ".sdat" => "SDAT",
+            ".raw" => "J2ME resource",
+            ".dat" => "Zodiac DAT",
+            ".dz" => "DTRZ",
             _ => "PRE"
         };
         var preparation = TakeNestedInput(source, formatName, retirementPrefix);
@@ -207,6 +211,10 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
         {
             InitializeNestedInput(preparation, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
+            if (extension == ".raw" && !J2MeResourceArchive.IsResourceFileName(entry.Name))
+            {
+                throw new InvalidDataException("The nested RAW name is not a supported J2ME resource bundle.");
+            }
             var input = preparation.Stream;
             var type = DetectCapturedType(input, extension);
             var entries = type switch
@@ -214,6 +222,9 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
                 ArchiveAssetType.Pkr => PkrArchive.GetFileList(input),
                 ArchiveAssetType.CompressedPre => CompressedPreArchive.GetFileList(input),
                 ArchiveAssetType.Sdat => SdatArchive.GetFileList(preparation),
+                ArchiveAssetType.J2meResource => J2MeResourceArchive.GetFileList(input),
+                ArchiveAssetType.Zodiac => ZodiacArchive.GetFileList(input),
+                ArchiveAssetType.Dtrz => DtrzArchive.GetFileList(input),
                 _ => PreArchive.GetFileList(input)
             };
             if (entries.Count == 0)
@@ -230,9 +241,9 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
         }
     }
 
-    /// <summary>Preserves the SDAT dispatch, compressed PRE revision probe and rejection of non-PRE PRX content.</summary>
+    /// <summary>Selects existing stream grammars while preserving compressed PRE revision and PRX admission.</summary>
     /// <param name="input">The complete privately captured archive, borrowed and reset by each existing reader.</param>
-    /// <param name="extension">The already admitted PKR, PRE-family or SDAT extension.</param>
+    /// <param name="extension">The already admitted PKR, PRE-family, SDAT or mobile extension.</param>
     /// <returns>The unchanged entry interpretation for the existing metadata and member decoders.</returns>
     /// <exception cref="InvalidDataException">A PRX is not a recognized compressed PRE revision.</exception>
     private static ArchiveAssetType DetectCapturedType(Stream input, string extension)
@@ -245,6 +256,18 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
         {
             // The existing SDAT grammar below validates its complete captured extent and header.
             return ArchiveAssetType.Sdat;
+        }
+        if (extension == ".raw")
+        {
+            return ArchiveAssetType.J2meResource;
+        }
+        if (extension == ".dat")
+        {
+            return ArchiveAssetType.Zodiac;
+        }
+        if (extension == ".dz")
+        {
+            return ArchiveAssetType.Dtrz;
         }
         if (CompressedPreArchive.IsCompressedPre(input))
         {
@@ -283,7 +306,7 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
 
     /// <summary>Transfers the opened cursor only after the existing preparation holder accepts it.</summary>
     /// <param name="source">The just-opened cursor, owned here even if holder construction fails.</param>
-    /// <param name="formatName">The existing PKR, PRE or SDAT preparation label.</param>
+    /// <param name="formatName">The selected existing archive grammar's preparation label.</param>
     /// <param name="retirementPrefix">PKR's preserved marker prefix, or the PRE-family or SDAT marker prefix.</param>
     /// <returns>The holder that will close the original cursor after complete capture.</returns>
     private static ArchiveSnapshotPreparation TakeNestedInput(Stream source, string formatName, string retirementPrefix)
@@ -334,7 +357,7 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
         }
     }
 
-    /// <summary>Prepares a requested raw, zlib or LZSS member without entry-sized staging arrays.</summary>
+    /// <summary>Prepares a requested raw, zlib, LZSS or DEFLATE member without entry-sized staging arrays.</summary>
     /// <param name="entry">The original range descriptor, without another name lookup.</param>
     /// <param name="cancellationToken">Cancels capture, exact decoded-length validation and final admission.</param>
     /// <returns>An independent read-only cursor whose disposal retires its own private member snapshot.</returns>
@@ -355,6 +378,10 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
             if (entry.IsCompressed && Type == ArchiveAssetType.CompressedPre)
             {
                 return PreEntrySnapshot.Open(stored, storedSize, entry.Size, cancellationToken);
+            }
+            if (entry.IsCompressed && Type == ArchiveAssetType.Dtrz)
+            {
+                return DeflateEntrySnapshot.Open(stored, entry.Size, cancellationToken);
             }
             return entry.IsCompressed && Type == ArchiveAssetType.Pkr
                 ? PkrEntrySnapshot.Open(stored, entry.Size, cancellationToken)
