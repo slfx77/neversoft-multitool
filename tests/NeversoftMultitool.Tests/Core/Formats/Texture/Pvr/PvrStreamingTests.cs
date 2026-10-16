@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Formats.Texture.Pvr;
 using NeversoftMultitool.Tests.Core.Formats.Audio;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 
@@ -413,6 +414,204 @@ public sealed class PvrStreamingTests
         Assert.Equal(1, source.Opens);
         Assert.Equal(0, source.Reads);
         Assert.False(source.Disposed);
+    }
+
+    /// <summary>Closed admission retains an actual failed PVR cursor before its source until explicit cleanup succeeds.</summary>
+    /// <returns>Completion after Shared retires the rejected preview's cursor and original source exactly once.</returns>
+    [Fact]
+    public async Task ClosedPreviewAdmissionRetainsFailedCursorBeforeSource()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var deadline = TimeSpan.FromSeconds(30);
+        var closeFailure = new IOException("Rejected PVR cursor remains active.");
+        using var cursor = new AudioRetirementTestStream(PvrStreamingTestData.Rectangle())
+        {
+            CloseFailure = closeFailure, CloseFailuresRemaining = 2
+        };
+        using var source = new WavePassThroughTestSource("rejected-preview.pvr", () => cursor);
+        var sourcePrerequisite = new AudioConversionRetirementTestOwner(() => Assert.True(cursor.Closed), Task.CompletedTask);
+        var input = new PvrPreviewInput(MediaInputLease.Own(sourcePrerequisite));
+        var original = Assert.Throws<IOException>(() => PvrFileDecoder.DecodeToRgba(source, token));
+        input.CaptureFailure(original);
+        var jobs = new LatestOnlyJob(1);
+        await RetireAsync(jobs);
+        Task run = Task.CompletedTask;
+        var actionCalled = false;
+        try
+        {
+            run = jobs.RunOwnedRetainedOnContextAsync(_ =>
+            {
+                actionCalled = true;
+                return Task.CompletedTask;
+            }, input, token);
+            var failure = await Assert.ThrowsAsync<AggregateException>(() => run.WaitAsync(deadline, token));
+
+            Assert.Contains(failure.Flatten().InnerExceptions, item => ReferenceEquals(item, closeFailure));
+            Assert.Contains(failure.Flatten().InnerExceptions, item => item is ObjectDisposedException);
+            Assert.False(actionCalled);
+            Assert.True(jobs.HasRetainedInputs);
+            Assert.False(cursor.Closed);
+            Assert.Equal(2, cursor.DisposeAttempts);
+            Assert.Equal(0, sourcePrerequisite.Attempts);
+            var drainFailure = await Record.ExceptionAsync(() => jobs.CancelAndDrainAsync().WaitAsync(deadline, token));
+            Assert.NotNull(drainFailure);
+            Assert.True(ReferenceEquals(closeFailure, drainFailure) || drainFailure is AggregateException aggregate
+                && aggregate.Flatten().InnerExceptions.Contains(closeFailure));
+            Assert.Equal(2, cursor.DisposeAttempts);
+
+            await jobs.RetryRetainedInputCleanupAsync().WaitAsync(deadline, token);
+            await jobs.RetryRetainedInputCleanupAsync().WaitAsync(deadline, token);
+
+            Assert.False(jobs.HasRetainedInputs);
+            Assert.True(cursor.Closed);
+            Assert.Equal(3, cursor.DisposeAttempts);
+            Assert.Equal(1, sourcePrerequisite.Attempts);
+            Assert.Equal(1, sourcePrerequisite.Completions);
+            Assert.Equal(1, source.Opens);
+            Assert.Equal(0, source.Reads);
+            Assert.False(source.Disposed);
+        }
+        finally
+        {
+            cursor.CloseFailuresRemaining = 0;
+            await Record.ExceptionAsync(() => run);
+            await Record.ExceptionAsync(() => jobs.CancelAndDrainAsync());
+            await jobs.RetryRetainedInputCleanupAsync();
+            await RetireAsync(jobs);
+        }
+    }
+
+    /// <summary>Accepted PVR preparation keeps its marked cursor and original source through cancellation and ordered retry.</summary>
+    /// <returns>Completion after actual decoder preparation drains and its exact failed input cleanup succeeds.</returns>
+    [Fact]
+    public async Task AcceptedPreviewDrainRetriesCursorBeforeOriginalSource()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var deadline = TimeSpan.FromSeconds(30);
+        var closeFailure = new IOException("Accepted PVR cursor remains active.");
+        using var cursor = new AudioRetirementTestStream(PvrStreamingTestData.Rectangle())
+        {
+            CloseFailure = closeFailure, CloseFailuresRemaining = 2
+        };
+        using var source = new WavePassThroughTestSource("accepted-preview.pvr", () => cursor);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var actionDrained = false;
+        var sourcePrerequisite = new AudioConversionRetirementTestOwner(() =>
+        {
+            Assert.True(actionDrained);
+            Assert.True(cursor.Closed);
+        }, Task.CompletedTask);
+        var input = new PvrPreviewInput(MediaInputLease.Own(sourcePrerequisite));
+        var jobs = new LatestOnlyJob(1);
+        Task run = Task.CompletedTask;
+        Task drain = Task.CompletedTask;
+        try
+        {
+            run = jobs.RunOwnedRetainedOnContextAsync(async selection =>
+            {
+                var original = Assert.Throws<IOException>(() => PvrFileDecoder.DecodeToRgba(source, selection));
+                input.CaptureFailure(original);
+                entered.TrySetResult();
+                await release.Task.WaitAsync(deadline, token);
+                actionDrained = true;
+            }, input, token);
+            await entered.Task.WaitAsync(deadline, token);
+            drain = jobs.CancelAndDrainAsync();
+
+            Assert.False(drain.IsCompleted);
+            Assert.True(jobs.HasRetainedInputs);
+            Assert.False(cursor.Closed);
+            Assert.Equal(1, cursor.DisposeAttempts);
+            Assert.Equal(0, sourcePrerequisite.Attempts);
+            release.TrySetResult();
+            var runFailure = await Record.ExceptionAsync(() => run.WaitAsync(deadline, token));
+            Assert.NotNull(runFailure);
+            Assert.True(ReferenceEquals(closeFailure, runFailure) || runFailure is AggregateException aggregate
+                && aggregate.Flatten().InnerExceptions.Contains(closeFailure));
+            Assert.NotNull(await Record.ExceptionAsync(() => drain.WaitAsync(deadline, token)));
+            Assert.True(actionDrained);
+            Assert.True(jobs.HasRetainedInputs);
+            Assert.Equal(2, cursor.DisposeAttempts);
+            Assert.Equal(0, sourcePrerequisite.Attempts);
+
+            await jobs.RetryRetainedInputCleanupAsync().WaitAsync(deadline, token);
+
+            Assert.False(jobs.HasRetainedInputs);
+            Assert.True(cursor.Closed);
+            Assert.Equal(3, cursor.DisposeAttempts);
+            Assert.Equal(1, sourcePrerequisite.Attempts);
+            Assert.Equal(1, sourcePrerequisite.Completions);
+            Assert.Equal(1, source.Opens);
+            Assert.Equal(0, source.Reads);
+            Assert.False(source.Disposed);
+        }
+        finally
+        {
+            cursor.CloseFailuresRemaining = 0;
+            release.TrySetResult();
+            await Record.ExceptionAsync(() => run);
+            await Record.ExceptionAsync(() => drain);
+            await Record.ExceptionAsync(() => jobs.CancelAndDrainAsync());
+            await jobs.RetryRetainedInputCleanupAsync();
+            await RetireAsync(jobs);
+        }
+    }
+
+    /// <summary>A fresh drain joins a late rejected PVR input's active source cleanup after historic shutdown completed.</summary>
+    /// <returns>Completion after rejected preparation stays unopened and Shared releases its pending original source.</returns>
+    [Fact]
+    public async Task FreshPreviewDrainJoinsLateRejectedSourceCleanup()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var deadline = TimeSpan.FromSeconds(30);
+        using var source = new WavePassThroughTestSource("unopened-preview.pvr", () =>
+            throw new InvalidOperationException("Rejected preparation opened its original source."));
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sourcePrerequisite = new AudioConversionRetirementTestOwner(() => Assert.Equal(0, source.Opens), release.Task);
+        var input = new PvrPreviewInput(MediaInputLease.Own(sourcePrerequisite));
+        var jobs = new LatestOnlyJob(1);
+        var shutdown = RetireAsync(jobs);
+        await shutdown.WaitAsync(deadline, token);
+        Task run = Task.CompletedTask;
+        Task drain = Task.CompletedTask;
+        var actionCalled = false;
+        try
+        {
+            run = jobs.RunOwnedRetainedOnContextAsync(_ =>
+            {
+                actionCalled = true;
+                return Task.CompletedTask;
+            }, input, token);
+            await sourcePrerequisite.AttemptStarted.WaitAsync(deadline, token);
+            drain = jobs.CancelAndDrainAsync();
+
+            Assert.True(shutdown.IsCompletedSuccessfully);
+            Assert.False(run.IsCompleted);
+            Assert.False(drain.IsCompleted);
+            Assert.True(jobs.HasRetainedInputs);
+            Assert.Equal(0, sourcePrerequisite.Completions);
+            release.TrySetResult();
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => run.WaitAsync(deadline, token));
+            await drain.WaitAsync(deadline, token);
+
+            Assert.False(actionCalled);
+            Assert.False(jobs.HasRetainedInputs);
+            Assert.Equal(1, sourcePrerequisite.Attempts);
+            Assert.Equal(1, sourcePrerequisite.Completions);
+            Assert.Equal(0, source.Opens);
+            Assert.Equal(0, source.Reads);
+            Assert.False(source.Disposed);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await Record.ExceptionAsync(() => run);
+            await Record.ExceptionAsync(() => drain);
+            await Record.ExceptionAsync(() => jobs.CancelAndDrainAsync());
+            await jobs.RetryRetainedInputCleanupAsync();
+            await RetireAsync(jobs);
+        }
     }
 
     /// <summary>Checks an authored solid surface against its independently supplied literal color.</summary>

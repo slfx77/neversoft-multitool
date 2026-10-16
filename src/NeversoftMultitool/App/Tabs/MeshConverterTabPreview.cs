@@ -9,6 +9,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Rendering;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12;
@@ -34,6 +35,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     private readonly HashSet<Task> _retirements = [];
     private readonly HashSet<MediaInputLease> _sourceLeases = [];
     private readonly HashSet<MediaInputOwner> _preparationInputs = [];
+    private readonly RetainedAsyncDisposal _sourceCleanup = new();
     private PreviewRequest? _current;
     private string? _previewSourcePath;
     private bool _disposed;
@@ -227,7 +229,11 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         catch (Exception error) { System.Diagnostics.Trace.TraceError("Mesh preview retirement failed: {0}", error); }
     }
 
-    /// <summary>Preserves every cleanup outcome while continuing through all native owners.</summary>
+    /// <summary>Drains native users before independently retiring their source roots and explicitly retrying earlier cleanup failures.</summary>
+    /// <param name="previous">The final admitted request, whose preparation, fallback and capture must finish before source release.</param>
+    /// <param name="completion">The shutdown marker published before cancellation or cleanup callbacks can reenter.</param>
+    /// <remarks>Source cleanup failures never admit release before native drainage and never prevent an independent admitted root's first attempt.
+    /// A retry snapshots earlier failed cleanup before this shutdown releases active roots; newly failed roots wait for a later explicit shutdown.</remarks>
     private async Task CompleteShutdownAsync(PreviewRequest? previous, TaskCompletionSource completion)
     {
         List<Exception> failures = [];
@@ -259,20 +265,30 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 catch (Exception error) { failures.Add(error); }
             }
             RemoveResolvedSourceFailures(failures);
-            foreach (var worldSource in failures.Count == 0 ? _worldSources.ToArray() : [])
+            var canReleaseInputs = failures.Count == 0;
+            if (canReleaseInputs)
             {
-                try { await ReleaseWorldSourceAsync(worldSource); }
-                catch (Exception error) { failures.Add(error); }
-            }
-            foreach (var inputs in failures.Count == 0 ? _preparationInputs.ToArray() : [])
-            {
-                try { await ReleasePreparationInputAsync(inputs); }
-                catch (Exception error) { failures.Add(error); }
-            }
-            foreach (var lease in failures.Count == 0 ? _sourceLeases.ToArray() : [])
-            {
-                try { await ReleaseSourceAsync(lease); }
-                catch (Exception error) { failures.Add(error); }
+                var retry = Start(_sourceCleanup.RetryFailedAsync);
+                foreach (var worldSource in _worldSources.ToArray())
+                {
+                    try { await ReleaseWorldSourceAsync(worldSource); }
+                    catch (Exception error) { failures.Add(error); }
+                }
+                foreach (var inputs in _preparationInputs.ToArray())
+                {
+                    try { await ReleasePreparationInputAsync(inputs); }
+                    catch (Exception error) { failures.Add(error); }
+                }
+                foreach (var lease in _sourceLeases.ToArray())
+                {
+                    try { await ReleaseSourceAsync(lease); }
+                    catch (Exception error) { failures.Add(error); }
+                }
+                await CollectAsync([retry], failures);
+                if (failures.Count == 0 && _sourceCleanup.HasPending)
+                {
+                    failures.Add(new InvalidOperationException("Preview sources still retain cleanup."));
+                }
             }
             if (failures.Count != 0)
             {
@@ -919,11 +935,14 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         }
     }
 
-    /// <summary>Releases a world input only after the presenter and request preparation have drained.</summary>
+    /// <summary>Transfers a drained world input to Shared's cleanup owner before invoking its first release.</summary>
+    /// <param name="source">The exact world source whose presenter and request preparation have finished.</param>
+    /// <returns>Completion of the first release; Shared retains failures for explicit shutdown retry.</returns>
     private async Task ReleaseWorldSourceAsync(DdmWorldDocumentSource source)
     {
-        await source.DisposeAsync();
+        var cleanup = _sourceCleanup.Own(source)!;
         _worldSources.Remove(source);
+        await cleanup.DisposeAsync();
     }
 
     /// <summary>Captures failed preparation owners on the worker before task cancellation can discard their markers.</summary>
@@ -964,22 +983,24 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         }
     }
 
-    /// <summary>Retries failed preparation prerequisites before their original source lease and removes only successful roots.</summary>
+    /// <summary>Transfers drained preparation prerequisites and their ordered source lease to Shared's cleanup owner.</summary>
     /// <param name="inputs">The tracked composite created after its request worker drained.</param>
-    /// <returns>Completion of the ordered retirement attempt; failures leave the same root tracked.</returns>
+    /// <returns>Completion of the first ordered retirement attempt; Shared retains the exact failed root for explicit shutdown retry.</returns>
     private async Task ReleasePreparationInputAsync(MediaInputOwner inputs)
     {
-        await inputs.DisposeAsync();
+        var cleanup = _sourceCleanup.Own(inputs)!;
         _preparationInputs.Remove(inputs);
+        await cleanup.DisposeAsync();
     }
 
-    /// <summary>Releases a drained request's retained catalog and keeps failed final retirement reachable.</summary>
+    /// <summary>Transfers a drained request's retained catalog lease to Shared before invoking its first release.</summary>
     /// <param name="lease">The exact handle acquired before preparation started.</param>
     /// <returns>Completion after any final archive cleanup; failures remain available to shutdown.</returns>
     private async Task ReleaseSourceAsync(MediaInputLease lease)
     {
-        await lease.DisposeAsync();
+        var cleanup = _sourceCleanup.Own(lease)!;
         _sourceLeases.Remove(lease);
+        await cleanup.DisposeAsync();
     }
 
     /// <summary>Keeps incomplete or failed cleanup reachable until shutdown observes it.</summary>
