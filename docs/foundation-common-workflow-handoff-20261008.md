@@ -1,6 +1,31 @@
 # Neversoft common-workflow handoff
 
-## Current bounded PSMF checkpoint — October 16
+## Current PSMF timing reader checkpoint — October 16
+
+Source `b84b37ac42ef72e9cced838faabe16a6c7f65b57` retains exact Shared
+`5ee33b3c75dbb259618e2bdeb0fb3ad20bc92429`. The existing bounded reader now
+observes raw packet PTS/DTS, private-header bytes and source/elementary offsets,
+plus independently validated complete audio-frame boundaries. Missing and
+malformed timing remain distinct. No packet-to-frame timestamp, decoder priming
+or private-header offset meaning is inferred. Legacy Probe/OMA behavior and
+borrowed input ownership remain; PSS reuses the same timestamp field validator.
+
+All 128 affected cases pass, 31 new; three optional corpus cases were not run.
+The final diagnostic-only repair repeats those 31 cases. Full portable/test/
+Windows builds report 313/617/290 warnings, zero errors and no changed-file
+findings. Seventeen source/PDB bindings and eighteen scoped deployments match.
+The inherited staging, four deletions, 310 status entries, README and locks
+remain unchanged. No GUI input, new dependency or Shared pin change occurred.
+
+**Direct PSMF playback is unfinished.** Presentation-window interpretation,
+packet/AU-to-decoded-sample mapping, priming, replay/seek alignment and production
+provider/native integration remain open. This reader step does not qualify A/V
+synchronization, hardware parity, native acceptance or release readiness.
+Canonical `Multitool.Shared/WORKING-STATE.md` and its source-bound validation
+receipt retain the current program state; earlier checkpoints below are historical.
+
+
+## Historical bounded PSMF checkpoint — October 16
 
 Application source `b83a155fad72d937fb59d404ffcef727f1536a65` retains exact
 Shared `62b230588b0c64514b7e8f5cd20f03dcfd47ca37`. Existing PSMF probe and OMA
