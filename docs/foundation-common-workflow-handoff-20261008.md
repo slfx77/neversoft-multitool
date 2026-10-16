@@ -1,6 +1,34 @@
 # Neversoft common-workflow handoff
 
-## Current Windows-first PSMF admission — October 16
+## Current bounded HWAS conversion - October 16
+
+Source `af6cad497c590948685f779edafd2e9139db6791` retains exact clean Shared
+`5ee33b3c75dbb259618e2bdeb0fb3ad20bc92429`. Actual GUI/CLI conversion uses
+fixed windows, existing source ownership, transactional output and Shared WAV
+serialization. Array and streaming paths share one exact nibble kernel.
+
+Decoder array payloads total36KiB; source/output buffers are separate. Forward
+inputs use the existing bounded-memory disk snapshot. Prepared bytes and positive
+Nitro compatibility retain their array paths. Legacy default OpenRead/ReadBytes
+sources retain that compatibility allocation. Original PCM size limits remain.
+
+Deliberate repair: unprepared HWAS preserves existing output on cancellation or
+failure and refuses overwriting its source. Existing results, codec arithmetic,
+reset/padding/channel behavior and prepared-data precedence remain unchanged.
+
+All62ordinary affected cases pass,29new; three explicit corpus cases were not
+run (console skipped, CTRF pending). Final Full portable/tests graph926 and
+app-only Windows290warnings, zeroerrors/no added-line findings. Eight source/PDB
+bindings and two deployments match. Original310statusentries, staging/four
+deletions, README, locks and absent global.json remain exact.
+
+Next: bounded STRM/SWAV using shared header/kernel logic and fixed channel-frame
+windows, preserving accepted layouts. This is not implemented here. Native/corpus,
+custom ATRAC timing and broader M1-M6/TB1-TB6/quality/licensing/platform/release
+acceptance remain open. GUI remains stopped. Canonical receipt:
+`Multitool.Shared/docs/validation/nmt-hwas-streaming-20261016.json`.
+
+## Historical Windows-first PSMF admission — October 16
 
 Source `34f5addd04cd8c90e0650625208ed698062c19db` retains exact Shared
 `5ee33b3c75dbb259618e2bdeb0fb3ad20bc92429`. The actual Video preview now uses
