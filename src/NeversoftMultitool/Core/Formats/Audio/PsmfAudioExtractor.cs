@@ -267,34 +267,28 @@ public static class PsmfAudioExtractor
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var omaPath = Path.Combine(outputDirectory, $".nmt-psmf-{Guid.NewGuid():N}.oma");
-        var omaOwner = new TransactionalTemporaryFile(omaPath);
+        PsmfPreparedAudio? prepared = null;
         AudioConvertResult? result = null;
         Exception? failure = null;
 
         try
         {
-            PsmfAudioProbeResult probe;
-            string error;
-            bool extracted;
             if (inputStream is not null)
             {
-                extracted = TryWriteOma(inputStream, omaPath, out probe, out error, cancellationToken);
+                prepared = PrepareAudio(inputStream, outputDirectory, cancellationToken);
             }
             else if (inputPath is not null)
             {
-                extracted = TryWriteOma(inputPath, omaPath, out probe, out error, cancellationToken);
+                using var stream = File.OpenRead(inputPath);
+                prepared = PrepareAudio(stream, outputDirectory, cancellationToken);
             }
             else
             {
-                extracted = TryWriteOma(inputData!, omaPath, out probe, out error, cancellationToken);
+                using var stream = new MemoryStream(inputData!, writable: false);
+                prepared = PrepareAudio(stream, outputDirectory, cancellationToken);
             }
             cancellationToken.ThrowIfCancellationRequested();
-            if (!extracted)
-            {
-                result = new AudioConvertResult { ErrorMessage = error };
-            }
-            else if (!probe.HasAudio)
+            if (prepared is null)
             {
                 result = new AudioConvertResult
                 {
@@ -305,11 +299,11 @@ public static class PsmfAudioExtractor
             else
             {
                 result = StrictFfmpegAudioConverter.ConvertPath(
-                    omaPath,
+                    prepared.PreparedPath,
                     outputStem,
                     outputDirectory,
-                    probe.SampleRate,
-                    probe.Channels,
+                    prepared.Metadata.SampleRate,
+                    prepared.Metadata.Channels,
                     "PSMF ATRAC3+",
                     transcoder ?? StrictFfmpegAudioConverter.RunFfmpegWithXError, cancellationToken);
             }
@@ -334,7 +328,10 @@ public static class PsmfAudioExtractor
                 : ex;
         }
 
-        failure = RetireOma(omaOwner, omaPath, failure, result);
+        if (prepared is not null)
+        {
+            failure = RetireOma(prepared, prepared.PreparedPath, failure, result);
+        }
         if (failure is not null)
         {
             ExceptionDispatchInfo.Capture(failure).Throw();
@@ -394,50 +391,7 @@ public static class PsmfAudioExtractor
     {
         try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var parsed = TryRead(stream, out var audio, out error, cancellationToken: cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!parsed)
-            {
-                probe = PsmfAudioProbeResult.Empty;
-                return false;
-            }
-
-            probe = audio.Metadata;
-            if (!probe.HasAudio)
-            {
-                error = "";
-                return true;
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            var parent = Path.GetDirectoryName(outputPath);
-            if (!string.IsNullOrEmpty(parent))
-            {
-                Directory.CreateDirectory(parent);
-            }
-
-            using var output = new FileStream(
-                outputPath,
-                FileMode.Create,
-                FileAccess.Write,
-                FileShare.None,
-                4096,
-                FileOptions.SequentialScan);
-            WriteOmaHeader(output, audio.CodecParameters);
-            if (!TryRead(stream, out var copied, out error, output, probe.PrivateStreamId,
-                    cancellationToken: cancellationToken) ||
-                copied != audio)
-            {
-                if (string.IsNullOrEmpty(error))
-                {
-                    error = "PSMF soundtrack changed between validation and OMA writing";
-                }
-                probe = PsmfAudioProbeResult.Empty;
-                return false;
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
+            probe = WriteOma(stream, outputPath, cancellationToken);
             error = "";
             return true;
         }
@@ -447,6 +401,85 @@ public static class PsmfAudioExtractor
             probe = PsmfAudioProbeResult.Empty;
             error = ex.Message;
             return false;
+        }
+    }
+
+    /// <summary>Writes the existing OMA header and exact ATRAC bodies after complete bounded source validation.</summary>
+    /// <param name="stream">The borrowed readable, seekable original PSMF cursor, consumed but left open.</param>
+    /// <param name="outputPath">The caller-owned output path; malformed and video-only inputs do not open it.</param>
+    /// <param name="cancellationToken">Cancels both bounded validation/copy passes and output writes.</param>
+    /// <returns>The complete selected soundtrack metadata, or Empty for video-only input without an output file.</returns>
+    /// <exception cref="InvalidDataException">The existing container/frame validation or second-pass identity check fails.</exception>
+    /// <exception cref="IOException">Original source access, OMA writing or output retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The original caller cancels the operation.</exception>
+    /// <remarks>The caller owns any partial output after failure. No timestamp, priming or presentation policy is added.</remarks>
+    internal static PsmfAudioProbeResult WriteOma(Stream stream, string outputPath,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var parsed = TryRead(stream, out var audio, out var error, cancellationToken: cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!parsed)
+        {
+            throw new InvalidDataException(error);
+        }
+
+        var probe = audio.Metadata;
+        if (!probe.HasAudio)
+        {
+            return probe;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var parent = Path.GetDirectoryName(outputPath);
+        if (!string.IsNullOrEmpty(parent))
+        {
+            Directory.CreateDirectory(parent);
+        }
+
+        using var output = new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.None,
+            4096, FileOptions.SequentialScan);
+        WriteOmaHeader(output, audio.CodecParameters);
+        if (!TryRead(stream, out var copied, out error, output, probe.PrivateStreamId,
+                cancellationToken: cancellationToken) || copied != audio)
+        {
+            if (string.IsNullOrEmpty(error))
+            {
+                error = "PSMF soundtrack changed between validation and OMA writing";
+            }
+            throw new InvalidDataException(error);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return probe;
+    }
+
+    /// <summary>Owns one uniquely named compressed OMA preparation through retryable retirement without decoding PCM.</summary>
+    /// <param name="stream">The borrowed readable, seekable original PSMF cursor, consumed but left open.</param>
+    /// <param name="temporaryDirectory">The caller-selected directory for the private generated OMA input.</param>
+    /// <param name="cancellationToken">Cancels validation, bounded copying and successful preparation admission.</param>
+    /// <returns>The owning compressed input and original metadata, or null for video-only input without a created file.</returns>
+    /// <exception cref="InvalidDataException">The original format validation or second-pass identity check fails.</exception>
+    /// <exception cref="IOException">Original input access, preparation output or cleanup fails.</exception>
+    /// <exception cref="OperationCanceledException">The original caller cancels preparation.</exception>
+    /// <remarks>Failed cleanup retains the original failure, exact path and existing retirement marker.
+    /// The returned owner contains no source cursor, original timestamps, decoded PCM or inferred trim policy.</remarks>
+    internal static PsmfPreparedAudio? PrepareAudio(Stream stream, string temporaryDirectory,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var path = Path.Combine(temporaryDirectory, $".nmt-psmf-{Guid.NewGuid():N}.oma");
+        var owner = new TransactionalTemporaryFile(path);
+        try
+        {
+            var metadata = WriteOma(stream, path, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return metadata.HasAudio ? new PsmfPreparedAudio(path, metadata, owner) : null;
+        }
+        catch (Exception failure)
+        {
+            _ = RetireOma(owner, path, failure, null);
+            throw;
         }
     }
 
@@ -809,7 +842,7 @@ public static class PsmfAudioExtractor
     /// <param name="failure">The original operation exception, when present.</param>
     /// <param name="result">The completed result, retained when a later input release fails.</param>
     /// <returns>The original failure, or the first independent input-retirement failure.</returns>
-    private static Exception? RetireOma(TransactionalTemporaryFile owner, string path, Exception? failure,
+    private static Exception? RetireOma(IAsyncDisposable owner, string path, Exception? failure,
         AudioConvertResult? result)
     {
         if (failure is not null && AudioProcessRetirement.RetainPrerequisite(failure, owner))
