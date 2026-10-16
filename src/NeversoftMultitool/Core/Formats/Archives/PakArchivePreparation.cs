@@ -10,7 +10,7 @@ namespace NeversoftMultitool.Core.Formats.Archives;
 /// <remarks>
 ///     Capture this holder before initialization so failed preparation remains reachable for cleanup.
 ///     Callers serialize initialization, metadata, extraction and disposal with their existing input owner.
-///     Deflate uses bounded private snapshots; LZSS retains its existing whole-file buffering. Raw inputs use
+///     Deflate and LZSS use bounded private snapshots. Raw inputs use
 ///     a bounded parser cache. Retirement closes views before snapshots and never closes borrowed originals.
 /// </remarks>
 internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
@@ -79,12 +79,17 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
         }
     }
 
-    /// <summary>Probes raw coordinates, validates a bounded Deflate snapshot, then retains the existing LZSS fallback.</summary>
+    /// <summary>Prepares the borrowed primary using the existing noncancelable admission policy.</summary>
+    internal void Initialize() => Initialize(CancellationToken.None);
+
+    /// <summary>Probes raw coordinates, then validates bounded Deflate and LZSS snapshots in the original order.</summary>
+    /// <param name="cancellationToken">Cancels wrapper preparation and final primary admission.</param>
     /// <exception cref="IOException">Original input, temporary storage or rejected-snapshot retirement fails.</exception>
     /// <remarks>Invalid decoded tables retire before the original LZSS fallback; a failed retirement closes admission.</remarks>
-    internal void Initialize()
+    internal void Initialize(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_closing, this);
+        cancellationToken.ThrowIfCancellationRequested();
         if (IsInitialized)
         {
             return;
@@ -102,7 +107,7 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
                 _data.Dispose();
                 _data = null;
                 _source.Position = 0;
-                _snapshot = PakDeflateSnapshot.TryCreate(_source);
+                _snapshot = PakDeflateSnapshot.TryCreate(_source, cancellationToken);
                 if (_snapshot is not null)
                 {
                     _data = new PakArchiveData(_snapshot.Stream);
@@ -113,28 +118,28 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
                     }
                     else
                     {
-                        _data.Dispose();
-                        _data = null;
-                        try
-                        {
-                            _snapshot.Dispose();
-                            _snapshot = null;
-                        }
-                        catch
-                        {
-                            _closing = true;
-                            throw;
-                        }
+                        RetireRejectedSnapshot();
                     }
                 }
                 if (_codec != PakArchive.PakWrapperCodec.Deflate)
                 {
-                    var (decoded, codec) = PakArchive.DecodeLzssOrRaw(_source);
-                    _data = new PakArchiveData(decoded);
-                    _codec = codec;
-                    _isArchive = codec != PakArchive.PakWrapperCodec.None;
+                    _source.Position = 0;
+                    _snapshot = PakLzssSnapshot.Create(_source, cancellationToken);
+                    _data = new PakArchiveData(_snapshot.Stream);
+                    if (PakArchive.IsPakTable(_data))
+                    {
+                        _codec = PakArchive.PakWrapperCodec.Lzss;
+                        _isArchive = true;
+                    }
+                    else
+                    {
+                        RetireRejectedSnapshot();
+                        _source.Position = 0;
+                        _data = new PakArchiveData(_source);
+                    }
                 }
             }
+            cancellationToken.ThrowIfCancellationRequested();
             IsInitialized = true;
         }
         catch (Exception failure)
@@ -145,13 +150,20 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
         }
     }
 
+    /// <summary>Prepares the borrowed companion using the existing noncancelable admission policy.</summary>
+    /// <param name="companion">The separately owned captured companion, or null when none was selected.</param>
+    /// <returns>The retained data view, or null for absent and historical short-stub companions.</returns>
+    internal PakArchiveData? GetCompanion(Stream? companion) => GetCompanion(companion, CancellationToken.None);
+
     /// <summary>Prepares the exact captured companion lazily and reuses its raw or decoded coordinates.</summary>
     /// <param name="companion">The separately owned captured companion, or null when no companion was selected.</param>
+    /// <param name="cancellationToken">Cancels bounded companion decoding before its coordinates are admitted.</param>
     /// <returns>The retained data view, or null for absent and historical short-stub companions.</returns>
     /// <remarks>Companions of at most 32 bytes retain their historical absent-data meaning.</remarks>
-    internal PakArchiveData? GetCompanion(Stream? companion)
+    internal PakArchiveData? GetCompanion(Stream? companion, CancellationToken cancellationToken)
     {
         EnsureInitialized();
+        cancellationToken.ThrowIfCancellationRequested();
         if (companion is null)
         {
             return null;
@@ -181,7 +193,7 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
             else if (_codec == PakArchive.PakWrapperCodec.Deflate)
             {
                 companion.Position = 0;
-                _companionSnapshot = PakDeflateSnapshot.TryCreate(companion);
+                _companionSnapshot = PakDeflateSnapshot.TryCreate(companion, cancellationToken);
                 if (_companionSnapshot is null)
                 {
                     throw new InvalidDataException(
@@ -192,10 +204,12 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
             }
             else if (_codec != PakArchive.PakWrapperCodec.None)
             {
-                var decoded = DecodeCompanion(_companionData, _codec);
+                companion.Position = 0;
+                _companionSnapshot = PakLzssSnapshot.Create(companion, cancellationToken);
                 _companionData.Dispose();
-                _companionData = new PakArchiveData(decoded);
+                _companionData = new PakArchiveData(_companionSnapshot.Stream);
             }
+            cancellationToken.ThrowIfCancellationRequested();
             _companionInitialized = true;
             return _companionData;
         }
@@ -228,6 +242,24 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
                 "PAK companion .pab did not inflate with the archive's deflate wrapper.");
         }
         return decoded;
+    }
+
+    /// <summary>Closes rejected decoded coordinates before their snapshot, retaining failed cleanup for retry.</summary>
+    /// <exception cref="Exception">Snapshot retirement fails and closes further preparation admission.</exception>
+    private void RetireRejectedSnapshot()
+    {
+        _data?.Dispose();
+        _data = null;
+        try
+        {
+            _snapshot!.Dispose();
+            _snapshot = null;
+        }
+        catch
+        {
+            _closing = true;
+            throw;
+        }
     }
 
     /// <summary>Rejects use after retirement or before the primary preparation has completed.</summary>

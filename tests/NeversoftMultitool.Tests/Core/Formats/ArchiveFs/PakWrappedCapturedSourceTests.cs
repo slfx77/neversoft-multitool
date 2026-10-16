@@ -6,20 +6,21 @@ using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Tests.Core.Formats.Archives;
 using NeversoftMultitool.Tests.Core.Formats.Audio;
+using Slfx77.Multitool.Core.IO;
 
 namespace NeversoftMultitool.Tests.Core.Formats.ArchiveFs;
 
-/// <summary>Checks LZSS weak buffers and wrapped-empty admission against captured physical sources.</summary>
+/// <summary>Checks private LZSS coordinates and wrapped-empty admission against captured physical sources.</summary>
 public sealed class PakWrappedCapturedSourceTests
 {
     private static readonly byte[] FirstBytes = [11, 12, 13];
     private static readonly byte[] SecondBytes = [21, 22, 23, 24];
 
-    /// <summary>LZSS preserves original primary and PAB bytes initially and after deterministic weak eviction.</summary>
-    /// <param name="layout">Five for the retained all-literal LZSS array route.</param>
+    /// <summary>LZSS preserves original primary and PAB bytes in file coordinates after both naming paths change.</summary>
+    /// <param name="layout">Five for the bounded all-literal LZSS snapshot route.</param>
     [Theory]
     [InlineData(5)]
-    public async Task InitialAndWeakReloadReadsKeepCapturedInputsAfterBothPathsChange(int layout)
+    public async Task CapturedCoordinatesKeepOriginalInputsAfterBothPathsChange(int layout)
     {
         var token = TestContext.Current.CancellationToken;
         using var directory = new AudioConversionTestDirectory();
@@ -54,7 +55,7 @@ public sealed class PakWrappedCapturedSourceTests
                 File.WriteAllBytes(suppliedPath, replacement.Companion!);
                 return opened;
             });
-            var archive = Assert.IsType<BufferArchiveFileSystem>(openedArchive);
+            var archive = Assert.IsType<CapturedArchiveFileSystem>(openedArchive);
             Assert.NotNull(primary);
             Assert.NotNull(companion);
             Assert.Equal(ArchiveAssetType.Pak, archive.Type);
@@ -66,9 +67,9 @@ public sealed class PakWrappedCapturedSourceTests
             Assert.All(archive.Entries, static entry => Assert.False(entry.InCompanion));
             await AssertBothReadApisAsync(archive, archive.Entries[0], FirstBytes, token);
             await AssertBothReadApisAsync(archive, archive.Entries[1], SecondBytes, token);
-            var weakBuffers = GetWeakBuffers(archive);
-            weakBuffers.Primary.SetTarget(null!);
-            weakBuffers.Companion.SetTarget(null!);
+            var coordinates = GetFileCoordinates(archive);
+            Assert.False(coordinates.Primary.CanWrite);
+            Assert.False(coordinates.Companion.CanWrite);
 
             await AssertBothReadApisAsync(archive, archive.Entries[1], SecondBytes, token);
             await AssertBothReadApisAsync(archive, archive.Entries[0], FirstBytes, token);
@@ -82,6 +83,8 @@ public sealed class PakWrappedCapturedSourceTests
             archive.Dispose();
             Assert.True(primary.IsClosed);
             Assert.True(companion.IsClosed);
+            Assert.False(coordinates.Primary.CanRead);
+            Assert.False(coordinates.Companion.CanRead);
         }
         finally
         {
@@ -90,11 +93,11 @@ public sealed class PakWrappedCapturedSourceTests
         }
     }
 
-    /// <summary>Owner and reload callbacks keep encoded handles reachable without pinning either decoded coordinate array.</summary>
-    /// <param name="layout">The retained LZSS wrapper route.</param>
+    /// <summary>Prepared member cursors retain separate positions and exact bytes after their physical archive retires.</summary>
+    /// <param name="layout">The bounded LZSS wrapper route.</param>
     [Theory]
     [InlineData(5)]
-    public async Task DecodedCoordinateArraysCanCollectWhileCapturedSourceRemainsUsable(int layout)
+    public async Task IndependentMembersSurvivePhysicalSnapshotRetirement(int layout)
     {
         var token = TestContext.Current.CancellationToken;
         using var directory = new AudioConversionTestDirectory();
@@ -103,13 +106,62 @@ public sealed class PakWrappedCapturedSourceTests
         await File.WriteAllBytesAsync(path, fixture.Primary, token);
         await File.WriteAllBytesAsync(PakArchive.GetPabPath(path), fixture.Companion!, token);
         using var openedArchive = ArchiveFileSystem.TryOpen(path);
-        var archive = Assert.IsType<BufferArchiveFileSystem>(openedArchive);
-        var weakBuffers = GetWeakBuffers(archive);
+        var archive = Assert.IsType<CapturedArchiveFileSystem>(openedArchive);
+        var coordinates = GetFileCoordinates(archive);
+        await AssertBothReadApisAsync(archive, archive.Entries[0], FirstBytes, token);
+        await AssertBothReadApisAsync(archive, archive.Entries[1], SecondBytes, token);
+        await using var first = archive.OpenRead(archive.Entries[0], token);
+        await using var second = archive.OpenRead(archive.Entries[1], token);
+        Assert.Equal(FirstBytes[0], first.ReadByte());
+        Assert.Equal(0, second.Position);
 
-        CollectUnreferencedBuffers();
+        archive.Dispose();
 
-        Assert.False(weakBuffers.Primary.TryGetTarget(out _));
-        Assert.False(weakBuffers.Companion.TryGetTarget(out _));
+        Assert.False(coordinates.Primary.CanRead);
+        Assert.False(coordinates.Companion.CanRead);
+        var remaining = new byte[FirstBytes.Length - 1];
+        await first.ReadExactlyAsync(remaining, token);
+        Assert.Equal(FirstBytes.AsSpan(1).ToArray(), remaining);
+        var actualSecond = new byte[SecondBytes.Length];
+        await second.ReadExactlyAsync(actualSecond, token);
+        Assert.Equal(SecondBytes, actualSecond);
+        Assert.Equal(0, await second.ReadAsync(new byte[1], token));
+    }
+
+    /// <summary>Missing and historical short companions remain unopened while resident LZSS coordinates retain both original payloads.</summary>
+    /// <param name="stubSize">Minus one for no companion file, or its historical zero-through-32-byte stub extent.</param>
+    /// <returns>Completion after the captured physical source supplies both exact resident members.</returns>
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(32)]
+    public async Task MissingAndHistoricalCompanionsStayUnopened(int stubSize)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var directory = new AudioConversionTestDirectory();
+        var path = Path.Combine(directory.Path, "resident.pak.xen");
+        var raw = PakRetainedArchiveFixture.Stored(true, true,
+            ("assets/first.bin", PakRetainedArchiveFixture.QbType, 0u, FirstBytes),
+            ("assets/second.bin", PakRetainedArchiveFixture.QbType, 0u, SecondBytes));
+        await File.WriteAllBytesAsync(path, WrapEmpty(raw, false), token);
+        var companionPath = PakArchive.GetPabPath(path);
+        if (stubSize >= 0)
+        {
+            await File.WriteAllBytesAsync(companionPath, new byte[stubSize], token);
+        }
+        using var locked = stubSize >= 0
+            ? new FileStream(companionPath, FileMode.Open, FileAccess.Read, FileShare.None)
+            : null;
+        var companionOpens = 0;
+        using var opened = ArchiveFileSystem.TryOpen(path, OpenTestHandle, null, _ =>
+        {
+            companionOpens++;
+            throw new IOException("Historical LZSS stubs must remain unopened.");
+        });
+        var archive = Assert.IsType<CapturedArchiveFileSystem>(opened);
+
+        Assert.Equal(0, companionOpens);
+        Assert.All(archive.Entries, entry => Assert.False(entry.IsCompressed));
         await AssertBothReadApisAsync(archive, archive.Entries[0], FirstBytes, token);
         await AssertBothReadApisAsync(archive, archive.Entries[1], SecondBytes, token);
     }
@@ -141,28 +193,18 @@ public sealed class PakWrappedCapturedSourceTests
         await using var exclusive = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
     }
 
-    /// <summary>Observes only the existing weak holder objects without borrowing a strong decoded array reference.</summary>
-    /// <param name="archive">The actual wrapped filesystem containing primary and PAB weak buffers.</param>
-    /// <returns>Its two weak references, used for collection observations or deterministic eviction.</returns>
-    private static (WeakReference<byte[]> Primary, WeakReference<byte[]> Companion) GetWeakBuffers(
-        BufferArchiveFileSystem archive)
+    /// <summary>Checks the actual retained primary and PAB coordinates instead of a weak container-sized array.</summary>
+    /// <param name="archive">The actual wrapped filesystem containing private decoded file streams.</param>
+    /// <returns>The two borrowed coordinate streams, valid until archive retirement.</returns>
+    private static (ReadOnlyFileRangeStream Primary, ReadOnlyFileRangeStream Companion) GetFileCoordinates(
+        CapturedArchiveFileSystem archive)
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        var primary = Assert.IsType<WeakReference<byte[]>>(
-            typeof(BufferArchiveFileSystem).GetField("_buffer", flags)!.GetValue(archive));
-        var companion = Assert.IsType<WeakReference<byte[]>>(
-            typeof(BufferArchiveFileSystem).GetField("_companion", flags)!.GetValue(archive));
+        var primary = Assert.IsType<ReadOnlyFileRangeStream>(
+            typeof(CapturedArchiveFileSystem).GetField("_primary", flags)!.GetValue(archive));
+        var companion = Assert.IsType<ReadOnlyFileRangeStream>(
+            typeof(CapturedArchiveFileSystem).GetField("_companion", flags)!.GetValue(archive));
         return (primary, companion);
-    }
-
-    /// <summary>Completes a full collection twice so unrooted decoded arrays leave the weak holders deterministically.</summary>
-    private static void CollectUnreferencedBuffers()
-    {
-#pragma warning disable S1215 // Deterministic test-only collection verifies no strong decoded-array retention.
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
-        GC.WaitForPendingFinalizers();
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
-#pragma warning restore S1215
     }
 
     /// <summary>Independently wraps only the bounded empty-table fixture without calling production encoders.</summary>

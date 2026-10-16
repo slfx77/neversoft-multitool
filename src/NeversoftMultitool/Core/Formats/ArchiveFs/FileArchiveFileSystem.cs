@@ -153,11 +153,11 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
     /// <param name="path">The original primary path supplying platform semantics and companion selection.</param>
     /// <param name="openPrimary">Optional primary opener; every returned handle is consumed before further I/O.</param>
     /// <param name="openCompanion">Optional selected-companion opener, with the same ownership transfer.</param>
-    /// <returns>A raw file, bounded Deflate snapshot or LZSS weak-buffer filesystem; empty wrapped tables retain their null result.</returns>
-    /// <remarks>Raw admission reads the complete original before metadata. Deflate retains decoded private files
-    /// and their preparation until filesystem retirement; LZSS retains its existing weak arrays and reloads.
+    /// <returns>A raw file or bounded wrapped snapshot filesystem; empty wrapped tables retain their null result.</returns>
+    /// <remarks>Raw admission reads the complete original before metadata. Deflate and LZSS retain decoded private files
+    /// and their preparation until filesystem retirement.
     /// Marked failures keep original prerequisites ahead of captured companion and primary handles.
-    /// Neither snapshot reads nor weak-buffer reloads reopen a naming path.</remarks>
+    /// Snapshot reads never reopen a naming path.</remarks>
     internal static IArchiveFileSystem? OpenPakWithListing(string path,
         Func<string, SafeFileHandle>? openPrimary = null, Func<string, SafeFileHandle>? openCompanion = null)
     {
@@ -208,21 +208,13 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
                 }
             }
 
-            byte[]? companionData = null;
             Stream? companionCoordinates = null;
             if (codec != PakArchive.PakWrapperCodec.None && companionHandle is not null)
             {
                 var companion = new ReadOnlyFileRangeStream(companionHandle, 0, companionLength);
                 cursorOwner = new MediaInputOwner(new ExploreArchiveOwner(companion), cursorOwner);
                 var companionPayload = prepared.GetCompanion(companion);
-                if (codec == PakArchive.PakWrapperCodec.Deflate)
-                {
-                    companionCoordinates = companionPayload?.GetPayloadStream();
-                }
-                else
-                {
-                    companionData = companionPayload?.ReadAllBytes();
-                }
+                companionCoordinates = companionPayload?.GetPayloadStream();
             }
             if (entries is null)
             {
@@ -246,20 +238,12 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
             {
                 filesystem = null;
             }
-            else if (codec == PakArchive.PakWrapperCodec.Deflate)
+            else
             {
                 var retainedOwner = new MediaInputOwner(preparationOwner, cursorOwner, sourceOwner);
                 return CapturedArchiveFileSystem.CreatePhysicalPak(path, entries,
                     prepared.Data.GetPayloadStream(), companionCoordinates, retainedOwner);
             }
-            else
-            {
-                filesystem = new BufferArchiveFileSystem(prepared.Data.ReadAllBytes(), Path.GetFileName(path),
-                    path, ArchiveAssetType.Pak, 0, entries, null, CreatePakReload(handle, length, path, codec),
-                    companionData, companionHandle is null ? null : CreatePakCompanionReload(
-                        companionHandle, companionLength, codec), sourceOwner);
-            }
-
             var transientOwner = new MediaInputOwner(preparationOwner, cursorOwner);
             var result = ArchiveSnapshotPreparation.RunOwned(transientOwner, () => filesystem,
                 "FileArchiveFileSystem.PakPreparationCleanupFailure");
@@ -326,112 +310,6 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
     /// <param name="chunks">The separately owned primary cursor and original numeric companions in discovery order.</param>
     /// <returns>The unchanged joined-data reader without path discovery, source opening or retained initial arrays.</returns>
     private static Func<byte[]> CreateJamdatReload(Stream[] chunks) => () => JamdatArchive.ReadData(chunks);
-
-    /// <summary>Creates a weak-buffer reload whose closure retains only original primary coordinates and naming.</summary>
-    /// <param name="handle">The separately owned original primary handle.</param>
-    /// <param name="length">Its captured encoded extent.</param>
-    /// <param name="path">The original platform naming path.</param>
-    /// <param name="codec">The original wrapper interpretation required by the retained descriptors.</param>
-    /// <returns>A decoder borrowing the same captured source on every reload.</returns>
-    private static Func<byte[]> CreatePakReload(SafeFileHandle handle, long length, string path,
-        PakArchive.PakWrapperCodec codec) => () => ReloadPak(handle, length, path, codec);
-
-    /// <summary>Decodes the original primary while preserving preparation and cursor retirement prerequisites.</summary>
-    /// <param name="handle">The captured original handle, never reopened.</param>
-    /// <param name="length">The original encoded extent.</param>
-    /// <param name="path">The original platform naming path.</param>
-    /// <param name="codec">The wrapper interpretation required by the captured entry table.</param>
-    /// <returns>The decoder's original coordinate array without copying it.</returns>
-    private static byte[] ReloadPak(SafeFileHandle handle, long length, string path,
-        PakArchive.PakWrapperCodec codec)
-    {
-        var input = new ReadOnlyFileRangeStream(handle, 0, length);
-        var cursorOwner = new MediaInputOwner(new ExploreArchiveOwner(input));
-        MediaInputOwner? preparationOwner = null;
-        try
-        {
-            var prepared = new PakArchivePreparation(input, path);
-            preparationOwner = new MediaInputOwner(prepared);
-            return RunOwnedReload(new MediaInputOwner(preparationOwner, cursorOwner), () =>
-            {
-                prepared.Initialize();
-                if (prepared.WrapperCodec != codec)
-                {
-                    throw new InvalidDataException("PAK reload no longer matches its captured wrapper interpretation.");
-                }
-                return prepared.Data.ReadAllBytes();
-            }, "FileArchiveFileSystem.PakReloadRetirement", "FileArchiveFileSystem.PakReloadCleanupFailure");
-        }
-        catch (Exception failure) when (preparationOwner is null)
-        {
-            RetireFailedInput(failure, cursorOwner, "FileArchiveFileSystem.PakReloadRetirement",
-                "FileArchiveFileSystem.PakReloadCleanupFailure");
-            throw;
-        }
-    }
-
-    /// <summary>Creates a companion reload retaining only its captured encoded coordinates and primary codec.</summary>
-    /// <param name="handle">The separately owned original companion handle.</param>
-    /// <param name="length">Its captured encoded extent.</param>
-    /// <param name="codec">The original primary wrapper interpretation.</param>
-    /// <returns>A companion decoder that does not materialize another primary array.</returns>
-    private static Func<byte[]> CreatePakCompanionReload(SafeFileHandle handle, long length,
-        PakArchive.PakWrapperCodec codec) => () => ReloadPakCompanion(handle, length, codec);
-
-    /// <summary>Reuses companion decoding while retaining its view and cursor behind any marked failed work.</summary>
-    /// <param name="handle">The captured original companion handle.</param>
-    /// <param name="length">The captured encoded companion extent.</param>
-    /// <param name="codec">The original primary wrapper interpretation.</param>
-    /// <returns>The original decoded companion coordinates.</returns>
-    private static byte[] ReloadPakCompanion(SafeFileHandle handle, long length, PakArchive.PakWrapperCodec codec)
-    {
-        var input = new ReadOnlyFileRangeStream(handle, 0, length);
-        var cursorOwner = new MediaInputOwner(new ExploreArchiveOwner(input));
-        MediaInputOwner? dataOwner = null;
-        try
-        {
-            var data = new PakArchiveData(input);
-            dataOwner = new MediaInputOwner(new ExploreArchiveOwner(data));
-            return RunOwnedReload(new MediaInputOwner(dataOwner, cursorOwner),
-                () => PakArchivePreparation.DecodeCompanion(data, codec),
-                "FileArchiveFileSystem.PakCompanionReloadRetirement",
-                "FileArchiveFileSystem.PakCompanionReloadCleanupFailure");
-        }
-        catch (Exception failure) when (dataOwner is null)
-        {
-            RetireFailedInput(failure, cursorOwner, "FileArchiveFileSystem.PakCompanionReloadRetirement",
-                "FileArchiveFileSystem.PakCompanionReloadCleanupFailure");
-            throw;
-        }
-    }
-
-    /// <summary>Projects nested reload prerequisites before the existing helper can retire borrowed views or cursors.</summary>
-    /// <typeparam name="TResult">The original decoded-coordinate result.</typeparam>
-    /// <param name="owner">The existing preparation and cursor owner, separate from original handles.</param>
-    /// <param name="operation">The unchanged synchronous decoder borrowing those resources.</param>
-    /// <param name="retirementKey">The existing collector's cached projection key.</param>
-    /// <param name="cleanupFailureKey">The diagnostic key for secondary transient retirement failure.</param>
-    /// <returns>The original result after transient retirement completes.</returns>
-    private static TResult RunOwnedReload<TResult>(MediaInputOwner owner, Func<TResult> operation,
-        string retirementKey, string cleanupFailureKey)
-    {
-        return ArchiveSnapshotPreparation.RunOwned(owner, () =>
-        {
-            try
-            {
-                return operation();
-            }
-            catch (Exception failure)
-            {
-                var pending = AssetInputRetirement.GetRetirement(failure, retirementKey, ListingRetirementStages, []);
-                if (pending is not null)
-                {
-                    failure.Data[StreamingMediaProcess.RetirementDataKey] = pending;
-                }
-                throw;
-            }
-        }, cleanupFailureKey);
-    }
 
     /// <summary>Retires one failed admission's existing owner after marked prerequisites, preserving the primary error.</summary>
     /// <param name="failure">The original completed opener, listing, or preparation error.</param>

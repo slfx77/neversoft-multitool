@@ -195,7 +195,7 @@ public sealed class NestedPakCapturedInputTests
         Assert.Null(parent.TryOpenNested(parent.Entries[0], TestContext.Current.CancellationToken));
     }
 
-    /// <summary>Wrapped Deflate and LZSS Xenon buffers use deliberately repaired decoded coordinates for both original payloads.</summary>
+    /// <summary>Wrapped Deflate and LZSS Xenon snapshots retain decoded coordinates for both original payloads.</summary>
     /// <param name="layout">The existing compressed primary/companion wrapper.</param>
     [Theory]
     [InlineData(4)]
@@ -208,7 +208,7 @@ public sealed class NestedPakCapturedInputTests
         using var child = parent.TryOpenNested(parent.Entries[0], TestContext.Current.CancellationToken);
 
         Assert.NotNull(child);
-        Assert.IsType<BufferArchiveFileSystem>(child);
+        Assert.IsType<CapturedArchiveFileSystem>(child);
         Assert.Equal(2, child.Entries.Count);
         Assert.Equal(SecondPayload, child.ReadEntry(child.Entries[0]));
         Assert.Equal(SecondPayload, child.ReadEntry(child.Entries[1]));

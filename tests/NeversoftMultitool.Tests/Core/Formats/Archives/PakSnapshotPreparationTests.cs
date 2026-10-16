@@ -36,8 +36,8 @@ public sealed class PakSnapshotPreparationTests
         await using var prepared = new PakArchivePreparation(primary, fixture.Name);
         Assert.False(prepared.IsInitialized);
         Assert.Equal(0, primary.MaximumRead);
-        prepared.Initialize();
-        prepared.Initialize();
+        prepared.Initialize(TestContext.Current.CancellationToken);
+        prepared.Initialize(TestContext.Current.CancellationToken);
         Assert.True(prepared.IsArchive);
         var expectedCodec = layout switch
         {
@@ -47,8 +47,8 @@ public sealed class PakSnapshotPreparationTests
         };
         Assert.Equal(expectedCodec, prepared.WrapperCodec);
         var primaryCoordinates = prepared.Data.GetPayloadStream();
-        var companionData = prepared.GetCompanion(companion);
-        Assert.Same(companionData, prepared.GetCompanion(companion));
+        var companionData = prepared.GetCompanion(companion, TestContext.Current.CancellationToken);
+        Assert.Same(companionData, prepared.GetCompanion(companion, TestContext.Current.CancellationToken));
         var companionCoordinates = companionData?.GetPayloadStream();
         Assert.Equal(raw.Primary, ReadCoordinates(primaryCoordinates));
         if (companionCoordinates is not null)
@@ -56,17 +56,12 @@ public sealed class PakSnapshotPreparationTests
             Assert.Equal(raw.Companion, ReadCoordinates(companionCoordinates));
             Assert.InRange(companion!.MaximumRead, 1, 64 * 1024);
         }
-        if (layout == 4)
+        if (layout is 4 or 5)
         {
             Assert.IsNotType<MemoryStream>(primaryCoordinates);
             Assert.IsNotType<MemoryStream>(companionCoordinates);
             Assert.False(primaryCoordinates.CanWrite);
             Assert.False(companionCoordinates!.CanWrite);
-        }
-        else if (layout == 5)
-        {
-            Assert.IsType<MemoryStream>(primaryCoordinates);
-            Assert.IsType<MemoryStream>(companionCoordinates);
         }
         else
         {
@@ -87,9 +82,9 @@ public sealed class PakSnapshotPreparationTests
 
         Assert.False(primary.WasDisposed);
         Assert.False(companion?.WasDisposed ?? false);
-        Assert.Throws<ObjectDisposedException>(() => prepared.Initialize());
+        Assert.Throws<ObjectDisposedException>(() => prepared.Initialize(TestContext.Current.CancellationToken));
         Assert.Throws<ObjectDisposedException>(() => _ = prepared.Data);
-        Assert.Throws<ObjectDisposedException>(() => prepared.GetCompanion(companion));
+        Assert.Throws<ObjectDisposedException>(() => prepared.GetCompanion(companion, TestContext.Current.CancellationToken));
         if (layout is 4 or 5)
         {
             Assert.False(primaryCoordinates.CanRead);
@@ -114,7 +109,7 @@ public sealed class PakSnapshotPreparationTests
         using var original = new SingleInputArchiveReadProbe(encoded);
         await using var prepared = new PakArchivePreparation(original, "fixture.pak.xen");
 
-        prepared.Initialize();
+        prepared.Initialize(TestContext.Current.CancellationToken);
 
         Assert.False(prepared.IsArchive);
         Assert.Equal(PakArchive.PakWrapperCodec.None, prepared.WrapperCodec);
@@ -134,8 +129,8 @@ public sealed class PakSnapshotPreparationTests
         using var primary = new NestedPkrCapturedInputStream(WithTail(pair.Primary));
         using var companion = new NestedPkrCapturedInputStream(WithTail(pair.Companion!));
         await using var prepared = new PakArchivePreparation(primary, pair.Name);
-        prepared.Initialize();
-        var companionData = prepared.GetCompanion(companion);
+        prepared.Initialize(TestContext.Current.CancellationToken);
+        var companionData = prepared.GetCompanion(companion, TestContext.Current.CancellationToken);
 
         Assert.Equal(raw.Primary, ReadCoordinates(prepared.Data.GetPayloadStream()));
         Assert.Equal(raw.Companion, ReadCoordinates(companionData!.GetPayloadStream()));
@@ -160,12 +155,12 @@ public sealed class PakSnapshotPreparationTests
         using var companion = new SingleInputArchiveReadProbe(WithTail(empty ? [0x03, 0x00] : [0xFF, 0xFF, 0xFF, 0xFF]));
         using var replacement = new SingleInputArchiveReadProbe(pair.Companion!);
         await using var prepared = new PakArchivePreparation(primary, pair.Name);
-        prepared.Initialize();
+        prepared.Initialize(TestContext.Current.CancellationToken);
 
-        var failure = Assert.Throws<InvalidDataException>(() => prepared.GetCompanion(companion));
+        var failure = Assert.Throws<InvalidDataException>(() => prepared.GetCompanion(companion, TestContext.Current.CancellationToken));
 
         Assert.Equal("PAK companion .pab did not inflate with the archive's deflate wrapper.", failure.Message);
-        Assert.Throws<ArgumentException>(() => prepared.GetCompanion(replacement));
+        Assert.Throws<ArgumentException>(() => prepared.GetCompanion(replacement, TestContext.Current.CancellationToken));
         Assert.True(prepared.IsArchive);
         await prepared.DisposeAsync();
         Assert.False(primary.WasDisposed);
@@ -181,10 +176,10 @@ public sealed class PakSnapshotPreparationTests
         using var primary = new SingleInputArchiveReadProbe(pair.Primary);
         using var companion = new SingleInputArchiveReadProbe(new byte[32]);
         await using var prepared = new PakArchivePreparation(primary, pair.Name);
-        prepared.Initialize();
+        prepared.Initialize(TestContext.Current.CancellationToken);
 
-        Assert.Null(prepared.GetCompanion(companion));
-        Assert.Null(prepared.GetCompanion(companion));
+        Assert.Null(prepared.GetCompanion(companion, TestContext.Current.CancellationToken));
+        Assert.Null(prepared.GetCompanion(companion, TestContext.Current.CancellationToken));
         Assert.Equal(0, companion.MaximumRead);
         await prepared.DisposeAsync();
         Assert.False(companion.WasDisposed);
@@ -213,20 +208,20 @@ public sealed class PakSnapshotPreparationTests
             Exception actual;
             if (companionFailure)
             {
-                prepared.Initialize();
+                prepared.Initialize(TestContext.Current.CancellationToken);
                 privatePrimary = prepared.Data.GetPayloadStream();
-                actual = Assert.Throws<NotSupportedException>(() => prepared.GetCompanion(companion));
+                actual = Assert.Throws<NotSupportedException>(() => prepared.GetCompanion(companion, TestContext.Current.CancellationToken));
             }
             else
             {
-                actual = Assert.Throws<NotSupportedException>(() => prepared.Initialize());
+                actual = Assert.Throws<NotSupportedException>(() => prepared.Initialize(TestContext.Current.CancellationToken));
             }
             Assert.Same(expected, actual);
             Assert.Same(prepared, actual.Data[StreamingMediaProcess.RetirementDataKey]);
             Assert.Equal(0, pending.ReleaseAttempts);
-            Assert.Throws<ObjectDisposedException>(() => prepared.Initialize());
+            Assert.Throws<ObjectDisposedException>(() => prepared.Initialize(TestContext.Current.CancellationToken));
             Assert.Throws<ObjectDisposedException>(() => _ = prepared.Data);
-            Assert.Throws<ObjectDisposedException>(() => prepared.GetCompanion(companion));
+            Assert.Throws<ObjectDisposedException>(() => prepared.GetCompanion(companion, TestContext.Current.CancellationToken));
 
             var cleanup = await Assert.ThrowsAsync<IOException>(async () => await prepared.DisposeAsync());
 
