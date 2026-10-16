@@ -1,5 +1,32 @@
 # Neversoft common-workflow handoff
 
+## Current structured-property checkpoint — October 15
+
+Source `f77048e669d977fd414d97cd18e93ebcca1656b4` adopts exact clean Shared
+`692e6ace083050b91669a2fe545e95e06aa1a151` through normal project references.
+TRG command arguments and operation tuple components now use the shared native
+expandable property inspector. Complete original summaries remain visible; when
+added descendants exceed the common display budget, the complete original flat
+summaries remain with a localized explanation. Raw text, link identities and
+existing script exports retain their original adapters.
+
+All 15 focused script cases pass, including three new hierarchy cases, with no
+skips. Full/Isolated portable application, test and Windows builds report
+845/617/502 warnings and zero errors, with no diagnostics in the three changed
+paths. These are scoped results, not removal of the existing warning debt.
+The 6,670-input final guard, original staging/deletions, README, locked assets and
+actual producer/deployment correspondence pass. No restore or canonical binary
+copy was needed. The first preflight failed before compilation on a relative
+evidence path; its metadata-only correction and original evidence are retained.
+
+Native disclosure, keyboard/UIA, focus retention, language, themes and source
+replacement remain untested in the actual GUI. Inherited source changes remain
+outside this component commit. Clean recursive builds, platform publishes,
+quality/licensing and all wider M1–M6/TB1–TB6/fidelity work remain open.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-structured-property-tree-20261015.json)
+and [active work](../../Multitool.Shared/WORKING-STATE.md) separate this component
+from complete application acceptance.
+
 ## Current nested PAK checkpoint — October 15
 
 Source `36247aac82cf60e7d637f3937ca707780af7f271` keeps exact clean Shared
