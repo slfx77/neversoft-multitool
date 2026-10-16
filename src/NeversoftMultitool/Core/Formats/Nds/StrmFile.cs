@@ -38,21 +38,20 @@ public sealed class StrmFile
 
     private readonly byte[] _data;
 
-    private StrmFile(NitroWaveType waveType, bool loops, int channels, int sampleRate, int sampleCount,
-        int dataOffset, int blockCount, int blockLength, int samplesPerBlock, int lastBlockLength,
-        int lastBlockSamples, byte[] data)
+    /// <summary>Retains the caller's encoded bytes and the validated stream geometry.</summary>
+    private StrmFile(StrmHeader header, byte[] data)
     {
-        WaveType = waveType;
-        Loops = loops;
-        Channels = channels;
-        SampleRate = sampleRate;
-        SampleCount = sampleCount;
-        DataOffset = dataOffset;
-        BlockCount = blockCount;
-        BlockLength = blockLength;
-        SamplesPerBlock = samplesPerBlock;
-        LastBlockLength = lastBlockLength;
-        LastBlockSamples = lastBlockSamples;
+        WaveType = header.WaveType;
+        Loops = header.Loops;
+        Channels = header.Channels;
+        SampleRate = header.SampleRate;
+        SampleCount = header.SampleCount;
+        DataOffset = header.DataOffset;
+        BlockCount = header.BlockCount;
+        BlockLength = header.BlockLength;
+        SamplesPerBlock = header.SamplesPerBlock;
+        LastBlockLength = header.LastBlockLength;
+        LastBlockSamples = header.LastBlockSamples;
         _data = data;
     }
 
@@ -75,6 +74,10 @@ public sealed class StrmFile
         return data.Length >= 0x40 && data[..4].SequenceEqual("STRM"u8);
     }
 
+    /// <summary>Validates a STRM file while retaining its encoded bytes for the array decoder.</summary>
+    /// <param name="data">The complete encoded file, retained without copying.</param>
+    /// <returns>The validated stream metadata and encoded data.</returns>
+    /// <exception cref="InvalidDataException">The stream header or block layout is invalid.</exception>
     public static StrmFile Parse(byte[] data)
     {
         if (!IsStrm(data))
@@ -82,34 +85,64 @@ public sealed class StrmFile
             throw new InvalidDataException("Not a STRM stream (missing the STRM magic).");
         }
 
-        var span = data.AsSpan();
-        var headerSize = BinaryPrimitives.ReadUInt16LittleEndian(span[12..]);
-        if (headerSize < FileHeaderSize || headerSize + 8 > data.Length)
+        using var input = new MemoryStream(data, writable: false);
+        return new StrmFile(ReadHeader(input, CancellationToken.None), data);
+    }
+
+    /// <summary>Reads STRM metadata without buffering its encoded audio or variable header gap.</summary>
+    /// <param name="input">A borrowed seekable file whose absolute offsets begin at zero.</param>
+    /// <param name="token">Cancels header reads.</param>
+    /// <returns>Validated channel, codec, and block geometry.</returns>
+    /// <exception cref="InvalidDataException">The header or declared block layout is invalid.</exception>
+    /// <exception cref="EndOfStreamException">The input ends during a header read.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
+    internal static StrmHeader ReadHeader(Stream input, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var fileLength = input.Length;
+        Span<byte> headerBytes = stackalloc byte[0x40];
+        if (fileLength < headerBytes.Length)
+        {
+            throw new InvalidDataException("Not a STRM stream (missing the STRM magic).");
+        }
+
+        input.Position = 0;
+        ReadHeaderBytes(input, headerBytes, token);
+        if (!IsStrm(headerBytes))
+        {
+            throw new InvalidDataException("Not a STRM stream (missing the STRM magic).");
+        }
+
+        var headerSize = BinaryPrimitives.ReadUInt16LittleEndian(headerBytes[12..]);
+        if (headerSize < FileHeaderSize || headerSize + 8 > fileLength)
         {
             throw new InvalidDataException($"STRM header size {headerSize} is outside the file.");
         }
 
-        if (!span.Slice(headerSize, 4).SequenceEqual("HEAD"u8))
+        Span<byte> blockMagic = stackalloc byte[4];
+        input.Position = headerSize;
+        ReadHeaderBytes(input, blockMagic, token);
+        if (!blockMagic.SequenceEqual("HEAD"u8))
         {
             throw new InvalidDataException("STRM is missing its HEAD block.");
         }
 
-        var waveType = (NitroWaveType)span[0x18];
+        var waveType = (NitroWaveType)headerBytes[0x18];
         if (waveType is not (NitroWaveType.Pcm8 or NitroWaveType.Pcm16 or NitroWaveType.Adpcm))
         {
-            throw new InvalidDataException($"STRM wave type {span[0x18]} is not one of PCM8/PCM16/ADPCM.");
+            throw new InvalidDataException($"STRM wave type {headerBytes[0x18]} is not one of PCM8/PCM16/ADPCM.");
         }
 
-        var loops = span[0x19] != 0;
-        int channels = span[0x1A];
-        var sampleRate = BinaryPrimitives.ReadUInt16LittleEndian(span[0x1C..]);
-        var sampleCount = BinaryPrimitives.ReadUInt32LittleEndian(span[0x24..]);
-        var dataOffset = BinaryPrimitives.ReadUInt32LittleEndian(span[0x28..]);
-        var blockCount = BinaryPrimitives.ReadUInt32LittleEndian(span[0x2C..]);
-        var blockLength = BinaryPrimitives.ReadUInt32LittleEndian(span[0x30..]);
-        var samplesPerBlock = BinaryPrimitives.ReadUInt32LittleEndian(span[0x34..]);
-        var lastBlockLength = BinaryPrimitives.ReadUInt32LittleEndian(span[0x38..]);
-        var lastBlockSamples = BinaryPrimitives.ReadUInt32LittleEndian(span[0x3C..]);
+        var loops = headerBytes[0x19] != 0;
+        int channels = headerBytes[0x1A];
+        var sampleRate = BinaryPrimitives.ReadUInt16LittleEndian(headerBytes[0x1C..]);
+        var sampleCount = BinaryPrimitives.ReadUInt32LittleEndian(headerBytes[0x24..]);
+        var dataOffset = BinaryPrimitives.ReadUInt32LittleEndian(headerBytes[0x28..]);
+        var blockCount = BinaryPrimitives.ReadUInt32LittleEndian(headerBytes[0x2C..]);
+        var blockLength = BinaryPrimitives.ReadUInt32LittleEndian(headerBytes[0x30..]);
+        var samplesPerBlock = BinaryPrimitives.ReadUInt32LittleEndian(headerBytes[0x34..]);
+        var lastBlockLength = BinaryPrimitives.ReadUInt32LittleEndian(headerBytes[0x38..]);
+        var lastBlockSamples = BinaryPrimitives.ReadUInt32LittleEndian(headerBytes[0x3C..]);
 
         if (channels is < 1 or > 2)
         {
@@ -126,7 +159,7 @@ public sealed class StrmFile
             throw new InvalidDataException("STRM declares no audio blocks.");
         }
 
-        if (dataOffset > (uint)data.Length)
+        if (dataOffset > fileLength)
         {
             throw new InvalidDataException($"STRM data offset {dataOffset} is outside the file.");
         }
@@ -141,16 +174,116 @@ public sealed class StrmFile
 
         var needed = dataOffset + (long)(blockCount - 1) * blockLength * channels
                                 + lastBlockLength * channels;
-        if (needed > data.Length + 1) // the corpus pads the final block by at most a byte
+        if (needed > fileLength + 1) // the corpus pads the final block by at most a byte
         {
             throw new InvalidDataException(
-                $"STRM audio data needs {needed} bytes but the file is {data.Length}.");
+                $"STRM audio data needs {needed} bytes but the file is {fileLength}.");
         }
 
-        return new StrmFile(waveType, loops, channels, sampleRate, checked((int)sampleCount),
+        return new StrmHeader(waveType, loops, channels, sampleRate, checked((int)sampleCount),
             checked((int)dataOffset), checked((int)blockCount), checked((int)blockLength),
-            checked((int)samplesPerBlock), checked((int)lastBlockLength),
-            checked((int)lastBlockSamples), data);
+            checked((int)samplesPerBlock), checked((int)lastBlockLength), checked((int)lastBlockSamples));
+    }
+
+    /// <summary>Writes declared interleaved PCM16 frames using fixed windows and independent channel cursors.</summary>
+    /// <param name="input">The borrowed seekable encoded file described by <paramref name="header"/>.</param>
+    /// <param name="output">The borrowed destination for raw little-endian PCM16 samples.</param>
+    /// <param name="header">Validated STRM metadata, including the declared frame count.</param>
+    /// <param name="token">Cancels block reads and PCM writes.</param>
+    /// <remarks>Each block resets its decoder. Missing decoded samples are zero-filled; excess samples are clipped.
+    /// Neither stream is disposed. Working buffers do not grow with authored block or soundtrack size.</remarks>
+    /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
+    internal static void WritePcm16(Stream input, Stream output, StrmHeader header, CancellationToken token)
+    {
+        const int windowFrames = 2048;
+        token.ThrowIfCancellationRequested();
+        var cursors = new NitroWaveCursor[header.Channels];
+        for (var channel = 0; channel < cursors.Length; channel++)
+        {
+            cursors[channel] = new NitroWaveCursor(input, header.WaveType);
+        }
+
+        var samples = new short[windowFrames * header.Channels];
+        var encoded = new byte[windowFrames * header.Channels * sizeof(short)];
+        long blockOffset = header.DataOffset;
+        for (var block = 0; block < header.BlockCount; block++)
+        {
+            token.ThrowIfCancellationRequested();
+            var last = block == header.BlockCount - 1;
+            var length = last ? header.LastBlockLength : header.BlockLength;
+            var blockFrames = last ? header.LastBlockSamples : header.SamplesPerBlock;
+            for (var channel = 0; channel < cursors.Length; channel++)
+            {
+                var start = blockOffset + (long)channel * length;
+                var available = (int)Math.Max(0, Math.Min(length, input.Length - start));
+                // Reset even empty blocks: the array decoder also validates each channel's start offset.
+                cursors[channel].Reset(start, available);
+            }
+
+            for (var frame = 0; frame < blockFrames;)
+            {
+                token.ThrowIfCancellationRequested();
+                var count = Math.Min(windowFrames, blockFrames - frame);
+                for (var channel = 0; channel < cursors.Length; channel++)
+                {
+                    var channelSamples = samples.AsSpan(channel * windowFrames, count);
+                    var read = cursors[channel].Read(channelSamples, token);
+                    channelSamples[read..].Clear();
+                }
+
+                InterleaveWindow(samples, encoded, count, header.Channels, windowFrames);
+
+                token.ThrowIfCancellationRequested();
+                output.Write(encoded.AsSpan(0, count * header.Channels * sizeof(short)));
+                token.ThrowIfCancellationRequested();
+                frame += count;
+            }
+
+            blockOffset += (long)length * header.Channels;
+        }
+    }
+
+    /// <summary>Serializes a fixed window of planar channel samples as interleaved little-endian PCM16.</summary>
+    /// <param name="samples">Planar channel windows in caller-owned storage.</param>
+    /// <param name="destination">Caller-owned byte storage for the complete output window.</param>
+    /// <param name="frames">Frames to interleave from each channel.</param>
+    /// <param name="channels">The admitted mono or stereo channel count.</param>
+    /// <param name="channelStride">Distance between channel windows in samples.</param>
+    private static void InterleaveWindow(ReadOnlySpan<short> samples, Span<byte> destination,
+        int frames, int channels, int channelStride)
+    {
+        for (var frame = 0; frame < frames; frame++)
+        {
+            for (var channel = 0; channel < channels; channel++)
+            {
+                var offset = (frame * channels + channel) * sizeof(short);
+                BinaryPrimitives.WriteInt16LittleEndian(destination.Slice(offset, sizeof(short)),
+                    samples[channel * channelStride + frame]);
+            }
+        }
+    }
+
+    /// <summary>Fills a bounded header buffer, observing cancellation between partial reads.</summary>
+    /// <param name="input">The borrowed source at the requested header offset.</param>
+    /// <param name="destination">The header bytes to fill.</param>
+    /// <param name="token">Cancels reads.</param>
+    /// <exception cref="EndOfStreamException">The source ends before the header is complete.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
+    private static void ReadHeaderBytes(Stream input, Span<byte> destination, CancellationToken token)
+    {
+        while (!destination.IsEmpty)
+        {
+            token.ThrowIfCancellationRequested();
+            var read = input.Read(destination);
+            if (read == 0)
+            {
+                throw new EndOfStreamException("STRM header ended before its declared metadata.");
+            }
+
+            destination = destination[read..];
+        }
+
+        token.ThrowIfCancellationRequested();
     }
 
     /// <summary>Decodes the stream to interleaved PCM16 frames.</summary>

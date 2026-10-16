@@ -91,7 +91,7 @@ public static class NdsAudioDecoder
         }
     }
 
-    /// <summary>Converts an unprepared HWAS source without retaining its complete encoded or decoded soundtrack.</summary>
+    /// <summary>Converts an unprepared NDS wave source without retaining its complete encoded or decoded soundtrack.</summary>
     /// <param name="source">Borrowed original asset whose source and archive leases remain owned by the caller.</param>
     /// <param name="stem">The unchanged planned output stem.</param>
     /// <param name="outputDir">The existing destination directory.</param>
@@ -99,10 +99,10 @@ public static class NdsAudioDecoder
     /// <returns>The existing success, empty/foreign skip or codec/output failure result.</returns>
     /// <exception cref="OperationCanceledException">The original job is canceled.</exception>
     /// <exception cref="IOException">Original source access or retained output/input retirement fails.</exception>
-    /// <remarks>Uses the existing bounded seekable snapshot for forward-only inputs. Positive STRM/SWAV content keeps
-    /// its legacy compatibility decoder, including its whole-payload allocation; this path qualifies HWAS bounds only.
-    /// Prepared bytes retain their existing route. Successful HWAS output is published only after all PCM is written.</remarks>
-    internal static AudioConvertResult ConvertHwasSourceToWav(AssetSource source, string stem, string outputDir,
+    /// <remarks>Uses the existing bounded seekable snapshot for forward-only inputs and retains content-based
+    /// STRM/SWAV/HWAS dispatch. Prepared bytes retain their existing route. Complete PCM is published transactionally;
+    /// looping metadata does not synthesize repetitions or add a WAV sampler loop.</remarks>
+    internal static AudioConvertResult ConvertNdsSourceToWav(AssetSource source, string stem, string outputDir,
         CancellationToken cancellationToken = default)
     {
         return AudioSourceInput.Execute(source, input =>
@@ -119,15 +119,8 @@ public static class NdsAudioDecoder
                 var prefixLength = (int)Math.Min(input.Length, prefix.Length);
                 input.ReadExactly(prefix[..prefixLength]);
                 cancellationToken.ThrowIfCancellationRequested();
-                if (StrmFile.IsStrm(prefix[..prefixLength]) || SwavFile.IsSwav(prefix[..prefixLength]))
-                {
-                    input.Position = 0;
-                    var compatible = new byte[checked((int)input.Length)];
-                    input.ReadExactly(compatible);
-                    cancellationToken.ThrowIfCancellationRequested();
-                    return ConvertToWav(compatible, stem, outputDir);
-                }
-                if (!HwasStream.IsHwas(prefix[..prefixLength]))
+                var media = ReadNdsSource(input, prefix[..prefixLength], cancellationToken);
+                if (media is null)
                 {
                     return new AudioConvertResult
                     {
@@ -135,21 +128,19 @@ public static class NdsAudioDecoder
                         ErrorMessage = "Not a Nitro SWAV or STRM wave, or a .hwas stream"
                     };
                 }
-
-                var header = HwasStream.ParseHeader(prefix, input.Length);
-                if (header.DataBytes == 0)
+                var descriptor = media.Value;
+                if (descriptor.Frames == 0)
                 {
                     return new AudioConvertResult { Skipped = true, ErrorMessage = "Wave carries no samples" };
                 }
-                ValidatePcm16SampleCount((long)header.DataBytes * 2);
+                ValidatePcm16SampleCount(descriptor.Frames * descriptor.Channels);
 
                 var destination = Path.Combine(outputDir, stem + ".wav");
                 TransactionalOutputFile.WriteTransactionallyOwned(destination, [source.FileSystemPath], stage =>
                     MediaOutputFileWriter.Write(stage, writer =>
                     {
-                        WavWriter.WritePcm16Header(writer, header.SampleRate, header.Channels,
-                            (long)header.DataBytes * 2 / header.Channels);
-                        HwasStream.WritePcm16(input, writer, header.BlockSize, header.DataBytes, cancellationToken);
+                        WavWriter.WritePcm16Header(writer, descriptor.SampleRate, descriptor.Channels, descriptor.Frames);
+                        descriptor.WritePcm(writer);
                     }, "NdsAudioDecoder.OutputCleanupFailure", cancellationToken), ".wav", cancellationToken);
                 return new AudioConvertResult { Success = true, SamplesWritten = 1 };
             }
@@ -167,8 +158,51 @@ public static class NdsAudioDecoder
         }, cancellationToken);
     }
 
+    /// <summary>Prepares the original content-based interpretation and a bounded PCM producer over the borrowed input.</summary>
+    /// <param name="input">The retained seekable original or snapshot, currently after the bounded detection prefix.</param>
+    /// <param name="prefix">At most 512 original bytes used only for the existing content gates.</param>
+    /// <param name="cancellationToken">The original metadata and later PCM-production token.</param>
+    /// <returns>Source rate, channels, frame count and producer; null preserves the existing foreign-content skip.</returns>
+    /// <exception cref="InvalidDataException">The original container geometry or decoded extent is invalid.</exception>
+    /// <exception cref="ArgumentException">An accepted zero-frame STRM still has an invalid later block start.</exception>
+    /// <exception cref="IOException">Metadata access fails.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    private static (int SampleRate, int Channels, long Frames, Action<Stream> WritePcm)? ReadNdsSource(
+        Stream input, ReadOnlySpan<byte> prefix, CancellationToken cancellationToken)
+    {
+        if (StrmFile.IsStrm(prefix))
+        {
+            input.Position = 0;
+            var header = StrmFile.ReadHeader(input, cancellationToken);
+            if ((long)header.SampleCount * header.Channels > int.MaxValue)
+            {
+                throw new InvalidDataException("STRM is too long to decode into a single buffer.");
+            }
+            if (header.SampleCount == 0)
+            {
+                StrmFile.WritePcm16(input, Stream.Null, header, cancellationToken);
+            }
+            return (header.SampleRate, header.Channels, header.SampleCount,
+                writer => StrmFile.WritePcm16(input, writer, header, cancellationToken));
+        }
+        if (SwavFile.IsSwav(prefix))
+        {
+            input.Position = 0;
+            var header = SwavFile.ReadHeader(input, cancellationToken);
+            return (header.SampleRate, 1, header.SampleCount,
+                writer => SwavFile.WritePcm16(input, writer, header, cancellationToken));
+        }
+        if (HwasStream.IsHwas(prefix))
+        {
+            var header = HwasStream.ParseHeader(prefix, input.Length);
+            return (header.SampleRate, header.Channels, (long)header.DataBytes * 2 / header.Channels,
+                writer => HwasStream.WritePcm16(input, writer, header.BlockSize, header.DataBytes, cancellationToken));
+        }
+        return null;
+    }
+
     /// <summary>Retains the existing exact-PCM writer's byte-payload limit without allocating that payload.</summary>
-    /// <param name="samples">The admitted nonnegative interleaved sample count, twice the HWAS audio-bearing bytes.</param>
+    /// <param name="samples">The admitted nonnegative interleaved sample count derived from the selected NDS container.</param>
     /// <exception cref="ArgumentException">The PCM16 payload exceeds the writer's existing runtime byte-array limit.</exception>
     private static void ValidatePcm16SampleCount(long samples)
     {
