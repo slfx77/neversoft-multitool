@@ -1,6 +1,37 @@
 # Neversoft common-workflow handoff
 
-## Current direct PSMF codec composition - October 16
+## Current retained preview input cleanup - October 16
+
+Source `e079879ec8a000946724f6f092bcf71736b9996e` records exact clean Shared
+`9ab174108958c8d8df2e62892100dc0f110777af`. Existing native presenter, PNG capture
+and thumbnail paths now consume the qualified Shared input-cleanup implementation.
+Models/Levels delegate failed source-root retention to Shared. Actual native and
+worker drainage still gates release; admitted independent roots are all visited
+even if a sibling fails. Earlier failed cleanup is snapshotted before first
+release attempts on current roots, preserving explicit retry and dependency order.
+Textures uses Shared owning retained admission instead of a separate rejected-input
+list. Later shutdown freshly drains late rejected cleanup, waits existing channel
+work, retries and reports actual pending ownership. Selection, mip/frame/channel,
+camera, compatibility and source-generation behavior remain.
+
+All 48 affected cases pass: 18 PVR streaming/ownership (three new), 12 original
+source-lifetime and 18 native PNG capture-plan cases. Full portable/test/Windows
+builds report 847/625/504 warnings, zero errors/no changed-file findings. Ten
+affected source/PDB bindings and 18 deployed files match the reviewed source.
+Scoped post-build review finds no introduced actionable issue. These checks do
+not establish actual native failure/replace/close/retry behavior or full migration.
+The original 310 changes, staging and 26 protected README/lock paths remain.
+Four terminal logs were compressed losslessly; no backup, payload copy, GUI or
+WSL was started. Receipt:
+`Multitool.Shared/docs/validation/nmt-preview-owned-cleanup-20261016.json`.
+
+Next: use the same owning admission for video background metadata, then audio/video
+preview inputs. Preserve independent staging/native-failure retirement owners;
+Hash/Scripts calls without preparation inputs do not need an owning rename.
+Native GUI, full dirty-source checkpoint/platform publishes and all remaining
+M1-M6/TB1-TB6/fidelity/domain/quality/licensing/release obligations remain open.
+
+## Direct PSMF codec composition checkpoint - October 16
 
 Source `6bbb5b279edd25ec1e3f9f8ca6488213e76671ae` retains unchanged exact clean
 Shared `5ee33b3c75dbb259618e2bdeb0fb3ad20bc92429`. The actual window registry now
@@ -25,12 +56,6 @@ open while Foundation GUI access is stopped. These portable/compiled-consumer
 results do not prove complete PSMF game/hardware parity, a full suite, release
 readiness or completed NMT migration. [Detailed contract](formats/psmf-playback.md).
 Receipt: `Multitool.Shared/docs/validation/nmt-psmf-playback-20261016.json`.
-
-Next NMT increment: adopt Shared's already-qualified native-input cleanup and
-reconcile remaining native-preview/compatibility retirement paths. Keep this
-recorded pin until its separate adoption is deliberately validated. Other
-fidelity, domain, quality/licensing and platform acceptance continues under the
-full M1-M6/TB1-TB6 program; Bethesda's Shared map/export ownership is separate.
 
 
 ## Previous owned PSMF audio preparation - October 16
