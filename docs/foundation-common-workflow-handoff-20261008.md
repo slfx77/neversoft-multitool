@@ -1,6 +1,37 @@
 # Neversoft common-workflow handoff
 
-## Current bounded ADX conversion - October 16
+## Current Models/Levels export localization - October 16
+
+Source `d8ad1924a9bb2d0fc19466c152355d45f169a9aa` retains exact clean Shared
+`5ee33b3c75dbb259618e2bdeb0fb3ad20bc92429`. Existing Shared bindings now own the
+conversion-count caption, retained level projection/direction labels, and model
+companion overwrite dialog. Picker descriptions use the current admitted catalog
+when opened. Controls, selected tags, camera/source/job state and export behavior
+remain in their existing owners; no language-change refill or new framework.
+
+Twenty-six resource keys cover three projections, twelve directions, conversion
+counts, picker labels and the overwrite dialog. All 124 assertions against the
+actual rebuilt catalog pass: original Core count/level labels, fallback,
+pseudo-localization, raw filenames and unchanged process cultures. Normal Full
+portable/Windows consumer builds pass with 313/290 existing warnings, zero errors
+and no touched-file findings. Both pane PDBs and both embedded catalogs match the
+frozen source. Post-build WinUI review finds no actionable introduced issue.
+
+Live native caption/selection/dialog refresh, keyboard/DPI/layout checks remain
+OPEN while Foundation GUI access is stopped. Catalog checks are not GUI evidence.
+The original 310 status entries, staging/four deletions, README/locks, Core
+projection metadata/count policy and exact pin are preserved. Broader consumer,
+fidelity/domain/quality/licensing/platform/release acceptance remains open.
+
+Next substantial media work: direct custom PSMF composition through Shared's
+existing decoder chain/native session. Raw packet/AU observations do not establish
+ATRAC sample origin, priming, clock or seek mapping; qualify those before admission.
+No PSMF provider is claimed or implemented by this localization increment.
+
+Receipt: `Multitool.Shared/docs/validation/nmt-export-localization-20261016.json`.
+Packet: `Multitool.Shared/TestOutput/nmt-export-localization-20261016`.
+
+## Previous bounded ADX checkpoint - October 16
 
 Source `3b5b0dfb0db5b1efb15a5fc25759334a4926b3df` retains exact clean Shared
 `5ee33b3c75dbb259618e2bdeb0fb3ad20bc92429`. The actual GUI/CLI operation now decodes
