@@ -1,6 +1,39 @@
 # Neversoft common-workflow handoff
 
-## Current owned PSMF audio preparation - October 16
+## Current direct PSMF codec composition - October 16
+
+Source `6bbb5b279edd25ec1e3f9f8ca6488213e76671ae` retains unchanged exact clean
+Shared `5ee33b3c75dbb259618e2bdeb0fb3ad20bc92429`. The actual window registry now
+includes the PSMF application codec after Windows/optional FFmpeg admission.
+Original H.264 and private ATRAC3+ are combined through Shared's owning decoder,
+session and native playback bridge. Audio maps pointer-selected source PTS onto
+complete PCM frames; whole-wrap epoch alignment preserves lead-in and gaps.
+Seeks reset/replay the coded prefix with fixed storage. There is no new player,
+frame timer, complete-video transcode, inferred delay, sample trim or mute.
+
+All 201 affected cases pass, including 84 new cases and the compact unchanged
+movie's real H.264/ATRAC and repeatable PCM replay. Four explicit corpus cases
+remain unrun. Full portable/tests/Windows builds have 313/625/290 warnings,
+zero errors and no changed-file findings. Fourteen source/PDB bindings and two
+actual test deployments match; the scoped post-build review found no actionable
+introduced issue. Initial nullable/conditional and test-only analyzer findings
+were fixed before acceptance, with no passing production build repeated for the
+test-only correction. Original 310 status entries and staging remain preserved.
+
+Native audible synchronization, pause/seek, replacement and shutdown remain
+open while Foundation GUI access is stopped. These portable/compiled-consumer
+results do not prove complete PSMF game/hardware parity, a full suite, release
+readiness or completed NMT migration. [Detailed contract](formats/psmf-playback.md).
+Receipt: `Multitool.Shared/docs/validation/nmt-psmf-playback-20261016.json`.
+
+Next NMT increment: adopt Shared's already-qualified native-input cleanup and
+reconcile remaining native-preview/compatibility retirement paths. Keep this
+recorded pin until its separate adoption is deliberately validated. Other
+fidelity, domain, quality/licensing and platform acceptance continues under the
+full M1-M6/TB1-TB6 program; Bethesda's Shared map/export ownership is separate.
+
+
+## Previous owned PSMF audio preparation - October 16
 
 Source `1d9117a2fc5c61b783e474e110a5b8a799ade8e2` retains unchanged exact clean
 Shared `5ee33b3c75dbb259618e2bdeb0fb3ad20bc92429`. Physical, prepared-byte and
