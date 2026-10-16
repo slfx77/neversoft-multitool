@@ -1,6 +1,46 @@
 # Neversoft common-workflow handoff
 
-## Current physical Deflate checkpoint — October 16
+## Current native camera-control checkpoint — October 16
+
+This consumer adopts exact Shared `a8aced2f1daaeadb87a89e6f631c9843e041a5d9`.
+Its existing model/world/level adapters already delegate presentation activity to
+Shared. Both presenters now deactivate the retained camera commands; the map
+coordinator also gates them while 2D is shown. Leaving 3D closes the Views/authored
+menu cascade and mode dropdown before their callbacks can issue commands. The
+borrowed source, pose, mode, authored selection and localization remain attached.
+Source clearing dismisses both popups; language updates retain current state.
+
+Canonical Full native build passes in19.37seconds:112warnings/0errors, with six
+findings on unchanged lines and none on added lines. After-build WinUI review
+found no actionable defect. This consumer's Full isolated Windows build with
+normal project references passes in7:08.54:1,036warnings across the whole graph,
+0errors. That aggregate is not comparable to prior app-only warning counts.
+Four runtime PDB/source hashes match in both checkouts, and deployed native and
+patched SharpGLTF.Core DLLs match their actual Release producers.
+
+The pin changes exactly four native UI files; portable runtime, projects,
+packages and locks are identical. The prior physical-Deflate portable build is
+reused source-corresponding evidence, not a fresh execution. No GUI was launched,
+no substitute UI tests were invented, and no transient binary copies were made.
+Actual popup dismissal, rapid navigation, hidden-source replacement, authored
+camera retention, map switching and language behavior remain deferred native
+acceptance. Arbitrary reentrant activation is not proven by source review.
+The initial wrapper argument rejection occurred before Csc and is recorded.
+
+Other consumer pins, inherited source/staging/four deletions and README remain.
+Foundation GUI stays stopped after physical Escape. M1-M6/TB1-TB6, wider fidelity,
+quality, licensing and platform/release gates remain open.
+[Receipt](../../Multitool.Shared/docs/validation/native-camera-controls-activity-20261016.json).
+
+Next substantive media slice: PSS/PSMF currently wait for full MP4 preparation.
+STR/VID1 already use Shared BYOC. PSS private ADS audio must be inventoried and
+retained explicitly; video-only Windows/FFmpeg admission must not silently drop it.
+Reuse existing bounded ADS/WAV preparation, existing decoded-media session/clock
+and FFmpeg/PCM sources, then qualify composed track origins, seek positions and
+retirement before replacing the current fallback. PSMF's private ATRAC path needs
+separate qualification. This is an unclaimed next component, not delivered support.
+
+## Prior physical Deflate checkpoint — October 16
 
 Source `a8c571aa08834816fa705d6067307790e7a0d005` retains exact Shared
 `692e6ace083050b91669a2fe545e95e06aa1a151`. Physical Deflate PAK/PAB preparation
