@@ -176,15 +176,30 @@ public sealed class ScriptDocumentAdapter
     private StructuredDocument CreateTrgNode(TrgNode node, InspectionTarget target, CancellationToken cancellationToken)
     {
         var properties = CreateTrgProperties(node);
-        var sections = CreateTrgSections(node, cancellationToken);
         var rawHex = node.RawHex is null ? null : ScriptDocumentFormatting.Hex(node.RawHex, cancellationToken);
         var links = CreateTrgLinks(node, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        return new StructuredDocument(Domain, DocumentText.Raw(node.Type), target,
-            Label("NodeCaption", Invariant(node.Index), node.Offset.ToString("X", CultureInfo.InvariantCulture)),
-            facts: rawHex is null ? [] : [new DocumentProperty(Label("TextContent"), Label("RawHex"))],
-            links: links, properties: properties, sections: sections,
-            text: rawHex is null ? null : DocumentText.Raw(rawHex));
+        try
+        {
+            var sections = CreateTrgSections(node, true, cancellationToken);
+            return new StructuredDocument(Domain, DocumentText.Raw(node.Type), target,
+                Label("NodeCaption", Invariant(node.Index), node.Offset.ToString("X", CultureInfo.InvariantCulture)),
+                facts: rawHex is null ? [] : [new DocumentProperty(Label("TextContent"), Label("RawHex"))],
+                links: links, properties: properties, sections: sections,
+                text: rawHex is null ? null : DocumentText.Raw(rawHex));
+        }
+        catch (ArgumentOutOfRangeException error) when (error.ParamName is "children" or "properties" or "sections")
+        {
+            // Preserve complete pre-tree summaries when added descendants cannot fit the common budget.
+            // The unchanged legacy projection still throws if the original document itself is too large.
+            cancellationToken.ThrowIfCancellationRequested();
+            var sections = CreateTrgSections(node, false, cancellationToken);
+            return new StructuredDocument(Domain, DocumentText.Raw(node.Type), target,
+                Label("NodeCaption", Invariant(node.Index), node.Offset.ToString("X", CultureInfo.InvariantCulture)),
+                facts: rawHex is null ? [] : [new DocumentProperty(Label("TextContent"), Label("RawHex"))],
+                links: links, properties: properties, sections: sections,
+                text: rawHex is null ? null : DocumentText.Raw(rawHex), note: Label("HierarchyLimit"));
+        }
     }
 
     /// <summary>Copies optional name, checksum, subtype, camera, terrain and light details in their existing order.</summary>
@@ -225,9 +240,10 @@ public sealed class ScriptDocumentAdapter
 
     /// <summary>Copies coordinate, command and operation sections without treating script text as a resource.</summary>
     /// <param name="node">The original parsed node.</param>
+    /// <param name="includeChildren">Whether to expose existing parsed arguments and tuple components, rather than legacy summary lines.</param>
     /// <param name="cancellationToken">Cancels between script commands and operations.</param>
     /// <returns>The populated sections in their original presentation order.</returns>
-    private static List<DocumentSection> CreateTrgSections(TrgNode node, CancellationToken cancellationToken)
+    private static List<DocumentSection> CreateTrgSections(TrgNode node, bool includeChildren, CancellationToken cancellationToken)
     {
         var sections = new List<DocumentSection>();
         if (node.Position is { } position)
@@ -244,26 +260,77 @@ public sealed class ScriptDocumentAdapter
 
         if (node.Commands is { Count: > 0 } commands)
         {
-            sections.Add(new DocumentSection(Label("Commands", commands.Count), [],
-                commands.Select(command =>
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    return DocumentText.Raw(ScriptDocumentFormatting.Command(command));
-                })));
+            if (includeChildren && commands.Any(command => command.Args is { Count: > 0 }))
+            {
+                sections.Add(new DocumentSection(Label("Commands", commands.Count),
+                    commands.Select((command, index) =>
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        return new DocumentProperty(Ordinal(index), DocumentText.Raw(ScriptDocumentFormatting.Command(command)),
+                            command.Args?.Select((value, argument) => CreateChild(value, argument, cancellationToken)));
+                    })));
+            }
+            else
+            {
+                sections.Add(new DocumentSection(Label("Commands", commands.Count), [],
+                    commands.Select(command =>
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        return DocumentText.Raw(ScriptDocumentFormatting.Command(command));
+                    })));
+            }
         }
 
         if (node.Script is { Count: > 0 } script)
         {
-            sections.Add(new DocumentSection(Label("Script", script.Count), [],
-                script.Select(operation =>
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    return DocumentText.Raw(ScriptDocumentFormatting.Operation(operation));
-                })));
+            if (includeChildren && script.Any(operation => operation.Value is object[] { Length: > 0 }))
+            {
+                sections.Add(new DocumentSection(Label("Script", script.Count),
+                    script.Select((operation, index) =>
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        return new DocumentProperty(Ordinal(index), DocumentText.Raw(ScriptDocumentFormatting.Operation(operation)),
+                            operation.Value is object[] values
+                                ? values.Select((value, component) => CreateChild(value, component, cancellationToken))
+                                : null);
+                    })));
+            }
+            else
+            {
+                sections.Add(new DocumentSection(Label("Script", script.Count), [],
+                    script.Select(operation =>
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        return DocumentText.Raw(ScriptDocumentFormatting.Operation(operation));
+                    })));
+            }
         }
 
         return sections;
     }
+
+    /// <summary>Snapshots one parsed child after checking the current detail request.</summary>
+    /// <param name="value">The already parsed argument or tuple value.</param>
+    /// <param name="index">Its exact source ordinal.</param>
+    /// <param name="cancellationToken">Cancels bounded projection before another value is copied.</param>
+    /// <returns>An immutable leaf retaining the unmodified invariant source value.</returns>
+    private static DocumentProperty CreateChild(object? value, int index, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return new DocumentProperty(Ordinal(index), RawValue(value));
+    }
+
+    /// <summary>Copies a parsed scalar without interpreting commands, guessing types or localizing source values.</summary>
+    /// <param name="value">An existing command argument or tuple component.</param>
+    /// <returns>Invariant source text, retaining empty null values and raw strings separately from display labels.</returns>
+    private static DocumentText RawValue(object? value) => DocumentText.Raw(value is IFormattable scalar
+        ? scalar.ToString(null, CultureInfo.InvariantCulture) ?? string.Empty
+        : value?.ToString() ?? string.Empty);
+
+    /// <summary>Labels a child by its original zero-based source position, independent of duplicate display names.</summary>
+    /// <param name="index">The original command, argument, operation or tuple ordinal.</param>
+    /// <returns>An invariant bracketed ordinal; the native inspector supplies its structural context.</returns>
+    private static DocumentText Ordinal(int index) => DocumentText.Raw("[" + index.ToString(CultureInfo.InvariantCulture) + "]");
 
     /// <summary>Resolves declared TRG indices without guessing among repeated or absent node identities.</summary>
     /// <param name="node">The source node containing outgoing indices.</param>
