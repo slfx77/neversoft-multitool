@@ -15,7 +15,10 @@ internal sealed class PsmfAudioFrameAccumulator
     private static readonly int[] ChannelCounts = [1, 2, 3, 4, 6, 7, 8];
     private readonly byte[] _header = new byte[HeaderSize];
     private readonly Stream? _output;
+    private readonly Action<PsmfAudioAccessUnit>? _accessUnitObserver;
+    private readonly byte _privateStreamId;
     private long _bytes;
+    private long _frameOffset;
     private int _headerBytes;
     private int _remainingBody;
     private int _frameSize;
@@ -30,10 +33,21 @@ internal sealed class PsmfAudioFrameAccumulator
 
     /// <summary>Starts one bounded validation or body-copy pass without owning the optional destination.</summary>
     /// <param name="output">The borrowed frame-body destination, or null for metadata validation only.</param>
-    internal PsmfAudioFrameAccumulator(Stream? output = null) => _output = output;
+    /// <param name="accessUnitObserver">An optional synchronous observer of complete validated frames, without retained payload.</param>
+    /// <param name="privateStreamId">The original channel identity included in frame observations.</param>
+    internal PsmfAudioFrameAccumulator(Stream? output = null,
+        Action<PsmfAudioAccessUnit>? accessUnitObserver = null, byte privateStreamId = 0)
+    {
+        _output = output;
+        _accessUnitObserver = accessUnitObserver;
+        _privateStreamId = privateStreamId;
+    }
 
     /// <summary>Whether the original elementary stream starts with the ATRAC sync word, even if later framing fails.</summary>
     internal bool IsAtracCandidate { get; private set; }
+
+    /// <summary>The original framed elementary byte count consumed from this channel, including malformed trailing data.</summary>
+    internal long BytesReceived => _bytes;
 
     /// <summary>Consumes arbitrary packet fragments without accumulating an elementary stream or complete frame.</summary>
     /// <param name="payload">The next borrowed private payload in original order.</param>
@@ -43,6 +57,7 @@ internal sealed class PsmfAudioFrameAccumulator
     internal void Append(ReadOnlySpan<byte> payload, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var elementaryOffset = _bytes;
         _bytes = checked(_bytes + payload.Length);
         if (_error is not null || (_prefixKnown && !IsAtracCandidate))
         {
@@ -56,6 +71,7 @@ internal sealed class PsmfAudioFrameAccumulator
                 var count = Math.Min(_remainingBody, payload.Length);
                 _output?.Write(payload[..count]);
                 payload = payload[count..];
+                elementaryOffset += count;
                 _remainingBody -= count;
                 if (_remainingBody == 0)
                 {
@@ -66,13 +82,20 @@ internal sealed class PsmfAudioFrameAccumulator
                         _error = _pendingFrameError;
                         return;
                     }
+                    _accessUnitObserver?.Invoke(new PsmfAudioAccessUnit(_privateStreamId, _frameCount - 1,
+                        _frameOffset, _frameSize));
                 }
                 continue;
+            }
+            if (_headerBytes == 0)
+            {
+                _frameOffset = elementaryOffset;
             }
             var headerCount = Math.Min(HeaderSize - _headerBytes, payload.Length);
             payload[..headerCount].CopyTo(_header.AsSpan(_headerBytes));
             _headerBytes += headerCount;
             payload = payload[headerCount..];
+            elementaryOffset += headerCount;
             if (!_prefixKnown && _headerBytes >= 2)
             {
                 _prefixKnown = true;

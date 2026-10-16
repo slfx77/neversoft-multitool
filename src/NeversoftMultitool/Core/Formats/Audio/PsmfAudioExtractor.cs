@@ -66,6 +66,34 @@ public static class PsmfAudioExtractor
         return parsed ? audio.Metadata : null;
     }
 
+    /// <summary>Observes original packet timing and independently validated frame boundaries through the existing bounded demux walk.</summary>
+    /// <param name="stream">The borrowed readable, seekable original input, consumed but left open.</param>
+    /// <param name="packetObserver">Receives each private packet before its payload is appended to its channel.</param>
+    /// <param name="accessUnitObserver">Receives complete valid frames with original header-start coordinates.</param>
+    /// <param name="cancellationToken">Cancels bounded packet reads and frame processing.</param>
+    /// <returns>The existing selected soundtrack or video-only metadata after complete format validation.</returns>
+    /// <exception cref="ArgumentNullException">The input or either observer is null.</exception>
+    /// <exception cref="InvalidDataException">The source fails the existing container, selection or frame validation.</exception>
+    /// <exception cref="IOException">Original input access fails.</exception>
+    /// <exception cref="OperationCanceledException">The original caller cancels the walk.</exception>
+    /// <remarks>All channel observations remain provisional until successful return. Malformed timestamp fields are
+    /// reported separately without changing legacy framing acceptance. Observer failures propagate unchanged;
+    /// no packet-to-frame timestamp mapping, presentation window or decoder-priming policy is inferred.</remarks>
+    internal static PsmfAudioProbeResult ReadTiming(Stream stream, Action<PsmfAudioPacketTiming> packetObserver,
+        Action<PsmfAudioAccessUnit> accessUnitObserver, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentNullException.ThrowIfNull(packetObserver);
+        ArgumentNullException.ThrowIfNull(accessUnitObserver);
+        if (!TryRead(stream, out var audio, out var error, packetObserver: packetObserver,
+                accessUnitObserver: accessUnitObserver, cancellationToken: cancellationToken))
+        {
+            throw new InvalidDataException(error);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return audio.Metadata;
+    }
+
     /// <summary>Reads original PMF soundtrack metadata without materializing the complete movie.</summary>
     /// <param name="source">The original asset retained by its caller through cursor or marked retirement.</param>
     /// <param name="cancellationToken">Cancels source preparation and the existing strict demux scan.</param>
@@ -379,7 +407,8 @@ public static class PsmfAudioExtractor
                 4096,
                 FileOptions.SequentialScan);
             WriteOmaHeader(output, audio.CodecParameters);
-            if (!TryRead(stream, out var copied, out error, output, probe.PrivateStreamId, cancellationToken) ||
+            if (!TryRead(stream, out var copied, out error, output, probe.PrivateStreamId,
+                    cancellationToken: cancellationToken) ||
                 copied != audio)
             {
                 if (string.IsNullOrEmpty(error))
@@ -409,13 +438,16 @@ public static class PsmfAudioExtractor
     /// <param name="error">Container, ambiguity or selected-frame diagnostics in their existing precedence.</param>
     /// <param name="frameOutput">An optional borrowed body destination used only after a complete validation pass.</param>
     /// <param name="outputChannel">The selected original channel allowed to write frame bodies.</param>
+    /// <param name="packetObserver">An optional synchronous observer of original private packet facts.</param>
+    /// <param name="accessUnitObserver">An optional synchronous observer of complete valid frames.</param>
     /// <param name="cancellationToken">Cancels bounded packet reads and frame processing.</param>
     /// <returns>Whether a video-only source or one complete supported ATRAC stream was admitted.</returns>
     /// <exception cref="IOException">The original cursor or borrowed body destination fails.</exception>
     /// <exception cref="OperationCanceledException">The original caller cancels the walk.</exception>
     private static bool TryRead(
         Stream stream, out PsmfAudioStream audio, out string error, Stream? frameOutput = null,
-        byte? outputChannel = null, CancellationToken cancellationToken = default)
+        byte? outputChannel = null, Action<PsmfAudioPacketTiming>? packetObserver = null,
+        Action<PsmfAudioAccessUnit>? accessUnitObserver = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         audio = PsmfAudioStream.Empty;
@@ -441,6 +473,7 @@ public static class PsmfAudioExtractor
             while (stream.Position < streamEnd)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                var sourcePesOffset = stream.Position;
                 if (!TryReadStartCode(stream, streamEnd, out var streamId))
                 {
                     error = "PSMF packet boundary does not contain a start code";
@@ -493,11 +526,14 @@ public static class PsmfAudioExtractor
 
                 if (!privateStreams.TryGetValue(channel, out var elementaryStream))
                 {
-                    elementaryStream = new PsmfAudioFrameAccumulator(channel == outputChannel ? frameOutput : null);
+                    elementaryStream = new PsmfAudioFrameAccumulator(channel == outputChannel ? frameOutput : null,
+                        accessUnitObserver, channel);
                     privateStreams.Add(channel, elementaryStream);
                     privatePacketCounts.Add(channel, 0);
                 }
 
+                packetObserver?.Invoke(ReadPacketTiming(packetBuffer.AsSpan(0, packetLength), channel,
+                    sourcePesOffset, elementaryStream.BytesReceived, payload.Length));
                 elementaryStream.Append(payload.Span, cancellationToken);
                 privatePacketCounts[channel]++;
             }
@@ -536,6 +572,55 @@ public static class PsmfAudioExtractor
                 ArrayPool<byte>.Shared.Return(packetBuffer);
             }
         }
+    }
+
+    /// <summary>Copies fixed-size private header and timestamp facts from a packet whose payload extent was already validated.</summary>
+    /// <param name="packet">The borrowed complete PES bytes after the packet-length field.</param>
+    /// <param name="channel">The already validated original private channel.</param>
+    /// <param name="sourcePesOffset">The original packet start-code offset.</param>
+    /// <param name="elementaryOffset">The channel's framed byte count before this payload.</param>
+    /// <param name="payloadLength">The validated elementary payload extent.</param>
+    /// <returns>Raw packet observations without assigning a timestamp to any access unit.</returns>
+    private static PsmfAudioPacketTiming ReadPacketTiming(ReadOnlySpan<byte> packet, byte channel,
+        long sourcePesOffset, long elementaryOffset, int payloadLength)
+    {
+        var privateHeaderOffset = 4 + packet[2];
+        var privateHeaderLength = channel is >= 0xB0 and <= 0xBF ? 4 : 3;
+        uint privateHeader = 0;
+        foreach (var value in packet.Slice(privateHeaderOffset, privateHeaderLength))
+        {
+            privateHeader = privateHeader << 8 | value;
+        }
+
+        var flags = (byte)(packet[1] >> 6);
+        long? presentationTimestamp = null;
+        long? decodeTimestamp = null;
+        var malformed = flags == 1;
+        if (flags is 2 or 3)
+        {
+            if (packet[2] >= 5 && MpegPesTimestamp.TryReadField(packet.Slice(3, 5), flags == 3 ? 3 : 2,
+                    out var timestamp))
+            {
+                presentationTimestamp = timestamp;
+            }
+            else
+            {
+                malformed = true;
+            }
+        }
+        if (flags == 3)
+        {
+            if (packet[2] >= 10 && MpegPesTimestamp.TryReadField(packet.Slice(8, 5), 1, out var timestamp))
+            {
+                decodeTimestamp = timestamp;
+            }
+            else
+            {
+                malformed = true;
+            }
+        }
+        return new PsmfAudioPacketTiming(channel, sourcePesOffset, elementaryOffset, payloadLength,
+            privateHeader, privateHeaderLength, flags, presentationTimestamp, decodeTimestamp, malformed);
     }
 
     private static bool TryReadPsmfBounds(
