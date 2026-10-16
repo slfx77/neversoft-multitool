@@ -1,6 +1,46 @@
 # Neversoft common-workflow handoff
 
-## Current bounded HWAS conversion - October 16
+## Current bounded Nitro conversion - October 16
+
+Source `e5a7ccaa8b3d95deb3e7bae2e529407253071ccb` retains exact clean Shared
+`5ee33b3c75dbb259618e2bdeb0fb3ad20bc92429`. Unprepared SWAV/STRM/HWAS use the actual
+GUI/CLI operation and existing source, transactional output and Shared WAV owners.
+The positive Nitro whole-file compatibility fallback is removed. Prepared bytes
+and public legacy array/file APIs retain their existing routes.
+
+One shared Nitro math kernel preserves PCM8/16/ADPCM, block resets, channels,
+clipping, zero-fill, permissive headers and the one-byte-short final STRM rule.
+Zero-frame STRM retains its late-start error; a narrow CA1512/CA2208/S3928
+exception preserves that exact existing message. Looping remains metadata.
+SWAV working arrays total 52 KiB; STRM uses 28 KiB mono or 56 KiB stereo, independent
+of authored block or track size. Source/output buffering is separate. Default
+OpenRead/ReadBytes may still materialize custom inputs; forward-only sources use
+the existing bounded-memory disk snapshot. Size caps/result fields remain.
+
+All 137 ordinary affected cases pass, including 70 new cases. All three affected existing real-cart
+checks pass: 335 SWAV effects / 8,447,968 samples and 30 STRM tracks / 79,347,626 samples
+match the legacy PCM exactly; nested archive enumeration remains correct.
+Three existing HWAS corpus cases remain unrun in this increment.
+Final Full portable/test graph: 926 warnings; Windows app-only: 290 warnings.
+Both builds have zero errors and no introduced scoped findings. Nineteen source/PDB bindings and two
+actual test deployments match. Original 310 status entries, staging / four deletions,
+README, tracked locks and absent global.json remain intact.
+
+Unprepared Nitro now gains HWAS's transactional publication/source-alias repair;
+prepared-byte publication behavior is unchanged. Initial style diagnostics were
+repaired; an ad hoc path-checker and explicit-run summary-count correction are
+recorded without repeating already passing tests. Interrupted Windows v1 is not
+acceptance evidence. Final source and built payload are qualified separately.
+
+Actual GUI interaction, published binaries/platforms, custom ATRAC synchronization,
+remaining consumer migration/fidelity/quality/licensing/release and full M1-M6/TB1-TB6
+remain open. GUI stays stopped. Next identified processing gap is bounded ADX
+output; it is not claimed or implemented here.
+
+Receipt: `Multitool.Shared/docs/validation/nmt-nitro-streaming-20261016.json`.
+Packet: `Multitool.Shared/TestOutput/nmt-nitro-streaming-20261016`.
+
+## Previous bounded HWAS checkpoint - October 16
 
 Source `af6cad497c590948685f779edafd2e9139db6791` retains exact clean Shared
 `5ee33b3c75dbb259618e2bdeb0fb3ad20bc92429`. Actual GUI/CLI conversion uses
