@@ -70,6 +70,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private readonly LatestOnlyJob _mapPreparation = new(1);
     private readonly Lock _mapRenderGate = new();
     private readonly List<MediaInputLease> _retiringMapLeases = [];
+    private readonly Dictionary<Level2DLayer, RegionalMapRasterTileSource> _mapTileSources = [];
+    private readonly List<RegionalMapRasterTileSource> _retiringMapTileSources = [];
     private readonly Dictionary<Level2DLayer, (MapPoint Center, double Scale)> _mapViews = [];
     private MediaInputLease? _mapLease;
     private MeshFileEntry? _mapEntry;
@@ -1196,6 +1198,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         var generation = _mapGeneration;
         var request = ++_mapRenderGeneration;
         var layer = _level2DLayer;
+        var tileWidth = 0;
+        var tileHeight = 0;
+        var tiles = source is ILevel2DRegionSource regional && regional.TryGetLayerSize(layer, out tileWidth, out tileHeight)
+            ? GetMapTileSource(regional, layer, snapshot)
+            : null;
         var status = Status.WithStatusAuthority(() => IsMapCurrent(generation) &&
             request == _mapRenderGeneration, CancellationToken.None);
         MapViewer.SetLoading(true);
@@ -1203,6 +1210,12 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         {
             await _mapPreparation.RunAsync(token =>
             {
+                token.ThrowIfCancellationRequested();
+                if (tiles is not null)
+                {
+                    return Level2DMapAdapter.CreateTiledDocument(domain, occurrence, source.Layers, layer,
+                        tiles, tileWidth, tileHeight);
+                }
                 Level2DRender? render;
                 lock (_mapRenderGate)
                 {
@@ -1223,7 +1236,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 {
                     MapViewer.TrySetView(view.Center, view.Scale);
                 }
-                status.SetStatusResource(document.Layers.Any(static candidate => candidate.Rasters.Count > 0)
+                status.SetStatusResource(document.Layers.Any(static candidate => candidate.Rasters.Count > 0 || candidate.TileSource is not null)
                     ? "Levels.Map.Ready" : "Levels.Map.Empty", source.DisplayName, MapLayerCaption(layer),
                     document.Bounds.Width, document.Bounds.Height);
             }, snapshot.CancellationToken);
@@ -1235,6 +1248,33 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 MapViewer.SetLoading(false);
             }
         }
+    }
+
+    /// <summary>Retains one regional producer per layer under the exact original source snapshot.</summary>
+    /// <param name="source">The immutable selected level's regional rendering adapter.</param>
+    /// <param name="layer">The original requested picture kind.</param>
+    /// <param name="snapshot">The same source generation that owns the current map domain.</param>
+    /// <returns>A retained tiled producer, or null when the input lacks exact source ownership.</returns>
+    /// <remarks>No pixels are decoded on the UI thread. Each tile acquires its own original input lease;
+    /// clearing the map drains these producers before releasing the encompassing map lease.</remarks>
+    private RegionalMapRasterTileSource? GetMapTileSource(ILevel2DRegionSource source, Level2DLayer layer,
+        BrowserSnapshot snapshot)
+    {
+        if (!source.TryGetLayerSize(layer, out var width, out var height) ||
+            _mapEntry?.SourceLifetime is not { } lifetime || !ReferenceEquals(lifetime.Snapshot, snapshot))
+        {
+            return null;
+        }
+        if (_mapTileSources.TryGetValue(layer, out var retained))
+        {
+            return retained;
+        }
+        var tiles = new RegionalMapRasterTileSource(width, height, snapshot.Generation,
+            (left, top, regionWidth, regionHeight, destination, token) =>
+                source.RenderRegion(layer, left, top, regionWidth, regionHeight, destination, token),
+            () => lifetime.AcquireLease(), snapshot.CancellationToken);
+        _mapTileSources.Add(layer, tiles);
+        return tiles;
     }
 
     /// <summary>Captures a live layer caption without retaining its source, document or selection.</summary>
@@ -1278,6 +1318,12 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             _retiringMapLeases.Add(lease);
             _mapLease = null;
         }
+        foreach (var tiles in _mapTileSources.Values)
+        {
+            _retiringMapTileSources.Add(tiles);
+        }
+        _mapTileSources.Clear();
+        var tileSources = _retiringMapTileSources.ToArray();
         var leases = _retiringMapLeases.ToArray();
         var drain = _mapPreparation.CancelAndDrainAsync();
         MapViewer.Clear();
@@ -1288,7 +1334,28 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         _mapOccurrence = null;
         _mapViews.Clear();
         await drain;
+        await RetireMapTileSourcesAsync(tileSources);
         await RetireMapLeasesAsync(leases);
+    }
+
+    /// <summary>Stops and joins retained tile producers before their original source leases can retire.</summary>
+    /// <param name="sources">Only producers captured before the current map was cleared.</param>
+    /// <returns>Completion after all captured producers and their failed-input cleanup finish.</returns>
+    /// <exception cref="AggregateException">One or more producers remain retained for explicit cleanup retry.</exception>
+    /// <remarks>Shared map clearing cancels tile requests but does not await them. Failed producers and
+    /// encompassing source leases remain referenced for the existing window retry workflow.</remarks>
+    private async Task RetireMapTileSourcesAsync(IReadOnlyList<RegionalMapRasterTileSource> sources)
+    {
+        List<Exception> failures = [];
+        foreach (var source in sources)
+        {
+            try { await source.DisposeAsync(); _retiringMapTileSources.Remove(source); }
+            catch (Exception error) { failures.Add(error); }
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Level map tile retirement failed.", failures);
+        }
     }
 
     /// <summary>Retires each captured lease once, retaining failed final owners for explicit retries.</summary>

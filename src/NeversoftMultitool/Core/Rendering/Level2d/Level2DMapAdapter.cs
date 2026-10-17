@@ -45,6 +45,52 @@ internal static class Level2DMapAdapter
         var raster = render is { } pixels
             ? new MapRaster(new DecodedImage(pixels.Width, pixels.Height, pixels.Rgba), bounds)
             : null;
+        var layers = CreateLayers(availableLayers, selectedLayer, raster, null);
+        return new MapDocument(domain, new MapCoordinateSpace(entryOccurrenceId, selectedId, "Pixel"), bounds, layers);
+    }
+
+    /// <summary>Describes a lazy regional layer without rendering or allocating its whole picture.</summary>
+    /// <param name="domain">The existing exact source-generation inspection binding.</param>
+    /// <param name="entryOccurrenceId">The current entry occurrence, independent of captions.</param>
+    /// <param name="availableLayers">Supported alternatives in their original display order.</param>
+    /// <param name="selectedLayer">The layer whose original pixel extent is described.</param>
+    /// <param name="tileSource">The retained regional producer; the caller drains it before releasing source inputs.</param>
+    /// <param name="width">Original image width in pixels, without alignment padding.</param>
+    /// <param name="height">Original image height in pixels, without alignment padding.</param>
+    /// <returns>A native map document with one initially visible tiled layer and unchanged lazy alternatives.</returns>
+    /// <exception cref="ArgumentNullException">A required domain, layer list or producer is null.</exception>
+    /// <exception cref="ArgumentException">The occurrence, layer list or selection is invalid.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The dimensions or a layer identity is invalid.</exception>
+    /// <remarks>Each layer keeps its own pixel coordinate frame. No alignment between art, diagnostics or 3D is inferred.
+    /// Edge tiles retain their full pixel density; the document navigation bounds remain the original image extent.</remarks>
+    public static MapDocument CreateTiledDocument(InspectionDomain domain, string entryOccurrenceId,
+        IReadOnlyList<Level2DLayer> availableLayers, Level2DLayer selectedLayer, IMapRasterTileSource tileSource,
+        int width, int height)
+    {
+        ArgumentNullException.ThrowIfNull(domain);
+        ArgumentException.ThrowIfNullOrWhiteSpace(entryOccurrenceId);
+        ArgumentNullException.ThrowIfNull(availableLayers);
+        ArgumentNullException.ThrowIfNull(tileSource);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        var selectedId = GetLayerId(selectedLayer);
+        var bounds = new MapRectangle(0, 0, width, height);
+        var layers = CreateLayers(availableLayers, selectedLayer, null, tileSource);
+        return new MapDocument(domain, new MapCoordinateSpace(entryOccurrenceId, selectedId, "Pixel"), bounds, layers);
+    }
+
+    /// <summary>Shares the original exclusive-layer choices between completed images and regional producers.</summary>
+    /// <param name="availableLayers">Original supported alternatives, never reordered.</param>
+    /// <param name="selectedLayer">The original selected kind, used for invalid-selection diagnostics.</param>
+    /// <param name="raster">One already completed borrowed picture, or null for lazy tiles.</param>
+    /// <param name="tileSource">The selected layer's producer, or null for a completed picture.</param>
+    /// <returns>The original exclusive alternatives with only the selected presentation populated.</returns>
+    /// <exception cref="ArgumentException">The selected layer is not available.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An alternative layer is undefined.</exception>
+    private static MapLayer[] CreateLayers(IReadOnlyList<Level2DLayer> availableLayers, Level2DLayer selectedLayer,
+        MapRaster? raster, IMapRasterTileSource? tileSource)
+    {
+        var selectedId = GetLayerId(selectedLayer);
         var layers = new MapLayer[availableLayers.Count];
         var hasSelection = false;
         for (var index = 0; index < availableLayers.Count; index++)
@@ -56,7 +102,8 @@ internal static class Level2DMapAdapter
             layers[index] = new MapLayer(id, Level2DViewPolicy.LayerLabel(layer),
                 selected && raster is not null ? [raster] : Array.Empty<MapRaster>(), Array.Empty<MapShape>(), visible: selected)
             {
-                ExclusiveGroupId = ExclusiveGroupId
+                ExclusiveGroupId = ExclusiveGroupId,
+                TileSource = selected ? tileSource : null
             };
         }
 
@@ -65,7 +112,7 @@ internal static class Level2DMapAdapter
             throw new ArgumentException("The selected layer is not available in this source.", nameof(selectedLayer));
         }
 
-        return new MapDocument(domain, new MapCoordinateSpace(entryOccurrenceId, selectedId, "Pixel"), bounds, layers);
+        return layers;
     }
 
     /// <summary>Gets an invariant layer identity that does not depend on captions or enum ordinals.</summary>
