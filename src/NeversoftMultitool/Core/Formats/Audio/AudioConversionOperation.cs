@@ -155,6 +155,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             return ConvertBankSample(request, sampleIndex, cancellationToken);
         }
 
+        if (request.BankSampleIndex is { } encodedSampleIndex && (request.AudioFormat is "FSB3" or "THAW XMA"))
+        {
+            return ConvertEncodedBankSample(request, encodedSampleIndex, cancellationToken);
+        }
+
         switch (request.AudioFormat)
         {
             case "GAX":
@@ -304,6 +309,75 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
         };
         cancellationToken.ThrowIfCancellationRequested();
         return new AudioConvertResult { Success = path is not null, SamplesWritten = path is not null ? 1 : 0 };
+    }
+
+    /// <summary>Converts one FSB3 or THAW XMA sample through its existing prepared, physical or source helper.</summary>
+    /// <param name="request">The borrowed bank, original companion identity and planned destination.</param>
+    /// <param name="sampleIndex">The original zero-based sample ordinal, not its sorted physical offset.</param>
+    /// <param name="cancellationToken">The original preview or conversion token passed unchanged to the helper.</param>
+    /// <returns>The exact published path with one written sample, or false with zero samples and no path for null.</returns>
+    /// <exception cref="ArgumentException">The original THAW source filename is blank, or the private format is unsupported.</exception>
+    /// <exception cref="OperationCanceledException">Admission, companion preparation or conversion is canceled.</exception>
+    /// <exception cref="IOException">Original source access, companion reading or owned-input retirement fails.</exception>
+    /// <remarks>Prepared bytes take precedence over physical paths. Unprepared physical helpers retain their filename-derived
+    /// bank stems; source and prepared helpers retain the planned stem. THAW companion lookup always uses the original
+    /// filename. Helper path/null results and retained-input exceptions pass through without a new post-call cancellation
+    /// check, and the caller continues to own its source and lease. Whole-bank conversion is unchanged.</remarks>
+    private static AudioConvertResult ConvertEncodedBankSample(AudioConversionRequest request, int sampleIndex,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        string? path;
+        if (request.AudioFormat == "FSB3")
+        {
+            if (request.Payload is { } payload)
+            {
+                path = Fsb3AudioBank.ConvertSingleToWav(payload, request.OutputStem, sampleIndex,
+                    request.OutputDirectory, cancellationToken);
+            }
+            else if (request.Source.FileSystemPath is { } physicalPath)
+            {
+                path = Fsb3AudioBank.ConvertSingleToWav(physicalPath, sampleIndex, request.OutputDirectory,
+                    cancellationToken);
+            }
+            else
+            {
+                path = Fsb3AudioBank.ConvertSingleToWav(request.Source, request.OutputStem, sampleIndex,
+                    request.OutputDirectory, cancellationToken);
+            }
+        }
+        else if (request.AudioFormat == "THAW XMA")
+        {
+            if (request.Payload is { } payload)
+            {
+                var indexData = request.Source.TryReadCompanion(ThawXmaBank.GetCompanionIndexName(request.FileName));
+                cancellationToken.ThrowIfCancellationRequested();
+                path = indexData is null
+                    ? null
+                    : ThawXmaBank.ConvertSingleToWav(payload, indexData, request.OutputStem, sampleIndex,
+                        request.OutputDirectory, cancellationToken);
+            }
+            else if (request.Source.FileSystemPath is { } physicalPath)
+            {
+                path = ThawXmaBank.ConvertSingleToWav(physicalPath, sampleIndex, request.OutputDirectory,
+                    cancellationToken);
+            }
+            else
+            {
+                path = ThawXmaBank.ConvertSingleSourceToWav(request.Source, request.FileName, request.OutputStem,
+                    sampleIndex, request.OutputDirectory, cancellationToken);
+            }
+        }
+        else
+        {
+            throw new ArgumentException("Selected encoded-bank conversion requires FSB3 or THAW XMA.", nameof(request));
+        }
+        return new AudioConvertResult
+        {
+            Success = path is not null,
+            SamplesWritten = path is not null ? 1 : 0,
+            OutputPath = path
+        };
     }
 
     /// <summary>Keeps physical streaming and legacy filename-derived overloads when no prepared bytes were supplied.</summary>

@@ -19,6 +19,8 @@ internal static class AudioConversionOperations
             ("STRM", "audio.convert.strm", "Audio.Convert.STRM"),
             ("HWAS", "audio.convert.hwas", "Audio.Convert.HWAS"),
             ("GAX", "audio.convert.gax", "Audio.Convert.GAX"),
+            ("FSB3", "audio.convert.fsb3", "Audio.Convert.FSB3"),
+            ("THAW XMA", "audio.convert.thaw-xma", "Audio.Convert.ThawXma"),
             ("SND", "audio.convert.snd", "Audio.Convert.SND"),
             ("KAT", "audio.convert.kat", "Audio.Convert.KAT"),
             ("KVAG", "audio.convert.kvag", "Audio.Convert.KVAG"),
@@ -37,7 +39,8 @@ internal static class AudioConversionOperations
     /// <exception cref="ArgumentNullException">The registry is null.</exception>
     /// <exception cref="ArgumentException">A declared operation identifier is already registered.</exception>
     /// <remarks>WAV copies admitted containers rather than decoding arbitrary codecs. SEQ requires the original VAB
-    /// companion. MIDI requires a selected native FluidSynth library and SoundFont bank. Other conditional codec,
+    /// companion. MIDI requires a selected native FluidSynth library and SoundFont bank. FSB3 and THAW XMA conversion
+    /// require ffmpeg, and THAW XMA additionally requires its original DAT index companion. Other conditional codec,
     /// external decoder and unrecognized routes remain outside this registration.</remarks>
     internal static void Register(CapabilityRegistry registry)
     {
@@ -91,6 +94,8 @@ internal static class AudioConversionOperations
         {
             "SEQ" => ["vab-companion"],
             "MIDI" => ["fluidsynth-native-library", "soundfont-bank"],
+            "FSB3" => ["ffmpeg"],
+            "THAW XMA" => ["ffmpeg", "thaw-xma-dat-companion"],
             _ => []
         };
         registry.Register<AudioConversionRequest, AudioConvertResult>(

@@ -17,10 +17,11 @@ internal sealed record AudioConversionRequest(AssetSource Source, string FileNam
     /// <remarks>The caller must not mutate this payload during execution. Companion reads still use the original source.</remarks>
     public byte[]? Payload { get; init; }
 
-    /// <summary>Optional raw-bank sample identity or native XA channel number.</summary>
-    /// <remarks>VAB uses one-based sparse indices; KAT uses zero-based indices; XA retains its original channel number
-    /// without ordinal remapping or byte wrapping. Null retains whole-file conversion. Selected VAB samples retain
-    /// Auto for nonpositive rates, and KAT retains authored rates. Other formats ignore this value; cues remain caller-owned.</remarks>
+    /// <summary>Optional bank sample identity or native XA channel number.</summary>
+    /// <remarks>VAB uses one-based sparse indices; KAT, FSB3 and THAW XMA use zero-based sample ordinals; XA retains
+    /// its original channel number without ordinal remapping or byte wrapping. Null retains whole-file conversion.
+    /// Selected VAB samples retain Auto for nonpositive rates, and KAT retains authored rates. Other formats ignore
+    /// this value; cues remain caller-owned.</remarks>
     public int? BankSampleIndex { get; init; }
 
     /// <summary>The optional independent MIDI sequence index, forwarded unchanged to the existing renderer.</summary>
