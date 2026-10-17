@@ -1,6 +1,33 @@
 # Neversoft common-workflow handoff
 
-## Current executable extraction and PNG staging checkpoint - October 16
+## Current Xbox texture operation checkpoint - October 17
+
+Source `d785ebcbaf9b1c4267c15f11ef1ba26f86876792` retains exact clean Shared
+`9ab174108958c8d8df2e62892100dc0f110777af`. The Xbox texture CLI now invokes
+`texture.extract.xbx-family`. Application-owned interpretation preserves strict
+Aspyr/Xenon/PS3/DAT names, physical-file reader fallbacks and VRAM lookup, planned
+stems, exact PNG writers, counters, parser messages and thrown output failures.
+Empty parsed inputs still succeed; nonempty zero-decoded inputs fail. Existing
+GUI detected formats, CLI arguments/defaults, cancellation boundary and output
+conventions remain unchanged. There is no new source owner, reader or exporter.
+
+All 61 selected synthetic cases pass, including 18 new cases. Full portable/test/
+Windows builds pass with 313/625/290 warnings, zero errors/no changed-file findings.
+Eighteen source/PDB bindings, two embedded catalogs and 24 deployments match.
+The original 310 status entries, staged changes and 26 protected paths remain.
+Five logs are retained losslessly in 45,312 bytes, including the rejected initial
+missing-import compile. No GUI, WSL, backup, clone, payload copy or public operation.
+Receipt: `Multitool.Shared/docs/validation/nmt-xbox-texture-operation-20261017.json`.
+
+Shared source `10a768a0f41df9dbbcfa921a6012a9b0adb0acd1` separately qualifies an
+exact PCM16 block writer (23 passes, 16 new). NMT has not adopted that pin/API.
+Next: bounded GAX synthesis and GUI/CLI operation integration through this writer,
+keeping the existing engine math, natural ending, frame cap and ring-out. Preserve
+the independent THPS2 reference rate, PCM count and hash. No NMT GAX source has
+been claimed or edited. Native GUI/platform/domain/fidelity/quality/licensing/
+release acceptance and all M1-M6/TB1-TB6 obligations remain open.
+
+## Previous executable extraction and PNG staging checkpoint - October 16
 
 Source `18f3ac4569d435c4055b9bc45b7d8db43f532a7c` retains exact clean Shared
 `9ab174108958c8d8df2e62892100dc0f110777af`. PAK, Disc and NextGen texture
@@ -27,13 +54,10 @@ Four terminal logs are compressed losslessly from966,384 to34,173bytes. No full
 clone, payload copy or public operation. Receipt:
 `Multitool.Shared/docs/validation/nmt-conditional-operations-20261016.json`.
 
-Next: adapt the separate Xbox texture CLI through an explicit texture-family
-reader route in the existing operation system. Preserve its exact strict-name/
-fallback order, file-based parser I/O behavior, planned stems, original parser
-messages, empty/nonempty zero-output policy, counters and thrown writer failures.
-Generic GUI reader and batch policies differ; do not silently substitute them.
-No follow-up source is claimed or edited yet. GUI/native/full-platform/quality/
-licensing/fidelity and all M1-M6/TB1-TB6 acceptance remain open.
+The Xbox CLI follow-up is now qualified by the source-bound checkpoint above;
+its original strict-name/fallback/I/O/stem/diagnostic/zero-output rules remain.
+These earlier 52 cases are not a second execution of the current 61-case cohort.
+Broader acceptance remains open.
 
 ## PNG processing checkpoint - October 16
 
