@@ -697,7 +697,7 @@ internal static partial class AudioConverterTabOperations
     /// <param name="sampleRate">An effective rate supplied only by the VAB workflow; other routes keep zero.</param>
     /// <param name="midiOptions">The captured MIDI options.</param>
     /// <param name="payload">Required prepared bytes for existing byte/companion routes; null delegates source preparation.</param>
-    /// <param name="bankSampleIndex">Optional raw VAB or KAT identity; null retains whole-file conversion.</param>
+    /// <param name="bankSampleIndex">Optional raw VAB/KAT sample or native XA channel identity; null retains whole-file conversion.</param>
     /// <param name="cancellationToken">The existing conversion or preview token.</param>
     /// <returns>The common synchronous execution result, with its exceptions left to the existing caller.</returns>
     private static AudioConvertResult ConvertResolved(AudioFileEntry entry, string outputDirectory, string outputStem,
@@ -1007,8 +1007,9 @@ internal static partial class AudioConverterTabOperations
             : Path.GetFileNameWithoutExtension(parentEntry.FileName);
         if (parentEntry.AudioFormat == "XA")
         {
-            return XaExtractor.ExtractChannelToWav(
-                parentEntry.Source, stem, sample.SampleIndex, tempDir, cancellationToken);
+            var result = ConvertResolved(parentEntry, tempDir, stem,
+                bankSampleIndex: sample.SampleIndex, cancellationToken: cancellationToken);
+            return result.Success ? Path.Combine(tempDir, $"{stem}_ch{sample.SampleIndex:D2}.wav") : null;
         }
 
         if ((parentEntry.AudioFormat is "VAB" or "KAT") && (sample.CueSheet is null || sample.CueIndex is null))

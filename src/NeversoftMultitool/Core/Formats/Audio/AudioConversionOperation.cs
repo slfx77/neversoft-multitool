@@ -141,8 +141,8 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
                 || !request.OutputStem.Equals(Path.GetFileNameWithoutExtension(path), StringComparison.Ordinal));
     }
 
-    /// <summary>Preserves selected-bank, source-aware synthesis and physical stream routes before whole-payload fallback.</summary>
-    /// <param name="request">The captured interpretation, optional raw-bank sample, source and prepared payload.</param>
+    /// <summary>Preserves selected bank/channel, source-aware synthesis and physical stream routes before whole-payload fallback.</summary>
+    /// <param name="request">The captured interpretation, optional native sample/channel identity, source and prepared payload.</param>
     /// <param name="cancellationToken">Cancels source preparation and supported decoders.</param>
     /// <returns>The decoder result or selected-sample success/count; source failures retain the caller's existing boundary.</returns>
     private static AudioConvertResult Convert(AudioConversionRequest request, CancellationToken cancellationToken)
@@ -150,7 +150,7 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
         var source = request.Source;
         var output = request.OutputDirectory;
         var stem = request.OutputStem;
-        if (request.BankSampleIndex is { } sampleIndex && (request.AudioFormat is "VAB" or "KAT"))
+        if (request.BankSampleIndex is { } sampleIndex && (request.AudioFormat is "VAB" or "KAT" or "XA"))
         {
             return ConvertBankSample(request, sampleIndex, cancellationToken);
         }
@@ -268,18 +268,19 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             ?? ConvertPayload(request, data, cancellationToken);
     }
 
-    /// <summary>Converts one raw VAB or KAT sample through its original prepared-byte or source-owned helper.</summary>
+    /// <summary>Converts one raw bank sample or native XA channel through its original byte or source helper.</summary>
     /// <param name="request">The borrowed bank, unchanged output plan and VAB-only rate override.</param>
-    /// <param name="sampleIndex">The original one-based VAB or zero-based KAT identity, validated by its decoder.</param>
+    /// <param name="sampleIndex">The original one-based VAB index, zero-based KAT index, or exact XA channel number.</param>
     /// <param name="cancellationToken">Cancels admission, source preparation and the original decoding boundaries.</param>
     /// <returns>Success with one sample for a returned path, or false with zero samples and no new error text for null.</returns>
-    /// <exception cref="ArgumentException">The private dispatcher receives a format other than VAB or KAT.</exception>
+    /// <exception cref="ArgumentException">The existing XA PCM limit is exceeded, or the private format is unsupported.</exception>
     /// <exception cref="OperationCanceledException">The caller's request is canceled.</exception>
-    /// <exception cref="IOException">Original source capture or retained-input retirement fails.</exception>
+    /// <exception cref="IOException">Original source access, selected XA output, or retained-input retirement fails.</exception>
     /// <remarks>
     ///     Prepared payloads retain precedence without source access. Their existing byte decoders retain their
-    ///     null-result policy and receive cancellation checks before and after the call. Source helpers retain
-    ///     bounded bank capture and exact retirement exceptions; neither route transfers the caller's source lease.
+    ///     result and failure policy with cancellation checks before and after the call. Source helpers retain
+    ///     bounded input preparation and exact retirement exceptions; neither route transfers the caller's source lease.
+    ///     XA uses its native channel identity and preserves propagated output failures rather than normalizing them.
     /// </remarks>
     private static AudioConvertResult ConvertBankSample(AudioConversionRequest request, int sampleIndex,
         CancellationToken cancellationToken)
@@ -295,7 +296,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
                 kat, request.OutputStem, sampleIndex, request.OutputDirectory),
             "KAT" => KatExtractor.ExtractSingleSourceToWav(request.Source, request.OutputStem, sampleIndex,
                 request.OutputDirectory, cancellationToken),
-            _ => throw new ArgumentException("Selected raw-bank conversion requires VAB or KAT.", nameof(request))
+            "XA" when request.Payload is { } xa => XaExtractor.ExtractChannelToWav(
+                xa, request.OutputStem, sampleIndex, request.OutputDirectory),
+            "XA" => XaExtractor.ExtractChannelToWav(request.Source, request.OutputStem, sampleIndex,
+                request.OutputDirectory, cancellationToken),
+            _ => throw new ArgumentException("Selected audio conversion requires VAB, KAT or XA.", nameof(request))
         };
         cancellationToken.ThrowIfCancellationRequested();
         return new AudioConvertResult { Success = path is not null, SamplesWritten = path is not null ? 1 : 0 };
