@@ -1,5 +1,31 @@
 # Neversoft common-workflow handoff
 
+## Current AMR source-input checkpoint (October 17)
+
+GUI conversion/audition and the portable audio operation stage AMR through the
+existing Shared process-input owner without a required encoded array. CLI and
+GUI discovery reuse a bounded NB/WB scanner, including renamed archive entries,
+and retain metadata instead of reopening the complete payload. Existing byte
+APIs, codec deadline, output publication, errors and caller-owned leases remain.
+Source closure must succeed before decoding; conversion revalidates its private
+input independently of cached display metadata.
+
+All 68 affected cases qualify: 64 unchanged case bodies retained from the first
+run plus four corrected seekable/short-read fixture cases. All 24 new cases pass;
+the initial two fixture failures remain recorded. Full locked portable, final test
+and Windows builds have 934/625/293 warnings, zero errors and no changed-source
+findings. Fifteen PE/PDB source bindings and test deployment match. Shared remains
+at the exact clean `b26448c2` pin. This is implementation/integration evidence;
+native playback/listening, GUI interaction and platform/release gates remain open.
+
+The original 64 MiB format admission remains; its boundary was source-reviewed,
+not newly exercised. Private input capture retains the previous practical byte
+extent ceiling and O(input-size) temporary disk. Other mobile formats and custom
+ReadBytes-only sources retain their existing allocation limits. See the
+[scoped receipt](../../Multitool.Shared/docs/validation/nmt-amr-streaming-20261017.json)
+and canonical active-work record. The full six-milestone program remains active.
+
+
 ## Current THPS2 GBA regional-map checkpoint - October 17
 
 Source `9a7380a87e3677c602ae26f630a396c4986ad647` retains exact clean Shared

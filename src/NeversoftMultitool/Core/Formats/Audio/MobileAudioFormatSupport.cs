@@ -43,23 +43,88 @@ internal static class MobileAudioFormatSupport
     /// <exception cref="ArgumentNullException">The source is null.</exception>
     /// <exception cref="IOException">Original access or retained input retirement fails.</exception>
     /// <exception cref="OperationCanceledException">The caller cancels inspection.</exception>
-    /// <remarks>Forward-only prefix inputs use the existing bounded snapshot; sources with only ReadBytes retain their
+    /// <remarks>Forward-only prefix inputs are inspected directly; sources with only ReadBytes retain their
     /// compatibility buffering. The caller retains the archive or source lease until any failed retirement drains.</remarks>
     internal static byte[] ReadContentProbeData(AssetSource source, out bool isCompletePayload,
         CancellationToken cancellationToken = default)
     {
+        return ReadContentProbeData(source, out isCompletePayload, out _, false, cancellationToken);
+    }
+
+    /// <summary>Inspects AMR with bounded reads while preserving other mobile content routing.</summary>
+    /// <param name="path">The original physical candidate, including its format-bearing filename.</param>
+    /// <param name="isCompletePayload">False for bounded AMR or existing VAG/KVAG discriminators.</param>
+    /// <param name="streamedInfo">Complete AMR metadata, or null for malformed AMR and other formats.</param>
+    /// <param name="cancellationToken">Cancels opening and bounded inspection.</param>
+    /// <returns>The AMR discriminator or the unchanged original content-probe bytes.</returns>
+    /// <exception cref="IOException">Original source access or cursor retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">Inspection is canceled.</exception>
+    internal static byte[] ReadContentProbeData(string path, out bool isCompletePayload, out Info? streamedInfo,
+        CancellationToken cancellationToken = default)
+        => ReadContentProbeData(new FileSystemAssetSource(path), out isCompletePayload, out streamedInfo,
+            cancellationToken);
+
+    /// <summary>Classifies the original AMR occurrence without an encoded array or forward-only snapshot.</summary>
+    /// <param name="source">The caller-retained loose or archived occurrence.</param>
+    /// <param name="isCompletePayload">False when the returned six bytes are only an AMR discriminator.</param>
+    /// <param name="streamedInfo">Validated AMR metadata; null does not make a discriminator a complete payload.</param>
+    /// <param name="cancellationToken">Cancels each bounded read and owned cursor retirement.</param>
+    /// <returns>The AMR prefix, otherwise the existing complete or VAG/KVAG discriminator bytes.</returns>
+    /// <exception cref="IOException">Original input or retirement fails, retaining existing owner markers.</exception>
+    /// <exception cref="OperationCanceledException">Inspection is canceled.</exception>
+    internal static byte[] ReadContentProbeData(AssetSource source, out bool isCompletePayload,
+        out Info? streamedInfo, CancellationToken cancellationToken = default)
+    {
+        return ReadContentProbeData(source, out isCompletePayload, out streamedInfo, true, cancellationToken);
+    }
+
+    /// <summary>Shares bounded discriminator ownership while retaining complete-payload compatibility callers.</summary>
+    /// <param name="source">The borrowed original candidate.</param>
+    /// <param name="isCompletePayload">Whether returned bytes are the complete encoded input.</param>
+    /// <param name="streamedInfo">Optional validated AMR metadata, never a guessed partial-payload result.</param>
+    /// <param name="streamAmr">Whether the caller explicitly accepts bounded AMR metadata instead of complete bytes.</param>
+    /// <param name="cancellationToken">Cancels opening, each bounded read and fallback admission.</param>
+    /// <returns>The exact discriminator or unchanged complete-payload fallback.</returns>
+    /// <exception cref="IOException">Original access or owned cursor retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The caller cancels inspection.</exception>
+    private static byte[] ReadContentProbeData(AssetSource source, out bool isCompletePayload,
+        out Info? streamedInfo, bool streamAmr, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
+        streamedInfo = null;
         var path = source.FileSystemPath ?? source.EntryName;
         if (!ZodiacSoundBank.HasSupportedFileName(path))
         {
-            var prefix = AudioSourceInput.Execute(source, input =>
+            var inspected = AudioSourceInput.ExecuteReadable(source, input =>
             {
-                var bytes = new byte[(int)Math.Min(input.Length, 6)];
-                input.ReadExactly(bytes);
-                cancellationToken.ThrowIfCancellationRequested();
-                return bytes;
+                var prefix = new byte[6];
+                var read = 0;
+                while (read < prefix.Length)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var count = input.Read(prefix.AsSpan(read));
+                    if (count == 0)
+                    {
+                        break;
+                    }
+                    read += count;
+                }
+                if (read != prefix.Length)
+                {
+                    prefix = prefix.AsSpan(0, read).ToArray();
+                }
+                var info = streamAmr && prefix.AsSpan().StartsWith("#!AMR"u8)
+                    ? AmrStreamProbe.ReadAfterPrefix(input, prefix, cancellationToken) : null;
+                return (Prefix: prefix, Metadata: info);
             }, cancellationToken);
+            var prefix = inspected.Prefix;
+            if (streamAmr && prefix.AsSpan().StartsWith("#!AMR"u8))
+            {
+                isCompletePayload = false;
+                streamedInfo = inspected.Metadata;
+                return prefix;
+            }
             var extension = Path.GetExtension(path);
             if (KvagAudio.HasMagic(prefix) ||
                 (extension.Equals(".vag", StringComparison.OrdinalIgnoreCase) ||
@@ -96,10 +161,14 @@ internal static class MobileAudioFormatSupport
             }
 
             var source = new FileSystemAssetSource(path);
-            var data = ReadContentProbeData(source, out var completePayload);
+            var data = ReadContentProbeData(source, out var completePayload, out var streamedInfo);
             if (completePayload)
             {
                 return Probe(data);
+            }
+            if (data.AsSpan().StartsWith("#!AMR"u8))
+            {
+                return streamedInfo;
             }
             return KvagAudio.ProbeSource(source) is { } kvag
                 ? new Info("KVAG", kvag.SampleRate, kvag.Channels, kvag.SampleFrames)
@@ -276,15 +345,12 @@ internal static class MobileAudioFormatSupport
             return null;
         }
 
-        ReadOnlySpan<int> sizes = wide
-            ? [18, 24, 33, 37, 41, 47, 51, 59, 61, 6, 0, 0, 0, 0, 1, 1]
-            : [13, 14, 16, 18, 20, 21, 27, 32, 6, 0, 0, 0, 0, 0, 0, 1];
         var offset = wide ? 9 : 6;
         var frames = 0;
         while (offset < data.Length)
         {
             var header = data[offset];
-            var size = sizes[(header >> 3) & 15];
+            var size = AmrStreamProbe.FrameSize(wide, (header >> 3) & 15);
             if ((header & 0x83) != 0 || size == 0 || size > data.Length - offset)
             {
                 return null;
@@ -496,52 +562,111 @@ internal static class MobileAudioFormatSupport
         return ConvertCompressedToWav(data, info, stem, outputDirectory, transcoder, cancellationToken);
     }
 
+    /// <summary>Stages one AMR occurrence through Shared without materializing its encoded payload.</summary>
+    /// <param name="source">The borrowed source; its lease remains with the caller.</param>
+    /// <param name="stem">The existing planned output stem.</param>
+    /// <param name="outputDirectory">The destination used by transactional PCM publication.</param>
+    /// <param name="cancellationToken">Cancels capture, frame validation, decoding and publication.</param>
+    /// <returns>The existing mobile conversion result after private input retirement.</returns>
+    /// <exception cref="IOException">Original source access or owned input retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    internal static AudioConvertResult ConvertAmrSourceToWav(AssetSource source, string stem,
+        string outputDirectory, CancellationToken cancellationToken = default)
+        => ConvertAmrSourceToWav(source, stem, outputDirectory, null, cancellationToken);
+
+    /// <summary>Uses the existing optional PCM decoder seam after AMR source capture and closure.</summary>
+    /// <param name="source">The retained original occurrence, opened once without owning its archive.</param>
+    /// <param name="stem">The original output stem.</param>
+    /// <param name="outputDirectory">The original destination.</param>
+    /// <param name="transcoder">The existing decoder seam; null retains the mobile FFmpeg runner and deadline.</param>
+    /// <param name="cancellationToken">The original conversion token.</param>
+    /// <returns>The original malformed-content, codec, output or success result.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="IOException">Original source access or retirement fails; the exact source exception is preserved.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled after owned cleanup.</exception>
+    internal static AudioConvertResult ConvertAmrSourceToWav(AssetSource source, string stem,
+        string outputDirectory, AudioPcmTranscoder? transcoder, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        return ConvertCompressedToWav(null, null, stem, outputDirectory, transcoder, cancellationToken, source);
+    }
+
     /// <summary>Stages exactly the admitted carrier range and publishes matching PCM16 without buffering the output WAV.</summary>
-    /// <param name="data">The borrowed original carrier.</param>
-    /// <param name="info">The existing probe's exact range, layout and recovery notice.</param>
+    /// <param name="data">The borrowed byte carrier, or null when an AMR source is supplied.</param>
+    /// <param name="info">The byte probe metadata, or null until the AMR source is captured.</param>
     /// <param name="stem">The original output stem.</param>
     /// <param name="outputDirectory">The destination used by existing transactional publication.</param>
     /// <param name="transcoder">The optional prepared-path decoder, retaining the child input until it completes.</param>
     /// <param name="cancellationToken">The original preparation/decoder/publication token.</param>
+    /// <param name="amrSource">The optional AMR occurrence, captured and closed before decoding; byte callers leave null.</param>
     /// <returns>The original result after input retirement; successful output retains the exact recovery notice.</returns>
     /// <exception cref="OperationCanceledException">Cancellation escapes with its original token after cleanup.</exception>
     /// <exception cref="IOException">Private input retirement fails with the retained owner and completed result.</exception>
-    private static AudioConvertResult ConvertCompressedToWav(byte[] data, Info info, string stem,
-        string outputDirectory, AudioPcmTranscoder? transcoder, CancellationToken cancellationToken)
+    private static AudioConvertResult ConvertCompressedToWav(byte[]? data, Info? info, string stem,
+        string outputDirectory, AudioPcmTranscoder? transcoder, CancellationToken cancellationToken,
+        AssetSource? amrSource = null)
     {
         MediaProcessInputFile? prepared = null;
         AudioConvertResult? result = null;
         Exception? failure = null;
+        var sourcePrepared = amrSource is null;
         try
         {
-            // Preserve codec discovery before destination creation, and reuse the resolved executable.
-            var ffmpeg = transcoder is null ? SfdConverter.FindFfmpeg(cancellationToken) : null;
-            if (transcoder is null && ffmpeg is null)
+            if (amrSource is not null)
             {
-                return new AudioConvertResult { ErrorMessage = "ffmpeg not found on PATH" };
-            }
-            PrepareOutputPath(stem, outputDirectory);
-            using (var range = new BorrowedMemoryReadStream(data.AsMemory(info.PayloadOffset,
-                       info.PayloadLength ?? data.Length)))
-            {
-                prepared = MediaProcessInputFile.CreateAsync(range, Array.MaxLength, cancellationToken)
-                    .AsTask().GetAwaiter().GetResult();
-            }
-            AudioPcmTranscoder decoder = transcoder ?? ((string input, string output, out string error,
-                CancellationToken token) => StrictFfmpegAudioConverter.RunMobileFfmpeg(input, output, info.Format,
-                    out error, findFfmpeg: _ => ffmpeg, cancellationToken: token));
-            result = StrictFfmpegAudioConverter.ConvertValidatedInput(prepared.Path, stem, outputDirectory,
-                info.SampleRate, info.Channels, decoder, "Decoder produced no matching PCM WAV audio",
-                cancellationToken);
-            if (result.Success)
-            {
-                result = new AudioConvertResult
+                AudioSourceInput.ExecuteReadable(amrSource, input =>
                 {
-                    Success = true, SamplesWritten = result.SamplesWritten, Notice = info.RecoveryNote
-                };
+                    // Publish the owner before source closure, including a failed closure.
+                    prepared = PrepareCompressedSourceInputAsync(input, cancellationToken).GetAwaiter().GetResult();
+                    return prepared.Length;
+                }, cancellationToken);
+                sourcePrepared = true;
+                using var inspected = File.OpenRead(prepared!.Path);
+                info = inspected.Length > AmrStreamProbe.MaximumBytes
+                    ? null : AmrStreamProbe.Read(inspected, cancellationToken);
+            }
+            if (info is null)
+            {
+                result = new AudioConvertResult { ErrorMessage = "Invalid or truncated AMR audio" };
+            }
+            else
+            {
+                // Both routes retain codec discovery before destination creation.
+                var ffmpeg = transcoder is null ? SfdConverter.FindFfmpeg(cancellationToken) : null;
+                if (transcoder is null && ffmpeg is null)
+                {
+                    result = new AudioConvertResult { ErrorMessage = "ffmpeg not found on PATH" };
+                }
+                else
+                {
+                    PrepareOutputPath(stem, outputDirectory);
+                    if (prepared is null)
+                    {
+                        var payload = data ?? throw new InvalidOperationException("Compressed audio input was not supplied.");
+                        using var range = new BorrowedMemoryReadStream(payload.AsMemory(info.PayloadOffset,
+                            info.PayloadLength ?? payload.Length));
+                        prepared = MediaProcessInputFile.CreateAsync(range, Array.MaxLength, cancellationToken)
+                            .AsTask().GetAwaiter().GetResult();
+                    }
+                    AudioPcmTranscoder decoder = transcoder ?? ((string input, string output, out string error,
+                        CancellationToken token) => StrictFfmpegAudioConverter.RunMobileFfmpeg(input, output, info.Format,
+                            out error, findFfmpeg: _ => ffmpeg, cancellationToken: token));
+                    result = StrictFfmpegAudioConverter.ConvertValidatedInput(prepared.Path, stem, outputDirectory,
+                        info.SampleRate, info.Channels, decoder, "Decoder produced no matching PCM WAV audio",
+                        cancellationToken);
+                    if (result.Success)
+                    {
+                        result = new AudioConvertResult
+                        {
+                            Success = true, SamplesWritten = result.SamplesWritten, Notice = info.RecoveryNote
+                        };
+                    }
+                }
             }
         }
         catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException or ArgumentException or Win32Exception)
+                                   && sourcePrepared
                                    && ex.Data["MediaProcessInputFile.CleanupFailure"] is null
                                    && ex.Data[StrictFfmpegAudioConverter.PublicationCleanupDataKey] is null
                                    && !AudioProcessRetirement.HasRetirement(ex))
@@ -565,6 +690,18 @@ internal static class MobileAudioFormatSupport
             ExceptionDispatchInfo.Capture(failure).Throw();
         }
         return result!;
+    }
+
+    /// <summary>Awaits Shared input capture without a UI context before the synchronous source callback returns.</summary>
+    /// <param name="input">The borrowed original cursor, retained until this task completes.</param>
+    /// <param name="cancellationToken">Cancels each bounded input-copy boundary.</param>
+    /// <returns>The owning private decoder input, whose retirement belongs to the mobile conversion scope.</returns>
+    /// <exception cref="IOException">Source reading or private input preparation fails.</exception>
+    /// <exception cref="OperationCanceledException">Capture is canceled.</exception>
+    private static async Task<MediaProcessInputFile> PrepareCompressedSourceInputAsync(Stream input,
+        CancellationToken cancellationToken)
+    {
+        return await MediaProcessInputFile.CreateAsync(input, Array.MaxLength, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Retires the prepared input once while preserving a primary failure and any completed output result.</summary>
