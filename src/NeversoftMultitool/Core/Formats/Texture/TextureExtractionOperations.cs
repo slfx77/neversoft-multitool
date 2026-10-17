@@ -16,6 +16,7 @@ internal static class TextureExtractionOperations
             (TextureFileFormat.Psx, "texture.extract.psx", "Texture.Extract.Psx"),
             (TextureFileFormat.Ps2Tex, "texture.extract.ps2-tex", "Texture.Extract.Ps2Tex"),
             (TextureFileFormat.NgcTex, "texture.extract.ngc-tex", "Texture.Extract.NgcTex"),
+            (TextureFileFormat.NextGenTex, "texture.extract.next-gen-tex", "Texture.Extract.NextGenTex"),
             (TextureFileFormat.Pvr, "texture.extract.pvr", "Texture.Extract.Pvr"),
             (TextureFileFormat.XbxTex, "texture.extract.xbx-tex", "Texture.Extract.XbxTex"),
             (TextureFileFormat.XbxImg, "texture.extract.xbx-img", "Texture.Extract.XbxImg"),
@@ -35,7 +36,9 @@ internal static class TextureExtractionOperations
     /// <exception cref="ArgumentNullException">The registry is null.</exception>
     /// <exception cref="ArgumentException">A declared operation identifier is already registered.</exception>
     /// <remarks>DS banks require their named texture companions and PS3 images require their VRAM companion.
-    /// Next-generation dictionaries retain their existing conditional companion admission outside these registrations.</remarks>
+    /// Next-generation Xenon dictionaries contain pixels; PS3 dictionaries use the original source-resolved VRAM
+    /// twin when available and retain metadata-only results without it. That family has no universal companion
+    /// requirement. Registration preserves the readers' existing format and payload admission.</remarks>
     internal static void Register(CapabilityRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
@@ -51,15 +54,16 @@ internal static class TextureExtractionOperations
             new ParallelOperation<TextureExtractionRequest, TextureExtractionAttempt>(new TextureBatchExtractionOperation()));
     }
 
-    /// <summary>Executes a declared texture registration or preserves the original dispatcher for conditional formats.</summary>
+    /// <summary>Executes the matching texture registration, retaining the original dispatcher's unknown-format behavior.</summary>
     /// <param name="request">The unchanged borrowed source, detected format, names and complete export options.</param>
     /// <param name="cancellationToken">The original conversion token forwarded without replacement.</param>
     /// <returns>The original exporter counters, skipped state, success and applicable failure message.</returns>
     /// <exception cref="ArgumentNullException">The request or source is null.</exception>
     /// <exception cref="OperationCanceledException">The original conversion token is canceled.</exception>
     /// <remarks>Call from the existing CLI or background-worker boundary, never the UI thread. Only the matching
-    /// registration is constructed per item. Conditional and unknown formats retain the original dispatcher's
-    /// behavior. The caller keeps the exact source and companions alive until processing completes.</remarks>
+    /// registration is constructed per item. Source-specific companion admission remains in the original reader,
+    /// and unknown formats retain the original dispatcher. The caller keeps the exact source and companions alive
+    /// until processing completes.</remarks>
     internal static TextureExtractionResult Execute(TextureExtractionRequest request,
         CancellationToken cancellationToken = default)
     {

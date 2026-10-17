@@ -12,10 +12,12 @@ namespace NeversoftMultitool.Core;
 /// <summary>Composes the application's actual portable executable registrations without owning workflow state.</summary>
 internal static class ApplicationOperations
 {
-    /// <summary>Combines the existing video, script, audio, archive, texture and bitmap and model executable operations.</summary>
+    /// <summary>Combines video, script, audio, archive, texture, bitmap, model and GBA clip executable operations.</summary>
     /// <returns>A fresh registry with executable handlers and their actual managed or companion requirements.</returns>
     /// <remarks>Registration does not read sources, acquire leases, discover codecs, create jobs or launch processes.
-    /// Conditional codec, disc, PAK and NextGen texture routes retain their existing conversion paths.</remarks>
+    /// Registered PAK, disc and next-generation texture routes retain source-specific companion and key admission.
+    /// Descriptors list only invariant dependencies; conditional audio codecs and the specialized
+    /// <c>XbxTexCommand</c> CLI keep their existing conversion paths.</remarks>
     internal static CapabilityRegistry Create()
     {
         var registry = VideoConversionOperations.Create();

@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Texture;
+using NeversoftMultitool.Core.Formats.Texture.NextGen;
 using NeversoftMultitool.Core.Formats.Texture.Ngc;
 using NeversoftMultitool.Tests.Core.Formats.Texture.Ngc;
 using NeversoftMultitool.Tests.Core.Formats.Texture.Psx;
@@ -96,12 +97,15 @@ public sealed class TextureExtractionOperationTests : IDisposable
         Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
     }
 
-    /// <summary>The image registration rejects another texture interpretation before reading or disposing its borrowed source.</summary>
+    /// <summary>Image registrations reject another interpretation before reading or disposing the borrowed source.</summary>
+    /// <param name="operationId">The ordinary image or conditional next-generation registration to execute.</param>
     /// <param name="canceled">Whether caller cancellation must precede the foreign-format rejection.</param>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RegisteredImageRejectsForeignFormatBeforeSourceAccess(bool canceled)
+    [InlineData("texture.extract.standard-image", false)]
+    [InlineData("texture.extract.standard-image", true)]
+    [InlineData("texture.extract.next-gen-tex", false)]
+    [InlineData("texture.extract.next-gen-tex", true)]
+    public async Task RegisteredImageRejectsForeignFormatBeforeSourceAccess(string operationId, bool canceled)
     {
         var output = Path.Combine(_directory, "registered");
         using var source = new VideoConversionTestSource(null);
@@ -114,13 +118,13 @@ public sealed class TextureExtractionOperationTests : IDisposable
         if (canceled)
         {
             var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>("texture.extract.standard-image", request, token));
+                registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>(operationId, request, token));
             Assert.Equal(token, error.CancellationToken);
         }
         else
         {
             var error = await Assert.ThrowsAsync<ArgumentException>(() =>
-                registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>("texture.extract.standard-image", request, token));
+                registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>(operationId, request, token));
             Assert.Equal("request", error.ParamName);
         }
 
@@ -161,7 +165,7 @@ public sealed class TextureExtractionOperationTests : IDisposable
         Assert.Equal(original, await File.ReadAllBytesAsync(input, TestContext.Current.CancellationToken));
     }
 
-    /// <summary>Conditional next-generation requests preserve the original source-read failure instead of becoming an unsupported registration.</summary>
+    /// <summary>Registered next-generation dispatch preserves the original missing-input failure.</summary>
     [Fact]
     public void ConditionalNextGenRetainsLegacyMissingInputFailure()
     {
@@ -178,6 +182,73 @@ public sealed class TextureExtractionOperationTests : IDisposable
         Assert.Equal(original.FileName, actual.FileName);
         Assert.Equal(original.Message, actual.Message);
         Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>The next-generation registration retains native Xenon pixels and conditional PS3 twin resolution.</summary>
+    /// <param name="ps3">Whether the dictionary stores metadata with a separate VRAM twin rather than tiled Xenon pixels.</param>
+    /// <returns>Completion after the real PNG pixels, names, original dictionary and applicable companion are checked.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RegisteredNextGenPreservesPixelsAndConditionalCompanions(bool ps3)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var original = CreateNextGenArgbDictionary(ps3);
+        var fileName = ps3 ? "sample.tex.ps3" : "sample.tex.xen";
+        var input = Path.Combine(_directory, fileName);
+        var output = Path.Combine(_directory, "registered");
+        var companion = Path.Combine(_directory, "sample.tvx.ps3");
+        byte[] vram = [255, 10, 20, 30];
+        await File.WriteAllBytesAsync(input, original, token);
+        if (ps3) { await File.WriteAllBytesAsync(companion, vram, token); }
+        var registry = new CapabilityRegistry();
+        TextureExtractionOperations.Register(registry);
+        var descriptor = registry.Find("texture.extract.next-gen-tex");
+        Assert.NotNull(descriptor);
+        Assert.Empty(descriptor.RequiredDependencies);
+        var request = new TextureExtractionRequest(new FileSystemAssetSource(input), fileName, fileName,
+            TextureFileFormat.NextGenTex, output, false, true, true);
+
+        var result = await registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>(
+            descriptor.Id, request, token);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.False(result.Skipped);
+        Assert.Equal(1, result.TotalTextures);
+        Assert.Equal(1, result.TexturesWritten);
+        var destination = Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
+        Assert.Equal(Path.Combine(output, "sample", "12345678.png"), destination);
+        using var image = await Image.LoadAsync<Rgba32>(destination, token);
+        Assert.Equal((1, 1), (image.Width, image.Height));
+        Assert.Equal(new Rgba32(10, 20, 30, 255), image[0, 0]);
+        Assert.Equal(original, await File.ReadAllBytesAsync(input, token));
+        if (ps3) { Assert.Equal(vram, await File.ReadAllBytesAsync(companion, token)); }
+        else { Assert.False(File.Exists(companion)); }
+    }
+
+    /// <summary>A registered PS3 dictionary without its optional pixel twin remains one successful metadata-only record.</summary>
+    /// <returns>Completion after unchanged result accounting and absence of manufactured pixel outputs are verified.</returns>
+    [Fact]
+    public async Task RegisteredNextGenPreservesMetadataOnlyPs3Result()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var original = CreateNextGenArgbDictionary(ps3: true);
+        var input = Path.Combine(_directory, "sample.tex.ps3");
+        var output = Path.Combine(_directory, "registered");
+        await File.WriteAllBytesAsync(input, original, token);
+        var registry = new CapabilityRegistry();
+        TextureExtractionOperations.Register(registry);
+
+        var result = await registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>(
+            "texture.extract.next-gen-tex", new TextureExtractionRequest(new FileSystemAssetSource(input),
+                "sample.tex.ps3", "sample.tex.ps3", TextureFileFormat.NextGenTex, output, true, false, false), token);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.False(result.Skipped);
+        Assert.Equal(1, result.TotalTextures);
+        Assert.Equal(0, result.TexturesWritten);
+        Assert.False(Directory.Exists(output));
+        Assert.Equal(original, await File.ReadAllBytesAsync(input, token));
     }
 
     /// <summary>Standard images preserve the requested folder policy and skip prior output without changing either file.</summary>
@@ -439,6 +510,47 @@ public sealed class TextureExtractionOperationTests : IDisposable
         Assert.False(File.Exists(input));
         Assert.False(Directory.Exists(output));
         Assert.Empty(Directory.EnumerateFileSystemEntries(_directory));
+    }
+
+    /// <summary>Reproduces the existing next-generation tests' bounded one-pixel ARGB layouts without a production writer.</summary>
+    /// <param name="ps3">Selects PS3 metadata with a four-byte external allocation or Xenon's 4 KiB tiled allocation.</param>
+    /// <returns>The complete validated dictionary; Xenon stores a literal pixel that decodes to RGBA 10,20,30,255.</returns>
+    private static byte[] CreateNextGenArgbDictionary(bool ps3)
+    {
+        var table = ps3 ? 0x28 : 0x20;
+        var recordSize = ps3 ? 48 : 32;
+        var auxiliarySize = ps3 ? 24 : 40;
+        var dataStart = table + recordSize + auxiliarySize;
+        var data = new byte[ps3 ? dataStart : 8192];
+        BinaryPrimitives.WriteUInt32BigEndian(data, 0xFACECAA7);
+        data[4] = ps3 ? (byte)2 : (byte)1;
+        data[5] = ps3 ? (byte)0x24 : (byte)0x1C;
+        BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(6), 1);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(8), (uint)table);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x0C), (uint)dataStart);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x10), uint.MaxValue);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x18), data[5]);
+        data.AsSpan(data[5], table - data[5]).Fill(0xEF);
+        data[table] = (byte)(recordSize / 4);
+        data[table + 1] = (byte)recordSize;
+        data[table + 3] = ps3 ? (byte)0x85 : (byte)6;
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(table + 4), 0x12345678);
+        BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(table + 8), 1);
+        BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(table + 10), 1);
+        if (ps3)
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x1C), (uint)data.Length);
+            BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(table + 32), 4);
+            data[table + recordSize] = 0x85;
+        }
+        else
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(table + 28), 4096);
+            BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(table + recordSize + auxiliarySize - 20),
+                6u | (2u << 6));
+            new byte[] { 30, 20, 10, 255 }.CopyTo(data.AsSpan(4096 + XenosTiling.SubTileBlockOffset * 4));
+        }
+        return data;
     }
 
     /// <summary>Encodes one known RGBA pixel as a complete PNG with valid checksums.</summary>
