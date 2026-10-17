@@ -561,7 +561,10 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                             var shown = await _native.TryShowAsync(_ => Task.FromResult<NativeScenePresentation?>(
                                 new NativeScenePresentation(scene, result, Frame)
                                 {
-                                    DrawRouteFactory = result.DrawRouteFactory
+                                    DrawRouteFactory = result.DrawRouteFactory,
+                                    MapCoordinates = result.SourceDocument is { } original
+                                        ? NativeSceneMapAdapter.Create(original.SourceKind, scene, scene.DefaultSceneIndex)
+                                        : null
                                 }), snapshot,
                                 preserveCamera, null, camera, request.Status, request.Lifetime.Token);
                             RequireCurrent(request, token);
