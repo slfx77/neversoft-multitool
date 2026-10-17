@@ -11,7 +11,7 @@ namespace NeversoftMultitool;
 internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     IReadOnlyList<ModelVisibilityGroup>? VisibilityGroups, string? Error, string Description)
 {
-    /// <summary>Owned neutral arrays admitted for static native preview without encoding a GLB.</summary>
+    /// <summary>Owned normalized arrays admitted for native preview, including supported source animation, without encoding a GLB.</summary>
     public Slfx77.Multitool.Core.Models.ModelDocument? SharedScene { get; init; }
 
     /// <summary>Owned original parser output retained only when compatibility or capture may need a lazy GLB.</summary>

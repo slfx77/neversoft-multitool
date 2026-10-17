@@ -364,7 +364,15 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             isLevel, MeshLevelPolicy.ResolveWalkEyeHeight(entry.LevelFacts, isLevel), preserveCamera);
     }
 
-    /// <summary>Keeps animated input on the existing compatibility preparation route.</summary>
+    /// <summary>Prepares one original animation document, admitting complete GBA morphs before compatibility encoding.</summary>
+    /// <param name="character">The original selected model whose request retains its source and companions.</param>
+    /// <param name="animation">The exact selected animation occurrence.</param>
+    /// <param name="visibilityOverrides">Copied source visibility choices.</param>
+    /// <param name="preserveCamera">Retains the existing same-source camera when requested.</param>
+    /// <param name="animationSourceRig">The existing optional exact animation-source rig.</param>
+    /// <param name="oneShot">The original PSX/N64 end-of-clip policy, unchanged for other families.</param>
+    /// <param name="retainedXbxTargetRig">The captured exact target rig used by existing binding policy.</param>
+    /// <returns>Original visibility groups after current-only native or compatibility adoption.</returns>
     public Task<IReadOnlyList<ModelVisibilityGroup>?> LoadPreviewAsync(
         MeshFileEntry character, AnimationProbe animation,
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null, bool preserveCamera = false,
@@ -372,17 +380,88 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         XbxSkeletonSelection? retainedXbxTargetRig = null)
     {
         var visibility = CopyVisibility(visibilityOverrides);
-        return RunPreviewAsync(character, _snapshot?.Invoke(), $"Building preview for {animation.DisplayName}...", token =>
+        var snapshot = _snapshot?.Invoke();
+        var preferNative = _native is not null && snapshot is not null &&
+            ReferenceEquals(character.SourceLifetime?.Snapshot, snapshot);
+        return RunPreviewAsync(character, snapshot, $"Building preview for {animation.DisplayName}...", token =>
+            PrepareAnimatedPreview(character, animation, visibility, animationSourceRig, oneShot,
+                retainedXbxTargetRig, preferNative, token), false, null, preserveCamera);
+    }
+
+    /// <summary>Builds the original selected clip once and retains it for lazy compatibility after native admission.</summary>
+    /// <param name="character">The request-retained original model and companion namespace.</param>
+    /// <param name="animation">The exact selected source clip.</param>
+    /// <param name="visibility">Immutable click-time visibility choices.</param>
+    /// <param name="animationSourceRig">The original optional animation-source rig.</param>
+    /// <param name="oneShot">The existing source-family end-of-clip policy.</param>
+    /// <param name="retainedXbxTargetRig">The exact selected target rig.</param>
+    /// <param name="preferNative">Whether the caller has a matching source snapshot and native model presenter.</param>
+    /// <param name="token">Cancels before and after the existing parser and before publication.</param>
+    /// <returns>A direct Shared morph scene or the original encoded compatibility result and diagnostics.</returns>
+    /// <exception cref="Exception">Original parser, adapter, encoding or cancellation failures propagate.</exception>
+    private static MeshPreviewResult PrepareAnimatedPreview(MeshFileEntry character, AnimationProbe animation,
+        IReadOnlyDictionary<string, bool>? visibility, SkaAnimationSourceRig? animationSourceRig, bool oneShot,
+        XbxSkeletonSelection? retainedXbxTargetRig, bool preferNative, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var (document, error) = CharacterAnimationConverter.BuildDocument(character, [animation], visibility,
+            animationSourceRig, oneShot, retainedXbxTargetRig);
+        token.ThrowIfCancellationRequested();
+        if (document is null)
         {
-            token.ThrowIfCancellationRequested();
-            var result = CharacterAnimationConverter.BuildAnimatedGlb(character, [animation], visibility,
-                animationSourceRig, oneShot, retainedXbxTargetRig);
-            token.ThrowIfCancellationRequested();
-            return new MeshPreviewResult(result.Triangles == 0 ? null : result.GlbBytes,
-                result.Triangles, result.VisibilityGroups, result.Error ?? "Preview build returned no geometry.",
-                $"{character.FormatDisplay} | {animation.DisplayName} | " +
-                $"{animation.DurationSec:0.00} s | {result.Triangles:N0} triangles");
-        }, false, null, preserveCamera);
+            return new MeshPreviewResult(null, 0, [], error ?? "Preview build returned no geometry.",
+                $"{character.FormatDisplay} | {animation.DisplayName} | {animation.DurationSec:0.00} s | 0 triangles");
+        }
+        string? unsupportedReason = null;
+        if (preferNative && character.IsGbaModel &&
+            MeshConverterTabFileConverter.GetNativeSourceIdentity(character) is { } sourceIdentity)
+        {
+            var clips = CharacterAnimationConverter.GbaClipIndices(character, [animation]);
+            if (clips.Count == 1 && GbaMorphSceneAdapter.TryAdaptForNativePreview(document, sourceIdentity,
+                clips[0], out var scene, out unsupportedReason, token))
+            {
+                return new MeshPreviewResult(null, document.TriangleCount, document.VisibilityGroups.ToArray(),
+                    "Preview build returned no geometry.",
+                    $"{character.FormatDisplay} | {animation.DisplayName} | " +
+                    $"{animation.DurationSec:0.00} s | {document.TriangleCount:N0} triangles")
+                {
+                    SharedScene = scene,
+                    SourceDocument = document
+                };
+            }
+        }
+        var (glb, triangles) = new GltfModelExporter().BuildGlbBytes(document);
+        token.ThrowIfCancellationRequested();
+        if (triangles == 0 || glb is null)
+        {
+            return new MeshPreviewResult(null, 0, [], "Mesh has no triangles after skinning.",
+                $"{character.FormatDisplay} | {animation.DisplayName} | {animation.DurationSec:0.00} s | 0 triangles");
+        }
+        return new MeshPreviewResult(glb, triangles, document.VisibilityGroups.ToArray(),
+            "Preview build returned no geometry.",
+            $"{character.FormatDisplay} | {animation.DisplayName} | " +
+            $"{animation.DurationSec:0.00} s | {triangles:N0} triangles")
+        {
+            UnsupportedReason = unsupportedReason
+        };
+    }
+
+    /// <summary>Preserves animated-preview autoplay only after the exact native scene is adopted and active.</summary>
+    /// <param name="view">The just-adopted native model view owned by the existing presenter.</param>
+    /// <param name="scene">The exact normalized document whose first clip was already sampled by the presenter.</param>
+    /// <exception cref="InvalidOperationException">The native view rejects the original selected clip's playback.</exception>
+    /// <remarks>Static previews remain unchanged. The existing native clock and transport own looping and seeking;
+    /// hidden panes do not start playback and source replacement retains the presenter's existing retirement path.</remarks>
+    private void StartNativeAnimation(NativeSceneView view, Slfx77.Multitool.Core.Models.ModelDocument scene)
+    {
+        if (!_active || scene.Animations.Count == 0 || scene.Animations[0].DurationSeconds is not { } duration || duration <= 0)
+        {
+            return;
+        }
+        if (!view.Play(0, duration, loop: true))
+        {
+            throw view.Snapshot.Failure ?? new InvalidOperationException("Native animation playback was rejected.");
+        }
     }
 
     /// <summary>Copies mutable options before the worker observes them.</summary>
@@ -490,6 +569,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                             request.NativeShown = true;
                             _nativeHost.View.SetWireframe(_wireframe);
                             _native.SetPresentationActive(_active);
+                            StartNativeAnimation(_nativeHost.View, scene);
                         }
                         catch (Exception error) when (error is not OperationCanceledException && IsCurrent(request))
                         {
