@@ -1,6 +1,37 @@
 # Neversoft common-workflow handoff
 
-## Current native GBA morph checkpoint - October 17
+## Current GBC regional-map checkpoint - October 17
+
+Source `e4d117480b942d3d3b65355f714321798f4d6ab5` adopts exact clean Shared
+`7bd758a7c162f33635793db74dd2b426aca2ec45`. THPS1/2/3 GBC art previews now
+render requested cells directly into Shared's pooled 256x256 map tiles. Shared
+owns scheduling integration, buffer transfer, cancellation and retirement; NMT
+supplies original tile-bank, signed-addressing, palette and flip rules. Full-image
+exports remain available. THPS3 diagnostics retain their full-image fallback.
+
+Each producer captures the original source lifetime. Map replacement stops and
+drains producers before releasing the encompassing source lease. Layer identity,
+original pixel bounds, selection and per-layer view state are preserved; art,
+diagnostics and 3D coordinates are not inferred to align.
+
+All 28 focused cases pass: 13 literal pixel cases, three existing graphics cases,
+three real-game saved-golden comparisons and nine existing map-adapter cases.
+The Shared producer separately passes seven ownership/packing/cancellation tests.
+Final portable/Windows builds pass with 313/504 warnings and zero errors/no new
+scoped findings. The unchanged test sources compiled with Full analyzers at 625
+warnings, then refreshed against the corrected application at four dependency
+warnings; this incremental count does not clear diagnostic debt. The private
+layer helper's unused argument was repaired before any NMT test ran. All 26
+source/PDB bindings and 18 actual producer/deployment pairs match.
+
+Original 310 status records, staging and 26 protected files remain. Receipt:
+`Multitool.Shared/docs/validation/nmt-gbc-map-tiles-20261017.json`.
+Actual native pan/zoom, rapid layer/source replacement and platform/release
+acceptance remain open. No GUI was launched. Next implementation is THPS2 GBA
+regional art through the same producer; its 14-case candidate is patch-only.
+The full M1-M6/TB1-TB6 program remains active.
+
+## Previous native GBA morph checkpoint - October 17
 
 Source `c377c66055c7bcb550ed88a023d9e5bb83e3cb3d` retains exact clean Shared
 `10a768a0f41df9dbbcfa921a6012a9b0adb0acd1`. Selecting one complete THPS2 GBA
