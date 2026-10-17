@@ -1,6 +1,45 @@
 # Neversoft common-workflow handoff
 
-## Current encoded-bank operation checkpoint - October 17
+## Current native GBA morph checkpoint - October 17
+
+Source `c377c66055c7bcb550ed88a023d9e5bb83e3cb3d` retains exact clean Shared
+`10a768a0f41df9dbbcfa921a6012a9b0adb0acd1`. Selecting one complete THPS2 GBA
+skater clip now prepares its original document once and sends its geometry,
+colors, morph targets and keys directly to the shared native viewer. Native
+autoplay uses the existing playback clock after current-source/activity admission.
+The original document remains available for lazy compatibility fallback; other
+families and unsupported declarations retain their existing paths. No parser,
+exporter, dependency, Shared contract or pin changed.
+
+All nine focused cases pass: eight synthetic and one real Spider-Man/Kickflip
+clip. Full portable/test/Windows builds: 313/625/290 warnings, zero errors/no
+introduced findings. Nine source/PDB bindings and 24 deployments match. One
+fixture-only nested ternary was corrected after the initial 626-warning test
+compile; no tests had run, and the portable build was retained without replay.
+
+Actual windowless native capture passes for source keys 0/9/17 at
+0/0.15/0.283333 seconds: 234 triangles, all 18 targets/keys and one fixed
+orthographic camera. Three distinct 384x384 images total 18,642 bytes; source
+and native cleanup complete without errors. The capture encoded no GLB and
+opened no GUI. It establishes sampled native morph rendering, not interactive
+transport, independent game fidelity or a verified engine clock. The existing
+60 Hz/linear preview policy remains explicitly assumed.
+
+Local visual gallery:
+`Multitool.Shared/TestOutput/nmt-gba-native-animation-20261017/visual-probe/results/index.html`.
+Receipt: `Multitool.Shared/docs/validation/nmt-gba-native-animation-20261017.json`.
+Original 310 status records/staging and 26 protected paths remain. Raw ROMs
+nested inside other archives retain the pre-existing discovery limitation;
+already-carved archive entries and loose records have stable source identities.
+
+Next: bounded GBC 2D map production through Shared's existing pooled tile
+contracts. Pixel decoding preparation is patch-only; no application change or
+tile adoption is claimed yet. Actual native controls/source replacement,
+other scene families, platform/quality/licensing/release and full M1-M6/TB1-TB6
+remain open. Foundation GUI remains stopped; no WSL, backup, clone, payload copy
+or public operation occurred.
+
+## Previous encoded-bank operation checkpoint - October 17
 
 Source `a8befda4a190de3f88d87a39e391743237464774` retains exact clean Shared
 `10a768a0f41df9dbbcfa921a6012a9b0adb0acd1`. FSB3/THAW XMA whole and selected
