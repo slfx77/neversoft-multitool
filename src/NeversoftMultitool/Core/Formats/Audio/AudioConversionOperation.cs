@@ -141,15 +141,20 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
                 || !request.OutputStem.Equals(Path.GetFileNameWithoutExtension(path), StringComparison.Ordinal));
     }
 
-    /// <summary>Preserves source-aware synthesis and physical stream routes before considering a byte payload.</summary>
-    /// <param name="request">The captured interpretation and source.</param>
+    /// <summary>Preserves selected-bank, source-aware synthesis and physical stream routes before whole-payload fallback.</summary>
+    /// <param name="request">The captured interpretation, optional raw-bank sample, source and prepared payload.</param>
     /// <param name="cancellationToken">Cancels source preparation and supported decoders.</param>
-    /// <returns>The original decoder result; source-read failures propagate to the caller's existing boundary.</returns>
+    /// <returns>The decoder result or selected-sample success/count; source failures retain the caller's existing boundary.</returns>
     private static AudioConvertResult Convert(AudioConversionRequest request, CancellationToken cancellationToken)
     {
         var source = request.Source;
         var output = request.OutputDirectory;
         var stem = request.OutputStem;
+        if (request.BankSampleIndex is { } sampleIndex && (request.AudioFormat is "VAB" or "KAT"))
+        {
+            return ConvertBankSample(request, sampleIndex, cancellationToken);
+        }
+
         switch (request.AudioFormat)
         {
             case "GAX":
@@ -261,6 +266,39 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             ?? HandheldAudioFormatSupport.ConvertToWav(request.AudioFormat, data, stem, output, cancellationToken)
             ?? StandardAudioFormatSupport.ConvertToWav(request.AudioFormat, data, stem, output)
             ?? ConvertPayload(request, data, cancellationToken);
+    }
+
+    /// <summary>Converts one raw VAB or KAT sample through its original prepared-byte or source-owned helper.</summary>
+    /// <param name="request">The borrowed bank, unchanged output plan and VAB-only rate override.</param>
+    /// <param name="sampleIndex">The original one-based VAB or zero-based KAT identity, validated by its decoder.</param>
+    /// <param name="cancellationToken">Cancels admission, source preparation and the original decoding boundaries.</param>
+    /// <returns>Success with one sample for a returned path, or false with zero samples and no new error text for null.</returns>
+    /// <exception cref="ArgumentException">The private dispatcher receives a format other than VAB or KAT.</exception>
+    /// <exception cref="OperationCanceledException">The caller's request is canceled.</exception>
+    /// <exception cref="IOException">Original source capture or retained-input retirement fails.</exception>
+    /// <remarks>
+    ///     Prepared payloads retain precedence without source access. Their existing byte decoders retain their
+    ///     null-result policy and receive cancellation checks before and after the call. Source helpers retain
+    ///     bounded bank capture and exact retirement exceptions; neither route transfers the caller's source lease.
+    /// </remarks>
+    private static AudioConvertResult ConvertBankSample(AudioConversionRequest request, int sampleIndex,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var path = request.AudioFormat switch
+        {
+            "VAB" when request.Payload is { } vab => VabExtractor.ExtractSingleToWav(
+                vab, request.OutputStem, sampleIndex, request.OutputDirectory, request.SampleRate),
+            "VAB" => VabExtractor.ExtractSingleSourceToWav(request.Source, request.OutputStem, sampleIndex,
+                request.OutputDirectory, request.SampleRate, cancellationToken),
+            "KAT" when request.Payload is { } kat => KatExtractor.ExtractSingleToWav(
+                kat, request.OutputStem, sampleIndex, request.OutputDirectory),
+            "KAT" => KatExtractor.ExtractSingleSourceToWav(request.Source, request.OutputStem, sampleIndex,
+                request.OutputDirectory, cancellationToken),
+            _ => throw new ArgumentException("Selected raw-bank conversion requires VAB or KAT.", nameof(request))
+        };
+        cancellationToken.ThrowIfCancellationRequested();
+        return new AudioConvertResult { Success = path is not null, SamplesWritten = path is not null ? 1 : 0 };
     }
 
     /// <summary>Keeps physical streaming and legacy filename-derived overloads when no prepared bytes were supplied.</summary>

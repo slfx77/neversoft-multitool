@@ -697,14 +697,19 @@ internal static partial class AudioConverterTabOperations
     /// <param name="sampleRate">An effective rate supplied only by the VAB workflow; other routes keep zero.</param>
     /// <param name="midiOptions">The captured MIDI options.</param>
     /// <param name="payload">Required prepared bytes for existing byte/companion routes; null delegates source preparation.</param>
+    /// <param name="bankSampleIndex">Optional raw VAB or KAT identity; null retains whole-file conversion.</param>
     /// <param name="cancellationToken">The existing conversion or preview token.</param>
     /// <returns>The common synchronous execution result, with its exceptions left to the existing caller.</returns>
     private static AudioConvertResult ConvertResolved(AudioFileEntry entry, string outputDirectory, string outputStem,
         int sampleRate = 0, MidiRenderOptions? midiOptions = null, byte[]? payload = null,
-        CancellationToken cancellationToken = default)
+        int? bankSampleIndex = null, CancellationToken cancellationToken = default)
     {
         var request = new AudioConversionRequest(entry.Source, entry.FileName, entry.AudioFormat,
-            outputDirectory, outputStem, sampleRate, midiOptions) { Payload = payload };
+            outputDirectory, outputStem, sampleRate, midiOptions)
+        {
+            Payload = payload,
+            BankSampleIndex = bankSampleIndex
+        };
         return AudioConversionOperations.Execute(request, cancellationToken);
     }
 
@@ -1006,16 +1011,12 @@ internal static partial class AudioConverterTabOperations
                 parentEntry.Source, stem, sample.SampleIndex, tempDir, cancellationToken);
         }
 
-        if (parentEntry.AudioFormat == "VAB" && (sample.CueSheet is null || sample.CueIndex is null))
+        if ((parentEntry.AudioFormat is "VAB" or "KAT") && (sample.CueSheet is null || sample.CueIndex is null))
         {
-            return VabExtractor.ExtractSingleSourceToWav(parentEntry.Source, stem, sample.SampleIndex,
-                tempDir, vabSampleRate, cancellationToken);
-        }
-
-        if (parentEntry.AudioFormat == "KAT" && (sample.CueSheet is null || sample.CueIndex is null))
-        {
-            return KatExtractor.ExtractSingleSourceToWav(parentEntry.Source, stem, sample.SampleIndex,
-                tempDir, cancellationToken);
+            var result = ConvertResolved(parentEntry, tempDir, stem,
+                sampleRate: parentEntry.AudioFormat == "VAB" ? vabSampleRate : 0,
+                bankSampleIndex: sample.SampleIndex, cancellationToken: cancellationToken);
+            return result.Success ? Path.Combine(tempDir, $"{stem}_{sample.SampleIndex:D3}.wav") : null;
         }
 
         var data = parentEntry.Source.ReadBytes();
