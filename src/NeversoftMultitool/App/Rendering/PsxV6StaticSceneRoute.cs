@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: 0BSD
+#if WINDOWS_GUI
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.WinUI.Direct3D12;
+using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
+using Slfx77.Multitool.WinUI.Direct3D12.Shaders;
+using Vortice.Direct3D;
+using Vortice.Direct3D12;
+using Vortice.DXGI;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using ModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
+
+namespace NeversoftMultitool.Rendering;
+
+/// <summary>Draws admitted static untextured v6 source colors in their display interpolation domain.</summary>
+/// <remarks>Shared owns geometry, poses, source lifetime, targets, inspection and submission. This adapter owns only
+/// its shader pipelines. Color interpolation is perspective-correct; original engine raster rounding and interpolation
+/// remain unverified. It does not implement dynamic lighting, textures, native effects, skins or animation.</remarks>
+internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
+{
+    private const int VariantCount = 8;
+    private const int ConstantWordCount = 20;
+    private const string ShaderText = """
+        cbuffer SourceConstants : register(b0)
+        {
+            row_major float4x4 ViewProjection;
+            uint InstanceWord;
+            uint InspectionFaces;
+            uint2 Padding;
+        };
+        struct VertexInput { float3 Position : POSITION0; float4 Color : COLOR0; };
+        struct PixelInput { float4 Position : SV_Position; float3 DisplayColor : COLOR0; };
+        float ToDisplay(float value)
+        {
+            return value <= 0.0031308 ? 12.92 * value : 1.055 * pow(value, 1.0 / 2.4) - 0.055;
+        }
+        float ToLinear(float value)
+        {
+            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4);
+        }
+        PixelInput VSMain(VertexInput input)
+        {
+            PixelInput output;
+            output.Position = mul(float4(input.Position, 1), ViewProjection);
+            // The parser's portable color was linearized per source corner. Undo that before interpolation.
+            output.DisplayColor = float3(ToDisplay(input.Color.r), ToDisplay(input.Color.g), ToDisplay(input.Color.b));
+            return output;
+        }
+        float4 PSColor(PixelInput input) : SV_Target
+        {
+            // Shared's sRGB target performs the final encoding; it must not encode display values twice.
+            float3 color = saturate(input.DisplayColor);
+            return float4(ToLinear(color.r), ToLinear(color.g), ToLinear(color.b), 1);
+        }
+        uint4 PSInspection(PixelInput input, uint primitiveId : SV_PrimitiveID, bool frontFace : SV_IsFrontFace) : SV_Target
+        {
+            if ((InspectionFaces == 1 && !frontFace) || (InspectionFaces == 2 && frontFace)) discard;
+            uint depth = asuint(input.Position.z);
+            return uint4(InstanceWord, primitiveId + 1u, depth, depth);
+        }
+        """;
+
+    private static readonly InputElementDescription[] InputElements =
+    [
+        new("POSITION", 0, Format.R32G32B32_Float, NativeSceneVertexLayout.PositionOffset, 0),
+        new("COLOR", 0, Format.R32G32B32A32_Float, NativeSceneVertexLayout.ColorOffset, 0)
+    ];
+    private ShaderPipelineResources? _pipelines;
+    private int? _threadId;
+    private uint _sampleCount;
+    private bool _initializationAttempted;
+    private bool _initialized;
+    private bool _stopping;
+
+    /// <summary>Validates the exact immutable admitted scene without acquiring source or graphics ownership.</summary>
+    /// <param name="document">The owned snapshot returned by the static v6 adapter.</param>
+    /// <exception cref="InvalidDataException">Geometry is malformed or a retained domain exceeds this shader's admission.</exception>
+    internal PsxV6StaticSceneRoute(ModelDocument document)
+    {
+        PsxV6StaticSceneAdapter.ValidateScene(document);
+        Document = document;
+        var declarations = new List<NativeScenePrimitiveDrawRoute>();
+        for (var mesh = 0; mesh < document.Meshes.Count; mesh++)
+        {
+            for (var primitive = 0; primitive < document.Meshes[mesh].Primitives.Count; primitive++)
+            {
+                declarations.Add(new NativeScenePrimitiveDrawRoute(mesh, primitive, []));
+            }
+        }
+        Primitives = declarations.AsReadOnly();
+    }
+
+    /// <summary>Gets the exact source snapshot retained by the preparation owner.</summary>
+    public ModelDocument Document { get; }
+    /// <summary>Gets stable source ordinals without changing vertex or original triangle identities.</summary>
+    public IReadOnlyList<NativeScenePrimitiveDrawRoute> Primitives { get; }
+    /// <summary>Gets successful native cleanup completion, independently of retirement having started.</summary>
+    internal bool IsDisposed { get; private set; }
+
+    /// <summary>Registers a bounded pipeline owner before its fallible native initialization.</summary>
+    /// <param name="context">Borrowed preparation device access, valid only for this callback.</param>
+    /// <param name="sampleCount">The host's actual color sample count; inspection uses one sample.</param>
+    public void Initialize(in Direct3D12PreparationContext context, uint sampleCount)
+    {
+        ObjectDisposedException.ThrowIf(_stopping, this);
+        if (_initializationAttempted)
+        {
+            throw new InvalidOperationException("The PSX shader route initializes once.");
+        }
+        ArgumentOutOfRangeException.ThrowIfZero(sampleCount);
+        _initializationAttempted = true;
+        _threadId = Environment.CurrentManagedThreadId;
+        _sampleCount = sampleCount;
+        _pipelines = new ShaderPipelineResources(context.Device, VariantCount * 2);
+        _pipelines.Initialize(new VersionedRootSignatureDescription(new RootSignatureDescription1(
+            RootSignatureFlags.AllowInputAssemblerInputLayout,
+            [new RootParameter1(new RootConstants(0, 0, ConstantWordCount), ShaderVisibility.All)], [])));
+        var source = new ShaderSource("nmt-psx-v6-static.hlsl", ShaderText);
+        var vertex = ShaderCompiler.CompileSource(source, "VSMain", "vs_5_1");
+        var color = ShaderCompiler.CompileSource(source, "PSColor", "ps_5_1");
+        var inspection = ShaderCompiler.CompileSource(source, "PSInspection", "ps_5_1");
+        for (var variant = 0; variant < VariantCount; variant++)
+        {
+            _pipelines.CreateGraphics(variant, Pipeline(vertex, color, variant, sampleCount, false));
+            _pipelines.CreateGraphics(variant + VariantCount, Pipeline(vertex, inspection, variant, 1, true));
+        }
+        _initialized = true;
+    }
+
+    /// <summary>Records display-domain color using unchanged posed positions and host targets.</summary>
+    /// <param name="context">The active original primitive and camera sample.</param>
+    public void RecordColor(in NativeSceneDrawContext context)
+    {
+        if (context.Pass != NativeSceneDrawPass.Color)
+        {
+            throw new ArgumentException("A color callback requires the color pass.", nameof(context));
+        }
+        Record(in context, false);
+    }
+
+    /// <summary>Records original instance/triangle identities with the host's exact visible depth coverage.</summary>
+    /// <param name="context">The active integer inspection pass, including raster-facing compensation.</param>
+    public void RecordInspection(in NativeSceneDrawContext context)
+    {
+        if (context.Pass != NativeSceneDrawPass.Inspection)
+        {
+            throw new ArgumentException("An inspection callback requires the inspection pass.", nameof(context));
+        }
+        Record(in context, true);
+    }
+
+    /// <summary>Releases only owned pipelines after the enclosing renderer retires their GPU users.</summary>
+    /// <remarks>A native release failure retains the pipeline owner for an explicit retry.</remarks>
+    public void Dispose()
+    {
+        VerifyThread();
+        _stopping = true;
+        _pipelines?.Dispose();
+        IsDisposed = true;
+    }
+
+    /// <summary>Creates one opaque variant preserving host culling, wireframe and depth policies.</summary>
+    /// <param name="vertex">Compiled display-interpolation vertex shader.</param>
+    /// <param name="pixel">Color or integer-identity shader bytecode.</param>
+    /// <param name="variant">Winding, sidedness and wireframe bits.</param>
+    /// <param name="samples">The actual target sample count.</param>
+    /// <param name="inspection">Whether the target stores integer inspection identities.</param>
+    /// <returns>A complete state description without creating or submitting a pipeline.</returns>
+    private GraphicsPipelineStateDescription Pipeline(byte[] vertex, byte[] pixel, int variant, uint samples,
+        bool inspection)
+    {
+        var wireframe = (variant & 4) != 0;
+        var blend = BlendDescription.Opaque;
+        // Vortice's opaque preset enables One/Zero blending, which integer inspection targets forbid.
+        blend.RenderTarget[0].BlendEnable = false;
+        return new GraphicsPipelineStateDescription
+        {
+            RootSignature = _pipelines!.RootSignature,
+            VertexShader = vertex, PixelShader = pixel,
+            BlendState = blend,
+            RasterizerState = new RasterizerDescription
+            {
+                FillMode = wireframe ? FillMode.Wireframe : FillMode.Solid,
+                CullMode = wireframe || (variant & 2) != 0 ? CullMode.None : CullMode.Back,
+                FrontCounterClockwise = (variant & 1) == 0, DepthClipEnable = true,
+                MultisampleEnable = samples > 1, AntialiasedLineEnable = wireframe && samples == 1
+            },
+            DepthStencilState = new DepthStencilDescription
+            {
+                DepthEnable = true, DepthWriteMask = DepthWriteMask.All,
+                DepthFunc = ComparisonFunction.LessEqual, StencilEnable = false
+            },
+            InputLayout = new InputLayoutDescription(InputElements),
+            PrimitiveTopologyType = PrimitiveTopologyType.Triangle,
+            RenderTargetFormats = [inspection ? Format.R32G32B32A32_UInt : Format.B8G8R8A8_UNorm_SRgb],
+            DepthStencilFormat = Format.D32_Float,
+            SampleDescription = new SampleDescription(samples, 0), SampleMask = uint.MaxValue
+        };
+    }
+
+    /// <summary>Binds the exact source instance and complete application state without replacing host targets.</summary>
+    /// <param name="context">The callback-scoped prepared source primitive and view state.</param>
+    /// <param name="inspection">Whether integer identities are required.</param>
+    private void Record(in NativeSceneDrawContext context, bool inspection)
+    {
+        VerifyThread();
+        ObjectDisposedException.ThrowIf(_stopping, this);
+        if (!_initialized)
+        {
+            throw new InvalidOperationException("The PSX shader route has not initialized.");
+        }
+        if (!ReferenceEquals(context.Pose.Document, Document))
+        {
+            throw new ArgumentException("The shader callback must retain the exact admitted document.", nameof(context));
+        }
+        if (context.ColorFormat != (inspection ? Format.R32G32B32A32_UInt : Format.B8G8R8A8_UNorm_SRgb)
+            || context.DepthFormat != Format.D32_Float || context.SampleCount != (inspection ? 1 : _sampleCount))
+        {
+            throw new ArgumentException("The target differs from the prepared PSX pipelines.", nameof(context));
+        }
+        var material = Document.Materials[context.Primitive.MaterialIndex!.Value];
+        var variant = (context.WindingClockwise ? 1 : 0) | (material.DoubleSided ? 2 : 0) | (context.Wireframe ? 4 : 0);
+        var commands = context.Commands;
+        commands.SetPipelineState(_pipelines!.GetPipeline(variant + (inspection ? VariantCount : 0)));
+        commands.SetGraphicsRootSignature(_pipelines.RootSignature);
+        var matrix = context.ViewProjection;
+        ReadOnlySpan<float> values = stackalloc float[]
+        {
+            matrix.M11, matrix.M12, matrix.M13, matrix.M14, matrix.M21, matrix.M22, matrix.M23, matrix.M24,
+            matrix.M31, matrix.M32, matrix.M33, matrix.M34, matrix.M41, matrix.M42, matrix.M43, matrix.M44
+        };
+        for (var index = 0; index < values.Length; index++)
+        {
+            commands.SetGraphicsRoot32BitConstant(0, BitConverter.SingleToUInt32Bits(values[index]), checked((uint)index));
+        }
+        commands.SetGraphicsRoot32BitConstant(0, checked((uint)context.InstanceIndex + 1), 16);
+        commands.SetGraphicsRoot32BitConstant(0, (uint)context.InspectionFaces, 17);
+        commands.SetGraphicsRoot32BitConstant(0, 0, 18);
+        commands.SetGraphicsRoot32BitConstant(0, 0, 19);
+        commands.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
+        context.BindGeometry();
+        commands.DrawIndexedInstanced(checked((uint)context.Primitive.Indices.Count), 1, 0, 0, 0);
+    }
+
+    /// <summary>Rejects callback or release access from a thread other than the initializing graphics owner.</summary>
+    private void VerifyThread()
+    {
+        if (_threadId is { } thread && thread != Environment.CurrentManagedThreadId)
+        {
+            throw new InvalidOperationException("PSX shader pipelines belong to their initializing graphics thread.");
+        }
+    }
+}
+#endif
