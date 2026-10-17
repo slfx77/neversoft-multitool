@@ -593,6 +593,8 @@ internal static class PsxGeometryWriter
         PsxMeshEmissionContext liftContext)
     {
         var mesh = new ModelMesh { Name = meshName };
+        // The source property may scan raw faces; retain its result outside corner emission.
+        bool? sourceDynamicLighting = psxFile.Version == 6 ? psxMesh.UsesDynamicLighting : null;
         foreach (var group in faces.GroupBy(static item =>
                      PsxGeometryHelpers.GetPsxMaterialKey(item.Face)))
         {
@@ -628,7 +630,7 @@ internal static class PsxGeometryWriter
                     liftContext.EngineLight,
                     liftContext.SpriteResolver,
                     liftContext.ColourPulses,
-                    psxFile);
+                    psxFile, sourceDynamicLighting);
             }
 
             ModelDocumentGeometryAdapter.AddPrimitive(mesh, $"mat_{materialIndex:D3}", materialIndex, vertices,
@@ -694,7 +696,8 @@ internal static class PsxGeometryWriter
         PsxEngineLight? engineLight,
         PsxSpriteVertexResolver? spriteResolver = null,
         PsxColourPulseChannels? colourPulses = null,
-        PsxMeshFile? psxFile = null)
+        PsxMeshFile? psxFile = null,
+        bool? sourceDynamicLighting = null)
     {
         var isPs1 = version != 0x06;
         // PS1 lit faces on the NON-character path bake the engine light:
@@ -772,11 +775,11 @@ internal static class PsxGeometryWriter
             isPs1TexturedModulation,
             (p0 ?? c0, p1 ?? c1, p2 ?? c2, p3 ?? c3));
 
-        var v0 = MakePsxVertex(version, mesh, face, 0, c0, p0, texDims, normalWelder, spriteResolver, k0);
-        var v1 = MakePsxVertex(version, mesh, face, 1, c1, p1, texDims, normalWelder, spriteResolver, k1);
-        var v2 = MakePsxVertex(version, mesh, face, 2, c2, p2, texDims, normalWelder, spriteResolver, k2);
+        var v0 = MakePsxVertex(version, mesh, face, 0, c0, p0, texDims, normalWelder, spriteResolver, k0, sourceDynamicLighting);
+        var v1 = MakePsxVertex(version, mesh, face, 1, c1, p1, texDims, normalWelder, spriteResolver, k1, sourceDynamicLighting);
+        var v2 = MakePsxVertex(version, mesh, face, 2, c2, p2, texDims, normalWelder, spriteResolver, k2, sourceDynamicLighting);
         var v3 = face.IsQuad
-            ? MakePsxVertex(version, mesh, face, 3, c3, p3, texDims, normalWelder, spriteResolver, k3)
+            ? MakePsxVertex(version, mesh, face, 3, c3, p3, texDims, normalWelder, spriteResolver, k3, sourceDynamicLighting)
             : default;
 
         if (face.IsSemiTransparent)
@@ -996,7 +999,8 @@ internal static class PsxGeometryWriter
         (int Width, int Height) texDims,
         PsxNormalWelder? normalWelder = null,
         PsxSpriteVertexResolver? spriteResolver = null,
-        int colourPulseChannel = 0)
+        int colourPulseChannel = 0,
+        bool? sourceDynamicLighting = null)
     {
         var vertexIndex = PsxGeometryHelpers.GetPsxFaceVertexIndex(face, slot);
         var psxPrimitiveFlags = Vector3.Zero;
@@ -1021,6 +1025,7 @@ internal static class PsxGeometryWriter
         {
             return new ModelVertex(Vector3.Zero, Vector3.UnitY, color, Vector2.Zero)
             {
+                PsxDynamicLighting = sourceDynamicLighting,
                 PsxPacketColor = psxPacketColor,
                 PsxPrimitiveFlags = psxPrimitiveFlags,
                 ColourPulseChannel = colourPulseChannel
@@ -1049,6 +1054,7 @@ internal static class PsxGeometryWriter
             PsxGeometryHelpers.ComputePsxTextureUv(version, face, texCoord.U, texCoord.V, texDims.Width,
                 texDims.Height))
         {
+            PsxDynamicLighting = sourceDynamicLighting,
             PsxPacketColor = psxPacketColor,
             PsxPrimitiveFlags = psxPrimitiveFlags,
             TextureWibble = ModelTextureWibble.FromFace(version, face, slot, texDims),

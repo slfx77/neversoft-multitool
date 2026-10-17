@@ -91,6 +91,8 @@ internal static class PsxSkinnedGeometryWriter
                 continue;
             }
 
+            // Keep the owning mesh's mode even when a corner's normal resolves to an attachment mesh.
+            bool? sourceDynamicLighting = psxFile.Version == 6 ? psxMesh.UsesDynamicLighting : null;
             foreach (var face in psxMesh.Faces)
             {
                 var (materialIndex, texDims) = ResolvePsxFaceMaterial(
@@ -105,7 +107,7 @@ internal static class PsxSkinnedGeometryWriter
                 AddPsxSkinnedFace(
                     engineLight,
                     bucket.Vertices, bucket.Indices, bucket.Influences,
-                    psxFile, objectIndex, meshIndex, psxMesh, face, texDims,
+                    psxFile, objectIndex, meshIndex, psxMesh, face, texDims, sourceDynamicLighting,
                     embeddedTipPlacements.TryGetValue(objectIndex, out var tipPlacement)
                         ? tipPlacement
                         : null);
@@ -165,6 +167,7 @@ internal static class PsxSkinnedGeometryWriter
             var clawMeshIndex = resolvedClaw.MeshIndex;
             var clawMesh = resolvedClaw.File.Meshes[clawMeshIndex];
             var clawForwardSign = PsxSplineAppendageGeometry.DetermineTipForwardSign(clawMesh);
+            bool? clawDynamicLighting = resolvedClaw.File.Version == 6 ? clawMesh.UsesDynamicLighting : null;
 
             foreach (var chain in splineChains)
             {
@@ -185,7 +188,7 @@ internal static class PsxSkinnedGeometryWriter
                         engineLight,
                         bucket.Vertices, bucket.Indices, bucket.Influences,
                         resolvedClaw.File, clawObjectIndex, clawMeshIndex,
-                        clawMesh, face, texDims, placement);
+                        clawMesh, face, texDims, clawDynamicLighting, placement);
                 }
             }
         }
@@ -301,6 +304,7 @@ internal static class PsxSkinnedGeometryWriter
         PsxMesh mesh,
         PsxFace face,
         (int Width, int Height) texDims,
+        bool? sourceDynamicLighting,
         PsxSplineTipPlacement? tipPlacement)
     {
         var isPs1 = psxFile.Version != 0x06;
@@ -362,11 +366,11 @@ internal static class PsxSkinnedGeometryWriter
         c2 = PsxGeometryHelpers.DisplayRgbToLinear(c2, isPs1TexturedModulation);
         c3 = PsxGeometryHelpers.DisplayRgbToLinear(c3, isPs1TexturedModulation);
         var v0 = MakePsxSkinnedVertex(psxFile, objectIndex, meshIndex, mesh, face, 0, c0, p0, texDims, tipPlacement,
-            out var i0);
+            sourceDynamicLighting, out var i0);
         var v1 = MakePsxSkinnedVertex(psxFile, objectIndex, meshIndex, mesh, face, 1, c1, p1, texDims, tipPlacement,
-            out var i1);
+            sourceDynamicLighting, out var i1);
         var v2 = MakePsxSkinnedVertex(psxFile, objectIndex, meshIndex, mesh, face, 2, c2, p2, texDims, tipPlacement,
-            out var i2);
+            sourceDynamicLighting, out var i2);
         // glTF front faces are CCW; PSX slot order is CW under the (X,-Y,-Z)
         // handedness map, so emit reversed to make winding agree with the
         // stored (outward) normals, as established by the historical corpus
@@ -376,7 +380,7 @@ internal static class PsxSkinnedGeometryWriter
         if (face.IsQuad)
         {
             var v3 = MakePsxSkinnedVertex(psxFile, objectIndex, meshIndex, mesh, face, 3, c3, p3, texDims, tipPlacement,
-                out var i3);
+                sourceDynamicLighting, out var i3);
             ModelDocumentGeometryAdapter.AddSkinnedTriangle(vertices, indices, influences, v1, i1, v2, i2, v3, i3);
         }
     }
@@ -392,6 +396,7 @@ internal static class PsxSkinnedGeometryWriter
         Vector4? psxPacketColor,
         (int Width, int Height) texDims,
         PsxSplineTipPlacement? tipPlacement,
+        bool? sourceDynamicLighting,
         out ModelBoneInfluences influence)
     {
         var vertexIndex = PsxGeometryHelpers.GetPsxFaceVertexIndex(face, slot);
@@ -445,6 +450,7 @@ internal static class PsxSkinnedGeometryWriter
             PsxGeometryHelpers.ComputePsxTextureUv(psxFile.Version, face, texCoord.U, texCoord.V, texDims.Width,
                 texDims.Height))
         {
+            PsxDynamicLighting = sourceDynamicLighting,
             PsxPacketColor = psxPacketColor,
             PsxPrimitiveFlags = psxPrimitiveFlags,
             TextureWibble = ModelTextureWibble.FromFace(psxFile.Version, face, slot, texDims)

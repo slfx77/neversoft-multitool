@@ -9,6 +9,13 @@ public readonly record struct ModelVertex(
     Vector2 TexCoord)
 {
     /// <summary>
+    /// Gets the owning PSX v6 mesh's source lighting mode for this emitted corner.
+    /// Null means the source mode was not attributed, including other formats and generated geometry.
+    /// This is independent of the portable color, material and attachment-normal source.
+    /// </summary>
+    internal bool? PsxDynamicLighting { get; init; }
+
+    /// <summary>
     ///     Optional raw PS1 GPU packet colour, normalized from byte RGB to
     ///     0..1 without a transfer-function conversion. <see cref="Color" />
     ///     remains the linear, portable glTF fallback; the live viewer uses
