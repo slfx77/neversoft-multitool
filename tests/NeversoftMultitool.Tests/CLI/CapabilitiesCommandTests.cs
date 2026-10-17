@@ -31,9 +31,9 @@ public sealed class CapabilitiesCommandTests
         var operations = report.RootElement.GetProperty("operations").EnumerateArray().ToArray();
         Assert.Equal([
                 "archive.extract.bon", "archive.extract.compressed-pre", "archive.extract.cut", "archive.extract.ddx",
-                "archive.extract.dtrz", "archive.extract.gba", "archive.extract.gob", "archive.extract.j2me-resource",
+                "archive.extract.disc", "archive.extract.dtrz", "archive.extract.gba", "archive.extract.gob", "archive.extract.j2me-resource",
                 "archive.extract.jamdat", "archive.extract.jar", "archive.extract.n64", "archive.extract.nds",
-                "archive.extract.pkr", "archive.extract.pre", "archive.extract.wad", "archive.extract.zip",
+                "archive.extract.pak", "archive.extract.pkr", "archive.extract.pre", "archive.extract.wad", "archive.extract.zip",
                 "archive.extract.zodiac",
                 "audio.convert.adx", "audio.convert.dsp", "audio.convert.hwas", "audio.convert.kat",
                 "audio.convert.kvag", "audio.convert.ota", "audio.convert.pcm", "audio.convert.pss",
@@ -45,7 +45,7 @@ public sealed class CapabilitiesCommandTests
                 "model.export.gba-clips.both", "model.export.gba-clips.glb", "model.export.glb",
                 "script.export", "script.export.batch",
                 "texture.extract.batch.parallel", "texture.extract.fnt", "texture.extract.gba-image", "texture.extract.gbc-images",
-                "texture.extract.infospace-images", "texture.extract.n64-tex", "texture.extract.nds-texture-bank",
+                "texture.extract.infospace-images", "texture.extract.n64-tex", "texture.extract.nds-texture-bank", "texture.extract.next-gen-tex",
                 "texture.extract.ngc-tex", "texture.extract.ps2-tex", "texture.extract.ps3-img", "texture.extract.psx",
                 "texture.extract.pvr", "texture.extract.standard-image", "texture.extract.thps4-pc-dat-img",
                 "texture.extract.xbx-img", "texture.extract.xbx-tex",
@@ -91,7 +91,7 @@ public sealed class CapabilitiesCommandTests
             .StartsWith("archive.", StringComparison.Ordinal) || item.GetProperty("id").GetString()!
             .StartsWith("texture.", StringComparison.Ordinal) || item.GetProperty("id").GetString() == "bitmap.convert")
             .ToArray();
-        Assert.Equal(34, additions.Length);
+        Assert.Equal(37, additions.Length);
         foreach (var item in additions)
         {
             var id = item.GetProperty("id").GetString()!;

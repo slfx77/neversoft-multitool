@@ -16,6 +16,7 @@ internal static class ArchiveExtractionOperations
             (ArchiveExtractionFormat.Bon, "archive.extract.bon", "Archive.Extract.Bon"),
             (ArchiveExtractionFormat.CompressedPre, "archive.extract.compressed-pre", "Archive.Extract.CompressedPre"),
             (ArchiveExtractionFormat.Pre, "archive.extract.pre", "Archive.Extract.Pre"),
+            (ArchiveExtractionFormat.Pak, "archive.extract.pak", "Archive.Extract.Pak"),
             (ArchiveExtractionFormat.Zip, "archive.extract.zip", "Archive.Extract.Zip"),
             (ArchiveExtractionFormat.Jar, "archive.extract.jar", "Archive.Extract.Jar"),
             (ArchiveExtractionFormat.J2meResource, "archive.extract.j2me-resource", "Archive.Extract.J2meResource"),
@@ -23,6 +24,7 @@ internal static class ArchiveExtractionOperations
             (ArchiveExtractionFormat.Jamdat, "archive.extract.jamdat", "Archive.Extract.Jamdat"),
             (ArchiveExtractionFormat.Dtrz, "archive.extract.dtrz", "Archive.Extract.Dtrz"),
             (ArchiveExtractionFormat.Cut, "archive.extract.cut", "Archive.Extract.Cut"),
+            (ArchiveExtractionFormat.Disc, "archive.extract.disc", "Archive.Extract.Disc"),
             (ArchiveExtractionFormat.N64, "archive.extract.n64", "Archive.Extract.N64"),
             (ArchiveExtractionFormat.Nds, "archive.extract.nds", "Archive.Extract.Nds"),
             (ArchiveExtractionFormat.Gob, "archive.extract.gob", "Archive.Extract.Gob"),
@@ -33,8 +35,10 @@ internal static class ArchiveExtractionOperations
     /// <param name="registry">The application capability registry composed before workflow execution.</param>
     /// <exception cref="ArgumentNullException">The registry is null.</exception>
     /// <exception cref="ArgumentException">A declared operation identifier is already registered.</exception>
-    /// <remarks>WAD requires its HED indexes and GOB requires its GFC index. PAK and disc routes retain their
-    /// existing conditional companion or key admission outside these unconditional registrations.</remarks>
+    /// <remarks>WAD requires its HED indexes and GOB requires its GFC index. PAK data may be resident or require
+    /// its selected PAB or MPK companion. Disc images may reference separate track files; retail Wii DATA
+    /// partitions require the existing user-provisioned common key. Those source-specific conditions remain
+    /// enforced by the original readers. PAK and disc families have no universal external dependency to list.</remarks>
     internal static void Register(CapabilityRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
@@ -45,15 +49,16 @@ internal static class ArchiveExtractionOperations
         }
     }
 
-    /// <summary>Executes a declared archive registration or preserves the original dispatcher for conditional routes.</summary>
+    /// <summary>Executes the matching archive registration, retaining the original dispatcher's unknown-format behavior.</summary>
     /// <param name="request">The unchanged captured route, naming path, destination, progress and optional borrowed lease.</param>
     /// <param name="cancellationToken">The original extraction token forwarded without replacement.</param>
     /// <returns>The original extractor's processed-entry count after its callbacks complete.</returns>
     /// <exception cref="ArgumentNullException">The request is null.</exception>
     /// <exception cref="OperationCanceledException">The original extraction token is canceled.</exception>
     /// <remarks>Call from the existing CLI or background-worker boundary, never the UI thread. Only the matching
-    /// registration is constructed per item. Conditional and unknown formats retain the original dispatcher's
-    /// behavior. The caller owns any retained lease until extraction and callbacks finish.</remarks>
+    /// registration is constructed per item. Source-specific companion and key admission remains in the original
+    /// reader, and unknown formats retain the original dispatcher. The caller owns any retained lease until
+    /// extraction and callbacks finish.</remarks>
     internal static ArchiveExtractionResult Execute(ArchiveExtractionRequest request,
         CancellationToken cancellationToken = default)
     {

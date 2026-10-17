@@ -98,7 +98,15 @@ public sealed class GbcLevel2DSource : ILevel2DSource
             cancellation => catalog.RenderCollisionDiagnostic(level.Index, cancellation))).ToArray());
     }
 
-    /// <summary>Publish one native-resolution layer after protecting the cartridge or enclosing archive.</summary>
+    /// <summary>Encodes one native-resolution layer into a protected sibling stage before publishing its PNG.</summary>
+    /// <param name="layer">The authored background or available diagnostic layer to render.</param>
+    /// <param name="target">The final PNG path, replaced only after encoding and source checks succeed.</param>
+    /// <param name="protectedSources">The cartridge or enclosing archives protected against path and content aliases.</param>
+    /// <param name="token">Cancels rendering, stage admission and publication; synchronous PNG encoding is noncancelable.</param>
+    /// <exception cref="ArgumentException">The source does not provide the requested layer.</exception>
+    /// <exception cref="InvalidDataException">The destination aliases a source or the encoded PNG exceeds 32 MiB.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation occurs before publication.</exception>
+    /// <exception cref="IOException">Encoding, writing or replacing the destination fails.</exception>
     public void WritePng(Level2DLayer layer, string target, IEnumerable<string?> protectedSources,
         CancellationToken token = default)
     {
@@ -108,16 +116,14 @@ public sealed class GbcLevel2DSource : ILevel2DSource
         using var image = RenderImage(layer, token)
                           ?? throw new ArgumentException("This GBC level does not provide the requested layer",
                               nameof(layer));
-        using var stream = new MemoryStream();
-        PngExporter.WriteImage(image, stream, CancellationToken.None);
-        if (stream.Length > 32 * 1024 * 1024)
+        TransactionalOutputFile.WriteTransactionally(target, sources, temporary =>
         {
-            throw new InvalidDataException("GBC level PNG exceeds its output bound");
-        }
-
-        var encoded = stream.ToArray();
-        TransactionalOutputFile.WriteTransactionally(target, sources,
-            temporary => File.WriteAllBytes(temporary, encoded), token);
+            PngExporter.WriteImage(image, temporary, CancellationToken.None);
+            if (new FileInfo(temporary).Length > 32 * 1024 * 1024)
+            {
+                throw new InvalidDataException("GBC level PNG exceeds its output bound");
+            }
+        }, token);
     }
 
     private Image<Rgba32>? RenderImage(Level2DLayer layer, CancellationToken token)

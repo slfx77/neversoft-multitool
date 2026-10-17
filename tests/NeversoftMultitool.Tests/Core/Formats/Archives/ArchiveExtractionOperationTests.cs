@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 using NeversoftMultitool.Core.Formats.Archives;
@@ -71,12 +72,17 @@ public sealed class ArchiveExtractionOperationTests : IDisposable
         Assert.False(cursor.CanRead);
     }
 
-    /// <summary>ZIP registration rejects another archive format before probing its missing input; pre-cancellation retains priority.</summary>
+    /// <summary>Archive registrations reject another format before probing its missing input; pre-cancellation retains priority.</summary>
+    /// <param name="operationId">The actual ZIP, conditional PAK or disc registration to execute.</param>
     /// <param name="canceled">Whether the original caller token is already canceled when admission runs.</param>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RegisteredZipRejectsForeignFormatBeforeAccess(bool canceled)
+    [InlineData("archive.extract.zip", false)]
+    [InlineData("archive.extract.zip", true)]
+    [InlineData("archive.extract.pak", false)]
+    [InlineData("archive.extract.pak", true)]
+    [InlineData("archive.extract.disc", false)]
+    [InlineData("archive.extract.disc", true)]
+    public async Task RegisteredArchiveRejectsForeignFormatBeforeAccess(string operationId, bool canceled)
     {
         var input = Path.Combine(_directory, "missing.wad");
         var output = Path.Combine(_directory, "registered");
@@ -90,13 +96,13 @@ public sealed class ArchiveExtractionOperationTests : IDisposable
         if (canceled)
         {
             var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                registry.ExecuteAsync<ArchiveExtractionRequest, ArchiveExtractionResult>("archive.extract.zip", request, token));
+                registry.ExecuteAsync<ArchiveExtractionRequest, ArchiveExtractionResult>(operationId, request, token));
             Assert.Equal(token, error.CancellationToken);
         }
         else
         {
             var error = await Assert.ThrowsAsync<ArgumentException>(() =>
-                registry.ExecuteAsync<ArchiveExtractionRequest, ArchiveExtractionResult>("archive.extract.zip", request, token));
+                registry.ExecuteAsync<ArchiveExtractionRequest, ArchiveExtractionResult>(operationId, request, token));
             Assert.Equal("request", error.ParamName);
         }
 
@@ -128,7 +134,7 @@ public sealed class ArchiveExtractionOperationTests : IDisposable
         Assert.Equal(original, await File.ReadAllBytesAsync(input, TestContext.Current.CancellationToken));
     }
 
-    /// <summary>Conditional PAK requests retain the legacy path-based missing-input failure outside executable registrations.</summary>
+    /// <summary>Registered PAK dispatch retains the legacy path-based missing-input failure.</summary>
     [Fact]
     public void ConditionalPakRetainsLegacyMissingInputFailure()
     {
@@ -144,6 +150,135 @@ public sealed class ArchiveExtractionOperationTests : IDisposable
         Assert.Equal(original.FileName, actual.FileName);
         Assert.Equal(original.Message, actual.Message);
         Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>The registered PAK handler borrows exact retained GameCube primary and MPK cursors after browser admission closes.</summary>
+    /// <returns>Completion after source-order payloads, progress and final caller-owned release are checked.</returns>
+    [Fact]
+    public async Task RegisteredPakPreservesRetainedCompanionsPayloadsAndProgress()
+    {
+        var token = TestContext.Current.CancellationToken;
+        byte[] first = [11, 12, 13];
+        byte[] second = [21, 22, 23, 24];
+        var fixture = PakRetainedArchiveFixture.Pair(2, first, second);
+        using var primary = new RetainedZipRetirementStream(fixture.Primary);
+        using var companion = new RetainedZipRetirementStream(fixture.Companion!);
+        var namingPath = Path.Combine(_directory, fixture.Name);
+        var companionPath = PakArchive.GetPabPath(namingPath);
+        await using var input = new RetainedArchiveInput(primary, namingPath, ArchiveExtractionFormat.Pak,
+            companions: [new RetainedArchiveCompanion(companionPath, companion)]);
+        Assert.True(input.TryLoadListing(token));
+        await using var lease = input.AcquireExtractionLease();
+        await input.DisposeAsync();
+        var registry = new CapabilityRegistry();
+        ArchiveExtractionOperations.Register(registry);
+        var descriptor = registry.Find("archive.extract.pak");
+        Assert.NotNull(descriptor);
+        Assert.Empty(descriptor.RequiredDependencies);
+        var progress = new List<(int Current, int Total)>();
+        var output = Path.Combine(_directory, "registered");
+
+        var result = await registry.ExecuteAsync<ArchiveExtractionRequest, ArchiveExtractionResult>(descriptor.Id,
+            new ArchiveExtractionRequest(namingPath, output, ArchiveExtractionFormat.Pak, 2,
+                (current, total) => progress.Add((current, total)), lease), token);
+
+        var stem = Path.GetFileNameWithoutExtension(fixture.Name);
+        Assert.Equal(first, await File.ReadAllBytesAsync(Path.Combine(output, stem, "assets", "first.bin"), token));
+        Assert.Equal(second, await File.ReadAllBytesAsync(Path.Combine(output, stem, "assets", "second.bin"), token));
+        Assert.Equal(2, result.ProcessedEntryCount);
+        Assert.Equal([(1, 2), (2, 2)], progress);
+        Assert.Equal(0, primary.ReleaseAttempts);
+        Assert.Equal(0, companion.ReleaseAttempts);
+        Assert.False(File.Exists(namingPath));
+        Assert.False(File.Exists(companionPath));
+        Assert.Equal(fixture.Primary, primary.ToArray());
+        Assert.Equal(fixture.Companion, companion.ToArray());
+        await lease.DisposeAsync();
+        Assert.Equal(1, primary.ReleaseAttempts);
+        Assert.Equal(1, companion.ReleaseAttempts);
+    }
+
+    /// <summary>PAK registration keeps conditional MPK admission in the reader and prevents partial output without a usable companion.</summary>
+    /// <returns>Completion after complete preflight rejects the second entry without publishing the resident first entry.</returns>
+    [Fact]
+    public async Task RegisteredPakRequiresOnlyItsActuallyReferencedCompanion()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fixture = PakRetainedArchiveFixture.Pair(2, [1, 2, 3], [4, 5, 6]);
+        var input = Path.Combine(_directory, fixture.Name);
+        var output = Path.Combine(_directory, "registered");
+        await File.WriteAllBytesAsync(input, fixture.Primary, token);
+        var companion = PakArchive.GetPabPath(input);
+        var registry = new CapabilityRegistry();
+        ArchiveExtractionOperations.Register(registry);
+        var callbacks = 0;
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            registry.ExecuteAsync<ArchiveExtractionRequest, ArchiveExtractionResult>("archive.extract.pak",
+                new ArchiveExtractionRequest(input, output, ArchiveExtractionFormat.Pak, 2,
+                    (_, _) => callbacks++), token));
+
+        Assert.Equal(0, callbacks);
+        Assert.False(Directory.Exists(output));
+        Assert.Equal(fixture.Primary, await File.ReadAllBytesAsync(input, token));
+        Assert.False(File.Exists(companion));
+    }
+
+    /// <summary>The registered disc handler extracts real ISO9660 entries with their existing root paths and progress semantics.</summary>
+    /// <returns>Completion after both independently authored payloads and unchanged disc bytes are checked.</returns>
+    [Fact]
+    public async Task RegisteredDiscPreservesIsoPayloadsPathsAndProgress()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var original = CreateIso9660();
+        var input = Path.Combine(_directory, "source.iso");
+        var output = Path.Combine(_directory, "registered");
+        await File.WriteAllBytesAsync(input, original, token);
+        var registry = new CapabilityRegistry();
+        ArchiveExtractionOperations.Register(registry);
+        var descriptor = registry.Find("archive.extract.disc");
+        Assert.NotNull(descriptor);
+        Assert.Empty(descriptor.RequiredDependencies);
+        var progress = new List<(int Current, int Total)>();
+
+        var result = await registry.ExecuteAsync<ArchiveExtractionRequest, ArchiveExtractionResult>(descriptor.Id,
+            new ArchiveExtractionRequest(input, output, ArchiveExtractionFormat.Disc, 2,
+                (current, total) => progress.Add((current, total))), token);
+
+        Assert.Equal("Hello, disc!\n", await File.ReadAllTextAsync(Path.Combine(output, "HELLO.TXT"), token));
+        Assert.Equal(new byte[] { 1, 2, 3, 4, 5 },
+            await File.ReadAllBytesAsync(Path.Combine(output, "DATA", "NESTED.BIN"), token));
+        Assert.Equal(2, result.ProcessedEntryCount);
+        Assert.Equal([(1, 2), (2, 2)], progress);
+        Assert.Equal(2, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+        Assert.Equal(original, await File.ReadAllBytesAsync(input, token));
+    }
+
+    /// <summary>Disc registration retains complete path preflight and the original malformed-entry failure.</summary>
+    /// <returns>Completion after traversal rejection leaves the prior destination and original image unchanged.</returns>
+    [Fact]
+    public async Task RegisteredDiscRejectsTraversalBeforeOutputOrProgress()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var original = CreateIso9660("../ESCAPED.BIN;1");
+        var input = Path.Combine(_directory, "source.iso");
+        var output = Path.Combine(_directory, "registered");
+        var escaped = Path.Combine(_directory, "ESCAPED.BIN");
+        await File.WriteAllBytesAsync(input, original, token);
+        await File.WriteAllBytesAsync(escaped, new byte[] { 0xCC }, token);
+        var registry = new CapabilityRegistry();
+        ArchiveExtractionOperations.Register(registry);
+        var callbacks = 0;
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            registry.ExecuteAsync<ArchiveExtractionRequest, ArchiveExtractionResult>("archive.extract.disc",
+                new ArchiveExtractionRequest(input, output, ArchiveExtractionFormat.Disc, 2,
+                    (_, _) => callbacks++), token));
+
+        Assert.Equal(0, callbacks);
+        Assert.False(Directory.Exists(output));
+        Assert.Equal(new byte[] { 0xCC }, await File.ReadAllBytesAsync(escaped, token));
+        Assert.Equal(original, await File.ReadAllBytesAsync(input, token));
     }
 
     /// <summary>Stored and deflated entries preserve distinct folders, compound archive names and source bytes.</summary>
@@ -263,6 +398,56 @@ public sealed class ArchiveExtractionOperationTests : IDisposable
 
         Assert.False(Directory.Exists(output));
         Assert.Equal(new byte[] { 0x10 }, File.ReadAllBytes(input));
+    }
+
+    /// <summary>Creates the existing disc tests' small two-file ISO9660 layout without using a production writer.</summary>
+    /// <param name="rootFileName">The root entry, including its ISO version suffix or an explicit malformed path.</param>
+    /// <returns>A 48 KiB image containing the root, DATA directory and two literal payloads.</returns>
+    private static byte[] CreateIso9660(string rootFileName = "HELLO.TXT;1")
+    {
+        var image = new byte[24 * 2048];
+        var primary = image.AsSpan(16 * 2048);
+        primary[0] = 1;
+        "CD001"u8.CopyTo(primary[1..]);
+        primary[6] = 1;
+        WriteIsoDirectoryRecord(primary[156..], 20, 2048, true, "\0");
+        var terminator = image.AsSpan(17 * 2048);
+        terminator[0] = 255;
+        "CD001"u8.CopyTo(terminator[1..]);
+        var root = image.AsSpan(20 * 2048);
+        var offset = WriteIsoDirectoryRecord(root, 20, 2048, true, "\0");
+        offset += WriteIsoDirectoryRecord(root[offset..], 20, 2048, true, "\u0001");
+        offset += WriteIsoDirectoryRecord(root[offset..], 21, 2048, true, "DATA");
+        WriteIsoDirectoryRecord(root[offset..], 22, 13, false, rootFileName);
+        var nested = image.AsSpan(21 * 2048);
+        offset = WriteIsoDirectoryRecord(nested, 21, 2048, true, "\0");
+        offset += WriteIsoDirectoryRecord(nested[offset..], 20, 2048, true, "\u0001");
+        WriteIsoDirectoryRecord(nested[offset..], 23, 5, false, "NESTED.BIN;1");
+        "Hello, disc!\n"u8.CopyTo(image.AsSpan(22 * 2048));
+        new byte[] { 1, 2, 3, 4, 5 }.CopyTo(image.AsSpan(23 * 2048));
+        return image;
+    }
+
+    /// <summary>Writes one ISO9660 directory record with identical little-endian and big-endian extent fields.</summary>
+    /// <param name="target">The borrowed directory span receiving the record.</param>
+    /// <param name="extent">The authored extent sector.</param><param name="size">The literal extent length.</param>
+    /// <param name="directory">Whether this record names a directory.</param><param name="name">The exact ASCII identifier.</param>
+    /// <returns>The even record length for the next directory position.</returns>
+    private static int WriteIsoDirectoryRecord(Span<byte> target, uint extent, uint size, bool directory, string name)
+    {
+        var bytes = Encoding.ASCII.GetBytes(name);
+        var length = (33 + bytes.Length + 1) & ~1;
+        target[0] = checked((byte)length);
+        BinaryPrimitives.WriteUInt32LittleEndian(target[2..], extent);
+        BinaryPrimitives.WriteUInt32BigEndian(target[6..], extent);
+        BinaryPrimitives.WriteUInt32LittleEndian(target[10..], size);
+        BinaryPrimitives.WriteUInt32BigEndian(target[14..], size);
+        target[25] = directory ? (byte)2 : (byte)0;
+        BinaryPrimitives.WriteUInt16LittleEndian(target[28..], 1);
+        BinaryPrimitives.WriteUInt16BigEndian(target[30..], 1);
+        target[32] = checked((byte)bytes.Length);
+        bytes.CopyTo(target[33..]);
+        return length;
     }
 
     /// <summary>Writes seekable ZIP local headers with alternating stored and deflated payloads.</summary>
