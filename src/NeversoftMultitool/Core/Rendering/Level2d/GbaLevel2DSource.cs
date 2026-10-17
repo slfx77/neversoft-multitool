@@ -13,7 +13,7 @@ namespace NeversoftMultitool.Core.Rendering.Level2d;
 ///     <see cref="GbaLevelImages.RenderColourSurface" /> alone, which is how the
 ///     level was authored and what the game actually draws.
 /// </remarks>
-public sealed class GbaLevel2DSource : ILevel2DSource
+public sealed class GbaLevel2DSource : ILevel2DRegionSource
 {
     private static readonly Level2DLayer[] AllLayers =
         [Level2DLayer.Art, Level2DLayer.CollisionHeightfield, Level2DLayer.CollisionOverArt];
@@ -23,6 +23,8 @@ public sealed class GbaLevel2DSource : ILevel2DSource
 
     private readonly GbaLaterLevelArt.LaterLevel? _later;
 
+    private readonly Lock _regionalArtGate = new();
+    private GbaColourSurfaceRegion? _regionalArt;
     private readonly byte[] _rom;
     private readonly GbaThps3LevelArt.Thps3Level? _thps3;
     private readonly int _trueRecordOffset;
@@ -53,6 +55,59 @@ public sealed class GbaLevel2DSource : ILevel2DSource
             Level2DLayer.CollisionOverArt => RenderOverlay(),
             _ => null
         };
+    }
+
+    /// <summary>Exposes direct regional dimensions for THPS2 authored art without implying collision registration.</summary>
+    /// <param name="layer">The exact requested presentation layer.</param>
+    /// <param name="width">Original art width on success; zero for a full-image-only layer or family.</param>
+    /// <param name="height">Original art height on success; zero for a full-image-only layer or family.</param>
+    /// <returns>True only for the existing THPS2 art record with valid original dimensions.</returns>
+    public bool TryGetLayerSize(Level2DLayer layer, out int width, out int height)
+    {
+        width = height = 0;
+        return layer == Level2DLayer.Art && _later is null && _thps3 is null &&
+            GbaLevelImages.TryGetColourSurfaceSize(_rom, ScanLevel(), out width, out height);
+    }
+
+    /// <summary>Composites only a requested THPS2 art rectangle into its final packed RGBA destination.</summary>
+    /// <param name="layer">Authored art; all other layers retain their original full-image paths.</param>
+    /// <param name="left">Nonnegative native pixel X, including requests wholly beyond the image.</param>
+    /// <param name="top">Nonnegative native pixel Y.</param>
+    /// <param name="width">Positive full requested row stride in pixels.</param>
+    /// <param name="height">Positive full requested height in pixels.</param>
+    /// <param name="destination">Exactly width times height times four borrowed writable bytes.</param>
+    /// <param name="token">Cancels preparation, clearing and regional composition before publication.</param>
+    /// <exception cref="ArgumentException">The layer is unsupported or the packed destination extent is invalid.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A coordinate or requested extent is invalid.</exception>
+    /// <exception cref="InvalidDataException">Required palette or metatile metadata cannot be decoded.</exception>
+    /// <exception cref="OperationCanceledException">The request or original source generation is canceled.</exception>
+    /// <remarks>Only palette and compressed metatile-plane metadata are cached for this immutable source; the ROM
+    /// is borrowed and no full RGBA image is prepared. Wholly outside regions clear without preparing metadata.
+    /// THPS3, later games, collision and overlays retain fallback.</remarks>
+    public void RenderRegion(Level2DLayer layer, int left, int top, int width, int height, Memory<byte> destination,
+        CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!TryGetLayerSize(layer, out var imageWidth, out var imageHeight))
+        {
+            throw new ArgumentException("The selected layer does not support direct regional rendering.", nameof(layer));
+        }
+        GbaColourSurfaceRegion.ValidateRegion(left, top, width, height, destination);
+        if (left >= imageWidth || top >= imageHeight)
+        {
+            GbaColourSurfaceRegion.ClearDestination(destination, token);
+            return;
+        }
+        GbaColourSurfaceRegion art;
+        lock (_regionalArtGate)
+        {
+            token.ThrowIfCancellationRequested();
+            art = _regionalArt ?? GbaLevelImages.PrepareColourRegions(_rom, ScanLevel(), token) ??
+                throw new InvalidDataException("Required THPS2 regional art metadata could not be decoded.");
+            token.ThrowIfCancellationRequested();
+            _regionalArt = art;
+        }
+        art.RenderRegion(left, top, width, height, destination, token);
     }
 
     /// <summary>Whether a carved entry names a level this can render.</summary>

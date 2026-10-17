@@ -306,6 +306,100 @@ public static class GbaLevelImages
         return new GbaLevelRender(imageW, imageH, rgba);
     }
 
+    /// <summary>Reads the original THPS2 art dimensions without preparing a full image or any compressed plane.</summary>
+    /// <param name="rom">The original immutable ROM bytes.</param>
+    /// <param name="level">The existing scan-relative level identity.</param>
+    /// <param name="width">Original pixel width, or zero when the record is invalid.</param>
+    /// <param name="height">Original pixel height, or zero when the record is invalid.</param>
+    /// <returns>True only for the existing even 8-pixel tile geometry within the renderer's dimension bound.</returns>
+    internal static bool TryGetColourSurfaceSize(ReadOnlySpan<byte> rom, GbaLevel level, out int width, out int height)
+    {
+        width = height = 0;
+        var recordOffset = (long)level.RecordAddress - RomBase;
+        var firstField = recordOffset + ColourDimsDelta;
+        var fieldEnd = recordOffset + PaletteFieldDelta + sizeof(uint);
+        if (firstField < 0 || fieldEnd > rom.Length || recordOffset > int.MaxValue)
+        {
+            return false;
+        }
+        var dimensionsOffset = (int)firstField;
+        int tilesWide = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(dimensionsOffset, 2));
+        int tilesHigh = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(dimensionsOffset + 2, 2));
+        if (tilesWide <= 0 || tilesHigh <= 0 || tilesWide % 2 != 0 || tilesHigh % 2 != 0 ||
+            tilesWide * 8 > MaxImageDimension || tilesHigh * 8 > MaxImageDimension)
+        {
+            return false;
+        }
+        width = tilesWide * 8;
+        height = tilesHigh * 8;
+        return true;
+    }
+
+    /// <summary>Prepares only original palette and metatile-plane metadata for bounded THPS2 art regions.</summary>
+    /// <param name="rom">The original ROM retained unchanged by the containing source.</param>
+    /// <param name="level">The same scan-relative identity used by the existing full renderer.</param>
+    /// <param name="token">Cancels before and between the existing bounded LZ77 decodes.</param>
+    /// <returns>Immutable regional metadata, or null under the full renderer's existing required-asset rejection rules.</returns>
+    /// <exception cref="OperationCanceledException">Preparation is canceled before metadata publication.</exception>
+    /// <remarks>Optional invalid planes are skipped in their original painter order. The existing LZ77 helper has
+    /// a one-MiB per-stream output bound and no cancellation parameter; cancellation is checked around each call.
+    /// The original ROM is borrowed, not copied, and no complete RGBA surface is allocated.</remarks>
+    internal static GbaColourSurfaceRegion? PrepareColourRegions(byte[] rom, GbaLevel level,
+        CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!TryGetColourSurfaceSize(rom, level, out var width, out var height))
+        {
+            return null;
+        }
+        var palette = TryGetPalette(rom, level);
+        token.ThrowIfCancellationRequested();
+        if (palette is null)
+        {
+            return null;
+        }
+        var rec = (int)(level.RecordAddress - RomBase);
+        int tileCount = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(rec + TileCountDelta, 2));
+        int metaCount = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(rec + MetaCountDelta, 2));
+        var poolAddress = BinaryPrimitives.ReadUInt32LittleEndian(rom.AsSpan(rec + TilePoolPtrDelta, 4));
+        var metaAddress = BinaryPrimitives.ReadUInt32LittleEndian(rom.AsSpan(rec + MetaTablePtrDelta, 4));
+        if (tileCount <= 0 || metaCount <= 0 || !IsRomPointer(poolAddress) || !IsRomPointer(metaAddress))
+        {
+            return null;
+        }
+        var poolOffset = (int)(poolAddress - RomBase);
+        if (poolOffset < 0 || poolOffset + tileCount * TileBytes > rom.Length)
+        {
+            return null;
+        }
+        if (!GbaBiosLz77.TryDecompress(rom, (int)(metaAddress - RomBase), out var metaTable, out _) ||
+            metaTable.Length != metaCount * MetaBytes)
+        {
+            token.ThrowIfCancellationRequested();
+            return null;
+        }
+        token.ThrowIfCancellationRequested();
+        var planes = new List<byte[]>(2);
+        foreach (var planeDelta in (ReadOnlySpan<int>)[Plane0PtrDelta, Plane1PtrDelta])
+        {
+            token.ThrowIfCancellationRequested();
+            var planeAddress = BinaryPrimitives.ReadUInt32LittleEndian(rom.AsSpan(rec + planeDelta, 4));
+            if (!IsRomPointer(planeAddress))
+            {
+                continue;
+            }
+            var decoded = GbaBiosLz77.TryDecompress(rom, (int)(planeAddress - RomBase), out var map, out _);
+            token.ThrowIfCancellationRequested();
+            if (decoded && map.Length == width / 16 * (height / 16) * 2)
+            {
+                planes.Add(map);
+            }
+        }
+        token.ThrowIfCancellationRequested();
+        return new GbaColourSurfaceRegion(rom, palette, metaTable, [.. planes], (width, height),
+            (poolOffset, tileCount, metaCount));
+    }
+
     private static void BlitTile(
         byte[] rgba, int imageW, ReadOnlySpan<byte> rom, int tileOffset, byte[] palette, int px, int py)
     {
