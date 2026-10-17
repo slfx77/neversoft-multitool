@@ -1,6 +1,33 @@
 # Neversoft common-workflow handoff
 
-## Current selected-XA operation checkpoint - October 17
+## Current encoded-bank operation checkpoint - October 17
+
+Source `a8befda4a190de3f88d87a39e391743237464774` retains exact clean Shared
+`10a768a0f41df9dbbcfa921a6012a9b0adb0acd1`. FSB3/THAW XMA whole and selected
+conversion now execute registered handlers. Selected GUI previews consume the
+helper's internal returned path, retaining sanitized names and physical/source
+stem differences. Prepared bytes take precedence; THAW retains original DAT
+identity. Public result fields, CLI defaults, codec behavior and input ownership
+remain. Capabilities report FFmpeg and the applicable DAT requirement.
+
+All 16 focused checks pass: ten synthetic, two real selected streams and four
+capability cases. Proving Ground FSB ordinal 686 and THAW ordinal 14 match the
+existing single-sample helper WAVs byte for byte, with original read-only input
+handles. Both returned paths and the unchanged five-field public schema pass.
+Full portable/test/Windows builds: 313/625/290 warnings, zero errors/no introduced
+findings. Twenty source/PDB bindings, two catalogs and 24 deployments match.
+One redundant null-forgiving test operator was corrected after the initial
+626-warning test compile; the passed portable build was retained, with no replay.
+
+Original 310 status records/staging and 26 protected files remain.
+Receipt: `Multitool.Shared/docs/validation/nmt-fsb-xma-operations-20261017.json`.
+Native playback/workflow interaction, platform and broader quality gates stay open.
+Next component: direct GBA morph animation through the existing Shared native
+scene path; source-complete preparation is being drafted without changing Shared
+contracts. DFF/native material limitations remain explicit. Full M1-M6/TB1-TB6
+continues; no GUI, WSL, backup, clone, payload copy or public operation occurred.
+
+## Previous selected-XA operation checkpoint - October 17
 
 Source `f5d8c7a3b7035f604c7c549675955f57edd2e190` retains exact clean Shared
 `10a768a0f41df9dbbcfa921a6012a9b0adb0acd1`. Selected XA previews now execute
