@@ -1,6 +1,41 @@
 # Neversoft common-workflow handoff
 
-## Current PNG processing checkpoint - October 16
+## Current executable extraction and PNG staging checkpoint - October 16
+
+Source `18f3ac4569d435c4055b9bc45b7d8db43f532a7c` retains exact clean Shared
+`9ab174108958c8d8df2e62892100dc0f110777af`. PAK, Disc and NextGen texture
+requests now execute through their existing typed registrations. The exact
+handlers, sources, companions, progress, results and cancellation remain.
+Capabilities keep existing fields/platforms and list only invariant dependencies;
+source-specific PAB/MPK, track/Wii-key and PS3 VRAM requirements stay reader-owned.
+Three localized captions describe those conditions. Registration opens no source.
+
+Single-layer GBC PNG export writes its live image directly into the existing
+transaction stage, removing the application MemoryStream and encoded copy.
+The strict 32 MiB publication bound, source alias checks and noncancelable encoder
+remain. Post-render cancellation can avoid encoding; write/bound failure may leave
+an empty parent directory. The publication bound is not a temporary-disk or
+ImageSharp-workspace cap. Batch preparation/publication ordering is unchanged.
+
+All 52 selected cases pass, no skips/failures: 51 synthetic cases (13 new) plus
+one existing real GBC PNG/source-protection case, in 10s232ms. Full portable/test/
+Windows builds pass with 313/625/290 existing warnings, zero errors and no changed-
+file findings. Thirteen source/PDB bindings, both embedded catalogs and 24 deployed
+files match. Original 310 status entries, staging and 26 protected paths remain.
+Four terminal logs are compressed losslessly from966,384 to34,173bytes. No full
+45-case PNG cohort repeat, dependency/pin/Shared runtime change, GUI, WSL, backup,
+clone, payload copy or public operation. Receipt:
+`Multitool.Shared/docs/validation/nmt-conditional-operations-20261016.json`.
+
+Next: adapt the separate Xbox texture CLI through an explicit texture-family
+reader route in the existing operation system. Preserve its exact strict-name/
+fallback order, file-based parser I/O behavior, planned stems, original parser
+messages, empty/nonempty zero-output policy, counters and thrown writer failures.
+Generic GUI reader and batch policies differ; do not silently substitute them.
+No follow-up source is claimed or edited yet. GUI/native/full-platform/quality/
+licensing/fidelity and all M1-M6/TB1-TB6 acceptance remain open.
+
+## PNG processing checkpoint - October 16
 
 Source `217dd8139c31a6d7c2c2476e537a5eb040fd3e90` keeps exact clean Shared
 `9ab174108958c8d8df2e62892100dc0f110777af`. All 31 direct PNG encodes in
@@ -27,12 +62,10 @@ Pfim BGR/BGRA branches and the texture-oracle writer lack direct route coverage
 in this selected cohort. GUI/platform/clean-checkout/quality/licensing and full
 M1-M6/TB1-TB6 acceptance remain open.
 
-The next candidate is uncommitted and unbuilt in four production/resource files
-and three existing tests: actual PAK, Disc and NextGen handler registrations,
-with 13 new synthetic cases. Its conditional companions stay reader-owned;
-required-dependency fields describe only invariant requirements. Separate Xbox
-CLI reader/diagnostic/output policy remains a follow-up. Single-layer GBC PNG
-buffer removal is also pending. No new build overlaps the completed PNG run.
+That seven-file registration candidate and single-layer GBC buffer removal are
+now committed and qualified by the current checkpoint above. The separate Xbox
+CLI reader policy remains unfinished. The full PNG cohort retains its original
+source scope and is not repeated for unrelated changes.
 
 ## Media preparation ownership checkpoint - October 16
 
