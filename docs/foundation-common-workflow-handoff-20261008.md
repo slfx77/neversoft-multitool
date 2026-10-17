@@ -1,6 +1,39 @@
 # Neversoft common-workflow handoff
 
-## Current GBC regional-map checkpoint - October 17
+## Current THPS2 GBA regional-map checkpoint - October 17
+
+Source `9a7380a87e3677c602ae26f630a396c4986ad647` retains exact clean Shared
+`7bd758a7c162f33635793db74dd2b426aca2ec45`. THPS2 GBA art now supplies requested
+regions to the same Shared map producer adopted for GBC. It preserves the
+original two-plane painter order, zero-index rules, opaque backdrop and
+transparent edge padding. Only bounded palette/metatile/map metadata is cached;
+no complete RGBA surface is prepared for tiled previews. The existing full-image
+methods remain unchanged. THPS3/later games, collision and overlays retain their
+existing rendering paths.
+
+All 14 focused cases pass: 13 synthetic cases and original Hangar art at
+2064x1344, including regional edges and the actual Shared tile bridge. Invalid
+rectangles, malformed metadata, cancellation and malformed record-offset
+arithmetic are covered. These establish parity with the existing reader, not an
+independent engine-fidelity result. The original LZ77 helper remains bounded to
+one MiB per decode and does not cancel internally; checks surround each call.
+
+Final Full portable/test/Windows builds: 313/625/290 warnings, zero errors/no new
+scoped findings. All ten source/PDB bindings and 18 deployment pairs match.
+The initial source passed 14 cases but had four validation-style findings and
+one synchronous fixture-read finding. Equivalent overflow helpers and async
+fixture reading repaired them; that earlier result stays separate. The qualified
+GBC cohort was not repeated. Original 310 status records/staging and 26 protected
+paths remain.
+
+Receipt: `Multitool.Shared/docs/validation/nmt-gba-map-regions-20261017.json`.
+Actual native panning/source replacement, wider GBA families, platform and release
+readiness remain open. No GUI was launched. Next investigation is actual static
+PSX native admission; packet-color, display-domain modulation, visibility,
+animation and unsupported materials must retain fallback until represented.
+The full M1-M6/TB1-TB6 program remains active.
+
+## Previous GBC regional-map checkpoint - October 17
 
 Source `e4d117480b942d3d3b65355f714321798f4d6ab5` adopts exact clean Shared
 `7bd758a7c162f33635793db74dd2b426aca2ec45`. THPS1/2/3 GBC art previews now
