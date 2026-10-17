@@ -32,6 +32,12 @@ public sealed class GbcThps1LevelCatalog
     private readonly byte[] _rom;
     private readonly byte[][] _tiles;
 
+    /// <summary>Serializes bounded first preparation without publishing a canceled or incomplete level snapshot.</summary>
+    private readonly object _regionPreparationGate = new();
+
+    /// <summary>Retains at most one sixteen-KiB VRAM plus sixty-four-byte palette snapshot for each fixed catalog level.</summary>
+    private readonly byte[]?[] _regionMemory = new byte[LevelCount][];
+
     private GbcThps1LevelCatalog(byte[] rom, Level[] levels, byte[][] tiles, byte[][] attributes, byte[][] palettes)
     {
         _rom = rom;
@@ -225,6 +231,84 @@ public sealed class GbcThps1LevelCatalog
 
         return GbcGraphics.RenderTilemap(vram, _tiles[index], _attributes[index], _palettes[index],
             level.WidthTiles, level.HeightTiles, false);
+    }
+
+    /// <summary>Decodes only hardware cells intersecting a borrowed packed RGBA region, without creating a whole-image raster.</summary>
+    /// <param name="levelIndex">The existing immutable catalog level index.</param>
+    /// <param name="left">The nonnegative source-space left edge of the requested region.</param>
+    /// <param name="top">The nonnegative source-space top edge of the requested region.</param>
+    /// <param name="width">The positive requested pixel width, also the packed destination row stride.</param>
+    /// <param name="height">The positive requested pixel height.</param>
+    /// <param name="destination">Exactly width times height times four caller-owned RGBA bytes, borrowed only during this call.</param>
+    /// <param name="token">Cancels preparation, initialization and each decoded cell or copied row.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The level, coordinates, dimensions or representable far edges are invalid.</exception>
+    /// <exception cref="ArgumentException">The destination does not match the exact representable packed byte count.</exception>
+    /// <exception cref="OperationCanceledException">Rendering is canceled; the caller must discard partial destination pixels.</exception>
+    /// <remarks>Every requested pixel is initialized. Pixels to the right or below the authored image remain transparent
+    /// black, including a completely outside request. VRAM and palette preparation are retained at most once per
+    /// catalog level; tile pixels are never cached here. Inputs stay immutable and no destination ownership transfers.</remarks>
+    public void RenderBackgroundRegion(int levelIndex, int left, int top, int width, int height,
+        Memory<byte> destination, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var level = GetLevel(levelIndex);
+        var region = GbcRegionRaster.Initialize(left, top, width, height, destination, token);
+        if (left >= level.PixelWidth || top >= level.PixelHeight)
+        {
+            return;
+        }
+        var prepared = GetRegionMemory(level, token);
+        var output = destination.Span;
+        Span<Rgba32> cell = stackalloc Rgba32[64];
+        var lastColumn = (Math.Min(region.Right, level.PixelWidth) - 1) / 8;
+        var lastRow = (Math.Min(region.Bottom, level.PixelHeight) - 1) / 8;
+        for (var row = top / 8; row <= lastRow; row++)
+        {
+            token.ThrowIfCancellationRequested();
+            for (var column = left / 8; column <= lastColumn; column++)
+            {
+                token.ThrowIfCancellationRequested();
+                var index = row * level.WidthTiles + column;
+                var tile = _tiles[levelIndex][index];
+                var attributes = _attributes[levelIndex][index];
+                var offset = ((attributes & 8) != 0 ? 8192 : 0)
+                             + 4096 + unchecked((sbyte)tile) * 16;
+                GbcGraphics.DecodeCell(prepared.AsSpan(offset, 16),
+                    prepared.AsSpan(16384 + (attributes & 7) * 8, 8), cell,
+                    (attributes & 32) != 0, (attributes & 64) != 0, false, token);
+                GbcRegionRaster.CopyCell(cell, column * 8, row * 8, region, output, token);
+            }
+        }
+        token.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>Publishes one immutable VRAM and palette snapshot per level after cancellable bounded preparation.</summary>
+    /// <param name="level">The original catalog-owned level whose index addresses the fixed-size cache.</param>
+    /// <param name="token">Cancels before locking and between original transfers or decoded tiles.</param>
+    /// <returns>A private sixteen-KiB VRAM snapshot followed by exactly sixty-four palette bytes.</returns>
+    /// <exception cref="OperationCanceledException">Preparation is canceled before the new snapshot is published.</exception>
+    private byte[] GetRegionMemory(Level level, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        lock (_regionPreparationGate)
+        {
+            token.ThrowIfCancellationRequested();
+            if (_regionMemory[level.Index] is { } existing)
+            {
+                return existing;
+            }
+            var prepared = new byte[16384 + 64];
+            foreach (var transfer in level.Transfers)
+            {
+                token.ThrowIfCancellationRequested();
+                _rom.AsSpan(transfer.Data.RomOffset, transfer.Data.Bytes)
+                    .CopyTo(prepared.AsSpan(transfer.VramBank * 8192 + transfer.VramAddress - 0x8000));
+            }
+            _palettes[level.Index].CopyTo(prepared, 16384);
+            token.ThrowIfCancellationRequested();
+            _regionMemory[level.Index] = prepared;
+            return prepared;
+        }
     }
 
     public byte[] ReadDescriptor(int index)

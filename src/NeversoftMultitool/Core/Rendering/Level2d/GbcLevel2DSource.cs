@@ -7,7 +7,7 @@ using Slfx77.Multitool.Media.Images;
 namespace NeversoftMultitool.Core.Rendering.Level2d;
 
 /// <summary>A source-owned initial GBC level background, with a separate native diagnostic where decoded.</summary>
-public sealed class GbcLevel2DSource : ILevel2DSource
+public sealed class GbcLevel2DSource : ILevel2DRegionSource
 {
     public const string EntrySuffix = ".lvl.gbc";
 
@@ -16,6 +16,9 @@ public sealed class GbcLevel2DSource : ILevel2DSource
 
     private static readonly IReadOnlyList<Level2DLayer> ArtOnly = Array.AsReadOnly<Level2DLayer>([Level2DLayer.Art]);
     private readonly Func<CancellationToken, Image<Rgba32>> _renderBackground;
+
+    /// <summary>Initializes the immutable optional regional route alongside the original full-render delegates.</summary>
+    private Action<int, int, int, int, Memory<byte>, CancellationToken>? BackgroundRegion { get; init; }
     private readonly Func<CancellationToken, Image<Rgba32>>? _renderDiagnostic;
 
     private GbcLevel2DSource(int levelIndex, string name, int width, int height, string titleLabel,
@@ -58,6 +61,44 @@ public sealed class GbcLevel2DSource : ILevel2DSource
         return new Level2DRender(image.Width, image.Height, rgba);
     }
 
+    /// <summary>Exposes direct region dimensions for authored art only, preserving diagnostic-layer fallback.</summary>
+    /// <param name="layer">The source layer whose regional capability is requested.</param>
+    /// <param name="width">Original art width on success; otherwise zero.</param>
+    /// <param name="height">Original art height on success; otherwise zero.</param>
+    /// <returns>True only for the native background art layer.</returns>
+    /// <remarks>The collision diagnostic has its own pixel frame; no alignment with background art is asserted.</remarks>
+    public bool TryGetLayerSize(Level2DLayer layer, out int width, out int height)
+    {
+        var supported = layer == Level2DLayer.Art && BackgroundRegion is not null;
+        width = supported ? Width : 0;
+        height = supported ? Height : 0;
+        return supported;
+    }
+
+    /// <summary>Decodes original background cells directly into a bounded borrowed packed RGBA destination.</summary>
+    /// <param name="layer">Only authored art supports regional rendering.</param>
+    /// <param name="left">Nonnegative source X of the requested rectangle.</param>
+    /// <param name="top">Nonnegative source Y of the requested rectangle.</param>
+    /// <param name="width">Positive requested width and packed row stride, including right padding.</param>
+    /// <param name="height">Positive requested height, including bottom padding.</param>
+    /// <param name="destination">Exactly width times height times four bytes borrowed until completion.</param>
+    /// <param name="token">Cancels the original catalog's preparation, clearing and cell decoding.</param>
+    /// <exception cref="ArgumentException">The layer is unsupported or the exact output byte extent is invalid.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Coordinates, extents or far edges are invalid.</exception>
+    /// <exception cref="OperationCanceledException">The source request is canceled.</exception>
+    /// <remarks>Right and bottom padding is transparent black. Existing full rendering, export and diagnostic
+    /// interpretation remain independent; no complete background image is prepared for this route.</remarks>
+    public void RenderRegion(Level2DLayer layer, int left, int top, int width, int height, Memory<byte> destination,
+        CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        if (layer != Level2DLayer.Art || BackgroundRegion is not { } render)
+        {
+            throw new ArgumentException("This GBC layer does not support regional rendering.", nameof(layer));
+        }
+        render(left, top, width, height, destination, token);
+    }
+
     /// <summary>A name hint for synthetic rows; LoadLevels separately proves cartridge identity.</summary>
     public static bool Supports(string fileName)
     {
@@ -80,7 +121,11 @@ public sealed class GbcLevel2DSource : ILevel2DSource
             var thps1 = GbcThps1LevelCatalog.Load(rom, token);
             return Array.AsReadOnly(thps1.Levels.Select(level => new GbcLevel2DSource(level.Index, level.Name,
                 level.PixelWidth, level.PixelHeight, "THPS1", thps1.RomSha256,
-                cancellation => thps1.RenderBackground(level.Index, cancellation))).ToArray());
+                cancellation => thps1.RenderBackground(level.Index, cancellation))
+            {
+                BackgroundRegion = (left, top, width, height, destination, cancellation) =>
+                    thps1.RenderBackgroundRegion(level.Index, left, top, width, height, destination, cancellation)
+            }).ToArray());
         }
 
         if (GbcThps2LevelCatalog.IsSupported(rom))
@@ -88,14 +133,22 @@ public sealed class GbcLevel2DSource : ILevel2DSource
             var thps2 = GbcThps2LevelCatalog.Load(rom, token);
             return Array.AsReadOnly(thps2.Levels.Select(level => new GbcLevel2DSource(level.Index, level.Name,
                 level.PixelWidth, level.PixelHeight, "THPS2", thps2.RomSha256,
-                cancellation => thps2.RenderBackground(level.Index, cancellation))).ToArray());
+                cancellation => thps2.RenderBackground(level.Index, cancellation))
+            {
+                BackgroundRegion = (left, top, width, height, destination, cancellation) =>
+                    thps2.RenderBackgroundRegion(level.Index, left, top, width, height, destination, cancellation)
+            }).ToArray());
         }
 
         var catalog = GbcThps3LevelCatalog.Load(rom, token);
         return Array.AsReadOnly(catalog.Levels.Select(level => new GbcLevel2DSource(level.Index, level.Name,
             level.PixelWidth, level.PixelHeight, "THPS3", catalog.RomSha256,
             cancellation => catalog.RenderBackground(level.Index, cancellation),
-            cancellation => catalog.RenderCollisionDiagnostic(level.Index, cancellation))).ToArray());
+            cancellation => catalog.RenderCollisionDiagnostic(level.Index, cancellation))
+        {
+            BackgroundRegion = (left, top, width, height, destination, cancellation) =>
+                catalog.RenderBackgroundRegion(level.Index, left, top, width, height, destination, cancellation)
+        }).ToArray());
     }
 
     /// <summary>Encodes one native-resolution layer into a protected sibling stage before publishing its PNG.</summary>

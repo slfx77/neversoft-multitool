@@ -103,9 +103,35 @@ public static class GbcGraphics
         }
     }
 
-    private static void DrawCell(Image<Rgba32> output, ReadOnlySpan<byte> tile, ReadOnlySpan<byte> palette,
-        int left, int top, bool flipX, bool flipY, bool transparentZero)
+    /// <summary>Decodes one complete hardware cell into borrowed row-major pixels without allocating an image.</summary>
+    /// <param name="tile">Exactly sixteen bytes containing the two bitplanes for one eight-by-eight cell.</param>
+    /// <param name="palette">Exactly eight little-endian RGB555 bytes for this cell's four colors.</param>
+    /// <param name="pixels">Exactly sixty-four caller-owned destination pixels, written in row-major order.</param>
+    /// <param name="flipX">Reverses the source columns before writing the destination.</param>
+    /// <param name="flipY">Reverses the source rows before writing the destination.</param>
+    /// <param name="transparentZero">Writes transparent black for index zero, as the existing sprite policy requires.</param>
+    /// <param name="cancellationToken">Cancels before decoding, between rows and before successful return.</param>
+    /// <exception cref="ArgumentException">A source or destination has an incomplete or oversized cell extent.</exception>
+    /// <exception cref="OperationCanceledException">Decoding is canceled; the caller must discard partial destination pixels.</exception>
+    /// <remarks>Bank selection and signed tile addressing remain the caller's responsibility. Inputs stay borrowed
+    /// and unchanged. Only fixed-size stack buffers are used; no destination or image ownership is acquired.</remarks>
+    public static void DecodeCell(ReadOnlySpan<byte> tile, ReadOnlySpan<byte> palette, Span<Rgba32> pixels,
+        bool flipX, bool flipY, bool transparentZero = false, CancellationToken cancellationToken = default)
     {
+        if (tile.Length != 16)
+        {
+            throw new ArgumentException("A GBC cell requires exactly 16 tile bytes", nameof(tile));
+        }
+        if (palette.Length != 8)
+        {
+            throw new ArgumentException("A GBC cell requires exactly 8 palette bytes", nameof(palette));
+        }
+        if (pixels.Length != 64)
+        {
+            throw new ArgumentException("A GBC cell requires exactly 64 destination pixels", nameof(pixels));
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+
         Span<byte> indices = stackalloc byte[64];
         DecodeTile(tile, indices);
         Span<Rgba32> colors = stackalloc Rgba32[4];
@@ -121,9 +147,34 @@ public static class GbcGraphics
 
         for (var y = 0; y < 8; y++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             for (var x = 0; x < 8; x++)
             {
-                output[left + x, top + y] = colors[indices[(flipY ? 7 - y : y) * 8 + (flipX ? 7 - x : x)]];
+                pixels[y * 8 + x] = colors[indices[(flipY ? 7 - y : y) * 8 + (flipX ? 7 - x : x)]];
+            }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>Copies one decoded cell into the existing whole-map or sprite image without changing its placement.</summary>
+    /// <param name="output">The existing caller-owned complete image.</param>
+    /// <param name="tile">The already selected sixteen-byte tile from the caller's VRAM bank.</param>
+    /// <param name="palette">The caller's selected eight-byte palette.</param>
+    /// <param name="left">The unchanged image-space left edge.</param>
+    /// <param name="top">The unchanged image-space top edge.</param>
+    /// <param name="flipX">The original cell's horizontal flip.</param>
+    /// <param name="flipY">The original cell's vertical flip.</param>
+    /// <param name="transparentZero">The existing map or sprite index-zero policy.</param>
+    private static void DrawCell(Image<Rgba32> output, ReadOnlySpan<byte> tile, ReadOnlySpan<byte> palette,
+        int left, int top, bool flipX, bool flipY, bool transparentZero)
+    {
+        Span<Rgba32> pixels = stackalloc Rgba32[64];
+        DecodeCell(tile, palette, pixels, flipX, flipY, transparentZero, CancellationToken.None);
+        for (var y = 0; y < 8; y++)
+        {
+            for (var x = 0; x < 8; x++)
+            {
+                output[left + x, top + y] = pixels[y * 8 + x];
             }
         }
     }
