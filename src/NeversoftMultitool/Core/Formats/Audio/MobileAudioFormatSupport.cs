@@ -43,7 +43,7 @@ internal static class MobileAudioFormatSupport
     /// <exception cref="ArgumentNullException">The source is null.</exception>
     /// <exception cref="IOException">Original access or retained input retirement fails.</exception>
     /// <exception cref="OperationCanceledException">The caller cancels inspection.</exception>
-    /// <remarks>Forward-only prefix inputs are inspected directly; sources with only ReadBytes retain their
+    /// <remarks>Forward-only AMR inputs are inspected directly; MP3 uses the existing seekable snapshot. Sources with only ReadBytes retain their
     /// compatibility buffering. The caller retains the archive or source lease until any failed retirement drains.</remarks>
     internal static byte[] ReadContentProbeData(AssetSource source, out bool isCompletePayload,
         CancellationToken cancellationToken = default)
@@ -51,12 +51,12 @@ internal static class MobileAudioFormatSupport
         return ReadContentProbeData(source, out isCompletePayload, out _, false, cancellationToken);
     }
 
-    /// <summary>Inspects AMR with bounded reads while preserving other mobile content routing.</summary>
+    /// <summary>Inspects AMR and MP3 with bounded reads while preserving other mobile content routing.</summary>
     /// <param name="path">The original physical candidate, including its format-bearing filename.</param>
-    /// <param name="isCompletePayload">False for bounded AMR or existing VAG/KVAG discriminators.</param>
-    /// <param name="streamedInfo">Complete AMR metadata, or null for malformed AMR and other formats.</param>
+    /// <param name="isCompletePayload">False for bounded AMR/MP3 or existing VAG/KVAG discriminators.</param>
+    /// <param name="streamedInfo">Complete AMR or MP3 metadata, or null for malformed content and other formats.</param>
     /// <param name="cancellationToken">Cancels opening and bounded inspection.</param>
-    /// <returns>The AMR discriminator or the unchanged original content-probe bytes.</returns>
+    /// <returns>The AMR/MP3 discriminator or the unchanged original content-probe bytes.</returns>
     /// <exception cref="IOException">Original source access or cursor retirement fails.</exception>
     /// <exception cref="OperationCanceledException">Inspection is canceled.</exception>
     internal static byte[] ReadContentProbeData(string path, out bool isCompletePayload, out Info? streamedInfo,
@@ -64,12 +64,13 @@ internal static class MobileAudioFormatSupport
         => ReadContentProbeData(new FileSystemAssetSource(path), out isCompletePayload, out streamedInfo,
             cancellationToken);
 
-    /// <summary>Classifies the original AMR occurrence without an encoded array or forward-only snapshot.</summary>
+    /// <summary>Classifies the original AMR or MP3 occurrence without an encoded heap array.</summary>
     /// <param name="source">The caller-retained loose or archived occurrence.</param>
-    /// <param name="isCompletePayload">False when the returned six bytes are only an AMR discriminator.</param>
-    /// <param name="streamedInfo">Validated AMR metadata; null does not make a discriminator a complete payload.</param>
+    /// <param name="isCompletePayload">False when returned bytes are only an AMR/MP3 discriminator.</param>
+    /// <param name="streamedInfo">Validated AMR or MP3 metadata; null does not make a discriminator a complete payload.</param>
     /// <param name="cancellationToken">Cancels each bounded read and owned cursor retirement.</param>
-    /// <returns>The AMR prefix, otherwise the existing complete or VAG/KVAG discriminator bytes.</returns>
+    /// <returns>The AMR/MP3 prefix, otherwise the existing complete or VAG/KVAG discriminator bytes.</returns>
+    /// <remarks>Forward-only MP3 inputs use the existing Shared seekable snapshot; AMR scans directly.</remarks>
     /// <exception cref="IOException">Original input or retirement fails, retaining existing owner markers.</exception>
     /// <exception cref="OperationCanceledException">Inspection is canceled.</exception>
     internal static byte[] ReadContentProbeData(AssetSource source, out bool isCompletePayload,
@@ -81,14 +82,14 @@ internal static class MobileAudioFormatSupport
     /// <summary>Shares bounded discriminator ownership while retaining complete-payload compatibility callers.</summary>
     /// <param name="source">The borrowed original candidate.</param>
     /// <param name="isCompletePayload">Whether returned bytes are the complete encoded input.</param>
-    /// <param name="streamedInfo">Optional validated AMR metadata, never a guessed partial-payload result.</param>
-    /// <param name="streamAmr">Whether the caller explicitly accepts bounded AMR metadata instead of complete bytes.</param>
+    /// <param name="streamedInfo">Optional validated AMR or MP3 metadata, never a guessed partial-payload result.</param>
+    /// <param name="streamMobile">Whether the caller explicitly accepts bounded AMR/MP3 metadata instead of complete bytes.</param>
     /// <param name="cancellationToken">Cancels opening, each bounded read and fallback admission.</param>
     /// <returns>The exact discriminator or unchanged complete-payload fallback.</returns>
     /// <exception cref="IOException">Original access or owned cursor retirement fails.</exception>
     /// <exception cref="OperationCanceledException">The caller cancels inspection.</exception>
     private static byte[] ReadContentProbeData(AssetSource source, out bool isCompletePayload,
-        out Info? streamedInfo, bool streamAmr, CancellationToken cancellationToken)
+        out Info? streamedInfo, bool streamMobile, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
@@ -114,12 +115,19 @@ internal static class MobileAudioFormatSupport
                 {
                     prefix = prefix.AsSpan(0, read).ToArray();
                 }
-                var info = streamAmr && prefix.AsSpan().StartsWith("#!AMR"u8)
-                    ? AmrStreamProbe.ReadAfterPrefix(input, prefix, cancellationToken) : null;
+                Info? info = null;
+                if (streamMobile && prefix.AsSpan().StartsWith("#!AMR"u8))
+                {
+                    info = AmrStreamProbe.ReadAfterPrefix(input, prefix, cancellationToken);
+                }
+                else if (streamMobile && StreamedContentFormat(prefix) == "MP3")
+                {
+                    info = ProbeMp3AfterPrefix(input, prefix, cancellationToken);
+                }
                 return (Prefix: prefix, Metadata: info);
             }, cancellationToken);
             var prefix = inspected.Prefix;
-            if (streamAmr && prefix.AsSpan().StartsWith("#!AMR"u8))
+            if (streamMobile && StreamedContentFormat(prefix) is not null)
             {
                 isCompletePayload = false;
                 streamedInfo = inspected.Metadata;
@@ -139,6 +147,76 @@ internal static class MobileAudioFormatSupport
         var data = source.ReadBytes();
         cancellationToken.ThrowIfCancellationRequested();
         return data;
+    }
+
+    /// <summary>Inspects MP3 metadata from the same cursor that supplied its discriminator.</summary>
+    /// <param name="input">The borrowed normalized cursor, immediately after its actual prefix bytes.</param>
+    /// <param name="prefix">The exact already-read bytes, replayed once for a forward-only snapshot.</param>
+    /// <param name="cancellationToken">Cancels bounded replay, remaining input capture and frame inspection.</param>
+    /// <returns>The existing strict or recovered metadata, or null for malformed content.</returns>
+    /// <exception cref="IOException">Input, temporary storage or ordered snapshot retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <remarks>The enclosing audio input owner retains the original cursor and source lease. Seekable inputs
+    /// need no copy; forward-only capture uses Shared's generated snapshot and the previous byte-array extent
+    /// ceiling. The sixty-four MiB format limit is checked after capture, without a payload heap allocation.</remarks>
+    private static Info? ProbeMp3AfterPrefix(Stream input, byte[] prefix, CancellationToken cancellationToken)
+    {
+        if (input.CanSeek)
+        {
+            input.Position = 0;
+            return MobileMp3StreamProbe.Read(input, cancellationToken);
+        }
+
+        SeekableInputSnapshot? snapshot = null;
+        Info? result = null;
+        Exception? failure = null;
+        try
+        {
+            snapshot = SeekableInputSnapshot.CreateGenerated((output, token) =>
+                CopyMp3ProbeInputAsync(input, output, prefix, token).GetAwaiter().GetResult(),
+                Array.MaxLength, cancellationToken);
+            result = MobileMp3StreamProbe.Read(snapshot.Stream, cancellationToken);
+            return result;
+        }
+        catch (Exception error)
+        {
+            failure = error;
+            throw;
+        }
+        finally
+        {
+            if (snapshot is not null)
+            {
+                AudioSourceInput.RetireSnapshot(snapshot, failure, result);
+            }
+        }
+    }
+
+    /// <summary>Completes the bounded prefix replay before Shared publishes its generated snapshot.</summary>
+    /// <param name="input">The retained forward-only cursor positioned after the prefix.</param>
+    /// <param name="output">Shared's bounded generated-output cursor, borrowed until this task completes.</param>
+    /// <param name="prefix">The actual discriminator bytes to write exactly once.</param>
+    /// <param name="cancellationToken">Cancels both prefix writing and each remaining copy boundary.</param>
+    /// <returns>Completion after the original carrier has been captured without an encoded array.</returns>
+    /// <exception cref="IOException">Source reading or snapshot writing fails.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    private static async Task CopyMp3ProbeInputAsync(Stream input, Stream output, byte[] prefix,
+        CancellationToken cancellationToken)
+    {
+        await output.WriteAsync(prefix, cancellationToken).ConfigureAwait(false);
+        await input.CopyToAsync(output, 64 * 1024, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Identifies formats whose complete metadata can be inspected without an encoded array.</summary>
+    /// <param name="prefix">The original at-most-six-byte content discriminator.</param>
+    /// <returns>The stable AMR or MP3 identifier, or null for other signatures.</returns>
+    internal static string? StreamedContentFormat(ReadOnlySpan<byte> prefix)
+    {
+        if (prefix.StartsWith("#!AMR"u8))
+        {
+            return "AMR";
+        }
+        return prefix.Length > 1 && prefix[0] == 0xff && (prefix[1] & 0xe0) == 0xe0 ? "MP3" : null;
     }
 
     /// <summary>Retains the original full parser for mobile signatures that can compete with raw VAG bytes.</summary>
@@ -166,7 +244,7 @@ internal static class MobileAudioFormatSupport
             {
                 return Probe(data);
             }
-            if (data.AsSpan().StartsWith("#!AMR"u8))
+            if (StreamedContentFormat(data) is not null)
             {
                 return streamedInfo;
             }
@@ -306,8 +384,11 @@ internal static class MobileAudioFormatSupport
             offset, length, padding);
     }
 
-    // Framing cursor only: the shared parser validates stream-wide consistency.
-    private static int MpegFrameLength(ReadOnlySpan<byte> data, bool leadingFragment = false)
+    /// <summary>Reads one MPEG framing length while leaving complete-stream admission to the strict parser.</summary>
+    /// <param name="data">At least one complete four-byte MPEG header.</param>
+    /// <param name="leadingFragment">Allows the existing leading fragment's reserved-emphasis header.</param>
+    /// <returns>The declared frame length, or zero for unsupported header fields.</returns>
+    internal static int MpegFrameLength(ReadOnlySpan<byte> data, bool leadingFragment = false)
     {
         if (data.Length < 4)
         {
@@ -589,33 +670,79 @@ internal static class MobileAudioFormatSupport
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
-        return ConvertCompressedToWav(null, null, stem, outputDirectory, transcoder, cancellationToken, source);
+        return ConvertCompressedToWav(null, null, stem, outputDirectory, transcoder, cancellationToken, source, "AMR");
+    }
+
+    /// <summary>Converts one MP3 occurrence through bounded source preparation and the existing mobile decoder.</summary>
+    /// <param name="source">The borrowed occurrence whose lease remains with the caller.</param>
+    /// <param name="stem">The original planned output stem.</param>
+    /// <param name="outputDirectory">The existing transactional output destination.</param>
+    /// <param name="cancellationToken">Cancels inspection, staging, decoding and publication.</param>
+    /// <returns>The existing malformed, codec, output or successful mobile conversion result.</returns>
+    /// <exception cref="IOException">Source access or owned-input retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    internal static AudioConvertResult ConvertMp3SourceToWav(AssetSource source, string stem,
+        string outputDirectory, CancellationToken cancellationToken = default)
+        => ConvertMp3SourceToWav(source, stem, outputDirectory, null, cancellationToken);
+
+    /// <summary>Stages only the original strict or recovered MP3 range before closing its source and decoding.</summary>
+    /// <param name="source">The original occurrence, retained by the caller until marked retirement finishes.</param>
+    /// <param name="stem">The unchanged planned stem.</param>
+    /// <param name="outputDirectory">The original destination.</param>
+    /// <param name="transcoder">The existing optional prepared-path decoder; null uses strict mobile FFmpeg.</param>
+    /// <param name="cancellationToken">The original preparation and conversion token.</param>
+    /// <returns>The existing result, including the exact recovered-prefix and padding notice.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="IOException">Original access, staging or retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled after owned cleanup.</exception>
+    internal static AudioConvertResult ConvertMp3SourceToWav(AssetSource source, string stem,
+        string outputDirectory, AudioPcmTranscoder? transcoder, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        return ConvertCompressedToWav(null, null, stem, outputDirectory, transcoder, cancellationToken, source, "MP3");
     }
 
     /// <summary>Stages exactly the admitted carrier range and publishes matching PCM16 without buffering the output WAV.</summary>
-    /// <param name="data">The borrowed byte carrier, or null when an AMR source is supplied.</param>
-    /// <param name="info">The byte probe metadata, or null until the AMR source is captured.</param>
+    /// <param name="data">The borrowed byte carrier, or null when an AMR or MP3 source is supplied.</param>
+    /// <param name="info">The byte probe metadata, or null until the source is inspected.</param>
     /// <param name="stem">The original output stem.</param>
     /// <param name="outputDirectory">The destination used by existing transactional publication.</param>
     /// <param name="transcoder">The optional prepared-path decoder, retaining the child input until it completes.</param>
     /// <param name="cancellationToken">The original preparation/decoder/publication token.</param>
-    /// <param name="amrSource">The optional AMR occurrence, captured and closed before decoding; byte callers leave null.</param>
+    /// <param name="source">The optional occurrence, captured and closed before decoding; byte callers leave null.</param>
+    /// <param name="sourceFormat">The AMR or MP3 source interpretation; byte callers leave null.</param>
     /// <returns>The original result after input retirement; successful output retains the exact recovery notice.</returns>
     /// <exception cref="OperationCanceledException">Cancellation escapes with its original token after cleanup.</exception>
     /// <exception cref="IOException">Private input retirement fails with the retained owner and completed result.</exception>
     private static AudioConvertResult ConvertCompressedToWav(byte[]? data, Info? info, string stem,
         string outputDirectory, AudioPcmTranscoder? transcoder, CancellationToken cancellationToken,
-        AssetSource? amrSource = null)
+        AssetSource? source = null, string? sourceFormat = null)
     {
         MediaProcessInputFile? prepared = null;
         AudioConvertResult? result = null;
         Exception? failure = null;
-        var sourcePrepared = amrSource is null;
+        var sourcePrepared = source is null;
         try
         {
-            if (amrSource is not null)
+            if (source is not null && sourceFormat == "MP3")
             {
-                AudioSourceInput.ExecuteReadable(amrSource, input =>
+                AudioSourceInput.Execute(source, input =>
+                {
+                    info = MobileMp3StreamProbe.Read(input, cancellationToken);
+                    if (info is not null)
+                    {
+                        using var range = new BorrowedReadOnlyRangeStream(input, info.PayloadOffset,
+                            info.PayloadLength ?? input.Length, cancellationToken);
+                        prepared = PrepareCompressedSourceInputAsync(range, cancellationToken).GetAwaiter().GetResult();
+                    }
+                    return prepared?.Length ?? 0;
+                }, cancellationToken);
+                sourcePrepared = true;
+            }
+            else if (source is not null)
+            {
+                AudioSourceInput.ExecuteReadable(source, input =>
                 {
                     // Publish the owner before source closure, including a failed closure.
                     prepared = PrepareCompressedSourceInputAsync(input, cancellationToken).GetAwaiter().GetResult();
@@ -628,7 +755,7 @@ internal static class MobileAudioFormatSupport
             }
             if (info is null)
             {
-                result = new AudioConvertResult { ErrorMessage = "Invalid or truncated AMR audio" };
+                result = new AudioConvertResult { ErrorMessage = $"Invalid or truncated {sourceFormat ?? "AMR"} audio" };
             }
             else
             {
