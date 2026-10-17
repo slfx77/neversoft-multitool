@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Runtime.ExceptionServices;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Audio;
 using Slfx77.Multitool.Media.Processes;
 using NeversoftMultitool.Core.Formats.Video;
 
@@ -11,6 +12,8 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// <summary>Content-based mobile stream routing, including misleading DAT and VAG names.</summary>
 internal static class MobileAudioFormatSupport
 {
+    private const int MaximumOggBytes = 64 * 1024 * 1024;
+
     public static bool NeedsContentProbe(string path)
     {
         return Path.GetExtension(path).ToLowerInvariant()
@@ -43,7 +46,7 @@ internal static class MobileAudioFormatSupport
     /// <exception cref="ArgumentNullException">The source is null.</exception>
     /// <exception cref="IOException">Original access or retained input retirement fails.</exception>
     /// <exception cref="OperationCanceledException">The caller cancels inspection.</exception>
-    /// <remarks>Forward-only AMR inputs are inspected directly; MP3 uses the existing seekable snapshot. Sources with only ReadBytes retain their
+    /// <remarks>Forward-only AMR and Ogg inputs are inspected directly; MP3 uses the existing seekable snapshot. Sources with only ReadBytes retain their
     /// compatibility buffering. The caller retains the archive or source lease until any failed retirement drains.</remarks>
     internal static byte[] ReadContentProbeData(AssetSource source, out bool isCompletePayload,
         CancellationToken cancellationToken = default)
@@ -51,12 +54,12 @@ internal static class MobileAudioFormatSupport
         return ReadContentProbeData(source, out isCompletePayload, out _, false, cancellationToken);
     }
 
-    /// <summary>Inspects AMR and MP3 with bounded reads while preserving other mobile content routing.</summary>
+    /// <summary>Inspects AMR, MP3 and Ogg/Vorbis with bounded reads while preserving other mobile content routing.</summary>
     /// <param name="path">The original physical candidate, including its format-bearing filename.</param>
-    /// <param name="isCompletePayload">False for bounded AMR/MP3 or existing VAG/KVAG discriminators.</param>
-    /// <param name="streamedInfo">Complete AMR or MP3 metadata, or null for malformed content and other formats.</param>
+    /// <param name="isCompletePayload">False for bounded AMR/MP3/OGG or existing VAG/KVAG discriminators.</param>
+    /// <param name="streamedInfo">Complete AMR, MP3 or Ogg/Vorbis metadata, or null for malformed content and other formats.</param>
     /// <param name="cancellationToken">Cancels opening and bounded inspection.</param>
-    /// <returns>The AMR/MP3 discriminator or the unchanged original content-probe bytes.</returns>
+    /// <returns>The AMR/MP3/OGG discriminator or the unchanged original content-probe bytes.</returns>
     /// <exception cref="IOException">Original source access or cursor retirement fails.</exception>
     /// <exception cref="OperationCanceledException">Inspection is canceled.</exception>
     internal static byte[] ReadContentProbeData(string path, out bool isCompletePayload, out Info? streamedInfo,
@@ -64,13 +67,13 @@ internal static class MobileAudioFormatSupport
         => ReadContentProbeData(new FileSystemAssetSource(path), out isCompletePayload, out streamedInfo,
             cancellationToken);
 
-    /// <summary>Classifies the original AMR or MP3 occurrence without an encoded heap array.</summary>
+    /// <summary>Classifies the original AMR, MP3 or Ogg/Vorbis occurrence without an encoded heap array.</summary>
     /// <param name="source">The caller-retained loose or archived occurrence.</param>
-    /// <param name="isCompletePayload">False when returned bytes are only an AMR/MP3 discriminator.</param>
-    /// <param name="streamedInfo">Validated AMR or MP3 metadata; null does not make a discriminator a complete payload.</param>
+    /// <param name="isCompletePayload">False when returned bytes are only an AMR/MP3/OGG discriminator.</param>
+    /// <param name="streamedInfo">Validated AMR, MP3 or Ogg/Vorbis metadata; null does not make a discriminator a complete payload.</param>
     /// <param name="cancellationToken">Cancels each bounded read and owned cursor retirement.</param>
-    /// <returns>The AMR/MP3 prefix, otherwise the existing complete or VAG/KVAG discriminator bytes.</returns>
-    /// <remarks>Forward-only MP3 inputs use the existing Shared seekable snapshot; AMR scans directly.</remarks>
+    /// <returns>The AMR/MP3/OGG prefix, otherwise the existing complete or VAG/KVAG discriminator bytes.</returns>
+    /// <remarks>Forward-only MP3 inputs use the existing Shared seekable snapshot; AMR and Ogg scan directly.</remarks>
     /// <exception cref="IOException">Original input or retirement fails, retaining existing owner markers.</exception>
     /// <exception cref="OperationCanceledException">Inspection is canceled.</exception>
     internal static byte[] ReadContentProbeData(AssetSource source, out bool isCompletePayload,
@@ -82,8 +85,8 @@ internal static class MobileAudioFormatSupport
     /// <summary>Shares bounded discriminator ownership while retaining complete-payload compatibility callers.</summary>
     /// <param name="source">The borrowed original candidate.</param>
     /// <param name="isCompletePayload">Whether returned bytes are the complete encoded input.</param>
-    /// <param name="streamedInfo">Optional validated AMR or MP3 metadata, never a guessed partial-payload result.</param>
-    /// <param name="streamMobile">Whether the caller explicitly accepts bounded AMR/MP3 metadata instead of complete bytes.</param>
+    /// <param name="streamedInfo">Optional validated AMR, MP3 or Ogg/Vorbis metadata, never a guessed partial-payload result.</param>
+    /// <param name="streamMobile">Whether the caller explicitly accepts bounded AMR/MP3/OGG metadata instead of complete bytes.</param>
     /// <param name="cancellationToken">Cancels opening, each bounded read and fallback admission.</param>
     /// <returns>The exact discriminator or unchanged complete-payload fallback.</returns>
     /// <exception cref="IOException">Original access or owned cursor retirement fails.</exception>
@@ -119,6 +122,10 @@ internal static class MobileAudioFormatSupport
                 if (streamMobile && prefix.AsSpan().StartsWith("#!AMR"u8))
                 {
                     info = AmrStreamProbe.ReadAfterPrefix(input, prefix, cancellationToken);
+                }
+                else if (streamMobile && prefix.AsSpan().StartsWith("OggS"u8))
+                {
+                    info = OggInfo(OggVorbisContainerReader.Read(input, prefix, MaximumOggBytes, cancellationToken));
                 }
                 else if (streamMobile && StreamedContentFormat(prefix) == "MP3")
                 {
@@ -209,12 +216,16 @@ internal static class MobileAudioFormatSupport
 
     /// <summary>Identifies formats whose complete metadata can be inspected without an encoded array.</summary>
     /// <param name="prefix">The original at-most-six-byte content discriminator.</param>
-    /// <returns>The stable AMR or MP3 identifier, or null for other signatures.</returns>
+    /// <returns>The stable AMR, MP3 or Ogg/Vorbis identifier, or null for other signatures.</returns>
     internal static string? StreamedContentFormat(ReadOnlySpan<byte> prefix)
     {
         if (prefix.StartsWith("#!AMR"u8))
         {
             return "AMR";
+        }
+        if (prefix.StartsWith("OggS"u8))
+        {
+            return "OGG";
         }
         return prefix.Length > 1 && prefix[0] == 0xff && (prefix[1] & 0xe0) == 0xe0 ? "MP3" : null;
     }
@@ -449,151 +460,24 @@ internal static class MobileAudioFormatSupport
         return new Info("AMR", wide ? 16000 : 8000, 1, frames * (wide ? 320L : 160L));
     }
 
-    // Complete single logical stream only. The reader checks framing/CRC and
-    // Vorbis header identity; the codec validates the setup and audio packets.
+    /// <summary>Uses Shared's single-stream Ogg/Vorbis structural gate without narrowing this borrowed-span helper.</summary>
+    /// <param name="data">The complete borrowed carrier, including its original page checksums.</param>
+    /// <returns>The original mobile rate, channels and final granule, or null for unsupported content.</returns>
+    /// <remarks>Comment and setup packet contents remain opaque beyond their existing header identity checks.</remarks>
     private static Info? ProbeVorbis(ReadOnlySpan<byte> data)
-    {
-        var offset = 0;
-        uint serial = 0, sequence = 0;
-        var packets = 0;
-        var packetLength = 0;
-        Span<byte> prefix = stackalloc byte[30];
-        var rate = 0;
-        var channels = 0;
-        long granule = -1;
-        var ended = false;
-        var continued = false;
-        while (offset < data.Length)
-        {
-            var page = data[offset..];
-            if (ended || page.Length < 27 || !page.StartsWith("OggS"u8) || page[4] != 0 || (page[5] & 0xf8) != 0)
-            {
-                return null;
-            }
+        => OggInfo(OggVorbisContainerReader.Read(data));
 
-            var flags = page[5];
-            if ((flags & 1) != 0 != continued || (flags & 2) != 0 != (offset == 0))
-            {
-                return null;
-            }
+    /// <summary>Preserves the mobile metadata shape when adapting Shared's literal Ogg/Vorbis fields.</summary>
+    /// <param name="info">The completed Shared structural metadata, or null for refused content.</param>
+    /// <returns>The same declared timeline with the existing OGG format identifier.</returns>
+    private static Info? OggInfo(OggVorbisContainerInfo? info)
+        => info is null ? null : new Info("OGG", info.SampleRate, info.Channels, info.SampleFrames);
 
-            var pageSerial = BinaryPrimitives.ReadUInt32LittleEndian(page[14..]);
-            if (offset == 0)
-            {
-                serial = pageSerial;
-            }
-
-            if (pageSerial != serial || BinaryPrimitives.ReadUInt32LittleEndian(page[18..]) != sequence++)
-            {
-                return null;
-            }
-
-            var count = page[26];
-            var headerSize = 27 + count;
-            if (page.Length < headerSize)
-            {
-                return null;
-            }
-
-            var pageSize = headerSize;
-            for (var i = 0; i < count; i++)
-            {
-                pageSize += page[27 + i];
-            }
-
-            if (pageSize > page.Length ||
-                PageCrc(page[..pageSize]) != BinaryPrimitives.ReadUInt32LittleEndian(page[22..]))
-            {
-                return null;
-            }
-
-            var payloadOffset = headerSize;
-            for (var i = 0; i < count; i++)
-            {
-                var length = page[27 + i];
-                if (packetLength < prefix.Length)
-                {
-                    page.Slice(payloadOffset, Math.Min(length, prefix.Length - packetLength))
-                        .CopyTo(prefix[packetLength..]);
-                }
-
-                packetLength += length;
-                payloadOffset += length;
-                continued = length == 255;
-                if (continued)
-                {
-                    continue;
-                }
-
-                if (packets < 3)
-                {
-                    if (packetLength < 7 || prefix[0] != packets * 2 + 1 ||
-                        !prefix.Slice(1, 6).SequenceEqual("vorbis"u8))
-                    {
-                        return null;
-                    }
-
-                    if (packets == 0)
-                    {
-                        if (packetLength != 30 || BinaryPrimitives.ReadUInt32LittleEndian(prefix[7..]) != 0 ||
-                            prefix[29] != 1)
-                        {
-                            return null;
-                        }
-
-                        channels = prefix[11];
-                        rate = BinaryPrimitives.ReadInt32LittleEndian(prefix[12..]);
-                        var small = prefix[28] & 15;
-                        var large = prefix[28] >> 4;
-                        if (channels is < 1 or > 8 || rate is < 1 or > 384000 || small < 6 || large < small ||
-                            large > 13)
-                        {
-                            return null;
-                        }
-                    }
-                }
-
-                packets++;
-                packetLength = 0;
-            }
-
-            var pageGranule = BinaryPrimitives.ReadInt64LittleEndian(page[6..]);
-            if (pageGranule < -1 || (pageGranule >= 0 && pageGranule < granule))
-            {
-                return null;
-            }
-
-            if (pageGranule >= 0)
-            {
-                granule = pageGranule;
-            }
-
-            ended = (flags & 4) != 0;
-            if (ended && (continued || pageGranule < 0))
-            {
-                return null;
-            }
-
-            offset += pageSize;
-        }
-
-        return ended && packets > 3 && granule > 0 ? new Info("OGG", rate, channels, granule) : null;
-    }
-
+    /// <summary>Uses Shared's unchanged page checksum without altering the borrowed source bytes.</summary>
+    /// <param name="page">Original page bytes; checksum-field positions are logically zeroed.</param>
+    /// <returns>The existing non-reflected polynomial checksum.</returns>
     internal static uint PageCrc(ReadOnlySpan<byte> page)
-    {
-        uint crc = 0;
-        for (var i = 0; i < page.Length; i++)
-        {
-            crc ^= (uint)(i is >= 22 and < 26 ? 0 : page[i]) << 24;
-            for (var bit = 0; bit < 8; bit++)
-            {
-                crc = (crc & 0x80000000) != 0 ? (crc << 1) ^ 0x04c11db7 : crc << 1;
-            }
-        }
-
-        return crc;
-    }
+        => OggVorbisContainerReader.ComputePageChecksum(page);
 
     /// <summary>Converts supported mobile audio through its existing probes and shared-backed staged processing.</summary>
     /// <param name="format">The caller's original resolved format identifier.</param>
@@ -703,15 +587,47 @@ internal static class MobileAudioFormatSupport
         return ConvertCompressedToWav(null, null, stem, outputDirectory, transcoder, cancellationToken, source, "MP3");
     }
 
+    /// <summary>Stages one Ogg/Vorbis occurrence without materializing its encoded payload.</summary>
+    /// <param name="source">The borrowed occurrence, retained by its caller until input retirement finishes.</param>
+    /// <param name="stem">The original planned output stem.</param>
+    /// <param name="outputDirectory">The destination used by existing transactional PCM publication.</param>
+    /// <param name="cancellationToken">Cancels capture, structural validation, decoding and publication.</param>
+    /// <returns>The existing mobile conversion result after private input retirement.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="IOException">Original source access or owned-input retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    internal static AudioConvertResult ConvertOggSourceToWav(AssetSource source, string stem,
+        string outputDirectory, CancellationToken cancellationToken = default)
+        => ConvertOggSourceToWav(source, stem, outputDirectory, null, cancellationToken);
+
+    /// <summary>Validates a privately staged Ogg carrier after source closure, then uses the existing decoder seam.</summary>
+    /// <param name="source">The original loose or archived occurrence, opened once without owning its archive.</param>
+    /// <param name="stem">The unchanged output stem.</param>
+    /// <param name="outputDirectory">The original transactional destination.</param>
+    /// <param name="transcoder">The existing optional prepared-path decoder; null retains strict mobile FFmpeg.</param>
+    /// <param name="cancellationToken">The original preparation, decoder and publication token.</param>
+    /// <returns>The original malformed, codec, output or successful mobile result.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="IOException">Original access, cursor closure or private input retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled after owned cleanup.</exception>
+    /// <remarks>The complete single-stream gate retains the sixty-four MiB limit without decoding setup packets.</remarks>
+    internal static AudioConvertResult ConvertOggSourceToWav(AssetSource source, string stem,
+        string outputDirectory, AudioPcmTranscoder? transcoder, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        return ConvertCompressedToWav(null, null, stem, outputDirectory, transcoder, cancellationToken, source, "OGG");
+    }
+
     /// <summary>Stages exactly the admitted carrier range and publishes matching PCM16 without buffering the output WAV.</summary>
-    /// <param name="data">The borrowed byte carrier, or null when an AMR or MP3 source is supplied.</param>
+    /// <param name="data">The borrowed byte carrier, or null when an AMR, MP3 or Ogg/Vorbis source is supplied.</param>
     /// <param name="info">The byte probe metadata, or null until the source is inspected.</param>
     /// <param name="stem">The original output stem.</param>
     /// <param name="outputDirectory">The destination used by existing transactional publication.</param>
     /// <param name="transcoder">The optional prepared-path decoder, retaining the child input until it completes.</param>
     /// <param name="cancellationToken">The original preparation/decoder/publication token.</param>
     /// <param name="source">The optional occurrence, captured and closed before decoding; byte callers leave null.</param>
-    /// <param name="sourceFormat">The AMR or MP3 source interpretation; byte callers leave null.</param>
+    /// <param name="sourceFormat">The AMR, MP3 or Ogg/Vorbis source interpretation; byte callers leave null.</param>
     /// <returns>The original result after input retirement; successful output retains the exact recovery notice.</returns>
     /// <exception cref="OperationCanceledException">Cancellation escapes with its original token after cleanup.</exception>
     /// <exception cref="IOException">Private input retirement fails with the retained owner and completed result.</exception>
@@ -745,13 +661,25 @@ internal static class MobileAudioFormatSupport
                 AudioSourceInput.ExecuteReadable(source, input =>
                 {
                     // Publish the owner before source closure, including a failed closure.
-                    prepared = PrepareCompressedSourceInputAsync(input, cancellationToken).GetAwaiter().GetResult();
-                    return prepared.Length;
+                    prepared = sourceFormat == "OGG"
+                        ? PrepareOggSourceInputAsync(input, cancellationToken).GetAwaiter().GetResult()
+                        : PrepareCompressedSourceInputAsync(input, cancellationToken).GetAwaiter().GetResult();
+                    return prepared?.Length ?? 0;
                 }, cancellationToken);
                 sourcePrepared = true;
-                using var inspected = File.OpenRead(prepared!.Path);
-                info = inspected.Length > AmrStreamProbe.MaximumBytes
-                    ? null : AmrStreamProbe.Read(inspected, cancellationToken);
+                if (prepared is not null)
+                {
+                    using var inspected = File.OpenRead(prepared.Path);
+                    if (sourceFormat == "OGG")
+                    {
+                        info = OggInfo(OggVorbisContainerReader.Read(inspected, MaximumOggBytes, cancellationToken));
+                    }
+                    else
+                    {
+                        info = inspected.Length > AmrStreamProbe.MaximumBytes
+                            ? null : AmrStreamProbe.Read(inspected, cancellationToken);
+                    }
+                }
             }
             if (info is null)
             {
@@ -829,6 +757,29 @@ internal static class MobileAudioFormatSupport
         CancellationToken cancellationToken)
     {
         return await MediaProcessInputFile.CreateAsync(input, Array.MaxLength, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Bounds Ogg capture to the mobile limit without normalizing original source or cleanup failures.</summary>
+    /// <param name="input">The observed cursor borrowed inside AudioSourceInput's readable operation.</param>
+    /// <param name="cancellationToken">The original capture token, checked through the overflow sentinel.</param>
+    /// <returns>The owning private input, or null after a cleanly retired oversized capture.</returns>
+    /// <exception cref="IOException">Original source, temporary storage or marked capture retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <remarks>Call only inside AudioSourceInput: its observer rethrows an original source InvalidDataException
+    /// even if this helper returns null. At the retained Shared pin, the copier's own InvalidDataException means
+    /// its configured byte limit was exceeded. Other temporary-file I/O and marked cleanup failures escape.</remarks>
+    private static async Task<MediaProcessInputFile?> PrepareOggSourceInputAsync(Stream input,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await MediaProcessInputFile.CreateAsync(input, MaximumOggBytes, cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidDataException error) when (error.Data["MediaProcessInputFile.CleanupFailure"] is null &&
+            !AudioProcessRetirement.HasRetirement(error))
+        {
+            return null;
+        }
     }
 
     /// <summary>Retires the prepared input once while preserving a primary failure and any completed output result.</summary>

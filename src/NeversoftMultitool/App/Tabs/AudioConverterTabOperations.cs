@@ -671,7 +671,7 @@ internal static partial class AudioConverterTabOperations
         }
 
         if (entry.AudioFormat is "SMAF" or "MIDI" or "DSP" or "THAW XMA" or "WAV" or "WMA" or "VID" or "FSB3" or "DEE" or "SMO" or "PMF" or "PCM" or "SND" or "VAG" or "KVAG"
-            or "PS3 MP3" or "PS3 FSB3" or "XMA1" or "XA" or "PSS" or "GAX" or "AMR" or "MP3")
+            or "PS3 MP3" or "PS3 FSB3" or "XMA1" or "XA" or "PSS" or "GAX" or "AMR" or "MP3" or "OGG")
         {
             return ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions,
                 cancellationToken: cancellationToken);
@@ -908,7 +908,7 @@ internal static partial class AudioConverterTabOperations
         var data = parent.AudioFormat.Equals("WAV", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat.Equals("WMA", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat.Equals("VID", StringComparison.OrdinalIgnoreCase)
-            || parent.AudioFormat is "ADX" or "AMR" or "MP3"
+            || parent.AudioFormat is "ADX" or "AMR" or "MP3" or "OGG"
             || parent.AudioFormat == "PMF"
             || parent.AudioFormat == "PSS"
             || parent.AudioFormat == "PCM"

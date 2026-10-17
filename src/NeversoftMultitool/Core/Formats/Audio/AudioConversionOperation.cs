@@ -261,6 +261,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             return MobileAudioFormatSupport.ConvertMp3SourceToWav(source, stem, output, cancellationToken);
         }
 
+        if (request.Payload is null && request.AudioFormat == "OGG")
+        {
+            return MobileAudioFormatSupport.ConvertOggSourceToWav(source, stem, output, cancellationToken);
+        }
+
         var data = request.Payload ?? source.ReadBytes();
         cancellationToken.ThrowIfCancellationRequested();
         if (request.AudioFormat == "THAW XMA")

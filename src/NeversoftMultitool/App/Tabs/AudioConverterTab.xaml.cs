@@ -722,6 +722,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                         {
                             streamedMobileFormat = "AMR";
                         }
+                        else if (streamedMobileFormat is null && probeData is not null && probeData.AsSpan().StartsWith("OggS"u8))
+                        {
+                            streamedMobileFormat = "OGG";
+                        }
                         if (streamedMobileFormat is not null)
                         {
                             admittedDuration = admittedMobileMetadata?.DurationSeconds;
@@ -808,7 +812,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private void StartAudioMetadataProbe()
     {
         // A bank has no truthful aggregate timeline; its independent child durations resolve lazily.
-        // Standard, AMR/MP3 and late-platform admission resolved metadata even with an unknown duration; strict Bink resolves a positive duration.
+        // Standard, AMR/MP3/OGG and late-platform admission resolved metadata even with an unknown duration; strict Bink resolves a positive duration.
         var entries = _parentFiles
             .Where(static parent =>
                 !parent.StandardMetadataPrepared
@@ -903,7 +907,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                         {
                             duration = AudioDurationProbe.ProbeVag(entry.Source, token);
                         }
-                        else if (entry.AudioFormat is "AMR" or "MP3")
+                        else if (entry.AudioFormat is "AMR" or "MP3" or "OGG")
                         {
                             _ = MobileAudioFormatSupport.ReadContentProbeData(entry.Source, out _, out var metadata, token);
                             duration = metadata?.DurationSeconds;
@@ -1139,6 +1143,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                     if (streamedMobileFormat is null && probeData.AsSpan().StartsWith("#!AMR"u8))
                     {
                         streamedMobileFormat = "AMR";
+                    }
+                    else if (streamedMobileFormat is null && probeData.AsSpan().StartsWith("OggS"u8))
+                    {
+                        streamedMobileFormat = "OGG";
                     }
                 }
             }
@@ -2327,10 +2335,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         long Size,
         AssetSource Source)
     {
-        /// <summary>Whether standard, archived PMF, AMR/MP3 or late-platform admission completed, independently of a known duration.</summary>
+        /// <summary>Whether standard, archived PMF, AMR/MP3/OGG or late-platform admission completed, independently of a known duration.</summary>
         internal bool StandardMetadataPrepared { get; init; }
 
-        /// <summary>The format-specific duration retained from standard, archived PMF, AMR/MP3 or strict Bink admission.</summary>
+        /// <summary>The format-specific duration retained from standard, archived PMF, AMR/MP3/OGG or strict Bink admission.</summary>
         internal double? StandardDurationSeconds { get; init; }
 
         /// <summary>Compound-suffix audio metadata retained from its original loose file or archive occurrence.</summary>
@@ -2339,7 +2347,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         /// <summary>The format whose complete streamed metadata probe ran, including malformed named candidates.</summary>
         internal string? StreamedMobileFormat { get; init; }
 
-        /// <summary>The complete AMR or MP3 metadata retained from its original archive occurrence, or null for malformed content.</summary>
+        /// <summary>The complete AMR, MP3 or Ogg/Vorbis metadata retained from its original archive occurrence, or null for malformed content.</summary>
         internal MobileAudioFormatSupport.Info? MobileMetadata { get; init; }
     }
 
