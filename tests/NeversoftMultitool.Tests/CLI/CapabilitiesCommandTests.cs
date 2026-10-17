@@ -35,10 +35,10 @@ public sealed class CapabilitiesCommandTests
                 "archive.extract.jamdat", "archive.extract.jar", "archive.extract.n64", "archive.extract.nds",
                 "archive.extract.pak", "archive.extract.pkr", "archive.extract.pre", "archive.extract.wad", "archive.extract.zip",
                 "archive.extract.zodiac",
-                "audio.convert.adx", "audio.convert.dsp", "audio.convert.gax", "audio.convert.hwas", "audio.convert.kat",
+                "audio.convert.adx", "audio.convert.dsp", "audio.convert.fsb3", "audio.convert.gax", "audio.convert.hwas", "audio.convert.kat",
                 "audio.convert.kvag", "audio.convert.midi", "audio.convert.ota", "audio.convert.pcm", "audio.convert.pss",
                 "audio.convert.seq", "audio.convert.smaf", "audio.convert.snd", "audio.convert.strm",
-                "audio.convert.swav", "audio.convert.vab", "audio.convert.vag", "audio.convert.xa",
+                "audio.convert.swav", "audio.convert.thaw-xma", "audio.convert.vab", "audio.convert.vag", "audio.convert.xa",
                 "audio.convert.zodiac-sfx", "audio.copy.wav", "bitmap.convert",
                 "model.export.blend", "model.export.both", "model.export.gba-clip.blend",
                 "model.export.gba-clip.both", "model.export.gba-clip.glb", "model.export.gba-clips.blend",
@@ -70,6 +70,18 @@ public sealed class CapabilitiesCommandTests
             {
                 Assert.Equal("Audio.Convert.MIDI", item.GetProperty("displayNameKey").GetString());
                 Assert.Equal(["fluidsynth-native-library", "soundfont-bank"], item.GetProperty("requiredDependencies").EnumerateArray()
+                    .Select(static value => value.GetString()).ToArray());
+            }
+            else if (item.GetProperty("id").GetString() == "audio.convert.fsb3")
+            {
+                Assert.Equal("Audio.Convert.FSB3", item.GetProperty("displayNameKey").GetString());
+                Assert.Equal(["ffmpeg"], item.GetProperty("requiredDependencies").EnumerateArray()
+                    .Select(static value => value.GetString()).ToArray());
+            }
+            else if (item.GetProperty("id").GetString() == "audio.convert.thaw-xma")
+            {
+                Assert.Equal("Audio.Convert.ThawXma", item.GetProperty("displayNameKey").GetString());
+                Assert.Equal(["ffmpeg", "thaw-xma-dat-companion"], item.GetProperty("requiredDependencies").EnumerateArray()
                     .Select(static value => value.GetString()).ToArray());
             }
             else

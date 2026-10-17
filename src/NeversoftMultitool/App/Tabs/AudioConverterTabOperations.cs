@@ -697,7 +697,7 @@ internal static partial class AudioConverterTabOperations
     /// <param name="sampleRate">An effective rate supplied only by the VAB workflow; other routes keep zero.</param>
     /// <param name="midiOptions">The captured MIDI options.</param>
     /// <param name="payload">Required prepared bytes for existing byte/companion routes; null delegates source preparation.</param>
-    /// <param name="bankSampleIndex">Optional raw VAB/KAT sample or native XA channel identity; null retains whole-file conversion.</param>
+    /// <param name="bankSampleIndex">Optional VAB/KAT/FSB3/THAW sample or native XA channel identity; null retains whole-file conversion.</param>
     /// <param name="cancellationToken">The existing conversion or preview token.</param>
     /// <returns>The common synchronous execution result, with its exceptions left to the existing caller.</returns>
     private static AudioConvertResult ConvertResolved(AudioFileEntry entry, string outputDirectory, string outputStem,
@@ -969,42 +969,16 @@ internal static partial class AudioConverterTabOperations
         cancellationToken.ThrowIfCancellationRequested();
         var parentEntry = sample.Parent;
 
-        if (parentEntry.AudioFormat == "THAW XMA")
-        {
-            if (parentEntry.Source.FileSystemPath is { } xmaPath)
-            {
-                return ThawXmaBank.ConvertSingleToWav(
-                    xmaPath, sample.SampleIndex, tempDir, cancellationToken);
-            }
-
-            return ThawXmaBank.ConvertSingleSourceToWav(
-                    parentEntry.Source,
-                    parentEntry.FileName,
-                    LatePlatformAudio.HasSupportedFileName(parentEntry.FileName)
-                        ? LatePlatformAudio.GetSourceStem(parentEntry.FileName)
-                        : Path.GetFileNameWithoutExtension(parentEntry.FileName),
-                    sample.SampleIndex,
-                    tempDir, cancellationToken);
-        }
-
-        if (parentEntry is { AudioFormat: "FSB3", Source.FileSystemPath: { } fsbPath })
-        {
-            return Fsb3AudioBank.ConvertSingleToWav(
-                fsbPath, sample.SampleIndex, tempDir, cancellationToken);
-        }
-
-        if (parentEntry.AudioFormat == "FSB3")
-        {
-            var bankStem = LatePlatformAudio.HasSupportedFileName(parentEntry.FileName)
-                ? LatePlatformAudio.GetSourceStem(parentEntry.FileName)
-                : Path.GetFileNameWithoutExtension(parentEntry.FileName);
-            return Fsb3AudioBank.ConvertSingleToWav(
-                parentEntry.Source, bankStem, sample.SampleIndex, tempDir, cancellationToken);
-        }
-
         var stem = LatePlatformAudio.HasSupportedFileName(parentEntry.FileName)
             ? LatePlatformAudio.GetSourceStem(parentEntry.FileName)
             : Path.GetFileNameWithoutExtension(parentEntry.FileName);
+        if (parentEntry.AudioFormat is "FSB3" or "THAW XMA")
+        {
+            var result = ConvertResolved(parentEntry, tempDir, stem,
+                bankSampleIndex: sample.SampleIndex, cancellationToken: cancellationToken);
+            return result.OutputPath;
+        }
+
         if (parentEntry.AudioFormat == "XA")
         {
             var result = ConvertResolved(parentEntry, tempDir, stem,

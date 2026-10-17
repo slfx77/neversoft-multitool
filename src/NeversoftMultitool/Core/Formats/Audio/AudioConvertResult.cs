@@ -7,6 +7,10 @@ public sealed class AudioConvertResult
     public string? ErrorMessage { get; init; }
     public string? Notice { get; init; }
 
+    /// <summary>The exact published path for a successfully selected FSB3 or THAW XMA sample; absent for other results.</summary>
+    /// <remarks>Internal preview metadata preserves decoder-owned sample naming without changing public CLI output fields.</remarks>
+    internal string? OutputPath { get; init; }
+
     /// <summary>Exact rendered mono frames after a single GAX row is published; absent for catalog exports and failures.</summary>
     internal long? PcmFrameCount { get; init; }
 
