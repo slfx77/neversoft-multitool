@@ -309,7 +309,7 @@ public static class AudioCommand
             {
                 var completePayload = false;
                 var data = ExecuteWithInputRetirement(() => MobileAudioFormatSupport.ReadContentProbeData(
-                    file, out completePayload, cancellationToken));
+                    file, out completePayload, out _, cancellationToken));
                 string? format;
                 if (ZodiacSoundBank.HasSupportedFileName(file))
                 {

@@ -681,6 +681,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 double? admittedDuration = null;
                 var metadataPrepared = false;
                 LatePlatformAudioProbeResult? admittedLateMetadata = null;
+                var amrMetadataPrepared = false;
+                MobileAudioFormatSupport.Info? admittedAmrMetadata = null;
                 try
                 {
                     // Retain strict Bink metadata from the original occurrence without a complete payload read.
@@ -713,9 +715,19 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                     else
                     {
                         var probeData = needsContentProbe
-                            ? MobileAudioFormatSupport.ReadContentProbeData(source, out _, token)
+                            ? MobileAudioFormatSupport.ReadContentProbeData(source, out _, out admittedAmrMetadata, token)
                             : null;
-                        if (extension.Equals(".dat", StringComparison.OrdinalIgnoreCase)
+                        amrMetadataPrepared = probeData is not null && probeData.AsSpan().StartsWith("#!AMR"u8);
+                        if (amrMetadataPrepared)
+                        {
+                            admittedDuration = admittedAmrMetadata?.DurationSeconds;
+                            metadataPrepared = true;
+                        }
+                        if (extension.Equals(".dat", StringComparison.OrdinalIgnoreCase) && amrMetadataPrepared)
+                        {
+                            isNamedAudio = admittedAmrMetadata is not null;
+                        }
+                        else if (extension.Equals(".dat", StringComparison.OrdinalIgnoreCase)
                             && probeData is not null && KvagAudio.HasMagic(probeData))
                         {
                             // Preserve mobile DAT's complete-extent gate without materializing its encoded payload.
@@ -761,7 +773,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                     {
                         StandardMetadataPrepared = metadataPrepared,
                         StandardDurationSeconds = admittedDuration,
-                        LatePlatformMetadata = admittedLateMetadata
+                        LatePlatformMetadata = admittedLateMetadata,
+                        AmrMetadataPrepared = amrMetadataPrepared,
+                        AmrMetadata = admittedAmrMetadata
                     });
                     continue;
                 }
@@ -790,7 +804,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private void StartAudioMetadataProbe()
     {
         // A bank has no truthful aggregate timeline; its independent child durations resolve lazily.
-        // Standard and late-platform admission resolved metadata even with an unknown duration; strict Bink resolves a positive duration.
+        // Standard, AMR and late-platform admission resolved metadata even with an unknown duration; strict Bink resolves a positive duration.
         var entries = _parentFiles
             .Where(static parent =>
                 !parent.StandardMetadataPrepared
@@ -884,6 +898,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                         else if (entry.AudioFormat is "VAG" or "KVAG")
                         {
                             duration = AudioDurationProbe.ProbeVag(entry.Source, token);
+                        }
+                        else if (entry.AudioFormat == "AMR")
+                        {
+                            _ = MobileAudioFormatSupport.ReadContentProbeData(entry.Source, out _, out var metadata, token);
+                            duration = metadata?.DurationSeconds;
                         }
                         else if (LatePlatformAudio.HasSupportedFileName(entry.FileName))
                         {
@@ -1100,7 +1119,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 preparedDuration = Thps4PcSmoAudio.ProbeSource(asset.Source, cancellationToken)?.DurationSeconds;
             }
             byte[]? probeData = null;
-            if (!isPhysicalDsp && !isLatePlatform)
+            var amrMetadataPrepared = asset.AmrMetadataPrepared;
+            var streamedInfo = asset.AmrMetadata;
+            if (!isPhysicalDsp && !isLatePlatform && !amrMetadataPrepared)
             {
                 if (string.IsNullOrEmpty(extension))
                 {
@@ -1108,8 +1129,14 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 }
                 else if (MobileAudioFormatSupport.NeedsContentProbe(asset.FileName))
                 {
-                    probeData = MobileAudioFormatSupport.ReadContentProbeData(asset.Source, out _, cancellationToken);
+                    probeData = MobileAudioFormatSupport.ReadContentProbeData(asset.Source, out _, out streamedInfo,
+                        cancellationToken);
+                    amrMetadataPrepared = probeData.AsSpan().StartsWith("#!AMR"u8);
                 }
+            }
+            if (amrMetadataPrepared)
+            {
+                preparedDuration = streamedInfo?.DurationSeconds;
             }
             cancellationToken.ThrowIfCancellationRequested();
             string audioFormat;
@@ -1121,19 +1148,32 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             {
                 audioFormat = "DSP";
             }
+            else if (amrMetadataPrepared)
+            {
+                audioFormat = streamedInfo?.Format ?? "AMR";
+            }
             else
             {
                 audioFormat = AudioConverterTabOperations.DetectFormat(asset.FileName, probeData);
+            }
+            string? audioNotice;
+            if (amrMetadataPrepared)
+            {
+                audioNotice = streamedInfo?.RecoveryNote;
+            }
+            else
+            {
+                audioNotice = probeData == null ? null : MobileAudioFormatSupport.Probe(probeData)?.RecoveryNote;
             }
             var row = new AudioFileEntry
             {
                 FileName = asset.FileName,
                 AudioFormat = audioFormat,
-                AudioNotice = probeData == null ? null : MobileAudioFormatSupport.Probe(probeData)?.RecoveryNote,
+                AudioNotice = audioNotice,
                 Source = asset.Source,
                 RelativePath = asset.RelativePath,
                 Size = asset.Size,
-                StandardMetadataPrepared = asset.StandardMetadataPrepared || isLatePlatform,
+                StandardMetadataPrepared = asset.StandardMetadataPrepared || isLatePlatform || amrMetadataPrepared,
                 DurationSeconds = preparedDuration,
                 CueSheets = cueSheets,
                 N64Session = AudioConverterTabOperations.IsN64RomCandidate(asset.FileName)
@@ -2279,14 +2319,20 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         long Size,
         AssetSource Source)
     {
-        /// <summary>Whether standard, archived PMF or late-platform admission completed, independently of a known duration.</summary>
+        /// <summary>Whether standard, archived PMF, AMR or late-platform admission completed, independently of a known duration.</summary>
         internal bool StandardMetadataPrepared { get; init; }
 
-        /// <summary>The format-specific duration retained from standard, archived PMF or strict Bink admission.</summary>
+        /// <summary>The format-specific duration retained from standard, archived PMF, AMR or strict Bink admission.</summary>
         internal double? StandardDurationSeconds { get; init; }
 
         /// <summary>Compound-suffix audio metadata retained from its original loose file or archive occurrence.</summary>
         internal LatePlatformAudioProbeResult? LatePlatformMetadata { get; init; }
+
+        /// <summary>Whether a complete streamed AMR probe ran, including malformed named AMR candidates.</summary>
+        internal bool AmrMetadataPrepared { get; init; }
+
+        /// <summary>The complete AMR metadata retained from its original archive occurrence, or null for malformed content.</summary>
+        internal MobileAudioFormatSupport.Info? AmrMetadata { get; init; }
     }
 
     private sealed record AudioScanResult(
