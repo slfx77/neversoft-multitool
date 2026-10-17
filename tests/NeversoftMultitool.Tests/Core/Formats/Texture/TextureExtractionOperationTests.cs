@@ -4,6 +4,7 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.NextGen;
 using NeversoftMultitool.Core.Formats.Texture.Ngc;
+using NeversoftMultitool.Core.Formats.Texture.XbxScene;
 using NeversoftMultitool.Tests.Core.Formats.Texture.Ngc;
 using NeversoftMultitool.Tests.Core.Formats.Texture.Psx;
 using NeversoftMultitool.Tests.Core.Formats.Video;
@@ -98,13 +99,15 @@ public sealed class TextureExtractionOperationTests : IDisposable
     }
 
     /// <summary>Image registrations reject another interpretation before reading or disposing the borrowed source.</summary>
-    /// <param name="operationId">The ordinary image or conditional next-generation registration to execute.</param>
+    /// <param name="operationId">The ordinary image, next-generation or Xbox family registration to execute.</param>
     /// <param name="canceled">Whether caller cancellation must precede the foreign-format rejection.</param>
     [Theory]
     [InlineData("texture.extract.standard-image", false)]
     [InlineData("texture.extract.standard-image", true)]
     [InlineData("texture.extract.next-gen-tex", false)]
     [InlineData("texture.extract.next-gen-tex", true)]
+    [InlineData("texture.extract.xbx-family", false)]
+    [InlineData("texture.extract.xbx-family", true)]
     public async Task RegisteredImageRejectsForeignFormatBeforeSourceAccess(string operationId, bool canceled)
     {
         var output = Path.Combine(_directory, "registered");
@@ -131,6 +134,235 @@ public sealed class TextureExtractionOperationTests : IDisposable
         Assert.Equal(0, source.Reads);
         Assert.Equal(0, source.Disposals);
         Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>The Xbox family registration preserves planned names, literal pixels and legacy NGC fallback for ambiguous suffixes.</summary>
+    /// <param name="ngcFallback">Whether a GameCube dictionary must pass through the original fallback sequence.</param>
+    /// <param name="imageSuffix">Whether output follows the single-image rather than dictionary naming policy.</param>
+    /// <returns>Completion after actual PNG pixels, exact planned paths and unchanged original input are checked.</returns>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task RegisteredXbxFamilyPreservesPlannedOutputPixelsAndFallback(bool ngcFallback, bool imageSuffix)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fileName = imageSuffix ? "original.img" : "original.tex";
+        var input = Path.Combine(_directory, fileName);
+        var output = Path.Combine(_directory, "registered");
+        byte[] original;
+        if (ngcFallback) { original = NgcTexTestBuilder.CreateDictionary(); }
+        else { original = imageSuffix ? CreateXboxArgbImage() : CreateXboxArgbDictionary(); }
+        await File.WriteAllBytesAsync(input, original, token);
+        var registry = new CapabilityRegistry();
+        TextureExtractionOperations.Register(registry);
+        const string planned = "planned_17a26b30";
+
+        var result = await registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>(
+            "texture.extract.xbx-family", new TextureExtractionRequest(new FileSystemAssetSource(input),
+                fileName, fileName, TextureFileFormat.XbxTextureFamily, output, false, false, false,
+                OutputStem: planned), token);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.False(result.Skipped);
+        Assert.Equal(1, result.TotalTextures);
+        Assert.Equal(1, result.TexturesWritten);
+        var destination = Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
+        Assert.Equal(imageSuffix ? Path.Combine(output, planned + ".png")
+            : Path.Combine(output, planned, "12345678.png"), destination);
+        using var image = await Image.LoadAsync<Rgba32>(destination, token);
+        Assert.Equal(ngcFallback ? (4, 4) : (1, 1), (image.Width, image.Height));
+        Assert.Equal(ngcFallback ? new Rgba32(255, 0, 0, 255) : new Rgba32(17, 34, 51, 255), image[0, 0]);
+        Assert.Equal(original, await File.ReadAllBytesAsync(input, token));
+    }
+
+    /// <summary>A family PNG publication failure propagates its original filesystem error and preserves an earlier completed output.</summary>
+    /// <returns>Completion after a blocked destination retains its directory contents, successful PNG and original input.</returns>
+    [Fact]
+    public async Task RegisteredXbxFamilyPreservesEarlierOutputWhenWriterFails()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var original = CreateXboxArgbImage();
+        var input = Path.Combine(_directory, "original.img.xbx");
+        var output = Path.Combine(_directory, "registered");
+        await File.WriteAllBytesAsync(input, original, token);
+        var registry = new CapabilityRegistry();
+        TextureExtractionOperations.Register(registry);
+        var request = new TextureExtractionRequest(new FileSystemAssetSource(input), "original.img.xbx",
+            "original.img.xbx", TextureFileFormat.XbxTextureFamily, output, false, false, false,
+            OutputStem: "successful");
+        var completed = await registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>(
+            "texture.extract.xbx-family", request, token);
+        Assert.True(completed.Success, completed.ErrorMessage);
+        Assert.Equal(1, completed.TexturesWritten);
+        var successfulPath = Path.Combine(output, "successful.png");
+        var successfulBytes = await File.ReadAllBytesAsync(successfulPath, token);
+        var blocked = Directory.CreateDirectory(Path.Combine(output, "planned.png")).FullName;
+        var retained = Path.Combine(blocked, "keep.bin");
+        await File.WriteAllBytesAsync(retained, new byte[] { 0xA5 }, token);
+
+        var failure = await Assert.ThrowsAnyAsync<Exception>(() =>
+            registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>("texture.extract.xbx-family",
+                request with { OutputStem = "planned" }, token));
+
+        Assert.True(failure is IOException or UnauthorizedAccessException,
+            $"Expected an original filesystem publication failure, got {failure.GetType().FullName}.");
+        Assert.Equal(successfulBytes, await File.ReadAllBytesAsync(successfulPath, token));
+        Assert.Equal(new byte[] { 0xA5 }, await File.ReadAllBytesAsync(retained, token));
+        Assert.True(Directory.Exists(blocked));
+        Assert.Equal(2, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+        Assert.Equal(original, await File.ReadAllBytesAsync(input, token));
+    }
+
+    /// <summary>Explicit next-generation and Aspyr names retain their strict parser's diagnostic instead of permissive legacy fallback.</summary>
+    /// <param name="fileName">The suffix or delimiter-free filename selecting a strict reader.</param>
+    /// <returns>Completion after the original diagnostic and absence of accidental PNG output are checked.</returns>
+    [Theory]
+    [InlineData("strict.img.xen")]
+    [InlineData("strict.img.ps3")]
+    [InlineData("strict.tex.dat")]
+    [InlineData("alctex.dat")]
+    public async Task RegisteredXbxFamilyPreservesStrictParserDiagnostics(string fileName)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var imageSuffix = fileName.Contains(".img.", StringComparison.Ordinal);
+        var original = imageSuffix ? CreateXboxArgbImage() : CreateXboxArgbDictionary(unsupported: true);
+        var input = Path.Combine(_directory, fileName);
+        var output = Path.Combine(_directory, "registered");
+        await File.WriteAllBytesAsync(input, original, token);
+        Assert.True(imageSuffix ? XbxImgFile.Parse(original).Success : XbxTexFile.Parse(original).Success);
+        var expected = fileName switch
+        {
+            "strict.img.xen" => XenImgFile.Parse(input),
+            "strict.img.ps3" => Ps3ImgFile.Parse(input),
+            "alctex.dat" => Thps4PcDatTextureFile.Parse(input),
+            _ => NextGenTexFile.Parse(new FileSystemAssetSource(input), original)
+        };
+        Assert.False(expected.Success);
+        Assert.False(string.IsNullOrWhiteSpace(expected.ErrorMessage));
+        var registry = new CapabilityRegistry();
+        TextureExtractionOperations.Register(registry);
+
+        var result = await registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>(
+            "texture.extract.xbx-family", new TextureExtractionRequest(new FileSystemAssetSource(input),
+                fileName, fileName, TextureFileFormat.XbxTextureFamily, output, false, false, false,
+                OutputStem: "planned"), token);
+
+        Assert.False(result.Success);
+        Assert.False(result.Skipped);
+        Assert.Equal(0, result.TotalTextures);
+        Assert.Equal(0, result.TexturesWritten);
+        Assert.Equal(expected.ErrorMessage, result.ErrorMessage);
+        Assert.False(Directory.Exists(output));
+        Assert.Equal(original, await File.ReadAllBytesAsync(input, token));
+    }
+
+    /// <summary>A parsed nonempty Xbox dictionary with no decodable pixels retains the CLI's failure distinction.</summary>
+    /// <returns>Completion after the registered route reports one unsupported texture without writing a PNG.</returns>
+    [Fact]
+    public async Task RegisteredXbxFamilyRejectsNonemptyUndecodableDictionary()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var original = CreateXboxArgbDictionary(unsupported: true);
+        var input = Path.Combine(_directory, "unsupported.tex.xbx");
+        var output = Path.Combine(_directory, "registered");
+        await File.WriteAllBytesAsync(input, original, token);
+        var registry = new CapabilityRegistry();
+        TextureExtractionOperations.Register(registry);
+
+        var result = await registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>(
+            "texture.extract.xbx-family", new TextureExtractionRequest(new FileSystemAssetSource(input),
+                "unsupported.tex.xbx", "unsupported.tex.xbx", TextureFileFormat.XbxTextureFamily,
+                output, false, false, false, OutputStem: "planned"), token);
+
+        Assert.False(result.Success);
+        Assert.False(result.Skipped);
+        Assert.Equal(1, result.TotalTextures);
+        Assert.Equal(0, result.TexturesWritten);
+        Assert.Equal("No decodable textures", result.ErrorMessage);
+        Assert.False(Directory.Exists(output));
+        Assert.Equal(original, await File.ReadAllBytesAsync(input, token));
+    }
+
+    /// <summary>An authored empty NGC dictionary remains successful under both family image and dictionary suffix policies.</summary>
+    /// <param name="imageSuffix">Whether the original route treats the empty dictionary as a loose image.</param>
+    /// <returns>Completion after zero-texture success and absence of manufactured output are checked.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RegisteredXbxFamilyAcceptsEmptyDictionary(bool imageSuffix)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var original = new byte[32];
+        original[0] = 1;
+        original[1] = 8;
+        var fileName = imageSuffix ? "empty.img.ngc" : "empty.tex.ngc";
+        var input = Path.Combine(_directory, fileName);
+        var output = Path.Combine(_directory, "registered");
+        await File.WriteAllBytesAsync(input, original, token);
+        var registry = new CapabilityRegistry();
+        TextureExtractionOperations.Register(registry);
+
+        var result = await registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>(
+            "texture.extract.xbx-family", new TextureExtractionRequest(new FileSystemAssetSource(input),
+                fileName, fileName, TextureFileFormat.XbxTextureFamily, output, false, false, false,
+                OutputStem: "planned"), token);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.False(result.Skipped);
+        Assert.Equal(0, result.TotalTextures);
+        Assert.Equal(0, result.TexturesWritten);
+        Assert.False(Directory.Exists(output));
+        Assert.Equal(original, await File.ReadAllBytesAsync(input, token));
+    }
+
+    /// <summary>The path-based family route rejects a borrowed archive source before reading or disposing it.</summary>
+    /// <returns>Completion after source authority is rejected without source access or output.</returns>
+    [Fact]
+    public async Task RegisteredXbxFamilyRejectsNonfilesystemSourceBeforeAccess()
+    {
+        using var source = new VideoConversionTestSource(null);
+        var output = Path.Combine(_directory, "registered");
+        var registry = new CapabilityRegistry();
+        TextureExtractionOperations.Register(registry);
+
+        var failure = await Assert.ThrowsAsync<ArgumentException>(() =>
+            registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>("texture.extract.xbx-family",
+                new TextureExtractionRequest(source, "missing.img.xbx", "missing.img.xbx",
+                    TextureFileFormat.XbxTextureFamily, output, false, false, false, OutputStem: "planned"),
+                TestContext.Current.CancellationToken));
+
+        Assert.Equal("entry", failure.ParamName);
+        Assert.Equal(0, source.Reads);
+        Assert.Equal(0, source.Disposals);
+        Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>An unsafe explicit family stem fails before opening the original missing path or creating output.</summary>
+    /// <param name="stem">The invalid empty or multi-component filename supplied by a rejected output plan.</param>
+    /// <returns>Completion after plan admission fails without reading or writing any source bytes.</returns>
+    [Theory]
+    [InlineData("")]
+    [InlineData("../escape")]
+    [InlineData("..\\escape")]
+    public async Task RegisteredXbxFamilyRejectsUnsafeStemBeforeSourceAccess(string stem)
+    {
+        var input = Path.Combine(_directory, "missing.img.xbx");
+        var output = Path.Combine(_directory, "registered");
+        var registry = new CapabilityRegistry();
+        TextureExtractionOperations.Register(registry);
+
+        var failure = await Assert.ThrowsAsync<ArgumentException>(() =>
+            registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>("texture.extract.xbx-family",
+                new TextureExtractionRequest(new FileSystemAssetSource(input), "missing.img.xbx", "missing.img.xbx",
+                    TextureFileFormat.XbxTextureFamily, output, false, false, false, OutputStem: stem),
+                TestContext.Current.CancellationToken));
+
+        Assert.Equal("entry", failure.ParamName);
+        Assert.False(File.Exists(input));
+        Assert.False(Directory.Exists(output));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_directory));
     }
 
     /// <summary>The PSX executable forwards stream, DDS and mip options while preserving decoded pixels and original source bytes.</summary>
@@ -510,6 +742,40 @@ public sealed class TextureExtractionOperationTests : IDisposable
         Assert.False(File.Exists(input));
         Assert.False(Directory.Exists(output));
         Assert.Empty(Directory.EnumerateFileSystemEntries(_directory));
+    }
+
+    /// <summary>Reuses the CLI test's literal 36-byte Xbox image layout with one BGRA pixel.</summary>
+    /// <returns>The complete one-pixel image decoding to RGBA 17,34,51,255.</returns>
+    private static byte[] CreateXboxArgbImage()
+    {
+        var data = new byte[36];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, 2);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), 8);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(24), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(26), 1);
+        new byte[] { 0x33, 0x22, 0x11, 0xFF }.CopyTo(data, 32);
+        return data;
+    }
+
+    /// <summary>Reuses the CLI tests' one-record Xbox dictionary with a literal BGRA pixel or unsupported DXT revision.</summary>
+    /// <param name="unsupported">Whether revision 99 deliberately retains metadata with no decoded pixel surface.</param>
+    /// <returns>A complete 48-byte raw dictionary or its 44-byte metadata-only unsupported variant.</returns>
+    private static byte[] CreateXboxArgbDictionary(bool unsupported = false)
+    {
+        var data = new byte[unsupported ? 44 : 48];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8), 0x12345678);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(16), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(20), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(24), 32);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(32), unsupported ? 99u : 0u);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(40), unsupported ? 0u : 4u);
+        if (!unsupported) { new byte[] { 0x33, 0x22, 0x11, 0xFF }.CopyTo(data, 44); }
+        return data;
     }
 
     /// <summary>Reproduces the existing next-generation tests' bounded one-pixel ARGB layouts without a production writer.</summary>

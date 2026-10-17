@@ -1,10 +1,9 @@
 using System.CommandLine;
 using System.Diagnostics;
 using NeversoftMultitool.Core;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Texture;
-using NeversoftMultitool.Core.Formats.Texture.NextGen;
-using NeversoftMultitool.Core.Formats.Texture.Ngc;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
 using Spectre.Console;
 
@@ -12,9 +11,6 @@ namespace NeversoftMultitool.CLI;
 
 public static class XbxTexCommand
 {
-    private static readonly string[] ImageSuffixes =
-        [".img.xbx", ".img.wpc", ".img.xen", ".img.ps3", ".img.ngc", ".img"];
-
     private static readonly string[] SupportedSuffixes =
     [
         ".tex.xbx", ".img.xbx", ".tex.wpc", ".img.wpc",
@@ -25,6 +21,8 @@ public static class XbxTexCommand
         Thps4PcDatTextureFile.Suffix
     ];
 
+    /// <summary>Creates the existing Xbox texture command with unchanged arguments, options and defaults.</summary>
+    /// <returns>The command bound to synchronous batch execution.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
@@ -59,6 +57,14 @@ public static class XbxTexCommand
         return command;
     }
 
+    /// <summary>Discovers and plans Xbox-family inputs, executing each through the portable texture operation.</summary>
+    /// <param name="input">An existing input file or recursively searched directory.</param>
+    /// <param name="output">The root directory for PNG outputs.</param>
+    /// <param name="verbose">Whether to print existing per-file diagnostics and conversion counts.</param>
+    /// <param name="cancellationToken">Cancels between files, preserving the established command boundary.</param>
+    /// <returns>Zero for an empty or wholly successful batch; one for missing input or reported item failures.</returns>
+    /// <exception cref="OperationCanceledException">Cancellation is requested before processing an item.</exception>
+    /// <remarks>Unhandled reader and output failures propagate as before; successful outputs are retained.</remarks>
     internal static int Execute(
         string input,
         string output,
@@ -112,137 +118,32 @@ public static class XbxTexCommand
                 ? output
                 : Path.Combine(output, planned.Subdirectory);
 
-            var isThps4PcDatImg = Thps4PcDatImageFile.IsCandidateFileName(filename);
-            var isImg = isThps4PcDatImg || OrdinalFileName.HasAnySuffix(filename, ImageSuffixes);
-
-            if (isImg)
+            var request = new TextureExtractionRequest(new FileSystemAssetSource(file), filename, filename,
+                TextureFileFormat.XbxTextureFamily, plannedOutput, false, false, false, OutputStem: planned.Stem);
+            // Preserve the existing per-file cancellation boundary and the planner's exact collision-safe stem.
+            var result = TextureExtractionOperations.Execute(request, CancellationToken.None);
+            if (!result.Success)
             {
-                Ps2TexResult result;
-                if (isThps4PcDatImg)
-                {
-                    result = Thps4PcDatImageFile.Parse(file);
-                }
-                else if (OrdinalFileName.HasSuffix(filename, ".img.xen"))
-                {
-                    // This compound suffix belongs to the distinct Xenon loose-image
-                    // descriptor; keep its structural diagnostics instead of falling through.
-                    result = XenImgFile.Parse(file);
-                }
-                else if (OrdinalFileName.HasSuffix(filename, ".img.ps3"))
-                {
-                    // Preserve the exact-companion diagnostics from the PS3 decoder.
-                    result = Ps3ImgFile.Parse(file);
-                }
-                else
-                {
-                    result = XbxImgFile.Parse(file);
-                    if (!result.Success)
-                    {
-                        result = ThawImgFile.Parse(file);
-                    }
-
-                    if (!result.Success)
-                    {
-                        result = NgcTexFile.Parse(file); // THAW GameCube .img.ngc
-                    }
-                }
-
-                if (!result.Success)
-                {
-                    failed++;
-                    if (verbose)
-                    {
-                        AnsiConsole.MarkupLine(
-                            $"  {Markup.Escape(filename)}: " +
-                            $"[red]{Markup.Escape(result.ErrorMessage ?? "Unknown error")}[/]");
-                    }
-
-                    continue;
-                }
-
-                var outPath = Path.Combine(plannedOutput, planned.Stem + ".png");
-                var count = XbxImgFile.SaveAsPng(result, outPath);
-                if (result.Textures.Count > 0 && count == 0)
-                {
-                    failed++;
-                    if (verbose)
-                    {
-                        AnsiConsole.MarkupLine(
-                            $"  {Markup.Escape(filename)}: [red]No decodable textures[/]");
-                    }
-
-                    continue;
-                }
-
-                totalTextures += count;
-                converted++;
-
-                if (verbose)
-                {
-                    AnsiConsole.MarkupLine(
-                        $"  {Markup.Escape(filename)}: [green]1 texture, {count} PNG[/]");
-                }
-            }
-            else
-            {
-                var isThps4PcDat = Thps4PcDatTextureFile.IsCandidateFileName(filename);
-                var isNextGenDat = OrdinalFileName.HasSuffix(filename, ".tex.dat");
-                var result = (isThps4PcDat, isNextGenDat) switch
-                {
-                    (true, _) => Thps4PcDatTextureFile.Parse(file),
-                    (_, true) => ParseNextGenTex(file),
-                    _ => XbxTexFile.Parse(file)
-                };
-                if (!isThps4PcDat && !isNextGenDat && !result.Success)
-                {
-                    result = ThawTexFile.Parse(file); // Try THAW 0xABADD00D format
-                }
-
-                if (!isThps4PcDat && !isNextGenDat && !result.Success)
-                {
-                    result = NgcTexFile.Parse(file); // THAW GameCube .tex.ngc
-                }
-
-                if (!isThps4PcDat && !isNextGenDat && !result.Success)
-                {
-                    result = ParseNextGenTex(file); // FACECAA7 (Xbox 360 / PS3)
-                }
-
-                if (!result.Success)
-                {
-                    failed++;
-                    if (verbose)
-                    {
-                        AnsiConsole.MarkupLine(
-                            $"  {Markup.Escape(filename)}: " +
-                            $"[red]{Markup.Escape(result.ErrorMessage ?? "Unknown error")}[/]");
-                    }
-
-                    continue;
-                }
-
-                var count = XbxTexFile.SaveAllAsPng(result, plannedOutput, planned.Stem);
-                if (result.Textures.Count > 0 && count == 0)
-                {
-                    failed++;
-                    if (verbose)
-                    {
-                        AnsiConsole.MarkupLine(
-                            $"  {Markup.Escape(filename)}: [red]No decodable textures[/]");
-                    }
-
-                    continue;
-                }
-
-                totalTextures += count;
-                converted++;
-
+                failed++;
                 if (verbose)
                 {
                     AnsiConsole.MarkupLine(
                         $"  {Markup.Escape(filename)}: " +
-                        $"[green]{result.Textures.Count} textures, {count} PNGs[/]");
+                        $"[red]{Markup.Escape(result.ErrorMessage ?? "Unknown error")}[/]");
                 }
+
+                continue;
+            }
+
+            var count = result.TexturesWritten;
+            totalTextures += count;
+            converted++;
+            if (verbose)
+            {
+                var detail = TextureSourceDecoding.IsXbxFamilyImage(filename)
+                    ? $"1 texture, {count} PNG"
+                    : $"{result.TotalTextures} textures, {count} PNGs";
+                AnsiConsole.MarkupLine($"  {Markup.Escape(filename)}: [green]{detail}[/]");
             }
         }
 
@@ -255,44 +156,21 @@ public static class XbxTexCommand
         return failed == 0 ? 0 : 1;
     }
 
+    /// <summary>Returns the family's established name before planning collision-safe relative destinations.</summary>
+    /// <param name="file">The original physical input path.</param>
+    /// <returns>The original Aspyr or compound-extension output stem.</returns>
     private static string GetOutputStem(string file)
     {
-        // Preserve the established compound-extension rule for every supported suffix.
-        var name = Path.GetFileName(file);
-        if (Thps4PcDatImageFile.IsCandidateFileName(name))
-        {
-            return name[..^Thps4PcDatImageFile.Suffix.Length];
-        }
-
-        if (Thps4PcDatTextureFile.IsCandidateFileName(name))
-        {
-            return name[..^Thps4PcDatTextureFile.Suffix.Length];
-        }
-
-        var stem = Path.GetFileNameWithoutExtension(name);
-        if (stem.EndsWith(".tex", StringComparison.OrdinalIgnoreCase) ||
-            stem.EndsWith(".img", StringComparison.OrdinalIgnoreCase))
-        {
-            stem = stem[..^4];
-        }
-
-        return stem;
+        return TextureSourceDecoding.GetXbxFamilyOutputStem(Path.GetFileName(file));
     }
 
+    /// <summary>Recognizes the established directory-discovery suffixes without probing file contents.</summary>
+    /// <param name="path">The enumerated physical input path.</param>
+    /// <returns>Whether the original Xbox-family command accepts the filename.</returns>
     private static bool IsXbxTextureFile(string path)
     {
         var name = Path.GetFileName(path);
         return Thps4PcDatImageFile.IsCandidateFileName(name)
                || OrdinalFileName.HasAnySuffix(name, SupportedSuffixes);
-    }
-
-    /// <summary>
-    ///     Parses a next-gen FACECAA7 dictionary, supplying the PS3 VRAM twin
-    ///     when there is one — a PS3 dictionary holds no pixels of its own.
-    /// </summary>
-    private static Ps2TexResult ParseNextGenTex(string file)
-    {
-        var data = File.ReadAllBytes(file);
-        return NextGenTexFile.Parse(data, NextGenVramTwinLocator.TryLoad(file, data));
     }
 }

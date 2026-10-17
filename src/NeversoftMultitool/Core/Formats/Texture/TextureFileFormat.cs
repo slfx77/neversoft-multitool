@@ -40,5 +40,8 @@ internal enum TextureFileFormat
 
     /// <summary>Standard PNG/BMP, one RGBA image per file.</summary>
     StandardImage,
-    InfospaceImages
+    InfospaceImages,
+
+    /// <summary>The loose-file Xbox/PC/next-generation texture family with its original filename-directed parser fallback.</summary>
+    XbxTextureFamily
 }

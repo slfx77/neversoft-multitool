@@ -18,6 +18,7 @@ internal static class TextureExtractionOperations
             (TextureFileFormat.NgcTex, "texture.extract.ngc-tex", "Texture.Extract.NgcTex"),
             (TextureFileFormat.NextGenTex, "texture.extract.next-gen-tex", "Texture.Extract.NextGenTex"),
             (TextureFileFormat.Pvr, "texture.extract.pvr", "Texture.Extract.Pvr"),
+            (TextureFileFormat.XbxTextureFamily, "texture.extract.xbx-family", "Texture.Extract.XbxFamily"),
             (TextureFileFormat.XbxTex, "texture.extract.xbx-tex", "Texture.Extract.XbxTex"),
             (TextureFileFormat.XbxImg, "texture.extract.xbx-img", "Texture.Extract.XbxImg"),
             (TextureFileFormat.Thps4PcDatImg, "texture.extract.thps4-pc-dat-img", "Texture.Extract.Thps4PcDatImg"),
@@ -38,7 +39,8 @@ internal static class TextureExtractionOperations
     /// <remarks>DS banks require their named texture companions and PS3 images require their VRAM companion.
     /// Next-generation Xenon dictionaries contain pixels; PS3 dictionaries use the original source-resolved VRAM
     /// twin when available and retain metadata-only results without it. That family has no universal companion
-    /// requirement. Registration preserves the readers' existing format and payload admission.</remarks>
+    /// requirement. The Xbox family retains filename-driven physical-file readers and their conditional companions.
+    /// Registration preserves the readers' existing format and payload admission.</remarks>
     internal static void Register(CapabilityRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);

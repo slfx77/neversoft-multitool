@@ -48,7 +48,7 @@ public sealed class CapabilitiesCommandTests
                 "texture.extract.infospace-images", "texture.extract.n64-tex", "texture.extract.nds-texture-bank", "texture.extract.next-gen-tex",
                 "texture.extract.ngc-tex", "texture.extract.ps2-tex", "texture.extract.ps3-img", "texture.extract.psx",
                 "texture.extract.pvr", "texture.extract.standard-image", "texture.extract.thps4-pc-dat-img",
-                "texture.extract.xbx-img", "texture.extract.xbx-tex",
+                "texture.extract.xbx-family", "texture.extract.xbx-img", "texture.extract.xbx-tex",
                 "video.convert.batch"
             ],
             operations.Select(static item => item.GetProperty("id").GetString()).ToArray());
@@ -91,7 +91,7 @@ public sealed class CapabilitiesCommandTests
             .StartsWith("archive.", StringComparison.Ordinal) || item.GetProperty("id").GetString()!
             .StartsWith("texture.", StringComparison.Ordinal) || item.GetProperty("id").GetString() == "bitmap.convert")
             .ToArray();
-        Assert.Equal(37, additions.Length);
+        Assert.Equal(38, additions.Length);
         foreach (var item in additions)
         {
             var id = item.GetProperty("id").GetString()!;
@@ -109,6 +109,10 @@ public sealed class CapabilitiesCommandTests
             };
             Assert.Equal(dependencies, item.GetProperty("requiredDependencies").EnumerateArray()
                 .Select(static value => value.GetString()).ToArray());
+            if (id == "texture.extract.xbx-family")
+            {
+                Assert.Equal("Texture.Extract.XbxFamily", item.GetProperty("displayNameKey").GetString());
+            }
         }
         var models = operations.Where(static item => item.GetProperty("id").GetString()!
             .StartsWith("model.export.", StringComparison.Ordinal)).ToArray();
