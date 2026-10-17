@@ -603,6 +603,7 @@
   "Texture.Extract.NgcTex": "Extract GameCube textures",
   "Texture.Extract.NextGenTex": "Extract Xbox 360 or PlayStation 3 textures (VRAM twin for PS3 pixels)",
   "Texture.Extract.Pvr": "Extract PVR textures",
+  "Texture.Extract.XbxFamily": "Extract Xbox-family textures using original filename and companion rules",
   "Texture.Extract.XbxTex": "Extract Xbox textures",
   "Texture.Extract.XbxImg": "Extract Xbox image",
   "Texture.Extract.Thps4PcDatImg": "Extract THPS4 PC image",

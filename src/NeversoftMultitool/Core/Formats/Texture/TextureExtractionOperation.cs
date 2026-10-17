@@ -29,18 +29,21 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
     /// <summary>Dispatches the original source and options to the existing format-specific exporters.</summary>
     /// <param name="entry">The captured input, source policy and output options.</param>
     /// <param name="cancellationToken">Cancels admission and the existing cancellable format branches.</param>
-    /// <returns>The existing output accounting. PSX and NGC reader failures retain their message; other thrown failures propagate.</returns>
-    /// <exception cref="ArgumentException">The file-stream policy is not for a loose PSX file, or an explicit output stem is not a safe NGC stem.</exception>
+    /// <returns>The existing output accounting. PSX, NGC and Xbox-family reader failures retain their message; other thrown failures propagate.</returns>
+    /// <exception cref="ArgumentException">The file-stream policy is not for a loose PSX file, the Xbox family has no loose file source,
+    /// or an explicit NGC/Xbox-family output stem is unsafe or belongs to another format.</exception>
     internal static TextureExtractionResult Execute(TextureExtractionRequest entry, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(entry);
         cancellationToken.ThrowIfCancellationRequested();
         if (entry.OutputStem is { } outputStem &&
-            (entry.Format != TextureFileFormat.NgcTex || string.IsNullOrWhiteSpace(outputStem) ||
+            (entry.Format is not (TextureFileFormat.NgcTex or TextureFileFormat.XbxTextureFamily) || string.IsNullOrWhiteSpace(outputStem) ||
              outputStem is "." or ".." || Path.IsPathRooted(outputStem) ||
              outputStem.Contains('/') || outputStem.Contains('\\')))
         {
-            throw new ArgumentException("An explicit NGC output stem must be a single relative filename component.", nameof(entry));
+            throw new ArgumentException(entry.Format == TextureFileFormat.XbxTextureFamily
+                ? "An explicit Xbox texture-family output stem must be a single relative filename component."
+                : "An explicit NGC output stem must be a single relative filename component.", nameof(entry));
         }
         if (entry.UseFileStream)
         {
@@ -57,6 +60,10 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
         var createSubDirs = entry.CreateSubdirectories;
         var writeDds = entry.WriteDds;
         var writeMipAtlas = entry.WriteMipAtlas;
+        if (entry.Format == TextureFileFormat.XbxTextureFamily)
+        {
+            return ExtractXbxTextureFamily(entry);
+        }
         if (entry.Format == TextureFileFormat.GbcImages)
         {
             return ExtractGbcImages(entry, GbcTextureSourceCache.Get(entry.Source, cancellationToken), outputDir,
@@ -303,6 +310,32 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
 
         var written = NgcTexFile.SaveAllAsPng(result, outputDir, stem);
         return new(result.Textures.Count, written, false, true);
+    }
+
+    /// <summary>Exports the loose Xbox texture family through its original filename-directed readers and output writers.</summary>
+    /// <param name="entry">The original loose-file source, filename and planned output options; dictionaries retain their established directory layout.</param>
+    /// <returns>The original logical-texture and PNG counts, parser diagnostic, or explicit nonempty zero-decodable failure.</returns>
+    /// <exception cref="ArgumentException">The source is not a loose filesystem input.</exception>
+    /// <remarks>Empty parsed inputs remain successful even for the image branch. No cancellation checks interrupt admitted
+    /// parsing or writing; the caller's existing operation admission controls cancellation. Writer exceptions propagate unchanged.</remarks>
+    private static TextureExtractionResult ExtractXbxTextureFamily(TextureExtractionRequest entry)
+    {
+        if (entry.Source is not FileSystemAssetSource familySource)
+        {
+            throw new ArgumentException("Xbox texture-family extraction requires a loose file source.", nameof(entry));
+        }
+        var stem = entry.OutputStem ?? TextureSourceDecoding.GetXbxFamilyOutputStem(entry.FileName);
+        var result = TextureSourceDecoding.ParseXbxTextureFamily(familySource.FileSystemPath, entry.FileName);
+        if (!result.Success)
+        {
+            return new(0, 0, false, false, result.ErrorMessage);
+        }
+        var written = TextureSourceDecoding.IsXbxFamilyImage(entry.FileName)
+            ? XbxImgFile.SaveAsPng(result, BuildSingleTextureOutputPath(entry.OutputDirectory, stem, entry.CreateSubdirectories))
+            : XbxTexFile.SaveAllAsPng(result, entry.OutputDirectory, stem);
+        var hasNoDecodableTextures = result.Textures.Count > 0 && written == 0;
+        return new(result.Textures.Count, written, false, !hasNoDecodableTextures,
+            hasNoDecodableTextures ? "No decodable textures" : null);
     }
 
     /// <summary>Exports decoded Xbox or THAW texture dictionaries using their existing routing.</summary>
