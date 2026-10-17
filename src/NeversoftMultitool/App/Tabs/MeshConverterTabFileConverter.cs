@@ -84,7 +84,8 @@ internal static class MeshConverterTabFileConverter
     /// <param name="xbxSkeletonSelection">The caller's retained explicit rig.</param>
     /// <param name="includeCollisionOverlay">Whether to include the reader's collision overlay.</param>
     /// <param name="cancellationToken">Cancels preparation and rejects obsolete results.</param>
-    /// <param name="preferNative">Admits supported static DDM or source-complete ordinary DFF rest with retained loose or exact archive identity.</param>
+    /// <param name="preferNative">Admits supported static DDM, ordinary DFF rest, or explicitly unlit static untextured PSX v6
+    /// with retained loose or exact archive identity.</param>
     /// <param name="preparationSource">Optional same-read thumbnail observer; native identity still comes from the original row.</param>
     /// <param name="encodeCompatibility">Whether a declined native preparation needs an encoded compatibility preview; thumbnails pass false.</param>
     /// <param name="preferNativeWorld">Whether the owning Models, Levels or thumbnail presenter may attempt placed-DDM admission before compatibility encoding.</param>
@@ -132,6 +133,21 @@ internal static class MeshConverterTabFileConverter
                 };
             }
         }
+#if WINDOWS_GUI
+        if (preferNative && !entry.IsLevelContent && document.SourceKind == ModelSourceKind.Psx &&
+            GetNativeSourceIdentity(entry) is { } psxIdentity &&
+            PsxV6StaticSceneAdapter.TryAdaptForNativePreview(document, psxIdentity,
+                out var psxScene, out unsupportedReason, cancellationToken))
+        {
+            return new MeshPreviewResult(null, document.TriangleCount, groups, null,
+                $"{entry.FormatDisplay} | {document.TriangleCount:N0} triangles")
+            {
+                SharedScene = psxScene,
+                SourceDocument = document,
+                DrawRouteFactory = () => new Rendering.PsxV6StaticSceneRoute(psxScene)
+            };
+        }
+#endif
         if (!encodeCompatibility)
         {
             return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.FormatDisplay)
