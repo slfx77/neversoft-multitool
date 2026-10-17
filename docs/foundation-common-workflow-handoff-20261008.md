@@ -1,6 +1,30 @@
 # Neversoft common-workflow handoff
 
-## Current selected-bank operation checkpoint - October 17
+## Current selected-XA operation checkpoint - October 17
+
+Source `f5d8c7a3b7035f604c7c549675955f57edd2e190` retains exact clean Shared
+`10a768a0f41df9dbbcfa921a6012a9b0adb0acd1`. Selected XA previews now execute
+`audio.convert.xa` using native channel numbers, without ordinal remapping or byte
+wrapping. Source and prepared-byte helpers retain their distinct cancellation,
+output and retirement behavior, including completed output retained after a late
+source-close failure. Whole-file CLI defaults and the VAB/KAT/cue paths remain.
+
+All 16 focused checks pass, 13 new. They cover exact compatibility output for
+channels 2/5/7, invalid/missing channels, prepared precedence, cancellation,
+interrupted reads, retained cleanup and whole-file/CLI behavior. Full portable
+application/test/Windows builds pass with 313/625/290 warnings, zero errors/no
+introduced findings. Twelve source/PDB bindings, two unchanged catalogs and 24
+deployments match. This validates orchestration; XA decoding was unchanged.
+Actual native playback/replacement/close interaction remains open.
+
+Original 310 status records/staging and 26 protected files remain.
+Receipt: `Multitool.Shared/docs/validation/nmt-selected-xa-20261017.json`.
+Next: registered selected/whole FSB3 and THAW XMA conversion, returning actual
+helper-generated paths and reporting FFmpeg/DAT requirements. Six production
+changes are prepared as an unapplied patch; focused tests are being prepared.
+Full M1-M6/TB1-TB6 and broader platform/fidelity/domain/quality/release stays active.
+
+## Previous selected-bank operation checkpoint - October 17
 
 Source `5874b6b6279f07bdee6ed7afeba6bedc826840cf` retains exact clean Shared
 `10a768a0f41df9dbbcfa921a6012a9b0adb0acd1`. Raw selected VAB/KAT previews now
