@@ -432,52 +432,26 @@ internal static partial class AudioConverterTabOperations
             .ToList();
     }
 
-    /// <summary>
-    ///     Writes every song and sample of a GAX ROM under one directory named
-    ///     for the ROM, with exactly the stems the two CLI commands write.
-    /// </summary>
-    private static AudioConvertResult ConvertGaxRom(byte[] data, string outputStem, string outputDir)
+    /// <summary>Prepares one GAX row through the portable operation without collecting whole-song PCM.</summary>
+    /// <param name="source">The original ROM source retained by the existing preview owner.</param>
+    /// <param name="data">The already-read ROM bytes, borrowed unchanged throughout synthesis.</param>
+    /// <param name="entry">The exact selected song or sample row.</param>
+    /// <param name="stem">The preview's existing unique source stem.</param>
+    /// <param name="tempDir">The preview owner's temporary output directory.</param>
+    /// <param name="cancellationToken">Cancels synthesis and staged publication with the preview generation.</param>
+    /// <returns>The completed preview path, or null when the row has no renderable content.</returns>
+    /// <exception cref="OperationCanceledException">Preview preparation or publication was canceled.</exception>
+    private static string? ConvertGaxPreview(AssetSource source, byte[] data, GbaGaxEntry entry,
+        string stem, string tempDir, CancellationToken cancellationToken)
     {
-        var entries = GbaGaxCatalog.Enumerate(data);
-        if (entries.Count == 0)
+        var outputStem = $"{stem}_{entry.Name}";
+        var request = new AudioConversionRequest(source, source.EntryName, "GAX", tempDir, outputStem)
         {
-            return new AudioConvertResult { Skipped = true, ErrorMessage = "Not a GAX Sound Engine ROM" };
-        }
-
-        var dir = Path.Combine(outputDir, outputStem);
-        Directory.CreateDirectory(dir);
-        var written = 0;
-        foreach (var entry in entries)
-        {
-            var pcm = GbaGaxCatalog.Render(data, entry, out var rate);
-            if (pcm.Length == 0)
-            {
-                continue;
-            }
-
-            WavWriter.WritePcm16(Path.Combine(dir, entry.Name + ".wav"), rate, 1, pcm);
-            written++;
-        }
-
-        return new AudioConvertResult
-        {
-            Success = written > 0,
-            SamplesWritten = written,
-            ErrorMessage = written > 0 ? null : "No GAX content rendered"
+            Payload = data,
+            GaxEntry = entry
         };
-    }
-
-    private static string? ConvertGaxPreview(byte[] data, GbaGaxEntry entry, string stem, string tempDir)
-    {
-        var pcm = GbaGaxCatalog.Render(data, entry, out var rate);
-        if (pcm.Length == 0)
-        {
-            return null;
-        }
-
-        var path = Path.Combine(tempDir, $"{stem}_{entry.Name}.wav");
-        WavWriter.WritePcm16(path, rate, 1, pcm);
-        return path;
+        var result = AudioConversionOperations.Execute(request, cancellationToken);
+        return result.Success ? Path.Combine(tempDir, outputStem + ".wav") : null;
     }
 
     private static List<AudioSampleEntry> EnumerateFsbChildren(
@@ -693,7 +667,7 @@ internal static partial class AudioConverterTabOperations
         }
 
         if (entry.AudioFormat is "SMAF" or "MIDI" or "DSP" or "THAW XMA" or "WAV" or "WMA" or "VID" or "FSB3" or "DEE" or "SMO" or "PMF" or "PCM" or "SND" or "VAG" or "KVAG"
-            or "PS3 MP3" or "PS3 FSB3" or "XMA1" or "XA" or "PSS")
+            or "PS3 MP3" or "PS3 FSB3" or "XMA1" or "XA" or "PSS" or "GAX")
         {
             return ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions,
                 cancellationToken: cancellationToken);
@@ -711,7 +685,6 @@ internal static partial class AudioConverterTabOperations
         {
             "VAB" => ConvertVabBank(entry, data, outputStem, outputDir, vabSampleRate, cancellationToken),
             "KAT" => ConvertKatBank(entry, data, outputStem, outputDir, cancellationToken),
-            "GAX" => ConvertGaxRom(data, outputStem, outputDir),
             _ => ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions, payload: data,
                 cancellationToken: cancellationToken)
         };
@@ -1058,7 +1031,8 @@ internal static partial class AudioConverterTabOperations
             "Zodiac SFX" => ZodiacSoundBank.ConvertSingleToWav(data, stem, sample.SampleIndex, tempDir),
             "VAB" => VabExtractor.ExtractSingleToWav(data, stem, sample.SampleIndex, tempDir, vabSampleRate),
             "KAT" => KatExtractor.ExtractSingleToWav(data, stem, sample.SampleIndex, tempDir),
-            "GAX" when sample.GaxEntry is { } gax => ConvertGaxPreview(data, gax, stem, tempDir),
+            "GAX" when sample.GaxEntry is { } gax => ConvertGaxPreview(
+                parentEntry.Source, data, gax, stem, tempDir, cancellationToken),
             _ => null
         };
     }

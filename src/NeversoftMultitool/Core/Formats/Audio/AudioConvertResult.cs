@@ -7,6 +7,12 @@ public sealed class AudioConvertResult
     public string? ErrorMessage { get; init; }
     public string? Notice { get; init; }
 
+    /// <summary>Exact rendered mono frames after a single GAX row is published; absent for catalog exports and failures.</summary>
+    internal long? PcmFrameCount { get; init; }
+
+    /// <summary>Resolved output rate for a successfully published single GAX row; absent for other conversions.</summary>
+    internal int? OutputSampleRate { get; init; }
+
     /// <summary>
     ///     Set when the file structurally is not the format its extension claims, so it was
     ///     passed over rather than failing. Extensions are shared across unrelated formats —

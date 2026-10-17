@@ -35,7 +35,7 @@ public sealed class CapabilitiesCommandTests
                 "archive.extract.jamdat", "archive.extract.jar", "archive.extract.n64", "archive.extract.nds",
                 "archive.extract.pak", "archive.extract.pkr", "archive.extract.pre", "archive.extract.wad", "archive.extract.zip",
                 "archive.extract.zodiac",
-                "audio.convert.adx", "audio.convert.dsp", "audio.convert.hwas", "audio.convert.kat",
+                "audio.convert.adx", "audio.convert.dsp", "audio.convert.gax", "audio.convert.hwas", "audio.convert.kat",
                 "audio.convert.kvag", "audio.convert.ota", "audio.convert.pcm", "audio.convert.pss",
                 "audio.convert.seq", "audio.convert.smaf", "audio.convert.snd", "audio.convert.strm",
                 "audio.convert.swav", "audio.convert.vab", "audio.convert.vag", "audio.convert.xa",
@@ -73,6 +73,8 @@ public sealed class CapabilitiesCommandTests
         }
         var copy = Assert.Single(audio, static item => item.GetProperty("id").GetString() == "audio.copy.wav");
         Assert.Equal("Audio.Copy.WAV", copy.GetProperty("displayNameKey").GetString());
+        var gax = Assert.Single(audio, static item => item.GetProperty("id").GetString() == "audio.convert.gax");
+        Assert.Equal("Audio.Convert.GAX", gax.GetProperty("displayNameKey").GetString());
         var scripts = operations.Where(static item => item.GetProperty("id").GetString()!
             .StartsWith("script.", StringComparison.Ordinal)).ToArray();
         Assert.Equal(["script.export", "script.export.batch"], scripts

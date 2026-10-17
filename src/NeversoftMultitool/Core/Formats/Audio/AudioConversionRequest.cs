@@ -1,3 +1,5 @@
+using NeversoftMultitool.Core.Formats.Audio.Gba;
+
 namespace NeversoftMultitool.Core.Formats.Audio;
 
 /// <summary>Captures one audio conversion after discovery and batch output protection have completed.</summary>
@@ -6,7 +8,7 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// <param name="AudioFormat">The existing format identifier resolved by the caller's discovery policy.</param>
 /// <param name="OutputDirectory">The captured destination directory.</param>
 /// <param name="OutputStem">The caller's complete-batch output stem, without an extension.</param>
-/// <param name="SampleRate">The effective VAB, VAG or KVAG rate; zero preserves that decoder's automatic/default rate.</param>
+/// <param name="SampleRate">The effective VAB, VAG or KVAG rate, or a selected GAX stored-sample rate; zero preserves the decoder default. GAX songs retain their hardware rate.</param>
 /// <param name="MidiOptions">Captured MIDI rendering inputs, or the decoder's existing settings fallback.</param>
 internal sealed record AudioConversionRequest(AssetSource Source, string FileName, string AudioFormat,
     string OutputDirectory, string OutputStem, int SampleRate = 0, MidiRenderOptions? MidiOptions = null)
@@ -14,4 +16,15 @@ internal sealed record AudioConversionRequest(AssetSource Source, string FileNam
     /// <summary>Already-read input bytes, borrowed without copying or rereading; null permits physical streaming overloads.</summary>
     /// <remarks>The caller must not mutate this payload during execution. Companion reads still use the original source.</remarks>
     public byte[]? Payload { get; init; }
+
+    /// <summary>The exact GAX catalog row to render; null exports the complete catalog under the planned stem.</summary>
+    public GbaGaxEntry? GaxEntry { get; init; }
+
+    /// <summary>Optional discovered GAX wave sets borrowed for a selected stored sample instead of rescanning its ROM.</summary>
+    /// <remarks>The caller must retain these immutable sets from the exact unmodified Payload or source ROM used by this request. Whole-catalog exports ignore them.</remarks>
+    public IReadOnlyList<GbaGaxAudio.GaxWaveSet>? GaxWaveSets { get; init; }
+
+    /// <summary>Optional discovered GAX song headers borrowed for a selected song instead of rescanning its ROM.</summary>
+    /// <remarks>The caller must retain these immutable headers from the exact unmodified Payload or source ROM used by this request. Whole-catalog exports ignore them.</remarks>
+    public IReadOnlyList<GbaGaxMusic.GaxSongHeader>? GaxSongHeaders { get; init; }
 }

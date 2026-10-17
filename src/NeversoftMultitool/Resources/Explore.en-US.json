@@ -561,6 +561,7 @@
   "Dependency.PathMissing": "Selected file is missing: {0}",
   "Script.Export": "Export script",
   "Script.ExportBatch": "Export scripts",
+  "Audio.Convert.GAX": "Render GAX songs and samples as WAVE audio",
   "Audio.Convert.ADX": "Convert ADX audio",
   "Audio.Convert.XA": "Convert XA audio",
   "Audio.Convert.VAB": "Convert VAB sound bank",
