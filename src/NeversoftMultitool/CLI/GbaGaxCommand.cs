@@ -1,5 +1,6 @@
 using System.CommandLine;
-using NeversoftMultitool.Core.BinaryIO;
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Audio.Gba;
 using Spectre.Console;
 
@@ -13,6 +14,8 @@ namespace NeversoftMultitool.CLI;
 /// </summary>
 public static class GbaGaxCommand
 {
+    /// <summary>Creates the existing sample command with its original options and inspection-rate default.</summary>
+    /// <returns>The command bound to portable sample conversion.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
@@ -48,6 +51,16 @@ public static class GbaGaxCommand
         return command;
     }
 
+    /// <summary>Discovers stored waves and publishes each sample through the registered bounded GAX operation.</summary>
+    /// <param name="input">The original physical ROM path.</param>
+    /// <param name="outputDir">The explicit destination, or null for the established per-ROM default.</param>
+    /// <param name="rate">The positive inspection playback rate used in each sample WAV header.</param>
+    /// <param name="verbose">Whether to print the original wave-set and sample details.</param>
+    /// <param name="cancellationToken">Cancels before samples and during bounded writing/publication.</param>
+    /// <returns>One for missing, unreadable, unrecognized or wave-set-free input; otherwise zero.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The explicit rate is nonpositive when a sample is reached.</exception>
+    /// <exception cref="OperationCanceledException">Rendering or staged publication is canceled.</exception>
+    /// <remarks>Original structural and writer failures propagate. Completed samples remain after a later failure.</remarks>
     internal static int Execute(
         string input, string? outputDir, int rate, bool verbose, CancellationToken cancellationToken = default)
     {
@@ -90,6 +103,7 @@ public static class GbaGaxCommand
         var dir = outputDir ?? Path.Combine("TestOutput", Path.GetFileNameWithoutExtension(input) + "-gax");
         Directory.CreateDirectory(dir);
         var written = 0;
+        var source = new FileSystemAssetSource(input);
         foreach (var waveSet in waveSets)
         {
             if (verbose)
@@ -102,12 +116,23 @@ public static class GbaGaxCommand
             foreach (var sample in waveSet.Samples)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var pcm = GbaGaxAudio.DecodeToPcm16(
-                    GbaGaxAudio.GetSampleBytes(rom, sample),
-                    waveSet.Encoding);
-                var fileName = $"bank_{waveSet.Index:D2}_sample_{sample.Index:D3}.wav";
-                var path = Path.Combine(dir, fileName);
-                WavWriter.WritePcm16(path, rate, 1, pcm);
+                ValidateSampleRate(rate);
+                var stem = GbaGaxCatalog.SampleName(waveSet.Index, sample.Index);
+                var fileName = stem + ".wav";
+                var entry = new GbaGaxEntry(GbaGaxEntryKind.Sample, written, -1, waveSet.Index, sample.Index,
+                    stem, waveSet.Encoding.ToString(), rate, sample.Size, null);
+                var result = AudioConversionOperations.Execute(
+                    new AudioConversionRequest(source, Path.GetFileName(input), "GAX", dir, stem)
+                    {
+                        Payload = rom,
+                        GaxEntry = entry,
+                        GaxWaveSets = waveSets,
+                        SampleRate = rate
+                    }, cancellationToken);
+                if (!result.Success)
+                {
+                    continue;
+                }
                 written++;
                 if (verbose)
                 {
@@ -120,4 +145,13 @@ public static class GbaGaxCommand
         AnsiConsole.MarkupLine($"Extracted [green]{written}[/] WAV samples to [green]{Markup.Escape(dir)}[/]");
         return 0;
     }
+
+    /// <summary>Retains the sample writer's positive-rate failure and original parameter identity.</summary>
+    /// <param name="sampleRate">The explicit sample playback rate.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The rate is zero or negative.</exception>
+    private static void ValidateSampleRate(int sampleRate)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
+    }
+
 }

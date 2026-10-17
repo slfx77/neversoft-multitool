@@ -1,3 +1,4 @@
+using NeversoftMultitool.Core.Formats.Audio.Gba;
 using NeversoftMultitool.Core.Formats.Vid1;
 using Slfx77.Multitool.Core.Operations;
 
@@ -151,6 +152,8 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
         var stem = request.OutputStem;
         switch (request.AudioFormat)
         {
+            case "GAX":
+                return GbaGaxConversion.Convert(request, cancellationToken);
             case "SMAF":
                 return SmafAudio.ConvertToWav(source, stem, output, cancellationToken);
             case "MIDI":

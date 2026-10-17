@@ -156,15 +156,53 @@ internal sealed class GaxSynth
     ///     Renders the song once through its order (plus a ~1 s ring-out) to mono
     ///     PCM16 at <see cref="OutputRateHz" />, capped at <paramref name="maxSeconds" />.
     /// </summary>
+    /// <param name="maxSeconds">Duration cap converted to engine frames with the existing truncating cast.</param>
+    /// <returns>All rendered mono PCM16 words, preserving the existing capacity and invalid-cap behavior.</returns>
     public short[] Render(double maxSeconds)
     {
         var maxFrames = (int)(maxSeconds * FramesPerSecond);
         var output = new List<short>(maxFrames * _samplesPerFrame);
+        foreach (var block in RenderFrameBlocks(maxFrames, CancellationToken.None))
+        {
+            foreach (var sample in block.Span)
+            {
+                output.Add(sample);
+            }
+        }
+
+        return [.. output];
+    }
+
+    /// <summary>Renders the same song state machine as borrowed mono PCM16 engine-frame blocks.</summary>
+    /// <param name="maxSeconds">Duration cap, truncated to the existing 59.7275 Hz engine-frame count.</param>
+    /// <param name="token">Cancels admission and each complete engine frame before its samples are exposed.</param>
+    /// <returns>A lazy sequence whose blocks reuse one frame-sized sample buffer.</returns>
+    /// <exception cref="OperationCanceledException">Cancellation is observed before a frame or after its mix.</exception>
+    /// <remarks>
+    ///     Consume each block before requesting the next one. Enumeration mutates this synthesizer; enumerate
+    ///     once, without concurrent renders, and construct a new synthesizer to restart. Retains the original
+    ///     tick, channel, output, frame-cap, and inclusive 60-frame ring-out behavior without collecting a song.
+    /// </remarks>
+    public IEnumerable<ReadOnlyMemory<short>> RenderBlocks(double maxSeconds, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        return RenderFrameBlocks((int)(maxSeconds * FramesPerSecond), token);
+    }
+
+    /// <summary>Advances the existing engine loop and exposes each exact PCM frame through reused storage.</summary>
+    /// <param name="maxFrames">The original truncating duration conversion, without a new admission policy.</param>
+    /// <param name="token">Cancellation checked before engine work and after output conversion.</param>
+    /// <returns>Borrowed complete mono frames, valid until the next enumeration request.</returns>
+    /// <exception cref="OperationCanceledException">Cancellation is observed at a frame boundary.</exception>
+    private IEnumerable<ReadOnlyMemory<short>> RenderFrameBlocks(int maxFrames, CancellationToken token)
+    {
         var mixBuffer = new int[_samplesPerFrame];
+        var pcmBuffer = new short[_samplesPerFrame];
         int? tailEnd = null;
 
         for (var frame = 0; frame < maxFrames; frame++)
         {
+            token.ThrowIfCancellationRequested();
             SequencerTick();
             Array.Clear(mixBuffer);
             foreach (var ch in _channels)
@@ -172,11 +210,14 @@ internal sealed class GaxSynth
                 ChannelFrame(ch, mixBuffer);
             }
 
-            foreach (var sample in mixBuffer)
+            for (var index = 0; index < mixBuffer.Length; index++)
             {
-                var v = (sample * _masterVolume) >> 10;
-                output.Add((short)(Math.Clamp(v, -128, 127) << 8));
+                var v = (mixBuffer[index] * _masterVolume) >> 10;
+                pcmBuffer[index] = (short)(Math.Clamp(v, -128, 127) << 8);
             }
+
+            token.ThrowIfCancellationRequested();
+            yield return pcmBuffer;
 
             if (tailEnd == null && _seq.Ended != 0)
             {
@@ -188,8 +229,6 @@ internal sealed class GaxSynth
                 break;
             }
         }
-
-        return [.. output];
     }
 
     // ---- sequencer tick (0x08036050) ----

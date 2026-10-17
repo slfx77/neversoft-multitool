@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats.Audio.Gba;
 
@@ -106,6 +108,123 @@ public sealed class GbaGaxMusicTests(TestPaths paths)
         Assert.Equal(
             "1e524cab4e0580db6ab3f3ca97193dccc2268b635a104e1c9472c2fc580f28e5",
             Convert.ToHexStringLower(SHA256.HashData(bytes)));
+    }
+
+    /// <summary>Incremental catalog rendering preserves the independent title PCM reference and exact natural termination with one reused frame.</summary>
+    [Fact]
+    public void StreamedTitlePreservesIndependentPcmHashAndBoundedFrameStorage()
+    {
+        var rom = LoadThps2();
+        Assert.SkipWhen(rom == null, "THPS2 GBA ROM sample not available");
+        var entry = new GbaGaxEntry(GbaGaxEntryKind.Song, 0, 0, -1, -1, "song_00", "?", 0, 0, null);
+        var blocks = GbaGaxCatalog.RenderBlocks(rom, entry, out var rate,
+            token: TestContext.Current.CancellationToken);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        Span<byte> encoded = stackalloc byte[608];
+        short[]? originalBuffer = null;
+        var samples = 0;
+        var frames = 0;
+        foreach (var block in blocks)
+        {
+            Assert.Equal(304, block.Length);
+            Assert.True(MemoryMarshal.TryGetArray(block, out var segment));
+            Assert.NotNull(segment.Array);
+            originalBuffer ??= segment.Array;
+            Assert.Same(originalBuffer, segment.Array);
+            for (var index = 0; index < block.Length; index++)
+            {
+                BinaryPrimitives.WriteInt16LittleEndian(encoded[(index * 2)..], block.Span[index]);
+            }
+            hash.AppendData(encoded[..(block.Length * 2)]);
+            samples += block.Length;
+            frames++;
+        }
+
+        Assert.Equal(18157, rate);
+        Assert.Equal(1853, frames);
+        Assert.Equal(563312, samples);
+        Assert.Equal("1e524cab4e0580db6ab3f3ca97193dccc2268b635a104e1c9472c2fc580f28e5",
+            Convert.ToHexStringLower(hash.GetHashAndReset()));
+    }
+
+    /// <summary>A short streamed title cap uses the original whole-engine-frame rule rather than a rounded audio-duration limit.</summary>
+    [Fact]
+    public void StreamedTitleShortCapRetainsTwoCompleteEngineFrames()
+    {
+        var rom = LoadThps2();
+        Assert.SkipWhen(rom == null, "THPS2 GBA ROM sample not available");
+        var header = GbaGaxMusic.FindSongHeaders(rom)[0];
+        var synth = new GaxSynth(rom, header, GaxRenderer.TitleRateHz);
+        using var blocks = synth.RenderBlocks(0.05, TestContext.Current.CancellationToken).GetEnumerator();
+
+        Assert.Equal(18157, synth.OutputRateHz);
+        Assert.True(blocks.MoveNext());
+        Assert.Equal(304, blocks.Current.Length);
+        var samples = blocks.Current.Length;
+        Assert.True(blocks.MoveNext());
+        Assert.Equal(304, blocks.Current.Length);
+        samples += blocks.Current.Length;
+        Assert.False(blocks.MoveNext());
+        Assert.Equal(608, samples);
+    }
+
+    /// <summary>Cancellation after a consumed title frame prevents another engine frame from being exposed or overwriting its borrowed samples.</summary>
+    /// <returns>Completion after the original cancellation token and unchanged last exposed frame are checked.</returns>
+    [Fact]
+    public async Task StreamedTitleCancellationStopsBeforeAnotherFrame()
+    {
+        var rom = LoadThps2();
+        Assert.SkipWhen(rom == null, "THPS2 GBA ROM sample not available");
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var header = GbaGaxMusic.FindSongHeaders(rom)[0];
+        var synth = new GaxSynth(rom, header, GaxRenderer.TitleRateHz);
+        using var blocks = synth.RenderBlocks(360, cancellation.Token).GetEnumerator();
+        Assert.True(blocks.MoveNext());
+        var exposed = blocks.Current;
+        var original = exposed.ToArray();
+        await cancellation.CancelAsync();
+
+        var failure = Assert.ThrowsAny<OperationCanceledException>(() => blocks.MoveNext());
+
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+        Assert.Equal(304, original.Length);
+        Assert.Equal(original, exposed.ToArray());
+    }
+
+    /// <summary>Stored samples widen their original signed PCM8 bytes through bounded reused windows without normalization.</summary>
+    [Fact]
+    public void StreamedSamplePreservesOriginalSignedWordsAcrossReusedWindows()
+    {
+        var rom = LoadThps2();
+        Assert.SkipWhen(rom == null, "THPS2 GBA ROM sample not available");
+        var selected = GbaGaxAudio.FindWaveSets(rom)
+            .SelectMany(set => set.Samples.Select(sample => (Set: set, Sample: sample)))
+            .OrderByDescending(pair => pair.Sample.Size).First();
+        Assert.Equal(GbaGaxAudio.GaxPcmEncoding.Signed8, selected.Set.Encoding);
+        Assert.True(selected.Sample.Size > 4096);
+        var entry = new GbaGaxEntry(GbaGaxEntryKind.Sample, 0, -1, selected.Set.Index, selected.Sample.Index,
+            "sample", "?", 0, selected.Sample.Size, null);
+        var blocks = GbaGaxCatalog.RenderBlocks(rom, entry, out var rate,
+            token: TestContext.Current.CancellationToken);
+        var original = GbaGaxAudio.GetSampleBytes(rom, selected.Sample);
+        var offset = 0;
+        short[]? originalBuffer = null;
+        foreach (var block in blocks)
+        {
+            Assert.InRange(block.Length, 1, 4096);
+            Assert.True(MemoryMarshal.TryGetArray(block, out var segment));
+            Assert.NotNull(segment.Array);
+            originalBuffer ??= segment.Array;
+            Assert.Same(originalBuffer, segment.Array);
+            for (var index = 0; index < block.Length; index++)
+            {
+                Assert.Equal((short)((sbyte)original[offset + index] << 8), block.Span[index]);
+            }
+            offset += block.Length;
+        }
+
+        Assert.Equal(GbaGaxAudio.DefaultSampleRate, rate);
+        Assert.Equal(selected.Sample.Size, offset);
     }
 
     // The common pattern grammar survives all three engine generations. These

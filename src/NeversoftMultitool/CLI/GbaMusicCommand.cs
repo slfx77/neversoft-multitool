@@ -1,5 +1,6 @@
 using System.CommandLine;
-using NeversoftMultitool.Core.BinaryIO;
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Audio.Gba;
 using Spectre.Console;
 
@@ -12,6 +13,8 @@ namespace NeversoftMultitool.CLI;
 /// </summary>
 public static class GbaMusicCommand
 {
+    /// <summary>Creates the existing GAX music command with unchanged arguments and defaults.</summary>
+    /// <returns>The command bound to portable song conversion.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
@@ -47,6 +50,15 @@ public static class GbaMusicCommand
         return command;
     }
 
+    /// <summary>Discovers songs and converts each selected row through the shared-backed portable audio operation.</summary>
+    /// <param name="input">The original physical ROM path.</param>
+    /// <param name="outputDir">The explicit destination, or null for the established per-ROM default.</param>
+    /// <param name="song">One song index, or a negative value to render every discovered song.</param>
+    /// <param name="verbose">Whether to print original song-header, rate and duration details.</param>
+    /// <param name="cancellationToken">Cancels before songs and during bounded synthesis/publication.</param>
+    /// <returns>One for missing/unreadable/non-GAX input; otherwise the established zero exit code.</returns>
+    /// <exception cref="OperationCanceledException">Synthesis or staged publication was canceled.</exception>
+    /// <remarks>Original structural and writer failures propagate. Completed songs remain when a later song fails.</remarks>
     internal static int Execute(
         string input, string? outputDir, int song, bool verbose,
         CancellationToken cancellationToken = default)
@@ -88,6 +100,7 @@ public static class GbaMusicCommand
         Directory.CreateDirectory(dir);
 
         var rendered = 0;
+        var source = new FileSystemAssetSource(input);
         for (var i = 0; i < headers.Count; i++)
         {
             if (song >= 0 && i != song)
@@ -96,38 +109,31 @@ public static class GbaMusicCommand
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            // GAX 2/3 store the requested rate per song. GAX 1.99 does not, so its
-            // two THPS2 call-site values remain the generation-specific fallback.
-            int requestedRate;
-            if (headers[i].MixingRate > 0)
-            {
-                requestedRate = headers[i].MixingRate;
-            }
-            else if (i == 0)
-            {
-                requestedRate = GaxRenderer.TitleRateHz;
-            }
-            else
-            {
-                requestedRate = GaxRenderer.DefaultRateHz;
-            }
-
-            var options = new GaxRenderer.Options { RequestedRateHz = requestedRate };
-            var pcm = GaxRenderer.RenderSong(rom, headers[i], options, out var sampleRate);
-            if (pcm.Length == 0)
+            var entry = new GbaGaxEntry(GbaGaxEntryKind.Song, i, i, -1, -1,
+                GbaGaxCatalog.SongName(i), string.Empty, 0, 0, null);
+            var result = AudioConversionOperations.Execute(
+                new AudioConversionRequest(source, Path.GetFileName(input), "GAX", dir, entry.Name)
+                {
+                    Payload = rom,
+                    GaxEntry = entry,
+                    GaxSongHeaders = headers
+                }, cancellationToken);
+            if (!result.Success)
             {
                 continue;
             }
 
-            var path = Path.Combine(dir, $"song_{i:D2}.wav");
-            WavWriter.WritePcm16(path, sampleRate, 1, pcm);
+            var sampleRate = result.OutputSampleRate ??
+                throw new InvalidOperationException("The GAX song operation did not report its output rate.");
+            var frames = result.PcmFrameCount ??
+                throw new InvalidOperationException("The GAX song operation did not report its frame count.");
             rendered++;
             if (verbose)
             {
                 AnsiConsole.MarkupLine(
                     $"  song_{i:D2}.wav  hdr 0x{headers[i].Address:X8}  {headers[i].ChannelCount} ch  "
                     + $"{headers[i].OrderLength} patterns  {headers[i].Layout}  "
-                    + $"{pcm.Length / sampleRate}s @ {sampleRate} Hz");
+                    + $"{frames / sampleRate}s @ {sampleRate} Hz");
             }
         }
 

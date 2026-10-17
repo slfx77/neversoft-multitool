@@ -18,6 +18,7 @@ internal static class AudioConversionOperations
             ("SWAV", "audio.convert.swav", "Audio.Convert.SWAV"),
             ("STRM", "audio.convert.strm", "Audio.Convert.STRM"),
             ("HWAS", "audio.convert.hwas", "Audio.Convert.HWAS"),
+            ("GAX", "audio.convert.gax", "Audio.Convert.GAX"),
             ("SND", "audio.convert.snd", "Audio.Convert.SND"),
             ("KAT", "audio.convert.kat", "Audio.Convert.KAT"),
             ("KVAG", "audio.convert.kvag", "Audio.Convert.KVAG"),
