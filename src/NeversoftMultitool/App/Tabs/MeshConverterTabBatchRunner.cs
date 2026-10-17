@@ -954,12 +954,16 @@ internal sealed class MeshConverterTabBatchRunner(
     /// <param name="objectReview">Whether to retain the original five-view order.</param>
     /// <param name="cancellationToken">Cancels validation, allocation, sampling and indexed measurements.</param>
     /// <returns>Small immutable view plans; no pose buffers or preview GPU resources escape this method.</returns>
+    /// <remarks>An admitted draw-route factory retains structurally checked source geometry without invoking the factory.
+    /// Ordinary scenes preserve strict pose admission; material and native capture admission remain independent.</remarks>
     private static (RenderView View, MeshNativePngCapturePlanResult? Plan)[] PlanNativePngViews(
         MeshNativePngCaptureSource source, int size, float azimuth, float elevation, bool objectReview,
         CancellationToken cancellationToken)
     {
         const long workspaceBudget = 256L * 1024 * 1024;
-        var evaluator = new ScenePoseEvaluator(source.Document, cancellationToken);
+        var evaluator = source.DrawRouteFactory is null
+            ? new ScenePoseEvaluator(source.Document, cancellationToken)
+            : ScenePoseEvaluator.CreateRetainingSourceGeometry(source.Document, cancellationToken: cancellationToken);
         var pose = evaluator.CreateWorkspace(source.SceneIndex, workspaceBudget, cancellationToken);
         evaluator.EvaluateRest(pose, cancellationToken);
         var presentation = ScenePresentationWorkspace.CreateForPose(pose, workspaceBudget, cancellationToken);

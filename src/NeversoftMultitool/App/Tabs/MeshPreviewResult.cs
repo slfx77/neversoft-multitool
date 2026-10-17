@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 
 namespace NeversoftMultitool;
 
@@ -13,6 +14,10 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
 {
     /// <summary>Owned normalized arrays admitted for native preview, including supported source animation, without encoding a GLB.</summary>
     public Slfx77.Multitool.Core.Models.ModelDocument? SharedScene { get; init; }
+
+    /// <summary>Gets an optional resource-free factory creating a fresh native draw-route owner for the exact shared scene.</summary>
+    /// <remarks>Preview and independent captures retain this delegate without invoking it before native preparation.</remarks>
+    public Func<INativeSceneDrawRoute>? DrawRouteFactory { get; init; }
 
     /// <summary>Owned original parser output retained only when compatibility or capture may need a lazy GLB.</summary>
     public ModelDocument? SourceDocument { get; init; }

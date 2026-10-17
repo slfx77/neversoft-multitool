@@ -181,7 +181,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             return false;
         }
 
-        source = new MeshNativePngCaptureSource(document, captureState, name, originalSource.AcquireLease);
+        source = new MeshNativePngCaptureSource(document, captureState, name, originalSource.AcquireLease,
+            result.DrawRouteFactory);
         return true;
     }
 
@@ -558,7 +559,10 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                             _nativeHost!.Visibility = Visibility.Visible;
                             _viewer.Visibility = Visibility.Collapsed;
                             var shown = await _native.TryShowAsync(_ => Task.FromResult<NativeScenePresentation?>(
-                                new NativeScenePresentation(scene, result, Frame)), snapshot,
+                                new NativeScenePresentation(scene, result, Frame)
+                                {
+                                    DrawRouteFactory = result.DrawRouteFactory
+                                }), snapshot,
                                 preserveCamera, null, camera, request.Status, request.Lifetime.Token);
                             RequireCurrent(request, token);
                             if (!shown)
