@@ -1,6 +1,37 @@
 # Neversoft common-workflow handoff
 
-## Current Xbox texture operation checkpoint - October 17
+## Current bounded GAX operation checkpoint - October 17
+
+Source `27975df326b7e3a0e2b04e7506006ed326b77453` deliberately adopts exact clean Shared
+`10a768a0f41df9dbbcfa921a6012a9b0adb0acd1`. GUI catalog export/selected
+preview and `gba-music`/`gba-audio` now invoke `audio.convert.gax`. Reused
+engine-frame and 4096-word sample windows feed Shared's exact PCM16 WAVE writer.
+Collecting APIs remain compatible; production no longer collects whole-song PCM.
+Prepared discovery metadata prevents CLI rescans and preserves compact inputs,
+explicit sample rates, original names, counts, console text and exits. Staged
+publication/alias protection and mid-render cancellation are deliberate repairs.
+
+All 38 selected cases pass, including 16 new GAX cases, 14 existing cross-game
+theory cases and one existing actual GLB operation. The retained independent title
+reference remains 18157 Hz, 563312 words and its exact PCM hash. Final Full
+portable application/test/normal-reference Windows builds pass: 313/625/504
+warnings, zero errors and no changed-file findings. Thirty-three source/PDB
+bindings, two catalogs and 24 deployments match. The pin's existing D2 repair
+is adopted explicitly; 21 scoped warning identities match its qualified receipt.
+
+Original 310 status entries/staging and 26 protected paths remain. Six logs are
+retained with verified lossless readback in 88,514 bytes. Initial analyzer findings,
+the expected-count mistake and portable/Windows source-checker correction remain
+recorded; tests were executed once. No GUI, WSL, routine backup/clone, payload
+copy or public operation. Receipt:
+`Multitool.Shared/docs/validation/nmt-gax-streaming-20261017.json`.
+
+Next implementation: route the dedicated SMAF CLI through its existing operation;
+then preserve MIDI sequence selection while doing the same. Neither next source
+is claimed or edited. GUI/listening, complete GAX 2/3 fidelity, platform publishes,
+domain work, quality/licensing/release and full M1-M6/TB1-TB6 remain open.
+
+## Previous Xbox texture operation checkpoint - October 17
 
 Source `d785ebcbaf9b1c4267c15f11ef1ba26f86876792` retains exact clean Shared
 `9ab174108958c8d8df2e62892100dc0f110777af`. The Xbox texture CLI now invokes
