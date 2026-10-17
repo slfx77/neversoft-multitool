@@ -1,6 +1,27 @@
 # Neversoft common-workflow handoff
 
-## Current MP3 source-input checkpoint (October 17)
+## Current Ogg source-input checkpoint (October 17)
+
+NMT consumes exact Shared `9dc5490df1f82923ed7563bda6a2322c495c5a4c`.
+Ogg/Vorbis discovery reads its original cursor directly; conversion and converted
+audition use existing bounded staging and retirement, closing the source before
+decoding. The duplicate page/packet validator and checksum now delegate to
+Shared. The original 64 MiB admission, format precedence, prepared-byte priority,
+Windows-first playback, output planning and failure behavior remain.
+
+All 220 distinct affected cases qualify, including 30 new cases and three real
+codec checks. The identified N-Gage Ogg source route and the existing Ogg/AMR byte
+routes match their PCM goldens. Three maintained source-contract checks now follow
+the common operation registry and streaming PMF interfaces. Final Release/Full
+portable-tests and Windows builds pass with 625/503 warnings, zero errors and no
+changed-file findings. Nineteen PE/PDB source occurrences and actual test/Windows
+Shared deployments match the frozen candidate. Existing diagnostic debt remains.
+
+GUI/listening, other codecs and corpora, clean recursive/post-commit builds,
+publishes, Linux/macOS execution and full migration/release acceptance remain
+open. Canonical evidence: `Multitool.Shared/docs/validation/nmt-ogg-streaming-20261017.json`.
+
+## MP3 source-input checkpoint (October 17)
 
 MP3 discovery, conversion and converted audition use the existing Shared input
 owners without a required encoded array. Discovery inspects its original cursor

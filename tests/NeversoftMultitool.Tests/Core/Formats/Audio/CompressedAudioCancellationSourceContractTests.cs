@@ -96,9 +96,10 @@ public sealed class CompressedAudioCancellationSourceContractTests
         AssertCompressedOperationTokens();
 
         var sample = Method(operations, "private static string? ConvertSamplePreview(");
-        Assert.Equal(1, AssertTokenOnEveryCall(sample, "ThawXmaBank.ConvertSingleToWav("));
-        Assert.Equal(1, AssertTokenOnEveryCall(sample, "ThawXmaBank.ConvertSingleSourceToWav("));
-        Assert.Equal(2, AssertTokenOnEveryCall(sample, "Fsb3AudioBank.ConvertSingleToWav("));
+        // File-backed bank samples use the shared operation route with their original index and token.
+        Assert.Equal(3, AssertTokenOnEveryCall(sample, "ConvertResolved("));
+        Assert.Contains("bankSampleIndex: sample.SampleIndex, cancellationToken: cancellationToken", sample);
+        Assert.Contains("parentEntry.AudioFormat is \"FSB3\" or \"THAW XMA\"", sample);
         Assert.Contains("cancellationToken.ThrowIfCancellationRequested();", sample);
         Assert.DoesNotContain("catch", sample);
         Assert.DoesNotContain("catch", file);
@@ -185,28 +186,43 @@ public sealed class CompressedAudioCancellationSourceContractTests
         Assert.Contains("if (File.Exists(trimmedPath))", source);
     }
 
-    /// <summary>PMF demux loops retain cancellation and its owning OMA cleanup preserves original failures.</summary>
+    /// <summary>PMF packet/frame passes retain cancellation and prepared OMA ownership preserves original failures.</summary>
     [Fact]
     public void PmfDemux_ObservesCancellationPerPacketFrameAndCopyAndCleansScratchOwnership()
     {
         var source = ReadSource("Core/Formats/Audio/PsmfAudioExtractor.cs");
+        var packets = Method(source, "private static bool TryRead(");
         Assert.Contains(
             "while (stream.Position < streamEnd)\n            {\n                cancellationToken.ThrowIfCancellationRequested();",
-            source);
+            packets);
+        Assert.Equal(1, AssertTokenOnEveryCall(packets, "elementaryStream.Append("));
+        var frames = Method(ReadSource("Core/Formats/Audio/PsmfAudioFrameAccumulator.cs"),
+            "internal void Append(");
         Assert.Contains(
-            "for (var offset = 0; offset < elementaryStream.Length; offset += frameSize)\n        {\n            cancellationToken.ThrowIfCancellationRequested();",
-            source);
-        Assert.Contains(
-            "for (var offset = 0; offset < audio.FrameBodies.Length;)\n            {\n                cancellationToken.ThrowIfCancellationRequested();",
-            source);
-        Assert.Contains("foreach (var scratch in privateStreams.Values)", source);
-        Assert.Contains("var omaOwner = new TransactionalTemporaryFile(omaPath);", source);
-        Assert.Contains("failure = RetireOma(omaOwner, omaPath, failure, result);", source);
+            "while (!payload.IsEmpty)\n        {\n            cancellationToken.ThrowIfCancellationRequested();",
+            frames);
+        var copy = Method(source, "internal static PsmfAudioProbeResult WriteOma(");
+        Assert.Equal(2, AssertTokenOnEveryCall(copy, "TryRead("));
+
+        var preparation = Method(source, "internal static PsmfPreparedAudio? PrepareAudio(");
+        Assert.Contains("var owner = new TransactionalTemporaryFile(path);", preparation);
+        Assert.Equal(1, AssertTokenOnEveryCall(preparation, "WriteOma("));
+        Assert.Contains("new PsmfPreparedAudio(path, metadata, owner)", preparation);
+        Assert.Contains("catch (Exception failure)\n        {\n            _ = RetireOma(owner, path, failure, null);\n" +
+                        "            throw;", preparation);
+        var sourceConversion = Method(source, "internal static AudioConvertResult ConvertSourceToWav(");
+        Assert.Contains("AudioSourceInput.Execute(source, input => ConvertToWav(null, null, input, outputStem,\n" +
+                        "            outputDirectory, transcoder, cancellationToken), cancellationToken)", sourceConversion);
+
+        var conversion = Method(source,
+            "private static AudioConvertResult ConvertToWav(string? inputPath, byte[]? inputData, Stream? inputStream,");
+        Assert.Equal(3, AssertTokenOnEveryCall(conversion, "PrepareAudio("));
+        Assert.Contains("failure = RetireOma(prepared, prepared.PreparedPath, failure, result);", conversion);
         Assert.Contains("failure = cancellationToken.IsCancellationRequested\n" +
                         "                ? AudioProcessRetirement.TranslateCancellation(ex, cancellationToken)\n" +
-                        "                : ex;", source);
-        Assert.Contains("ExceptionDispatchInfo.Capture(failure).Throw();", source);
-        Assert.Contains("transcoder ?? StrictFfmpegAudioConverter.RunFfmpegWithXError, cancellationToken", source);
+                        "                : ex;", conversion);
+        Assert.Contains("ExceptionDispatchInfo.Capture(failure).Throw();", conversion);
+        Assert.Contains("transcoder ?? StrictFfmpegAudioConverter.RunFfmpegWithXError, cancellationToken", conversion);
     }
 
     /// <summary>Checks GUI dispatch through the existing registry and unchanged portable converter.</summary>
@@ -215,7 +231,10 @@ public sealed class CompressedAudioCancellationSourceContractTests
     {
         var resolved = Method(operations, "private static AudioConvertResult ConvertResolved(");
         Assert.Contains("new AudioConversionRequest(entry.Source, entry.FileName, entry.AudioFormat,", resolved);
-        Assert.Contains("outputDirectory, outputStem, sampleRate, midiOptions) { Payload = payload }", resolved);
+        Assert.Contains("outputDirectory, outputStem, sampleRate, midiOptions)", resolved);
+        Assert.Contains("Payload = payload,", resolved);
+        Assert.Contains("BankSampleIndex = bankSampleIndex", resolved);
+        Assert.Contains("int? bankSampleIndex = null", resolved);
         Assert.Contains("AudioConversionOperations.Execute(request, cancellationToken)", resolved);
         Assert.DoesNotContain("catch", resolved);
         var dispatcher = Method(ReadSource("Core/Formats/Audio/AudioConversionOperations.cs"),
