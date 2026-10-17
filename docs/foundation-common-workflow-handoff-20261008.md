@@ -1,6 +1,29 @@
 # Neversoft common-workflow handoff
 
-## Current score CLI operation checkpoint - October 17
+## Current selected-bank operation checkpoint - October 17
+
+Source `5874b6b6279f07bdee6ed7afeba6bedc826840cf` retains exact clean Shared
+`10a768a0f41df9dbbcfa921a6012a9b0adb0acd1`. Raw selected VAB/KAT previews now
+execute `audio.convert.vab` / `audio.convert.kat`. The nullable request selector
+retains sparse one-based VAB IDs, zero-based KAT IDs, Auto/explicit VAB rates,
+KAT authored rates, flat output names and prepared-payload precedence. Invalid or
+empty selections never fall back to whole-bank export. Cue paths, parent preview
+early returns, whole-bank CLI defaults and source ownership remain intact.
+
+All 18 selected checks pass, 13 new. Full portable application/test/Windows builds
+pass with 313/625/290 warnings, zero errors/no introduced findings. Fourteen
+source/PDB bindings, two unchanged catalogs and 24 deployments match. The GUI
+adapter remains on the existing background preview worker; no controls changed.
+Actual native preview/replacement/close interaction remains open.
+
+Original 310 status records/staging and 26 protected files are preserved.
+Receipt: `Multitool.Shared/docs/validation/nmt-selected-bank-20261017.json`.
+Next: selected XA channels through the same registered-operation route, preserving
+native channel numbers and distinct source/output failure behavior. Its patches
+were prepared while this candidate compiled; they have not yet been applied.
+Full M1-M6/TB1-TB6, platform/domain/fidelity/quality/licensing/release remains open.
+
+## Previous score CLI operation checkpoint - October 17
 
 Source `a2c554450f4754ff6151730cc40ce038ce2e6c91` retains exact clean Shared
 `10a768a0f41df9dbbcfa921a6012a9b0adb0acd1`. Dedicated `smaf-render` and
