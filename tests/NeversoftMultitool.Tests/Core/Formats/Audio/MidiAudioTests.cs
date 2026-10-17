@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
 
@@ -10,6 +11,94 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 public sealed class MidiAudioTests(TestPaths paths)
 {
+    /// <summary>The registered operation preserves nullable format-2 selection and validates the selected timeline before loading a native library.</summary>
+    /// <param name="sequenceIndex">No selection, the ordinary timeline, the SysEx timeline or an invalid index.</param>
+    /// <returns>Completion after distinct selection results, protected outputs and borrowed source ownership are checked.</returns>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task RegisteredFormatTwoPreservesExactSequenceSelectionBeforeNativeLoading(int? sequenceIndex)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var raw = StandardMidiFileTests.File(2, 480,
+            Convert.FromHexString("8360FF2F00"), Convert.FromHexString("00F00201F700FF2F00"));
+        var originalHash = Hash(raw);
+        using var temp = new TempDirectory();
+        using var source = new AudioConversionTestSource("original.mid", raw);
+        var original = Path.Combine(temp.Path, "original.bin");
+        byte[] protectedBytes = [11, 22, 33];
+        await File.WriteAllBytesAsync(original, protectedBytes, token);
+        var output = Path.Combine(temp.Path, "out");
+        Directory.CreateDirectory(output);
+        var collision = Path.Combine(output, "planned.json");
+        await File.WriteAllBytesAsync(collision, protectedBytes, token);
+        var options = new MidiRenderOptions(Path.Combine(temp.Path, "missing.dll"), Path.Combine(temp.Path, "missing.sf2"));
+        var request = new AudioConversionRequest(source, source.EntryName, "MIDI", output, "planned", MidiOptions: options)
+        {
+            MidiSequenceIndex = sequenceIndex
+        };
+
+        var result = await ApplicationOperations.Create().ExecuteAsync<AudioConversionRequest, AudioConvertResult>(
+            "audio.convert.midi", request, token);
+
+        Assert.False(result.Success);
+        Assert.Equal(0, result.SamplesWritten);
+        if (sequenceIndex is null)
+        {
+            Assert.Equal("Format-2 MIDI requires an explicit independent sequence index.", result.ErrorMessage);
+        }
+        else if (sequenceIndex == 0)
+        {
+            Assert.Contains("protected source", result.ErrorMessage);
+        }
+        else if (sequenceIndex == 1)
+        {
+            Assert.Equal("This MIDI audition route does not interpret SysEx payloads.", result.ErrorMessage);
+        }
+        else
+        {
+            Assert.Contains("sequenceIndex", result.ErrorMessage);
+        }
+        Assert.Equal(protectedBytes, await File.ReadAllBytesAsync(collision, token));
+        Assert.Equal(collision, Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories)));
+        Assert.Equal(originalHash, Hash(raw));
+        Assert.Equal(1, source.Reads);
+        Assert.Empty(source.CompanionNames);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Registered and dedicated MIDI conversion preserve cancellation before source or native dependency access.</summary>
+    /// <returns>Completion after the original token, borrowed source and unopened destination are checked.</returns>
+    [Fact]
+    public async Task RegisteredAndDedicatedPreCancellationPreventScoreAndDependencyAccess()
+    {
+        using var temp = new TempDirectory();
+        using var source = new AudioConversionTestSource("unopened.mid", []);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        await cancellation.CancelAsync();
+        var output = Path.Combine(temp.Path, "not-created");
+        var library = Path.Combine(temp.Path, "missing.dll");
+        var font = Path.Combine(temp.Path, "missing.sf2");
+        var request = new AudioConversionRequest(source, source.EntryName, "MIDI", output, "planned",
+            MidiOptions: new MidiRenderOptions(library, font)) { MidiSequenceIndex = 1 };
+
+        var registered = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            ApplicationOperations.Create().ExecuteAsync<AudioConversionRequest, AudioConvertResult>(
+                "audio.convert.midi", request, cancellation.Token));
+        var dedicated = Assert.ThrowsAny<OperationCanceledException>(() =>
+            MidiRenderCommand.Execute(Path.Combine(temp.Path, "missing.mid"), output, library, font, 1, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, registered.CancellationToken);
+        Assert.Equal(cancellation.Token, dedicated.CancellationToken);
+        Assert.Equal(0, source.Reads);
+        Assert.Empty(source.CompanionNames);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(output));
+        Assert.Empty(Directory.GetFiles(temp.Path));
+    }
+
     private static byte[] EmptyMidi()
     {
         return StandardMidiFileTests.File(0, 480, Convert.FromHexString("00FF2F00"));

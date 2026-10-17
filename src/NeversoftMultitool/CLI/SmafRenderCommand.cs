@@ -5,8 +5,11 @@ using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
 
+/// <summary>Runs the existing portable SMAF audition workflow through the registered audio conversion operation.</summary>
 public static class SmafRenderCommand
 {
+    /// <summary>Creates the SMAF rendering command with its original input and output-directory default.</summary>
+    /// <returns>The command bound to the existing synchronous conversion boundary.</returns>
     public static Command Create()
     {
         var input = new Argument<string>("input") { Description = "Original HandyPhone SMAF score" };
@@ -24,10 +27,19 @@ public static class SmafRenderCommand
         return command;
     }
 
+    /// <summary>Renders one original SMAF source while retaining its existing filenames, metadata and console result.</summary>
+    /// <param name="input">The original physical SMAF score path.</param>
+    /// <param name="output">The existing WAV and complete score/synthesis manifest directory.</param>
+    /// <param name="token">The original command cancellation token.</param>
+    /// <returns>Zero for the decoder's successful result, or one for its ordinary failure result.</returns>
+    /// <exception cref="OperationCanceledException">Parsing, rendering or publication is canceled.</exception>
+    /// <remarks>Decoder failures retaining unfinished cleanup ownership propagate unchanged to the caller.</remarks>
     internal static int Execute(string input, string output, CancellationToken token = default)
     {
-        var result = SmafAudio.ConvertToWav(new FileSystemAssetSource(input), Path.GetFileNameWithoutExtension(input),
-            output, token);
+        var source = new FileSystemAssetSource(input);
+        var request = new AudioConversionRequest(source, source.EntryName, "SMAF", output,
+            Path.GetFileNameWithoutExtension(input));
+        var result = AudioConversionOperations.Execute(request, token);
         AnsiConsole.MarkupLine(result.Success
             ? $"[green]Rendered WAV and complete SMAF metadata.[/] {Markup.Escape(result.Notice ?? "")}"
             : $"[red]SMAF rendering failed:[/] {Markup.Escape(result.ErrorMessage ?? "Unknown error")}");
