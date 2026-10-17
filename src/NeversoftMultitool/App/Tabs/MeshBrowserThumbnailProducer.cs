@@ -13,7 +13,7 @@ using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool;
 
-/// <summary>Captures admitted DDM and strict static DFF artwork on bounded gallery workers using Shared native rendering.</summary>
+/// <summary>Captures admitted DDM, static DFF and source-unlit static PSX v6 artwork on bounded Shared native workers.</summary>
 /// <remarks>
 ///     Native admission, normal smoothing and material preparation are the same as the existing Models preview.
 ///     Placed DDMs use the same retained world composition as Models. Unsupported formats remain diagnostic-only;
@@ -28,6 +28,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private const string Recipe = "nmt-ddm-native-preview-smoothing-materials-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string PlacedRecipe = "nmt-ddm-placed-native-smoothing-ranked-offsets-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string StaticDffRecipe = "nmt-dff-native-static-single-morph-inactive-gs-declared-sampler-observed-companions-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
+    private const string StaticPsxRecipe = "nmt-psx-v6-native-static-untextured-source-unlit-display-interpolation-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private readonly ApplicationThumbnailCache? _cache;
     private NativeSceneThumbnailProducer _producer;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -103,7 +104,9 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
-            if (!entry.IsRwDff && (entry.Format is not ("DDM" or "DDM (placed)") || entry.IsAnimatableCharacter))
+            var staticPsxCandidate = entry.IsPsx && !entry.IsLevelContent && !entry.IsAnimatableCharacter;
+            if (!entry.IsRwDff && !staticPsxCandidate &&
+                (entry.Format is not ("DDM" or "DDM (placed)") || entry.IsAnimatableCharacter))
             {
                 return Diagnostic(DocumentText.Resource("Models.Thumbnail.UnsupportedFormat"));
             }
@@ -147,6 +150,10 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                 else
                 {
                     var recipe = entry.IsRwDff ? StaticDffRecipe : Recipe;
+                    if (entry.IsPsx)
+                    {
+                        recipe = StaticPsxRecipe;
+                    }
                     if (prepared.NativeWorldCandidate)
                     {
                         recipe = PlacedRecipe;
@@ -158,7 +165,8 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     try
                     {
                         image = await _producer.GetAsync(key,
-                            captureToken => AcquireAsync(scene, inputs, prepared.NativeWorldCandidate, captureToken),
+                            captureToken => AcquireAsync(scene, inputs, prepared.NativeWorldCandidate,
+                                prepared.DrawRouteFactory, captureToken),
                             request, token).ConfigureAwait(false);
                     }
                     catch (OperationCanceledException)
@@ -278,21 +286,26 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     }
 
     /// <summary>Transfers a nonfinal child lease only after scene validation, inside the native acquisition factory.</summary>
-    /// <param name="scene">Prepared immutable scene from the existing DDM adapter.</param>
+    /// <param name="scene">Prepared immutable scene from the existing admitted format adapter.</param>
     /// <param name="inputs">Outer root retained until proven native retirement.</param>
     /// <param name="sourceCoordinates">Whether composed placements retain the world presenter's source coordinate policy.</param>
+    /// <param name="drawRouteFactory">Optional resource-free application shader factory retained without invocation.</param>
     /// <param name="token">Current native acquisition cancellation.</param>
     /// <returns>A native input owning the child lease; the outer root retains cleanup responsibility.</returns>
     private static async Task<NativeSceneInput> AcquireAsync(SharedModelDocument scene, MediaInputOwner inputs,
-        bool sourceCoordinates, CancellationToken token)
+        bool sourceCoordinates, Func<INativeSceneDrawRoute>? drawRouteFactory, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var lease = inputs.AcquireLease();
         try
         {
-            return sourceCoordinates
-                ? NativeSceneInput.CreateInSourceCoordinates(scene, scene.DefaultSceneIndex, lease)
-                : new NativeSceneInput(scene, scene.DefaultSceneIndex, lease);
+            if (sourceCoordinates)
+            {
+                return drawRouteFactory is null
+                    ? NativeSceneInput.CreateInSourceCoordinates(scene, scene.DefaultSceneIndex, lease)
+                    : NativeSceneInput.CreateInSourceCoordinates(scene, drawRouteFactory, scene.DefaultSceneIndex, lease);
+            }
+            return new NativeSceneInput(scene, scene.DefaultSceneIndex, lease) { DrawRouteFactory = drawRouteFactory };
         }
         catch
         {
