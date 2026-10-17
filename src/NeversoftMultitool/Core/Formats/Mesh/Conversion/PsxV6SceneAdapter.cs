@@ -12,11 +12,15 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <remarks>
 /// This structural conversion does not admit native preview or qualify game rendering. Prepared portable colors,
 /// PNG variants and surfaces remain unchanged; they do not restore source blend equations or per-face dynamic
-/// lighting. In particular, material Unlit is not evidence of the original v6 lighting path. Source decoding,
+/// lighting evaluation. Explicitly attributed lighting modes are retained as typed source data, not interpreted here.
+/// In particular, material Unlit is not evidence of the original v6 lighting path. Source decoding,
 /// visibility selection, character assembly and parent-compensated animation remain the existing parser's work.
 /// </remarks>
 internal static class PsxV6SceneAdapter
 {
+    /// <summary>Identifies the unnormalized per-corner source lighting boolean without assigning a rendering policy.</summary>
+    internal const string DynamicLightingSemantic = "neversoft.psx.v6.dynamic-lighting";
+
     /// <summary>Transforms one emitted v6 document without serialization, source mutation or animation reinterpretation.</summary>
     /// <param name="document">The caller-owned parser result, including its exact prepared companion occurrences.</param>
     /// <param name="sourceIdentity">An exact caller-supplied identity, never inferred from names or checksums.</param>
@@ -60,7 +64,14 @@ internal static class PsxV6SceneAdapter
                     ["animationPolicy"] = "emitted-local-channels-in-seconds"
                 }
             }));
-        SceneValidation.Validate(candidate, cancellationToken);
+        if (meshes.Any(static mesh => mesh.Primitives.Any(static primitive => primitive.Attributes.Count != 0)))
+        {
+            _ = ScenePoseEvaluator.CreateRetainingSourceGeometry(candidate, cancellationToken: cancellationToken);
+        }
+        else
+        {
+            SceneValidation.Validate(candidate, cancellationToken);
+        }
         cancellationToken.ThrowIfCancellationRequested();
         scene = candidate;
         return true;
@@ -111,9 +122,14 @@ internal static class PsxV6SceneAdapter
                 {
                     return "A mesh mixing rigid geometry or different skeleton palettes requires explicit source-preserving splitting.";
                 }
+                var lightingAttributed = primitive.Vertices.Length > 0 && primitive.Vertices[0].PsxDynamicLighting.HasValue;
                 foreach (var vertex in primitive.Vertices)
                 {
                     token.ThrowIfCancellationRequested();
+                    if (vertex.PsxDynamicLighting.HasValue != lightingAttributed)
+                    {
+                        return "Partial v6 source lighting attribution requires explicit completion; unknown corners cannot be inferred.";
+                    }
                     if (vertex.PsxPacketColor.HasValue || vertex.PsxPrimitiveFlags != Vector3.Zero ||
                         vertex.TextureWibble.HasValue || vertex.ColourPulseChannel != 0)
                     {
@@ -228,11 +244,40 @@ internal static class PsxV6SceneAdapter
                 primitives[index] = new ScenePrimitive(primitive.Name,
                     NeutralSceneCopy.Vertices(primitive, index, null, token), primitive.Indices, material,
                     SceneColorEncoding.FloatingPoint, extrasJson: SourceIndex("primitive", index),
-                    skinInfluences: primitive.Skin is { } skin ? DffSkinnedSceneAdapter.CopyInfluences(skin, token) : null);
+                    skinInfluences: primitive.Skin is { } skin ? DffSkinnedSceneAdapter.CopyInfluences(skin, token) : null)
+                {
+                    Attributes = LightingAttributes(primitive, token)
+                };
             }
             meshes[meshIndex] = new SceneMesh(mesh.Name, primitives, SourceIndex("mesh", meshIndex));
         }
         return meshes;
+    }
+
+    /// <summary>Retains a complete original v6 lighting domain without deriving it from colors or material buckets.</summary>
+    /// <param name="primitive">The stable emitted corner domain after capability checks.</param>
+    /// <param name="token">Cancels each bounded source-value copy.</param>
+    /// <returns>One owned scalar UInt8 vertex stream, or no stream when source attribution is unavailable.</returns>
+    /// <exception cref="InvalidDataException">The source loses attributed values before copying finishes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The attribute exceeds the existing shared tuple or byte budget.</exception>
+    private static SceneAttributeStream[] LightingAttributes(ModelPrimitive primitive, CancellationToken token)
+    {
+        if (primitive.Vertices.Length == 0 || !primitive.Vertices[0].PsxDynamicLighting.HasValue)
+        {
+            return [];
+        }
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(primitive.Vertices.Length, SceneAttributeStream.DefaultMaximumCount);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(primitive.Vertices.Length, SceneAttributeStream.DefaultMaximumBytes);
+        var values = new byte[primitive.Vertices.Length];
+        for (var index = 0; index < values.Length; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            var lit = primitive.Vertices[index].PsxDynamicLighting ??
+                throw new InvalidDataException("A PSX v6 corner lost its source lighting attribution.");
+            values[index] = lit ? (byte)1 : (byte)0;
+        }
+        return [new SceneAttributeStream("dynamic-lighting", DynamicLightingSemantic, SceneAttributeDomain.Vertex,
+            SceneAttributeComponentType.UInt8, 1, values.Length, values)];
     }
 
     /// <summary>Preserves original node indices and appends each exact armature palette beneath its own synthetic root.</summary>
