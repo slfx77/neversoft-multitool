@@ -138,20 +138,7 @@ internal static class DdmNeutralSceneAdapter
             }
         }
 
-        var images = new List<SceneImage>(document.Textures.Count);
-        var samplers = new List<SceneSampler>(document.Textures.Count);
-        foreach (var texture in document.Textures)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var extras = texture.NativeChecksum is { } checksum
-                ? SceneJson.Serialize(new JsonObject { ["neversoftNativeChecksum"] = checksum }) : null;
-            images.Add(new SceneImage(texture.Name, texture.PngBytes, extras));
-            if (!forStaticDff)
-            {
-                var filter = texture.NearestFilter ? SceneTextureFilter.Nearest : SceneTextureFilter.Automatic;
-                samplers.Add(new SceneSampler(Wrap(texture.WrapU), Wrap(texture.WrapV), filter, filter));
-            }
-        }
+        var (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, !forStaticDff, cancellationToken);
         var materials = new List<SceneMaterial>(document.Materials.Count);
         for (var materialIndex = 0; materialIndex < document.Materials.Count; materialIndex++)
         {
@@ -201,7 +188,7 @@ internal static class DdmNeutralSceneAdapter
                 cancellationToken.ThrowIfCancellationRequested();
                 var primitiveIndex = dffOrder?[outputIndex].PrimitiveIndex ?? outputIndex;
                 var primitive = mesh.Primitives[primitiveIndex];
-                var vertices = Vertices(primitive, primitiveIndex, smoothing, cancellationToken);
+                var vertices = NeutralSceneCopy.Vertices(primitive, primitiveIndex, smoothing, cancellationToken);
                 var material = (uint)primitive.MaterialIndex < (uint)document.Materials.Count
                     ? primitive.MaterialIndex : fallbackIndex;
                 if (drawOrder is not null)
@@ -222,7 +209,7 @@ internal static class DdmNeutralSceneAdapter
         }
         var nodes = document.Nodes.Select(static node =>
             new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex)).ToArray();
-        var scenes = Scenes(document);
+        var scenes = NeutralSceneCopy.Scenes(document);
         SceneSkin[] skins = [];
         if (skinned)
         {
@@ -707,34 +694,6 @@ internal static class DdmNeutralSceneAdapter
         return false;
     }
 
-    /// <summary>Copies exact vertex values while allowing cancellation during large source enumerations.</summary>
-    private static IEnumerable<SceneVertex> Vertices(ModelPrimitive primitive, int primitiveIndex,
-        DdmNormalSmoothing? smoothing, CancellationToken cancellationToken)
-    {
-        for (var index = 0; index < primitive.Vertices.Length; index++)
-        {
-            if ((index & 1023) == 0)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-            var vertex = primitive.Vertices[index];
-            var normal = smoothing is not null && smoothing.TryGetNormal(primitiveIndex, vertex.Position, out var smoothed)
-                ? smoothed : vertex.Normal;
-            yield return new SceneVertex(vertex.Position, normal, vertex.Color, vertex.TexCoord);
-        }
-    }
-
-    /// <summary>Preserves authored roots and computes topological roots only when no scenes were supplied.</summary>
-    private static SceneDefinition[] Scenes(ModelDocument document)
-    {
-        if (document.Scenes.Count > 0)
-        {
-            return document.Scenes.Select(static scene => new SceneDefinition(scene.Name, scene.RootNodeIndices)).ToArray();
-        }
-        var children = document.Nodes.SelectMany(static node => node.ChildNodeIndices).ToHashSet();
-        return [new SceneDefinition(document.Name, Enumerable.Range(0, document.Nodes.Count).Where(index => !children.Contains(index)))];
-    }
-
     /// <summary>Preserves admitted raw material records without replacing or inventing their prepared portable surface.</summary>
     /// <param name="material">A source material whose complete extension list passed the corresponding profile gate.</param>
     /// <param name="forStaticDff">Selects the explicitly inactive RenderWare GS declaration instead of DDM metadata.</param>
@@ -807,14 +766,5 @@ internal static class DdmNeutralSceneAdapter
         ModelAlphaMode.Mask => SceneAlphaMode.Mask,
         ModelAlphaMode.Blend => SceneAlphaMode.Blend,
         _ => throw new InvalidDataException("Unsupported DDM alpha mode.")
-    };
-
-    /// <summary>Retains each texture's authored wrapping policy.</summary>
-    private static SceneTextureWrap Wrap(ModelTextureWrap wrap) => wrap switch
-    {
-        ModelTextureWrap.Repeat => SceneTextureWrap.Repeat,
-        ModelTextureWrap.ClampToEdge => SceneTextureWrap.ClampToEdge,
-        ModelTextureWrap.MirroredRepeat => SceneTextureWrap.MirroredRepeat,
-        _ => throw new InvalidDataException("Unsupported DDM texture wrapping.")
     };
 }
