@@ -256,6 +256,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             return MobileAudioFormatSupport.ConvertAmrSourceToWav(source, stem, output, cancellationToken);
         }
 
+        if (request.Payload is null && request.AudioFormat == "MP3")
+        {
+            return MobileAudioFormatSupport.ConvertMp3SourceToWav(source, stem, output, cancellationToken);
+        }
+
         var data = request.Payload ?? source.ReadBytes();
         cancellationToken.ThrowIfCancellationRequested();
         if (request.AudioFormat == "THAW XMA")

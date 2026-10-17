@@ -308,8 +308,9 @@ public static class AudioCommand
             try
             {
                 var completePayload = false;
+                MobileAudioFormatSupport.Info? streamedInfo = null;
                 var data = ExecuteWithInputRetirement(() => MobileAudioFormatSupport.ReadContentProbeData(
-                    file, out completePayload, out _, cancellationToken));
+                    file, out completePayload, out streamedInfo, cancellationToken));
                 string? format;
                 if (ZodiacSoundBank.HasSupportedFileName(file))
                 {
@@ -325,7 +326,7 @@ public static class AudioCommand
                 }
                 else
                 {
-                    format = MobileFormat(data, extension);
+                    format = streamedInfo?.Format ?? MobileFormat(data, extension);
                 }
                 if (format != null)
                 {

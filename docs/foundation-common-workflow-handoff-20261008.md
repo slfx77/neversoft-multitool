@@ -1,6 +1,35 @@
 # Neversoft common-workflow handoff
 
-## Current AMR source-input checkpoint (October 17)
+## Current MP3 source-input checkpoint (October 17)
+
+MP3 discovery, conversion and converted audition use the existing Shared input
+owners without a required encoded array. Discovery inspects its original cursor
+once; forward-only input replays its six-byte discriminator into a Shared
+seekable snapshot. Conversion stages only the strictly admitted MPEG range and
+closes the source before decoding. The existing THDJ leading-fragment/zero-tail
+recovery, exact omission notice, 64 MiB admission, prepared-byte priority and
+Windows-first native playback policy remain. The strict MPEG parser is reused;
+frame interiors are not newly validated or decoded by metadata inspection.
+
+All 101 affected cases qualify: 99 unchanged case bodies from the first run and
+two corrected extent cases. All 33 new cases pass. The initial fixture supplied
+real sparse zero bytes instead of EOF; its explicit actual extent was corrected
+without weakening assertions. Production source was unchanged for that rerun.
+Final Full normal-reference portable/test and Windows builds pass with
+934/625/293 warnings, zero errors and no new scoped findings. The two existing
+strict-parser equality warnings remain unchanged. Eighteen PE/PDB source
+bindings and the actual test deployment match the frozen candidate.
+
+The exact clean Shared pin remains `b26448c2`. Forward preparation uses O(input)
+temporary disk up to the existing practical encoded-byte ceiling before the
+format limit is checked. Non-MP3 compatibility probes and ReadBytes-only sources
+retain their buffering. Native interaction/listening, installed codecs, real
+mobile corpus, platform and release gates remain open. See the scoped receipt
+at `Multitool.Shared/docs/validation/nmt-mp3-streaming-20261017.json`.
+The complete M1-M6/TB1-TB6 program remains active.
+
+
+## Previous AMR source-input checkpoint (October 17)
 
 GUI conversion/audition and the portable audio operation stage AMR through the
 existing Shared process-input owner without a required encoded array. CLI and

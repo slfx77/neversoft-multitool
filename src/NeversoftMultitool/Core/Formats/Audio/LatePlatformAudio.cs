@@ -443,6 +443,32 @@ public static class LatePlatformAudio
         return ProbeMpegLayer3(data, false, out _, cancellationToken);
     }
 
+    /// <summary>Inspects one exact MPEG range through the existing strict header and frame-extent gate.</summary>
+    /// <param name="input">Borrowed readable, seekable input using zero-based file coordinates.</param>
+    /// <param name="offset">The first byte of the complete MPEG stream within that input.</param>
+    /// <param name="length">The exact MPEG extent, excluding leading fragments and trailing padding.</param>
+    /// <param name="cancellationToken">Cancels every bounded read and frame inspection.</param>
+    /// <returns>The unchanged MPEG layout and timeline, or null for invalid ranges or framing.</returns>
+    /// <exception cref="ArgumentNullException">The input is null.</exception>
+    /// <exception cref="ArgumentException">The input is not readable and seekable.</exception>
+    /// <exception cref="IOException">The borrowed input fails to report its extent, seek or read.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <remarks>The caller retains ownership and cursor restoration. Frame interiors are not decoded or read;
+    /// this does not prove that an arbitrary stream's declared final frame body is physically readable.
+    /// FSB alignment padding and arbitrary leading or trailing bytes remain refused.</remarks>
+    internal static LatePlatformAudioProbeResult? ProbeMpegLayer3(Stream input, long offset, int length,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        cancellationToken.ThrowIfCancellationRequested();
+        var reader = new LatePlatformAudioReader(input, cancellationToken);
+        if (offset < 0 || length < 0 || offset > reader.Length || length > reader.Length - offset)
+        {
+            return null;
+        }
+        return ProbeMpegLayer3(reader, offset, length, false, out _, cancellationToken);
+    }
+
     /// <summary>Preserves the byte-based FSB payload and padding contract without copying its span.</summary>
     /// <param name="data">The complete MPEG payload span.</param>
     /// <param name="allowFsbAlignmentPadding">Whether the original FSB-only zero-tail rule applies.</param>
