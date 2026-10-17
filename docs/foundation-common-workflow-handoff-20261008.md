@@ -1,6 +1,32 @@
 # Neversoft common-workflow handoff
 
-## Current bounded GAX operation checkpoint - October 17
+## Current score CLI operation checkpoint - October 17
+
+Source `a2c554450f4754ff6151730cc40ce038ce2e6c91` retains exact clean Shared
+`10a768a0f41df9dbbcfa921a6012a9b0adb0acd1`. Dedicated `smaf-render` and
+`midi-render` commands now use registered audio operations. Nullable MIDI sequence
+selection preserves the original option and sequence-specific output stem. The
+previous fallback-only MIDI path now has an executable `audio.convert.midi`
+registration with explicit FluidSynth-library and SoundFont requirements.
+Command options, defaults, names, metadata, messages and exit behavior remain.
+
+All 17 selected cases pass, including seven new cases. They cover actual SMAF
+operation/CLI output against the retained analytic PCM reference, MIDI sequence
+selection, protected outputs, cancellation and capability reporting. Full portable
+application/test/Windows builds pass with 313/625/290 warnings, zero errors and no
+introduced findings. Eighteen source/PDB bindings, two catalogs and 24 deployment
+pairs match. The initial 13-case run exposed the missing MIDI registration:
+eight passed and five failed. Those outcomes remain; the tests were kept while
+the registration was repaired. Existing diagnostic debt remains open.
+
+The original 310 status records, staging and 26 protected files are preserved.
+Native MIDI output/listening remains unrun because the explicit library and bank
+are absent. No GUI, WSL, dependency/pin change or public operation occurred.
+Receipt: `Multitool.Shared/docs/validation/nmt-score-cli-20261017.json`.
+Next: selected raw VAB/KAT previews through their existing registered operations;
+retain cue handling and whole-bank defaults. Full M1-M6/TB1-TB6 remains active.
+
+## Previous bounded GAX operation checkpoint - October 17
 
 Source `27975df326b7e3a0e2b04e7506006ed326b77453` deliberately adopts exact clean Shared
 `10a768a0f41df9dbbcfa921a6012a9b0adb0acd1`. GUI catalog export/selected
