@@ -36,7 +36,7 @@ public sealed class CapabilitiesCommandTests
                 "archive.extract.pak", "archive.extract.pkr", "archive.extract.pre", "archive.extract.wad", "archive.extract.zip",
                 "archive.extract.zodiac",
                 "audio.convert.adx", "audio.convert.dsp", "audio.convert.gax", "audio.convert.hwas", "audio.convert.kat",
-                "audio.convert.kvag", "audio.convert.ota", "audio.convert.pcm", "audio.convert.pss",
+                "audio.convert.kvag", "audio.convert.midi", "audio.convert.ota", "audio.convert.pcm", "audio.convert.pss",
                 "audio.convert.seq", "audio.convert.smaf", "audio.convert.snd", "audio.convert.strm",
                 "audio.convert.swav", "audio.convert.vab", "audio.convert.vag", "audio.convert.xa",
                 "audio.convert.zodiac-sfx", "audio.copy.wav", "bitmap.convert",
@@ -64,6 +64,12 @@ public sealed class CapabilitiesCommandTests
             {
                 Assert.Equal("Audio.Convert.SEQ", item.GetProperty("displayNameKey").GetString());
                 Assert.Equal(["vab-companion"], item.GetProperty("requiredDependencies").EnumerateArray()
+                    .Select(static value => value.GetString()).ToArray());
+            }
+            else if (item.GetProperty("id").GetString() == "audio.convert.midi")
+            {
+                Assert.Equal("Audio.Convert.MIDI", item.GetProperty("displayNameKey").GetString());
+                Assert.Equal(["fluidsynth-native-library", "soundfont-bank"], item.GetProperty("requiredDependencies").EnumerateArray()
                     .Select(static value => value.GetString()).ToArray());
             }
             else

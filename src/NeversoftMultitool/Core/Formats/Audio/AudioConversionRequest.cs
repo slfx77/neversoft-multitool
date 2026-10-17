@@ -17,6 +17,10 @@ internal sealed record AudioConversionRequest(AssetSource Source, string FileNam
     /// <remarks>The caller must not mutate this payload during execution. Companion reads still use the original source.</remarks>
     public byte[]? Payload { get; init; }
 
+    /// <summary>The optional independent MIDI sequence index, forwarded unchanged to the existing renderer.</summary>
+    /// <remarks>Null retains the renderer's original sequence-selection policy. Other formats ignore this value.</remarks>
+    public int? MidiSequenceIndex { get; init; }
+
     /// <summary>The exact GAX catalog row to render; null exports the complete catalog under the planned stem.</summary>
     public GbaGaxEntry? GaxEntry { get; init; }
 

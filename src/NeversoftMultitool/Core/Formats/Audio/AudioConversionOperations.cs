@@ -3,7 +3,7 @@ using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-/// <summary>Registers managed audio conversion and dispatches existing worker calls without implying universal codec support.</summary>
+/// <summary>Registers implemented portable audio conversion and dispatches existing workers with explicit dependency requirements.</summary>
 internal static class AudioConversionOperations
 {
     /// <summary>Immutable private format, executable and display-key metadata for the implemented portable routes.</summary>
@@ -27,6 +27,7 @@ internal static class AudioConversionOperations
             ("WAV", "audio.copy.wav", "Audio.Copy.WAV"),
             ("OTA", "audio.convert.ota", "Audio.Convert.OTA"),
             ("SMAF", "audio.convert.smaf", "Audio.Convert.SMAF"),
+            ("MIDI", "audio.convert.midi", "Audio.Convert.MIDI"),
             ("PSS", "audio.convert.pss", "Audio.Convert.PSS"),
             ("SEQ", "audio.convert.seq", "Audio.Convert.SEQ")
         ]);
@@ -36,7 +37,8 @@ internal static class AudioConversionOperations
     /// <exception cref="ArgumentNullException">The registry is null.</exception>
     /// <exception cref="ArgumentException">A declared operation identifier is already registered.</exception>
     /// <remarks>WAV copies admitted containers rather than decoding arbitrary codecs. SEQ requires the original VAB
-    /// companion. Conditional codec, external decoder and unrecognized routes remain outside this registration.</remarks>
+    /// companion. MIDI requires a selected native FluidSynth library and SoundFont bank. Other conditional codec,
+    /// external decoder and unrecognized routes remain outside this registration.</remarks>
     internal static void Register(CapabilityRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
@@ -85,9 +87,15 @@ internal static class AudioConversionOperations
     private static void RegisterFormat(CapabilityRegistry registry,
         (string Format, string Id, string NameKey) format, AudioConversionOperation operation)
     {
+        IReadOnlyList<string> requiredDependencies = format.Format switch
+        {
+            "SEQ" => ["vab-companion"],
+            "MIDI" => ["fluidsynth-native-library", "soundfont-bank"],
+            _ => []
+        };
         registry.Register<AudioConversionRequest, AudioConvertResult>(
             new OperationCapability(format.Id, format.NameKey, ["audio"], ["windows", "linux", "macos"],
-                format.Format == "SEQ" ? ["vab-companion"] : []),
+                requiredDependencies),
             new AudioFormatConversionOperation(format.Format, operation));
     }
 }

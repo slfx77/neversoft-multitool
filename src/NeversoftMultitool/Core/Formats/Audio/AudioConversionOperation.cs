@@ -157,7 +157,8 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             case "SMAF":
                 return SmafAudio.ConvertToWav(source, stem, output, cancellationToken);
             case "MIDI":
-                return MidiAudio.ConvertToWav(source, stem, output, request.MidiOptions, token: cancellationToken);
+                return MidiAudio.ConvertToWav(source, stem, output, request.MidiOptions,
+                    request.MidiSequenceIndex, cancellationToken);
             case "DSP":
                 return request.Payload is { } dsp
                     ? WiiDspAudio.ConvertToWav(dsp, stem, output, cancellationToken)

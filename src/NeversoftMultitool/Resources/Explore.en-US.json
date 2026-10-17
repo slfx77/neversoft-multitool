@@ -578,6 +578,7 @@
   "Audio.Copy.WAV": "Copy WAV audio",
   "Audio.Convert.OTA": "Render OTA audio",
   "Audio.Convert.SMAF": "Render SMAF audio",
+  "Audio.Convert.MIDI": "Render MIDI with a SoundFont",
   "Audio.Convert.PSS": "Extract supported PSS audio",
   "Audio.Convert.SEQ": "Render SEQ with its VAB companion",
   "Archive.Extract.Wad": "Extract WAD with its HED companion",

@@ -5,11 +5,88 @@ using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
+using static NeversoftMultitool.Tests.Core.Formats.Audio.SmafFixture;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 public sealed class SmafAudioTests(TestPaths paths)
 {
+    /// <summary>Registered and dedicated CLI score conversion preserve the existing independent analytic PCM reference and two-file output convention.</summary>
+    /// <returns>Completion after source ownership, planned names, literal WAV framing and complete score metadata are checked.</returns>
+    [Fact]
+    public async Task RegisteredAndDedicatedScorePreserveIndependentAnalyticPcmAndMetadata()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var raw = Score(Track(1, Sequence(Control(0, 0), Control(7, 127), Control(10, 0),
+            Direct(12, 32), Direct(11, 0), Direct(12, 0, 1), Nop())));
+        var originalHash = Hash(raw);
+        using var temp = new Scratch();
+        using var source = new AudioConversionTestSource("original.smaf", raw);
+        var registered = Path.Combine(temp.Path, "registered");
+        var request = new AudioConversionRequest(source, source.EntryName, "SMAF", registered, "planned");
+
+        var result = await ApplicationOperations.Create().ExecuteAsync<AudioConversionRequest, AudioConvertResult>(
+            "audio.convert.smaf", request, token);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(1, result.SamplesWritten);
+        Assert.Equal(1, source.Reads);
+        Assert.Empty(source.CompanionNames);
+        Assert.False(source.Disposed);
+        var inputDirectory = Path.Combine(temp.Path, "input");
+        Directory.CreateDirectory(inputDirectory);
+        var input = Path.Combine(inputDirectory, "Original.Score.SMAF");
+        await File.WriteAllBytesAsync(input, raw, token);
+        var dedicated = Path.Combine(temp.Path, "dedicated");
+        Assert.Equal(0, SmafRenderCommand.Execute(input, dedicated, token));
+        foreach (var (directory, stem) in new[] { (registered, "planned"), (dedicated, "Original.Score") })
+        {
+            Assert.Equal(new[] { stem + ".json", stem + ".wav" }, Directory.GetFiles(directory, "*", SearchOption.AllDirectories)
+                .Select(Path.GetFileName).Order(StringComparer.Ordinal));
+            var wave = await File.ReadAllBytesAsync(Path.Combine(directory, stem + ".wav"), token);
+            Assert.Equal(6604, wave.Length);
+            Assert.Equal(Convert.FromHexString(
+                "52494646C419000057415645666D7420100000000100020080BB000000EE02000400100064617461A0190000"), wave[..44]);
+            Assert.Equal("84be64bed9117bc0c43a9bb88cee21686dec04605c111e222f8d48db2da26283", Hash(wave.AsSpan(44)));
+            using var json = JsonDocument.Parse(await File.ReadAllBytesAsync(Path.Combine(directory, stem + ".json"), token));
+            var manifest = json.RootElement;
+            Assert.Equal(raw, manifest.GetProperty("originalSmaf").GetBytesFromBase64());
+            Assert.Equal(originalHash, manifest.GetProperty("sourceSha256").GetString());
+            Assert.Equal(originalHash, manifest.GetProperty("score").GetProperty("sha256").GetString());
+            Assert.Equal("84be64bed9117bc0c43a9bb88cee21686dec04605c111e222f8d48db2da26283",
+                manifest.GetProperty("render").GetProperty("pcmSha256").GetString());
+        }
+        Assert.Equal(originalHash, Hash(raw));
+        Assert.Equal(raw, await File.ReadAllBytesAsync(input, token));
+    }
+
+    /// <summary>Registered and dedicated SMAF conversion preserve the original cancellation token before reading a source or creating output.</summary>
+    /// <returns>Completion after borrowed source ownership and absence of output are checked.</returns>
+    [Fact]
+    public async Task RegisteredAndDedicatedPreCancellationPreventScoreAccess()
+    {
+        using var temp = new Scratch();
+        using var source = new AudioConversionTestSource("unopened.smaf", []);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        await cancellation.CancelAsync();
+        var output = Path.Combine(temp.Path, "not-created");
+        var request = new AudioConversionRequest(source, source.EntryName, "SMAF", output, "planned");
+
+        var registered = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            ApplicationOperations.Create().ExecuteAsync<AudioConversionRequest, AudioConvertResult>(
+                "audio.convert.smaf", request, cancellation.Token));
+        var dedicated = Assert.ThrowsAny<OperationCanceledException>(() =>
+            SmafRenderCommand.Execute(Path.Combine(temp.Path, "missing.smaf"), output, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, registered.CancellationToken);
+        Assert.Equal(cancellation.Token, dedicated.CancellationToken);
+        Assert.Equal(0, source.Reads);
+        Assert.Empty(source.CompanionNames);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(output));
+        Assert.Empty(Directory.GetFiles(temp.Path));
+    }
+
     [CorpusFact]
     public void SupportedScoresProbeOriginalDurationAndMalformedScoresDoNot()
     {
