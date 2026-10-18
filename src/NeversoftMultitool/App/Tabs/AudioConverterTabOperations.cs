@@ -905,11 +905,20 @@ internal static partial class AudioConverterTabOperations
             return File.Exists(dspWavPath) ? dspWavPath : null;
         }
 
-        // Standard streams and late compound audio use source operations; AT3/DEE/SMO keep their archived preparation routes.
+        if (parent.AudioFormat is "DEE" or "SMO" && parent.Source.FileSystemPath is { } carrierPath)
+        {
+            // Preserve direct file-access failures before the decoder's unsupported-input boundary.
+            cancellationToken.ThrowIfCancellationRequested();
+            using var carrier = File.OpenRead(carrierPath);
+            _ = carrier.ReadByte();
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        // Source operations prepare ordinary streams and Bink carriers; physical AT3 retains its complete RIFF probe.
         var data = parent.AudioFormat.Equals("WAV", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat.Equals("WMA", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat.Equals("VID", StringComparison.OrdinalIgnoreCase)
-            || parent.AudioFormat is "ADX" or "AMR" or "MP3" or "OGG"
+            || parent.AudioFormat is "ADX" or "AMR" or "MP3" or "OGG" or "DEE" or "SMO"
             || parent.AudioFormat == "PMF"
             || parent.AudioFormat == "PSS"
             || parent.AudioFormat == "PCM"
@@ -917,7 +926,7 @@ internal static partial class AudioConverterTabOperations
             || parent.AudioFormat == "XA"
             || parent.AudioFormat is "VAG" or "KVAG" or "SWAV" or "STRM" or "HWAS"
             || parent.AudioFormat is "PS3 MP3" or "PS3 FSB3" or "XMA1"
-            || parent.Source.FileSystemPath is null && parent.AudioFormat is "AT3" or "DEE" or "SMO"
+            || parent.Source.FileSystemPath is null && parent.AudioFormat == "AT3"
             ? null
             : parent.Source.ReadBytes();
         cancellationToken.ThrowIfCancellationRequested();
