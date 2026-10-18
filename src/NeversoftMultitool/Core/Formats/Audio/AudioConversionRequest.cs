@@ -17,6 +17,11 @@ internal sealed record AudioConversionRequest(AssetSource Source, string FileNam
     /// <remarks>The caller must not mutate this payload during execution. Companion reads still use the original source.</remarks>
     public byte[]? Payload { get; init; }
 
+    /// <summary>Retains the extensionless CLI input's complete-read and encoded byte-array size boundary before VAG decoding.</summary>
+    /// <remarks>Unprepared VAG alone uses this policy; prepared bytes keep precedence and other formats ignore it.
+    /// No extensionless alignment gate is added to conversion. The same owned cursor is reused for bounded decoding.</remarks>
+    public bool RequireCompleteVagInput { get; init; }
+
     /// <summary>Optional bank sample identity or native XA channel number.</summary>
     /// <remarks>VAB uses one-based sparse indices; KAT, FSB3 and THAW XMA use zero-based sample ordinals; XA retains
     /// its original channel number without ordinal remapping or byte wrapping. Null retains whole-file conversion.

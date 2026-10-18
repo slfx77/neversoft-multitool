@@ -134,6 +134,34 @@ public static class VagDecoder
             cancellationToken), cancellationToken);
     }
 
+    /// <summary>Retains the complete encoded-array input boundary while decoding an original source in bounded windows.</summary>
+    /// <param name="source">The borrowed original asset; only its request cursor and prepared snapshot are owned here.</param>
+    /// <param name="stem">The existing planned output basename.</param>
+    /// <param name="outputDir">The destination retaining any prior output until complete WAV publication.</param>
+    /// <param name="overrideSampleRate">The existing positive override, otherwise the selected format's original rate.</param>
+    /// <param name="cancellationToken">Cancels opening, the complete input read, decoding and transactional publication.</param>
+    /// <returns>The unchanged VAG, raw SPU, stereo or KVAG conversion result.</returns>
+    /// <exception cref="ArgumentNullException">The original source is null.</exception>
+    /// <exception cref="OperationCanceledException">The caller canceled with its original token.</exception>
+    /// <exception cref="IOException">A seekable input exceeds Array.MaxLength, ends early, fails access or cannot retire.</exception>
+    /// <exception cref="NotSupportedException">Forward-only preparation exceeds the existing Shared snapshot's input limit.</exception>
+    /// <remarks>Reads the complete retained extent before codec handling or output creation, including bytes after an
+    /// early SPU end marker, then reuses that same cursor. The separate extensionless alignment gate is not applied.
+    /// The cursor remains retained through decoding and publication; this read boundary does not create an immutable
+    /// byte snapshot of a mutable seekable source. Forward-only inputs retain the existing Shared seekable snapshot;
+    /// no complete encoded or PCM array is added.</remarks>
+    internal static AudioConvertResult ConvertCompleteSourceToWav(AssetSource source, string stem, string outputDir,
+        int overrideSampleRate = 0, CancellationToken cancellationToken = default)
+    {
+        return AudioSourceInput.Execute(source, stream => WithTokenBoundInput(stream, input =>
+        {
+            DrainCompleteInput(input, cancellationToken);
+            input.Position = 0;
+            return ConvertPreparedToWav(input, source.FileSystemPath, stem, outputDir, overrideSampleRate,
+                cancellationToken);
+        }, cancellationToken), maximumInputBytes: Array.MaxLength, cancellationToken: cancellationToken);
+    }
+
     /// <summary>Applies existing format precedence to a retained cursor and delegates exact samples to one owned WAV stage.</summary>
     /// <param name="input">The borrowed zero-based cursor whose reads carry the original request token.</param>
     /// <param name="protectedSourcePath">The original physical path when present, never a reconstructed archive path.</param>
@@ -478,11 +506,6 @@ public static class VagDecoder
     private static VagProbeResult? ProbeHeaderlessInput(Stream input, CancellationToken cancellationToken)
     {
         var length = input.Length;
-        if (length > Array.MaxLength)
-        {
-            throw new IOException("The audio input exceeds the original Array.MaxLength byte-array admission limit.");
-        }
-
         DrainCompleteInput(input, cancellationToken);
         if (length <= 0 || length % SpuAdpcm.BlockSize != 0)
         {
@@ -511,13 +534,19 @@ public static class VagDecoder
         }
     }
 
-    /// <summary>Consumes the complete retained extent before any codec or alignment result can be returned.</summary>
+    /// <summary>Applies the original encoded-array size limit and consumes the complete retained extent before codec handling.</summary>
     /// <param name="stream">The same independently owned operation cursor, initially at zero.</param>
     /// <param name="cancellationToken">Checked before and after each bounded read, including completion.</param>
+    /// <exception cref="IOException">The extent exceeds Array.MaxLength, ends before its retained length or fails a read.</exception>
+    /// <exception cref="OperationCanceledException">The caller canceled during a bounded read.</exception>
     private static void DrainCompleteInput(Stream stream, CancellationToken cancellationToken)
     {
-        var buffer = new byte[64 * 1024];
         var remaining = stream.Length;
+        if (remaining > Array.MaxLength)
+        {
+            throw new IOException("The audio input exceeds the original Array.MaxLength byte-array admission limit.");
+        }
+        var buffer = new byte[64 * 1024];
         while (remaining > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();

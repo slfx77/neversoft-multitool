@@ -1,5 +1,17 @@
 # Neversoft common-workflow handoff
 
+October 18 SPU streaming checkpoint: the main checkout now uses bounded source
+conversion for extensionless SPU and bounded stream stereo detection. Exact
+clean Shared `9dc5490d` remains. All 159 affected cases pass, including 45 new,
+with zero skips or failures. Final Full test/Windows builds report 625/293
+warnings and zero errors, with no changed-file findings; two initial test-only
+CA1861 findings are repaired. Twenty-five source/PE/PDB occurrences and actual
+test deployment match. The detector reads a 4.7 MB prefix with 130,120 managed
+calling-thread bytes. Original source/staging and protected hashes remain.
+Native GUI/listening, broader archives/corpus, platforms and release remain open.
+See [scope](spu-source-streaming-20261017.md).
+
+
 October 17 legacy AT3/texture language checkpoint: source-based legacy RIFF
 metadata no longer requires a complete encoded array; the existing stream reader,
 admission, staging, decoder and ownership policies remain. Texture list statuses,

@@ -192,7 +192,9 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
 
         if (request.Payload is null && request.AudioFormat == "VAG")
         {
-            return VagDecoder.ConvertSourceToWav(source, stem, output, request.SampleRate, cancellationToken);
+            return request.RequireCompleteVagInput
+                ? VagDecoder.ConvertCompleteSourceToWav(source, stem, output, request.SampleRate, cancellationToken)
+                : VagDecoder.ConvertSourceToWav(source, stem, output, request.SampleRate, cancellationToken);
         }
 
         if (request.Payload is null && request.AudioFormat == "KVAG")

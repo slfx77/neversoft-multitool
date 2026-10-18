@@ -51,13 +51,15 @@ public static class SpuStereoMusicStream
         return Pearson(leftEnvelope, rightEnvelope) >= CorrelationThreshold;
     }
 
-    /// <summary>Uses the unchanged twenty-four-pair detector over a fixed-budget prefix of borrowed input.</summary>
+    /// <summary>Uses the unchanged twenty-four-pair decision with bounded encoded and per-channel envelope windows.</summary>
     /// <param name="input">The readable, seekable, zero-based source whose lifetime remains with its caller.</param>
-    /// <param name="cancellationToken">Checked around bounded prefix reads and detector completion.</param>
+    /// <param name="cancellationToken">Checked at the existing bounded-read and detector-completion boundaries.</param>
     /// <returns>The existing envelope-correlation decision for the same complete initial pairs.</returns>
     /// <exception cref="ArgumentException">The input does not support reading and seeking.</exception>
     /// <exception cref="IOException">The original prefix cannot be read.</exception>
     /// <exception cref="OperationCanceledException">The caller canceled detection.</exception>
+    /// <remarks>Every admitted prefix byte is read even after both channel end markers. Decoder work is interleaved
+    /// with the original sequential reads, while channel predictor and integer envelope-sum order remain unchanged.</remarks>
     internal static bool IsStereoMusic(Stream input, CancellationToken cancellationToken = default)
     {
         var length = GetInputLength(input, cancellationToken);
@@ -66,17 +68,38 @@ public static class SpuStereoMusicStream
             return false;
         }
         var pairs = (int)Math.Min(length / (ChunkSize * 2L), DetectionPairBudget);
-        var prefix = new byte[pairs * ChunkSize * 2];
+        var prefixBytes = pairs * ChunkSize * 2;
+        var maximumWindows = pairs * ChunkSize / SpuAdpcm.BlockSize * SpuAdpcm.SamplesPerBlock / EnvelopeWindow;
+        var encoded = new byte[64 * 1024];
+        var leftEnvelope = new double[maximumWindows];
+        var rightEnvelope = new double[maximumWindows];
+        var left = new SpuStereoDetectionChannel();
+        var right = new SpuStereoDetectionChannel();
+        Span<short> samples = stackalloc short[SpuAdpcm.SamplesPerBlock];
         input.Position = 0;
-        for (var offset = 0; offset < prefix.Length;)
+        for (var offset = 0; offset < prefixBytes;)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var count = Math.Min(64 * 1024, prefix.Length - offset);
-            input.ReadExactly(prefix.AsSpan(offset, count));
+            var count = Math.Min(encoded.Length, prefixBytes - offset);
+            input.ReadExactly(encoded.AsSpan(0, count));
             cancellationToken.ThrowIfCancellationRequested();
+            for (var block = 0; block < count; block += SpuAdpcm.BlockSize)
+            {
+                var channel = (offset + block) / ChunkSize % 2;
+                var source = encoded.AsSpan(block, SpuAdpcm.BlockSize);
+                if (channel == 0)
+                {
+                    left.Append(source, samples, leftEnvelope, EnvelopeWindow);
+                }
+                else
+                {
+                    right.Append(source, samples, rightEnvelope, EnvelopeWindow);
+                }
+            }
             offset += count;
         }
-        var result = IsStereoMusic(prefix);
+        var result = Pearson(leftEnvelope.AsSpan(0, left.CompletedWindows),
+            rightEnvelope.AsSpan(0, right.CompletedWindows)) >= CorrelationThreshold;
         cancellationToken.ThrowIfCancellationRequested();
         return result;
     }
@@ -358,7 +381,7 @@ public static class SpuStereoMusicStream
         return envelope;
     }
 
-    private static double Pearson(double[] a, double[] b)
+    private static double Pearson(ReadOnlySpan<double> a, ReadOnlySpan<double> b)
     {
         var n = Math.Min(a.Length, b.Length);
         if (n < 8)
