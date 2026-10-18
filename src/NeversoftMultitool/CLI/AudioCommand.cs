@@ -331,7 +331,7 @@ public static class AudioCommand
                 if (format != null)
                 {
                     return ConvertResolved(file, format, outputStem, outputDirectory, sampleRate, midiOptions,
-                        completePayload ? data : null, cancellationToken);
+                        completePayload ? data : null, cancellationToken: cancellationToken);
                 }
             }
             catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException)
@@ -438,7 +438,7 @@ public static class AudioCommand
             return format is null
                 ? new AudioConvertResult { ErrorMessage = "Unsupported format" }
                 : ConvertResolved(file, format, outputStem, outputDirectory, sampleRate, midiOptions,
-                    data, cancellationToken);
+                    data, cancellationToken: cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException
                                    && ex.Data[PendingRetirementDataKey] is null)
@@ -459,7 +459,7 @@ public static class AudioCommand
         _ => null
     };
 
-    /// <summary>Executes the portable operation with CLI-specific effective defaults and exact already-read bytes.</summary>
+    /// <summary>Executes the portable operation with CLI defaults, captured input policy and optional already-read bytes.</summary>
     /// <param name="file">Original physical source, retained for filename-sensitive converters.</param>
     /// <param name="format">The caller-resolved decoder route.</param>
     /// <param name="outputStem">The planned output stem.</param>
@@ -468,14 +468,19 @@ public static class AudioCommand
     /// <param name="midiOptions">Captured MIDI options, unused for other formats.</param>
     /// <param name="payload">Previously classified bytes, or null to preserve physical streaming.</param>
     /// <param name="cancellationToken">The original command token.</param>
+    /// <param name="requireCompleteVagInput">Preserves the extensionless SPU branch's complete encoded read and original size cap.</param>
     /// <returns>The existing synchronous operation's result after any marked failed-input retirement has been retried.</returns>
     private static AudioConvertResult ConvertResolved(string file, string format, string outputStem,
         string outputDirectory, int sampleRate, MidiRenderOptions? midiOptions = null, byte[]? payload = null,
-        CancellationToken cancellationToken = default)
+        bool requireCompleteVagInput = false, CancellationToken cancellationToken = default)
     {
         var effectiveRate = format == "VAB" && sampleRate <= 0 ? VabExtractor.DefaultSampleRate : sampleRate;
         var request = new AudioConversionRequest(new FileSystemAssetSource(file), Path.GetFileName(file), format,
-            outputDirectory, outputStem, effectiveRate, midiOptions) { Payload = payload };
+            outputDirectory, outputStem, effectiveRate, midiOptions)
+        {
+            Payload = payload,
+            RequireCompleteVagInput = requireCompleteVagInput
+        };
         return ExecuteWithInputRetirement(() => AudioConversionOperations.Execute(request, cancellationToken));
     }
 
@@ -603,10 +608,8 @@ public static class AudioCommand
                     cancellationToken: cancellationToken);
             }
 
-            var data = File.ReadAllBytes(filePath);
-            cancellationToken.ThrowIfCancellationRequested();
             return ConvertResolved(filePath, "VAG", outputStem, outputDirectory, sampleRate,
-                payload: data, cancellationToken: cancellationToken);
+                cancellationToken: cancellationToken, requireCompleteVagInput: true);
         }
         catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException)
                                    && ex.Data[PendingRetirementDataKey] is null)

@@ -62,7 +62,27 @@ internal static class AudioSourceInput
     internal static TResult Execute<TResult>(AssetSource source, Func<Stream, TResult> operation,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteCore(source, operation, requireSeekable: true, cancellationToken);
+        return ExecuteCore(source, operation, requireSeekable: true, maximumInputBytes: long.MaxValue, cancellationToken);
+    }
+
+    /// <summary>Runs the existing owned seekable operation with a caller-specific remaining-input bound.</summary>
+    /// <typeparam name="TResult">The unchanged operation result.</typeparam>
+    /// <param name="source">The borrowed asset; only its newly opened cursor is owned here.</param>
+    /// <param name="operation">The operation borrowing the admitted zero-based seekable input.</param>
+    /// <param name="maximumInputBytes">The nonnegative maximum remaining encoded extent, independent of decoded output limits.</param>
+    /// <param name="cancellationToken">Cancels admission, capture, the operation and existing retirement.</param>
+    /// <returns>The operation result after the same source-observation and ordered retirement boundary as the uncapped entry.</returns>
+    /// <exception cref="ArgumentNullException">The source or operation is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The requested input limit is negative.</exception>
+    /// <exception cref="IOException">A known extent exceeds the limit, source access fails or input retirement fails.</exception>
+    /// <exception cref="NotSupportedException">A forward-only capture exceeds Shared's requested byte limit.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <remarks>Known extents reject before body reads. Unknown extents use the existing bounded snapshot, including
+    /// its one-byte overflow probe. Original source exceptions and independent cleanup diagnostics remain observable.</remarks>
+    internal static TResult Execute<TResult>(AssetSource source, Func<Stream, TResult> operation,
+        long maximumInputBytes, CancellationToken cancellationToken = default)
+    {
+        return ExecuteCore(source, operation, requireSeekable: true, maximumInputBytes, cancellationToken);
     }
 
     /// <summary>Runs metadata or another readable operation without snapshotting a forward-only source.</summary>
@@ -79,7 +99,7 @@ internal static class AudioSourceInput
     internal static TResult ExecuteReadable<TResult>(AssetSource source, Func<Stream, TResult> operation,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteCore(source, operation, requireSeekable: false, cancellationToken);
+        return ExecuteCore(source, operation, requireSeekable: false, maximumInputBytes: long.MaxValue, cancellationToken);
     }
 
     /// <summary>Uses one source owner, observer and retirement implementation for seekable and readable operations.</summary>
@@ -87,16 +107,20 @@ internal static class AudioSourceInput
     /// <param name="source">The borrowed original asset occurrence.</param>
     /// <param name="operation">The synchronous operation borrowing the prepared readable cursor.</param>
     /// <param name="requireSeekable">Whether a forward-only input requires the existing Shared seekable snapshot.</param>
+    /// <param name="maximumInputBytes">The caller's limit checked before borrowing or snapshotting the remaining input.</param>
     /// <param name="cancellationToken">The original opening, reading and retirement request token.</param>
     /// <returns>The existing result after retirement, or the original failure with retained prerequisites.</returns>
     /// <exception cref="ArgumentNullException">The source or operation is null.</exception>
     /// <exception cref="OperationCanceledException">The request is canceled.</exception>
     /// <exception cref="IOException">Source access, required preparation or owned-input retirement fails.</exception>
+    /// <exception cref="NotSupportedException">A forward-only capture exceeds the requested snapshot limit.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The input limit is negative.</exception>
     private static TResult ExecuteCore<TResult>(AssetSource source, Func<Stream, TResult> operation,
-        bool requireSeekable, CancellationToken cancellationToken)
+        bool requireSeekable, long maximumInputBytes, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(operation);
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumInputBytes);
         cancellationToken.ThrowIfCancellationRequested();
         var input = source.OpenRead(cancellationToken);
         var observed = new AudioSourceReadStream(input, allowSeek: true);
@@ -117,12 +141,17 @@ internal static class AudioSourceInput
                     throw new IOException("The audio source position is outside its readable extent.");
                 }
 
+                if (length - position > maximumInputBytes)
+                {
+                    throw new IOException($"The audio source exceeds its {maximumInputBytes}-byte input limit.");
+                }
+
                 range = new BorrowedReadOnlyRangeStream(observed, position, length - position, cancellationToken);
                 operationInput = range;
             }
             else if (requireSeekable)
             {
-                snapshot = SeekableInputSnapshot.Create(observed, long.MaxValue, cancellationToken);
+                snapshot = SeekableInputSnapshot.Create(observed, maximumInputBytes, cancellationToken);
                 operationInput = snapshot.Stream;
             }
             else
