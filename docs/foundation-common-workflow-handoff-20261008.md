@@ -12,10 +12,13 @@ All 17 source/PDB occurrences and test deployment match. Initial test-only
 analyzer findings and the mixed-case diagnostic-filter correction are retained.
 See [GFC scope](gfc-source-streaming-20261018.md).
 
-Next work reconciles inherited migration source into reviewable checkpoints and
-consolidates application acceptance. Remaining format-specific buffering is
-unfinished implementation, but does not block unrelated consumer adoption.
-GUI, full reconstruction, richer fidelity, platforms and releases remain open.
+Current runtime, project, dependency-lock and Shared-pin status is clean. The
+310 grouped inherited changes are research/tests/goldens/tools/documentation,
+hooks and release/license work, not uncommitted migration runtime. The existing
+October 16 reconciliation already established this; preserve those changes and
+four staged deletions separately. They do not block unrelated consumer adoption.
+Remaining format buffering, GUI, full reconstruction, richer fidelity, platforms
+and releases stay open. Consolidated application acceptance remains required.
 
 
 October 18 archived DSP checkpoint: extensionless archive discovery now validates
