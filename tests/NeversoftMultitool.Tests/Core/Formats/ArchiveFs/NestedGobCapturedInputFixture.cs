@@ -72,14 +72,18 @@ internal static class NestedGobCapturedInputFixture
     /// <returns>A mutable original descriptor whose identity is observable by the fixture.</returns>
     internal static ArchiveEntry Entry(string name, long size) => new() { Name = name, Directory = "gob", Size = size };
 
-    /// <summary>Rejects primary materialization while keeping the companion's established array route observable.</summary>
+    /// <summary>Rejects all materialization while observing separate original primary and companion stream opens.</summary>
     /// <param name="entries">Original occurrence order, including duplicate names.</param>
-    /// <param name="open">Original primary stream factory.</param><param name="read">Original companion reader.</param>
+    /// <param name="open">Original primary stream factory.</param><param name="openCompanion">Original companion stream factory.</param>
     internal sealed class Parent(IReadOnlyList<ArchiveEntry> entries, Func<ArchiveEntry, Stream> open,
-        Func<ArchiveEntry, byte[]> read)
+        Func<ArchiveEntry, Stream> openCompanion)
         : ArchiveFileSystemBase("cart.nds", "missing/cart.nds", ArchiveAssetType.Nds, 0, entries, null)
     {
+        /// <summary>Counts original primary stream opens, preserving the fixture's prior meaning.</summary>
         internal int OpenCalls { get; private set; }
+
+        /// <summary>Counts original GFC companion stream opens independently of the primary.</summary>
+        internal int CompanionOpenCalls { get; private set; }
         internal int ReadCalls { get; private set; }
         internal bool WasDisposed { get; private set; }
         internal CancellationToken LastOpenToken { get; private set; }
@@ -88,17 +92,21 @@ internal static class NestedGobCapturedInputFixture
         public override Stream OpenRead(ArchiveEntry entry, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            OpenCalls++;
             LastOpenToken = cancellationToken;
+            if (entry.Name.EndsWith(".gfc", StringComparison.OrdinalIgnoreCase))
+            {
+                CompanionOpenCalls++;
+                return openCompanion(entry);
+            }
+            OpenCalls++;
             return open(entry);
         }
 
         /// <inheritdoc />
         public override byte[] ReadEntry(ArchiveEntry entry)
         {
-            Assert.EndsWith(".gfc", entry.Name, StringComparison.OrdinalIgnoreCase);
             ReadCalls++;
-            return read(entry);
+            throw new InvalidOperationException("Nested GOB admission must stream both original inputs.");
         }
 
         /// <inheritdoc />

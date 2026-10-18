@@ -80,13 +80,35 @@ public static class GobArchive
                 $"'{Path.GetFileName(indexPath)}'.");
         }
 
-        return ReadIndex(File.ReadAllBytes(indexPath), new FileInfo(gobPath).Length);
+        using var stream = File.OpenRead(indexPath);
+        return ReadIndex(stream, new FileInfo(gobPath).Length);
     }
 
     /// <summary>Parses index bytes against a known <c>.gob</c> length.</summary>
     public static GobIndex ReadIndex(byte[] indexData, long gobLength)
     {
-        var index = GobIndex.Parse(indexData);
+        return ValidateGobLength(GobIndex.Parse(indexData), gobLength);
+    }
+
+    /// <summary>Parses a complete borrowed index stream against the known companion length.</summary>
+    /// <param name="indexStream">Readable, seekable source at the first index byte; never disposed here.</param>
+    /// <param name="gobLength">The actual companion data length.</param>
+    /// <param name="cancellationToken">Cancels full-extent validation, table reads and chain validation.</param>
+    /// <returns>The strictly validated index, with its source left at the index end.</returns>
+    /// <exception cref="InvalidDataException">The index is invalid or declares a different companion length.</exception>
+    /// <exception cref="OperationCanceledException">The original caller token is canceled.</exception>
+    public static GobIndex ReadIndex(Stream indexStream, long gobLength, CancellationToken cancellationToken = default)
+    {
+        return ValidateGobLength(GobIndex.Parse(indexStream, cancellationToken), gobLength);
+    }
+
+    /// <summary>Preserves the original companion-length diagnostic after complete index validation.</summary>
+    /// <param name="index">The fully validated index.</param>
+    /// <param name="gobLength">The actual companion length supplied by the caller.</param>
+    /// <returns>The same index when its declaration matches.</returns>
+    /// <exception cref="InvalidDataException">The original companion lengths disagree.</exception>
+    private static GobIndex ValidateGobLength(GobIndex index, long gobLength)
+    {
         if (index.GobLength != gobLength)
         {
             throw new InvalidDataException(
