@@ -6,10 +6,11 @@ using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Maps one source-complete THPS2 GBA skater morph clip directly to Shared native scene contracts.</summary>
+/// <summary>Maps one source-complete THPS2 GBA skater or prepared-texture THPS3 rider morph clip to Shared.</summary>
 /// <remarks>The existing parser supplies part masks, outfit colors, corner-expanded target deltas and clip keys.
-/// Positions and target deltas already use GbaModelGeometryWriter.ToGlb's right-handed (x,z,-y) times-two
+/// Positions and target deltas already use the selected writer's right-handed (x,z,-y) times-two
 /// normalization. Triangle indices retain the original document order, as the existing GLB writer does.
+/// THPS3 retains the parser's prepared first part-list page, not a reconstructed runtime outfit selection.
 /// This adapter retains its 60 Hz, linear preview policy; it does not assert a verified engine clock or introduce
 /// a skeleton, weld vertices, change normals, prune targets or generate an interchange file.</remarks>
 internal static class GbaMorphSceneAdapter
@@ -21,7 +22,7 @@ internal static class GbaMorphSceneAdapter
     /// <param name="scene">The independent owned Shared scene on success; null when a capability is unsupported.</param>
     /// <param name="unsupportedReason">The capability requiring the original compatibility path, or null on success.</param>
     /// <param name="cancellationToken">Cancels admission and copying before the scene is published.</param>
-    /// <returns>True only for a complete THPS2 skater morph scene with the original primitive and clip domains.</returns>
+    /// <returns>True only for a complete supported skater or rider morph scene with the original primitive and clip domains.</returns>
     /// <exception cref="ArgumentNullException">The original document is null.</exception>
     /// <exception cref="ArgumentException">The exact source identity is blank.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The native clip index is negative.</exception>
@@ -49,7 +50,7 @@ internal static class GbaMorphSceneAdapter
 
         var original = document.Animations[0];
         var channel = original.MorphChannel!;
-        var native = (GbaModelNativeSource)document.NativeSource!;
+        var isThps3Rider = document.NativeSource is GbaThps3RiderNativeSource;
         var sourceMesh = document.Meshes[0];
         var primitives = new List<ScenePrimitive>(sourceMesh.Primitives.Count);
         foreach (var primitive in sourceMesh.Primitives)
@@ -63,27 +64,34 @@ internal static class GbaMorphSceneAdapter
         foreach (var material in document.Materials)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            materials.Add(new SceneMaterial(material.Name, material.BaseColor, alphaMode: SceneAlphaMode.Opaque,
+            SceneTextureBinding? texture = material.TextureIndex is { } textureIndex
+                ? new SceneTextureBinding(textureIndex, textureIndex) : null;
+            materials.Add(new SceneMaterial(material.Name, material.BaseColor, texture, alphaMode: SceneAlphaMode.Opaque,
                 alphaCutoff: material.AlphaCutoff, doubleSided: material.DoubleSided, unlit: material.Unlit));
         }
-        var timing = new SceneAnimationTiming(GbaAnimatedModelWriter.TicksPerSecond,
-            provenance: SceneValueProvenance.Assumed,
-            evidence: "Retains NMT's existing 60 Hz, LINEAR GBA preview/export policy; the engine clock is unverified.");
+        List<SceneImage>? images = null;
+        List<SceneSampler>? samplers = null;
+        if (isThps3Rider)
+        {
+            (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, includeSamplers: true,
+                token: cancellationToken);
+        }
+        var ticksPerSecond = isThps3Rider
+            ? GbaThps3RiderAnimatedWriter.TicksPerSecond : GbaAnimatedModelWriter.TicksPerSecond;
+        var timingEvidence = isThps3Rider
+            ? "Retains NMT's existing THPS3 GBA tick/60 seconds and LINEAR export/preview policy; the engine clock and interpolation are unverified."
+            : "Retains NMT's existing 60 Hz, LINEAR GBA preview/export policy; the engine clock is unverified.";
+        var timing = new SceneAnimationTiming(ticksPerSecond, provenance: SceneValueProvenance.Assumed,
+            evidence: timingEvidence);
         var animation = new SceneAnimation(original.Name,
             [new SceneMorphTrack(0, channel.TargetCount, channel.Times, channel.Weights, SceneInterpolation.Linear)],
             durationSeconds: channel.Times[^1], timing: timing);
-        var extras = SceneJson.Serialize(new JsonObject
-        {
-            ["neversoftGbaCharacterIndex"] = native.CharacterIndex,
-            ["neversoftGbaOutfit"] = native.Outfit,
-            ["neversoftGbaClipIndex"] = clipIndex,
-            ["neversoftGbaCoordinatePolicy"] = "Parser-normalized right-handed Y-up; (x,z,-y)*2 already applied to base positions and targets."
-        });
+        var extras = SourceExtras(document.NativeSource!, clipIndex);
         var node = document.Nodes[0];
         var candidate = new SharedModelDocument("GBA", document.Name,
             [new SceneDefinition(document.Scenes[0].Name, document.Scenes[0].RootNodeIndices)],
             [new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex)],
-            [new SceneMesh(sourceMesh.Name, primitives)], materials, animations: [animation],
+            [new SceneMesh(sourceMesh.Name, primitives)], materials, images, samplers, animations: [animation],
             sourceIdentity: sourceIdentity, extrasJson: extras);
         SceneValidation.Validate(candidate, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
@@ -91,14 +99,15 @@ internal static class GbaMorphSceneAdapter
         return true;
     }
 
-    /// <summary>Rejects source families and domains that the complete THPS2 morph projection does not represent.</summary>
+    /// <summary>Rejects source families and domains that the supported complete morph projections do not represent.</summary>
     /// <param name="document">The original parser output, without mutating its source declarations.</param>
     /// <returns>An explicit compatibility reason, or null for the supported document shape.</returns>
     private static string? UnsupportedDocumentReason(ModelDocument document)
     {
-        if (document.SourceKind != ModelSourceKind.GbaModel || document.NativeSource is not GbaModelNativeSource)
+        if (document.SourceKind != ModelSourceKind.GbaModel ||
+            (document.NativeSource is not GbaModelNativeSource && document.NativeSource is not GbaThps3RiderNativeSource))
         {
-            return "Native GBA morph preview requires the original THPS2 skater source.";
+            return "Native GBA morph preview requires the original THPS2 skater or THPS3 rider source.";
         }
         if (document.Scenes.Count != 1 || document.Nodes.Count != 1 || document.Meshes.Count != 1 ||
             document.Scenes[0].RootNodeIndices.Count != 1 || document.Scenes[0].RootNodeIndices[0] != 0 ||
@@ -107,7 +116,8 @@ internal static class GbaMorphSceneAdapter
         {
             return "Native GBA morph preview requires the original single mesh and node binding.";
         }
-        if (document.Skeletons.Count != 0 || document.PerspectiveCameras.Count != 0 || document.Textures.Count != 0 ||
+        if (document.Skeletons.Count != 0 || document.PerspectiveCameras.Count != 0 ||
+            (document.NativeSource is GbaModelNativeSource && document.Textures.Count != 0) ||
             document.NativeMetadata.Count != 0 || document.Nodes[0].NativeMetadata.Count != 0 ||
             document.Meshes[0].NativeMetadata.Count != 0 ||
             document.VisibilityGroups.Count != 0)
@@ -127,16 +137,26 @@ internal static class GbaMorphSceneAdapter
         return null;
     }
 
-    /// <summary>Admits only the original untextured opaque outfit-color materials supported by this source family.</summary>
-    /// <param name="document">The admitted THPS2 document.</param>
+    /// <summary>Admits opaque unlit outfit colors or THPS3 materials bound to the complete prepared rider page.</summary>
+    /// <param name="document">The admitted original THPS2 or THPS3 document.</param>
     /// <param name="token">Cancels each material admission.</param>
     /// <returns>An explicit compatibility reason, or null when every original material is represented.</returns>
     private static string? UnsupportedMaterialReason(ModelDocument document, CancellationToken token)
     {
+        var isThps3Rider = document.NativeSource is GbaThps3RiderNativeSource;
+        if (isThps3Rider && (document.Textures.Count != 1 ||
+            document.Textures[0].PngBytes is not { Length: > 0 } ||
+            document.Textures[0].NativePspMipLevels is not null ||
+            document.Textures[0].WrapU != ModelTextureWrap.ClampToEdge ||
+            document.Textures[0].WrapV != ModelTextureWrap.ClampToEdge))
+        {
+            return "THPS3 native rider preview requires its complete prepared clamp-to-edge page without native mip extensions.";
+        }
         foreach (var material in document.Materials)
         {
             token.ThrowIfCancellationRequested();
-            if (!material.Unlit || material.TextureIndex is not null || material.AlphaMode != ModelAlphaMode.Opaque ||
+            var unsupportedTexture = isThps3Rider ? material.TextureIndex != 0 : material.TextureIndex is not null;
+            if (!material.Unlit || unsupportedTexture || material.AlphaMode != ModelAlphaMode.Opaque ||
                 material.NativeMetadata.Count != 0)
             {
                 return "GBA lighting, texture, transparency or native material behavior retains compatibility.";
@@ -146,7 +166,7 @@ internal static class GbaMorphSceneAdapter
     }
 
     /// <summary>Requires complete per-corner target domains and rejects unsupported primitive or vertex extensions.</summary>
-    /// <param name="document">The admitted THPS2 morph document.</param>
+    /// <param name="document">The admitted original THPS2 or THPS3 morph document.</param>
     /// <param name="token">Cancels each primitive and vertex admission.</param>
     /// <returns>An explicit compatibility reason, or null when no source behavior would be discarded.</returns>
     private static string? UnsupportedGeometryReason(ModelDocument document, CancellationToken token)
@@ -165,13 +185,39 @@ internal static class GbaMorphSceneAdapter
             {
                 token.ThrowIfCancellationRequested();
                 if (vertex.PsxPacketColor is not null || vertex.PsxPrimitiveFlags != Vector3.Zero ||
-                    vertex.TextureWibble is not null || vertex.ColourPulseChannel != 0)
+                    vertex.TextureWibble is not null || vertex.ColourPulseChannel != 0 ||
+                    (document.NativeSource is GbaThps3RiderNativeSource && vertex.PsxDynamicLighting is not null))
                 {
                     return "GBA vertex rendering extensions retain compatibility.";
                 }
             }
         }
         return null;
+    }
+
+    /// <summary>Retains source-family identity and the selected clip without inventing THPS3 character or outfit bindings.</summary>
+    /// <param name="native">The original source family already checked by document admission.</param>
+    /// <param name="clipIndex">The exact source clip selected by the owning preview request.</param>
+    /// <returns>Owned JSON identifying normalization and any explicitly selected appearance policy.</returns>
+    private static string SourceExtras(ModelNativeSource native, int clipIndex)
+    {
+        if (native is GbaModelNativeSource skater)
+        {
+            return SceneJson.Serialize(new JsonObject
+            {
+                ["neversoftGbaCharacterIndex"] = skater.CharacterIndex,
+                ["neversoftGbaOutfit"] = skater.Outfit,
+                ["neversoftGbaClipIndex"] = clipIndex,
+                ["neversoftGbaCoordinatePolicy"] = "Parser-normalized right-handed Y-up; (x,z,-y)*2 already applied to base positions and targets."
+            });
+        }
+        return SceneJson.Serialize(new JsonObject
+        {
+            ["neversoftGbaSourceFamily"] = "thps3-rider",
+            ["neversoftGbaClipIndex"] = clipIndex,
+            ["neversoftGbaTexturePolicy"] = "Retains the parser's rebuilt first part-list page; runtime-selected character/outfit is not reconstructed.",
+            ["neversoftGbaCoordinatePolicy"] = "Parser-normalized right-handed Y-up; (x,z,-y)*2 already applied to base positions and targets."
+        });
     }
 
     /// <summary>Copies original vertex components in their exact corner order without smoothing or welding.</summary>
