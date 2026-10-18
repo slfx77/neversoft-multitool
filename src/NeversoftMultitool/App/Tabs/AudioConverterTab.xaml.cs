@@ -755,17 +755,20 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 }
 
                 var isHeaderlessAudio = false;
+                WiiDspAudioProbeResult? admittedDspMetadata = null;
                 if (!isNamedAudio && string.IsNullOrEmpty(Path.GetExtension(archiveEntry.Name)))
                 {
                     try
                     {
-                        isHeaderlessAudio = AudioConverterTabOperations.IsWiiDspAudioData(
-                            source.ReadBytes());
+                        admittedDspMetadata = WiiDspAudio.ProbeSource(source, token);
+                        isHeaderlessAudio = admittedDspMetadata is not null;
                     }
-                    catch
+                    catch (Exception error) when (error is not OperationCanceledException
+                                                  && AudioSourceInput.GetRetirement(error) is null)
                     {
-                        // An unreadable extensionless entry is neither audio nor a reason
-                        // to abort the rest of the archive scan.
+                        token.ThrowIfCancellationRequested();
+                        // Ordinary unreadable entries do not abort discovery. Failed cursor retirement
+                        // and cancellation must reach the scan owner before its source lease retires.
                     }
                 }
 
@@ -783,7 +786,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                         StandardDurationSeconds = admittedDuration,
                         LatePlatformMetadata = admittedLateMetadata,
                         StreamedMobileFormat = streamedMobileFormat,
-                        MobileMetadata = admittedMobileMetadata
+                        MobileMetadata = admittedMobileMetadata,
+                        DspMetadata = admittedDspMetadata
                     });
                     continue;
                 }
@@ -1121,11 +1125,19 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             var isPhysicalDsp = string.IsNullOrEmpty(extension)
                                 && asset.Source.FileSystemPath is { } dspPath
                                 && WiiDspAudio.Probe(dspPath, cancellationToken) != null;
+            // Archive sources are immutable within this retained scan snapshot. Reuse the complete
+            // admitted DSP verdict instead of reopening the payload for row identity and duration.
+            // Ambiguous FSB3 prefixes retain the original full-byte classification priority.
+            var sourceDspMetadata = AudioConverterTabOperations.CanUseDspScanMetadata(asset.DspMetadata)
+                ? asset.DspMetadata
+                : null;
+            var isDsp = isPhysicalDsp || sourceDspMetadata is not null;
             var isLatePlatform = LatePlatformAudio.HasSupportedFileName(asset.FileName);
             var lateMetadata = isLatePlatform
                 ? asset.LatePlatformMetadata ?? LatePlatformAudio.ProbeSource(asset.Source, cancellationToken)
                 : null;
-            var preparedDuration = isLatePlatform ? lateMetadata?.DurationSeconds : asset.StandardDurationSeconds;
+            var preparedDuration = sourceDspMetadata?.DurationSeconds
+                ?? (isLatePlatform ? lateMetadata?.DurationSeconds : asset.StandardDurationSeconds);
             if (preparedDuration == null && extension == ".dee")
             {
                 preparedDuration = Thps4PcDeeAudio.ProbeSource(asset.Source, cancellationToken)?.DurationSeconds;
@@ -1137,7 +1149,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             byte[]? probeData = null;
             var streamedMobileFormat = asset.StreamedMobileFormat;
             var streamedInfo = asset.MobileMetadata;
-            if (!isPhysicalDsp && !isLatePlatform && streamedMobileFormat is null)
+            if (!isDsp && !isLatePlatform && streamedMobileFormat is null)
             {
                 if (string.IsNullOrEmpty(extension))
                 {
@@ -1168,7 +1180,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             {
                 audioFormat = LatePlatformAudio.GetFormatDisplay(lateMetadata);
             }
-            else if (isPhysicalDsp)
+            else if (isDsp)
             {
                 audioFormat = "DSP";
             }
@@ -1197,7 +1209,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 Source = asset.Source,
                 RelativePath = asset.RelativePath,
                 Size = asset.Size,
-                StandardMetadataPrepared = asset.StandardMetadataPrepared || isLatePlatform || streamedMobileFormat is not null,
+                StandardMetadataPrepared = asset.StandardMetadataPrepared || isLatePlatform
+                                           || streamedMobileFormat is not null || sourceDspMetadata is not null,
                 DurationSeconds = preparedDuration,
                 CueSheets = cueSheets,
                 N64Session = AudioConverterTabOperations.IsN64RomCandidate(asset.FileName)
@@ -2365,6 +2378,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
 
         /// <summary>The complete AMR, MP3 or Ogg/Vorbis metadata retained from its original archive occurrence, or null for malformed content.</summary>
         internal MobileAudioFormatSupport.Info? MobileMetadata { get; init; }
+
+        /// <summary>The complete DSP verdict from the original immutable archive occurrence, separate from mobile metadata.</summary>
+        internal WiiDspAudioProbeResult? DspMetadata { get; init; }
     }
 
     private sealed record AudioScanResult(

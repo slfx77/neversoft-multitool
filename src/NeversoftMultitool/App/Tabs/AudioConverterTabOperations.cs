@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
@@ -314,6 +315,21 @@ internal static partial class AudioConverterTabOperations
 
     public static bool IsWiiDspAudioData(byte[] data) => WiiDspAudio.IsWiiDsp(data);
 
+    /// <summary>Retains the earlier FSB3 content priority when a complete DSP header has the same first word.</summary>
+    /// <param name="metadata">The exact complete DSP scan verdict, without a second source opening.</param>
+    /// <returns>True when cached DSP metadata can replace the original full-byte row classification.</returns>
+    /// <remarks>An ambiguous first word keeps the existing byte fallback and its format/recovery rules.</remarks>
+    internal static bool CanUseDspScanMetadata(WiiDspAudioProbeResult? metadata)
+    {
+        return metadata is not null && metadata.SampleCount != BinaryPrimitives.ReadInt32BigEndian("FSB3"u8);
+    }
+
+    /// <summary>Recognizes a loose extensionless DSP stream or aligned raw VAG using the existing source probes.</summary>
+    /// <param name="filePath">The physical file borrowed for classification; each probe owns its new cursor.</param>
+    /// <param name="cancellationToken">Cancels opening and bounded validation before or during either probe.</param>
+    /// <returns>True for a supported complete stream; false for ordinary unreadable or rejected candidates.</returns>
+    /// <exception cref="OperationCanceledException">The caller cancels discovery.</exception>
+    /// <exception cref="IOException">Marked input retirement failed and must reach the scan owner before source release.</exception>
     private static bool IsSupportedHeaderlessAudioFile(string filePath, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -328,7 +344,8 @@ internal static partial class AudioConverterTabOperations
             cancellationToken.ThrowIfCancellationRequested();
             return probe != null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException)
+                                   && AudioSourceInput.GetRetirement(ex) is null)
         {
             cancellationToken.ThrowIfCancellationRequested();
             return false;
