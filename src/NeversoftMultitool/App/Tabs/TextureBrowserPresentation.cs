@@ -34,6 +34,7 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
     private ThumbnailLoader<IListEntry>? _loader;
     private ApplicationThumbnailCache? _cache;
     private LocalizationController? _localization;
+    private IStringCatalog? _fallbackCatalog;
     private bool _disposed;
     private Task? _disposal;
     private ScopedWindowWorkflowServices? _status;
@@ -103,6 +104,8 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
     }
 
     /// <summary>Initializes live captions and restores the Texture workflow's persisted native view mode.</summary>
+    /// <param name="localization">The existing window language owner, also applied to rows created before initialization.</param>
+    /// <returns>Completion after the retained toolbar reads its view-mode preference.</returns>
     internal async Task InitializeAsync(LocalizationController localization)
     {
         if (_disposed || _localization is not null)
@@ -112,6 +115,7 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         _localization = localization;
         _typeFilters.Initialize(_types, localization, "Textures.FilterTypes");
         localization.Language.Changed += OnLanguageChanged;
+        OnLanguageChanged(null, EventArgs.Empty);
         if (_cache is { } cache)
         {
             _cacheControl.Initialize(cache, localization, "Textures.ThumbnailCache.Clear");
@@ -207,17 +211,16 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
     }
 
     /// <summary>Creates one visual adapter per original row and exposes checks only for whole-container extraction.</summary>
+    /// <param name="entry">The original container or decoded texture row.</param>
+    /// <returns>The retained tile using the current window catalog or one lazily cached fallback.</returns>
     private TextureBrowserTile GetTile(IListEntry entry)
     {
         if (_tiles.TryGetValue(entry, out var tile))
         {
             return tile;
         }
-        tile = new TextureBrowserTile(entry);
-        if (_localization is { } localization)
-        {
-            tile.RefreshMetadata(localization.Language.Catalog);
-        }
+        var catalog = _localization?.Language.Catalog ?? (_fallbackCatalog ??= ExploreStrings.Create());
+        tile = new TextureBrowserTile(entry, catalog);
         if (entry is PsxFileEntry parent)
         {
             tile.BindExportCheck(() => _checks?.IsChecked(parent) == true, value =>
@@ -295,7 +298,9 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         }
     }
 
-    /// <summary>Refreshes live metadata without discarding current thumbnails or selection.</summary>
+    /// <summary>Refreshes localized status and metadata without discarding current thumbnails or selection.</summary>
+    /// <param name="sender">The existing window language owner.</param>
+    /// <param name="args">The language-change notification.</param>
     private void OnLanguageChanged(object? sender, EventArgs args)
     {
         if (_localization is not { } localization)
@@ -304,7 +309,7 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         }
         foreach (var tile in _tiles.Values)
         {
-            tile.RefreshMetadata(localization.Language.Catalog);
+            tile.UpdateLanguage(localization.Language.Catalog);
         }
     }
 
