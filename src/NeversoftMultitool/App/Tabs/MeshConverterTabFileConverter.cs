@@ -133,6 +133,18 @@ internal static class MeshConverterTabFileConverter
                 };
             }
         }
+        if (preferNative && entry.IsGbaModel && !entry.IsLevelContent &&
+            GetNativeSourceIdentity(entry) is { } gbaIdentity &&
+            GbaMorphSceneAdapter.TryAdaptRestForNativePreview(document, gbaIdentity,
+                out var gbaScene, out unsupportedReason, cancellationToken))
+        {
+            return new MeshPreviewResult(null, document.TriangleCount, groups, null,
+                $"{entry.FormatDisplay} | {document.TriangleCount:N0} triangles")
+            {
+                SharedScene = gbaScene,
+                SourceDocument = document
+            };
+        }
 #if WINDOWS_GUI
         if (preferNative && !entry.IsLevelContent && document.SourceKind == ModelSourceKind.Psx &&
             GetNativeSourceIdentity(entry) is { } psxIdentity &&

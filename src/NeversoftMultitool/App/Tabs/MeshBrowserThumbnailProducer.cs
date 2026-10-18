@@ -13,7 +13,7 @@ using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool;
 
-/// <summary>Captures admitted DDM, static DFF and source-unlit static PSX v6 artwork on bounded Shared native workers.</summary>
+/// <summary>Captures admitted DDM, static DFF/PSX v6 and prepared THPS3 rider rest artwork on bounded Shared native workers.</summary>
 /// <remarks>
 ///     Native admission, normal smoothing and material preparation are the same as the existing Models preview.
 ///     Placed DDMs use the same retained world composition as Models. Unsupported formats remain diagnostic-only;
@@ -29,6 +29,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private const string PlacedRecipe = "nmt-ddm-placed-native-smoothing-ranked-offsets-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string StaticDffRecipe = "nmt-dff-native-static-single-morph-inactive-gs-declared-sampler-observed-companions-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string StaticPsxRecipe = "nmt-psx-v6-native-static-source-unlit-display-modulation-opaque-mask-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
+    private const string Thps3RestRecipe = "nmt-gba-thps3-native-parser-rest-first-part-list-prepared-page-declared-sampler-v2;rest-artwork-not-engine-idle;front:+Z;up:+Y;lower-left;transparent";
     private readonly ApplicationThumbnailCache? _cache;
     private NativeSceneThumbnailProducer _producer;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -105,7 +106,10 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
             var staticPsxCandidate = entry.IsPsx && !entry.IsLevelContent && !entry.IsAnimatableCharacter;
-            if (!entry.IsRwDff && !staticPsxCandidate &&
+            // Source-family admission stays with the existing adapter after parsing. Other GBA families
+            // remain diagnostic-only; this candidate does not select an animation or invent an idle pose.
+            var gbaRestCandidate = entry.IsGbaModel && !entry.IsLevelContent;
+            if (!entry.IsRwDff && !staticPsxCandidate && !gbaRestCandidate &&
                 (entry.Format is not ("DDM" or "DDM (placed)") || entry.IsAnimatableCharacter))
             {
                 return Diagnostic(DocumentText.Resource("Models.Thumbnail.UnsupportedFormat"));
@@ -158,8 +162,13 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     {
                         recipe = PlacedRecipe;
                     }
+                    var isThps3Rest = prepared.SourceDocument?.NativeSource is GbaThps3RiderNativeSource;
+                    if (isThps3Rest)
+                    {
+                        recipe = Thps3RestRecipe;
+                    }
                     var key = observed.Complete(reference, recipe + ";" + PortraitFraming.RecipeVersion, pixels);
-                    var request = CreateRequest(pixels);
+                    var request = CreateRequest(pixels, isThps3Rest ? Vector3.UnitZ : -Vector3.UnitZ);
                     nativePending = true;
                     DecodedImage image;
                     try
@@ -324,10 +333,11 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         _pendingInputs.Remove(inputs);
     }
 
-    /// <summary>Uses Shared's accepted orthographic prop framing and explicit native preparation/allocation bounds.</summary>
+    /// <summary>Uses Shared's orthographic model framing and explicit native preparation/allocation bounds.</summary>
     /// <param name="pixels">Bounded square image extent.</param>
-    /// <returns>Transparent, static artwork with the model's negative-Z front facing lower-left.</returns>
-    private static NativeSceneCaptureRequest CreateRequest(int pixels)
+    /// <param name="front">The admitted source family's normalized front; other static routes retain negative Z.</param>
+    /// <returns>Transparent static/rest model artwork, with no engine-idle or actor-headshot claim.</returns>
+    private static NativeSceneCaptureRequest CreateRequest(int pixels, Vector3 front)
     {
         var appearance = new NativeSceneAppearance(new CameraPose(new(0, 0, -5), Vector3.UnitZ, Vector3.UnitY),
             CameraLens.Orthographic(2, .01f, 100), new Vector3(.04f), Vector3.UnitY, 1, Vector3.One);
@@ -336,9 +346,9 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             BackgroundAlpha = 0,
             TimeSeconds = 0,
             LoopClip = false,
-            FrameCamera = static (bounds, aspect) => PortraitFraming.Create(
+            FrameCamera = (bounds, aspect) => PortraitFraming.Create(
                 bounds ?? throw new InvalidDataException("The model has no frameable geometry."),
-                -Vector3.UnitZ, Vector3.UnitY, aspect, .01, region: null,
+                front, Vector3.UnitY, aspect, .01, region: null,
                 orientation: PortraitFramingOrientation.ObjectFrontLowerLeft),
             Preparation = new NativeScenePreparationOptions(256 * Mebibyte, 16 * (int)Mebibyte, 256 * Mebibyte),
             // Shared offscreen capture uses four samples; reserve bounded color/resolve storage.
