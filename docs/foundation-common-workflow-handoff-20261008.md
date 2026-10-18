@@ -1,5 +1,16 @@
 # Neversoft common-workflow handoff
 
+October 18 THPS3 native morph checkpoint: the existing GBA adapter now sends the
+prepared textured rider and complete clip directly to Shared's native presenter.
+Full tests/Windows builds pass (625/293 warnings, zero errors); all 18 affected
+cases pass, eight new. Six source/PDB occurrences and test deployment match.
+Three actual fixed-camera native captures from real clip 13 are visually
+inspected. Existing assumed 60 Hz linear timing is explicitly retained; runtime
+outfits, engine comparison, interactive/archive lifecycle and exported-file
+fidelity remain separate. Exact clean Shared `9dc5490d` remains. See
+[scope](gba-thps3-native-morph-20261018.md).
+
+
 October 18 SPU streaming checkpoint: the main checkout now uses bounded source
 conversion for extensionless SPU and bounded stream stereo detection. Exact
 clean Shared `9dc5490d` remains. All 159 affected cases pass, including 45 new,
