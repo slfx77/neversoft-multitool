@@ -1,5 +1,12 @@
 # Neversoft common-workflow handoff
 
+October 17 loose Bink audition checkpoint: DEE/SMO no longer require complete
+encoded arrays before the existing physical decoder. Full Windows293warnings/0errors,
+actual source/PE/PDB correspondence and all6windowless public-caller rejection/cancel
+checks pass. Exact clean Shared9dc5490d remains; CLI/AT3 unchanged. Valid codec,
+listening, GUI and wider acceptance stay open. See [scope](loose-bink-preview-20261017.md).
+
+
 ## Current Nintendo DS source checkpoint (October 17)
 
 SWAV, STRM and HWAS batch conversion, audition and deferred duration now use
