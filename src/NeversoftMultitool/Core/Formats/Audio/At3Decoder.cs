@@ -155,8 +155,9 @@ public static class At3Decoder
     /// <remarks>
     ///     The source cursor closes before decoding; Shared's private input remains retained through publication.
     ///     The established ATRAC3+ profile uses its existing bounded metadata reader and exact fact/loop wrapper.
-    ///     Other RIFF codecs retain the complete-byte legacy layout fallback, including clamped lengths and metadata
-    ///     beyond the physical path probe's prefix. That fallback still allocates the encoded payload; no codec or
+    ///     Other RIFF codecs use the existing stream layout reader, retaining clamped lengths and metadata
+    ///     beyond the physical path probe's prefix without allocating the complete encoded payload. Metadata
+    ///     scanning uses constant working space; source capture and decoder costs remain separate. No codec or
     ///     RIFF admission is narrowed. Existing path and prepared-byte overloads remain unchanged. Process-input
     ///     staging, alias protection and cleanup failures use StrictFfmpegAudioConverter's existing policy.
     /// </remarks>
@@ -182,17 +183,17 @@ public static class At3Decoder
                     return (playback.SampleRate, playback.Channels);
                 }
 
-                // Preserve byte-route admission for other codecs; an 8 KiB prefix would narrow it.
+                // Discriminate with the bounded prefix, then walk the complete staged extent for metadata.
+                // The common source owner already enforces the original Array.MaxLength input ceiling.
                 token.ThrowIfCancellationRequested();
-                input.Position = 0;
-                var data = new byte[checked((int)input.Length)];
-                input.ReadExactly(data);
+                var header = ReadHeader(input);
                 token.ThrowIfCancellationRequested();
-                if (!IsAt3(data))
+                if (!IsAt3(header))
                 {
                     return null;
                 }
-                if (!TryReadLayout(data, out var wave))
+                if (!RiffWaveReader.TryRead(input, out var wave, token)
+                    || wave is not { SampleRate: > 0, Channels: > 0, DataLength: > 0 })
                 {
                     throw new InvalidDataException(
                         "RIFF/WAVE ATRAC container has no valid authored sample rate, channel count, or audio data");

@@ -1,5 +1,17 @@
 # Neversoft common-workflow handoff
 
+October 17 legacy AT3/texture language checkpoint: source-based legacy RIFF
+metadata no longer requires a complete encoded array; the existing stream reader,
+admission, staging, decoder and ownership policies remain. Texture list statuses,
+badges and tooltips now follow the existing live catalog without replacing rows,
+checks, artwork or source owners. Final Full portable/tests 934 warnings and
+Windows 293 warnings, zero errors; all 36 affected cases pass, 11 new, zero skips. Seven actual
+source/PE/PDB occurrences and test deployment match; exact clean Shared `9dc5490d`
+is retained. Interactive language/preview retention, real-codec/archive/listening,
+platform and release acceptance remain open. See
+[scope](at3-legacy-source-and-texture-language-20261017.md).
+
+
 October 17 AT3 duration checkpoint: the Audio metadata worker now uses the
 existing observed source owner and stream RIFF reader without a complete encoded
 array. Final Full tests/Windows builds625/293warnings,0errors;39affected passes,
