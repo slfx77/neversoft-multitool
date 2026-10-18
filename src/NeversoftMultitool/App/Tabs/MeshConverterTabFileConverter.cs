@@ -84,7 +84,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="xbxSkeletonSelection">The caller's retained explicit rig.</param>
     /// <param name="includeCollisionOverlay">Whether to include the reader's collision overlay.</param>
     /// <param name="cancellationToken">Cancels preparation and rejects obsolete results.</param>
-    /// <param name="preferNative">Admits supported static DDM, ordinary DFF rest, or explicitly unlit static untextured PSX v6
+    /// <param name="preferNative">Admits supported static DDM, ordinary DFF rest, or explicitly source-unlit static PSX v6 with supported textures/cutouts
     /// with retained loose or exact archive identity.</param>
     /// <param name="preparationSource">Optional same-read thumbnail observer; native identity still comes from the original row.</param>
     /// <param name="encodeCompatibility">Whether a declined native preparation needs an encoded compatibility preview; thumbnails pass false.</param>
