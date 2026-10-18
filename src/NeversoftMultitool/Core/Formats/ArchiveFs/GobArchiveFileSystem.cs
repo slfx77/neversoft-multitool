@@ -16,7 +16,8 @@ namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 ///     The data lives either on disk (a <c>.gob</c> beside its <c>.gfc</c>, read
 ///     through <see cref="RandomAccess" />), in an independently owned bounded
 ///     capture for nested admission, or in caller-provided compatibility arrays.
-///     The GFC index and existing per-chunk decoding arrays remain in memory.
+///     Parsed GFC tables and existing per-chunk decoding arrays remain in memory;
+///     source-based admission does not retain a complete encoded GFC array.
 /// </summary>
 /// <remarks>Concurrent entry reads are supported. The caller retains the source lease and drains those reads
 /// before disposing the filesystem; concurrent reads and disposal are not a supported lifetime boundary.</remarks>
@@ -55,7 +56,8 @@ public sealed class GobArchiveFileSystem : ArchiveFileSystemBase
             // Validate the index against the length of the handle we actually
             // opened rather than re-stating the path.
             var length = RandomAccess.GetLength(handle);
-            var index = GobArchive.ReadIndex(File.ReadAllBytes(GobArchive.GetIndexPath(gobPath)), length);
+            using var indexStream = File.OpenRead(GobArchive.GetIndexPath(gobPath));
+            var index = GobArchive.ReadIndex(indexStream, length);
             return new GobArchiveFileSystem(
                 Path.GetFileName(gobPath), gobPath, 0, null, index,
                 GobArchive.CreateReader(handle, length), handle);
@@ -86,9 +88,10 @@ public sealed class GobArchiveFileSystem : ArchiveFileSystemBase
     /// <exception cref="InvalidDataException">The companion, index, declared size or chunk metadata is invalid.</exception>
     /// <exception cref="IOException">Capture, companion reading or original-cursor retirement fails.</exception>
     /// <exception cref="OperationCanceledException">Input capture or final admission was canceled.</exception>
-    /// <remarks>The original primary-before-companion order, int-sized input gate, GFC parser, name lookup and
-    /// chunk decoder are preserved. Shared bounds capture buffers and owns O(GOB bytes) temporary storage;
-    /// GFC bytes, parsed tables and per-chunk codec allocations retain their existing behavior.</remarks>
+    /// <remarks>The original primary-before-companion order, int-sized input gate, GFC validation, name lookup and
+    /// chunk decoder are preserved. Shared bounds capture buffers and owns O(GOB + GFC bytes) temporary storage
+    /// during admission. The companion original cursor retires before parsing, and its capture retires before child
+    /// publication. Only parsed tables and existing per-chunk codec arrays remain after admission.</remarks>
     internal static GobArchiveFileSystem OpenNested(IArchiveFileSystem parent, ArchiveEntry entry,
         CancellationToken cancellationToken = default)
     {
@@ -114,10 +117,10 @@ public sealed class GobArchiveFileSystem : ArchiveFileSystemBase
                 throw new InvalidDataException("A nested GOB requires its same-directory GFC index.");
             }
 
-            var indexData = parent.ReadEntry(companion);
-            cancellationToken.ThrowIfCancellationRequested();
             var captured = preparation.Stream;
-            var index = GobArchive.ReadIndex(indexData, captured.Length);
+            var indexSource = parent.OpenRead(companion, cancellationToken);
+            var indexPreparation = TakeNestedInput(indexSource, "GFC");
+            var index = ReadNestedIndex(indexPreparation, captured.Length, cancellationToken);
             var child = new GobArchiveFileSystem($"{parent.DisplayPath}::{entry.FullName}",
                 parent.ContainerPath, parent.NestingDepth + 1, parent, index,
                 CreateCapturedReader(captured), null, owner);
@@ -131,14 +134,40 @@ public sealed class GobArchiveFileSystem : ArchiveFileSystemBase
         }
     }
 
+    /// <summary>Parses the complete independent companion and retires it before the child can be published.</summary>
+    /// <param name="preparation">The accepted original companion cursor and its retryable capture owner.</param>
+    /// <param name="gobLength">The actual complete primary capture length checked against the index.</param>
+    /// <param name="cancellationToken">Cancels capture and bounded index reads with the original request token.</param>
+    /// <returns>The independently owned parsed tables, after the companion cursor and capture close.</returns>
+    /// <exception cref="InvalidDataException">The complete index or its declared primary length is invalid.</exception>
+    /// <exception cref="IOException">Original reading or retirement fails; failed owners remain marked for retry.</exception>
+    /// <exception cref="OperationCanceledException">Companion admission is canceled.</exception>
+    /// <remarks>The synchronous filesystem API must not wait for yielded retirement on a captured caller context.
+    /// Only that case moves the same owned operation to the default scheduler; cancellation never abandons its owner.</remarks>
+    private static GobIndex ReadNestedIndex(ArchiveSnapshotPreparation preparation, long gobLength,
+        CancellationToken cancellationToken)
+    {
+        if (SynchronizationContext.Current is not null || TaskScheduler.Current != TaskScheduler.Default)
+        {
+            return Task.Run(() => ReadNestedIndex(preparation, gobLength, cancellationToken),
+                CancellationToken.None).GetAwaiter().GetResult();
+        }
+        return ArchiveSnapshotPreparation.RunOwned(preparation, () =>
+        {
+            InitializeNestedInput(preparation, cancellationToken);
+            return GobArchive.ReadIndex(preparation.Stream, gobLength, cancellationToken);
+        }, "GobArchiveFileSystem.CompanionRetirement");
+    }
+
     /// <summary>Transfers the original cursor only after preparation construction accepts its capabilities.</summary>
     /// <param name="source">The just-opened cursor, owned here even when construction fails.</param>
+    /// <param name="formatName">The primary or companion format used in preparation diagnostics.</param>
     /// <returns>The existing snapshot holder owning the accepted cursor.</returns>
-    private static ArchiveSnapshotPreparation TakeNestedInput(Stream source)
+    private static ArchiveSnapshotPreparation TakeNestedInput(Stream source, string formatName = "GOB")
     {
         try
         {
-            return new ArchiveSnapshotPreparation(source, "GOB");
+            return new ArchiveSnapshotPreparation(source, formatName);
         }
         catch (Exception failure)
         {

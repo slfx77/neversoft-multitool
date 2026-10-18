@@ -1,5 +1,23 @@
 # Neversoft common-workflow handoff
 
+October 18 GFC checkpoint: physical and nested GFC readers now parse a borrowed
+stream after bounded complete-extent/EOF validation, sharing existing strict
+field/chain rules. Nested companions use existing owned captures and retire
+before publication, retaining exact occurrence selection and retry ordering.
+No Shared runtime/API, pin, CLI or chunk-codec change. Exact clean `9dc5490d`
+remains. All 92 synthetic cases pass (49 new), plus three existing real-cart
+opening cases; zero skips/failures. Full portable/tests and Windows builds pass
+with 625/293 existing warnings, zero errors and no changed-file findings.
+All 17 source/PDB occurrences and test deployment match. Initial test-only
+analyzer findings and the mixed-case diagnostic-filter correction are retained.
+See [GFC scope](gfc-source-streaming-20261018.md).
+
+Next work reconciles inherited migration source into reviewable checkpoints and
+consolidates application acceptance. Remaining format-specific buffering is
+unfinished implementation, but does not block unrelated consumer adoption.
+GUI, full reconstruction, richer fidelity, platforms and releases remain open.
+
+
 October 18 archived DSP checkpoint: extensionless archive discovery now validates
 one owned readable cursor and retains typed metadata for row format/duration.
 The unambiguous DSP path avoids repeated full-payload reads; FSB3 priority,

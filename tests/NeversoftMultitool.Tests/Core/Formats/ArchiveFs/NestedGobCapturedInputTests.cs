@@ -25,6 +25,7 @@ public sealed class NestedGobCapturedInputTests
         var outsideIndex = Fixture.Entry("main.gfc", gfc.Length);
         outsideIndex.Directory = "other";
         using var input = new ObservedInput(gob);
+        using var indexInput = new ObservedInput(gfc);
         using var parent = new Fixture.Parent([duplicate, selected, outsideIndex, index, repeatedIndex], entry =>
         {
             Assert.Same(selected, entry);
@@ -33,7 +34,7 @@ public sealed class NestedGobCapturedInputTests
         {
             Assert.Same(index, entry);
             Assert.Equal(gob.Length, input.BytesRead);
-            return gfc;
+            return indexInput;
         });
         using var legacy = GobArchiveFileSystem.Open(gob, gfc, "legacy.gob", "cart.nds", 1, null);
 
@@ -46,7 +47,11 @@ public sealed class NestedGobCapturedInputTests
         Assert.Equal($"{parent.DisplayPath}::{selected.FullName}", child.DisplayPath);
         Assert.Equal(token, parent.LastOpenToken);
         Assert.Equal(1, parent.OpenCalls);
-        Assert.Equal(1, parent.ReadCalls);
+        Assert.Equal(1, parent.CompanionOpenCalls);
+        Assert.Equal(0, parent.ReadCalls);
+        Assert.Equal(gfc.Length, indexInput.BytesRead);
+        Assert.Equal(1, indexInput.ReleaseAttempts);
+        Assert.False(indexInput.CanRead);
         Assert.Equal(gob.Length, input.BytesRead);
         Assert.InRange(input.MaximumRequest, 1, 64 * 1024);
         Assert.Equal(1, input.ReleaseAttempts);
@@ -98,19 +103,20 @@ public sealed class NestedGobCapturedInputTests
         using var parent = new Fixture.Parent([selected, index], _ => input, _ =>
         {
             Assert.Equal(gob.Length, input.BytesRead);
-            return gfc;
+            return new ObservedInput(gfc);
         });
 
         Assert.Null(parent.TryOpenNested(selected, TestContext.Current.CancellationToken));
 
         Assert.Equal(gob.Length, input.BytesRead);
         Assert.Equal(1, input.ReleaseAttempts);
-        Assert.Equal(kind == "mismatch" ? 1 : 0, parent.ReadCalls);
+        Assert.Equal(kind == "mismatch" ? 1 : 0, parent.CompanionOpenCalls);
+        Assert.Equal(0, parent.ReadCalls);
         Assert.False(input.CanRead);
         Assert.False(parent.WasDisposed);
     }
 
-    /// <summary>Cancellation while reading primary bytes prevents companion materialization and preserves the caller token.</summary>
+    /// <summary>Cancellation while reading primary bytes prevents companion stream opening and preserves the caller token.</summary>
     [Fact]
     public void CanceledCaptureStopsBeforeCompanionRead()
     {
@@ -118,13 +124,14 @@ public sealed class NestedGobCapturedInputTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         using var input = new ObservedInput(gob) { AfterRead = cancellation.Cancel };
         var selected = Fixture.Entry("main.gob", gob.Length);
-        using var parent = new Fixture.Parent([selected, Fixture.Entry("main.gfc", gfc.Length)], _ => input, _ => gfc);
+        using var parent = new Fixture.Parent([selected, Fixture.Entry("main.gfc", gfc.Length)], _ => input, _ => new ObservedInput(gfc));
 
         var failure = Assert.Throws<OperationCanceledException>(() => parent.TryOpenNested(selected, cancellation.Token));
 
         Assert.Equal(cancellation.Token, failure.CancellationToken);
         Assert.InRange(input.BytesRead, 1, gob.Length - 1);
         Assert.Equal(0, parent.ReadCalls);
+        Assert.Equal(0, parent.CompanionOpenCalls);
         Assert.Equal(1, input.ReleaseAttempts);
         Assert.False(parent.WasDisposed);
     }
@@ -173,7 +180,7 @@ public sealed class NestedGobCapturedInputTests
         var (gfc, gob, _) = Fixture.Pair();
         using var input = new ObservedInput(gob) { CloseFailures = 1 };
         var selected = Fixture.Entry("main.gob", gob.Length);
-        using var parent = new Fixture.Parent([selected, Fixture.Entry("main.gfc", gfc.Length)], _ => input, _ => gfc);
+        using var parent = new Fixture.Parent([selected, Fixture.Entry("main.gfc", gfc.Length)], _ => input, _ => new ObservedInput(gfc));
         var failure = Assert.Throws<IOException>(() => parent.TryOpenNested(selected, TestContext.Current.CancellationToken));
         var owner = Assert.IsAssignableFrom<IAsyncDisposable>(failure.Data[StreamingMediaProcess.RetirementDataKey]);
         try
@@ -230,7 +237,7 @@ public sealed class NestedGobCapturedInputTests
             {
                 using var input = new ObservedInput(gob);
                 var selected = Fixture.Entry("main.gob", gob.Length);
-                using var parent = new Fixture.Parent([selected, Fixture.Entry("main.gfc", gfc.Length)], _ => input, _ => gfc);
+                using var parent = new Fixture.Parent([selected, Fixture.Entry("main.gfc", gfc.Length)], _ => input, _ => new ObservedInput(gfc));
                 using (var child = parent.TryOpenNested(selected, token))
                 {
                     Assert.NotNull(child);
