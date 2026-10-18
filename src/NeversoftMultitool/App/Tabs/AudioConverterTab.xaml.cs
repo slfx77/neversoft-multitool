@@ -883,6 +883,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                         {
                             duration = WiiDspAudio.Probe(dspPath, token)?.DurationSeconds;
                         }
+                        else if (entry.AudioFormat == "AT3")
+                        {
+                            duration = AudioDurationProbe.ProbeAt3(entry.Source, token);
+                        }
                         else if (entry.AudioFormat == "VID")
                         {
                             duration = AudioDurationProbe.ProbeVid(entry.Source, token);

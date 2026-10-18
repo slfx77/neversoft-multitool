@@ -5,7 +5,7 @@ using NeversoftMultitool.Tests.Core.Formats.Video;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
-/// <summary>Checks AT3 source preparation and actual playback-window trimming with only the final decoder substituted.</summary>
+/// <summary>Checks AT3 source metadata and conversion, substituting only the final conversion decoder.</summary>
 public sealed class At3SourceConversionTests
 {
     /// <summary>A positioned fragmented source reaches the real fact-window and loop trim without materialization.</summary>
@@ -272,6 +272,186 @@ public sealed class At3SourceConversionTests
         Assert.Equal(0, source.Reads);
         Assert.False(source.Disposed);
         Assert.Empty(Directory.GetFiles(directory.Path));
+    }
+
+    /// <summary>Source duration uses fact frames, skips encoded bodies and retains late RIFF metadata for both cursor shapes.</summary>
+    /// <param name="seekable">Whether the source exposes its positioned range or requires the existing forward snapshot.</param>
+    /// <param name="lateChunks">Whether the format and fact chunks follow metadata larger than the old header probe.</param>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void DurationReadsAuthoredFactWithoutMaterializingSource(bool seekable, bool lateChunks)
+    {
+        var encoded = BuildDurationCarrier(lateChunks);
+        byte[] carrier = seekable ? [91, 92, 93, .. encoded] : encoded;
+        var original = carrier.ToArray();
+        var prefix = seekable ? 3 : 0;
+        using var cursor = new LatePlatformAudioTestStream(carrier, seekable,
+            allowRead: seekable ? (position, count) => position + count <= carrier.Length - 1_488 : null,
+            initialPosition: prefix);
+        using var source = new WavePassThroughTestSource("duration.at3", () => cursor);
+
+        var actual = AudioDurationProbe.ProbeAt3(source, TestContext.Current.CancellationToken);
+
+        Assert.Equal(32 / 44_100.0, actual);
+        Assert.Equal(AudioDurationProbe.Probe("AT3", encoded), actual);
+        var expectedMetadataBytes = lateChunks ? 172L : 164L;
+        Assert.Equal(seekable ? expectedMetadataBytes : encoded.LongLength, cursor.BytesRead);
+        Assert.InRange(cursor.MaximumRequestedBytes, 1, seekable ? 60 : 64 * 1024);
+        Assert.Equal(0, cursor.MetadataReads);
+        Assert.Equal(original, carrier);
+        AssertMetadataSourceRetired(source, cursor);
+    }
+
+    /// <summary>Recognized malformed windows, other RIFF codecs and foreign bytes retain the byte probe's null duration.</summary>
+    /// <param name="kind">Zero selects malformed fact metadata, one an unsupported RIFF codec and two foreign bytes.</param>
+    /// <param name="seekable">Whether the original source needs forward-input preparation.</param>
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    [InlineData(2, false)]
+    public void DurationRetainsUnknownMalformedAndUnsupportedPolicy(int kind, bool seekable)
+    {
+        var encoded = kind switch
+        {
+            0 => BuildEstablishedProfile(),
+            1 => BuildLegacyRiff(),
+            _ => "not-an-at3"u8.ToArray()
+        };
+        if (kind == 0)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(encoded.AsSpan(80), 0);
+        }
+        using var cursor = new LatePlatformAudioTestStream(encoded, seekable);
+        using var source = new WavePassThroughTestSource("unknown.at3", () => cursor);
+
+        Assert.Null(AudioDurationProbe.Probe("AT3", encoded));
+        Assert.Null(AudioDurationProbe.ProbeAt3(source, TestContext.Current.CancellationToken));
+
+        AssertMetadataSourceRetired(source, cursor);
+    }
+
+    /// <summary>An original read failure cannot become unknown duration even when its exception type denotes malformed metadata.</summary>
+    /// <param name="invalidData">Whether the actual source failure has the parser's ordinary malformed-input type.</param>
+    /// <param name="seekable">Whether failure occurs in the borrowed range or forward snapshot.</param>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public void DurationPreservesOriginalSourceFailure(bool invalidData, bool seekable)
+    {
+        Exception expected = invalidData ? new InvalidDataException("Original AT3 metadata input failed.")
+            : new IOException("Original AT3 metadata input failed.");
+        using var cursor = new LatePlatformAudioTestStream(BuildEstablishedProfile(), seekable) { ReadFailure = expected };
+        using var source = new WavePassThroughTestSource("failed.at3", () => cursor);
+
+        var actual = Record.Exception(() => AudioDurationProbe.ProbeAt3(source, TestContext.Current.CancellationToken));
+
+        Assert.Same(expected, actual);
+        AssertMetadataSourceRetired(source, cursor);
+    }
+
+    /// <summary>Cursor retirement failure retains the completed fact duration and its existing repeatable retry owner.</summary>
+    /// <returns>Completion after the exact cursor retires through its preserved source-input owner.</returns>
+    [Fact]
+    public async Task DurationRetainsCompletedResultWhenCursorRetirementFails()
+    {
+        var failure = new IOException("AT3 metadata cursor is still held.");
+        using var cursor = new AudioRetirementTestStream(BuildEstablishedProfile())
+        {
+            CloseFailure = failure,
+            CloseFailuresRemaining = 1
+        };
+        using var source = new WavePassThroughTestSource("owned.at3", () => cursor);
+
+        var actual = Assert.Throws<IOException>(() =>
+            AudioDurationProbe.ProbeAt3(source, TestContext.Current.CancellationToken));
+
+        Assert.Same(failure, actual);
+        Assert.Equal(32 / 44_100.0, Assert.IsType<double>(actual.Data["AudioSourceInput.OperationResult"]));
+        Assert.Equal(1, cursor.DisposeAttempts);
+        Assert.False(cursor.Closed);
+        var retirement = AudioSourceInput.GetRetirement(actual);
+        Assert.NotNull(retirement);
+        Assert.Same(retirement, AudioSourceInput.GetRetirement(actual));
+        await retirement.DisposeAsync();
+        Assert.True(cursor.Closed);
+        Assert.Equal(2, cursor.DisposeAttempts);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Pre-cancellation and cancellation during source inspection preserve the exact request token and cursor ownership.</summary>
+    /// <param name="beforeOpen">Whether cancellation precedes cursor admission.</param>
+    /// <param name="seekable">Whether admitted reads use a borrowed range or the existing forward snapshot.</param>
+    /// <returns>Completion after the cancellation callback has finished and any admitted cursor has retired.</returns>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task DurationCancellationKeepsOriginalTokenAndBorrowedSource(bool beforeOpen, bool seekable)
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        Task cancellationTask = Task.CompletedTask;
+        using var cursor = new LatePlatformAudioTestStream(BuildEstablishedProfile(), seekable)
+        {
+            AfterRead = () => cancellationTask = cancellation.CancelAsync()
+        };
+        using var source = new WavePassThroughTestSource("canceled.at3", () => cursor);
+        if (beforeOpen)
+        {
+            await cancellation.CancelAsync();
+        }
+
+        var actual = Assert.Throws<OperationCanceledException>(() => AudioDurationProbe.ProbeAt3(source, cancellation.Token));
+        await cancellationTask;
+
+        Assert.Equal(cancellation.Token, actual.CancellationToken);
+        Assert.Equal(beforeOpen ? 0 : 1, source.Opens);
+        Assert.Equal(!beforeOpen, cursor.Closed);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.Equal(0, cursor.MetadataReads);
+    }
+
+    /// <summary>Adds an uninterpreted leading chunk without changing the existing authored ATRAC3+ fact or encoded frames.</summary>
+    /// <param name="lateChunks">Whether a chunk larger than the old bounded header probe precedes format metadata.</param>
+    /// <returns>The existing profile or a byte-equivalent profile after the explicitly sized JUNK chunk.</returns>
+    private static byte[] BuildDurationCarrier(bool lateChunks)
+    {
+        var encoded = BuildEstablishedProfile();
+        if (!lateChunks)
+        {
+            return encoded;
+        }
+        const int junkLength = RiffWaveReader.HeaderProbeBytes + 8;
+        var bytes = new byte[encoded.Length + 8 + junkLength];
+        encoded.AsSpan(0, 12).CopyTo(bytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)(bytes.Length - 8));
+        "JUNK"u8.CopyTo(bytes.AsSpan(12));
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(16), junkLength);
+        bytes.AsSpan(20, junkLength).Fill(0x5A);
+        encoded.AsSpan(12).CopyTo(bytes.AsSpan(20 + junkLength));
+        return bytes;
+    }
+
+    /// <summary>Requires one retired metadata cursor while the exact source remains borrowed and unmaterialized.</summary>
+    /// <param name="source">The original asset with observed compatibility reads and opens.</param>
+    /// <param name="cursor">The exact seekable or forward-only cursor owned by the metadata operation.</param>
+    private static void AssertMetadataSourceRetired(WavePassThroughTestSource source, LatePlatformAudioTestStream cursor)
+    {
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.True(cursor.Closed);
+        Assert.Equal(1, cursor.DisposeAttempts);
     }
 
     /// <summary>Authors one proven-profile stereo carrier with two encoded blocks and a 32-frame inclusive-loop window.</summary>
