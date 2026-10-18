@@ -1,5 +1,27 @@
 # Neversoft common-workflow handoff
 
+October 18 native rest/VAG checkpoint: eligible prepared THPS3 rider rest models
+now use the real Shared native thumbnail pipeline. Headered VAGp audition uses
+bounded original encoded staging and an owning application decoder through
+Shared playback, avoiding complete WAV preparation for supported inputs.
+Windows codecs and optional FFmpeg remain first; unsupported profiles retain
+the existing WAV fallback. Exact clean Shared `9dc5490d` remains.
+
+All 77 affected cases pass, 59 new, with zero skips/failures. Full portable/tests
+and Windows builds pass with 625/293 warnings, zero errors and no changed-file
+findings; 31 source/PDB occurrences and test deployment match. Two real production
+rest captures exposed and verified the source-front correction, with complete
+ordered retirement. The final camera repair changed Windows thumbnail code
+only; unchanged portable/test sources and payloads retain their passing result.
+Actual before/after images are in canonical Shared
+`TestOutput/nmt-native-browser-audio-20261018/visual-review.html`.
+
+Native listening/transport, GUI, waveform publication, replacement/cancellation
+races, cache invalidation, full actor portraits, corpus/platform/release gates
+remain open. See [rest-thumbnail scope](gba-thps3-native-rest-thumbnails-20261018.md)
+and [VAG playback scope](vagp-native-playback-20261018.md).
+
+
 October 18 THPS3 native morph checkpoint: the existing GBA adapter now sends the
 prepared textured rider and complete clip directly to Shared's native presenter.
 Full tests/Windows builds pass (625/293 warnings, zero errors); all 18 affected

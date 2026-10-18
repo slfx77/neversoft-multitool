@@ -637,6 +637,24 @@ public static class VagDecoder
         return SpuAdpcm.CountDecodedSamples(stream, byteCount);
     }
 
+    /// <summary>Shares the exact legacy VAGp header interpretation without reading or counting encoded blocks.</summary>
+    /// <param name="data">The borrowed original prefix, including at least the existing forty-eight-byte header.</param>
+    /// <param name="dataSize">The positive declared payload size on success, otherwise zero.</param>
+    /// <param name="sampleRate">The original one-through-96000 Hz rate on success, otherwise zero.</param>
+    /// <returns>Whether the unchanged legacy parser accepts the header; no channel or version fidelity is inferred.</returns>
+    internal static bool TryReadPlaybackHeader(ReadOnlySpan<byte> data, out int dataSize, out int sampleRate)
+    {
+        dataSize = 0;
+        sampleRate = 0;
+        if (!TryParseVagHeader(data, out var header))
+        {
+            return false;
+        }
+        dataSize = header.DataSize;
+        sampleRate = header.SampleRate;
+        return true;
+    }
+
     private static bool TryParseVagHeader(ReadOnlySpan<byte> data, out VagHeader header)
     {
         header = default;
