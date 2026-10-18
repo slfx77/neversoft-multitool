@@ -1,5 +1,30 @@
 # Neversoft common-workflow handoff
 
+## Current Nintendo DS source checkpoint (October 17)
+
+SWAV, STRM and HWAS batch conversion, audition and deferred duration now use
+the existing source owners. The CLI disambiguated-name branch uses the same
+bounded decoder. The internal metadata wrapper reuses existing header readers
+and retains byte-probe metadata without conversion-only PCM limits. No Shared
+pin, codec or CLI contract changes. Previously these callers loaded complete
+encoded payloads and could select the complete-PCM byte path.
+
+All 142 affected cases pass, including 38 new cases. Final Full portable/tests
+and Windows builds have 625 and 293 warnings, zero errors and no introduced
+changed-file diagnostics. Fourteen actual source/PE/PDB occurrences and test
+deployment match. All 16 windowless checks of the actual Windows batch/preview
+methods pass with exact PCM WAVs, names, short/forward reads, source borrowing,
+cursor retirement, malformed input and cancellation.
+
+The warmed synchronous CLI caller allocates 172,840 managed bytes while converting
+1 MiB encoded HWAS into 4 MiB PCM. This is an executing-thread allocation check,
+not peak process memory or an independently measured historical comparison.
+Forward-only inputs still use bounded disk snapshots; legacy byte APIs and
+custom ReadBytes-only source fallbacks remain. Deferred UI publication, listening,
+real archives/BrowserSession, platforms, publishing and full migration acceptance
+remain open. See [implementation and limits](nds-audio-source-routing-20261017.md)
+and the canonical active-work record. No GUI was opened.
+
 ## Current Ogg source-input checkpoint (October 17)
 
 NMT consumes exact Shared `9dc5490df1f82923ed7563bda6a2322c495c5a4c`.

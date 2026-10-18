@@ -91,6 +91,18 @@ public static class AudioDurationProbe
         return Thug2PcSndDecoder.ProbeSource(source, cancellationToken)?.DurationSeconds;
     }
 
+    /// <summary>Reads NDS stream duration from existing headers without a complete encoded or decoded payload.</summary>
+    /// <param name="source">The borrowed original wave whose source or archive lease remains owned by the caller.</param>
+    /// <param name="cancellationToken">Cancels opening, bounded metadata reads and any required forward snapshot.</param>
+    /// <returns>The existing SWAV, STRM or HWAS duration, or null for foreign or malformed metadata.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <exception cref="IOException">Original input, snapshot storage or cursor retirement fails.</exception>
+    public static double? ProbeNds(AssetSource source, CancellationToken cancellationToken = default)
+    {
+        return NdsAudioDecoder.ProbeSource(source, cancellationToken)?.DurationSeconds;
+    }
+
     /// <summary>Reads the existing VAG or KVAG duration through an owned bounded source cursor.</summary>
     /// <param name="source">The borrowed original asset whose source lease remains owned by the caller.</param>
     /// <param name="cancellationToken">Cancels preparation and bounded metadata reads.</param>
