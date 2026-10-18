@@ -12,10 +12,10 @@ using ModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Rendering;
 
-/// <summary>Draws admitted static untextured v6 source colors in their display interpolation domain.</summary>
+/// <summary>Draws admitted static v6 textures and source colors with display-domain modulation and matching cutout coverage.</summary>
 /// <remarks>Shared owns geometry, poses, source lifetime, targets, inspection and submission. This adapter owns only
 /// its shader pipelines. Color interpolation is perspective-correct; original engine raster rounding and interpolation
-/// remain unverified. It does not implement dynamic lighting, textures, native effects, skins or animation.</remarks>
+/// remain unverified. It does not implement dynamic lighting, blended source effects, skins or animation.</remarks>
 internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
 {
     private const int VariantCount = 8;
@@ -26,10 +26,13 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
             row_major float4x4 ViewProjection;
             uint InstanceWord;
             uint InspectionFaces;
-            uint2 Padding;
+            uint SurfaceFlags;
+            float AlphaCutoff;
         };
-        struct VertexInput { float3 Position : POSITION0; float4 Color : COLOR0; };
-        struct PixelInput { float4 Position : SV_Position; float3 DisplayColor : COLOR0; };
+        Texture2D<float4> SourceTexture : register(t0);
+        SamplerState SourceSampler : register(s0);
+        struct VertexInput { float3 Position : POSITION0; float4 Color : COLOR0; float2 TexCoord : TEXCOORD0; };
+        struct PixelInput { float4 Position : SV_Position; float3 DisplayColor : COLOR0; float2 TexCoord : TEXCOORD0; };
         float ToDisplay(float value)
         {
             return value <= 0.0031308 ? 12.92 * value : 1.055 * pow(value, 1.0 / 2.4) - 0.055;
@@ -44,16 +47,28 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
             output.Position = mul(float4(input.Position, 1), ViewProjection);
             // The parser's portable color was linearized per source corner. Undo that before interpolation.
             output.DisplayColor = float3(ToDisplay(input.Color.r), ToDisplay(input.Color.g), ToDisplay(input.Color.b));
+            output.TexCoord = input.TexCoord;
             return output;
+        }
+        float4 SampleSurface(PixelInput input)
+        {
+            // v6 PC/DC modulation uses ordinary display components, not PS1's 128-neutral packet scale.
+            float4 texel = (SurfaceFlags & 1u) != 0u
+                ? SourceTexture.Sample(SourceSampler, input.TexCoord) : float4(1, 1, 1, 1);
+            if ((SurfaceFlags & 2u) != 0u) clip(texel.a - AlphaCutoff);
+            return texel;
         }
         float4 PSColor(PixelInput input) : SV_Target
         {
-            // Shared's sRGB target performs the final encoding; it must not encode display values twice.
-            float3 color = saturate(input.DisplayColor);
+            float4 texel = SampleSurface(input);
+            // Shared's sRGB target performs the final encoding after display-domain modulation.
+            float3 color = saturate(texel.rgb * saturate(input.DisplayColor));
             return float4(ToLinear(color.r), ToLinear(color.g), ToLinear(color.b), 1);
         }
         uint4 PSInspection(PixelInput input, uint primitiveId : SV_PrimitiveID, bool frontFace : SV_IsFrontFace) : SV_Target
         {
+            // The same texture, sampler and cutoff leave holes out of both color depth and picking.
+            SampleSurface(input);
             if ((InspectionFaces == 1 && !frontFace) || (InspectionFaces == 2 && frontFace)) discard;
             uint depth = asuint(input.Position.z);
             return uint4(InstanceWord, primitiveId + 1u, depth, depth);
@@ -63,7 +78,8 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     private static readonly InputElementDescription[] InputElements =
     [
         new("POSITION", 0, Format.R32G32B32_Float, NativeSceneVertexLayout.PositionOffset, 0),
-        new("COLOR", 0, Format.R32G32B32A32_Float, NativeSceneVertexLayout.ColorOffset, 0)
+        new("COLOR", 0, Format.R32G32B32A32_Float, NativeSceneVertexLayout.ColorOffset, 0),
+        new("TEXCOORD", 0, Format.R32G32_Float, NativeSceneVertexLayout.BaseColorTexCoordOffset, 0)
     ];
     private ShaderPipelineResources? _pipelines;
     private int? _threadId;
@@ -114,7 +130,13 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         _pipelines = new ShaderPipelineResources(context.Device, VariantCount * 2);
         _pipelines.Initialize(new VersionedRootSignatureDescription(new RootSignatureDescription1(
             RootSignatureFlags.AllowInputAssemblerInputLayout,
-            [new RootParameter1(new RootConstants(0, 0, ConstantWordCount), ShaderVisibility.All)], [])));
+            [
+                new RootParameter1(new RootConstants(0, 0, ConstantWordCount), ShaderVisibility.All),
+                new RootParameter1(new RootDescriptorTable1(new DescriptorRange1(
+                    DescriptorRangeType.ShaderResourceView, 1, 0)), ShaderVisibility.Pixel),
+                new RootParameter1(new RootDescriptorTable1(new DescriptorRange1(
+                    DescriptorRangeType.Sampler, 1, 0)), ShaderVisibility.Pixel)
+            ], [])));
         var source = new ShaderSource("nmt-psx-v6-static.hlsl", ShaderText);
         var vertex = ShaderCompiler.CompileSource(source, "VSMain", "vs_5_1");
         var color = ShaderCompiler.CompileSource(source, "PSColor", "ps_5_1");
@@ -159,7 +181,7 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         IsDisposed = true;
     }
 
-    /// <summary>Creates one opaque variant preserving host culling, wireframe and depth policies.</summary>
+    /// <summary>Creates one opaque or cutout variant preserving host culling, wireframe and depth policies.</summary>
     /// <param name="vertex">Compiled display-interpolation vertex shader.</param>
     /// <param name="pixel">Color or integer-identity shader bytecode.</param>
     /// <param name="variant">Winding, sidedness and wireframe bits.</param>
@@ -235,8 +257,10 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         }
         commands.SetGraphicsRoot32BitConstant(0, checked((uint)context.InstanceIndex + 1), 16);
         commands.SetGraphicsRoot32BitConstant(0, (uint)context.InspectionFaces, 17);
-        commands.SetGraphicsRoot32BitConstant(0, 0, 18);
-        commands.SetGraphicsRoot32BitConstant(0, 0, 19);
+        var surfaceFlags = (material.Texture is null ? 0u : 1u) | (material.AlphaMode == SceneAlphaMode.Mask ? 2u : 0u);
+        commands.SetGraphicsRoot32BitConstant(0, surfaceFlags, 18);
+        commands.SetGraphicsRoot32BitConstant(0, BitConverter.SingleToUInt32Bits(material.AlphaCutoff), 19);
+        context.BindBaseColorLevelZeroAndSampler(1, 2);
         commands.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
         context.BindGeometry();
         commands.DrawIndexedInstanced(checked((uint)context.Primitive.Indices.Count), 1, 0, 0, 0);

@@ -4,26 +4,36 @@ using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
+using SixLabors.ImageSharp;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Media.Images;
 using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Admits only opaque, untextured, rigid and explicitly source-unlit PSX v6 scenes.</summary>
+/// <summary>Admits rigid, explicitly source-unlit PSX v6 scenes with opaque surfaces or ordinary textured cutouts.</summary>
 /// <remarks>
 /// The existing adapter owns structural copying and validation. This profile does not lower source effects,
 /// infer lighting from portable materials, or discard unused resources to manufacture eligibility. Retained
-/// textures, nonneutral materials and unsupported source state keep the original compatibility path available.
+/// images retain their prepared pixels, sampling and alpha coverage. Nonneutral materials and unsupported source
+/// state keep the original compatibility path available; PS1 packet rendering is a separate capability.
 /// </remarks>
 internal static class PsxV6StaticSceneAdapter
 {
+    // Native preview capability bounds, not limits on the PSX source format or compatibility exporter.
+    private const int MaximumEncodedImageBytes = 64 * 1024 * 1024;
+    private const int MaximumImagePixels = 16 * 1024 * 1024;
+    private const int MaximumImageEdge = 16384;
+    private static readonly ImageFramePolicy ImagePolicy = new(MaximumImagePixels, MaximumImageEdge, 1,
+        3L * MaximumImagePixels * 4);
+
     /// <summary>Copies an already emitted document only when its complete retained domains fit the static profile.</summary>
     /// <param name="source">The original parser output, borrowed without mutation or additional source reads.</param>
     /// <param name="identity">The caller's exact source identity, preserved without filename inference.</param>
     /// <param name="scene">An independently owned admitted scene, or null after a capability refusal.</param>
     /// <param name="unsupportedReason">An explicit capability reason, or null after successful admission.</param>
     /// <param name="cancellationToken">Cancels source inspection, structural copying and final validation.</param>
-    /// <returns>True only for the complete static, untextured and source-unlit profile.</returns>
+    /// <returns>True only for the complete static, source-unlit and prepared-surface profile.</returns>
     /// <exception cref="ArgumentNullException">The source is null.</exception>
     /// <exception cref="InvalidDataException">A mapped geometry or numeric domain is malformed.</exception>
     /// <exception cref="OperationCanceledException">Admission was canceled; no partial scene is published.</exception>
@@ -64,19 +74,39 @@ internal static class PsxV6StaticSceneAdapter
         {
             throw new InvalidDataException("The static PSX route requires the explicit PSX v6 adapter classification.");
         }
-        if (scene.Images.Count != 0 || scene.Samplers.Count != 0 || scene.Skins.Count != 0 ||
+        if (scene.Skins.Count != 0 ||
             scene.Animations.Count != 0 || scene.NativeStates.Count != 0 || scene.LayerSets.Count != 0 ||
             scene.Palettes.Count != 0 || scene.Cameras.Count != 0 || scene.ReflectedFaces is not null ||
             scene.Units is not null || scene.SourceBasis is not null || scene.Meshes.Count == 0 || scene.Nodes.Count == 0)
         {
-            throw new InvalidDataException("The static PSX route does not admit textures, skins, animation or additional source presentation state.");
+            throw new InvalidDataException("The static PSX route does not admit skins, animation or additional source presentation state.");
+        }
+        var imageAlpha = new ImageAlphaFacts[scene.Images.Count];
+        for (var imageIndex = 0; imageIndex < scene.Images.Count; imageIndex++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var image = scene.Images[imageIndex];
+            if (image.Source is not null || image.MipLevels.Count != 0 ||
+                image.ByteLength is <= 0 or > MaximumEncodedImageBytes)
+            {
+                throw new InvalidDataException("The static PSX route requires bounded prepared level-zero PNG images without authored mips.");
+            }
+            imageAlpha[imageIndex] = ReadImageAlpha(image.CopyContent(), cancellationToken);
+        }
+        foreach (var sampler in scene.Samplers)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!IsSupportedSampler(sampler))
+            {
+                throw new InvalidDataException("The static PSX route requires supported wrapping and level-zero nearest or linear sampling.");
+            }
         }
         foreach (var material in scene.Materials)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!IsPlainMaterial(material))
+            if (!IsPlainMaterial(material) || !HasSupportedSceneCoverage(material, scene, imageAlpha))
             {
-                throw new InvalidDataException("The static PSX route requires neutral-white, opaque, unlit materials without textures or effects.");
+                throw new InvalidDataException("The static PSX route requires neutral-white unlit opaque surfaces or resolved textured cutouts without effects.");
             }
         }
         foreach (var node in scene.Nodes)
@@ -146,9 +176,33 @@ internal static class PsxV6StaticSceneAdapter
         {
             return "Skeletons and selected animations retain their existing PSX compatibility presentation.";
         }
-        if (source.Textures.Count != 0 || native.File.TextureHashes.Length != 0)
+        var textureAlpha = new ImageAlphaFacts[source.Textures.Count];
+        for (var textureIndex = 0; textureIndex < source.Textures.Count; textureIndex++)
         {
-            return "Textured PSX v6 surfaces and retained texture resources are outside the native static profile.";
+            token.ThrowIfCancellationRequested();
+            var texture = source.Textures[textureIndex];
+            if (texture.NativePspMipLevels is not null || texture.PngBytes is not { Length: > 0 } png ||
+                png.Length > MaximumEncodedImageBytes || !IsSupportedWrap(texture.WrapU) || !IsSupportedWrap(texture.WrapV))
+            {
+                return "Native static PSX preview requires bounded resolved level-zero PNG textures with supported wrapping.";
+            }
+            try
+            {
+                textureAlpha[textureIndex] = ReadImageAlpha(png, token);
+            }
+            catch (InvalidDataException)
+            {
+                return "A retained PSX image is malformed or outside the bounded native PNG profile.";
+            }
+        }
+        var resolvedHashes = ResolvedTextureHashes(source, token);
+        foreach (var hash in native.File.TextureHashes)
+        {
+            token.ThrowIfCancellationRequested();
+            if (hash == 0 || !resolvedHashes.Contains(hash))
+            {
+                return "Every retained PSX texture hash must resolve to a prepared material-bound image.";
+            }
         }
         if (native.File.HasStitchedReferences || native.File.ColourPulses.Count != 0)
         {
@@ -172,20 +226,27 @@ internal static class PsxV6StaticSceneAdapter
             foreach (var face in mesh.Faces.Concat(mesh.InvisibleFaces))
             {
                 token.ThrowIfCancellationRequested();
-                if (face.IsTextured || (face.Flags & PsxFaceFlags.TexturePayload) != 0 || face.IsSemiTransparent ||
-                    (face.Flags & PsxFaceFlags.SemiTransparent) != 0 || face.TextureWibble is not null)
+                if (face.IsSemiTransparent || (face.Flags & PsxFaceFlags.SemiTransparent) != 0 ||
+                    face.TextureWibble is not null)
                 {
-                    return "Source textures, face semi-transparency and surface wibbles require their existing PSX presentation.";
+                    return "Source face semi-transparency and surface wibbles require their existing PSX presentation.";
+                }
+                var hasTexturePayload = (face.Flags & PsxFaceFlags.TexturePayload) != 0;
+                if (face.IsTextured != hasTexturePayload ||
+                    ((face.IsTextured || hasTexturePayload) &&
+                     (face.TextureHash == 0 || !resolvedHashes.Contains(face.TextureHash))))
+                {
+                    return "A source textured face must retain its resolved material-bound image; untextured fallbacks are not native substitutes.";
                 }
             }
         }
         foreach (var material in source.Materials)
         {
             token.ThrowIfCancellationRequested();
-            if (material.BaseColor != Vector4.One || material.AlphaMode != ModelAlphaMode.Opaque ||
-                !material.Unlit || material.TextureIndex is not null)
+            if (material.BaseColor != Vector4.One || !material.Unlit ||
+                !HasSupportedSourceCoverage(material, textureAlpha))
             {
-                return "Native static PSX preview requires neutral-white, opaque, unlit materials without textures.";
+                return "Native static PSX preview requires neutral-white unlit opaque surfaces or resolved textured cutouts.";
             }
         }
         foreach (var mesh in source.Meshes)
@@ -237,13 +298,148 @@ internal static class PsxV6StaticSceneAdapter
             animation.GetString() == "emitted-local-channels-in-seconds";
     }
 
-    /// <summary>Checks the exact portable material defaults consumed by this untextured route.</summary>
+    /// <summary>Collects prepared texture identities bound by emitted primitives without resolving source data again.</summary>
+    /// <param name="source">The borrowed image and material index domains after image admission.</param>
+    /// <param name="token">Cancels between original emitted primitive bindings.</param>
+    /// <returns>Exact native checksums with a referenced prepared image binding, independent of names or ordering.</returns>
+    private static HashSet<uint> ResolvedTextureHashes(ModelDocument source, CancellationToken token)
+    {
+        var hashes = new HashSet<uint>();
+        foreach (var mesh in source.Meshes)
+        {
+            token.ThrowIfCancellationRequested();
+            foreach (var materialIndex in mesh.Primitives.Select(static primitive => primitive.MaterialIndex))
+            {
+                token.ThrowIfCancellationRequested();
+                if ((uint)materialIndex < (uint)source.Materials.Count &&
+                    source.Materials[materialIndex].TextureIndex is { } image &&
+                    (uint)image < (uint)source.Textures.Count && source.Textures[image].NativeChecksum is { } hash)
+                {
+                    hashes.Add(hash);
+                }
+            }
+        }
+        return hashes;
+    }
+
+    /// <summary>Checks source coverage without changing prepared alpha, the cutoff or material/image identities.</summary>
+    /// <param name="material">The original neutral unlit material.</param>
+    /// <param name="imageAlpha">Measured facts in the unchanged source image order.</param>
+    /// <returns>True for an untextured opaque surface, an opaque image, or an explicit textured cutout.</returns>
+    private static bool HasSupportedSourceCoverage(RenderMaterial material, ImageAlphaFacts[] imageAlpha)
+    {
+        if (material.TextureIndex is not { } image)
+        {
+            return material.AlphaMode == ModelAlphaMode.Opaque;
+        }
+        if ((uint)image >= (uint)imageAlpha.Length)
+        {
+            return false;
+        }
+        return material.AlphaMode switch
+        {
+            ModelAlphaMode.Opaque => !imageAlpha[image].HasTransparency,
+            ModelAlphaMode.Mask => IsValidCutoff(material.AlphaCutoff),
+            _ => false
+        };
+    }
+
+    /// <summary>Checks the immutable route's image, sampler, coordinate and coverage declarations independently of producer admission.</summary>
+    /// <param name="material">The unchanged neutral unlit surface.</param>
+    /// <param name="scene">The complete original image and sampler index domains.</param>
+    /// <param name="imageAlpha">Measured facts in the unchanged image order.</param>
+    /// <returns>True only for supported opaque coverage or an explicit texture-alpha cutout.</returns>
+    private static bool HasSupportedSceneCoverage(SceneMaterial material, SharedModelDocument scene,
+        ImageAlphaFacts[] imageAlpha)
+    {
+        if (material.Texture is not { } binding)
+        {
+            return material.AlphaMode == SceneAlphaMode.Opaque;
+        }
+        if ((uint)binding.ImageIndex >= (uint)imageAlpha.Length ||
+            (uint)binding.SamplerIndex >= (uint)scene.Samplers.Count ||
+            binding.TextureCoordinateSet != 0 || binding.Transform is not null)
+        {
+            return false;
+        }
+        return material.AlphaMode switch
+        {
+            SceneAlphaMode.Opaque => !imageAlpha[binding.ImageIndex].HasTransparency,
+            SceneAlphaMode.Mask => IsValidCutoff(material.AlphaCutoff),
+            _ => false
+        };
+    }
+
+    /// <summary>Measures prepared eight-bit PNG alpha through Shared's bounded static-image decoder and cancellable alpha scan.</summary>
+    /// <param name="png">Borrowed complete encoded PNG bytes; no pixels or source metadata are rewritten.</param>
+    /// <param name="token">Cancels structural inspection, bounded decoding and alpha measurement.</param>
+    /// <returns>Root-frame alpha facts without retaining a decoded image or making another pixel copy.</returns>
+    /// <exception cref="InvalidDataException">The image is malformed or exceeds this native preview capability.</exception>
+    /// <exception cref="OperationCanceledException">The image inspection was canceled.</exception>
+    /// <remarks>
+    /// The native capability is limited to 64 MiB encoded, 16 Mi pixels and 16384 pixels per edge. Shared's
+    /// decoder additionally bounds allocation groups; codec workspace is not a total-memory guarantee.
+    /// Sixteen-bit PNGs retain compatibility rather than rounding source alpha to eight bits to prove opacity.
+    /// Shared's later native PNG preparation still owns its stricter complete chunk/CRC/zlib admission.
+    /// </remarks>
+    private static ImageAlphaFacts ReadImageAlpha(byte[] png, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (png.Length is < 33 or > MaximumEncodedImageBytes || !PngExporter.IsPng(png))
+        {
+            throw new InvalidDataException("The static PSX route requires a bounded prepared PNG image.");
+        }
+        try
+        {
+            using var input = new MemoryStream(png, false);
+            var frames = ImageFrameDecoder.InspectFrames(input, ImagePolicy, token);
+            if (!frames.IsComplete || frames.FrameCount != 1 || png[24] > 8)
+            {
+                throw new InvalidDataException("The static PSX route requires one bounded PNG frame with at most eight-bit samples.");
+            }
+            var decoded = ImageFrameDecoder.Decode(input, MaximumImagePixels, MaximumImageEdge, token);
+            return ImageAlphaAnalyzer.Analyze(decoded.Pixels.Span, token);
+        }
+        catch (Exception error) when (error is ImageFormatException or NotSupportedException or
+                                     EndOfStreamException or OverflowException)
+        {
+            throw new InvalidDataException("The prepared PSX PNG cannot be decoded within the native image profile.", error);
+        }
+    }
+
+    /// <summary>Recognizes the complete finite normalized cutoff domain without changing its comparison boundary.</summary>
+    /// <param name="cutoff">The original portable cutout threshold.</param>
+    /// <returns>True only for a finite threshold from zero through one, inclusive.</returns>
+    private static bool IsValidCutoff(float cutoff) => float.IsFinite(cutoff) && cutoff is >= 0 and <= 1;
+
+    /// <summary>Recognizes source wrapping supported by the unchanged level-zero texture binding.</summary>
+    /// <param name="wrap">The original source texture wrap value.</param>
+    /// <returns>True for repeat, edge clamp or mirrored repeat, without inferring invalid enum values.</returns>
+    private static bool IsSupportedWrap(ModelTextureWrap wrap) =>
+        wrap is ModelTextureWrap.Repeat or ModelTextureWrap.ClampToEdge or ModelTextureWrap.MirroredRepeat;
+
+    /// <summary>Recognizes the immutable route's supported wrap declarations.</summary>
+    /// <param name="wrap">The copied source wrap value.</param>
+    /// <returns>True for repeat, edge clamp or mirrored repeat.</returns>
+    private static bool IsSupportedWrap(SceneTextureWrap wrap) =>
+        wrap is SceneTextureWrap.Repeat or SceneTextureWrap.ClampToEdge or SceneTextureWrap.MirroredRepeat;
+
+    /// <summary>Requires known wrapping and filtering confined to the prepared base level.</summary>
+    /// <param name="sampler">The exact copied sampler, including its minification policy.</param>
+    /// <returns>True only for the existing automatic, nearest or linear level-zero filters.</returns>
+    /// <remarks>Shared's Automatic sampler is linear at level zero; only explicit mip filters require lower levels.</remarks>
+    private static bool IsSupportedSampler(SceneSampler sampler) =>
+        IsSupportedWrap(sampler.WrapU) && IsSupportedWrap(sampler.WrapV) &&
+        sampler.MinFilter is SceneTextureFilter.Automatic or SceneTextureFilter.Nearest or SceneTextureFilter.Linear &&
+        sampler.MagFilter is SceneTextureFilter.Automatic or SceneTextureFilter.Nearest or SceneTextureFilter.Linear;
+
+    /// <summary>Checks the exact portable material defaults consumed by this static source-unlit route.</summary>
     /// <param name="material">The unchanged immutable surface, including any otherwise inactive effect declarations.</param>
-    /// <returns>True only for a neutral-white, opaque, unlit surface without additional material behavior.</returns>
+    /// <returns>True only for a neutral-white unlit surface without additional material behavior.</returns>
     /// <remarks>Constant patterns enforce exact admission declarations; approximate defaults are outside this profile.</remarks>
     private static bool IsPlainMaterial(SceneMaterial material) =>
-        material.BaseColor == Vector4.One && material.AlphaMode == SceneAlphaMode.Opaque && material.Unlit &&
-        material.Texture is null && material.Source is null && material.RenderState is null && !material.HasLightingMaps &&
+        material.BaseColor == Vector4.One && material.Unlit &&
+        material.Source is null && material.RenderState is null && !material.HasLightingMaps &&
         material.LightingModel == SceneLightingModel.Lambert && material.NormalScale is 1f &&
         material.MetallicFactor is 0f && material.RoughnessFactor is 1f && material.IndexOfRefraction is 1.5f &&
         material.TransmissionFactor is 0f && !material.HasClearcoat && material.SpecularFactor is 1f &&
