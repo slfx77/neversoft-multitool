@@ -12,9 +12,20 @@ public static class Vid1VideoConverter
     private const string MissingMp4Error =
         "VID1 native decode completed successfully but did not produce a non-empty regular MP4 file.";
 
+    /// <summary>Inspects the existing complete VID1 video census without requesting cancellation.</summary>
+    /// <param name="inputPath">The original physical file whose name selects existing variant rules.</param>
+    /// <returns>Validated video metadata, or null for the original malformed or unreadable input cases.</returns>
     public static Vid1VideoProbeResult? Probe(string inputPath)
+        => Probe(inputPath, CancellationToken.None);
+
+    /// <summary>Inspects VID1 video and optional audio metadata using the caller's cancellation.</summary>
+    /// <param name="inputPath">The original physical file whose name selects existing variant rules.</param>
+    /// <param name="cancellationToken">Cancels before opening and between bounded video and audio scan steps.</param>
+    /// <returns>Validated video metadata, or null for the original malformed or unreadable input cases.</returns>
+    /// <exception cref="OperationCanceledException">The caller cancels admission or either metadata scan.</exception>
+    public static Vid1VideoProbeResult? Probe(string inputPath, CancellationToken cancellationToken)
     {
-        return TryProbe(inputPath, out var probe, out _)
+        return TryProbe(inputPath, out var probe, out _, cancellationToken)
             ? probe
             : null;
     }
@@ -174,6 +185,12 @@ public static class Vid1VideoConverter
         }
     }
 
+    /// <summary>Exports numbered PNG frames through the existing deterministic video and encoder route.</summary>
+    /// <param name="inputPath">The original physical VID1 file retained through export.</param>
+    /// <param name="outputDir">The existing numbered-frame destination.</param>
+    /// <param name="cancellationToken">Cancels metadata admission and the existing encoder execution.</param>
+    /// <returns>The original conversion result, preserving malformed-input and encoder diagnostics.</returns>
+    /// <exception cref="OperationCanceledException">The caller cancels admission or export.</exception>
     public static SfdConvertResult DecodeFrames(
         string inputPath,
         string outputDir,
@@ -181,7 +198,7 @@ public static class Vid1VideoConverter
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!TryProbe(inputPath, out _, out var error))
+        if (!TryProbe(inputPath, out _, out var error, cancellationToken))
         {
             return new SfdConvertResult { ErrorMessage = error };
         }
@@ -291,13 +308,57 @@ public static class Vid1VideoConverter
     /// <param name="error">Receives an input or video-parser failure, without promoting unavailable audio into a video failure.</param>
     /// <returns>Whether the complete indexed video census is valid.</returns>
     internal static bool TryProbe(string inputPath, out Vid1VideoProbeResult? probe, out string error)
+        => TryProbe(inputPath, out probe, out error, CancellationToken.None);
+
+    /// <summary>Owns the physical cursor while preserving the existing best-effort input boundary.</summary>
+    /// <param name="inputPath">The original file whose leaf name selects existing VID1 variants.</param>
+    /// <param name="probe">Receives validated video metadata when admission succeeds.</param>
+    /// <param name="error">Receives the original input or parser failure without masking caller cancellation.</param>
+    /// <param name="cancellationToken">Cancels before opening and throughout metadata indexing.</param>
+    /// <returns>Whether the complete indexed video census is valid.</returns>
+    /// <exception cref="OperationCanceledException">The caller cancels opening or either scan.</exception>
+    internal static bool TryProbe(string inputPath, out Vid1VideoProbeResult? probe, out string error,
+        CancellationToken cancellationToken)
     {
         probe = null;
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             using var input = File.OpenRead(inputPath);
-            var file = Vid1VideoStream.OpenForVideoConversion(input, Path.GetFileName(inputPath));
-            Vid1AudioExtractor.TryProbeTracks(input, out var audioProbes, out _);
+            return TryProbe(input, Path.GetFileName(inputPath), out probe, out error, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw;
+        }
+        catch (Exception failure)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            error = failure.Message;
+            return false;
+        }
+    }
+
+    /// <summary>Inspects the same complete video and optional-audio census using a borrowed source cursor.</summary>
+    /// <param name="input">The caller-owned readable, seekable stream protected from concurrent access and mutation.</param>
+    /// <param name="sourceName">The original filename used by existing variant rules; null retains unknown-name behavior.</param>
+    /// <param name="probe">Receives validated video metadata when admission succeeds.</param>
+    /// <param name="error">Receives the existing parser diagnostic, except when caller cancellation propagates.</param>
+    /// <param name="cancellationToken">Cancels before source access and between bounded video and audio scan steps.</param>
+    /// <returns>Whether the complete indexed video census is valid, without disposing the borrowed stream.</returns>
+    /// <remarks>The cursor position may change. Unavailable optional audio does not reject otherwise valid video.</remarks>
+    /// <exception cref="OperationCanceledException">The caller cancels admission or either scan.</exception>
+    internal static bool TryProbe(Stream input, string? sourceName, out Vid1VideoProbeResult? probe, out string error,
+        CancellationToken cancellationToken)
+    {
+        probe = null;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var file = Vid1VideoStream.OpenForVideoConversion(input, sourceName, cancellationToken);
+            Vid1AudioExtractor.TryProbeTracks(input, out var audioProbes, out _, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             var audioProbe = audioProbes.Count > 0 ? audioProbes[0] : null;
             var header = file.Header;
             var frameRate = header.FrameRateNumerator / (double)header.FrameRateDenominator;
@@ -317,8 +378,14 @@ public static class Vid1VideoConverter
             error = "";
             return true;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw;
+        }
         catch (Exception failure)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             error = failure.Message;
             return false;
         }
