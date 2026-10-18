@@ -1,5 +1,13 @@
 # Neversoft common-workflow handoff
 
+October 17 AT3 duration checkpoint: the Audio metadata worker now uses the
+existing observed source owner and stream RIFF reader without a complete encoded
+array. Final Full tests/Windows builds625/293warnings,0errors;39affected passes,
+18new,0skips;six actual source/PE/PDB bindings and test deployment match. Exact
+clean Shared9dc5490d retained. Physical AT3 conversion, byte APIs and CLI remain.
+Native GUI, corpus and wider acceptance stay open. See [scope](at3-duration-source-20261017.md).
+
+
 October 17 loose Bink audition checkpoint: DEE/SMO no longer require complete
 encoded arrays before the existing physical decoder. Full Windows293warnings/0errors,
 actual source/PE/PDB correspondence and all6windowless public-caller rejection/cancel

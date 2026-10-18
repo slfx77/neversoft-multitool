@@ -55,6 +55,35 @@ public static class AudioDurationProbe
         }
     }
 
+    /// <summary>Reads the authored ATRAC3+ fact duration without allocating the complete encoded source.</summary>
+    /// <param name="source">The borrowed asset whose source or archive lease remains retained by the caller.</param>
+    /// <param name="cancellationToken">Cancels opening, any forward-input snapshot and bounded RIFF metadata reads.</param>
+    /// <returns>The existing fact-frame duration, or null for another codec or ordinary malformed metadata.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <exception cref="IOException">Original source access, snapshot storage or owned-input retirement fails.</exception>
+    /// <remarks>Seekable inputs read only bounded chunk prefixes. Forward-only inputs use the existing Shared
+    /// seekable snapshot, retaining O(input size) temporary disk and bounded preparation memory. Ordinary parser
+    /// failures retain the byte probe's unknown-duration policy; the source observer restores original access
+    /// failures even when their exception type is normally treated as malformed metadata. Owned cursors retire
+    /// before return; failed retirement retains its retry owner and completed duration in the existing diagnostics.</remarks>
+    public static double? ProbeAt3(AssetSource source, CancellationToken cancellationToken = default)
+    {
+        return AudioSourceInput.Execute(source, stream =>
+        {
+            try
+            {
+                var playback = At3RiffPlaybackWindow.Read(stream, cancellationToken);
+                return playback == null ? (double?)null : playback.FactSampleCount / (double)playback.SampleRate;
+            }
+            catch (Exception error) when (error is not OperationCanceledException
+                                          && !AudioProcessRetirement.HasRetirement(error))
+            {
+                return null;
+            }
+        }, cancellationToken);
+    }
+
     /// <summary>Reads selected first-stream PSS duration without a whole-container metadata array.</summary>
     /// <param name="source">The original borrowed occurrence protected by the caller's existing source lease.</param>
     /// <param name="cancellationToken">Cancels packet reads, selected ADS staging and channel counting.</param>
