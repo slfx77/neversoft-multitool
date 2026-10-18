@@ -8,6 +8,24 @@ public static partial class WiiDspAudio
     private const int FramesPerBlock = 512;
     private const string InvalidStreamMessage = "Not a complete Nintendo DSP-ADPCM stream";
 
+    /// <summary>Validates an original DSP occurrence through one owned readable cursor without a payload snapshot.</summary>
+    /// <param name="source">The borrowed asset; its archive and source lease remain retained by the caller.</param>
+    /// <param name="cancellationToken">Cancels opening and every bounded header, frame and exact-EOF read.</param>
+    /// <returns>The byte probe's sample count, sample rate, loop flag and duration, or null for malformed content.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <exception cref="IOException">Original source access or owned-cursor retirement fails.</exception>
+    /// <remarks>Both seekable and forward-only inputs reuse the existing complete stream validator. Work is linear
+    /// in the declared encoded extent with fixed-size frame storage; this adapter adds no PCM or encoded payload array.
+    /// Sources implementing only ReadBytes retain their existing OpenRead compatibility buffering.
+    /// Original input failures retain their identity even when the validator rejects malformed DSP content.
+    /// Failed retirement remains available through the existing audio input owner before the caller releases its lease.</remarks>
+    public static WiiDspAudioProbeResult? ProbeSource(AssetSource source,
+        CancellationToken cancellationToken = default)
+    {
+        return AudioSourceInput.ExecuteReadable(source, input => ProbeStream(input, cancellationToken), cancellationToken);
+    }
+
     /// <summary>Validates a physical DSP source with fixed-size reads and no whole-file buffer.</summary>
     public static WiiDspAudioProbeResult? Probe(string inputPath, CancellationToken cancellationToken = default)
     {

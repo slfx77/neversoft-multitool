@@ -1,5 +1,22 @@
 # Neversoft common-workflow handoff
 
+October 18 archived DSP checkpoint: extensionless archive discovery now validates
+one owned readable cursor and retains typed metadata for row format/duration.
+The unambiguous DSP path avoids repeated full-payload reads; FSB3 priority,
+non-DSP fallback and existing conversion behavior remain. Cancellation and failed
+cursor retirement reach the existing scan owner. Exact clean Shared `9dc5490d`
+remains unchanged.
+
+All 92 affected cases pass, 27 new, with no skips. Full portable/tests and Windows
+builds pass (625/293 warnings, zero errors, no changed-file findings); all 25
+source/PDB occurrences and test deployment match. Six windowless checks against
+the actual Windows scanner/row code pass. Initial 91/92 failure was a new empty
+fixture that could not reach its configured read fault; only that fixture gained
+one byte before the passing run. Runtime code and assertions stayed unchanged.
+GUI, real-archive corpus, asynchronous replacement/publication, platforms and
+release gates remain open. See [DSP source scope](dsp-source-probing-20261018.md).
+
+
 October 18 native rest/VAG checkpoint: eligible prepared THPS3 rider rest models
 now use the real Shared native thumbnail pipeline. Headered VAGp audition uses
 bounded original encoded staging and an owning application decoder through
