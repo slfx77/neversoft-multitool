@@ -421,18 +421,11 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     /// <param name="args">The route-selection notification, independent of global host activation.</param>
     private void OnNavigationChanged(object? sender, EventArgs args) => _ = LoadSelectedAssetAsync();
 
-    /// <summary>Owns navigation's complete scan and failure callback alongside source actions.</summary>
+    /// <summary>Owns navigation's complete scan and scoped failure callback alongside source actions.</summary>
     /// <returns>A task completed after the admitted scan and reporting, or immediately when busy or retiring.</returns>
-    private Task LoadSelectedAssetAsync() => _sourceActions.RunAsync(async () =>
-    {
-        try { await EnsureSelectedAsync(); }
-        catch (Exception exception) when (!_disposed)
-        {
-            _window.SetLocalizedStatus("Status.ViewLoad", exception.Message);
-        }
-    });
+    private Task LoadSelectedAssetAsync() => _sourceActions.RunAsync(EnsureSelectedAsync);
 
-    /// <summary>Serializes lazy native scans and prevents two panes from publishing competing mesh scans.</summary>
+    /// <summary>Serializes lazy native scans and reports failures only to the admitted pane and source.</summary>
     private async Task EnsureSelectedAsync()
     {
         if (_disposed)
@@ -442,18 +435,27 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
         await _loadGate.WaitAsync();
         try
         {
-            if (!_disposed)
+            if (_disposed)
             {
-                SetBusy(true);
+                return;
+            }
+            SetBusy(true);
+            // Capture after admission and busy notifications. The loader reads the same
+            // selection and acquires its source lease before its first asynchronous wait.
+            var selected = Shell.SelectedPresentation;
+            var snapshot = _session.Current;
+            var status = selected is null ? null : _window.CreateWorkflowServices(selected.PaneId,
+                () => !_disposed && !_window.IsWindowClosing && snapshot is not null &&
+                      ReferenceEquals(_session.Current, snapshot) && !snapshot.CancellationToken.IsCancellationRequested);
+            try
+            {
                 await LoadSelectedAsync();
             }
-        }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or OperationCanceledException
-                                             or ArgumentException or UnauthorizedAccessException)
-        {
-            if (!_disposed)
+            catch (Exception exception)
             {
-                _window.SetLocalizedStatus("Status.ViewLoad", exception.Message);
+                // Diagnostics remain observable even after this route or source retires.
+                System.Diagnostics.Trace.TraceError("Explore.{0}: {1}", selected?.PaneId, exception);
+                status?.SetStatusResource("Status.ViewLoad", exception.Message);
             }
         }
         finally
