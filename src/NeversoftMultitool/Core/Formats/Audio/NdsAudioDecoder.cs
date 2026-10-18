@@ -214,6 +214,68 @@ public static class NdsAudioDecoder
         }
     }
 
+    /// <summary>Reads the existing NDS duration metadata without retaining a complete encoded or decoded wave.</summary>
+    /// <param name="source">Borrowed asset whose source and archive leases remain owned by the caller.</param>
+    /// <param name="cancellationToken">Cancels opening, snapshot preparation and bounded header reads.</param>
+    /// <returns>The byte probe's content-based STRM, HWAS or SWAV metadata, or null for foreign or invalid content.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <exception cref="IOException">Original source access, snapshot preparation or owned-input retirement fails.</exception>
+    /// <remarks>Seekable inputs expose their remaining range without a payload copy. Forward-only inputs use the
+    /// existing owning seekable snapshot. Only header validation is performed: PCM output limits and decode-only
+    /// block checks do not restrict metadata. Original source failures retain their identity even when their type
+    /// would ordinarily be normalized by the byte probe; failed retirement retains the existing retryable owner.</remarks>
+    internal static NdsAudioProbeResult? ProbeSource(AssetSource source, CancellationToken cancellationToken = default)
+    {
+        return AudioSourceInput.Execute<NdsAudioProbeResult?>(source, input =>
+        {
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                Span<byte> prefix = stackalloc byte[512];
+                var prefixLength = (int)Math.Min(input.Length, prefix.Length);
+                input.ReadExactly(prefix[..prefixLength]);
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (StrmFile.IsStrm(prefix[..prefixLength]))
+                {
+                    var header = StrmFile.ReadHeader(input, cancellationToken);
+                    return new NdsAudioProbeResult(header.SampleRate, header.Channels,
+                        header.SampleRate > 0 ? (double)header.SampleCount / header.SampleRate : 0, "STRM");
+                }
+
+                if (HwasStream.IsHwas(prefix[..prefixLength]))
+                {
+                    var header = HwasStream.ParseHeader(prefix[..prefixLength], input.Length);
+                    // Preserve the byte probe's original signed sample-count arithmetic.
+                    var samples = unchecked(header.DataBytes * 2);
+                    return new NdsAudioProbeResult(header.SampleRate, header.Channels,
+                        header.SampleRate > 0 && header.Channels > 0
+                            ? (double)samples / header.Channels / header.SampleRate : 0, "HWAS");
+                }
+
+                if (SwavFile.IsSwav(prefix[..prefixLength]))
+                {
+                    var header = SwavFile.ReadHeader(input, cancellationToken);
+                    var samples = header.WaveType switch
+                    {
+                        NitroWaveType.Pcm8 => header.PayloadBytes,
+                        NitroWaveType.Pcm16 => header.PayloadBytes / 2,
+                        _ => NitroAdpcm.SampleCount(header.PayloadBytes)
+                    };
+                    return new NdsAudioProbeResult(header.SampleRate, 1,
+                        header.SampleRate > 0 ? (double)samples / header.SampleRate : 0, "SWAV");
+                }
+            }
+            catch (Exception failure) when (failure is InvalidDataException or OverflowException)
+            {
+                return null;
+            }
+
+            return null;
+        }, cancellationToken);
+    }
+
     /// <summary>Header-only probe for the tab's duration column, with no decode.</summary>
     public static NdsAudioProbeResult? Probe(byte[] data)
     {

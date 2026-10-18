@@ -903,6 +903,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                         {
                             duration = AudioDurationProbe.ProbeSnd(entry.Source, token);
                         }
+                        else if (entry.AudioFormat is "SWAV" or "STRM" or "HWAS")
+                        {
+                            duration = AudioDurationProbe.ProbeNds(entry.Source, token);
+                        }
                         else if (entry.AudioFormat is "VAG" or "KVAG")
                         {
                             duration = AudioDurationProbe.ProbeVag(entry.Source, token);
