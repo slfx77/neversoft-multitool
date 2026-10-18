@@ -65,15 +65,19 @@ internal static class SkinnedDffFixture
     internal static ModelDocument Prepare(byte[] bytes, bool preserveNormals = false)
         => Prepare(RwDffFile.Parse(bytes), preserveNormals);
 
-    /// <summary>Normalizes an explicitly supplied original skin domain without repairing it in the test.</summary>
+    /// <summary>Normalizes an original skin domain with a document-owned PNG, without repairing source geometry.</summary>
+    /// <param name="clump">The caller's original parsed skin domain, retained without cloning or repair.</param>
+    /// <param name="preserveNormals">Whether source hard-edge normals bypass smoothing.</param>
+    /// <returns>A prepared document whose texture and native resolver share one per-document owned copy of the PNG bytes.</returns>
     internal static ModelDocument Prepare(RwDffClump clump, bool preserveNormals = false)
     {
+        var png = Png.ToArray();
         var document = new ModelDocument
         {
             Name = "skin", SourceKind = ModelSourceKind.RenderWareDff, PreserveVertexNormals = preserveNormals,
-            NativeSource = new RenderWareDffNativeSource(clump, static _ => Png)
+            NativeSource = new RenderWareDffNativeSource(clump, _ => png)
         };
-        RwGeometryWriter.PopulateRwDff(document, clump, static _ => Png);
+        RwGeometryWriter.PopulateRwDff(document, clump, _ => png);
         return document;
     }
 

@@ -33,25 +33,24 @@ internal static class VideoConverterTabOperations
     public static ValueTask<bool> IsVideoFileAsync(AssetSource source, CancellationToken cancellationToken = default)
         => ArchiveVideoAdmission.IsVideoAsync(source, cancellationToken);
 
+    /// <summary>Discovers the original loose-video set without requesting cancellation.</summary>
+    /// <param name="inputDir">The existing recursive filesystem root.</param>
+    /// <returns>Accepted paths deduplicated and ordered by their original relative paths.</returns>
+    /// <exception cref="IOException">Filesystem enumeration fails.</exception>
+    /// <exception cref="UnauthorizedAccessException">The selected tree cannot be enumerated.</exception>
     public static IEnumerable<string> FindVideoFiles(string inputDir)
-    {
-        return Directory.EnumerateFiles(inputDir, "*", SearchOption.AllDirectories)
-            .Where(static path => (OrdinalFileName.HasExtension(path, ".sfd") && IsMpegPsVideoFile(path))
-                                  || (OrdinalFileName.HasExtension(path, ".pss") && IsMpegPsVideoFile(path))
-                                  || OrdinalFileName.HasExtension(path, ".bik")
-                                  || OrdinalFileName.HasSuffix(Path.GetFileName(path), ".bik.xen")
-                                  && FfmpegVideoFormats.IsBink(path)
-                                  || OrdinalFileName.HasSuffix(Path.GetFileName(path), ".pmf")
-                                  && FfmpegVideoFormats.IsPsmf(path)
-                                  || OrdinalFileName.HasExtension(path, ".tgr")
-                                  && FfmpegVideoFormats.IsBink(path)
-                                  || OrdinalFileName.HasExtension(path, ".smo")
-                                  && FfmpegVideoFormats.IsThps4PcSmo(path)
-                                  || (OrdinalFileName.HasExtension(path, ".vid") && IsVidVideoFile(path))
-                                  || (OrdinalFileName.HasExtension(path, ".str") && IsStrVideoFile(path)))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(path => Path.GetRelativePath(inputDir, path), StringComparer.OrdinalIgnoreCase);
-    }
+        => LooseVideoDiscovery.FindVideoFiles(inputDir);
+
+    /// <summary>Discovers loose videos while observing the existing source owner's cancellation.</summary>
+    /// <param name="inputDir">The original recursive filesystem root, without additional depth or count limits.</param>
+    /// <param name="cancellationToken">Cancels before and after filesystem steps and video probes.</param>
+    /// <returns>The original admitted, case-insensitively deduplicated and relative-path-ordered set.</returns>
+    /// <remarks>Cancellation cannot interrupt a blocked filesystem call or the final in-memory ordering.</remarks>
+    /// <exception cref="OperationCanceledException">The source owner cancels discovery.</exception>
+    /// <exception cref="IOException">Filesystem enumeration fails.</exception>
+    /// <exception cref="UnauthorizedAccessException">The selected tree cannot be enumerated.</exception>
+    public static IEnumerable<string> FindVideoFiles(string inputDir, CancellationToken cancellationToken)
+        => LooseVideoDiscovery.FindVideoFiles(inputDir, cancellationToken);
 
     /// <summary>
     ///     Creates an entry without probing: recursive scans can hit hundreds of
@@ -111,30 +110,24 @@ internal static class VideoConverterTabOperations
         return FfmpegVideoFormats.HasVideoSuffix(path);
     }
 
-    public static bool IsStrVideoFile(string path)
-    {
-        if (!BinaryProbeReader.TryReadHeader(path, 16, out var header, out var bytesRead) || bytesRead < 16)
-        {
-            return false;
-        }
+    /// <summary>Delegates the original loose STR prefix gate to the portable discovery implementation.</summary>
+    /// <param name="path">The original file to inspect.</param>
+    /// <returns>Whether the sixteen-byte prefix satisfies the existing non-AFS gate.</returns>
+    public static bool IsStrVideoFile(string path) => LooseVideoDiscovery.IsStrVideoFile(path);
 
-        return !(header[0] == 'A' && header[1] == 'F' && header[2] == 'S' && header[3] == 0);
-    }
-
-    public static bool IsVidVideoFile(string path)
-    {
-        return Vid1VideoConverter.Probe(path) != null;
-    }
+    /// <summary>Delegates complete VID1 admission without requesting cancellation.</summary>
+    /// <param name="path">The original physical file, retaining its filename variant identity.</param>
+    /// <returns>Whether the complete existing VID1 census is valid.</returns>
+    public static bool IsVidVideoFile(string path) => LooseVideoDiscovery.IsVidVideoFile(path);
 
     /// <summary>
     ///     SFD/PSS are MPEG program streams (pack header 00 00 01 BA). The sniff
     ///     keeps unrelated same-extension files (e.g. FontForge .sfd sources) out
     ///     of recursive scans over arbitrary folders.
     /// </summary>
-    public static bool IsMpegPsVideoFile(string path)
-    {
-        return MpegProgramStreamProbe.HasPackHeader(path);
-    }
+    /// <param name="path">The original file whose bounded prefix is inspected.</param>
+    /// <returns>Whether the complete supported MPEG pack header begins the file.</returns>
+    public static bool IsMpegPsVideoFile(string path) => LooseVideoDiscovery.IsMpegPsVideoFile(path);
 
     private const string ProbeInputRetirementKey = "VideoConverterTabOperations.ProbeInputRetirement";
     private const string ProbeCleanupFailureKey = "VideoConverterTabOperations.ProbeCleanupFailure";
@@ -165,7 +158,7 @@ internal static class VideoConverterTabOperations
             }
             else if (OrdinalFileName.HasExtension(path, ".vid"))
             {
-                var probe = Vid1VideoConverter.Probe(path);
+                var probe = Vid1VideoConverter.Probe(path, cancellationToken);
                 result = (probe?.DurationDisplay ?? string.Empty, probe?.ResolutionDisplay ?? string.Empty);
             }
             else

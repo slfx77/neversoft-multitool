@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "state": "QUALIFIED_COMPONENT_RECORD; real-game/GUI/platform/M6/release acceptance remains open",
+  "canonicalTargets": {
+    "note": "docs/dff-shared-export-and-video-discovery-20261018.md",
+    "receipt": "docs/validation/nmt-dff-shared-export-and-video-discovery-20261018.json"
+  },
+  "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+  "componentCommit": "containing commit",
+  "scope": {
+    "ownedPaths": 14,
+    "videoDiscoveryAndCancellationPaths": 6,
+    "dffExportTestAndHelperPaths": 8,
+    "sourceSha256": {
+      "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs": "07a31396b17633189836db9254b6a6e045d6d78d7c7b79f8a74ed1ecf26d2949",
+      "src/NeversoftMultitool/App/Tabs/VideoConverterTabOperations.cs": "4ef286c99d8fd707902e44581d859b87180299d73802208f9b87043e7bd177ad",
+      "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoConverter.cs": "bfaa020eefa70c141cc839d002517efa07daa1b0cba6bd9c519a63d6eae570ce",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoProbeCancellationTests.cs": "cb9cc85ee2d3f5e50153fa544fb7653bf2a5e76b94c6875e171c6ba9ef68015c",
+      "src/NeversoftMultitool/Core/Formats/Video/LooseVideoDiscovery.cs": "4a3e751f9509c11ef478e0679980d4475ee6f0eb0b04f8d17135cc59163a910e",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Video/LooseVideoDiscoveryTests.cs": "5c03a1b80fb4837a8bd07eb26cfec7cf1e774724ee5f60ea2f7a58fc246c3607",
+      "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DdmNeutralSceneAdapter.cs": "ed7bef230058e3c2b74113391aa79ca2bc17c4b2dbc87dcb71ea312c18936174",
+      "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/GltfModelExporter.cs": "59581e01725d69b0d8e2d3a877798c282a530b58939bc6a27731562907ff039b",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Mesh/Conversion/SkinnedDffNativePreviewTests.cs": "48a39319e9d9c678f1bf5126e0287c390126f0b8717a090cc3b6cb775506948d",
+      "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DffExportSourceMetadata.cs": "305a36d80e188cd67f11277e1bf5694120d1983d12ee3acb2530f7f2e35cc4a3",
+      "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/GltfExportNormalPolicy.cs": "5d5e5547a0b63155b908eed93ff2747deae8eb4d688fd325d9208631a59b44c7",
+      "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DffBinMeshPrimitiveOrder.cs": "e037c4afc317a2197b02d30d1f9d0efad46e81c4144ce1d96113facda8ae36cc",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Mesh/Conversion/SharedDffGltfExporterTests.cs": "c8629f7df729e67507494ee96292b1f901d96ac6cba1ee06f6712c2f2df279e2",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Mesh/Conversion/SkinnedDffFixture.cs": "78584b8b32763f0b3ad6aee27596504bb284c52ec6513c1da29ed850d286b5a3"
+    },
+    "implementation": "Admitted static/complete single-palette rest-skin DFF executes existing Shared SceneGltfBuilder through export-specific adapters; GUI/CLI keep existing exporter entry. Portable loose-video discovery and VID1 indexing observe existing source cancellation.",
+    "compatibility": "Richer/unrepresented DFF profiles retain existing compatibility behavior with internal admission reasons. No public backend-choice warnings, discarded clips or inferred shader fidelity.",
+    "intentionalRepairs": [
+      "Per-original-material sampler selection",
+      "Complete BinMesh provenance alongside geometry"
+    ]
+  },
+  "selectedCohort": {
+    "cases": 148,
+    "methods": 62,
+    "newCasesWithinComponent": 46,
+    "newCountSource": "Frozen R7/R8 preparation, not repository-wide coverage"
+  },
+  "R7": {
+    "status": "PASSED_AND_CLOSED",
+    "externalFreezeSha256": "dbca972aa1ad131666d3581be25c4bb9f3a2296d2255ae4f762b18d2dacdac28",
+    "qualificationResultPath": "TestOutput/nmt-video-discovery-cancellation-20261018/qualification-r7/qualification-result.json",
+    "qualificationResultSha256": "661fe065d983b6b78acf815f539f79e63ff8d549cd94024cc3d720e781a2414d",
+    "portable": {
+      "warnings": 630,
+      "errors": 0
+    },
+    "windows": {
+      "warnings": 292,
+      "errors": 0
+    },
+    "tests": {
+      "total": 148,
+      "passed": 148,
+      "failed": 0,
+      "skipped": 0
+    },
+    "sourceBindingOccurrences": 25,
+    "allSourceGuardsMatched": true,
+    "allOwnedProcessesAbsent": true,
+    "normalWindowReturned": true,
+    "artifactSha256": {
+      "qualification-freeze.json": "dbca972aa1ad131666d3581be25c4bb9f3a2296d2255ae4f762b18d2dacdac28",
+      "portable-execution.json": "3871147ad3f8ad0435bebebb658b42768cbd90cea2c842751b1e3a3b5f1be1ac",
+      "tests-execution.json": "f08ab60a04fa0ad51f1ed114806d41c287c630cb2d8e78e03d3919b422739090",
+      "windows-execution.json": "7c47a4ff6a09b867bfe13489ac51131b92742f06fc580d276dfa2e0260d28645",
+      "bind-execution.json": "e6765d0ca1a491232d4c39143334cada4b17567cde9690b23f51bf9f0057d6a0",
+      "case-result.json": "ab0b2e0da8aa419b0c32a32229c9167f025c9838f5bdc301276a1df6ea723b28",
+      "source-correspondence.json": "aae4693edf91f9680a69762d6eeddff2cd431c36c9daeca643713dbf73b5c53d",
+      "portable-diagnostic-classification.json": "50097898170db430b11a318c74c795d55cef98baa99f9c0a8c7999b3ec92e725"
+    }
+  },
+  "R8": {
+    "status": "PASSED_AND_CLOSED_WITH_EXPLICIT_R7_WINDOWS_REUSE",
+    "externalFreezeSha256": "67c2bf3a04363d73e1a00412ab1d9a1698731af044420b9d2da417f8003f197d",
+    "testOnlySourceDelta": {
+      "tests/NeversoftMultitool.Tests/Core/Formats/Mesh/Conversion/SkinnedDffNativePreviewTests.cs": "48a39319e9d9c678f1bf5126e0287c390126f0b8717a090cc3b6cb775506948d"
+    },
+    "portableBuild": {
+      "status": "PASS",
+      "warnings": 628,
+      "errors": 0,
+      "reportedElapsed": "00:01:42.15",
+      "receiptPath": "TestOutput/nmt-video-discovery-cancellation-20261018/qualification-r8/portable-execution.json",
+      "receiptSha256": "ae6ad6dbf6f3d1eeab53fb6d6924a30d7bb41017506313dc4443ee1fb69c6681"
+    },
+    "tests": {
+      "status": "PASS",
+      "total": 148,
+      "passed": 148,
+      "failed": 0,
+      "skipped": 0,
+      "methods": 62,
+      "reportedRunnerElapsed": "4s853ms",
+      "receiptPath": "TestOutput/nmt-video-discovery-cancellation-20261018/qualification-r8/case-result.json",
+      "receiptSha256": "7c805226a5822b301f92ef169c48406fd68ff686300d9809fb9fb9d7592f4e86",
+      "terminalWrapperSha256": "84ef072452ed0ba4ddc1885cae0ecd4501736f275da7e232482fa034ec648d2a"
+    },
+    "currentBinding": {
+      "status": "PASS",
+      "currentOccurrences": 17,
+      "explicitlyReusedWindowsOccurrences": 8,
+      "total": 25,
+      "receiptPath": "TestOutput/nmt-video-discovery-cancellation-20261018/qualification-r8/source-correspondence.json",
+      "receiptSha256": "004ebcdd9780650ba16d4d149af254fd371ee5d67a03e85f0f8569093160e8b8",
+      "terminalWrapperSha256": "475b02a139b69c7611fce758714578e2374885d79bafdfd56c3026d50e53cad0"
+    },
+    "windowsRebuilt": false,
+    "currentWindowsExecutionReceipt": null,
+    "reusedWindows": {
+      "originalExternalFreezeSha256": "dbca972aa1ad131666d3581be25c4bb9f3a2296d2255ae4f762b18d2dacdac28",
+      "originalExecutionPath": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-video-discovery-cancellation-20261018\\qualification-r7\\windows-execution.json",
+      "originalExecutionSha256": "7c47a4ff6a09b867bfe13489ac51131b92742f06fc580d276dfa2e0260d28645",
+      "originalCorrespondencePath": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-video-discovery-cancellation-20261018\\qualification-r7\\source-correspondence.json",
+      "originalCorrespondenceSha256": "aae4693edf91f9680a69762d6eeddff2cd431c36c9daeca643713dbf73b5c53d",
+      "originalFinalResultSha256": "661fe065d983b6b78acf815f539f79e63ff8d549cd94024cc3d720e781a2414d",
+      "producerPdbGuid": "b7355762-fa22-4a81-bd38-ff76b334ce54",
+      "actualBinaryHashes": {
+        "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/Release/net10.0-windows10.0.19041.0/win-x64/NeversoftMultitool.dll": "4df4fac2ee6b163926e7ba53b5b2eeaa5b5d48813c3bb94178d7da602d79866d",
+        "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/Release/net10.0-windows10.0.19041.0/win-x64/NeversoftMultitool.pdb": "3fa3e04f859ec355a5bd687ea19a89de7bf9861610a962abf5b3a55851d853d6"
+      },
+      "sourceDocumentOccurrences": 8,
+      "binaryEntries": 2,
+      "beforeAfterArtifactsMatched": true
+    },
+    "normalWindowReturned": true,
+    "allOwnedProcessesAbsent": true,
+    "finalResultSha256": "3f01750da8885937de48757bd0557b3b89870c637b919417f063057186a6523c",
+    "allSourceGuardsMatched": true,
+    "testLeaseReleased": true,
+    "timedOut": false,
+    "finalResultPath": "TestOutput/nmt-video-discovery-cancellation-20261018/qualification-r8/qualification-result.json",
+    "diagnosticClassification": {
+      "path": "TestOutput/nmt-video-discovery-cancellation-20261018/qualification-r8/diagnostic-classification.json",
+      "sha256": "60180ebcd5a83f3ebd90a0117676ae84d87b6899fe8d8d2285203f1b6e084da5",
+      "globalRemovedUniqueMessages": 2,
+      "globalAddedUniqueMessages": 0,
+      "frozenOwnedPaths": 14,
+      "currentEmittedOwnedWarnings": 0,
+      "currentEmittedOwnedErrors": 0,
+      "remainingDebt": "Nine historical exporter warnings and wider diagnostic debt remain open; this is not a fresh Windows or repository-wide clearance."
+    },
+    "artifactSha256": {
+      "qualification-freeze.json": "67c2bf3a04363d73e1a00412ab1d9a1698731af044420b9d2da417f8003f197d",
+      "portable-execution.json": "ae6ad6dbf6f3d1eeab53fb6d6924a30d7bb41017506313dc4443ee1fb69c6681",
+      "tests-execution.json": "84ef072452ed0ba4ddc1885cae0ecd4501736f275da7e232482fa034ec648d2a",
+      "bind-execution.json": "475b02a139b69c7611fce758714578e2374885d79bafdfd56c3026d50e53cad0",
+      "case-result.json": "7c805226a5822b301f92ef169c48406fd68ff686300d9809fb9fb9d7592f4e86",
+      "cases.json": "67d31596e9d82e1ec4561a7f55ece10d2aca26555159c0d2be6791a749a36dc7",
+      "source-correspondence.json": "004ebcdd9780650ba16d4d149af254fd371ee5d67a03e85f0f8569093160e8b8",
+      "diagnostic-classification.json": "60180ebcd5a83f3ebd90a0117676ae84d87b6899fe8d8d2285203f1b6e084da5",
+      "portable-inputs-before.json": "3a8b8120818dd6b24a5a329d5985d49912ea0d9470481da901065f8739391adf",
+      "portable-inputs-after.json": "dbe9abda2bb7a8168dea1384bd1360671f1a53744a60bb2b134c25d4ec501868",
+      "tests-inputs-before.json": "dbeb5ef0d96583554063b0a4d02c2484659f03eafb7346ee223b58526310b2eb",
+      "tests-inputs-after.json": "c2b74dea2eba546f7b1f2254ede7150eee1956ab11df02021e8df5632b9d2eb1",
+      "bind-inputs-before.json": "d89da69d8cda6ef569676ed8ebc5e20b515599d357b44e5a8a130954c7ba56c2",
+      "bind-inputs-after.json": "fad1ebf215fe9fd0b6ecf96df64562fdeba37a149526d0eb91e415df4b8aa969"
+    }
+  },
+  "preservation": {
+    "inheritedStatusRecords": 312,
+    "originalStagedDeletions": 4,
+    "logicalStagedDiffSha256": "c523fba7798c1ed37018f0483ef729ca6712a0f9daa051f9b3d2435709fb5bf4",
+    "rootReadmeSha256": "7084c3610e3e5e9498cf3fe6a68535008b54b7bd13d2c4fdd9403b1efd1b425d",
+    "locks": 25,
+    "pinOrDependencyChange": false,
+    "cliContractChange": false,
+    "originalGameInputsReadOnly": true,
+    "originalR4R5R6FailuresPreserved": true,
+    "publicationsPerformed": false
+  },
+  "remainingAcceptance": [
+    "Real-game DFF static/rest output and render comparison; richer shader/material/animation profiles",
+    "GUI keyboard/source replacement/cancellation/preview/playback/shutdown; archive and companion behavior",
+    "Remaining M6 callable reviews, diagnostics, dependency graphs/licensing, clean recursive publishes, Linux/macOS and release acceptance"
+  ],
+  "qualificationBaseHead": "02770af3475a3bb4970ffbac1b9969b1fa873f4c",
+  "qualificationBaseHeadMeaning": "Precheckpoint application HEAD combined with14working-tree source/test hashes in scope; not a claim that newly checkpointed source was already committed at02770af3.",
+  "componentCommitResolution": "Resolve the Git commit containing this canonical receipt/note and qualified source changes through history, for example git log -1 --format=%H -- docs/validation/nmt-dff-shared-export-and-video-discovery-20261018.json. No self-referential commit hash is embedded.",
+  "recordActivity": "Written after the completed component qualification and returned build window. The containing commit materializes the exact qualified working-tree source; no runtime source changed during documentation.",
+  "evidenceRepository": "Canonical Multitool.Shared repository; TestOutput/... evidence paths are relative to that checkout unless absolute."
+}

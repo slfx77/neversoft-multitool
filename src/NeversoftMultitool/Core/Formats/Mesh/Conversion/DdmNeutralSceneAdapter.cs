@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Text.Json.Nodes;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
+using SharpGLTF.Transforms;
 using Slfx77.Multitool.Core.Models;
 using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
@@ -14,6 +15,61 @@ internal static class DdmNeutralSceneAdapter
     internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SharedModelDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
         TryAdapt(document, out scene, out unsupportedReason, false, null, cancellationToken);
+
+    /// <summary>Copies complete ordinary DFF and single-palette rest skins for the existing Shared GLB writer.</summary>
+    /// <param name="document">The retained prepared source, including every selected clip and original DFF declaration.</param>
+    /// <param name="scene">The complete independent export snapshot, or null after explicit capability refusal.</param>
+    /// <param name="unsupportedReason">The source capability requiring the unchanged compatibility exporter, or null.</param>
+    /// <param name="cancellationToken">Cancels original-domain admission, copying and metadata preparation.</param>
+    /// <returns>True only when the complete retained source fits the ordinary DFF export representation.</returns>
+    /// <exception cref="ArgumentNullException">The document is null.</exception>
+    /// <exception cref="InvalidDataException">Mapped geometry or hierarchy is malformed.</exception>
+    /// <exception cref="OperationCanceledException">Preparation is canceled before the snapshot is returned.</exception>
+    /// <remarks>
+    /// Export retains prepared primitive/index order. Authored normals remain exact when requested; otherwise the
+    /// existing welded full-vertex/material-group export votes are applied once before copying. The caller must not
+    /// smooth the resulting indexed graph again. Preview-only BinMesh reordering is never applied here; complete
+    /// original BinMesh declarations remain versioned source metadata. Selected animation, morphs, active GS state,
+    /// unknown plugins and differing/repaired skin palettes decline rather than being removed to obtain eligibility.
+    /// </remarks>
+    internal static bool TryAdaptDffForExport(ModelDocument document,
+        [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        cancellationToken.ThrowIfCancellationRequested();
+        scene = null;
+        foreach (var node in document.Nodes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!Matrix4x4Factory.IsValid(node.Transform, Matrix4x4Factory.MatrixCheck.LocalTransform))
+            {
+                unsupportedReason = "A DFF local matrix requires the existing compatibility graph rather than a viewer-only Shared extension.";
+                return false;
+            }
+        }
+        foreach (var skeleton in document.Skeletons)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!Matrix4x4Factory.IsValid(skeleton.RootTransform, Matrix4x4Factory.MatrixCheck.LocalTransform))
+            {
+                unsupportedReason = "A DFF skin root requires the existing compatibility transform policy.";
+                return false;
+            }
+            foreach (var bone in skeleton.Bones)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!Matrix4x4Factory.IsValid(bone.LocalTransform, Matrix4x4Factory.MatrixCheck.LocalTransform))
+                {
+                    unsupportedReason = "A DFF bone matrix requires the existing compatibility transform policy.";
+                    return false;
+                }
+            }
+        }
+        var kind = document.Skeletons.Count == 0 ? DffNativePreviewKind.Static : DffNativePreviewKind.SkinnedRest;
+        return TryAdapt(document, out scene, out unsupportedReason, false, null, cancellationToken,
+            dffPreview: kind, forDffExport: true);
+    }
 
     /// <summary>Prepares ordinary opaque DDM geometry for direct native rendering, including the existing normal treatment.</summary>
     /// <param name="document">The stable parsed source; its vertices and materials remain unchanged.</param>
@@ -103,10 +159,23 @@ internal static class DdmNeutralSceneAdapter
             forPlacedWorld: true);
     }
 
-    /// <summary>Copies one admitted scene, smoothing only direct-preview copies while preserving the export boundary.</summary>
+    /// <summary>Copies an admitted scene while keeping native draw order and prepared export-normal policies explicit.</summary>
+    /// <param name="document">The complete retained source and its original declarations.</param>
+    /// <param name="scene">The independent validated scene, or null after a capability refusal.</param>
+    /// <param name="unsupportedReason">The unrepresented capability requiring the existing compatibility path.</param>
+    /// <param name="forNativePreview">Applies existing direct-preview smoothing and source BinMesh draw ordering.</param>
+    /// <param name="sourceIdentity">The caller's exact optional source label; it grants no ownership.</param>
+    /// <param name="cancellationToken">Cancels admission, copying and normal/metadata preparation.</param>
+    /// <param name="forPlacedWorld">Selects the existing placed-DDM policy.</param>
+    /// <param name="dffPreview">Selects the existing DFF static or complete rest-skin source profile.</param>
+    /// <param name="forDffExport">Validates exact prepared source corners and applies export normal votes once, retaining prepared order.</param>
+    /// <returns>True only after the complete source snapshot passes its selected policy.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="InvalidDataException">Mapped source data is malformed.</exception>
+    /// <exception cref="OperationCanceledException">Preparation is canceled without publishing a partial snapshot.</exception>
     private static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SharedModelDocument? scene,
         out string? unsupportedReason, bool forNativePreview, string? sourceIdentity, CancellationToken cancellationToken,
-        bool forPlacedWorld = false, DffNativePreviewKind dffPreview = DffNativePreviewKind.None)
+        bool forPlacedWorld = false, DffNativePreviewKind dffPreview = DffNativePreviewKind.None, bool forDffExport = false)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
@@ -114,7 +183,7 @@ internal static class DdmNeutralSceneAdapter
         var forStaticDff = dffPreview != DffNativePreviewKind.None;
         var skinned = dffPreview == DffNativePreviewKind.SkinnedRest;
         unsupportedReason = skinned ? DffSkinnedSceneAdapter.UnsupportedReason(document, cancellationToken) : null;
-        unsupportedReason ??= UnsupportedReason(document, forPlacedWorld, cancellationToken, dffPreview);
+        unsupportedReason ??= UnsupportedReason(document, forPlacedWorld, cancellationToken, dffPreview, forDffExport);
         cancellationToken.ThrowIfCancellationRequested();
         if (unsupportedReason is not null)
         {
@@ -122,7 +191,7 @@ internal static class DdmNeutralSceneAdapter
         }
         RwMaterial[]? dffTextureMaterials = null;
         (int PrimitiveIndex, int[] Indices)[][]? dffOrders = null;
-        if (forNativePreview)
+        if (forNativePreview || forDffExport)
         {
             unsupportedReason = forStaticDff
                 ? StaticDffUnsupportedReason(document, out dffTextureMaterials, skinned, cancellationToken)
@@ -131,10 +200,15 @@ internal static class DdmNeutralSceneAdapter
             {
                 return false;
             }
-            if (forStaticDff && !DffBinMeshPrimitiveOrder.TryCreate(document, skinned, out dffOrders,
-                out unsupportedReason, cancellationToken))
+            if (forStaticDff)
             {
-                return false;
+                if (!DffBinMeshPrimitiveOrder.TryCreate(document, skinned, out var originalOrder,
+                    out unsupportedReason, cancellationToken, validateWithoutBinMesh: forDffExport))
+                {
+                    return false;
+                }
+                // Export keeps its prepared geometry/material ordering; only native preview changes draw order.
+                dffOrders = forNativePreview ? originalOrder : null;
             }
         }
 
@@ -181,7 +255,7 @@ internal static class DdmNeutralSceneAdapter
             var drawOrder = forPlacedWorld ? GetNativeWorldDrawOrder(mesh, cancellationToken) : null;
             var materialVariants = drawOrder is null ? null : new Dictionary<int, int>();
             var primitives = new List<ScenePrimitive>(mesh.Primitives.Count);
-            var smoothing = forNativePreview && !document.PreserveVertexNormals
+            var smoothing = (forNativePreview || forDffExport) && !document.PreserveVertexNormals
                 ? DdmNormalSmoothing.Create(mesh, document.Materials.Count, cancellationToken) : null;
             for (var outputIndex = 0; outputIndex < mesh.Primitives.Count; outputIndex++)
             {
@@ -216,7 +290,8 @@ internal static class DdmNeutralSceneAdapter
             (nodes, scenes, skins) = DffSkinnedSceneAdapter.CreateHierarchy(document, nodes, scenes, cancellationToken);
         }
         scene = new SharedModelDocument(forStaticDff ? "DFF" : "DDM", document.Name, scenes, nodes, meshes, materials, images, samplers,
-            skins: skins, sourceIdentity: sourceIdentity);
+            skins: skins, sourceIdentity: sourceIdentity,
+            extrasJson: forDffExport ? DffExportSourceMetadata.Create(document, cancellationToken) : null);
         if (forPlacedWorld)
         {
             _ = ScenePoseEvaluator.CreateRetainingSourceMaterials(scene, cancellationToken);
@@ -543,8 +618,16 @@ internal static class DdmNeutralSceneAdapter
     };
 
     /// <summary>Preserves all unsupported native rendering and deformation families on their established path.</summary>
+    /// <summary>Refuses unrepresented domains before copying geometry, including unresolved DFF export material groups.</summary>
+    /// <param name="document">The original complete source document.</param><param name="forPlacedWorld">Selects existing placed-DDM admission.</param>
+    /// <param name="cancellationToken">Cancels metadata, vertex and triangle traversal.</param>
+    /// <param name="dffPreview">Selects existing static/rest-skin DFF admission.</param>
+    /// <param name="forDffExport">Requires real material occurrences rather than merging compatibility fallback normal groups.</param>
+    /// <returns>The first capability requiring compatibility, or null for a complete supported domain.</returns>
+    /// <exception cref="InvalidDataException">A primitive has incomplete or invalid triangle indices.</exception>
+    /// <exception cref="OperationCanceledException">Source-domain inspection is canceled.</exception>
     private static string? UnsupportedReason(ModelDocument document, bool forPlacedWorld, CancellationToken cancellationToken,
-        DffNativePreviewKind dffPreview = DffNativePreviewKind.None)
+        DffNativePreviewKind dffPreview = DffNativePreviewKind.None, bool forDffExport = false)
     {
         var forStaticDff = dffPreview != DffNativePreviewKind.None;
         var skinned = dffPreview == DffNativePreviewKind.SkinnedRest;
@@ -605,6 +688,10 @@ internal static class DdmNeutralSceneAdapter
             foreach (var primitive in mesh.Primitives)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (forDffExport && (uint)primitive.MaterialIndex >= (uint)document.Materials.Count)
+                {
+                    return "Unresolved DFF material occurrences retain the compatibility writer's separate fallback and normal groups.";
+                }
                 if ((!skinned && primitive.Skin is not null) || primitive.MorphTargets is { Count: > 0 } ||
                     primitive.NativeMetadata.Any(metadata => !forPlacedWorld || metadata is not MeshDrawOrderMetadata))
                 {

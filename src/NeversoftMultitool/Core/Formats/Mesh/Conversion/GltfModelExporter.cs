@@ -40,10 +40,13 @@ public sealed class GltfModelExporter : IModelExporter
     }
 
 #pragma warning disable CA1822, S2325 // Preserve the public instance API used alongside Export.
-    /// <summary>Builds the native viewer graph and encodes it through the shared GLB boundary.</summary>
+    /// <summary>Builds the existing viewer-intent graph and encodes it through the shared GLB boundary.</summary>
+    /// <param name="document">The retained complete source with its original normal option and selected clips.</param>
+    /// <returns>The complete GLB bytes and submitted triangle count, or the existing empty result.</returns>
+    /// <exception cref="Exception">Graph preparation or encoding fails without changing to another writer.</exception>
     public (byte[]? GlbBytes, int Triangles) BuildGlbBytes(ModelDocument document)
     {
-        var (model, triangles, usesNeutralDdm) = BuildGenericModel(document, GltfExportIntent.Viewer, CancellationToken.None);
+        var (model, triangles, normalPolicy) = BuildGenericModel(document, GltfExportIntent.Viewer, CancellationToken.None);
         if (model == null)
         {
             return (null, 0);
@@ -51,11 +54,11 @@ public sealed class GltfModelExporter : IModelExporter
 
         if (triangles > 0 && !document.PreserveVertexNormals)
         {
-            if (usesNeutralDdm)
+            if (normalPolicy == GltfExportNormalPolicy.DdmVotes)
             {
                 DdmNeutralSceneAdapter.ApplyNativeNormalSmoothing(model, document, CancellationToken.None);
             }
-            else
+            else if (normalPolicy == GltfExportNormalPolicy.Compatibility)
             {
                 GltfNormalSmoother.SmoothNormals(model);
             }
@@ -66,9 +69,15 @@ public sealed class GltfModelExporter : IModelExporter
     }
 #pragma warning restore CA1822, S2325
 
+    /// <summary>Builds and publishes the requested GLB using the existing naming, accounting and normal options.</summary>
+    /// <param name="document">The retained original prepared geometry, materials, skins and selected clips.</param>
+    /// <param name="request">The existing output directory, optional stem, overwrite convention and cancellation token.</param>
+    /// <returns>The complete output paths and actual graph accounting.</returns>
+    /// <exception cref="OperationCanceledException">Preparation or publication is canceled before completion.</exception>
+    /// <exception cref="Exception">The selected graph construction or publication fails without fault-based fallback.</exception>
     private static MeshExportResult ExportGeneric(ModelDocument document, MeshExportRequest request)
     {
-        var (model, triangles, usesNeutralDdm) = BuildGenericModel(document, GltfExportIntent.Interchange, request.CancellationToken);
+        var (model, triangles, normalPolicy) = BuildGenericModel(document, GltfExportIntent.Interchange, request.CancellationToken);
         Directory.CreateDirectory(request.OutputDirectory);
         if (model == null)
         {
@@ -77,11 +86,11 @@ public sealed class GltfModelExporter : IModelExporter
 
         if (triangles > 0 && !document.PreserveVertexNormals)
         {
-            if (usesNeutralDdm)
+            if (normalPolicy == GltfExportNormalPolicy.DdmVotes)
             {
                 DdmNeutralSceneAdapter.ApplyNativeNormalSmoothing(model, document, request.CancellationToken);
             }
-            else
+            else if (normalPolicy == GltfExportNormalPolicy.Compatibility)
             {
                 GltfNormalSmoother.SmoothNormals(model);
             }
@@ -99,14 +108,27 @@ public sealed class GltfModelExporter : IModelExporter
         };
     }
 
-    /// <summary>Uses the neutral ordinary-DDM adapter when its full feature gate passes, retaining every other native path.</summary>
-    private static (ModelRoot? Model, int Triangles, bool UsesNeutralDdm) BuildGenericModel(ModelDocument document,
+    /// <summary>Uses complete ordinary DDM/DFF snapshots while retaining every unrepresented game-specific graph.</summary>
+    /// <param name="document">The retained original document; admission never removes clips or source extensions.</param>
+    /// <param name="intent">The original Viewer or Interchange graph representation.</param>
+    /// <param name="cancellationToken">Cancels neutral admission and graph construction.</param>
+    /// <returns>The graph, submitted triangle count and explicit normal policy.</returns>
+    /// <exception cref="OperationCanceledException">The request is canceled before graph construction completes.</exception>
+    /// <exception cref="Exception">An admitted graph or the original compatibility writer fails unchanged.</exception>
+    private static (ModelRoot? Model, int Triangles, GltfExportNormalPolicy NormalPolicy) BuildGenericModel(ModelDocument document,
         GltfExportIntent intent, CancellationToken cancellationToken)
     {
         if (DdmNeutralSceneAdapter.TryAdapt(document, out var neutral, out _, cancellationToken))
         {
             var graph = SceneGltfBuilder.Build(neutral, intent, cancellationToken);
-            return (graph.Model, SceneValidation.CountSceneTriangles(neutral, cancellationToken), true);
+            return (graph.Model, SceneValidation.CountSceneTriangles(neutral, cancellationToken), GltfExportNormalPolicy.DdmVotes);
+        }
+
+        if (document.SourceKind == ModelSourceKind.RenderWareDff &&
+            DdmNeutralSceneAdapter.TryAdaptDffForExport(document, out var dff, out _, cancellationToken))
+        {
+            var graph = SceneGltfBuilder.Build(dff, intent, cancellationToken);
+            return (graph.Model, SceneValidation.CountSceneTriangles(dff, cancellationToken), GltfExportNormalPolicy.PreparedDff);
         }
 
         var scene = new SceneBuilder();
@@ -155,7 +177,7 @@ public sealed class GltfModelExporter : IModelExporter
         }
         else if (totalTriangles == 0 && document.Animations.Count == 0 && cameraSkeletons.Count == 0)
         {
-            return (null, 0, false);
+            return (null, 0, GltfExportNormalPolicy.Compatibility);
         }
 
         var model = scene.ToGltf2();
@@ -167,7 +189,7 @@ public sealed class GltfModelExporter : IModelExporter
         ApplyMorphAnimations(model, document);
         ApplyNativePoseAnimations(model, document);
         ApplySceneExtras(model, document);
-        return (model, totalTriangles, false);
+        return (model, totalTriangles, GltfExportNormalPolicy.Compatibility);
     }
 
     private static void MarkNativePoseJoints((NodeBuilder Node, Matrix4x4 InverseBindMatrix)[][] joints,

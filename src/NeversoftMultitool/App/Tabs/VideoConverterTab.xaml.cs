@@ -350,6 +350,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <param name="path">The folder selected by the window's Explore session.</param>
     /// <param name="snapshot">The matching source snapshot; null retains the legacy metadata-only presentation.</param>
     /// <returns>Completion after scan and publication, without waiting for lazy posters.</returns>
+    /// <exception cref="OperationCanceledException">The source owner cancels discovery before publication.</exception>
     internal async Task LoadExploreFolderAsync(string path, BrowserSnapshot? snapshot)
     {
         _conversionSnapshot = null;
@@ -363,15 +364,22 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         _items.Clear();
 
         // The recursive scan sniffs headers per file — keep it off the UI thread.
-        snapshot?.CancellationToken.ThrowIfCancellationRequested();
+        var token = snapshot?.CancellationToken ?? CancellationToken.None;
+        token.ThrowIfCancellationRequested();
         var inputDir = _inputDir;
         var entries = await Task.Run(() =>
-            VideoConverterTabOperations.FindVideoFiles(inputDir)
-                .Select(filePath => VideoConverterTabOperations.CreateEntry(filePath, inputDir))
-                .ToList());
+            VideoConverterTabOperations.FindVideoFiles(inputDir, token)
+                .Select(filePath =>
+                {
+                    token.ThrowIfCancellationRequested();
+                    var entry = VideoConverterTabOperations.CreateEntry(filePath, inputDir);
+                    token.ThrowIfCancellationRequested();
+                    return entry;
+                })
+                .ToList(), token);
 
         if (_disposed) return;
-        snapshot?.CancellationToken.ThrowIfCancellationRequested();
+        token.ThrowIfCancellationRequested();
 
         foreach (var entry in entries)
         {

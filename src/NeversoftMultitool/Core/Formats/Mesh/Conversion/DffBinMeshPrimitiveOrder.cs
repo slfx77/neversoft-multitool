@@ -15,16 +15,18 @@ internal static class DffBinMeshPrimitiveOrder
     /// <param name="orders">Source order for every mesh, or null when no BinMesh is present or admission fails.</param>
     /// <param name="unsupportedReason">A complete refusal reason, or null.</param>
     /// <param name="cancellationToken">Cancels matching and copying before publication.</param>
+    /// <param name="validateWithoutBinMesh">Also verifies the original prepared corner/material correspondence for export when no BinMesh exists.</param>
     /// <returns>Whether source draw order can be represented without changing any source surface semantics.</returns>
     internal static bool TryCreate(ModelDocument document, bool skinned,
         out (int PrimitiveIndex, int[] Indices)[][]? orders, out string? unsupportedReason,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool validateWithoutBinMesh = false)
     {
         orders = null;
         unsupportedReason = null;
         cancellationToken.ThrowIfCancellationRequested();
         var source = ((RenderWareDffNativeSource)document.NativeSource!).Clump;
-        if (!source.Geometries.Any(static geometry => geometry.SourceBinMesh is not null))
+        var hasBinMesh = source.Geometries.Any(static geometry => geometry.SourceBinMesh is not null);
+        if (!hasBinMesh && !validateWithoutBinMesh)
         {
             return true;
         }
@@ -70,7 +72,7 @@ internal static class DffBinMeshPrimitiveOrder
                 return false;
             }
         }
-        if (RequiresUnsupportedBlendOrder(document, result, cancellationToken))
+        if (hasBinMesh && RequiresUnsupportedBlendOrder(document, result, cancellationToken))
         {
             unsupportedReason = "DFF BinMesh authored draw order across blended surfaces retains compatibility.";
             return false;

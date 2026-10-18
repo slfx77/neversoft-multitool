@@ -15,6 +15,29 @@ public sealed class SkinnedDffNativePreviewTests(TestPaths paths)
     private const string Identity = "archive.pre::characters/skater.skn#2";
     private const string BuildName = "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)";
 
+    /// <summary>Mutating one prepared texture cannot corrupt another document or the fixture's later PNG preparations.</summary>
+    [Fact]
+    public void PreparedTexturesDoNotShareMutableBytes()
+    {
+        TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
+        var first = SkinnedDffFixture.Prepare(SkinnedDffFixture.Build());
+        var second = SkinnedDffFixture.Prepare(SkinnedDffFixture.Build());
+        var firstPng = Assert.IsType<byte[]>(Assert.Single(first.Textures).PngBytes);
+        var secondPng = Assert.IsType<byte[]>(Assert.Single(second.Textures).PngBytes);
+        var original = secondPng.ToArray();
+        Assert.NotSame(firstPng, secondPng);
+
+        firstPng[0] = 0;
+
+        Assert.NotEqual(original[0], firstPng[0]);
+        Assert.Equal(original, secondPng);
+        var later = SkinnedDffFixture.Prepare(SkinnedDffFixture.Build());
+        var laterPng = Assert.IsType<byte[]>(Assert.Single(later.Textures).PngBytes);
+        Assert.NotSame(firstPng, laterPng);
+        Assert.NotSame(secondPng, laterPng);
+        Assert.Equal(original, laterPng);
+    }
+
     /// <summary>Exercises the actual portable native sampling path, exact weights, bind/root hierarchy, normals and bounds.</summary>
     /// <param name="preserveNormals">Selects either existing source-normal policy.</param>
     [Theory]
@@ -47,7 +70,7 @@ public sealed class SkinnedDffNativePreviewTests(TestPaths paths)
         var normals = sample.Normals.GetWorldNormals(0).ToArray();
         var bounds = Shared.ScenePresentationWorkspace.CreateForPose(sample.Pose, token).MeasurePreviewBounds(sample.Pose, token);
         Assert.NotNull(bounds);
-        var glb = ModelRoot.ParseGLB(Assert.IsType<byte[]>(new GltfModelExporter().BuildGlbBytes(source).GlbBytes));
+        var glb = GenericGlb(source);
         AssertGlbParity(glb, sample, actual, token);
         for (var index = 0; index < actual.Length; index++)
         {
@@ -165,6 +188,25 @@ public sealed class SkinnedDffNativePreviewTests(TestPaths paths)
             new RenderWareDffNativeSource(clump, null));
         RwGeometryWriter.PopulateRwDff(source, clump, null);
         AssertRejected(source);
+    }
+
+    /// <summary>Forces the unchanged compatibility graph so native skin parity remains independent of Shared DFF export.</summary>
+    /// <param name="source">The original prepared DFF, borrowed without changing its source kind or collections.</param>
+    /// <returns>A parsed GLB built by the compatibility branch from identical geometry, materials, rigs and clips.</returns>
+    private static ModelRoot GenericGlb(ModelDocument source)
+    {
+        var generic = new ModelDocument
+        {
+            Name = source.Name, SourceKind = ModelSourceKind.Generic, PreserveVertexNormals = source.PreserveVertexNormals
+        };
+        generic.Scenes.AddRange(source.Scenes);
+        generic.Nodes.AddRange(source.Nodes);
+        generic.Meshes.AddRange(source.Meshes);
+        generic.Skeletons.AddRange(source.Skeletons);
+        generic.Animations.AddRange(source.Animations);
+        generic.Materials.AddRange(source.Materials);
+        generic.Textures.AddRange(source.Textures);
+        return ModelRoot.ParseGLB(Assert.IsType<byte[]>(new GltfModelExporter().BuildGlbBytes(generic).GlbBytes));
     }
 
     /// <summary>Compares the existing writer's independent joint matrices and indexed posed corners with native sampling.</summary>
