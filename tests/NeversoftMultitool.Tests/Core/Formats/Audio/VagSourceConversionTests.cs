@@ -772,6 +772,127 @@ public sealed class VagSourceConversionTests
             Convert.ToHexStringLower(await SHA256.HashDataAsync(output, token)));
     }
 
+    /// <summary>The public file facade preserves source bytes, dotted stems, format rates and closed input handles.</summary>
+    /// <param name="kind">The literal VAGp, raw SPU, correlated stereo or KVAG input layout.</param>
+    /// <param name="rateOverride">A representative positive rate or zero for authored/default timing.</param>
+    [Theory]
+    [InlineData("vagp", 0)]
+    [InlineData("raw", 0)]
+    [InlineData("raw", 44100)]
+    [InlineData("stereo", 24000)]
+    [InlineData("kvag", 0)]
+    [InlineData("kvag", 11025)]
+    public void FileFacadePreservesFormatDefaultsStemAndClosedInput(string kind, int rateOverride)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var encoded = new VagConversionTestStream(kind,
+            kind == "stereo" ? 4L * VagConversionTestStream.StereoChunkBytes : 32)
+        {
+            PackedByte = kind == "kvag" ? (byte)0x12 : (byte)0x21
+        };
+        var original = SmallBytes(encoded);
+        var input = Path.Combine(directory.Path, "Clip.With.Dots." + kind);
+        var output = Path.Combine(directory.Path, "exports");
+        File.WriteAllBytes(input, original);
+
+        var result = VagDecoder.ConvertToWav(input, output, rateOverride);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(1, result.SamplesWritten);
+        Assert.Equal(original, File.ReadAllBytes(input));
+        var path = Path.Combine(output, "Clip.With.Dots.wav");
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories)));
+        var authoredRate = kind switch
+        {
+            "vagp" => 32000,
+            "stereo" => 48000,
+            _ => 22050
+        };
+        var frames = kind switch
+        {
+            "stereo" => 12288 * 28,
+            "kvag" => 64,
+            _ => 56
+        };
+        AssertWave(path, rateOverride > 0 ? rateOverride : authoredRate, kind == "stereo" ? 2 : 1, frames);
+        using var wave = File.OpenRead(path);
+        AssertSample(wave, 0, kind == "stereo" ? (short)(7 * 512) : (short)1);
+        if (kind == "stereo")
+        {
+            AssertSample(wave, 1, (short)(-7 * 512));
+        }
+        using var exclusive = new FileStream(input, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        Assert.Equal(original.Length, exclusive.Length);
+    }
+
+    /// <summary>A missing file retains the ordinary file-read diagnostic without creating its output directory.</summary>
+    [Fact]
+    public void FileFacadeMissingInputRetainsIoDiagnosticAndNoOutput()
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var input = Path.Combine(directory.Path, "missing.vag");
+        var output = Path.Combine(directory.Path, "not-created");
+        var expected = Assert.Throws<FileNotFoundException>(() => { _ = File.ReadAllBytes(input); });
+
+        var result = VagDecoder.ConvertToWav(input, output);
+
+        Assert.False(result.Success);
+        Assert.Equal(expected.Message, result.ErrorMessage);
+        Assert.Equal(0, result.SamplesWritten);
+        Assert.False(Directory.Exists(output));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(directory.Path));
+    }
+
+    /// <summary>The deliberate source-alias repair rejects a WAV-named source rather than replacing its original encoded bytes.</summary>
+    [Fact]
+    public void FileFacadeRejectsSamePathOutputAndClosesOriginalInput()
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var encoded = new VagConversionTestStream("vagp", 32);
+        var original = SmallBytes(encoded);
+        var input = Path.Combine(directory.Path, "original.wav");
+        File.WriteAllBytes(input, original);
+
+        var result = VagDecoder.ConvertToWav(input, directory.Path);
+
+        Assert.False(result.Success);
+        Assert.Equal(0, result.SamplesWritten);
+        Assert.Contains("protected source", result.ErrorMessage!, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(original, File.ReadAllBytes(input));
+        Assert.Equal(input, Assert.Single(Directory.EnumerateFileSystemEntries(directory.Path)));
+        using var exclusive = new FileStream(input, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        Assert.Equal(original.Length, exclusive.Length);
+    }
+
+    /// <summary>A conflicting WAV directory keeps its marker and original source while the facade retires every opened input handle.</summary>
+    [Fact]
+    public void FileFacadeDestinationConflictPreservesMarkerAndClosesInput()
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var encoded = new VagConversionTestStream("vagp", 32);
+        var original = SmallBytes(encoded);
+        var input = Path.Combine(directory.Path, "original.vag");
+        File.WriteAllBytes(input, original);
+        var output = Path.Combine(directory.Path, "exports");
+        var conflicting = Path.Combine(output, "original.wav");
+        Directory.CreateDirectory(conflicting);
+        var marker = Path.Combine(conflicting, "retained.bin");
+        byte[] sentinel = [0x56, 0x34, 0x12, 0x07];
+        File.WriteAllBytes(marker, sentinel);
+
+        var result = VagDecoder.ConvertToWav(input, output);
+
+        Assert.False(result.Success);
+        Assert.Equal(0, result.SamplesWritten);
+        Assert.False(string.IsNullOrWhiteSpace(result.ErrorMessage));
+        Assert.Equal(original, File.ReadAllBytes(input));
+        Assert.Equal(sentinel, File.ReadAllBytes(marker));
+        Assert.Equal(conflicting, Assert.Single(Directory.EnumerateFileSystemEntries(output)));
+        Assert.Equal(marker, Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories)));
+        using var exclusive = new FileStream(input, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        Assert.Equal(original.Length, exclusive.Length);
+    }
+
     /// <summary>Materializes only a small explicit compatibility fixture from an independently generated cursor.</summary>
     /// <param name="input">Borrowed small virtual input, positioned at its start.</param>
     /// <returns>Small original bytes for the retained byte API.</returns>

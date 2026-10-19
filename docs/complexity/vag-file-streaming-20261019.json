@@ -1,0 +1,74 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-19T22:53:02.643130+00:00",
+  "baseCommit": "05c082607ba4ee711aa3a5ae6baa99dea9d91ae0",
+  "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+  "status": "SOURCE REVIEW ONLY; build and execution pending the coordinated qualification window",
+  "scope": "One existing public VAG filepath facade; all codec, sample counting, complete-input admission and writer implementation reused unchanged.",
+  "callableCount": 1,
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VagDecoder.cs",
+      "sourceSha256": "3a7f559fa5019957a67dc03d2b51c878917c328de060eb7a7a93ca7d8384e1cb",
+      "byteLength": 37827,
+      "eol": "CRLF"
+    }
+  ],
+  "reviews": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VagDecoder.cs",
+      "sourceSha256": "3a7f559fa5019957a67dc03d2b51c878917c328de060eb7a7a93ca7d8384e1cb",
+      "callable": "ConvertToWav(string inputPath, string outputDir, int overrideSampleRate)",
+      "line": 32,
+      "endLine": 47,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 1946,
+          "endByteExclusive": 2596,
+          "sha256": "3dd811de386ca9d4f3b7c46da3a49907cdabc7b193476073e689fddd072584a6"
+        },
+        {
+          "kind": "body",
+          "startByte": 2065,
+          "endByteExclusive": 2596,
+          "sha256": "872c6a3656aa87728cdb802d531fafb8e7ff232a907aada28ca023e0f3b8b263"
+        }
+      ],
+      "inputVariables": [
+        "N: admitted complete encoded file extent, at most Array.MaxLength",
+        "P: decoded PCM bytes admitted by the unchanged WAV writer limit",
+        "W: fixed complete-read, codec and PCM output windows",
+        "F: filesystem operations, file sharing and explicit pending retirement"
+      ],
+      "timeBound": "O(N + P) plus F; complete readability drain precedes unchanged bounded counting and conversion.",
+      "additionalSpaceBound": "O(W), with no complete encoded-file or decoded-PCM array allocated by this facade. Retained output/input ownership adds a fixed number of references.",
+      "assumptions": [
+        "FileSystemAssetSource opens one independent file cursor; its complete extent is read before format selection, including data after early SPU end markers.",
+        "The seekable file is retained and reread, not snapshotted; external mutation or late read failure can affect conversion.",
+        "Ordinary access, format and output errors remain AudioConvertResult failures. Process/input/snapshot retirement markers propagate with the existing retry owner."
+      ],
+      "externalCosts": [
+        "Existing filesystem open/read/seek, transactional WAV stage/write/publish and ordered cleanup; no new codec or process.",
+        "File handle remains open through conversion and any required retirement, with existing FileShare.Read policy."
+      ],
+      "status": "source reviewed; unbuilt and unexecuted"
+    }
+  ],
+  "compatibility": [
+    "Existing public signature/default, filename stem, KVAG/VAGp/stereo/raw precedence, sample rate override/default, frame/end/tail rules and one-output result are retained for stable valid files.",
+    "Deliberate source-protection repair: output aliasing the original physical input is rejected without replacing its encoded bytes.",
+    "Mutable-file rereads, extended handle lifetime and different malformed-path/oversize diagnostics are explicit behavioral limits; this is not an immutable-snapshot promise."
+  ],
+  "acceptance": {
+    "required": [
+      "Nine new bounded public-file success/rate, missing-path, source-alias and destination-conflict cases; all existing affected codec/source/operation cases.",
+      "One portable Full Release build, selected tests, Windows consumer build and actual source/payload binding after explicit coordination release."
+    ],
+    "limits": [
+      "No build, test discovery/execution, native/GUI playback, private corpus, heap benchmark or platform/release acceptance is established.",
+      "The sealed FileSystemAssetSource path cannot inject a failing FileStream.Dispose; failed-input retirement preservation is source reviewed and requires existing helper coverage."
+    ]
+  }
+}
