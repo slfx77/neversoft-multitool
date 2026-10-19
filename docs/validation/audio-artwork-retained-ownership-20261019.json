@@ -34,7 +34,7 @@
   "bindingReceiptSha256": "080ccdc72cd2857f1fa117a0a47af778f778ba2f52662eabf14aaa7b18b5ebd5",
   "scopedCallableReview": {
     "path": "docs/complexity/audio-artwork-retained-ownership-20261019.json",
-    "sha256": "5d70b597d64eed0317a2694562428cd609dd9e75d1a80e455b016f12ce286138"
+    "sha256": "a4e2b9649ee39531dfe0b1e077bcc9868721134d0da78e2af11eb1b26ea6d931"
   },
   "preservedInputs": {
     "guardedFiles": 32,
