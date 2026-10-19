@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-19T18:34:43.808911+00:00",
+  "component": "NMT loose-model texture alpha discovery through Shared",
+  "status": "Scoped portable/Windows build, five-case adapter execution and source/payload qualification passed; native/material/release acceptance remains open",
+  "qualificationAccepted": true,
+  "baselineHead": "d250a7bfe4ab07b8af8fa12bc4b1401b1363e15f",
+  "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+  "freezeSha256": "44a890906ce5e3339c46e6fd603ccf31d120eb32b1e84dcf3be62435e9c17dbc",
+  "implementation": {
+    "commonImplementation": "PngExporter.HasTransparentPixel -> ImageAlphaAnalyzer.AnalyzeEncoded in the existing pinned Slfx77.Multitool.Media",
+    "removedDuplicate": "NMT private ImageSharp decode/root-frame pixel loop and its local callback",
+    "preserved": [
+      "Advisory alpha failure returns false",
+      "Original PNG bytes are returned unchanged",
+      "PNG retains priority over DDS",
+      "Original full-decode/root-frame alpha meaning",
+      "Texture lookup, DDS and material/conversion/export paths",
+      "Exact Shared pin and dependencies"
+    ],
+    "applicationSources": {
+      "src/NeversoftMultitool/Core/Formats/Mesh/MeshTextureHelper.cs": "dd15e329677c0a3f773d9c796996510c574e3d0cc03454cc14ff9950947446b7",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Mesh/MeshTextureHelperAlphaTests.cs": "58c305a173b9b00b020a9a96f9afc625ea2f982deef2dba685ccab9fa9e58f65"
+    },
+    "pinnedSharedSources": {
+      "src/Slfx77.Multitool.Media/Images/ImageAlphaAnalyzer.cs": "473727e5cc5e72121ec85b852661baa3794989ceb02acf44aa4d71870bfe9aa3",
+      "src/Slfx77.Multitool.Media/Images/Png/PngExporter.cs": "8393940d7950e9c825b051264a6c0634fea70ccff0b6ba9ac500b2cac6ae9ba6"
+    }
+  },
+  "callableReview": {
+    "path": "docs/complexity/mesh-texture-shared-alpha-20261019.json",
+    "sha256": "c27e026c61e44dfdd4f7a12f8bedfc65f35ec64e4c6fd6f8207da92f88cf3e72",
+    "authoredCallables": 4,
+    "newCases": 5,
+    "boundary": "Source-hashed analytical review only; not a measured performance result or global M6 clearance"
+  },
+  "buildPolicy": {
+    "configuration": "Release",
+    "analyzerProfile": "Full",
+    "isolated": true,
+    "maxNodes": 1,
+    "lockedMode": true,
+    "noRestore": true,
+    "minPhysicalGiB": 1,
+    "minCommitHeadroomGiB": 4
+  },
+  "portable": {
+    "startedUtc": "2026-10-19T18:21:05.1987223Z",
+    "log": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-shared-texture-alpha-20261019\\portable-build.log",
+    "project": "tests/NeversoftMultitool.Tests/NeversoftMultitool.Tests.csproj",
+    "exitCode": 0,
+    "freezeSha256": "44a890906ce5e3339c46e6fd603ccf31d120eb32b1e84dcf3be62435e9c17dbc",
+    "phase": "portable-build",
+    "finishedUtc": "2026-10-19T18:26:35.2359018Z",
+    "framework": "net10.0",
+    "warnings": 939,
+    "errors": 0,
+    "msbuildElapsedSeconds": 325.19
+  },
+  "windows": {
+    "finishedUtc": "2026-10-19T18:32:34.3818103Z",
+    "startedUtc": "2026-10-19T18:27:37.5035425Z",
+    "framework": "net10.0-windows10.0.19041.0",
+    "project": "src/NeversoftMultitool/NeversoftMultitool.csproj",
+    "log": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-shared-texture-alpha-20261019\\windows-build.log",
+    "exitCode": 0,
+    "phase": "windows-build",
+    "freezeSha256": "44a890906ce5e3339c46e6fd603ccf31d120eb32b1e84dcf3be62435e9c17dbc",
+    "platform": "x64",
+    "warnings": 289,
+    "errors": 0,
+    "msbuildElapsedSeconds": 293.6
+  },
+  "diagnostics": {
+    "componentSourceSites": 0,
+    "inheritedDebtRemains": true,
+    "scope": "No diagnostic in MeshTextureHelper.cs or MeshTextureHelperAlphaTests.cs in either actual build. Existing compiler/analyzer/dependency warnings, including recorded NU1900 feed lookup failures, remain outside this component."
+  },
+  "tests": {
+    "expectedCases": 5,
+    "passed": 5,
+    "failed": 0,
+    "skipped": 0,
+    "methods": 2,
+    "runnerReportedSeconds": 2.707,
+    "literalCases": [
+      [
+        0,
+        true
+      ],
+      [
+        1,
+        true
+      ],
+      [
+        254,
+        true
+      ],
+      [
+        255,
+        false
+      ],
+      "Malformed signature-only PNG retains raw bytes and priority over DDS"
+    ],
+    "actualPerMethod": {
+      "NeversoftMultitool.Tests.Core.Formats.Mesh.MeshTextureHelperAlphaTests.LoadTexturePreservesPngBytesAndDetectsLastPixelAlpha": 4,
+      "NeversoftMultitool.Tests.Core.Formats.Mesh.MeshTextureHelperAlphaTests.MalformedPngRetainsOriginalBytesAndPngPriorityWithFalseAdvisoryAlpha": 1
+    },
+    "accepted": true,
+    "timedOut": false,
+    "processAbsent": true,
+    "leaseReleased": true,
+    "processId": 63284,
+    "processCreationUtcTicks": 639280312406371723,
+    "startedUtc": "2026-10-19T18:27:17.3919808+00:00",
+    "finishedUtc": "2026-10-19T18:27:27.9469962+00:00",
+    "executedPayloadBefore": {
+      "NeversoftMultitool.Tests.dll": "6c2658142371a3857399a9109f0090a8e8e13446c7fbe477b51a0bc4c65e1a87",
+      "NeversoftMultitool.Tests.pdb": "d58cbe13b1ccced170fee0e04b16d48606b26ae26e1a5482873baeec597f7bb5",
+      "NeversoftMultitool.dll": "dd4e6140c1d4c84de976fbf2929dfc3a165cd5b91904b6c34d670d17f99a0149",
+      "NeversoftMultitool.pdb": "4aa3ffb24e7bf31bb1b5c14baff8db2af9e2354cc205c6b64f682b55058ab264",
+      "Slfx77.Multitool.Media.dll": "07de32e49e3a3cb650ca86acf1d8d411309b58cc12a0ea14c10ee85e6f698bf1",
+      "Slfx77.Multitool.Media.pdb": "02a7f270ebd6b48a00a3abae42d48a5eeb516627f670d25e33e23add65629592"
+    }
+  },
+  "sourceCorrespondence": {
+    "sourceDocuments": 4,
+    "sourceOccurrences": 10,
+    "actualPePdbPairs": 7,
+    "actualExecutedAppTestMediaPayloadsMatched": true,
+    "bindingPlanSha256": "7089bfdb6831d80a5ba435532a6bdd611b2dc4a1b21c6b06535bb88ad7b0714f",
+    "receiptSha256": "4cb49166fcccccff5118962fbf8fa31560a1b8b3c0a798908271bc381657deac",
+    "boundary": "Portable app, Windows app, tests, test-deployed app and portable/test-deployed/Windows Shared Media each bind actual PE/PDB identities to frozen source. This is not renderer or game-material fidelity evidence."
+  },
+  "preservation": {
+    "guardedInputFiles": 18,
+    "guardedLockFiles": 25,
+    "inheritedStagedDeletions": 4,
+    "indexSemanticSha256": "cb04aa86bbbc883d06c3ceaae78bc48bf7748c11956bd7b9d6b2b0d29f3ee556",
+    "indexPolicy": "Semantic staged content retained; incidental index-byte refresh is not a source change",
+    "readmeGuarded": true,
+    "pinChanged": false
+  },
+  "evidenceRoot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-shared-texture-alpha-20261019",
+  "evidenceHashes": {
+    "qualification-freeze.json": "44a890906ce5e3339c46e6fd603ccf31d120eb32b1e84dcf3be62435e9c17dbc",
+    "qualify.ps1": "894e4389205740a71b8cbdf4492755a179f2e834c5e12209787f7cb98ca35c98",
+    "tests-plan.json": "838cfb776fd46d9709a6baf1ee61a17547e704c388512508620544636bf7965f",
+    "binding-plan.json": "7089bfdb6831d80a5ba435532a6bdd611b2dc4a1b21c6b06535bb88ad7b0714f",
+    "portable-build.log": "cb3e20639e075aab6e29da828310c1c216e39fa272469cd9abe3540fb43a368e",
+    "portable-build.log.json": "a7462ff8f57c37694f3a087fe573e581369fbb3a8c5b2c81182c2171eeb34740",
+    "cases.log": "badf57cf55c368404c28b6a9580b87495ac2cf4a58540c31828ed2756537e06b",
+    "cases.json": "796c065f856aa68a88362e981ec8259f02dff7e654c35cdc1201d32fc7c6e2aa",
+    "case-result.json": "537fed0fe49b31503eb2b009302bbaefe4035946f8350d214165afc4dadb0ea9",
+    "windows-build.log": "93e010d1481b4b88c9151b09ad9dc90e6931fa91ecab3555f11988b1e6a87498",
+    "windows-build.log.json": "539ca76c386b0a084816d8765fed118940b09d7a3d03bc7f2bf66333fc7d3248",
+    "source-correspondence.json": "4cb49166fcccccff5118962fbf8fa31560a1b8b3c0a798908271bc381657deac"
+  },
+  "remainingAcceptance": [
+    "Native material/rendered-pixel and GUI acceptance",
+    "Broader corpus and malformed/animated-image coverage beyond these five fixtures",
+    "Allocation/throughput benchmarking",
+    "Clean recursive builds, published binaries, Linux/macOS and release readiness",
+    "Repository-wide diagnostics, callable reviews and other quality debt"
+  ]
+}

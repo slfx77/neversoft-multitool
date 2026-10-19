@@ -118,30 +118,14 @@ internal static class MeshTextureHelper
         return null;
     }
 
+    /// <summary>Uses Shared's encoded root-frame alpha scan while retaining NMT's advisory failure policy.</summary>
+    /// <param name="pngBytes">The original encoded bytes returned unchanged to the texture consumer.</param>
+    /// <returns>Whether a decoded root-frame pixel is nonopaque, or false when alpha discovery fails.</returns>
     private static bool HasNonOpaqueAlpha(byte[] pngBytes)
     {
         try
         {
-            using var image = Image.Load<Rgba32>(pngBytes);
-            var hasAlpha = false;
-            image.ProcessPixelRows(accessor =>
-            {
-                for (var y = 0; y < accessor.Height && !hasAlpha; y++)
-                {
-                    var row = accessor.GetRowSpan(y);
-                    for (var x = 0; x < row.Length; x++)
-                    {
-                        if (row[x].A >= 255)
-                        {
-                            continue;
-                        }
-
-                        hasAlpha = true;
-                        break;
-                    }
-                }
-            });
-            return hasAlpha;
+            return PngExporter.HasTransparentPixel(pngBytes);
         }
         catch
         {
