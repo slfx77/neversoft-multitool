@@ -231,32 +231,24 @@ public static class KvagAudio
         }
     }
 
+    /// <summary>Converts prepared KVAG bytes through the same bounded PCM writer as original-source conversion.</summary>
+    /// <param name="data">The caller's encoded storage, borrowed without copying or modification.</param>
+    /// <param name="stem">The existing validated output stem.</param>
+    /// <param name="outputDirectory">The caller's original output destination.</param>
+    /// <param name="sampleRateOverride">A positive output rate, or a nonpositive value to retain the authored rate.</param>
+    /// <returns>One published WAV or the existing invalid-carrier/output diagnostic.</returns>
+    /// <remarks>The compatibility decoder remains available separately; conversion no longer allocates a complete
+    /// PCM array. Failed transactional cleanup retains its owner through the existing prepared-input contract.</remarks>
     public static AudioConvertResult ConvertToWav(byte[] data, string stem, string outputDirectory,
         int sampleRateOverride = 0)
     {
-        try
+        // Preserve the original invalid-carrier result, including a null array, before preparing any output.
+        if (Probe(data) is null)
         {
-            var info = Probe(data) ?? throw new InvalidDataException("Invalid or truncated KVAG audio.");
-            var path = MobileAudioFormatSupport.PrepareOutputPath(stem, outputDirectory);
-            var stagingPath = Path.Combine(outputDirectory, $".{Guid.NewGuid():N}.wav");
-            try
-            {
-                WavWriter.WritePcm16(stagingPath, sampleRateOverride > 0 ? sampleRateOverride : info.SampleRate,
-                    info.Channels, Decode(data));
-                File.Move(stagingPath, path, true);
-            }
-            finally
-            {
-                MobileAudioFormatSupport.TryDelete(stagingPath);
-            }
-
-            return new AudioConvertResult { Success = true, SamplesWritten = 1 };
+            return new AudioConvertResult { ErrorMessage = "Invalid or truncated KVAG audio." };
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
-                                       or ArgumentException)
-        {
-            return new AudioConvertResult { ErrorMessage = ex.Message };
-        }
+        using var input = new MemoryStream(data, writable: false);
+        return ConvertPreparedInputToWav(input, null, stem, outputDirectory, sampleRateOverride);
     }
 
     public sealed record Info(int SampleRate, int Channels, int EncodedBytes)
