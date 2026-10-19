@@ -146,6 +146,8 @@ public sealed class GbaRiderTexturePageTests(TestPaths paths)
         Assert.All(document.Materials, m =>
         {
             Assert.NotNull(m.TextureIndex);
+            Assert.Equal(ModelAlphaMode.Mask, m.AlphaMode);
+            Assert.Equal(0.5f, m.AlphaCutoff);
             Assert.DoesNotContain("_debug", m.Name, StringComparison.Ordinal);
         });
         Assert.Equal(243, document.TriangleCount);
