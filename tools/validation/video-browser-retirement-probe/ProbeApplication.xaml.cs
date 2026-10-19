@@ -6,6 +6,7 @@ namespace NeversoftMultitool.Validation.VideoBrowserRetirement;
 public sealed partial class ProbeApplication : Application
 {
     private readonly string? _receipt;
+    private readonly bool _bitmapReset;
     private readonly Action<VideoBrowserRetirementProbe>? _publishWindow;
 
     /// <summary>Initializes the compiled application resources and metadata used by shared native controls.</summary>
@@ -18,12 +19,14 @@ public sealed partial class ProbeApplication : Application
     /// <summary>Initializes actual compiled resources and retains the explicit evidence destination and window callback.</summary>
     /// <param name="receipt">The already validated new JSON receipt path.</param>
     /// <param name="publishWindow">Retains the actual window for the process's final result.</param>
-    internal ProbeApplication(string receipt, Action<VideoBrowserRetirementProbe> publishWindow) : this()
+    /// <param name="bitmapReset">Runs the real bitmap-tab source-retirement checks instead of the unchanged video cohort.</param>
+    internal ProbeApplication(string receipt, Action<VideoBrowserRetirementProbe> publishWindow, bool bitmapReset = false) : this()
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(receipt);
         ArgumentNullException.ThrowIfNull(publishWindow);
         _receipt = receipt;
         _publishWindow = publishWindow;
+        _bitmapReset = bitmapReset;
     }
 
     /// <summary>Creates and activates actual native controls after application resources and the dispatcher are ready.</summary>
@@ -34,7 +37,14 @@ public sealed partial class ProbeApplication : Application
         {
             throw new InvalidOperationException("The native probe requires its explicit evidence and window context.");
         }
-        var window = new VideoBrowserRetirementProbe(_receipt);
+        if (_bitmapReset)
+        {
+            Resources.MergedDictionaries.Add(new ResourceDictionary
+            {
+                Source = new Uri("ms-appx:///NeversoftMultitool/App/Styles/TabStyles.xaml")
+            });
+        }
+        var window = new VideoBrowserRetirementProbe(_receipt, _bitmapReset);
         _publishWindow(window);
         window.Activate();
     }
