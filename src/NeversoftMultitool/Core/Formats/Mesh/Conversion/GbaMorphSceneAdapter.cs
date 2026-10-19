@@ -176,7 +176,7 @@ internal static class GbaMorphSceneAdapter
         return null;
     }
 
-    /// <summary>Admits opaque unlit outfit colors or THPS3 materials bound to the complete prepared rider page.</summary>
+    /// <summary>Admits opaque unlit outfit colors or opaque/binary-masked THPS3 materials bound to the prepared page.</summary>
     /// <param name="document">The admitted original THPS2 or THPS3 document.</param>
     /// <param name="token">Cancels each material admission.</param>
     /// <returns>An explicit compatibility reason, or null when every original material is represented.</returns>
@@ -195,7 +195,10 @@ internal static class GbaMorphSceneAdapter
         {
             token.ThrowIfCancellationRequested();
             var unsupportedTexture = isThps3Rider ? material.TextureIndex != 0 : material.TextureIndex is not null;
-            if (!material.Unlit || unsupportedTexture || material.AlphaMode != ModelAlphaMode.Opaque ||
+            var unsupportedAlpha = isThps3Rider
+                ? material.AlphaMode is not (ModelAlphaMode.Opaque or ModelAlphaMode.Mask)
+                : material.AlphaMode != ModelAlphaMode.Opaque;
+            if (!material.Unlit || unsupportedTexture || unsupportedAlpha ||
                 material.NativeMetadata.Count != 0)
             {
                 return "GBA lighting, texture, transparency or native material behavior retains compatibility.";
@@ -266,7 +269,8 @@ internal static class GbaMorphSceneAdapter
             token.ThrowIfCancellationRequested();
             SceneTextureBinding? texture = material.TextureIndex is { } textureIndex
                 ? new SceneTextureBinding(textureIndex, textureIndex) : null;
-            materials.Add(new SceneMaterial(material.Name, material.BaseColor, texture, alphaMode: SceneAlphaMode.Opaque,
+            var alphaMode = material.AlphaMode == ModelAlphaMode.Mask ? SceneAlphaMode.Mask : SceneAlphaMode.Opaque;
+            materials.Add(new SceneMaterial(material.Name, material.BaseColor, texture, alphaMode: alphaMode,
                 alphaCutoff: material.AlphaCutoff, doubleSided: material.DoubleSided, unlit: material.Unlit));
         }
         return materials;

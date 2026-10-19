@@ -2,11 +2,12 @@ using NeversoftMultitool.Core.Formats.Video;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Media.Playback;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Vid1;
 
 /// <summary>Admits original VID1 bytes to the existing game codec and its portable decode-ahead owner.</summary>
-/// <remarks>Compressed video uses indexed reads over a retained source handle. First-track audio streams through
+/// <remarks>Compressed video uses indexed reads over a retained source handle. Selected-track audio streams through
 /// Shared's process and bounded PCM owners; readiness stages one frame and retirement drains the producer before input.
 /// One options snapshot is reused by every open through this provider, including independent analysis reopens.</remarks>
 internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
@@ -55,15 +56,9 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
             var videoCursor = new ReadOnlyFileRangeStream(stream.SafeFileHandle, 0, stream.Length);
             retained = new MediaInputOwner(videoCursor, stream);
             var sourceOwner = (MediaInputOwner)retained;
-            var prepared = await Task.Run(() => CreateAsync(input, videoCursor, stream, sourceOwner,
+            decoder = await Task.Run(() => CreateAsync(input, videoCursor, stream, sourceOwner,
                 cancellationToken), cancellationToken).ConfigureAwait(false);
-            decoder = prepared.Decoder;
             retained = decoder;
-            if (prepared.Audio is { } audio)
-            {
-                await audio.PrepareAsync(token => Vid1AudioExtractor.OpenPcm16StreamAsync(
-                    stream, prepared.AudioTrack!, prepared.Ffmpeg!, sourceOwner, token), cancellationToken).ConfigureAwait(false);
-            }
             await decoder.PrimeAsync(cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             return decoder;
@@ -89,67 +84,85 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
         }
     }
 
-    /// <summary>Captures metadata and establishes complete retirement ownership before audio streaming starts a process.</summary>
-    /// <param name="input">The original filename context and retained prepared path.</param>
-    /// <param name="videoCursor">Independent positional-read cursor over the same protected file handle.</param>
-    /// <param name="audioCursor">Original file cursor used for metadata and first-track streaming, independent of video reads.</param>
-    /// <param name="sourceOwner">The protected read handle borrowed for metadata and transferred after construction succeeds.</param>
-    /// <param name="cancellationToken">Cancels metadata scanning and executable discovery.</param>
-    /// <returns>The owning decoder, optional unprepared audio source, executable and retained first-track metadata.
-    /// Complete audio validation precedes process creation; its unchanged headers are reused over the same protected cursor.</returns>
-    private async Task<(Vid1DecodedMediaDecoder Decoder, Vid1PreparedAudio? Audio, string? Ffmpeg,
-        Vid1AudioExtractor.Vid1AudioTrack? AudioTrack)> CreateAsync(
-        MediaDecoderInput input, Stream videoCursor, FileStream audioCursor, IAsyncDisposable sourceOwner,
-        CancellationToken cancellationToken)
+    /// <summary>Captures all track metadata and transfers retirement ownership before any PCM process is prepared.</summary>
+    /// <param name="input">Original filename and variant context.</param>
+    /// <param name="videoCursor">Independent positional video cursor over the protected file handle.</param>
+    /// <param name="audioCursor">The borrowed metadata/remux cursor, used by only one audio process at a time.</param>
+    /// <param name="sourceOwner">Protected input prerequisites retired after video and audio.</param>
+    /// <param name="cancellationToken">Cancels scans and executable discovery.</param>
+    /// <returns>An owning decoder whose default audio is prepared lazily by its existing readiness call.</returns>
+    private async Task<Vid1DecodedMediaDecoder> CreateAsync(MediaDecoderInput input, Stream videoCursor,
+        FileStream audioCursor, MediaInputOwner sourceOwner, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var video = Vid1VideoStream.Open(videoCursor, input.OriginalFileName, cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
         IReadOnlyList<Vid1AudioExtractor.Vid1AudioTrack> audioTracks = [];
-        var audioError = string.Empty;
         if (video.HasAudio &&
-            !Vid1AudioExtractor.TryReadTrackMetadata(audioCursor, out audioTracks, out audioError, cancellationToken))
+            !Vid1AudioExtractor.TryReadTrackMetadata(audioCursor, out audioTracks, out var audioError, cancellationToken))
         {
             throw new InvalidDataException(audioError);
         }
         cancellationToken.ThrowIfCancellationRequested();
-        Vid1PreparedAudio? audio = null;
-        string? ffmpeg = null;
-        var unavailable = new List<DecodedMediaTrack>();
-        if (audioTracks.Count > 0)
+        var ffmpeg = audioTracks.Count == 0 ? null : SfdConverter.FindFfmpeg(cancellationToken);
+        if (ffmpeg is null)
         {
-            ffmpeg = SfdConverter.FindFfmpeg(cancellationToken);
-            foreach (var trackIndex in audioTracks.Select(static track => track.TrackIndex))
-            {
-                if (trackIndex == 0 && ffmpeg is not null)
-                {
-                    continue;
-                }
-                unavailable.Add(new DecodedMediaTrack($"audio:{trackIndex}", DecodedMediaKind.Audio, "vorbis", false,
-                    UnsupportedReason: ffmpeg is not null ? "Legacy VID1 playback decodes only its first audio track."
-                        : "The existing VID1 Vorbis decoder requires an available FFmpeg executable.",
-                    NativeIndex: trackIndex));
-            }
+            var unavailable = audioTracks.Select(static track => new DecodedMediaTrack($"audio:{track.TrackIndex}",
+                DecodedMediaKind.Audio, "vorbis", false,
+                UnsupportedReason: "The existing VID1 Vorbis decoder requires an available FFmpeg executable.",
+                NativeIndex: track.TrackIndex)).ToArray();
+            return new Vid1DecodedMediaDecoder(video, unsupportedAudioTracks: unavailable,
+                inputOwner: sourceOwner, options: _options);
         }
-        cancellationToken.ThrowIfCancellationRequested();
-        if (ffmpeg is not null)
-        {
-            var first = audioTracks[0];
-            // Capture before the first PCM process; replay keeps this identity rather than adopting a changed binary.
-            var fingerprint = new FfmpegDecoderFingerprint(ffmpeg, Vid1PreparedAudio.DecoderRecipe,
-                AudioIdentityLibraries);
-            audio = new Vid1PreparedAudio(first.SampleRate, first.Channels, fingerprint.ReadAsync);
-        }
+        // One fixed executable identity is reused across track changes and independent analysis reopens.
+        var fingerprint = new FfmpegDecoderFingerprint(ffmpeg, Vid1PreparedAudio.DecoderRecipe, AudioIdentityLibraries);
+        var lookup = audioTracks.ToDictionary(static track => $"audio:{track.TrackIndex}", StringComparer.Ordinal);
+        var supported = audioTracks.Select(static track => new DecodedMediaTrack($"audio:{track.TrackIndex}",
+            DecodedMediaKind.Audio, "vorbis", true, NativeIndex: track.TrackIndex,
+            Audio: new DecodedAudioFormat(track.SampleRate, track.Channels))).ToArray();
+        var owner = new Vid1AudioTrackOwner(supported.Select(static track => track.Id).ToArray(),
+            (id, token) => PrepareAudioAsync(audioCursor, lookup[id], ffmpeg, sourceOwner, fingerprint.ReadAsync, token));
         try
         {
-            return (new Vid1DecodedMediaDecoder(video, audio, unavailable, sourceOwner, _options), audio, ffmpeg,
-                audio is null ? null : audioTracks[0]);
+            return new Vid1DecodedMediaDecoder(video, owner, supported, sourceOwner, _options);
         }
-        catch
+        catch (Exception failure)
         {
-            if (audio is not null)
+            try { await owner.DisposeAsync().ConfigureAwait(false); }
+            catch (Exception cleanup)
             {
-                await audio.DisposeAsync().ConfigureAwait(false);
+                failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
+                failure.Data["Vid1MediaDecoderProvider.AudioCleanupFailure"] = cleanup;
+            }
+            throw;
+        }
+    }
+
+    /// <summary>Prepares one soundtrack and retains its entire owning source if failed cleanup requires a retry.</summary>
+    /// <param name="input">Borrowed exclusive remux cursor protected by sourceOwner.</param>
+    /// <param name="track">The exact selected occurrence and original validated Vorbis headers.</param>
+    /// <param name="ffmpeg">The existing resolved PCM decoder executable.</param>
+    /// <param name="sourceOwner">Provides one process lease until producer and decoder drain.</param>
+    /// <param name="identity">Reader for the previously captured executable and dependency identity.</param>
+    /// <param name="cancellationToken">Cancels readiness and owned process work.</param>
+    /// <returns>The ready frame-zero source; the lazy owner accepts it only after cancellation checks.</returns>
+    private static async Task<ISeekableAudioSource> PrepareAudioAsync(Stream input,
+        Vid1AudioExtractor.Vid1AudioTrack track, string ffmpeg, MediaInputOwner sourceOwner,
+        Func<CancellationToken, ValueTask<byte[]?>> identity, CancellationToken cancellationToken)
+    {
+        var audio = new Vid1PreparedAudio(track.SampleRate, track.Channels, identity, track.TrackIndex);
+        try
+        {
+            await audio.PrepareAsync(token => Vid1AudioExtractor.OpenPcm16StreamAsync(
+                input, track, ffmpeg, sourceOwner, token), cancellationToken).ConfigureAwait(false);
+            return audio;
+        }
+        catch (Exception failure)
+        {
+            try { await audio.DisposeAsync().ConfigureAwait(false); }
+            catch (Exception cleanup)
+            {
+                failure.Data[StreamingMediaProcess.RetirementDataKey] = audio;
+                failure.Data["Vid1MediaDecoderProvider.AudioCleanupFailure"] = cleanup;
             }
             throw;
         }

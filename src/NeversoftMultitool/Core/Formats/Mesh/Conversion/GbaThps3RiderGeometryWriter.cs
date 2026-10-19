@@ -28,6 +28,10 @@ internal static class GbaThps3RiderGeometryWriter
 
     private const int StaticFrame = 0;
 
+    /// <summary>Builds original rest or morph geometry with binary transparency from the prepared indexed page.</summary>
+    /// <param name="document">The retained application document receiving geometry, materials and the encoded page.</param>
+    /// <param name="native">The original rider record and ROM companion retained by the caller.</param>
+    /// <param name="morphTargets">Optional complete source-frame targets; null retains the static rest pose.</param>
     public static void Populate(
         ModelDocument document, GbaThps3RiderNativeSource native, GbaMorphTargets? morphTargets = null)
     {
@@ -72,7 +76,9 @@ internal static class GbaThps3RiderGeometryWriter
                 : new RenderMaterial
                 {
                     Name = $"{MeshName}_m{material:D2}",
-                    TextureIndex = pageTexture.Value
+                    TextureIndex = pageTexture.Value,
+                    AlphaMode = ModelAlphaMode.Mask,
+                    AlphaCutoff = 0.5f
                 });
 
             var vertices = new List<ModelVertex>();

@@ -1,3 +1,4 @@
+using System.Globalization;
 using NeversoftMultitool.Core.Formats.Audio;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
@@ -6,16 +7,17 @@ using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Vid1;
 
-/// <summary>Replays bounded first-track PCM from an owned streaming decoder over retained VID1 input.</summary>
+/// <summary>Replays bounded selected-track PCM from an owned streaming decoder over retained VID1 input.</summary>
 /// <remarks>Readiness retains one complete frame. Only verified output EOF publishes a length; replay drains the
 /// previous process before reusing its input cursor. Shared owns both PCM conversion and process retirement.</remarks>
 internal sealed class Vid1PreparedAudio : ISeekableAudioSource, IAudioAnalysisIdentityProvider
 {
-    /// <summary>The original first-track remux and actual FFmpeg PCM16 command used for every replay.</summary>
-    internal const string DecoderRecipe = "vid1-first-track-ogg-remux/v1;" +
+    /// <summary>The selected-track remux and actual FFmpeg PCM16 command used for every replay.</summary>
+    internal const string DecoderRecipe = "vid1-track-ogg-remux/v2;" +
         "-loglevel error -f ogg -i pipe:0 -f s16le -acodec pcm_s16le pipe:1";
 
     private const string AnalysisRecipe = DecoderRecipe + ";PcmStreamAudioSource/signed16le-to-float32/v1";
+    private readonly string _analysisRecipe;
     private readonly object _gate = new();
     private readonly SemaphoreSlim _operations = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
@@ -37,13 +39,16 @@ internal sealed class Vid1PreparedAudio : ISeekableAudioSource, IAudioAnalysisId
     private bool _faulted;
 
     /// <summary>Captures the original PCM format without opening a process or creating scratch files.</summary>
-    /// <param name="sampleRate">The first track's positive PCM frame rate.</param>
+    /// <param name="sampleRate">The selected track's positive PCM frame rate.</param>
     /// <param name="channels">The original interleaved channel count supported by Shared PCM.</param>
     /// <param name="readDecoderIdentity">Optional identity for the exact executable captured before the first process.
     /// The same reader must reject changed dependencies after replay; unknown injected producers remain uncached.</param>
+    /// <param name="trackIndex">The original nonnegative soundtrack ordinal, included in waveform identity.</param>
     internal Vid1PreparedAudio(int sampleRate, int channels,
-        Func<CancellationToken, ValueTask<byte[]?>>? readDecoderIdentity = null)
+        Func<CancellationToken, ValueTask<byte[]?>>? readDecoderIdentity = null, int trackIndex = 0)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(trackIndex);
+        _analysisRecipe = string.Create(CultureInfo.InvariantCulture, $"{AnalysisRecipe};track={trackIndex}");
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
         ArgumentOutOfRangeException.ThrowIfLessThan(channels, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(channels, 32);
@@ -100,7 +105,7 @@ internal sealed class Vid1PreparedAudio : ISeekableAudioSource, IAudioAnalysisId
             {
                 return null;
             }
-            var identity = ManagedAudioAnalysisIdentity.Create(AnalysisRecipe, externalIdentity);
+            var identity = ManagedAudioAnalysisIdentity.Create(_analysisRecipe, externalIdentity);
             operation.Token.ThrowIfCancellationRequested();
             return identity;
         }

@@ -1,0 +1,104 @@
+{
+  "schema": "nmt-vid1-thps3-qualification-v1",
+  "accepted": true,
+  "recordedUtc": "2026-10-19T05:58:54.906497+00:00",
+  "freezeSha256": "528112b17421d4f121fb3dca3afcca7a51bc35e2939eaed9a5a2aa6daab48de4",
+  "sourceBaseHead": "fec7e08ef311f64bdf9510b68a42cd9e7a7bf1b8",
+  "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+  "sources": {
+    "src/NeversoftMultitool/Core/Formats/Vid1/Vid1AudioTrackOwner.cs": "b2b13dedde040c2b7c4980ec48932fe05d99bdebaf823973e9af64fa483df777",
+    "src/NeversoftMultitool/Core/Formats/Vid1/Vid1DecodedMediaDecoder.cs": "b2d8cd071321378963ce44a3be35cd16d810d2c9fe63951ab1b9c8df0dd83b9e",
+    "src/NeversoftMultitool/Core/Formats/Vid1/Vid1MediaDecoderProvider.cs": "b85d615a7c0631cfca876cdbe6d9a5c35b9b7440147b7334692842fdf55b737c",
+    "src/NeversoftMultitool/Core/Formats/Vid1/Vid1PreparedAudio.cs": "7b30c16d26a48a4864f4da05c2d67400a626736d1c30d40f1b124103fa266998",
+    "tests/NeversoftMultitool.Tests/Core/Formats/Vid1/Vid1AudioTrackOwnerTests.cs": "523f38f87e2aa322c42e0af36b7a2e487373aa2d1bd2ae8ac17befb01306b0b7",
+    "tests/NeversoftMultitool.Tests/Core/Formats/Vid1/Vid1DecodedMediaTrackSelectionTests.cs": "e4cca0bde2f8153ddad91d8375f00e141326cd8765ee3b82751ddc525bcb0350",
+    "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/GbaThps3RiderGeometryWriter.cs": "4614e0ce8a72ac911057a1a8ed1a1a3863062a4e419554a5eb0a142891dfb3f7",
+    "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/GbaMorphSceneAdapter.cs": "a48b828ec57fa387145389b6dd74482bc1fdea5df4030f355fbc9c1b4c20bb0d",
+    "src/NeversoftMultitool/App/Tabs/MeshBrowserThumbnailProducer.cs": "7f21b68fa3b232c8a1139ff13b824be69541ca0e0671d54fe557fd8340c9f387",
+    "tests/NeversoftMultitool.Tests/Core/Formats/Gba/GbaRiderTexturePageTests.cs": "2cb05c71628a192ead6dd90c0e7ccbe178125794ac2b55bb20d7cf5dd691556b",
+    "tests/NeversoftMultitool.Tests/Core/Formats/Mesh/Conversion/GbaThps3AlphaMaskTests.cs": "aa31ebf14e0d78ae68710bcbdd4a82a5f53152a4480de9ebfe446ba61d9fa259"
+  },
+  "portableBuild": {
+    "warnings": 937,
+    "errors": 0,
+    "elapsed": "00:10:26.60"
+  },
+  "windowsBuild": {
+    "warnings": 292,
+    "errors": 0,
+    "elapsed": "00:06:23.16"
+  },
+  "ownedSourceDiagnostics": 0,
+  "tests": {
+    "passed": 85,
+    "failed": 0,
+    "skipped": 0,
+    "methods": 58,
+    "newCases": 36,
+    "existingCases": 49,
+    "syntheticCases": 84,
+    "actualRomCases": 1,
+    "elapsedSeconds": 9.513
+  },
+  "sourcePdbOccurrences": 29,
+  "testDeployedAndExecutedPayloadsMatched": true,
+  "phases": {
+    "portable": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vid1-track-selection-20261018\\qualification-r3\\portable-execution.json",
+      "sha256": "b104b78d6434b200ced5530401dc047f55021bdf55d9ffd671f08e555a1e6427",
+      "processId": 37704,
+      "finishedUtc": "2026-10-19T05:47:35.2308221+00:00",
+      "exitCode": 0,
+      "processAbsent": true,
+      "guardsMatched": true
+    },
+    "tests": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vid1-track-selection-20261018\\qualification-r3\\tests-execution.json",
+      "sha256": "bb0cdc454eae6c06a62757677cc3724f2bbf835fff804b53748cef6d6d57ee6b",
+      "processId": 29928,
+      "finishedUtc": "2026-10-19T05:49:26.0642483+00:00",
+      "exitCode": 0,
+      "processAbsent": true,
+      "guardsMatched": true
+    },
+    "windows": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vid1-track-selection-20261018\\qualification-r3\\windows-execution.json",
+      "sha256": "7df3f729d1b0bd2262fd43126b8e1b6ceee9fc00cafe4c3dc79a016b26c84aa5",
+      "processId": 64976,
+      "finishedUtc": "2026-10-19T05:56:49.0153806+00:00",
+      "exitCode": 0,
+      "processAbsent": true,
+      "guardsMatched": true
+    },
+    "bind": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vid1-track-selection-20261018\\qualification-r3\\bind-execution.json",
+      "sha256": "ce2a0bbd12c2fbfb8b7319127b06d78c5a2cb6356f3bd49dbf27c59ffa8c5aa6",
+      "processId": 59236,
+      "finishedUtc": "2026-10-19T05:57:20.5147432+00:00",
+      "exitCode": 0,
+      "processAbsent": true,
+      "guardsMatched": true
+    }
+  },
+  "caseResultSha256": "bd65907da80a17996d32320c020c7b835cd8b3cbfd44063e104bd5c77c6f3d33",
+  "correspondenceSha256": "8dfca017b1e4e7540eb10d2bb9a7922a6084fa98f6617150a1086cc214d3fe6a",
+  "preservation": {
+    "inheritedStatuses": 312,
+    "sourceLocks": 25,
+    "originalStagingSha256": "c523fba7798c1ed37018f0483ef729ca6712a0f9daa051f9b3d2435709fb5bf4",
+    "qualifiedIndexSha256": "a690c88a91eb56d4cc3670f14836483d6a861a9917a4b6e2b95c0da107f1a8ef",
+    "readmeSha256": "7084c3610e3e5e9498cf3fe6a68535008b54b7bd13d2c4fdd9403b1efd1b425d"
+  },
+  "priorResult": "R2 exact0431e3f0 portable967warnings0errors and85passes; Windows/binding not run. All original evidence retained.",
+  "narrowExceptions": {
+    "S3236": "Constructor reports invalid catalog elements through supportedTrackIds, preserving the argument contract.",
+    "RCS1075": "DisposeCoreAsync observes original preparation failure before actual ordered retirement; original requester retains that failure."
+  },
+  "gaps": [
+    "Corrected THPS3 native capture and gallery cache interaction pending.",
+    "Actual FFmpeg multi-soundtrack switch, native playback/listening, malformed real tracks and platform/release coverage pending.",
+    "Repository-wide diagnostics, graphs and complete callable review remain open."
+  ],
+  "actualResultPath": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vid1-track-selection-20261018\\qualification-r3\\qualification-result.json",
+  "actualResultSha256": "c6d3aa8a2dd42bb67f71883c59a7ac4f7eaac04cdac655126fde06207f228b0c"
+}
