@@ -1,0 +1,345 @@
+{
+  "schemaVersion": 1,
+  "draft": false,
+  "recordedUtc": "2026-10-19T21:18:51.197988+00:00",
+  "component": "NMT Video browser thumbnail retirement through pinned Shared",
+  "status": "Scoped Video registry implementation and controlled native26 retirement qualification passed; full outer-tab/real playback/release acceptance remains open",
+  "states": {
+    "implementation": "Video registry extraction committed; existing reentrant drain queue/task retained",
+    "applicationIntegration": "Original9c Windows build and Video producer/deployed source proof qualified exact preserved App payload",
+    "nativeAcceptance": "PASS for all26 controlled actual-presentation retirement observations; real playback and full outer-tab shutdown remain open",
+    "releaseReadiness": "Not established"
+  },
+  "runtimeApplicationSourceCommit": "18425b74d74a8da45ee0b9c753372b9e65fb6a94",
+  "probeSetupCheckpoint": "be8bc3e2b32af3bcde783fefe4df6696b5342ed0",
+  "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+  "probeOnlyFreezeSha256": "3d4cb93974d24ceb4485522bc00dc116ac344491b3bb25b5a84cdea8fea3eff0",
+  "sourceHashes": {
+    "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs": "2bf0f564138a2c802dea4e6a703da827846d4809287f51c49fe5ced11369ea4a",
+    "docs/complexity/video-thumbnail-retirement-20261019.json": "44a2a13db4c8d77788326ab5c40a0b0d6bf3b9942996a4c6777b6fa449ed1e1c",
+    "tools/validation/video-browser-retirement-probe/VideoBrowserRetirementProbe.cs": "4e0e576d1d52c84c8b41a2ab16102b1a43ed9798122c30411590cffc918e452f",
+    "docs/complexity/video-retirement-probe-codec-setup-20261019.json": "b955aaeaa3f182ae5f2a86d3e4621c5b947d0c2d19be13ae1b24bd19104d91d2"
+  },
+  "implementation": {
+    "commonApi": "RetainedAsyncDisposal.Own / RetryFailedAsync",
+    "applicationOwnedBehavior": "Retains pending first-attempt queue, shared active retirement task and reentrant arrivals; Shared owns failed-owner retention/removal and explicit retry. Newly failed current owners are not automatically retried within the same drain. Original cancellation/source/loader ordering and original failure causes remain; Shared may add a nested aggregate layer.",
+    "probeOnlyRepair": "MountPresentation supplies actual registered codec provider chain through existing reflection boundary. Twenty-six scenario/assertion/fixture/cleanup observations remain unchanged; no shipping application source changes in the tool-only checkpoint."
+  },
+  "priorQualification": {
+    "freezeSha256": "9c05c651113f6b065548b4cf4f9db7eab0fbe770a9a7e194606b0b6449476004",
+    "head": "18425b74d74a8da45ee0b9c753372b9e65fb6a94",
+    "windows": {
+      "warnings": 292,
+      "errors": 0,
+      "msbuildElapsedSeconds": 372.62,
+      "exitCode": 0,
+      "startedUtc": "2026-10-19T20:51:22.0465735+00:00",
+      "finishedUtc": "2026-10-19T20:57:38.8519233+00:00",
+      "logSha256": "09e73b202af9b4cd26039fd6caee5476fb02a590ccff661bc9ccf15d46f05d0b"
+    },
+    "sourceProof": "Video source bound in original producer and probe-deployed App plus historical probe source:2documents/3occurrences. Actual App/Core/WinUI DLL/PDB producer/deployed identity passed; this is not all-dependency source qualification.",
+    "native": {
+      "status": "FAILED",
+      "observationsExecuted": 0,
+      "expectedObservations": 26,
+      "failure": "Video codec providers were not configured.",
+      "scope": "Probe omitted required setup before the first observation; no native behavior passed and application failure was not inferred"
+    },
+    "ownedLifecycle": {
+      "exitCode": 1,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "timedOut": false,
+      "forcedTermination": false
+    },
+    "evidenceHashes": {
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-video-thumbnail-retirement-20261019\\qualification.json": "9c05c651113f6b065548b4cf4f9db7eab0fbe770a9a7e194606b0b6449476004",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-video-thumbnail-retirement-20261019\\windows-build.json": "65e44c8ec5f4108a84b4c42f368b3f3a3d55f7184add3426abdcd983defa60a6",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-video-thumbnail-retirement-20261019\\source-correspondence.json": "7bdb9688bbd52561dabe7391923c2b2b28a3c39c95eec8f38711f6c96f1dae4a",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-video-thumbnail-retirement-20261019\\dependency-deployment.json": "c77b658652bac5a1c3dda8dbac4713ef9e4532f77a9f7c1dbfb4453df8c37b05",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-video-thumbnail-retirement-20261019\\native-1.json": "f5d73e49a1a188d85bf913eb524cebedfa37f0ca83b81e30d8361aed3caf1c61",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-video-thumbnail-retirement-20261019\\native-1-exit.json": "7ae6ef05526325f8e815d0c5ed9da739642470b1e2d72e49883946c8f3537cb1",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-video-thumbnail-retirement-20261019\\native-1-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-video-thumbnail-retirement-20261019\\native-1-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "actualProbeOnlyQualification": {
+    "status": "PASSED_WITH_SCOPED_LIMITS",
+    "windowsBuild": {
+      "freezeSha256": "3d4cb93974d24ceb4485522bc00dc116ac344491b3bb25b5a84cdea8fea3eff0",
+      "startedUtc": "2026-10-19T21:15:39.4623294+00:00",
+      "afterGuardMatched": true,
+      "failure": null,
+      "logSha256": "91a63b709506782f89f383db5fa0e04f225d9466d9997cc0d5e8db0fcee61570",
+      "scope": "Probe-only Windows build with BuildProjectReferences=false; exact qualified App/Core/WinUI/Media producer/deployed payload guards before/after; no portable tests/native execution in this phase.",
+      "phase": "windows-build",
+      "exitCode": 0,
+      "finishedUtc": "2026-10-19T21:16:30.0176101+00:00",
+      "warnings": 17,
+      "errors": 0,
+      "warningCodes": [
+        "NU1900"
+      ],
+      "warningScope": "All17 current warnings are NU1900 unavailable NuGet vulnerability service; not the separately documented17 SharpGLTF warnings or a global waiver",
+      "msbuildElapsedSeconds": 42.79,
+      "configuration": "Release",
+      "analyzerProfile": "Full",
+      "isolated": true,
+      "maxNodes": 1,
+      "lockedMode": true,
+      "noRestore": true,
+      "buildProjectReferences": false
+    },
+    "probeSourceBinding": {
+      "newlyBoundDocuments": 1,
+      "newlyBoundPePdbPairs": 1,
+      "binding": {
+        "pdb": "C:/dev/Multitool/NeversoftMultitool/tools/validation/video-browser-retirement-probe/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/VideoBrowserRetirementProbe.pdb",
+        "sources": {
+          "tools/validation/video-browser-retirement-probe/VideoBrowserRetirementProbe.cs": {
+            "sha256": "4e0e576d1d52c84c8b41a2ab16102b1a43ed9798122c30411590cffc918e452f",
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/tools/validation/video-browser-retirement-probe/VideoBrowserRetirementProbe.cs"
+          }
+        },
+        "assemblySha256": "c908da56649b74fafc40519f5e3f2ea72a92d5a89876fae0a49797ff996240b3",
+        "pdbGuid": "d53341cb-a6fd-40c9-a3c7-2ecf68bc4bea",
+        "assembly": "C:/dev/Multitool/NeversoftMultitool/tools/validation/video-browser-retirement-probe/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/VideoBrowserRetirementProbe.dll",
+        "pdbSha256": "6d7f8ca714bc5f573f757cc88297f1f4a84bd601bf39345fb0b394e04758d365"
+      },
+      "preservedApplicationSourceOccurrences": 2,
+      "preservedApplicationProof": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-video-thumbnail-retirement-20261019\\source-correspondence.json",
+        "sha256": "7bdb9688bbd52561dabe7391923c2b2b28a3c39c95eec8f38711f6c96f1dae4a",
+        "sourceCommit": "18425b74d74a8da45ee0b9c753372b9e65fb6a94",
+        "freezeSha256": "9c05c651113f6b065548b4cf4f9db7eab0fbe770a9a7e194606b0b6449476004",
+        "scope": "Original9c producer/deployed Video source proof retained for exact unchanged App payloads; only new Probe source is rebound in this successor"
+      },
+      "scope": "Only rebuilt Probe source/PDB is new; original9c Video producer/deployed proof is retained for identical qualified application bytes"
+    },
+    "preservedPayloadGuardsBeforeAfter": {
+      "count": 16,
+      "buildPostGuardMatched": true,
+      "nativeTerminalGuardAccepted": true,
+      "applicationRebuilt": false,
+      "sharedRebuilt": false,
+      "scope": "Exact qualified producer/deployed App/Core/WinUI/Media DLL/PDB hashes guarded before/after probe-only build and native execution; no all-dependency source requalification"
+    },
+    "nativeObservations": {
+      "expected": 26,
+      "passed": 26,
+      "failed": 0,
+      "literalChecks": [
+        {
+          "Name": "actual-row-retains-original-entry",
+          "Passed": true
+        },
+        {
+          "Name": "lease-transferred-to-actual-loader",
+          "Passed": true
+        },
+        {
+          "Name": "root-retired-before-worker-drain",
+          "Passed": true
+        },
+        {
+          "Name": "source-readable-after-root-release",
+          "Passed": true
+        },
+        {
+          "Name": "active-clear-shared",
+          "Passed": true
+        },
+        {
+          "Name": "active-shutdown-shared",
+          "Passed": true
+        },
+        {
+          "Name": "source-readable-during-overlapping-drain",
+          "Passed": true
+        },
+        {
+          "Name": "worker-read-after-cancellation-before-release",
+          "Passed": true
+        },
+        {
+          "Name": "actual-source-retained-after-dependent-release-failure",
+          "Passed": true
+        },
+        {
+          "Name": "source-released-after-worker-drain",
+          "Passed": true
+        },
+        {
+          "Name": "actual-source-owner-retry-succeeded-once",
+          "Passed": true
+        },
+        {
+          "Name": "late-canceled-thumbnail-not-published",
+          "Passed": true
+        },
+        {
+          "Name": "successful-shutdown-reused",
+          "Passed": true
+        },
+        {
+          "Name": "failed-clear-retains-unfinished-owner",
+          "Passed": true
+        },
+        {
+          "Name": "replacement-retries-failed-clear",
+          "Passed": true
+        },
+        {
+          "Name": "clear-retry-does-not-repeat-successful-owner",
+          "Passed": true
+        },
+        {
+          "Name": "historical-clear-fault-does-not-poison-replacement",
+          "Passed": true
+        },
+        {
+          "Name": "clear-owners-released-once",
+          "Passed": true
+        },
+        {
+          "Name": "failed-shutdown-retains-owner",
+          "Passed": true
+        },
+        {
+          "Name": "shutdown-fault-replaced-by-success",
+          "Passed": true
+        },
+        {
+          "Name": "shutdown-retries-only-unfinished-owner",
+          "Passed": true
+        },
+        {
+          "Name": "successful-shutdown-stable",
+          "Passed": true
+        },
+        {
+          "Name": "owner-callback-reentered-actual-clear",
+          "Passed": true
+        },
+        {
+          "Name": "reentrant-clear-prevents-stale-replacement",
+          "Passed": true
+        },
+        {
+          "Name": "reentrant-owner-released-once",
+          "Passed": true
+        },
+        {
+          "Name": "fixture-unchanged",
+          "Passed": true
+        }
+      ],
+      "fixtureBytes": 4,
+      "coverage": [
+        "Actual original row/loader/source lease retention while controlled thumbnail worker drains after cancellation",
+        "Shared active clear/shutdown task identity; late canceled thumbnail suppression",
+        "Injected owner failure retains source and original error through explicit clear/replacement/disposal retry",
+        "Successful prerequisite not repeated; owner released once",
+        "Reentrant actual clear invalidates stale replacement",
+        "Original four-byte fixture remains unchanged"
+      ]
+    },
+    "executedApplicationWinuiHashMatch": {
+      "matched": true,
+      "applicationAssemblySha256": "8b138c2908b1c8d658afb4bcaf549e234f4949013eabf72b131db21c2bd9989d",
+      "sharedWinuiAssemblySha256": "7cfa1ddf63d403c0c2ab9e9576d3d42fa5eee9835e26d967f30a4119ff86c49b",
+      "probePayloadFiles": {
+        "C:/dev/Multitool/NeversoftMultitool/tools/validation/video-browser-retirement-probe/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/VideoBrowserRetirementProbe.exe": "faa547b54d1d8c97c5dfbc2336a0b8d52ef2f2e81370e9195d3c7ee35075658c",
+        "C:/dev/Multitool/NeversoftMultitool/tools/validation/video-browser-retirement-probe/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/VideoBrowserRetirementProbe.dll": "c908da56649b74fafc40519f5e3f2ea72a92d5a89876fae0a49797ff996240b3",
+        "C:/dev/Multitool/NeversoftMultitool/tools/validation/video-browser-retirement-probe/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/VideoBrowserRetirementProbe.pdb": "6d7f8ca714bc5f573f757cc88297f1f4a84bd601bf39345fb0b394e04758d365"
+      }
+    },
+    "ownedLifecycle": {
+      "freezeSha256": "3d4cb93974d24ceb4485522bc00dc116ac344491b3bb25b5a84cdea8fea3eff0",
+      "bindingSha256": "2cae4fefca907745f06db940389bdee0d12596f286c053c34d9ded0310ea7a01",
+      "startedUtc": "2026-10-19T21:16:51.5888814+00:00",
+      "limitSeconds": 60,
+      "normalCloseGraceSeconds": 10,
+      "killGraceSeconds": 5,
+      "pid": 56756,
+      "startUtcTicks": 639280414129172309,
+      "exitCode": 0,
+      "timedOut": false,
+      "forcedTermination": false,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "accepted": true,
+      "observations": 26,
+      "passed": 26,
+      "probeReceiptSha256": "f4384559e7ecee6908615e805dcce242c62b964138335ebc4f5715a7ce51d576",
+      "stderrBytes": 0,
+      "finishedUtc": "2026-10-19T21:16:55.8771303+00:00",
+      "failure": null,
+      "cleanupFailures": [],
+      "preservedApplicationSourceCommit": "18425b74d74a8da45ee0b9c753372b9e65fb6a94",
+      "scope": "Unchanged26 native observations with repaired codec-provider setup, executed against exact preserved9c App/Core/WinUI/Media payloads; no codec/playback/full outer-tab qualification."
+    },
+    "diagnostics": {
+      "probeSourceDiagnosticOccurrences": 0,
+      "applicationWarningDebtRemainsHistorical292": true,
+      "globalDiagnosticClearance": false
+    },
+    "evidenceHashes": {
+      "qualification.json": "3d4cb93974d24ceb4485522bc00dc116ac344491b3bb25b5a84cdea8fea3eff0",
+      "qualify-windows.ps1": "fef44323feaf47dc4d91c939f3d26a1c137fbeb17cca7f1d8f95207cefcc0b23",
+      "run-native-probe.ps1": "5dc25db818ef6d8e9aa1fb76ca6f56248382ef200f320ab5f0505244c844ced0",
+      "windows-build.json": "ab835b83dc3031e55a7f2b062dc474f72a9f7c74e4397c5ccf789e9c34762b5c",
+      "windows-build.log": "91a63b709506782f89f383db5fa0e04f225d9466d9997cc0d5e8db0fcee61570",
+      "source-correspondence.json": "2cae4fefca907745f06db940389bdee0d12596f286c053c34d9ded0310ea7a01",
+      "native-1.json": "f4384559e7ecee6908615e805dcce242c62b964138335ebc4f5715a7ce51d576",
+      "native-1-exit.json": "b28ae2447abe734f219dbf08deb23f5230b9eb24b46755321ac0b1cae8de66fb",
+      "native-1-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "native-1-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "preservation": {
+    "guardedInputs": 33,
+    "guardedLocks": 25,
+    "inheritedStagedDeletions": 4,
+    "readmeGuarded": true,
+    "sharedPinChanged": false,
+    "toolOnlyDeltaPaths": [
+      "tools/validation/video-browser-retirement-probe/VideoBrowserRetirementProbe.cs",
+      "docs/complexity/video-retirement-probe-codec-setup-20261019.json"
+    ]
+  },
+  "remainingAcceptance": [
+    "Real game-codec/audio/video playback, synchronization and native-media/source replacement behavior beyond the controlled thumbnail factory",
+    "Complete outer Video tab/MainWindow shutdown and outer-tab fault paths beyond direct VideoBrowserPresentation owners",
+    "Broader GUI/application parity, performance, platform publishes, licensing and repository diagnostic/release debt"
+  ],
+  "limits": "All26 controlled actual-presentation thumbnail/source/owner retirement observations passed. Four-byte synthetic VID1 input and controlled one-pixel thumbnail factory are not real codec/playback/fidelity evidence. No App/Shared/portable rebuild or new tests were run for the setup successor. Original0/26 failure, runtime/probe commits, M6 and earlier receipts are retained; no full application migration/release claim.",
+  "probeOnlyQualificationPolicy": {
+    "scope": "Probe-project Full Release Windows, isolated/node1/locked/no-restore/BuildProjectReferences=false; no App/Shared/portable rebuild. Bind only the new Probe source/PE-PDB; reuse original application source proof for exactly preserved bytes.",
+    "protectedPayloadFiles": 16,
+    "payloadGuardSha256ByPath": {
+      "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/NeversoftMultitool.dll": "8b138c2908b1c8d658afb4bcaf549e234f4949013eabf72b131db21c2bd9989d",
+      "C:/dev/Multitool/NeversoftMultitool/tools/validation/video-browser-retirement-probe/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/NeversoftMultitool.dll": "8b138c2908b1c8d658afb4bcaf549e234f4949013eabf72b131db21c2bd9989d",
+      "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/NeversoftMultitool.pdb": "d603d3f76184dfb89f166fc1b28877920f35c1ca760eb1ea84c3c1a948c971d1",
+      "C:/dev/Multitool/NeversoftMultitool/tools/validation/video-browser-retirement-probe/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/NeversoftMultitool.pdb": "d603d3f76184dfb89f166fc1b28877920f35c1ca760eb1ea84c3c1a948c971d1",
+      "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Slfx77.Multitool.Core.dll": "76a5eeaecb6d834cb8ea301c91cb6b5073c5ae6ef984fb5ad2cbdc339d120715",
+      "C:/dev/Multitool/NeversoftMultitool/tools/validation/video-browser-retirement-probe/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Slfx77.Multitool.Core.dll": "76a5eeaecb6d834cb8ea301c91cb6b5073c5ae6ef984fb5ad2cbdc339d120715",
+      "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Slfx77.Multitool.Core.pdb": "28cb621a53f470c23d0c8c610cf34dbcd90bdb5939d2a43934fc7bf4b072a155",
+      "C:/dev/Multitool/NeversoftMultitool/tools/validation/video-browser-retirement-probe/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Slfx77.Multitool.Core.pdb": "28cb621a53f470c23d0c8c610cf34dbcd90bdb5939d2a43934fc7bf4b072a155",
+      "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Slfx77.Multitool.WinUI.dll": "7cfa1ddf63d403c0c2ab9e9576d3d42fa5eee9835e26d967f30a4119ff86c49b",
+      "C:/dev/Multitool/NeversoftMultitool/tools/validation/video-browser-retirement-probe/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Slfx77.Multitool.WinUI.dll": "7cfa1ddf63d403c0c2ab9e9576d3d42fa5eee9835e26d967f30a4119ff86c49b",
+      "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Slfx77.Multitool.WinUI.pdb": "79bfd424d0f2958787fed37f15d29549345d5188d29db8c14da27f4f120cc2e8",
+      "C:/dev/Multitool/NeversoftMultitool/tools/validation/video-browser-retirement-probe/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Slfx77.Multitool.WinUI.pdb": "79bfd424d0f2958787fed37f15d29549345d5188d29db8c14da27f4f120cc2e8",
+      "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Slfx77.Multitool.Media.dll": "b2cb113d1957d4cb2ad8b88dc996e50e10ceb763d27f3eb5c6949e231fe33862",
+      "C:/dev/Multitool/NeversoftMultitool/tools/validation/video-browser-retirement-probe/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Slfx77.Multitool.Media.dll": "b2cb113d1957d4cb2ad8b88dc996e50e10ceb763d27f3eb5c6949e231fe33862",
+      "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Slfx77.Multitool.Media.pdb": "13ab5754b8ea7bd73c48f2e5bc07829e33b5551913c028cc6828dedc88d10bc3",
+      "C:/dev/Multitool/NeversoftMultitool/tools/validation/video-browser-retirement-probe/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Slfx77.Multitool.Media.pdb": "13ab5754b8ea7bd73c48f2e5bc07829e33b5551913c028cc6828dedc88d10bc3"
+    },
+    "nativeObservationCount": 26,
+    "nativeDeadlineSeconds": 60,
+    "normalCloseGraceSeconds": 10,
+    "ownedKillGraceSeconds": 5,
+    "minPhysicalGiB": 1,
+    "minCommitHeadroomGiB": 4
+  }
+}
