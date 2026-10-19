@@ -175,6 +175,46 @@ public sealed class TextureExtractionOperationTests : IDisposable
         Assert.False(Directory.Exists(output));
     }
 
+    /// <summary>Cancellation after successful decode and cursor closure still prevents the registered writer from publishing.</summary>
+    /// <returns>Completion after the original token, closed cursor, metadata boundary and empty output tree are checked.</returns>
+    [Fact]
+    public async Task RegisteredStandardImageLateCancellationPreventsPublication()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var cursor = new AudioRetirementTestStream(CreatePng(new Rgba32(17, 61, 123, 128)));
+        using var original = new WavePassThroughTestSource("selected.png", () => cursor);
+        Task? cancellationCompletion = null;
+        using var source = new LateCancellationImageSource(original, () =>
+        {
+            Assert.True(cursor.Closed);
+            Assert.Equal(1, cursor.DisposeAttempts);
+            Assert.False(cancellation.IsCancellationRequested);
+            cancellationCompletion = cancellation.CancelAsync();
+        });
+        var output = Path.Combine(_directory, "late-canceled");
+        var registry = new CapabilityRegistry();
+        TextureExtractionOperations.Register(registry);
+        var request = new TextureExtractionRequest(source, "selected.png", "textures/selected.png",
+            TextureFileFormat.StandardImage, output, true, false, false);
+
+        var actual = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>(
+                "texture.extract.standard-image", request, cancellation.Token));
+
+        Assert.NotNull(cancellationCompletion);
+        await cancellationCompletion;
+        Assert.Equal(cancellation.Token, actual.CancellationToken);
+        Assert.Equal(1, source.PathReads);
+        Assert.True(cursor.Closed);
+        Assert.Equal(1, cursor.DisposeAttempts);
+        Assert.Equal(1, original.Opens);
+        Assert.Equal(0, original.Reads);
+        Assert.False(original.Disposed);
+        Assert.False(Directory.Exists(output));
+        // No output directory, completed PNG or sibling temporary stage was left behind.
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_directory));
+    }
+
     /// <summary>A failed original cursor close prevents publication and remains explicitly retryable without replacing a read failure.</summary>
     /// <param name="readFails">Whether an original read error precedes the independent close failure.</param>
     /// <returns>Completion after the exact cursor retires through its retained owner, without resuming publication.</returns>
@@ -974,6 +1014,52 @@ public sealed class TextureExtractionOperationTests : IDisposable
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(72), 0xf800);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(74), 0x07e0);
         return data;
+    }
+
+    /// <summary>Delegates the actual image source while exposing the alias-metadata boundary after decoding.</summary>
+    /// <param name="source">The borrowed source whose real cursor and lifetime counters remain observable.</param>
+    /// <param name="beforePath">Cancels only after the real opened cursor has closed successfully.</param>
+    private sealed class LateCancellationImageSource(WavePassThroughTestSource source, Action beforePath)
+        : AssetSource, IDisposable
+    {
+        /// <summary>Gets the exact alias-metadata access count.</summary>
+        internal int PathReads { get; private set; }
+
+        /// <inheritdoc />
+        public override string DisplayName => source.DisplayName;
+
+        /// <inheritdoc />
+        public override string EntryName => source.EntryName;
+
+        /// <inheritdoc />
+        public override string? FileSystemPath
+        {
+            get
+            {
+                PathReads++;
+                beforePath();
+                return source.FileSystemPath;
+            }
+        }
+
+        /// <inheritdoc />
+        public override byte[] ReadBytes() => source.ReadBytes();
+
+        /// <inheritdoc />
+        public override Stream OpenRead(CancellationToken cancellationToken = default) => source.OpenRead(cancellationToken);
+
+        /// <inheritdoc />
+        public override bool CompanionExists(string nameWithExtension) => source.CompanionExists(nameWithExtension);
+
+        /// <inheritdoc />
+        public override byte[]? TryReadCompanion(string nameWithExtension) => source.TryReadCompanion(nameWithExtension);
+
+        /// <inheritdoc />
+        public override byte[]? TryReadCompanion(string stem, IReadOnlyList<string> extensions,
+            IReadOnlyList<string>? subdirs = null) => source.TryReadCompanion(stem, extensions, subdirs);
+
+        /// <summary>Retires the caller-owned fixture source only when the test scope ends.</summary>
+        public void Dispose() => source.Dispose();
     }
 
     /// <summary>Removes only this test's verified synthetic fixture directory, rejecting unexpected paths or links.</summary>

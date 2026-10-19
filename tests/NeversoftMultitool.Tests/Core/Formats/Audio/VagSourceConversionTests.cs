@@ -58,7 +58,9 @@ public sealed class VagSourceConversionTests
         {
             using var original = new VagConversionTestStream("vagp", 3 * 16);
             BinaryPrimitives.WriteInt32BigEndian(original.Header.AsSpan(16), 0);
+#pragma warning disable xUnit1051 // Exercise the public compatibility overload, whose token is CancellationToken.None.
             var legacy = VagDecoder.ConvertToWav(SmallBytes(original), "legacy", directory.Path);
+#pragma warning restore xUnit1051
             Assert.True(legacy.Success, legacy.ErrorMessage);
             Assert.Equal(File.ReadAllBytes(Path.Combine(directory.Path, "legacy.wav")), File.ReadAllBytes(path));
         }
@@ -239,7 +241,9 @@ public sealed class VagSourceConversionTests
         var payload = SmallBytes(encoded);
         var original = payload.ToArray();
 
+#pragma warning disable xUnit1051 // Exercise the public compatibility overload, whose token is CancellationToken.None.
         var result = KvagAudio.ConvertToWav(payload, "prepared", directory.Path, rateOverride);
+#pragma warning restore xUnit1051
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(1, result.SamplesWritten);
@@ -290,7 +294,9 @@ public sealed class VagSourceConversionTests
         }
         File.WriteAllBytes(retained, original);
 
+#pragma warning disable xUnit1051 // Exercise the public compatibility overload, whose token is CancellationToken.None.
         var result = KvagAudio.ConvertToWav(payload, "prepared", directory.Path);
+#pragma warning restore xUnit1051
 
         Assert.False(result.Success);
         Assert.Equal(original, File.ReadAllBytes(retained));
@@ -307,7 +313,9 @@ public sealed class VagSourceConversionTests
     {
         using var directory = new AudioConversionTestDirectory();
 
+#pragma warning disable xUnit1051 // Exercise the public compatibility overload, whose token is CancellationToken.None.
         var result = KvagAudio.ConvertToWav(null!, "prepared", directory.Path);
+#pragma warning restore xUnit1051
 
         Assert.False(result.Success);
         Assert.Equal("Invalid or truncated KVAG audio.", result.ErrorMessage);
@@ -355,7 +363,9 @@ public sealed class VagSourceConversionTests
         var payload = SmallBytes(encoded);
         var original = payload.ToArray();
 
+#pragma warning disable xUnit1051 // Exercise the public compatibility overload, whose token is CancellationToken.None.
         var result = VagDecoder.ConvertToWav(payload, "prepared", directory.Path, rateOverride);
+#pragma warning restore xUnit1051
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(1, result.SamplesWritten);
@@ -449,7 +459,7 @@ public sealed class VagSourceConversionTests
             Payload = payload
         };
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
 
         var actual = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             new AudioConversionOperation().ExecuteAsync(request, cancellation.Token));
@@ -489,7 +499,9 @@ public sealed class VagSourceConversionTests
         }
         File.WriteAllBytes(retained, originalOutput);
 
+#pragma warning disable xUnit1051 // Exercise the public compatibility overload, whose token is CancellationToken.None.
         var result = VagDecoder.ConvertToWav(payload, "prepared", directory.Path);
+#pragma warning restore xUnit1051
 
         Assert.False(result.Success);
         Assert.Equal(0, result.SamplesWritten);

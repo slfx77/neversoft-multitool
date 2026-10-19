@@ -34,7 +34,9 @@ public sealed class MobileAudioTests
         {
             Assert.Null(KvagAudio.Probe(data));
             Assert.Null(VagDecoder.Probe(data));
+#pragma warning disable xUnit1051 // Exercise the public compatibility overload, whose token is CancellationToken.None.
             Assert.False(VagDecoder.ConvertToWav(data, "bad", temp.Path).Success);
+#pragma warning restore xUnit1051
         }
 
         Assert.Empty(Directory.GetFiles(temp.Path));
@@ -149,7 +151,9 @@ public sealed class MobileAudioTests
     public void Kvag_RejectsUnsafeOutputStem(string stem)
     {
         using var temp = new TempDirectory();
+#pragma warning disable xUnit1051 // Exercise the public compatibility overload, whose token is CancellationToken.None.
         Assert.False(KvagAudio.ConvertToWav(Kvag([1, 2]), stem, temp.Path).Success);
+#pragma warning restore xUnit1051
         Assert.Empty(Directory.GetFiles(temp.Path));
     }
 

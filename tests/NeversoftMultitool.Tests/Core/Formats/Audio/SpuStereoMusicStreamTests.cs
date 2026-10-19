@@ -53,7 +53,9 @@ public sealed class SpuStereoMusicStreamTests
 
         try
         {
+#pragma warning disable xUnit1051 // Exercise the public compatibility overload, whose token is CancellationToken.None.
             var result = VagDecoder.ConvertToWav(fixture, "music_test", outputDir);
+#pragma warning restore xUnit1051
 
             Assert.True(result.Success, result.ErrorMessage);
 
@@ -150,7 +152,9 @@ public sealed class SpuStereoMusicStreamTests
 
         try
         {
+#pragma warning disable xUnit1051 // Exercise the public compatibility overload, whose token is CancellationToken.None.
             var result = VagDecoder.ConvertToWav(data, "partial_music", outputDir);
+#pragma warning restore xUnit1051
 
             Assert.False(result.Success);
             Assert.Equal(
@@ -177,7 +181,9 @@ public sealed class SpuStereoMusicStreamTests
         var outputDir = FormatProbeTestHelper.CreateTempDirectory("vag_mono");
         try
         {
+#pragma warning disable xUnit1051 // Exercise the public compatibility overload, whose token is CancellationToken.None.
             var result = VagDecoder.ConvertToWav(data, "sfx_test", outputDir);
+#pragma warning restore xUnit1051
 
             Assert.True(result.Success, result.ErrorMessage);
 
