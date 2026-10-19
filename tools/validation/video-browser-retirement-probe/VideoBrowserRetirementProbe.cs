@@ -24,12 +24,13 @@ namespace NeversoftMultitool.Validation.VideoBrowserRetirement;
 /// Reflection only reaches the internal presentation and injects controlled owners; retirement logic is never copied.
 /// An external process deadline is still required to distinguish a hung native dispatcher from successful acceptance.
 /// </remarks>
-internal sealed class VideoBrowserRetirementProbe : Window, IAsyncDisposable
+internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDisposable
 {
     private static readonly JsonSerializerOptions ReceiptOptions = new() { WriteIndented = true };
     private static readonly Type PresentationType = typeof(SfdFileEntry).Assembly.GetType(
         "NeversoftMultitool.VideoBrowserPresentation", throwOnError: true)!;
     private readonly string _receipt;
+    private readonly bool _bitmapReset;
     private readonly string _fixtureDirectory;
     private readonly Grid _root = new() { Padding = new Thickness(24), RowSpacing = 12 };
     private readonly TextBlock _state = new() { Text = "Checking video browser retirement." };
@@ -42,9 +43,11 @@ internal sealed class VideoBrowserRetirementProbe : Window, IAsyncDisposable
 
     /// <summary>Reserves new bounded evidence and mounts the shared native controls without loading user settings.</summary>
     /// <param name="receipt">A new JSON file in an existing evidence directory.</param>
-    internal VideoBrowserRetirementProbe(string receipt)
+    /// <param name="bitmapReset">Selects only the bounded bitmap-tab checks; the default video assertions are unchanged.</param>
+    internal VideoBrowserRetirementProbe(string receipt, bool bitmapReset = false)
     {
         _receipt = receipt;
+        _bitmapReset = bitmapReset;
         _fixtureDirectory = receipt + ".fixture";
         using var reservation = File.Open(receipt, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
         _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -53,7 +56,7 @@ internal sealed class VideoBrowserRetirementProbe : Window, IAsyncDisposable
         Grid.SetRow(_host, 1);
         _root.Children.Add(_host);
         Content = _root;
-        Title = "NMT video browser retirement probe";
+        Title = bitmapReset ? "NMT bitmap source retirement probe" : "NMT video browser retirement probe";
         AutomationProperties.SetAutomationId(_state, "VideoRetirement.State");
         AutomationProperties.SetAutomationId(_host, "VideoRetirement.Presentation");
         AppWindow.Resize(new SizeInt32(720, 480));
@@ -82,6 +85,7 @@ internal sealed class VideoBrowserRetirementProbe : Window, IAsyncDisposable
         finally
         {
             _heldDecoder?.Release();
+            _bitmapJobRelease.TrySetResult();
             try
             {
                 await DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
@@ -95,14 +99,16 @@ internal sealed class VideoBrowserRetirementProbe : Window, IAsyncDisposable
             {
                 schema = 1,
                 status = Succeeded ? "passed" : "failed",
-                actualPresentation = PresentationType.FullName,
+                actualPresentation = _bitmapReset ? typeof(BitmapConverterTab).FullName : PresentationType.FullName,
                 applicationAssembly = PresentationType.Assembly.Location,
                 applicationAssemblySha256 = HashFile(PresentationType.Assembly.Location),
                 sharedAssemblySha256 = HashFile(typeof(ThumbnailLoader<SfdFileEntry>).Assembly.Location),
                 fixtureBytes = 4,
                 observations = _observations,
                 failure = failure?.ToString(),
-                scope = "Native video browser retirement; not codec, playback, or outer-tab fault qualification."
+                scope = _bitmapReset
+                    ? "Actual bitmap-tab empty-folder generation, controlled native reset failure, explicit cleanup retry, and held input job; not bitmap decoding, conversion output, or full window shutdown."
+                    : "Native video browser retirement; not codec, playback, or outer-tab fault qualification."
             }, ReceiptOptions), CancellationToken.None);
             _state.Text = Succeeded ? "Video browser retirement passed." : "Video browser retirement failed.";
             Close();
@@ -117,10 +123,17 @@ internal sealed class VideoBrowserRetirementProbe : Window, IAsyncDisposable
         var input = Path.Combine(_fixtureDirectory, "held.vid");
         await File.WriteAllBytesAsync(input, new byte[] { 0x56, 0x49, 0x44, 0x31 }, CancellationToken.None);
         var expectedHash = HashFile(input);
-        await CheckHeldSourceAsync(input);
-        await CheckClearRetryAsync();
-        await CheckDisposalRetryAsync();
-        await CheckReentrantClearAsync(input);
+        if (_bitmapReset)
+        {
+            await CheckBitmapSourceRetirementAsync(input);
+        }
+        else
+        {
+            await CheckHeldSourceAsync(input);
+            await CheckClearRetryAsync();
+            await CheckDisposalRetryAsync();
+            await CheckReentrantClearAsync(input);
+        }
         Check("fixture-unchanged", HashFile(input) == expectedHash);
     }
 
@@ -306,8 +319,8 @@ internal sealed class VideoBrowserRetirementProbe : Window, IAsyncDisposable
         Justification = "Only fixed production lifecycle methods are invoked by this app-owned probe; no external member discovery is accepted.")]
     private static object? Invoke(object presentation, string method, params object?[] arguments)
     {
-        var member = PresentationType.GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
-            ?? throw new MissingMethodException(PresentationType.FullName, method);
+        var member = presentation.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
+            ?? throw new MissingMethodException(presentation.GetType().FullName, method);
         try
         {
             return member.Invoke(presentation, arguments);
@@ -430,6 +443,7 @@ internal sealed class VideoBrowserRetirementProbe : Window, IAsyncDisposable
     private async Task CleanupAsync()
     {
         _heldDecoder?.Release();
+        await CleanupBitmapAsync();
         foreach (var fixture in _presentations)
         {
             await ((IAsyncDisposable)fixture.Presentation).DisposeAsync();
@@ -459,6 +473,7 @@ internal sealed class VideoBrowserRetirementProbe : Window, IAsyncDisposable
     {
         _closing = true;
         _heldDecoder?.Release();
+        _bitmapJobRelease.TrySetResult();
     }
 
     /// <summary>Hashes one built assembly or four-byte owned fixture without retaining an extra complete file buffer.</summary>
