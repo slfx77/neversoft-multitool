@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using System.Runtime.ExceptionServices;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Rle;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Images;
@@ -24,7 +26,7 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
     private readonly Grid _tableHost;
     private readonly Dictionary<RleFileEntry, BitmapBrowserTile> _tiles = new(ReferenceEqualityComparer.Instance);
     private readonly BrowserFilterController<BitmapBrowserTile> _filter;
-    private readonly List<ThumbnailLoader<BitmapThumbnailReference>> _retiringLoaders = [];
+    private readonly RetainedAsyncDisposal _retiringLoaders = new();
     private IReadOnlyList<RleFileEntry> _entries = [];
     private ExploreSourceLifetime? _source;
     private BitmapBrowserCheckSelection? _checks;
@@ -351,42 +353,61 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
         return ClearCoreAsync();
     }
 
-    /// <summary>Detaches rows before draining every reader; failed retirements keep their source owners retained.</summary>
+    /// <summary>Detaches rows and explicitly retires loaders through Shared's retained cleanup registry.</summary>
+    /// <returns>Completion after old failed loaders and the just-detached loader receive one independent attempt.</returns>
+    /// <remarks>Register the current loader before dropping its reference. Shared retries only earlier failed inputs;
+    /// the captured current handle is released afterward and is never automatically retried within this call.</remarks>
     private async Task ClearCoreAsync()
     {
+        IAsyncDisposable? retiring = null;
         if (_loader is { } loader)
         {
-            _retiringLoaders.Add(loader);
+            retiring = _retiringLoaders.Own(loader);
             _loader = null;
         }
-        _source = null;
-        _checks = null;
-        _gallery.ClearPreviewFocus();
-        _filter.ReplaceItems([]);
-        _types.ReplaceOptions([]);
-        foreach (var entry in _entries)
+        ExceptionDispatchInfo? presentationFailure = null;
+        try
         {
-            entry.PropertyChanged -= OnEntryChanged;
+            _source = null;
+            _checks = null;
+            _gallery.ClearPreviewFocus();
+            _filter.ReplaceItems([]);
+            _types.ReplaceOptions([]);
+            foreach (var entry in _entries)
+            {
+                entry.PropertyChanged -= OnEntryChanged;
+            }
+            _entries = [];
+            foreach (var tile in _tiles.Values)
+            {
+                tile.Dispose();
+            }
+            _tiles.Clear();
+            if (!_disposed)
+            {
+                _gallery.ResetScrollPositions();
+            }
         }
-        _entries = [];
-        foreach (var tile in _tiles.Values)
+        catch (Exception error)
         {
-            tile.Dispose();
-        }
-        _tiles.Clear();
-        if (!_disposed)
-        {
-            _gallery.ResetScrollPositions();
+            // A native callback must not strand the newly registered, not-yet-attempted loader.
+            presentationFailure = ExceptionDispatchInfo.Capture(error);
         }
         List<Exception> failures = [];
-        foreach (var retiring in _retiringLoaders.ToArray())
+        try { await _retiringLoaders.RetryFailedAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        if (retiring is not null)
         {
-            try
-            {
-                await retiring.DisposeAsync();
-                _retiringLoaders.Remove(retiring);
-            }
+            try { await retiring.DisposeAsync(); }
             catch (Exception error) { failures.Add(error); }
+        }
+        if (presentationFailure is not null)
+        {
+            if (failures.Count == 0)
+            {
+                presentationFailure.Throw();
+            }
+            failures.Insert(0, presentationFailure.SourceException);
         }
         if (failures.Count > 0)
         {

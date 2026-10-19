@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
@@ -6,6 +7,7 @@ using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Settings;
@@ -27,7 +29,7 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
     private readonly Grid _tableHost;
     private readonly Dictionary<IListEntry, TextureBrowserTile> _tiles = new(ReferenceEqualityComparer.Instance);
     private readonly BrowserFilterController<TextureBrowserTile> _filter;
-    private readonly List<ThumbnailLoader<IListEntry>> _retiringLoaders = [];
+    private readonly RetainedAsyncDisposal _retiringLoaders = new();
     private IReadOnlyList<PsxFileEntry> _parents = [];
     private ExploreSourceLifetime? _source;
     private TextureBrowserCheckSelection? _checks;
@@ -320,38 +322,57 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         _status?.SetStatusResource("Status.TexturePreviewFailed", error.Message);
     }
 
-    /// <summary>Detaches native rows immediately and retains failed loader retirement for another explicit attempt.</summary>
+    /// <summary>Detaches native rows and explicitly retires loaders through Shared's retained cleanup registry.</summary>
+    /// <returns>Completion after old failed loaders and the just-detached loader receive one independent attempt.</returns>
+    /// <remarks>Register the current loader before dropping its reference. Shared retries only earlier failed inputs;
+    /// the captured current handle is released afterward and is never automatically retried within this call.</remarks>
     internal async Task ClearAsync()
     {
+        IAsyncDisposable? retiring = null;
         if (_loader is { } loader)
         {
-            _retiringLoaders.Add(loader);
+            retiring = _retiringLoaders.Own(loader);
             _loader = null;
         }
-        _source = null;
-        _checks = null;
-        _gallery.ClearPreviewFocus();
-        _parents = [];
-        _filter.ReplaceItems([]);
-        _types.ReplaceOptions([]);
-        foreach (var tile in _tiles.Values)
+        ExceptionDispatchInfo? presentationFailure = null;
+        try
         {
-            tile.Dispose();
+            _source = null;
+            _checks = null;
+            _gallery.ClearPreviewFocus();
+            _parents = [];
+            _filter.ReplaceItems([]);
+            _types.ReplaceOptions([]);
+            foreach (var tile in _tiles.Values)
+            {
+                tile.Dispose();
+            }
+            _tiles.Clear();
+            if (!_disposed)
+            {
+                _gallery.ResetScrollPositions();
+            }
         }
-        _tiles.Clear();
-        if (!_disposed)
+        catch (Exception error)
         {
-            _gallery.ResetScrollPositions();
+            // A native callback must not strand the newly registered, not-yet-attempted loader.
+            presentationFailure = ExceptionDispatchInfo.Capture(error);
         }
         List<Exception> failures = [];
-        foreach (var retiring in _retiringLoaders.ToArray())
+        try { await _retiringLoaders.RetryFailedAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        if (retiring is not null)
         {
-            try
-            {
-                await retiring.DisposeAsync();
-                _retiringLoaders.Remove(retiring);
-            }
+            try { await retiring.DisposeAsync(); }
             catch (Exception error) { failures.Add(error); }
+        }
+        if (presentationFailure is not null)
+        {
+            if (failures.Count == 0)
+            {
+                presentationFailure.Throw();
+            }
+            failures.Insert(0, presentationFailure.SourceException);
         }
         if (failures.Count > 0)
         {
