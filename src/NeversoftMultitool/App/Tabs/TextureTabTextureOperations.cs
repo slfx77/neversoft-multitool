@@ -205,6 +205,11 @@ internal static class TextureTabTextureOperations
         return EnumerateChildren(parent);
     }
 
+    /// <summary>Preserves original child identities while standard images decode from the source cursor.</summary>
+    /// <param name="parent">The original source and parent whose children retain their original indexes and checks.</param>
+    /// <returns>The existing format-specific children without a whole encoded array for standard images.</returns>
+    /// <remarks>The caller retains source ownership and captures marked cleanup before normalizing failures.
+    /// Other formats keep their existing byte-reader and companion behavior.</remarks>
     public static List<PsxTextureEntry> EnumerateChildren(PsxFileEntry parent)
     {
         var source = parent.Source;
@@ -213,10 +218,14 @@ internal static class TextureTabTextureOperations
             return BuildGbcImageEntries(GbcTextureSourceCache.Get(source), parent);
         }
 
+        if (parent.Format == TextureFileFormat.StandardImage)
+        {
+            return BuildStandardImageEntries(TextureSourceDecoding.ParseStandardImage(source), parent);
+        }
+
         var data = source.ReadBytes();
         return parent.Format switch
         {
-            TextureFileFormat.StandardImage => BuildStandardImageEntries(StandardImageFile.Parse(data), parent),
             TextureFileFormat.InfospaceImages => BuildPs2Entries(InfospaceImageBank.Parse(data), parent),
             TextureFileFormat.Ps2Tex => BuildPs2Entries(Ps2TextureParser.Parse(data), parent),
             TextureFileFormat.NgcTex => BuildNgcEntries(NgcTexFile.Parse(data), parent),
