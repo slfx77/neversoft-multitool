@@ -334,11 +334,13 @@ internal static class TextureTabTextureOperations
             return (pixels, image.Width, image.Height);
         }
 
+        if (format == TextureFileFormat.StandardImage)
+        {
+            return GetPreviewTexture(TextureSourceDecoding.ParseStandardImage(source, token), textureIndex);
+        }
         var data = source.ReadBytes();
         switch (format)
         {
-            case TextureFileFormat.StandardImage:
-                return GetPreviewTexture(StandardImageFile.Parse(data), textureIndex);
             case TextureFileFormat.InfospaceImages:
                 return GetPreviewTexture(InfospaceImageBank.Parse(data), textureIndex);
             case TextureFileFormat.Ps2Tex:
