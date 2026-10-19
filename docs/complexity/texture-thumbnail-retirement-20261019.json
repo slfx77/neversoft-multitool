@@ -1,0 +1,115 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-19T19:51:07.133273+00:00",
+  "baseCommit": "f7b24458bbea20175390c9a56dbeb8577b58e386",
+  "scope": "Exactly two changed Windows-only authored cleanup methods: TextureBrowserPresentation.ClearAsync and BitmapBrowserPresentation.ClearCoreAsync. Required using directives and registry field types also change; no new methods/lambdas/types, portable source, tests, pin or repository-wide M6 claim.",
+  "status": "SOURCE REVIEW ONLY; no SDK/build/tests/native GUI execution",
+  "callableCount": 2,
+  "inputDefinitions": {
+    "N": "Current gallery tile count visited for disposal.",
+    "E": "Bitmap original parent-entry count whose PropertyChanged handlers are detached; zero for Texture.",
+    "V": "Old visible/filter projection size retired by the Shared filter.",
+    "U": "Old type-option projection size retired by the existing filter control.",
+    "R": "Retained loader count, including earlier failed resources and at most the captured current handle for this call.",
+    "T_native/S_native": "External gallery, native control, event, focus, filter/reset and UI automation/render state costs.",
+    "T_dispose/S_dispose": "External ThumbnailLoader worker cancellation/drain, decoder/cache/source-lease and IO/native disposal time/storage.",
+    "T_callbacks/S_callbacks": "External synchronous or queued application/framework callbacks and reentrancy; no finite wall-clock bound.",
+    "S_exception": "Existing exception/stack/object graph retention, including original nested aggregate causes."
+  },
+  "methodology": {
+    "selection": "Manual lexical signature/body ranges using exact raw UTF-8/EOL bytes, zero-based byte offsets and inclusive line numbers. Two authored bodies only; no new nested callback or helper. Existing constructors are unchanged; the fixed-size registry field initializer invokes an external Shared constructor.",
+    "qualification": "Source changes invalidate the affected review. One future Windows build and passive binding of both actual source documents are sufficient for this source-only component; portable tests are unchanged and are not rerun as reassurance."
+  },
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureBrowserPresentation.cs",
+      "sourceSha256": "650e0ab71bd3946b5e0dbea1bd0a9eef4b5f54823ec4a10fb170f047f47d3d00",
+      "byteLength": 20918
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/BitmapBrowserPresentation.cs",
+      "sourceSha256": "4dc99205c1d7e2b88d0d2fa51cb4648af72a0220e0e44ea06046b987d6fe62e6",
+      "byteLength": 20423
+    }
+  ],
+  "sharedApi": {
+    "pin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+    "path": "src/Slfx77.Multitool.Core/Lifetime/RetainedAsyncDisposal.cs",
+    "entries": [
+      "Own(IAsyncDisposable?)",
+      "RetryFailedAsync()"
+    ],
+    "boundary": "Shared owns failed-loader registration, retry snapshots, successful removal and in-flight cleanup coalescing. Applications retain original source admission, UI detach order and original aggregate prefixes."
+  },
+  "deliberateFailurePathRepair": "UI-detach failures are captured so an already-transferred but not-yet-attempted loader is not stranded outside Shared failed-owner retries. Earlier failed owners and the captured current handle still receive independent cleanup attempts. A presentation-only failure retains its original exception/stack; independent failures are retained under Texture/Bitmap thumbnail retirement failed. No throw from finally, automatic same-call current retry or new owner registry.",
+  "unchangedBoundaries": [
+    "Source/session construction and initial lifetime admission in both presentations.",
+    "Bitmap ClearAsync _sourceRevision invalidation and parent event-detach order.",
+    "Preview focus, source/check/tile/type resets and original per-pane aggregate message prefixes.",
+    "Audio, Mesh and Video ordered/reentrant cleanup owners.",
+    "CLI/portable processing, tests, source locks, README, Shared source/pin and four inherited staged SampleGenerator deletions."
+  ],
+  "reviews": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureBrowserPresentation.cs",
+      "callable": "ClearAsync",
+      "kind": "method",
+      "componentChange": "changed Windows-only cleanup body; Shared retained-loader registry extraction plus necessary UI-detach failure-path repair",
+      "line": 329,
+      "endLine": 381,
+      "sourceSha256": "650e0ab71bd3946b5e0dbea1bd0a9eef4b5f54823ec4a10fb170f047f47d3d00",
+      "callableSha256": "627142422bad869ff9b34bbca2ea2e8ce99fbb0c8fbf5d95d02135de2d167c22",
+      "callableByteOffset": 16412,
+      "callableByteLength": 1739,
+      "bodySha256": "73062bbd0eb2816cb812c4542502b0f5c99e7b070eb8866d720b6db7a81fc6bd",
+      "bodyByteOffset": 16450,
+      "bodyByteLength": 1701,
+      "inputSizeVariables": [
+        "N",
+        "E",
+        "V",
+        "U",
+        "R",
+        "T_native/S_native",
+        "T_dispose/S_dispose",
+        "T_callbacks/S_callbacks",
+        "S_exception"
+      ],
+      "time": "O(N + E + V + U + R) expected local/delegated bookkeeping, plus T_native + T_dispose + T_callbacks; no finite native/disposal completion bound. Shared reference-identity dictionary operations are expected amortized O(1), with O(R) snapshot/resize costs.",
+      "auxiliarySpace": "O(R) Shared failed-input snapshot/retained registry and exception references, plus S_native + S_dispose + S_callbacks + S_exception; local handle/marker state is O(1). No encoded or pixel payload buffer is added.",
+      "assumptionsAndExternalCosts": "Caller uses the owning serialized UI context. Registration transfers only the retiring loader after its prior users are done; initial construction, source/session admission and decoder scheduling are untouched. Native focus/filter/type resets and tile disposal can issue events, dispatch work and throw. Bitmap additionally detaches E parent PropertyChanged handlers before clearing entries; Texture E=0. Shared RetryFailedAsync snapshots only earlier failed inputs, so the fresh handle is not released by that retry; the captured handle receives one initial release afterward, and a newly failed current owner waits for a later explicit Clear. Shared coalesces in-flight owner cleanup and preserves failed owners/source prerequisites. ThumbnailLoader.DisposeAsync may cancel/drain bounded workers, retain caches/source leases and invoke decoder/native/IO cleanup of arbitrary latency and external memory cost. Exceptions/cancellation are retained, not swallowed: a lone presentation failure is rethrown through its original ExceptionDispatchInfo; independent cleanup outcomes are grouped under the original outer aggregate. Existing domain aggregates are not recursively flattened. Reentrant Clear sees the original _loader already null; disposal callbacks must not synchronously wait for the cleanup task that is currently invoking them.",
+      "status": "source-reviewed analytical estimate only; Windows build and actual two-document PE/PDB binding pending; no native GUI/forced-failure qualification"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/BitmapBrowserPresentation.cs",
+      "callable": "ClearCoreAsync",
+      "kind": "method",
+      "componentChange": "changed Windows-only cleanup body; Shared retained-loader registry extraction plus necessary UI-detach failure-path repair",
+      "line": 360,
+      "endLine": 416,
+      "sourceSha256": "4dc99205c1d7e2b88d0d2fa51cb4648af72a0220e0e44ea06046b987d6fe62e6",
+      "callableSha256": "56bb8c471a14dabd11e742486390ad03ae1b46e157d6374625d0524573ff8c2b",
+      "callableByteOffset": 16877,
+      "callableByteLength": 1874,
+      "bodySha256": "20301807cc474bec47a658dd16137f6e9f34fbdebe91d4f339ad14e0635faacd",
+      "bodyByteOffset": 16918,
+      "bodyByteLength": 1833,
+      "inputSizeVariables": [
+        "N",
+        "E",
+        "V",
+        "U",
+        "R",
+        "T_native/S_native",
+        "T_dispose/S_dispose",
+        "T_callbacks/S_callbacks",
+        "S_exception"
+      ],
+      "time": "O(N + E + V + U + R) expected local/delegated bookkeeping, plus T_native + T_dispose + T_callbacks; no finite native/disposal completion bound. Shared reference-identity dictionary operations are expected amortized O(1), with O(R) snapshot/resize costs.",
+      "auxiliarySpace": "O(R) Shared failed-input snapshot/retained registry and exception references, plus S_native + S_dispose + S_callbacks + S_exception; local handle/marker state is O(1). No encoded or pixel payload buffer is added.",
+      "assumptionsAndExternalCosts": "Caller uses the owning serialized UI context. Registration transfers only the retiring loader after its prior users are done; initial construction, source/session admission and decoder scheduling are untouched. Native focus/filter/type resets and tile disposal can issue events, dispatch work and throw. Bitmap additionally detaches E parent PropertyChanged handlers before clearing entries; Texture E=0. Shared RetryFailedAsync snapshots only earlier failed inputs, so the fresh handle is not released by that retry; the captured handle receives one initial release afterward, and a newly failed current owner waits for a later explicit Clear. Shared coalesces in-flight owner cleanup and preserves failed owners/source prerequisites. ThumbnailLoader.DisposeAsync may cancel/drain bounded workers, retain caches/source leases and invoke decoder/native/IO cleanup of arbitrary latency and external memory cost. Exceptions/cancellation are retained, not swallowed: a lone presentation failure is rethrown through its original ExceptionDispatchInfo; independent cleanup outcomes are grouped under the original outer aggregate. Existing domain aggregates are not recursively flattened. Reentrant Clear sees the original _loader already null; disposal callbacks must not synchronously wait for the cleanup task that is currently invoking them.",
+      "status": "source-reviewed analytical estimate only; Windows build and actual two-document PE/PDB binding pending; no native GUI/forced-failure qualification"
+    }
+  ]
+}
