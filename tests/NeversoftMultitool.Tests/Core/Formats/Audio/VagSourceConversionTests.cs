@@ -332,6 +332,177 @@ public sealed class VagSourceConversionTests
         Assert.Empty(Directory.EnumerateFileSystemEntries(directory.Path));
     }
 
+    /// <summary>Prepared VAGp, raw SPU and chunked stereo retain literal PCM and rates across bounded writer windows.</summary>
+    /// <param name="kind">The independently generated VAGp, raw SPU or correlated stereo layout.</param>
+    /// <param name="rateOverride">A positive effective rate or zero to preserve the authored/default rate.</param>
+    [Theory]
+    [InlineData("vagp", 0)]
+    [InlineData("vagp", 44100)]
+    [InlineData("raw", 0)]
+    [InlineData("raw", 11025)]
+    [InlineData("stereo", 0)]
+    [InlineData("stereo", 24000)]
+    public void PreparedSpuPreservesIndependentPcmAcrossWindows(string kind, int rateOverride)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var stereo = kind == "stereo";
+        using var encoded = new VagConversionTestStream(kind,
+            stereo ? 4L * VagConversionTestStream.StereoChunkBytes : 2000 * 16)
+        {
+            SpuHeaderByte = 0x1C,
+            PackedByte = 0x22
+        };
+        var payload = SmallBytes(encoded);
+        var original = payload.ToArray();
+
+        var result = VagDecoder.ConvertToWav(payload, "prepared", directory.Path, rateOverride);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(1, result.SamplesWritten);
+        Assert.Equal(original, payload);
+        var channels = stereo ? 2 : 1;
+        var frames = stereo ? 12288 * 28 : 2000 * 28;
+        var authoredRate = kind switch
+        {
+            "vagp" => 32000,
+            "stereo" => 48000,
+            _ => 22050
+        };
+        var path = Path.Combine(directory.Path, "prepared.wav");
+        AssertWave(path, rateOverride > 0 ? rateOverride : authoredRate, channels, frames);
+        using var output = File.OpenRead(path);
+        if (stereo)
+        {
+            // Shift-three, filter-zero blocks contain signed nibbles +/-7 or +/-1,
+            // switching every hundred blocks. Channels have opposite signs.
+            foreach (var frame in new[] { 0, 27, 28, 2799, 2800, 32759, 32760, 32761,
+                         6144 * 28 - 1, 6144 * 28, 6144 * 28 + 1, frames - 1 })
+            {
+                var amplitude = frame / 28 / 100 % 2 == 0 ? 7 * 512 : 512;
+                AssertSample(output, frame * 2L, (short)amplitude);
+                AssertSample(output, frame * 2L + 1, (short)-amplitude);
+            }
+        }
+        else
+        {
+            // Filter-one constant nibbles reach seventeen; resetting history at the
+            // 32760-sample writer boundary would emit two again and fail this oracle.
+            foreach (var index in new[] { 0, 1, 14, 15, 27, 28, 32759, 32760, 32761, frames - 1 })
+            {
+                AssertSample(output, index, (short)Math.Min(index + 2, 17));
+            }
+        }
+        Assert.Single(Directory.EnumerateFiles(directory.Path));
+    }
+
+    /// <summary>The internal prepared-byte adapters preserve the original pre-canceled token without creating output.</summary>
+    /// <param name="kvag">Whether to exercise SSI KVAG rather than Sony SPU conversion.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PreparedByteAdapterPreCancellationRetainsTokenAndOutput(bool kvag)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var encoded = new VagConversionTestStream(kvag ? "kvag" : "vagp", 32);
+        var payload = SmallBytes(encoded);
+        var original = payload.ToArray();
+        var output = Path.Combine(directory.Path, "not-created");
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cancellation.Cancel();
+
+        var actual = Assert.Throws<OperationCanceledException>(() =>
+        {
+            if (kvag)
+            {
+                KvagAudio.ConvertToWav(payload, "prepared", output, 0, cancellation.Token);
+            }
+            else
+            {
+                VagDecoder.ConvertToWav(payload, "prepared", output, 0, cancellation.Token);
+            }
+        });
+
+        Assert.Equal(cancellation.Token, actual.CancellationToken);
+        Assert.Equal(original, payload);
+        Assert.False(Directory.Exists(output));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(directory.Path));
+    }
+
+    /// <summary>A canceled prepared operation preserves its token and cannot substitute an unavailable original source.</summary>
+    /// <param name="kvag">Whether the prepared payload selects KVAG instead of VAG.</param>
+    /// <returns>Completion after admission cancellation, unchanged bytes and zero source/output access are checked.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PreparedOperationPreCancellationDoesNotAdmitOriginalSource(bool kvag)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var encoded = new VagConversionTestStream(kvag ? "kvag" : "vagp", 32);
+        var payload = SmallBytes(encoded);
+        var original = payload.ToArray();
+        using var source = new WavePassThroughTestSource("prepared.vag",
+            () => throw new InvalidOperationException("Prepared cancellation cannot open the original source."),
+            Path.Combine(directory.Path, "absent", "prepared.vag"));
+        var output = Path.Combine(directory.Path, "not-created");
+        var request = new AudioConversionRequest(source, source.EntryName, kvag ? "KVAG" : "VAG", output, "prepared")
+        {
+            Payload = payload
+        };
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cancellation.Cancel();
+
+        var actual = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new AudioConversionOperation().ExecuteAsync(request, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, actual.CancellationToken);
+        Assert.Equal(original, payload);
+        Assert.Equal(0, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(output));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(directory.Path));
+    }
+
+    /// <summary>Prepared SPU admission and destination failures preserve existing files and leave no stage behind.</summary>
+    /// <param name="directoryConflict">Whether valid bytes encounter a directory instead of malformed bytes encountering a file.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PreparedSpuFailurePreservesExistingDestination(bool directoryConflict)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var encoded = new VagConversionTestStream("vagp", 32);
+        var payload = SmallBytes(encoded);
+        var originalPayload = payload.ToArray();
+        var path = Path.Combine(directory.Path, "prepared.wav");
+        var retained = path;
+        byte[] originalOutput = [0x53, 0x74, 0x21, 0x08];
+        if (directoryConflict)
+        {
+            Directory.CreateDirectory(path);
+            retained = Path.Combine(path, "retained.bin");
+        }
+        else
+        {
+            BinaryPrimitives.WriteInt32BigEndian(payload.AsSpan(12), 48);
+            originalPayload = payload.ToArray();
+        }
+        File.WriteAllBytes(retained, originalOutput);
+
+        var result = VagDecoder.ConvertToWav(payload, "prepared", directory.Path);
+
+        Assert.False(result.Success);
+        Assert.Equal(0, result.SamplesWritten);
+        Assert.Equal(originalPayload, payload);
+        Assert.Equal(originalOutput, File.ReadAllBytes(retained));
+        Assert.Single(Directory.EnumerateFileSystemEntries(directory.Path));
+        if (!directoryConflict)
+        {
+            Assert.Equal("VAG payload is truncated: header declares 48 bytes, but only 32 bytes are available.",
+                result.ErrorMessage);
+        }
+    }
+
     /// <summary>Prepared SPU or KVAG bytes retain precedence over unavailable physical hints and original cursors.</summary>
     /// <param name="kvag">Whether the prepared bytes use KVAG instead of SPU.</param>
     /// <returns>Completion after exact output and unchanged-payload checks.</returns>

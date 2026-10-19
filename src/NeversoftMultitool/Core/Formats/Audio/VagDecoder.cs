@@ -34,82 +34,73 @@ public static class VagDecoder
                 outputDir,
                 overrideSampleRate);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!AudioProcessRetirement.HasRetirement(ex))
         {
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
     }
 
-    /// <summary>In-memory variant of <see cref="ConvertToWav(string, string, int)" />.</summary>
+    /// <summary>Converts complete encoded bytes through the existing bounded WAV writer without cancellation.</summary>
+    /// <param name="data">The borrowed encoded bytes, unchanged and retained until conversion or failed cleanup completes.</param>
+    /// <param name="stem">The existing output basename.</param>
+    /// <param name="outputDir">The destination retaining any prior output until complete WAV publication.</param>
+    /// <param name="overrideSampleRate">A positive effective rate, otherwise the selected format's original rate.</param>
+    /// <returns>The unchanged ordinary format/output result, counting one published WAV as one sample.</returns>
+    /// <exception cref="Exception">Marked output retirement retains its backing input instead of becoming an ordinary result.</exception>
     public static AudioConvertResult ConvertToWav(byte[] data, string stem, string outputDir,
         int overrideSampleRate = 0)
     {
+        return ConvertToWav(data, stem, outputDir, overrideSampleRate, CancellationToken.None);
+    }
+
+    /// <summary>Converts prepared bytes through one cancellation-bound borrowed cursor and bounded sample windows.</summary>
+    /// <param name="data">The original prepared array, borrowed without copying or modifying its contents.</param>
+    /// <param name="stem">The existing planned output basename.</param>
+    /// <param name="outputDir">The destination whose prior output remains until complete WAV publication.</param>
+    /// <param name="overrideSampleRate">The existing positive rate override, otherwise the source-specific rate.</param>
+    /// <param name="cancellationToken">The original request token for format reads, sample counting, decoding and publication.</param>
+    /// <returns>The unchanged ordinary format/output result.</returns>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <exception cref="Exception">Marked output retirement retains the range and backing cursor in source-last order.</exception>
+    /// <remarks>Preserves KVAG, valid VAGp, stereo and raw precedence, malformed-header raw fallback, declared payloads,
+    /// first-end and partial-tail handling. Ordinary failures retain their existing error-message result; failed cleanup
+    /// remains observable. The caller retains array ownership and must not mutate it during conversion or retirement.</remarks>
+    internal static AudioConvertResult ConvertToWav(byte[] data, string stem, string outputDir,
+        int overrideSampleRate, CancellationToken cancellationToken)
+    {
+        MemoryStream? stream = null;
+        Exception? failure = null;
         try
         {
-            if (KvagAudio.HasMagic(data))
-            {
-                return KvagAudio.ConvertToWav(data, stem, outputDir, overrideSampleRate);
-            }
-
-            if (data.Length < SpuAdpcm.BlockSize)
-            {
-                return new AudioConvertResult { ErrorMessage = "File too small to contain audio data" };
-            }
-
-            int sampleRate;
-            ReadOnlySpan<byte> adpcmData;
-
-            if (TryParseVagHeader(data, out var header))
-            {
-                if (!HasCompleteVagPayload(data.Length, header.DataSize))
-                {
-                    return new AudioConvertResult
-                    {
-                        ErrorMessage =
-                            $"VAG payload is truncated: header declares {header.DataSize} bytes, but only {data.Length - VagHeaderSize} bytes are available."
-                    };
-                }
-
-                sampleRate = overrideSampleRate > 0 ? overrideSampleRate : header.SampleRate;
-                adpcmData = data.AsSpan(VagHeaderSize, header.DataSize);
-            }
-            else if (SpuStereoMusicStream.IsStereoMusic(data))
-            {
-                // Neversoft PS2 music stream: chunk-interleaved stereo at 48 kHz
-                // (see SpuStereoMusicStream for the engine-source derivation).
-                var stereoPcm = SpuStereoMusicStream.DecodeInterleaved(data);
-                if (stereoPcm.Length == 0)
-                {
-                    return new AudioConvertResult { ErrorMessage = "No audio samples decoded" };
-                }
-
-                var stereoRate = overrideSampleRate > 0 ? overrideSampleRate : SpuStereoMusicStream.SampleRate;
-                var stereoWavPath = Path.Combine(outputDir, $"{stem}.wav");
-                WavWriter.WritePcm16(stereoWavPath, stereoRate, 2, stereoPcm);
-
-                return new AudioConvertResult { Success = true, SamplesWritten = 1 };
-            }
-            else
-            {
-                // Headerless raw SPU-ADPCM (voice streams — mono at STREAM_PITCH 22050 Hz)
-                sampleRate = overrideSampleRate > 0 ? overrideSampleRate : DefaultSampleRate;
-                adpcmData = data.AsSpan();
-            }
-
-            var pcm = SpuAdpcm.Decode(adpcmData);
-            if (pcm.Length == 0)
-            {
-                return new AudioConvertResult { ErrorMessage = "No audio samples decoded" };
-            }
-
-            var wavPath = Path.Combine(outputDir, $"{stem}.wav");
-            WavWriter.WritePcm16(wavPath, sampleRate, 1, pcm);
-
-            return new AudioConvertResult { Success = true, SamplesWritten = 1 };
+            cancellationToken.ThrowIfCancellationRequested();
+            stream = new MemoryStream(data, 0, data.Length, writable: false, publiclyVisible: false);
+            return WithTokenBoundInput(stream, input =>
+                ConvertPreparedToWav(input, null, stem, outputDir, overrideSampleRate, cancellationToken),
+                cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception error)
         {
-            return new AudioConvertResult { ErrorMessage = ex.Message };
+            failure = error;
+            if (error is OperationCanceledException || AudioProcessRetirement.HasRetirement(error))
+            {
+                throw;
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            return new AudioConvertResult { ErrorMessage = error.Message };
+        }
+        finally
+        {
+            if (stream is not null)
+            {
+                if (failure is not null && AudioProcessRetirement.HasRetirement(failure))
+                {
+                    AudioProcessRetirement.RetainPrerequisite(failure, new ExploreArchiveOwner(stream));
+                }
+                else
+                {
+                    stream.Dispose();
+                }
+            }
         }
     }
 
