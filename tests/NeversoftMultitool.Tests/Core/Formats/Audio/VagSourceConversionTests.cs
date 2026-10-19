@@ -223,6 +223,97 @@ public sealed class VagSourceConversionTests
         Assert.InRange(cursor.MaximumRequestedBytes, 1, 65536);
     }
 
+    /// <summary>Prepared conversion retains independent channel predictors across bounded windows without changing its input.</summary>
+    /// <param name="channels">One shared mono state or two independent interleaved states.</param>
+    /// <param name="rateOverride">A positive effective rate or a nonpositive authored-rate request.</param>
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(1, 24000)]
+    [InlineData(2, -1)]
+    [InlineData(2, 24000)]
+    public void PreparedKvagPreservesPcmAcrossWindowBoundaries(int channels, int rateOverride)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var encoded = new VagConversionTestStream("kvag", 40001) { PackedByte = 0x12 };
+        BinaryPrimitives.WriteUInt16LittleEndian(encoded.Header.AsSpan(12), (ushort)(channels - 1));
+        var payload = SmallBytes(encoded);
+        var original = payload.ToArray();
+
+        var result = KvagAudio.ConvertToWav(payload, "prepared", directory.Path, rateOverride);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(1, result.SamplesWritten);
+        Assert.Equal(original, payload);
+        var path = Path.Combine(directory.Path, "prepared.wav");
+        AssertWave(path, rateOverride > 0 ? rateOverride : 22050, channels, 80002 / channels);
+        using var output = File.OpenRead(path);
+        ReadOnlySpan<int> indices = [0, 1, 2, 3, 32766, 32767, 32768, 32769, 65536, 80001];
+        foreach (var index in indices)
+        {
+            // Nibbles 1 and 2 keep the step index at zero: mono adds 1 then 3;
+            // stereo adds 1 on the left and 3 on the right, independently.
+            long expected;
+            if (channels == 2)
+            {
+                expected = (index / 2L + 1) * (index % 2 == 0 ? 1 : 3);
+            }
+            else
+            {
+                expected = index % 2 == 0 ? index / 2L * 4 + 1 : (index / 2L + 1) * 4;
+            }
+            AssertSample(output, index, (short)Math.Min(expected, short.MaxValue));
+        }
+        Assert.Single(Directory.EnumerateFiles(directory.Path));
+    }
+
+    /// <summary>Malformed bytes and failed final publication preserve existing destinations and leave no staging file.</summary>
+    /// <param name="directoryConflict">Whether a valid conversion encounters an existing directory at its WAV destination.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PreparedKvagFailurePreservesExistingDestination(bool directoryConflict)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var encoded = new VagConversionTestStream("kvag", 32) { PackedByte = 0x12 };
+        var payload = SmallBytes(encoded);
+        var path = Path.Combine(directory.Path, "prepared.wav");
+        byte[] original = [0x51, 0x72, 0x19, 0x05];
+        var retained = path;
+        if (directoryConflict)
+        {
+            Directory.CreateDirectory(path);
+            retained = Path.Combine(path, "retained.bin");
+        }
+        else
+        {
+            payload[4] ^= 1; // Declared size no longer matches the prepared bytes.
+        }
+        File.WriteAllBytes(retained, original);
+
+        var result = KvagAudio.ConvertToWav(payload, "prepared", directory.Path);
+
+        Assert.False(result.Success);
+        Assert.Equal(original, File.ReadAllBytes(retained));
+        Assert.Single(Directory.EnumerateFileSystemEntries(directory.Path));
+        if (!directoryConflict)
+        {
+            Assert.Equal("Invalid or truncated KVAG audio.", result.ErrorMessage);
+        }
+    }
+
+    /// <summary>The byte compatibility entry point retains its null-input diagnostic without creating output.</summary>
+    [Fact]
+    public void PreparedKvagNullInputRetainsInvalidCarrierDiagnostic()
+    {
+        using var directory = new AudioConversionTestDirectory();
+
+        var result = KvagAudio.ConvertToWav(null!, "prepared", directory.Path);
+
+        Assert.False(result.Success);
+        Assert.Equal("Invalid or truncated KVAG audio.", result.ErrorMessage);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(directory.Path));
+    }
+
     /// <summary>The existing 64 MiB KVAG limit rejects a matching virtual declaration before allocating or decoding its body.</summary>
     [Fact]
     public void OversizedKvagDeclarationRemainsUnsupported()

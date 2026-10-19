@@ -1,0 +1,171 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-19T22:25:15.294645+00:00",
+  "baseCheckpoint": "34d1f7b3c5ba4dfcbbbda92e67f4f7de4ea9a63c",
+  "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+  "status": "SOURCE ONLY; no SDK/build/test/native/GUI/decoder execution",
+  "scope": "Prepared-byte KVAG conversion reuses existing bounded stream conversion and Shared publication. Public Decode and all original tests remain.",
+  "newPreparedCases": 7,
+  "newPreparedCasesExecuted": false,
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/KvagAudio.cs",
+      "sourceSha256": "a0988868fb224b812598eb8b913a9ca2653a8c46b05eba457407e3fb84065559",
+      "byteLength": 15233,
+      "lineEnding": "CRLF"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "sourceSha256": "b2a431dfc9163dd5b0d557e6c8b0c73986033279b3438ad50e671c932b6eaa0c",
+      "byteLength": 32409,
+      "lineEnding": "CRLF"
+    }
+  ],
+  "originalTestBodiesUnchanged": true,
+  "reviews": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/KvagAudio.cs",
+      "sourceSha256": "a0988868fb224b812598eb8b913a9ca2653a8c46b05eba457407e3fb84065559",
+      "callable": "ConvertToWav",
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14407,
+          "endByteExclusive": 14989,
+          "sha256": "fa19cd7582de3cf3706a8fa90717a2ea3282bd1c79290e915f66dc0f88fa9ad5"
+        },
+        {
+          "kind": "body",
+          "startByte": 14549,
+          "endByteExclusive": 14989,
+          "sha256": "6d78a035d413378f3400b47046b530327dfb8d7a946ee1d0e39f72776a25963b"
+        }
+      ],
+      "inputVariables": [
+        "L: admitted KVAG encoded bytes (<=64 MiB)",
+        "W: fixed 16 KiB encoded window",
+        "F: external output filesystem cost"
+      ],
+      "timeBound": "O(L) plus existing filesystem/staging costs; header probe O(1)",
+      "additionalSpaceBound": "O(W): existing encoded, PCM and sample windows; MemoryStream borrows the existing encoded array. No complete decoded PCM array.",
+      "assumptions": [
+        "Existing prepared cursor converter and Shared transactional publication retain their established contracts.",
+        "This entry point has no cancellation parameter; default token behavior remains."
+      ],
+      "externalCosts": [
+        "Shared transactional stage creation/publication, file buffering, disk capacity and cleanup faults."
+      ],
+      "status": "source reviewed; not built or executed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "sourceSha256": "b2a431dfc9163dd5b0d557e6c8b0c73986033279b3438ad50e671c932b6eaa0c",
+      "callable": "PreparedKvagPreservesPcmAcrossWindowBoundaries",
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 11225,
+          "endByteExclusive": 12909,
+          "sha256": "42fb6970266e186df2e2579fb1f250781151bd10c4860a3952c5ba99a9fc7f90"
+        },
+        {
+          "kind": "body",
+          "startByte": 11325,
+          "endByteExclusive": 12909,
+          "sha256": "7982d1c992572cafa6dbda32c3d40e2bc8fcd7aceef239f52c0491319b983528"
+        }
+      ],
+      "inputVariables": [
+        "Fixture encoded length <=40001 bytes",
+        "Sample checks <=10",
+        "Temporary WAV length <=160048 bytes"
+      ],
+      "timeBound": "O(fixture input + WAV output) with fixed sample checks; no corpus walk",
+      "additionalSpaceBound": "O(fixed fixture bytes); existing helpers only, all temporary ownership scoped by using",
+      "assumptions": [
+        "No test was executed; independent step-zero nibble arithmetic supplies expected samples.",
+        "Existing original test bodies remain unchanged."
+      ],
+      "externalCosts": [
+        "Temporary filesystem creation/read/write/disposal and assertion costs."
+      ],
+      "status": "source reviewed; not built or executed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "sourceSha256": "b2a431dfc9163dd5b0d557e6c8b0c73986033279b3438ad50e671c932b6eaa0c",
+      "callable": "PreparedKvagFailurePreservesExistingDestination",
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 13240,
+          "endByteExclusive": 14428,
+          "sha256": "9daa6a7eba8482c8f5e651b3885ee44b6538b737ea48ddca9774a3aaee200047"
+        },
+        {
+          "kind": "body",
+          "startByte": 13333,
+          "endByteExclusive": 14428,
+          "sha256": "95b41f243f63d0aef5039f5ea691fa59a2dd9bcb05f71263c1e99278cd6ce5fb"
+        }
+      ],
+      "inputVariables": [
+        "Fixture encoded length <=40001 bytes",
+        "Sample checks <=10",
+        "Temporary WAV length <=160048 bytes"
+      ],
+      "timeBound": "O(fixture input + WAV output) with fixed sample checks; no corpus walk",
+      "additionalSpaceBound": "O(fixed fixture bytes); existing helpers only, all temporary ownership scoped by using",
+      "assumptions": [
+        "No test was executed; independent step-zero nibble arithmetic supplies expected samples.",
+        "Existing original test bodies remain unchanged."
+      ],
+      "externalCosts": [
+        "Temporary filesystem creation/read/write/disposal and assertion costs."
+      ],
+      "status": "source reviewed; not built or executed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "sourceSha256": "b2a431dfc9163dd5b0d557e6c8b0c73986033279b3438ad50e671c932b6eaa0c",
+      "callable": "PreparedKvagNullInputRetainsInvalidCarrierDiagnostic",
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14566,
+          "endByteExclusive": 14998,
+          "sha256": "1a901e1061f9f8923c1e5c0c6b99d3fc5868f3a7513b16fa5babf982278c02f9"
+        },
+        {
+          "kind": "body",
+          "startByte": 14642,
+          "endByteExclusive": 14998,
+          "sha256": "ecae93a7d0be6d075707996a96c2b9c13e785f783e1b6145a7b17c0817cbb895"
+        }
+      ],
+      "inputVariables": [
+        "Fixture encoded length <=40001 bytes",
+        "Sample checks <=10",
+        "Temporary WAV length <=160048 bytes"
+      ],
+      "timeBound": "O(fixture input + WAV output) with fixed sample checks; no corpus walk",
+      "additionalSpaceBound": "O(fixed fixture bytes); existing helpers only, all temporary ownership scoped by using",
+      "assumptions": [
+        "No test was executed; independent step-zero nibble arithmetic supplies expected samples.",
+        "Existing original test bodies remain unchanged."
+      ],
+      "externalCosts": [
+        "Temporary filesystem creation/read/write/disposal and assertion costs."
+      ],
+      "status": "source reviewed; not built or executed"
+    }
+  ],
+  "compatibilityRepair": "Marked transactional cleanup failures now propagate through the existing retained-owner contract instead of being normalized by the superseded manual stage path. Ordinary invalid input, path, output count and rate defaults remain.",
+  "acceptanceGaps": [
+    "Actual portable and Windows builds",
+    "Seven prepared cases and relevant existing CLI/source golden regressions",
+    "Source/deployed payload correspondence",
+    "Allocation benchmark and applicable GUI/source replacement acceptance"
+  ]
+}
