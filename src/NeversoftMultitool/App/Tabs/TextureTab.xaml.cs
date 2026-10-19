@@ -66,6 +66,15 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         "Texture count input cleanup failed.",
         "Texture count input cleanup failed.");
     private readonly RetainedWorkflowOperation _countInputs;
+    private static readonly RetainedWorkflowOperationMessages ExpansionInputMessages = new(
+        "No texture expansion action owns input retirement.",
+        "The texture expansion action has already drained.",
+        "Texture expansion input preparation failed.",
+        "Texture expansion and input cleanup failed.",
+        "Texture expansion cleanup reporting failed.",
+        "Texture expansion input cleanup failed.",
+        "Texture expansion input cleanup failed.");
+    private readonly RetainedWorkflowOperation _expandInputs;
     private Exception? _reportedExportInputFailure;
     private readonly ExclusiveWorkflowOperation _extraction;
     private Task _scanTask = Task.CompletedTask;
@@ -74,6 +83,9 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private ScenePalette? _previewPalette;
     private ExploreSourceLifetime? _previewImagesSource;
     private Task _expandTask = Task.CompletedTask;
+    private ExploreSourceLifetime? _expandingImageSource;
+    private PsxFileEntry? _expandingImageParent;
+    private long _expansionRevision;
     private Task? _resetTask;
     private Task? _disposeTask;
     private bool _layoutDisposalAttempted;
@@ -103,6 +115,15 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         // Counting has an independent source lease and reports through its tracked completion, never the export slot.
         _countInputs = RetainedWorkflowOperation.CreateBatchProjected(TextureSourceDecoding.GetInputRetirement, static () => { },
             static error => Trace.TraceError("Texture counting failed: {0}", error), static () => { }, CountInputMessages);
+        // Expansion owns independent source-bound inputs while counting or preview work remains active.
+        _expandInputs = RetainedWorkflowOperation.CreateBatchProjected(TextureSourceDecoding.GetInputRetirement,
+            static () => { }, static error =>
+            {
+                if (error is not OperationCanceledException)
+                {
+                    Trace.TraceError("Texture expansion or input retirement failed: {0}", error);
+                }
+            }, static () => { }, ExpansionInputMessages);
         _browser = new TextureBrowserPresentation(TextureGallery, TextureSearchToolbar, TextureCacheActions, TextureTableHost);
         _browser.PreviewRequested += Browser_PreviewRequested;
         _browser.ChecksChanged += Browser_ChecksChanged;
@@ -233,6 +254,9 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         var source = _source;
         _source = null;
         _sourceReady = false;
+        _expansionRevision++;
+        _expandingImageSource = null;
+        _expandingImageParent = null;
         if (source is not null)
         {
             _retiredSources.Add(source);
@@ -253,6 +277,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         var previewDrain = DrainTexturePreviewsAsync(shutdown: _disposed);
         // Visit marked count inputs before dropping the original source reference; failed owners retain their lease.
         var countDrain = _countInputs.CancelAndDrainAsync();
+        var expansionDrain = _expandInputs.CancelAndDrainAsync();
         var countToken = cancellation?.Token ?? CancellationToken.None;
         var thumbnails = _browser.ClearAsync();
         _items.Clear();
@@ -260,7 +285,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         UpdateUiState();
         SetScanIndicator(false, "");
         var readers = Task.WhenAll(_scanTask, ObserveCountCancellationAsync(_countTask, countToken),
-            ObserveCountCancellationAsync(countDrain, countToken), previewDrain, _expandTask, thumbnails);
+            ObserveCountCancellationAsync(countDrain, countToken), previewDrain, _expandTask, expansionDrain, thumbnails);
         try
         {
             await readers;
@@ -390,6 +415,14 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         {
             // Reset drains the reusable action first; permanent retirement remains retryable on cleanup failure.
             await _countInputs.DisposeAsync();
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        try
+        {
+            await _expandInputs.DisposeAsync();
         }
         catch (Exception error)
         {
@@ -832,6 +865,9 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>Toggles cached children or starts source-bound standard-image discovery without blocking the UI.</summary>
+    /// <param name="sender">The expander retaining its original parent row.</param>
+    /// <param name="e">The native click notification.</param>
     private void ExpandCollapse_Click(object sender, RoutedEventArgs e)
     {
         if (_disposed || !_sourceReady || sender is not Button { Tag: PsxFileEntry parent })
@@ -854,11 +890,88 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         }
     }
 
+    /// <summary>Discovers one standard image off the UI thread while retaining its exact original input.</summary>
+    /// <param name="source">The active source captured before native row state can reenter.</param>
+    /// <param name="parent">The original parent whose expanded state represents the current insertion request.</param>
+    /// <param name="token">The captured source token; collapse changes presentation intent without aborting shared cleanup.</param>
+    /// <returns>Completion after worker discovery and still-current cached-child publication.</returns>
+    private async Task ExpandStandardImageAsync(ExploreSourceLifetime source, PsxFileEntry parent, CancellationToken token)
+    {
+        Exception? failure = null;
+        try
+        {
+            parent.IsExpanded = true;
+            await _expandInputs.RunAsync(source.AcquireLease, async () =>
+            {
+                var captureInputFailure = _expandInputs.CaptureInputFailure();
+                await Task.Run(() => EnsureChildren(parent, captureInputFailure, token), token);
+                if (!IsCurrent(source) || token.IsCancellationRequested || !parent.IsExpanded
+                    || !_parentFiles.Contains(parent))
+                {
+                    return;
+                }
+                // Stop treating later clicks as pending before publishing these cached children exactly once.
+                _expandingImageSource = null;
+                _expandingImageParent = null;
+                parent.IsExpanded = false;
+                ExpandEntry(parent);
+            });
+        }
+        catch (Exception error) { failure = error; }
+        if (ReferenceEquals(_expandingImageSource, source) && ReferenceEquals(_expandingImageParent, parent))
+        {
+            // Clear borrowed identity before fallible native notifications or a reentrant replacement request.
+            _expandingImageSource = null;
+            _expandingImageParent = null;
+            try
+            {
+                if (IsCurrent(source) && parent.CachedChildren is null && _parentFiles.Contains(parent))
+                {
+                    parent.IsExpanded = false;
+                }
+            }
+            catch (Exception cleanup)
+            {
+                failure = failure is null ? cleanup : new AggregateException(failure, cleanup);
+            }
+        }
+        if (failure is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
+        }
+    }
+
     private void ExpandEntry(PsxFileEntry parent)
     {
         var parentIndex = _items.IndexOf(parent);
         if (parentIndex < 0 || parent.IsExpanded)
         {
+            return;
+        }
+
+        if (parent.Format == TextureFileFormat.StandardImage && _source is { } currentSource
+            && IsCurrent(currentSource) && ReferenceEquals(_expandingImageSource, currentSource)
+            && ReferenceEquals(_expandingImageParent, parent))
+        {
+            // The worker may already have cached children; renew intent without publishing them a second time.
+            parent.IsExpanded = true;
+            return;
+        }
+        if (parent.Format == TextureFileFormat.StandardImage && parent.CachedChildren is null)
+        {
+            if (_source is not { } source || !IsCurrent(source) || !_parentFiles.Contains(parent)
+                || _scanCts is not { } cancellation)
+            {
+                return;
+            }
+            if (_expandingImageParent is not null || !_expandTask.IsCompleted || _expandInputs.IsBusy)
+            {
+                return;
+            }
+            var token = cancellation.Token;
+            _expandingImageSource = source;
+            _expandingImageParent = parent;
+            _expandTask = ExpandStandardImageAsync(source, parent, token);
             return;
         }
 
@@ -888,6 +1001,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             return;
         }
 
+        _expansionRevision++;
         parent.IsExpanded = false;
         var removeIndex = parentIndex + 1;
         while (removeIndex < _items.Count && _items[removeIndex].IsChildEntry)
@@ -897,13 +1011,13 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         _browser.Refresh();
     }
 
-    /// <summary>Retains existing lazy-child failure behavior while selected PVR and standard-image reads use their admitted input owner.</summary>
+    /// <summary>Retains lazy-child failure behavior while standard images and selected PVR reads use their admitted input owner.</summary>
     /// <param name="parent">The exact parent whose child cache is populated once.</param>
-    /// <param name="captureInputFailure">Selected-preview ownership callback, called before streamed texture errors become empty children.</param>
-    /// <param name="token">The selected preview token; legacy expansion callers keep the existing default.</param>
-    /// <exception cref="OperationCanceledException">Selected streamed texture preparation is canceled; the original marked error remains captured.</exception>
-    /// <remarks>Ordinary expansion and expand-all keep their original byte-reader policy. Requested
-    /// selected streamed cancellation leaves the cache unset so later selection can retry; the existing caller suppresses stale presentation.</remarks>
+    /// <param name="captureInputFailure">The admitted preview or expansion callback, called before streamed errors become empty children.</param>
+    /// <param name="token">The source or selected-preview token; other format expansion keeps its existing parser policy.</param>
+    /// <exception cref="OperationCanceledException">Admitted streamed preparation is canceled; the original marked error remains captured.</exception>
+    /// <remarks>Standard images always stream; ordinary PVR and other format parsing remain unchanged. Requested
+    /// streamed cancellation leaves the cache unset so a later current request can retry without stale publication.</remarks>
     private static void EnsureChildren(PsxFileEntry parent, Action<Exception>? captureInputFailure = null,
         CancellationToken token = default)
     {
@@ -914,9 +1028,16 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
 
         try
         {
-            parent.CachedChildren = (parent.Format is TextureFileFormat.Pvr or TextureFileFormat.StandardImage) && captureInputFailure is not null
+            var streamed = parent.Format == TextureFileFormat.StandardImage
+                || parent.Format == TextureFileFormat.Pvr && captureInputFailure is not null;
+            var children = streamed
                 ? TextureTabTextureOperations.EnumerateSelectedChildren(parent, token)
                 : TextureTabTextureOperations.EnumerateChildren(parent);
+            if (parent.Format == TextureFileFormat.StandardImage)
+            {
+                token.ThrowIfCancellationRequested();
+            }
+            parent.CachedChildren = children;
         }
         catch (OperationCanceledException error) when ((parent.Format is TextureFileFormat.Pvr or TextureFileFormat.StandardImage)
             && captureInputFailure is not null && token.IsCancellationRequested)
@@ -939,7 +1060,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     /// <param name="e">The routed command notification.</param>
     private void ExpandAll_Click(object sender, RoutedEventArgs e)
     {
-        if (_source is not { } source || !IsCurrent(source) || !_sourceReady || !_expandTask.IsCompleted)
+        if (_source is not { } source || !IsCurrent(source) || !_sourceReady || !_expandTask.IsCompleted
+            || _expandInputs.IsBusy || _expandingImageParent is not null)
         {
             return;
         }
@@ -952,30 +1074,41 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     /// <returns>Completion after discovered children are published to the still-current source.</returns>
     private async Task ExpandAllAsync(ExploreSourceLifetime source, CancellationToken token)
     {
+        var revision = ++_expansionRevision;
         var parents = _parentFiles.Where(p => p.HasTextures).ToList();
+        var discoveryCompleted = false;
         try
         {
-            await Task.Run(() =>
+            await _expandInputs.RunAsync(source.AcquireLease, async () =>
             {
-                foreach (var parent in parents)
+                var captureInputFailure = _expandInputs.CaptureInputFailure();
+                await Task.Run(() =>
                 {
-                    token.ThrowIfCancellationRequested();
-                    EnsureChildren(parent, token: CancellationToken.None);
-                }
-            }, token);
+                    foreach (var parent in parents)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        EnsureChildren(parent, parent.Format == TextureFileFormat.StandardImage ? captureInputFailure : null, token);
+                    }
+                }, token);
+                discoveryCompleted = true;
+            });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             return;
         }
 
-        if (!IsCurrent(source) || token.IsCancellationRequested)
+        if (!discoveryCompleted || !IsCurrent(source) || token.IsCancellationRequested || revision != _expansionRevision)
         {
             return;
         }
         _items.Clear();
         foreach (var parent in _parentFiles)
         {
+            if (!IsCurrent(source) || token.IsCancellationRequested || revision != _expansionRevision)
+            {
+                return;
+            }
             _items.Add(parent);
             if (!parent.HasTextures || parent.CachedChildren is not { Count: > 1 } children)
             {
@@ -985,6 +1118,10 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             parent.IsExpanded = true;
             foreach (var child in children)
             {
+                if (!IsCurrent(source) || token.IsCancellationRequested || revision != _expansionRevision)
+                {
+                    return;
+                }
                 _items.Add(child);
             }
         }
@@ -998,6 +1135,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             return;
         }
 
+        _expansionRevision++;
         foreach (var parent in _parentFiles)
         {
             parent.IsExpanded = false;
