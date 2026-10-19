@@ -167,34 +167,23 @@ internal static class TextureTabTextureOperations
         return TextureFileFormat.Psx;
     }
 
-    public static int CountTextures(AssetSource source, TextureFileFormat format)
-    {
-        if (format == TextureFileFormat.GbcImages)
-        {
-            return GbcTextureSourceCache.Get(source).Entries.Count;
-        }
+    /// <summary>Counts supported textures using the same portable parser and original source occurrence.</summary>
+    /// <param name="source">The caller-retained source whose input cleanup precedes source release.</param>
+    /// <param name="format">The previously detected format, without additional inference.</param>
+    /// <returns>The existing decoded-texture count.</returns>
+    public static int CountTextures(AssetSource source, TextureFileFormat format) =>
+        CountTextures(source, format, CancellationToken.None);
 
-        var data = source.ReadBytes();
-        return format switch
-        {
-            TextureFileFormat.StandardImage => CountParsedTextures(StandardImageFile.Parse(data)),
-            TextureFileFormat.InfospaceImages => CountParsedTextures(InfospaceImageBank.Parse(data)),
-            TextureFileFormat.Ps2Tex => CountParsedTextures(Ps2TextureParser.Parse(data)),
-            TextureFileFormat.NgcTex => CountParsedTextures(NgcTexFile.Parse(data)),
-            TextureFileFormat.NextGenTex => CountParsedTextures(TextureSourceDecoding.ParseNextGenTextures(source, data)),
-            TextureFileFormat.Ps3Img => CountParsedTextures(Ps3ImgFile.Parse(source, data)),
-            TextureFileFormat.XbxTex => CountParsedTextures(TextureSourceDecoding.ParseXbxTextures(data, format)),
-            TextureFileFormat.XbxImg => CountParsedTextures(TextureSourceDecoding.ParseXbxTextures(data, format)),
-            TextureFileFormat.Thps4PcDatImg => CountParsedTextures(TextureSourceDecoding.ParseXbxTextures(data, format)),
-            TextureFileFormat.Pvr => PvrFileDecoder.DecodeToRgba(data) != null ? 1 : 0,
-            TextureFileFormat.N64Tex => N64TexFile.IsN64Texture(data) ? 1 : 0,
-            TextureFileFormat.Fnt => TextureSourceDecoding.TryParseFnt(data)?.Glyphs.Length ?? 0,
-            TextureFileFormat.GbaImage => GbaRomImages.ScanFullScreenImages(data).Count,
-            TextureFileFormat.NdsTextureBank =>
-                NdsTextureCompanions.TryParseBank(source, data, out var nds, out _) ? nds.Count : 0,
-            _ => PsxLibrary.EnumerateTextures(data).Count
-        };
-    }
+    /// <summary>Counts through portable decoding with cancellation and retained PVR input failures.</summary>
+    /// <param name="source">The original source or archive occurrence, retained through marked cleanup.</param>
+    /// <param name="format">The existing detected format whose count semantics remain unchanged.</param>
+    /// <param name="token">Cancels source reads and parsing before count publication.</param>
+    /// <returns>The existing decoded-texture count, including a parser's recovered zero.</returns>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <exception cref="IOException">Reading or retirement fails; the caller must retain marked PVR inputs.</exception>
+    /// <remarks>PVR avoids a complete encoded byte array; decoded pixel surfaces remain allocated.</remarks>
+    public static int CountTextures(AssetSource source, TextureFileFormat format, CancellationToken token) =>
+        TextureSourceDecoding.CountTextures(source, format, token);
 
     /// <summary>Uses bounded original-source decoding for selected PVR child discovery.</summary>
     /// <param name="parent">The exact parent row whose source and archive occurrence remain caller-retained.</param>
@@ -400,11 +389,6 @@ internal static class TextureTabTextureOperations
             default:
                 return PsxLibrary.ExtractTextureAt(data, textureIndex, source.EntryName);
         }
-    }
-
-    private static int CountParsedTextures(Ps2TexResult result)
-    {
-        return result.Success ? result.Textures.Count(texture => texture.Pixels != null) : 0;
     }
 
     private static List<PsxTextureEntry> BuildStandardImageEntries(byte[] data, PsxFileEntry parent)

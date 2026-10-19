@@ -1,0 +1,374 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-19T12:14:21.641614+00:00",
+  "scope": "Addendum ONLY: corrected counter, existing NDS token-overload visibility, three new counter-route tests and all five authored nested lambdas. Earlier v1 stays historical; no full-file/repository/M6 completion.",
+  "callableCount": 10,
+  "counts": {
+    "runtimeMethods": 2,
+    "newTestMethods": 3,
+    "newLambdas": 5,
+    "newCases": 4
+  },
+  "historicalReview": {
+    "path": "docs/complexity/sfx-texture-count-cancellation-v1.json",
+    "sha256": "3720b945eb13133ed9510801faff9fdda10fd189c7aa2732b4de0c8619583ce1",
+    "status": "Unchanged. Old CountTextures assessment now superseded for its changed bytes; unchanged estimates retain their original attribution."
+  },
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Texture/TextureSourceDecoding.cs",
+      "sourceSha256": "01324d683e9beb2ed3a9236699cad750184226709b3f81778bdb3f952bcb111e",
+      "byteLength": 17103,
+      "changedAuthoredRangesReviewed": 1
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Texture/Nds/NdsTextureCompanions.cs",
+      "sourceSha256": "77ceccd9bbcbbbf24f54421b60929fac38ec68b5a0e6fb917b4474a1e2d671e2",
+      "byteLength": 6767,
+      "changedAuthoredRangesReviewed": 1
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "sourceSha256": "4ba3cb5385b74076138e2829d83c08b8e809dcafda91fc26f2b855b682da9506",
+      "byteLength": 7659,
+      "changedAuthoredRangesReviewed": 4
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/Nds/NdsTexturePreviewTests.cs",
+      "sourceSha256": "432afc2e34b50fb92abdb81f1ded65c9318224ddc78e800998650e346a68b445",
+      "byteLength": 20028,
+      "changedAuthoredRangesReviewed": 4
+    }
+  ],
+  "methodology": {
+    "selection": "Manual authored ranges; no AST/compiler/discovery. Offsets zero-based, lengths exact raw bytes, line bounds inclusive. Callable slices are signature/body lines or exact lambda expressions; body slices contain inclusive method block or lambda body. Original CRLF/LF remain intact. Nested rows overlap parents and must not be summed as independent execution.",
+    "externalBoundary": "Existing cache/reader, NDS parser, cancellation registration, fixtures, IO/decompression and xUnit costs remain explicit dependencies; no broad recertification.",
+    "qualification": "Root reported original R2 portable and59-case pass before these changes. That historical result does not qualify this corrected83-case successor; no execution by author."
+  },
+  "inputDefinitions": {
+    "E": "Encoded primary bytes, including NDS bank palettes",
+    "P": "Existing selected-route decoded pixel/work surfaces",
+    "M": "Parsed dictionary rows for decoded-pixel count",
+    "R": "NDS records including duplicates",
+    "U": "Distinct companion pixel ids",
+    "B_i": "Original cached companion byte extent",
+    "T_route/S_route": "External route source IO/decompression/materialization/parser/cache/decode/retirement",
+    "T_lock": "Existing cache lock contention; no constant latency guarantee",
+    "T_cancel": "Synchronous cancellation callbacks/registrations",
+    "T_assert/S_assert": "xUnit comparisons, exception capture and diagnostics"
+  },
+  "reviews": [
+    {
+      "repository": "NeversoftMultitool",
+      "path": "src/NeversoftMultitool/Core/Formats/Texture/TextureSourceDecoding.cs",
+      "callable": "TextureSourceDecoding.CountTextures",
+      "kind": "method",
+      "componentChange": "corrected existing GBC and NDS token-forwarding calls",
+      "line": 41,
+      "endLine": 79,
+      "sourceSha256": "01324d683e9beb2ed3a9236699cad750184226709b3f81778bdb3f952bcb111e",
+      "callableSha256": "4596f7fcb4ea2d39642e7883e730d1ca0d190af77107439f271cb17a535d69fe",
+      "callableByteOffset": 2651,
+      "callableByteLength": 2193,
+      "bodySha256": "279213b2d856581f1f699e6e5ed8bab408067b05effa892a30dfa4ea2a701ed6",
+      "bodyByteOffset": 2796,
+      "bodyByteLength": 2046,
+      "inputSizeVariables": [
+        "E",
+        "P",
+        "M",
+        "R",
+        "U",
+        "B_i",
+        "T_route",
+        "S_route",
+        "T_lock"
+      ],
+      "time": "O(T_lock + T_route(E,P,R,U,sum(B_i)) + M)",
+      "auxiliarySpace": "O(S_route(E,P,R,U,sum(B_i)))",
+      "assumptionsAndExternalCosts": "Only two token arguments change. The original selected route, decoded-row count M, parser exception behavior and borrowed source ownership remain. GBC cache hit performs constant lookup/count after lock acquisition; miss costs original ReadBytes plus verified catalog/hash/bitmap/sprite construction. Existing lock waiting T_lock is not interruptible; token checks occur before and after locking. NDS materializes original E-byte bank, validates R records and at most U cached distinct companions B_i. Expected uint-key dictionary operations are O(1); exact-name lookup, source IO, decompression and materialization remain external. PVR keeps existing bounded streamed-input/capture and decoded O(P) surfaces; other routes retain existing arrays, parser limits and disposal costs. Cancellation now reaches GBC Load before invalid-ROM admission and stops NDS during companion validation rather than only after full parse.",
+      "status": "source-reviewed analytical estimate; successor unexecuted by author; no full M6 clearance"
+    },
+    {
+      "repository": "NeversoftMultitool",
+      "path": "src/NeversoftMultitool/Core/Formats/Texture/Nds/NdsTextureCompanions.cs",
+      "callable": "NdsTextureCompanions.TryParseBank(token)",
+      "kind": "method",
+      "componentChange": "existing token overload private to internal; body unchanged in text",
+      "line": 91,
+      "endLine": 107,
+      "sourceSha256": "77ceccd9bbcbbbf24f54421b60929fac38ec68b5a0e6fb917b4474a1e2d671e2",
+      "callableSha256": "ee599edd640d717b1bfdc5f4c17005c716521bc517cd3e878e08e12175011d24",
+      "callableByteOffset": 4453,
+      "callableByteLength": 667,
+      "bodySha256": "9b143c75385fe846fb0e14a3b046a2ffc0db62c8817c7ffd940ae5a1e79f1467",
+      "bodyByteOffset": 4650,
+      "bodyByteLength": 468,
+      "inputSizeVariables": [
+        "E",
+        "R",
+        "U",
+        "B_i",
+        "T_comp_i",
+        "S_comp_i"
+      ],
+      "time": "O(E + R + sum(T_comp_i))",
+      "auxiliarySpace": "O(R + U + sum(B_i) + max(S_comp_i))",
+      "assumptionsAndExternalCosts": "Visibility only changes private to internal; existing body retained. E is borrowed already-read bank bytes including palettes. Cheap shape refusal is constant, after creating the cached-reader closure/dictionary. Validated parsing allocates records/palettes bounded by the actual array; one companion read per distinct pixel id, including cached missing results. Dictionary lookup expected O(1); exact-name source lookup, archive decompression, byte materialization and recovered companion IO errors remain existing external costs. The returned texels delegate retains cached arrays until released; CountTextures discards it. No pixel decoder or source disposal here. Original token checks before and after synchronous companion reads remain; source cancellation is not converted to missing data.",
+      "status": "source-reviewed analytical estimate; successor unexecuted by author; no full M6 clearance"
+    },
+    {
+      "repository": "NeversoftMultitool",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "TextureSourceCountingTests.GbcCountForwardsReadTimeCancellationAndDoesNotPoisonRetry",
+      "kind": "test-method",
+      "componentChange": "new",
+      "line": 14,
+      "endLine": 34,
+      "sourceSha256": "4ba3cb5385b74076138e2829d83c08b8e809dcafda91fc26f2b855b682da9506",
+      "callableSha256": "95b59e482a4d6e7b6c66f9a061789caf556b748de1bc36224b18d6b6a380cc18",
+      "callableByteOffset": 599,
+      "callableByteLength": 1076,
+      "bodySha256": "9371cad1a4778d706d08cd5fb81a472fab3bd50a0fd2c2319a0c11b98ea4ff2c",
+      "bodyByteOffset": 679,
+      "bodyByteLength": 995,
+      "inputSizeVariables": [
+        "E=0",
+        "T_count_cancel",
+        "T_count_invalid",
+        "T_cancel",
+        "T_assert",
+        "S_assert"
+      ],
+      "time": "O(T_count_cancel + T_count_invalid + T_cancel + T_assert)",
+      "auxiliarySpace": "O(S_count_cancel + S_count_invalid + S_assert)",
+      "assumptionsAndExternalCosts": "Uses existing TextureBatchExtractionTestSource with empty unsupported bytes, no cartridge or corpus. First actual ReadBytes cancels the linked token; forwarding must beat unsupported identity admission. A live-token retry reaches the original InvalidDataException instead of caching a canceled construction. Existing weak cache, lock, cancellation registrations, source read/dispose counters and xUnit diagnostics are external costs. No valid-ROM catalog/render claim; both attempts retain caller ownership.",
+      "status": "source-reviewed analytical estimate; successor unexecuted by author; no full M6 clearance"
+    },
+    {
+      "repository": "NeversoftMultitool",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "GbcCountForwardsReadTimeCancellationAndDoesNotPoisonRetry: source read",
+      "kind": "lambda",
+      "componentChange": "new",
+      "line": 17,
+      "endLine": 21,
+      "sourceSha256": "4ba3cb5385b74076138e2829d83c08b8e809dcafda91fc26f2b855b682da9506",
+      "callableSha256": "b52a088b02e6502c71da1f3dc0f7e611d803be37ba0a5bad5a68e2bc42294699",
+      "callableByteOffset": 882,
+      "callableByteLength": 83,
+      "bodySha256": "381654a72dc97d86b50a2eec5523c201569c796bdfc20cedfc3d68afc5d0e136",
+      "bodyByteOffset": 896,
+      "bodyByteLength": 69,
+      "inputSizeVariables": [
+        "T_cancel"
+      ],
+      "time": "O(T_cancel)",
+      "auxiliarySpace": "O(1) plus existing cancellation callback work",
+      "assumptionsAndExternalCosts": "Synchronous original ReadBytes delegate invoked twice. Cancels its captured linked token and returns the empty-array value. The second counter receives a different live token; no parser or IO is faked.",
+      "status": "source-reviewed analytical estimate; successor unexecuted by author; no full M6 clearance"
+    },
+    {
+      "repository": "NeversoftMultitool",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "GbcCountForwardsReadTimeCancellationAndDoesNotPoisonRetry: canceled count assertion",
+      "kind": "lambda",
+      "componentChange": "new",
+      "line": 23,
+      "endLine": 24,
+      "sourceSha256": "4ba3cb5385b74076138e2829d83c08b8e809dcafda91fc26f2b855b682da9506",
+      "callableSha256": "314aa77bc50dc7d4088a508ad3359908a1c854249d8b7927ff4843d9702e3245",
+      "callableByteOffset": 1036,
+      "callableByteLength": 111,
+      "bodySha256": "5b91a1f36e5b7e41761cfa81f7db3e09a11d6b5003c840ed1ddacb68a41b4822",
+      "bodyByteOffset": 1042,
+      "bodyByteLength": 105,
+      "inputSizeVariables": [
+        "T_count_cancel",
+        "S_count_cancel"
+      ],
+      "time": "O(T_count_cancel)",
+      "auxiliarySpace": "O(S_count_cancel)",
+      "assumptionsAndExternalCosts": "One actual counter/cache invocation with cancellation raised during the original byte read; xUnit exception capture is outside the lambda.",
+      "status": "source-reviewed analytical estimate; successor unexecuted by author; no full M6 clearance"
+    },
+    {
+      "repository": "NeversoftMultitool",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "GbcCountForwardsReadTimeCancellationAndDoesNotPoisonRetry: live retry assertion",
+      "kind": "lambda",
+      "componentChange": "new",
+      "line": 30,
+      "endLine": 31,
+      "sourceSha256": "4ba3cb5385b74076138e2829d83c08b8e809dcafda91fc26f2b855b682da9506",
+      "callableSha256": "68a711ebca28e95d4fd62025891b5fd976da796a2fd3f390074e96e5e6d0e485",
+      "callableByteOffset": 1458,
+      "callableByteLength": 130,
+      "bodySha256": "e0c6312955d6aaae079ebda3f7bf8486b99aea38a5c7c5b0dffe24fbb535a319",
+      "bodyByteOffset": 1464,
+      "bodyByteLength": 124,
+      "inputSizeVariables": [
+        "T_count_invalid",
+        "S_count_invalid"
+      ],
+      "time": "O(T_count_invalid)",
+      "auxiliarySpace": "O(S_count_invalid)",
+      "assumptionsAndExternalCosts": "One actual uncanceled retry on the same source/cache. Unsupported empty-ROM admission is expected; no real ROM or image work.",
+      "status": "source-reviewed analytical estimate; successor unexecuted by author; no full M6 clearance"
+    },
+    {
+      "repository": "NeversoftMultitool",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/Nds/NdsTexturePreviewTests.cs",
+      "callable": "NdsTexturePreviewTests.TextureCountForwardsCancellationDuringCompanionValidation",
+      "kind": "test-method",
+      "componentChange": "new",
+      "line": 19,
+      "endLine": 53,
+      "sourceSha256": "432afc2e34b50fb92abdb81f1ded65c9318224ddc78e800998650e346a68b445",
+      "callableSha256": "b3a9a987ad5a12c819def326ed8bf3ca6edb911607c8030b14835522199ff8f5",
+      "callableByteOffset": 816,
+      "callableByteLength": 1654,
+      "bodySha256": "649559dfc9ab4c52f7d6daa983266336c30f17c1933f54f6010905bafc98bc76",
+      "bodyByteOffset": 910,
+      "bodyByteLength": 1558,
+      "inputSizeVariables": [
+        "R=3",
+        "U=3",
+        "E=92",
+        "B_i=128",
+        "k in {1,2}",
+        "T_count_prefix(k)",
+        "T_cancel",
+        "T_assert"
+      ],
+      "time": "O(E + sum(B_i) + R + T_count_prefix(k) + T_cancel + T_assert(E))",
+      "auxiliarySpace": "O(E + sum(B_i) + R + S_count_prefix(k) + S_assert)",
+      "assumptionsAndExternalCosts": "Existing unchanged CreateBank/CreatePixels/CountingSource serialize three direct16 records and tiny companions. Actual counter must stop after k exact reads; both theory cases leave a third blob unread, so the unforwarded old inner token fails despite outer postparse cancellation. Snapshots/fixture writing/comparison are linear in tiny buffers; real parser validates but no pixels are decoded. Array/dictionary/cache work stays managed and source-owned; no files/processes.",
+      "status": "source-reviewed analytical estimate; successor unexecuted by author; no full M6 clearance"
+    },
+    {
+      "repository": "NeversoftMultitool",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/Nds/NdsTexturePreviewTests.cs",
+      "callable": "TextureCountForwardsCancellationDuringCompanionValidation: selected companion cancellation",
+      "kind": "lambda",
+      "componentChange": "new",
+      "line": 36,
+      "endLine": 42,
+      "sourceSha256": "432afc2e34b50fb92abdb81f1ded65c9318224ddc78e800998650e346a68b445",
+      "callableSha256": "cf6ac3fdb0c1b39f2e9c5eae3df9a842899dcb8ff3399a0364420c1593b972fb",
+      "callableByteOffset": 1740,
+      "callableByteLength": 159,
+      "bodySha256": "0f95645b791aed814e74fafad2bc3fe725432c50f0c26d3de4aa9e99e4653c1c",
+      "bodyByteOffset": 1754,
+      "bodyByteLength": 145,
+      "inputSizeVariables": [
+        "k",
+        "T_cancel"
+      ],
+      "time": "O(1 + T_cancel at selected read)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Called once per real companion read. Tests list Count without enumeration, then cancels only at k. No extra reads, source replacement or byte changes.",
+      "status": "source-reviewed analytical estimate; successor unexecuted by author; no full M6 clearance"
+    },
+    {
+      "repository": "NeversoftMultitool",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/Nds/NdsTexturePreviewTests.cs",
+      "callable": "TextureCountForwardsCancellationDuringCompanionValidation: actual count assertion",
+      "kind": "lambda",
+      "componentChange": "new",
+      "line": 44,
+      "endLine": 45,
+      "sourceSha256": "432afc2e34b50fb92abdb81f1ded65c9318224ddc78e800998650e346a68b445",
+      "callableSha256": "90b8e6bdc0300a4b9becea5a814867cbb71ceddee133e54bb54801cf96ab321a",
+      "callableByteOffset": 1971,
+      "callableByteLength": 117,
+      "bodySha256": "234d3ed58e64273cbd0a0366e83c9b845cd25858fdb4e4c1d76d0250dbb87e1d",
+      "bodyByteOffset": 1977,
+      "bodyByteLength": 111,
+      "inputSizeVariables": [
+        "T_count_prefix(k)",
+        "S_count_prefix(k)"
+      ],
+      "time": "O(T_count_prefix(k))",
+      "auxiliarySpace": "O(S_count_prefix(k))",
+      "assumptionsAndExternalCosts": "Calls the changed counter using original bank/source/token; it does not mirror parsing or insert a separate cancellation mechanism.",
+      "status": "source-reviewed analytical estimate; successor unexecuted by author; no full M6 clearance"
+    },
+    {
+      "repository": "NeversoftMultitool",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/Nds/NdsTexturePreviewTests.cs",
+      "callable": "NdsTexturePreviewTests.TextureCountRetainsValidBankCountAndCachedCompanionReads",
+      "kind": "test-method",
+      "componentChange": "new",
+      "line": 57,
+      "endLine": 78,
+      "sourceSha256": "432afc2e34b50fb92abdb81f1ded65c9318224ddc78e800998650e346a68b445",
+      "callableSha256": "1b011089679adcb549d0a35fed77b6989d3d4051bdf6603cb24c474e0bad562c",
+      "callableByteOffset": 2627,
+      "callableByteLength": 996,
+      "bodySha256": "2029f83e38605120f4cd0cf5c58b826ae7c47285951c26ce4ae196e14314383e",
+      "bodyByteOffset": 2707,
+      "bodyByteLength": 914,
+      "inputSizeVariables": [
+        "R=2",
+        "U=1",
+        "E=64",
+        "B_1=128",
+        "T_count",
+        "T_assert"
+      ],
+      "time": "O(E + B_1 + R + T_count + T_assert(E+B_1))",
+      "auxiliarySpace": "O(E + B_1 + R + S_count + S_assert)",
+      "assumptionsAndExternalCosts": "Two original records share one cached companion: count2, exactly one companion read and one primary counter read. Original bank/pixel arrays are copied for meaningful equality checks. Final explicit ReadBytes verifies reference identity only after the counter read-count assertion. Fixture generation/comparison is linear in tiny arrays; no actual texture decoder, file or native rendering work. No new helper or owner introduced.",
+      "status": "source-reviewed analytical estimate; successor unexecuted by author; no full M6 clearance"
+    }
+  ],
+  "unchangedBodyBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Texture/TextureSourceDecoding.cs",
+      "callable": "TextureSourceDecoding.CountParsedTextures",
+      "historicalCallableSha256": "b596115bc9e97c311e26901019868f228c53c1a79842b31afde300a0f0fe01c4",
+      "currentCallableByteOffset": 5158,
+      "currentCallableByteLength": 167,
+      "currentCallableSha256": "b596115bc9e97c311e26901019868f228c53c1a79842b31afde300a0f0fe01c4",
+      "sameRawCallableBytes": true,
+      "status": "Historical estimate only; unchanged raw binding, not a new review row"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Texture/TextureSourceDecoding.cs",
+      "callable": "TextureSourceDecoding.CountParsedTextures: pixel admission",
+      "historicalCallableSha256": "e9e441e625c97ce090f5a3d0c9d52fbb471ac9b6e192a17ac9e1e878b7d6c5fa",
+      "currentCallableByteOffset": 5273,
+      "currentCallableByteLength": 44,
+      "currentCallableSha256": "e9e441e625c97ce090f5a3d0c9d52fbb471ac9b6e192a17ac9e1e878b7d6c5fa",
+      "sameRawCallableBytes": true,
+      "status": "Historical estimate only; unchanged raw binding, not a new review row"
+    }
+  ],
+  "unchangedOriginalCountingTests": {
+    "historicalRanges": 17,
+    "exactRawMatches": 17,
+    "mismatches": [],
+    "byteDisplacement": 1228,
+    "status": "Byte binding only for original v1 ranges shifted by the new test, not extra authored reviews."
+  },
+  "ndsVisibilityBodyEvidence": {
+    "baseline": "Read-only current HEAD private token overload",
+    "headRawBodySha256": "03a0d50a65f2071478c22caaf6b84e5a166abfa5f2e6e70e9ace7db57986c3b3",
+    "currentRawBodySha256": "9b143c75385fe846fb0e14a3b046a2ffc0db62c8817c7ffd940ae5a1e79f1467",
+    "sameRawBodyBytes": false,
+    "sameBodyTextAfterLineEndingNormalization": true,
+    "note": "Current worktree line endings may differ from committed HEAD; raw hashes above remain separate. Only visibility changed in body text."
+  },
+  "excluded": [
+    "No new helper/constructor/explicit accessor/local function/field initializer was authored by this increment.",
+    "Generated closures, params arrays, xUnit discovery, static initialization and method-group wrappers are not authored callables; their cost is included in parent estimates.",
+    "Existing GBC cache, BuildReader/LengthOf, parser, source classes and NDS helper bodies are dependencies, not newly certified implementations. No valid ROM/pixel-fidelity claim."
+  ],
+  "limits": [
+    "Only this new JSON is written; v1/product/tests/index/HEAD/locks/pin/README/staged deletions/mailbox are untouched.",
+    "No SDK/build/tests/discovery/decoder/native/GUI/corpus executed.",
+    "Partial repository coverage only; source changes invalidate corresponding hashes and estimates."
+  ]
+}

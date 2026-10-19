@@ -57,6 +57,15 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         "Texture export input cleanup failed.",
         "Texture export input cleanup failed.");
     private readonly RetainedWorkflowOperation _exportInputs;
+    private static readonly RetainedWorkflowOperationMessages CountInputMessages = new(
+        "No texture count action owns input retirement.",
+        "The texture count action has already drained.",
+        "Texture count input preparation failed.",
+        "Texture counting and input cleanup failed.",
+        "Texture count cleanup reporting failed.",
+        "Texture count input cleanup failed.",
+        "Texture count input cleanup failed.");
+    private readonly RetainedWorkflowOperation _countInputs;
     private Exception? _reportedExportInputFailure;
     private readonly ExclusiveWorkflowOperation _extraction;
     private Task _scanTask = Task.CompletedTask;
@@ -91,6 +100,9 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         // Outer export admission serializes this report slot without rebinding a source owner.
         _exportInputs = RetainedWorkflowOperation.CreateBatchProjected(PvrFileDecoder.GetInputRetirement, static () => { },
             error => _reportedExportInputFailure = error, static () => { }, ExportInputMessages);
+        // Counting has an independent source lease and reports through its tracked completion, never the export slot.
+        _countInputs = RetainedWorkflowOperation.CreateBatchProjected(PvrFileDecoder.GetInputRetirement, static () => { },
+            static error => Trace.TraceError("Texture counting failed: {0}", error), static () => { }, CountInputMessages);
         _browser = new TextureBrowserPresentation(TextureGallery, TextureSearchToolbar, TextureCacheActions, TextureTableHost);
         _browser.PreviewRequested += Browser_PreviewRequested;
         _browser.ChecksChanged += Browser_ChecksChanged;
@@ -239,18 +251,24 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         try { ClearPreview(); }
         catch (Exception error) { failures.Add(error); }
         var previewDrain = DrainTexturePreviewsAsync(shutdown: _disposed);
+        // Visit marked count inputs before dropping the original source reference; failed owners retain their lease.
+        var countDrain = _countInputs.CancelAndDrainAsync();
+        var countToken = cancellation?.Token ?? CancellationToken.None;
         var thumbnails = _browser.ClearAsync();
         _items.Clear();
         _parentFiles.Clear();
         UpdateUiState();
         SetScanIndicator(false, "");
+        var readers = Task.WhenAll(_scanTask, ObserveCountCancellationAsync(_countTask, countToken),
+            ObserveCountCancellationAsync(countDrain, countToken), previewDrain, _expandTask, thumbnails);
         try
         {
-            await Task.WhenAll(_scanTask, _countTask, previewDrain, _expandTask, thumbnails);
+            await readers;
         }
         catch (Exception error)
         {
-            failures.Add(error);
+            // Preserve independent worker and retirement faults rather than only WhenAll's first awaited cause.
+            failures.Add(readers.Exception ?? error);
         }
         finally
         {
@@ -367,6 +385,15 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         {
             try { await DrainTexturePreviewsAsync(shutdown: true); }
             catch (Exception error) { failures.Add(error); }
+        }
+        try
+        {
+            // Reset drains the reusable action first; permanent retirement remains retryable on cleanup failure.
+            await _countInputs.DisposeAsync();
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
         }
         try
         {
@@ -618,17 +645,19 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private bool IsCurrent(ExploreSourceLifetime source) => !_disposed && ReferenceEquals(_source, source) &&
         !source.Snapshot.CancellationToken.IsCancellationRequested;
 
-    /// <summary>Counts off-thread with bounded workers and generation-checked UI updates.</summary>
-    /// <param name="source">The retained source whose entries are counted.</param>
+    /// <summary>Counts off-thread while retaining the original source after any failed PVR cursor cleanup.</summary>
+    /// <param name="source">The retained source whose entries and independent cleanup lease are captured at admission.</param>
     /// <param name="token">Cancels discovery when its source is retired.</param>
-    /// <returns>Completion after bounded count workers finish or observe source cancellation.</returns>
-    private async Task RunCountEnumerationAsync(ExploreSourceLifetime source, CancellationToken token)
+    /// <returns>The tracked completion after bounded workers finish; cancellation and marked cleanup remain observable.</returns>
+    /// <remarks>Ordinary malformed files retain a zero count. No encoded PVR array is required; decoded surfaces remain allocated.</remarks>
+    private Task RunCountEnumerationAsync(ExploreSourceLifetime source, CancellationToken token)
     {
         var entries = _parentFiles.ToList();
         var dispatcher = DispatcherQueue;
-        try
+        return _countInputs.RunTrackedAsync(source.AcquireLease, () =>
         {
-            await Task.Run(() =>
+            var captureInputFailure = _countInputs.CaptureInputFailure();
+            return Task.Run(() =>
             {
                 // Counting parses every file, so it parallelizes; UI updates flush in
                 // batches instead of one dispatcher hop per file.
@@ -671,13 +700,25 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                         int count;
                         try
                         {
-                            count = TextureTabTextureOperations.CountTextures(entry.Source, entry.Format);
+                            count = TextureTabTextureOperations.CountTextures(entry.Source, entry.Format, token);
                         }
-                        catch
+                        catch (Exception error)
                         {
+                            // Capture before Parallel cancellation normalization can replace the marked original exception.
+                            captureInputFailure(error);
+                            if (PvrFileDecoder.GetInputRetirement(error) is not null)
+                            {
+                                // A marked cancellation must fault, preserving its cleanup cause rather than becoming a bare canceled task.
+                                throw new AggregateException("Texture count input cleanup failed.", error);
+                            }
+                            if (error is OperationCanceledException)
+                            {
+                                throw;
+                            }
                             count = 0;
                         }
 
+                        token.ThrowIfCancellationRequested();
                         pendingUpdates.Enqueue((entry, count));
                         if (Interlocked.Increment(ref processed) % 64 == 0)
                         {
@@ -685,12 +726,26 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                         }
                     });
 
+                token.ThrowIfCancellationRequested();
                 Flush();
             }, token);
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        });
+    }
+
+    /// <summary>Observes expected source cancellation only at retirement, preserving every cleanup fault.</summary>
+    /// <param name="task">The exact tracked count or its source-last reusable retirement attempt.</param>
+    /// <param name="token">The original source cancellation token, captured before its owner is disposed.</param>
+    /// <returns>Completion when the task succeeds or solely reports the expected canceled source.</returns>
+    /// <remarks>Marked decoder cancellation is faulted with its original cause and therefore cannot enter this catch.</remarks>
+    private static async Task ObserveCountCancellationAsync(Task task, CancellationToken token)
+    {
+        try
         {
-            // Source retirement waits for this continuation before releasing its readers.
+            await task;
+        }
+        catch (OperationCanceledException error) when (token.IsCancellationRequested && error.CancellationToken == token)
+        {
+            // Replacement requested this cancellation; the count owner has already retained any failed input cleanup.
         }
     }
 

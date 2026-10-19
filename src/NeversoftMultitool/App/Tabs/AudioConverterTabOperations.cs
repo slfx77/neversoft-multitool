@@ -751,7 +751,7 @@ internal static partial class AudioConverterTabOperations
         int sampleRate,
         CancellationToken cancellationToken)
     {
-        return TryConvertOwnedCueSheets(entry, data, outputStem, outputDir, out var result)
+        return TryConvertOwnedCueSheets(entry, data, outputStem, outputDir, out var result, cancellationToken)
             ? result
             : ConvertResolved(entry, outputDir, outputStem, sampleRate, payload: data,
                 cancellationToken: cancellationToken);
@@ -771,41 +771,53 @@ internal static partial class AudioConverterTabOperations
         string outputDir,
         CancellationToken cancellationToken)
     {
-        return TryConvertOwnedCueSheets(entry, data, outputStem, outputDir, out var result)
+        return TryConvertOwnedCueSheets(entry, data, outputStem, outputDir, out var result, cancellationToken)
             ? result
             : ConvertResolved(entry, outputDir, outputStem, payload: data, cancellationToken: cancellationToken);
     }
 
+    /// <summary>Reads original cue sheets under the existing source owner and forwards cancellation through portable extraction.</summary>
+    /// <param name="entry">The original bank row with captured sheet bindings.</param><param name="bankData">Borrowed prepared bank bytes.</param>
+    /// <param name="outputStem">The existing bank output stem.</param><param name="outputDir">Caller-owned destination.</param>
+    /// <param name="result">The cue result, or the existing empty result when uncanceled resolution requests raw-bank fallback.</param>
+    /// <param name="cancellationToken">The Shared job token, checked around every synchronous sheet read.</param>
+    /// <returns>Whether a true cue sheet was exported without invoking raw-bank fallback.</returns>
+    /// <exception cref="OperationCanceledException">The existing job canceled; unreadable-sheet compatibility cannot suppress cancellation.</exception>
     private static bool TryConvertOwnedCueSheets(
         AudioFileEntry entry,
         byte[] bankData,
         string outputStem,
         string outputDir,
-        out AudioConvertResult result)
+        out AudioConvertResult result,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var sheets = new List<SfxCueSheetBatchInput>(entry.CueSheets.Count);
         foreach (var binding in entry.CueSheets)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                sheets.Add(new SfxCueSheetBatchInput(
-                    binding.FileName,
-                    binding.RelativePath,
-                    binding.Source.ReadBytes()));
+                var data = binding.Source.ReadBytes();
+                cancellationToken.ThrowIfCancellationRequested();
+                sheets.Add(new SfxCueSheetBatchInput(binding.FileName, binding.RelativePath, data));
             }
             catch
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 // An unreadable sheet is not a reason to hide other resolved
                 // cues, and cannot suppress the raw-bank fallback when none do.
             }
         }
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (SfxCueSheetBatchExporter.TryExtractToWav(
                 sheets,
                 outputStem,
                 new SfxExtractor.SfxBankBytes(bankData, entry.AudioFormat),
                 outputDir,
-                out var cueResult))
+                out var cueResult,
+                cancellationToken))
         {
             result = cueResult;
             return true;

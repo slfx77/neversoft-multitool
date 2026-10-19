@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.Nds;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Texture.Nds;
@@ -9,6 +10,72 @@ public sealed class NdsTexturePreviewTests
 {
     private const uint FirstPixelId = 0x00025398;
     private const uint SecondPixelId = 0x0021fcbb;
+
+    /// <summary>Counting rejects cancellation during actual companion validation and never visits a later blob.</summary>
+    /// <param name="readIndex">Whether the first or second of three validation reads cancels the count.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void TextureCountForwardsCancellationDuringCompanionValidation(int readIndex)
+    {
+        const uint unreadPixelId = 0x00abcdef;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var data = CreateBank((FirstPixelId, NdsTextureFormat.Direct16), (SecondPixelId, NdsTextureFormat.Direct16),
+            (unreadPixelId, NdsTextureFormat.Direct16));
+        var original = data.ToArray();
+        var source = new CountingSource
+        {
+            Primary = data,
+            Companions =
+            {
+                [NdsTextureCompanions.TexelName(FirstPixelId)] = CreatePixels(0x801f),
+                [NdsTextureCompanions.TexelName(SecondPixelId)] = CreatePixels(0x83e0),
+                [NdsTextureCompanions.TexelName(unreadPixelId)] = CreatePixels(0xfc00)
+            }
+        };
+        source.AfterRead = _ =>
+        {
+            if (source.CompanionReads.Count == readIndex + 1)
+            {
+                cancellation.Cancel();
+            }
+        };
+
+        var failure = Assert.ThrowsAny<OperationCanceledException>(() => TextureSourceDecoding.CountTextures(
+            source, TextureFileFormat.NdsTextureBank, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+        Assert.Equal(readIndex + 1, source.CompanionReads.Count);
+        Assert.DoesNotContain(NdsTextureCompanions.TexelName(unreadPixelId), source.CompanionReads);
+        Assert.Equal(1, source.PrimaryReads);
+        Assert.Equal(original, data);
+        Assert.Same(data, source.Primary);
+    }
+
+    /// <summary>The ordinary counting route validates all records using cached original companions and leaves source bytes intact.</summary>
+    [Fact]
+    public void TextureCountRetainsValidBankCountAndCachedCompanionReads()
+    {
+        var data = CreateBank((FirstPixelId, NdsTextureFormat.Direct16), (FirstPixelId, NdsTextureFormat.Direct16));
+        var original = data.ToArray();
+        var pixels = CreatePixels(0x801f);
+        var originalPixels = pixels.ToArray();
+        var source = new CountingSource
+        {
+            Primary = data,
+            Companions = { [NdsTextureCompanions.TexelName(FirstPixelId)] = pixels }
+        };
+
+        var count = TextureSourceDecoding.CountTextures(source, TextureFileFormat.NdsTextureBank,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, count);
+        Assert.Equal(NdsTextureCompanions.TexelName(FirstPixelId), Assert.Single(source.CompanionReads));
+        Assert.Equal(1, source.PrimaryReads);
+        Assert.Equal(original, data);
+        Assert.Equal(originalPixels, pixels);
+        Assert.Same(data, source.ReadBytes());
+    }
 
     /// <summary>The selected record keeps its original metadata and bottom-up pixels while each companion is read once.</summary>
     [Fact]

@@ -1,0 +1,381 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-19T13:43:48.476705+00:00",
+  "component": "NMT SFX cancellation and texture source counting",
+  "status": "portable and Windows component qualification passed; live acceptance remains open",
+  "baselineHead": "202cc1f4e824f7fcb026136a513ecfaf6e9e2592",
+  "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+  "freezeSha256": "fff822e1a4ab06b622d56032f79448573345ebdc168414690c262f2c07a005a1",
+  "sourceScope": {
+    "runtimeDocuments": 8,
+    "testDocuments": 3,
+    "sourceHashes": {
+      "src/NeversoftMultitool/App/Tabs/AudioConverterTabOperations.cs": "9bc20904e6d9ef4368753eedf407c84adf00c77245f1be9749940ce9272d73a9",
+      "src/NeversoftMultitool/CLI/AudioCommand.cs": "4355c5d104907eed3ee86a2444e42beed132575b6b04ede117bc0d12f392afd9",
+      "src/NeversoftMultitool/Core/Formats/Audio/SfxExtractor.cs": "c99b46a749447380897ef1a3ee97836539a79b565f0e41e4b5ffe903db954747",
+      "src/NeversoftMultitool/Core/Formats/Audio/SfxCueSheetBatchExporter.cs": "8538777fbb08287b8ff1bf534df28f79be85191155184d6eb6df61ea4de3aa5d",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxCueCancellationTests.cs": "b42cfca63ac0ab5fd65b49edc310f8778258cb474a654a9eb6034a23beeb7784",
+      "src/NeversoftMultitool/Core/Formats/Texture/TextureSourceDecoding.cs": "01324d683e9beb2ed3a9236699cad750184226709b3f81778bdb3f952bcb111e",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs": "4ba3cb5385b74076138e2829d83c08b8e809dcafda91fc26f2b855b682da9506",
+      "src/NeversoftMultitool/App/Tabs/TextureTab.xaml.cs": "fabb9ef056f05173b47d51dd5635a6374c95b04069cf25f8c68114f6a4876b17",
+      "src/NeversoftMultitool/App/Tabs/TextureTabTextureOperations.cs": "8166c3fb6dfaf203bc79c63632217618aaf3e7204b972f593859fab6ba527ace",
+      "src/NeversoftMultitool/Core/Formats/Texture/Nds/NdsTextureCompanions.cs": "77ceccd9bbcbbbf24f54421b60929fac38ec68b5a0e6fb917b4474a1e2d671e2",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Texture/Nds/NdsTexturePreviewTests.cs": "432afc2e34b50fb92abdb81f1ded65c9318224ddc78e800998650e346a68b445"
+    }
+  },
+  "evidenceRoot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-sfx-cancellation-20261019\\qualification-r3",
+  "evidenceHashes": {
+    "qualification-freeze.json": "fff822e1a4ab06b622d56032f79448573345ebdc168414690c262f2c07a005a1",
+    "tests-plan.json": "5e8d1454505b6ddf9e9db104ffdad021bd755f4d22210ef35ce5128c6ef7c032",
+    "binding-plan.json": "41a886f867c0f12e9e08a76000c2c928f931d39c6204578c8b8eaa2a04d55201",
+    "portable-build.log": "517677c818806ce171033c532a9f6a38e14fcffcf7a03ebcfc4c91ce4b71eb5e",
+    "portable-build.log.json": "2d2ac27de4229b19ab9a7515fc0c9e1c423d2d9a75eca0e42e3642294457d1e6",
+    "cases.log": "2357dfab0e590213b8694c0c81daf70f05a58daea4996ada86982af0e3f1ccc9",
+    "cases.json": "89c7e5b7ea4407f7a39e18e7151deb6d0c401cd50d76ef131bbef9d30b1bb34a",
+    "case-result.json": "6439b578db03d10bd658c85815c803c4216aaf56e4d4e065c5690f9036ee3253",
+    "windows-build.log": "be4408e461b7dfa0a7c910dc4bc626088ad6569bc73eda9bfc6e8fc6d62dde44",
+    "windows-build.log.json": "1d934de0e54bf09fcac778822115663b7e6ee0cbb5c73df119822add767a34df",
+    "source-correspondence.json": "21d73225174a7213ce52a9219d01ccfe8cf301801837c357561e2bf004f74443"
+  },
+  "portable": {
+    "log": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-sfx-cancellation-20261019\\qualification-r3\\portable-build.log",
+    "exitCode": 0,
+    "startedUtc": "2026-10-19T13:28:29.2154308Z",
+    "framework": "net10.0",
+    "freezeSha256": "fff822e1a4ab06b622d56032f79448573345ebdc168414690c262f2c07a005a1",
+    "phase": "portable-build",
+    "project": "tests/NeversoftMultitool.Tests/NeversoftMultitool.Tests.csproj",
+    "finishedUtc": "2026-10-19T13:35:03.4835794Z",
+    "warnings": 939,
+    "errors": 0,
+    "ownedDiagnosticSites": 0,
+    "msbuildReportedSeconds": 388.51,
+    "configuration": "Release",
+    "analyzerProfile": "Full",
+    "isolated": true,
+    "maxNodes": 1,
+    "lockedNoRestore": true
+  },
+  "windows": {
+    "freezeSha256": "fff822e1a4ab06b622d56032f79448573345ebdc168414690c262f2c07a005a1",
+    "framework": "net10.0-windows10.0.19041.0",
+    "exitCode": 0,
+    "phase": "windows-build",
+    "startedUtc": "2026-10-19T13:36:18.8133756Z",
+    "project": "src/NeversoftMultitool/NeversoftMultitool.csproj",
+    "log": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-sfx-cancellation-20261019\\qualification-r3\\windows-build.log",
+    "finishedUtc": "2026-10-19T13:41:21.8517028Z",
+    "warnings": 289,
+    "errors": 0,
+    "ownedDiagnosticSites": 0,
+    "msbuildReportedSeconds": 300.79,
+    "configuration": "Release",
+    "analyzerProfile": "Full",
+    "isolated": true,
+    "maxNodes": 1,
+    "platform": "x64",
+    "lockedNoRestore": true,
+    "actualOutputDirectory": "src/NeversoftMultitool/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64"
+  },
+  "tests": {
+    "cases": 83,
+    "methods": 62,
+    "passed": 83,
+    "failed": 0,
+    "skipped": 0,
+    "newCasesOverall": 23,
+    "cohortFromR2": {
+      "retainedOriginalCases": 59,
+      "addedExistingNdsCases": 20,
+      "addedNewRegressionCases": 4
+    },
+    "runnerReportedSeconds": 3.859,
+    "accepted": true,
+    "timedOut": false,
+    "processAbsent": true,
+    "leaseReleased": true,
+    "executedPayloadHashes": {
+      "NeversoftMultitool.Tests.dll": "52fd2decf7c3f3c1b38d5c19e51c61499f4f49873c3ced9c20bb773a9d869d41",
+      "NeversoftMultitool.Tests.pdb": "3103457c58a7b82b045c1c0f1b6ccb54690fb3d5ff24d44e2abc802955c339fd",
+      "NeversoftMultitool.dll": "b5f282f1cdadc21dd641398fde91bf7750621d49c2e4d92b1ad317199acaf420",
+      "NeversoftMultitool.pdb": "70333f583ed89d7a2cc98a71990c3e2febd718d5205ac60ac44cdb6ef9661fa5"
+    },
+    "actualPerMethod": {
+      "NeversoftMultitool.Tests.Core.Formats.Texture.TextureSourceCountingTests.PreCanceledCountDoesNotReadInput": 3,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxExtractorTests.EnumerateSamples_NonzeroIncompleteCueTail_IsRejected": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxExtractorTests.CanExtract_DirectKatReference_ReturnsTrue": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.ExploreSourceLifetimeTests.IncompleteFolderScanRetainsSourceUntilDisposed": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxCueCancellationTests.CancellationDuringSheetResolutionDoesNotSelectRawFallback": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxExtractorTests.ProbeAudio_SfxResolved_Supported": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxExtractorTests.ExtractToWav_DirectReference_WritesCueNamedFiles": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxCueSheetBatchExporterTests.TryExtractToWav_ReversedSheets_ProduceTheSameRelativePathSet": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxCueSheetBatchExporterTests.TryExtractToWav_NoTrueCueSheets_SignalsRawFallbackWithoutWriting": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxExtractorTests.CanExtract_MissingCompanion_ReturnsFalse": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Nds.NdsTexturePreviewTests.SourceCancellationPreservesOriginalFailure": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.TextureSourceCountingTests.GbcCountForwardsReadTimeCancellationAndDoesNotPoisonRetry": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Nds.NdsTexturePreviewTests.InvalidBankReturnsNullWithoutReadingCompanions": 3,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxExtractorTests.EnumerateSamples_AllowedCueTableEndings_ArePreserved": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxCueCancellationTests.PreCanceledBatchDoesNotSelectRawFallback": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxCueCancellationTests.LiveTokenPreservesResolvedCueOutput": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.TextureSourceCountingTests.NonPvrCountPreservesExistingByteReaderFailure": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxCueCancellationTests.CancellationBetweenPublishedCuesRetainsPriorOutputAndRetiresScratch": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxCueSheetBatchExporterTests.TryExtractToWav_MultipleSheetStems_AreTraversalAndDeviceNameSafe": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Nds.NdsTexturePreviewTests.TextureCountForwardsCancellationDuringCompanionValidation": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxCueSheetBatchExporterTests.TryExtractToWav_MultipleResolvedSheets_UsesPerSheetDirectoriesAndAggregatesWrites": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.ClosedPreviewAdmissionRetainsFailedCursorBeforeSource": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.SeekableSourceUsesRemainingRangeAndExactRectanglePixels": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.TextureSourceCountingTests.MalformedPvrKeepsZeroCountAndRetiresCursor": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.ExploreSourceLifetimeTests.RegisteredResourcesRetireInReverseOrderBeforeArchivesWithRetry": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxExtractorTempDirectoryTests.ExtractToWav_PreExistingLegacyTempDirectory_SurvivesSuccessfulExtraction": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxCueLayoutTests.Ps1Layout_IsUnchanged": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Nds.NdsTexturePreviewTests.TextureCountRetainsValidBankCountAndCachedCompanionReads": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxExtractorTests.EnumerateSamples_DirectReferenceSubset_UsesCueProgramReferences": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.AcceptedPreviewDrainRetriesCursorBeforeOriginalSource": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxExtractorTests.ProbeAudio_SfxMissingCompanion_Unsupported": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Nds.NdsTexturePreviewTests.ReadTimeCancellationStopsValidationAndPublication": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.TextureSourceCountingTests.PvrCountUsesOriginalStreamAndRetainsSource": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Nds.NdsTexturePreviewTests.InvalidSelectionReturnsNullAfterBankValidation": 3,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Nds.NdsTexturePreviewTests.RecoverableCompanionFailuresReturnNull": 4,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxCueSheetBatchExporterTests.TryExtractToWav_OneResolvedSheet_PreservesFlatBankCueLayout": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.ExploreSourceLifetimeTests.RejectedRegistrationLeavesTheResourceWithItsCaller": 3,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.TextureSourceCountingTests.InputCloseFailureRetainsOriginalFailureAndRetryOwner": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxExtractorTests.EnumerateSamples_VabBackedCue_UsesDefaultVabSampleRate": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxExtractorTests.EnumerateSamples_Thps2StyleCategoryCue_ResolvesThroughVabToneTable": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.PreCanceledSourceNeverOpensInput": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxCueCancellationTests.PreCanceledByteExtractionDoesNotPrepareOutput": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Nds.NdsTexturePreviewTests.SelectedRecordUsesValidatedCachedPixelsAndAlreadyReadBank": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxCueSheetBatchExporterTests.TryExtractToWav_MixedSheets_ExportsOnlyTrueSheetUsingSingleSheetLayout": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Nds.NdsTexturePreviewTests.PreCancellationStopsBeforeSourceAccess": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.ReadAndCloseFailuresRetainOriginalCausesAndRetryOwner": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Nds.NdsTexturePreviewTests.MissingOrWrongLengthCompanionRejectsBank": 3,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxCueSheetBatchExporterTests.TryExtractToWav_EmptySheetSet_SignalsRawFallback": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.ParallelCancellationRetainsMarkedPvrFailureBeforeNormalization": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxCueCancellationTests.PreCanceledFilesystemExtractionDoesNotProbeOrPrepareOutput": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.CancellationDuringSourceReadClosesCursor": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxCueCancellationTests.CancellationAtEndDoesNotReturnSuccess": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxCueSheetBatchExporterTests.TryExtractToWav_CollidingSheetNames_GetDistinctStableSafeDirectories": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.ReadFailurePreservesIdentityAndClosesInput": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.TextureSourceCountingTests.CancellationDuringPvrReadEscapesInsteadOfReturningZero": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.FragmentedForwardOnlySourceUsesBoundedReads": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.UnavailableResultClosesInput": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.SfxExtractorTests.EnumerateSamples_CompleteCueWithoutTerminator_IsRejected": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Nds.NdsTexturePreviewTests.DuplicatePixelIdentifiersDoNotReadTheCompanionAgain": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.FreshPreviewDrainJoinsLateRejectedSourceCleanup": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.PreviewInputRetainsSourceUntilExactFailedCursorCloses": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Nds.NdsTexturePreviewTests.UnsupportedCompressedRecordPreservesDecoderFailure": 1
+    }
+  },
+  "sourceBinding": {
+    "scope": "Eleven component C#documents,21PE/PDB occurrences:5portable,8Windows including3App sources,3tests,5test-deployed. All39frozen source/helper/build inputs and25locks are guarded. Actual GUI/CLI cancellation, image/media interaction and full repository/platform/release readiness remain outside this qualification.",
+    "testDeploymentMatched": true,
+    "freezeSha256": "fff822e1a4ab06b622d56032f79448573345ebdc168414690c262f2c07a005a1",
+    "windowsSourceCount": 8,
+    "qualifiedCases": 83,
+    "frozenInputCount": 39,
+    "componentSources": [
+      "src/NeversoftMultitool/App/Tabs/AudioConverterTabOperations.cs",
+      "src/NeversoftMultitool/CLI/AudioCommand.cs",
+      "src/NeversoftMultitool/Core/Formats/Audio/SfxExtractor.cs",
+      "src/NeversoftMultitool/Core/Formats/Audio/SfxCueSheetBatchExporter.cs",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxCueCancellationTests.cs",
+      "src/NeversoftMultitool/Core/Formats/Texture/TextureSourceDecoding.cs",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "src/NeversoftMultitool/App/Tabs/TextureTab.xaml.cs",
+      "src/NeversoftMultitool/App/Tabs/TextureTabTextureOperations.cs",
+      "src/NeversoftMultitool/Core/Formats/Texture/Nds/NdsTextureCompanions.cs",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Texture/Nds/NdsTexturePreviewTests.cs"
+    ],
+    "frozenLockCount": 25,
+    "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+    "testExecutionPayloadMatched": true,
+    "bindingPlanSha256": "41a886f867c0f12e9e08a76000c2c928f931d39c6204578c8b8eaa2a04d55201",
+    "portableSourceCount": 5,
+    "sourceBindingCount": 21.0,
+    "predecessorReceiptHashes": {
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-sfx-cancellation-20261019\\qualification-r3\\portable-build.log.json": "2d2ac27de4229b19ab9a7515fc0c9e1c423d2d9a75eca0e42e3642294457d1e6",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-sfx-cancellation-20261019\\qualification-r3\\windows-build.log.json": "1d934de0e54bf09fcac778822115663b7e6ee0cbb5c73df119822add767a34df",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-sfx-cancellation-20261019\\qualification-r3\\case-result.json": "6439b578db03d10bd658c85815c803c4216aaf56e4d4e065c5690f9036ee3253"
+    },
+    "testSourceCount": 3,
+    "bindings": {
+      "tests": {
+        "sources": {
+          "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+            "sha256": "4ba3cb5385b74076138e2829d83c08b8e809dcafda91fc26f2b855b682da9506"
+          },
+          "tests/NeversoftMultitool.Tests/Core/Formats/Texture/Nds/NdsTexturePreviewTests.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Texture/Nds/NdsTexturePreviewTests.cs",
+            "sha256": "432afc2e34b50fb92abdb81f1ded65c9318224ddc78e800998650e346a68b445"
+          },
+          "tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxCueCancellationTests.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxCueCancellationTests.cs",
+            "sha256": "b42cfca63ac0ab5fd65b49edc310f8778258cb474a654a9eb6034a23beeb7784"
+          }
+        },
+        "pdbGuid": "a82e6c0a-8dd9-4057-9b19-bd5ede5b408d",
+        "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\bin\\Release\\net10.0\\NeversoftMultitool.Tests.dll",
+        "pdbSha256": "3103457c58a7b82b045c1c0f1b6ccb54690fb3d5ff24d44e2abc802955c339fd",
+        "assemblySha256": "52fd2decf7c3f3c1b38d5c19e51c61499f4f49873c3ced9c20bb773a9d869d41",
+        "pdb": "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\bin\\Release\\net10.0\\NeversoftMultitool.Tests.pdb"
+      },
+      "testDeployed": {
+        "sources": {
+          "src/NeversoftMultitool/CLI/AudioCommand.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/CLI/AudioCommand.cs",
+            "sha256": "4355c5d104907eed3ee86a2444e42beed132575b6b04ede117bc0d12f392afd9"
+          },
+          "src/NeversoftMultitool/Core/Formats/Audio/SfxCueSheetBatchExporter.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/SfxCueSheetBatchExporter.cs",
+            "sha256": "8538777fbb08287b8ff1bf534df28f79be85191155184d6eb6df61ea4de3aa5d"
+          },
+          "src/NeversoftMultitool/Core/Formats/Texture/TextureSourceDecoding.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Texture/TextureSourceDecoding.cs",
+            "sha256": "01324d683e9beb2ed3a9236699cad750184226709b3f81778bdb3f952bcb111e"
+          },
+          "src/NeversoftMultitool/Core/Formats/Audio/SfxExtractor.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/SfxExtractor.cs",
+            "sha256": "c99b46a749447380897ef1a3ee97836539a79b565f0e41e4b5ffe903db954747"
+          },
+          "src/NeversoftMultitool/Core/Formats/Texture/Nds/NdsTextureCompanions.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Texture/Nds/NdsTextureCompanions.cs",
+            "sha256": "77ceccd9bbcbbbf24f54421b60929fac38ec68b5a0e6fb917b4474a1e2d671e2"
+          }
+        },
+        "pdbGuid": "b9c20d1a-1b3c-41e2-a23b-7a64a7077131",
+        "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\bin\\Release\\net10.0\\NeversoftMultitool.dll",
+        "pdbSha256": "70333f583ed89d7a2cc98a71990c3e2febd718d5205ac60ac44cdb6ef9661fa5",
+        "assemblySha256": "b5f282f1cdadc21dd641398fde91bf7750621d49c2e4d92b1ad317199acaf420",
+        "pdb": "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\bin\\Release\\net10.0\\NeversoftMultitool.pdb"
+      },
+      "portable": {
+        "sources": {
+          "src/NeversoftMultitool/CLI/AudioCommand.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/CLI/AudioCommand.cs",
+            "sha256": "4355c5d104907eed3ee86a2444e42beed132575b6b04ede117bc0d12f392afd9"
+          },
+          "src/NeversoftMultitool/Core/Formats/Audio/SfxCueSheetBatchExporter.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/SfxCueSheetBatchExporter.cs",
+            "sha256": "8538777fbb08287b8ff1bf534df28f79be85191155184d6eb6df61ea4de3aa5d"
+          },
+          "src/NeversoftMultitool/Core/Formats/Texture/TextureSourceDecoding.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Texture/TextureSourceDecoding.cs",
+            "sha256": "01324d683e9beb2ed3a9236699cad750184226709b3f81778bdb3f952bcb111e"
+          },
+          "src/NeversoftMultitool/Core/Formats/Audio/SfxExtractor.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/SfxExtractor.cs",
+            "sha256": "c99b46a749447380897ef1a3ee97836539a79b565f0e41e4b5ffe903db954747"
+          },
+          "src/NeversoftMultitool/Core/Formats/Texture/Nds/NdsTextureCompanions.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Texture/Nds/NdsTextureCompanions.cs",
+            "sha256": "77ceccd9bbcbbbf24f54421b60929fac38ec68b5a0e6fb917b4474a1e2d671e2"
+          }
+        },
+        "pdbGuid": "b9c20d1a-1b3c-41e2-a23b-7a64a7077131",
+        "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0\\NeversoftMultitool.dll",
+        "pdbSha256": "70333f583ed89d7a2cc98a71990c3e2febd718d5205ac60ac44cdb6ef9661fa5",
+        "assemblySha256": "b5f282f1cdadc21dd641398fde91bf7750621d49c2e4d92b1ad317199acaf420",
+        "pdb": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0\\NeversoftMultitool.pdb"
+      },
+      "windows": {
+        "sources": {
+          "src/NeversoftMultitool/CLI/AudioCommand.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/CLI/AudioCommand.cs",
+            "sha256": "4355c5d104907eed3ee86a2444e42beed132575b6b04ede117bc0d12f392afd9"
+          },
+          "src/NeversoftMultitool/App/Tabs/AudioConverterTabOperations.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/App/Tabs/AudioConverterTabOperations.cs",
+            "sha256": "9bc20904e6d9ef4368753eedf407c84adf00c77245f1be9749940ce9272d73a9"
+          },
+          "src/NeversoftMultitool/Core/Formats/Audio/SfxExtractor.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/SfxExtractor.cs",
+            "sha256": "c99b46a749447380897ef1a3ee97836539a79b565f0e41e4b5ffe903db954747"
+          },
+          "src/NeversoftMultitool/App/Tabs/TextureTab.xaml.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/App/Tabs/TextureTab.xaml.cs",
+            "sha256": "fabb9ef056f05173b47d51dd5635a6374c95b04069cf25f8c68114f6a4876b17"
+          },
+          "src/NeversoftMultitool/Core/Formats/Texture/TextureSourceDecoding.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Texture/TextureSourceDecoding.cs",
+            "sha256": "01324d683e9beb2ed3a9236699cad750184226709b3f81778bdb3f952bcb111e"
+          },
+          "src/NeversoftMultitool/Core/Formats/Audio/SfxCueSheetBatchExporter.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/SfxCueSheetBatchExporter.cs",
+            "sha256": "8538777fbb08287b8ff1bf534df28f79be85191155184d6eb6df61ea4de3aa5d"
+          },
+          "src/NeversoftMultitool/App/Tabs/TextureTabTextureOperations.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/App/Tabs/TextureTabTextureOperations.cs",
+            "sha256": "8166c3fb6dfaf203bc79c63632217618aaf3e7204b972f593859fab6ba527ace"
+          },
+          "src/NeversoftMultitool/Core/Formats/Texture/Nds/NdsTextureCompanions.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Texture/Nds/NdsTextureCompanions.cs",
+            "sha256": "77ceccd9bbcbbbf24f54421b60929fac38ec68b5a0e6fb917b4474a1e2d671e2"
+          }
+        },
+        "pdbGuid": "c6a929c4-7231-476c-a25d-753f06d3c270",
+        "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\x64\\Release\\net10.0-windows10.0.19041.0\\win-x64\\NeversoftMultitool.dll",
+        "pdbSha256": "f89f855665ebc4d58efeb190050597e874007b856f3e82c5ffa36133b3492824",
+        "assemblySha256": "5ac03e47703fed1a5f14ea2f0b05a4c1b501ecaa9d06595396cc3b54035603fc",
+        "pdb": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\x64\\Release\\net10.0-windows10.0.19041.0\\win-x64\\NeversoftMultitool.pdb"
+      }
+    },
+    "head": "202cc1f4e824f7fcb026136a513ecfaf6e9e2592",
+    "sourceInventoryCount": 11,
+    "windowsOnlyAppSourcesBound": true
+  },
+  "diagnostics": {
+    "portableBuildWarnings": 939,
+    "windowsBuildWarnings": 289,
+    "ownedDocuments": 11,
+    "ownedDiagnosticSitesPortable": 0,
+    "ownedDiagnosticSitesWindows": 0,
+    "method": "Compared actual compiler/analyzer diagnostic path occurrences against all eleven exact candidate paths in both preserved build logs.",
+    "scope": "No repository-wide zero-warning or debt-clearance claim."
+  },
+  "preservation": {
+    "frozenSourceHelperBuildInputs": 39,
+    "frozenLocks": 25,
+    "indexSha256": "da64cb2eae13dc8da1fe0ff5be8de59e096cd78da1af8ab43a9cc9d81b502080",
+    "readmeSha256": "7084c3610e3e5e9498cf3fe6a68535008b54b7bd13d2c4fdd9403b1efd1b425d",
+    "inheritedStagedDeletions": [
+      "D\ttools/corpus/SampleGenerator/SampleGeneratorBuildOperations.cs",
+      "D\ttools/corpus/SampleGenerator/SampleGeneratorDiscOperations.cs",
+      "D\ttools/corpus/SampleGenerator/SampleGeneratorTypes.cs",
+      "D\ttools/corpus/SampleGenerator/SampleGeneratorXboxIsoOperations.cs"
+    ],
+    "statement": "Documentation writes only; qualification sources, locks, index, README, pins and unrelated dirty source were not modified."
+  },
+  "historicalR2": {
+    "freezeSha256": "63e70c4f08a11e81334259f291a7f647d60cdae8c69a4e59a491cd3f1da67b5c",
+    "evidenceHashes": {
+      "qualification-freeze.json": "63e70c4f08a11e81334259f291a7f647d60cdae8c69a4e59a491cd3f1da67b5c",
+      "tests-plan.json": "eb545c0c468c0489719292d730bb55f627d080ecb1c78513a013a588e08bf961",
+      "portable-build.log": "90554311bc208e06daeccc1085df632c92b4d3c011570642010036268a86ee84",
+      "portable-build.log.json": "ce59214fb8c57c3723178d33b211b7b3e7245b2842eaa2084636dc36bf8b7c19",
+      "case-result.json": "d2afd42ac28b218087f7757fda756b544cb96977942ffeb58eb918fd133f39eb",
+      "cases.json": "65f64b592f8f22822e45860c5b153b453adf0e03b931a55ae3e2196bcc71cf64",
+      "cases.log": "4d4372ffbd6ae0280de172929db3af29e210739b0cc9bce8fd0370cc55bacdd0"
+    },
+    "interpretation": "R2 portable942/0 and59-case results remain historical; introduced token-forwarding diagnostics were corrected before this R3 qualification."
+  },
+  "callableReviews": [
+    {
+      "path": "docs/complexity/sfx-texture-count-cancellation-v1.json",
+      "sha256": "3720b945eb13133ed9510801faff9fdda10fd189c7aa2732b4de0c8619583ce1",
+      "callableCount": 86
+    },
+    {
+      "path": "docs/complexity/sfx-texture-count-cancellation-v2.json",
+      "sha256": "5664bccc140f38a3618a6a083eed353a5c0e74ec75d4cae19495a1d090f3feeb",
+      "callableCount": 10
+    }
+  ],
+  "callableReviewLimit": "v1 retains its original source attribution; v2 supersedes the changed counter assessment and adds only the NDS/counter regression slices. Overlapping rows are not additive repository coverage.",
+  "limits": [
+    "Cancellation is cooperative around synchronous cue resolution/decoding; no instantaneous interruption or decoder-wide token support is claimed.",
+    "PVR counting uses the existing source-based encoded read route; decoded pixel surfaces and other format-specific arrays/caches remain. This is not allocation-free counting or a memory/throughput benchmark.",
+    "Existing real SFX resolution/layout corpus cases remain deferred as unchanged paths; available fixtures are not claimed missing. Synthetic KAT/VAB decode and WAV publication/cancellation are covered.",
+    "Live GUI/CLI cancellation, source replacement/background-count interaction, native startup, other operating systems, published binaries and release readiness remain open.",
+    "No new SDK/test/native/GUI/corpus workload or public publication was performed by this documentation."
+  ]
+}
