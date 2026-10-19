@@ -96,36 +96,84 @@ public static class SfxExtractor
             stem);
     }
 
-    public static AudioConvertResult ExtractToWav(string inputPath, string outputDir)
+    /// <summary>Exports filesystem-resolved cues with the original stem and no cancellation request.</summary>
+    /// <param name="inputPath">Original SFX path used by the existing companion resolver.</param>
+    /// <param name="outputDir">Caller-owned destination; only the invocation's unique scratch directory is retired.</param>
+    /// <returns>The existing completed-sample and failure accounting.</returns>
+    public static AudioConvertResult ExtractToWav(string inputPath, string outputDir) =>
+        ExtractToWav(inputPath, outputDir, CancellationToken.None);
+
+    /// <summary>Resolves one filesystem input and exports cues while observing the owning job's cancellation.</summary>
+    /// <param name="inputPath">Original SFX path used by the existing companion resolver.</param>
+    /// <param name="outputDir">Caller-owned destination.</param>
+    /// <param name="cancellationToken">Checked before resolution, between cues and before each completed sample is published.</param>
+    /// <returns>The existing result; completed WAVs remain when a later cue is canceled.</returns>
+    /// <exception cref="OperationCanceledException">The owning request canceled; no raw-bank fallback is requested.</exception>
+    public static AudioConvertResult ExtractToWav(string inputPath, string outputDir, CancellationToken cancellationToken)
     {
-        return ExtractToWav(inputPath, Path.GetFileNameWithoutExtension(inputPath), outputDir);
+        cancellationToken.ThrowIfCancellationRequested();
+        return ExtractToWav(inputPath, Path.GetFileNameWithoutExtension(inputPath), outputDir, cancellationToken);
     }
 
-    /// <summary>Filesystem variant with an explicit output stem for collision-safe batch conversion.</summary>
-    public static AudioConvertResult ExtractToWav(string inputPath, string stem, string outputDir)
-    {
-        if (!SfxPathResolver.TryResolvePlan(inputPath, out var plan, out var error))
-        {
-            return new AudioConvertResult { ErrorMessage = error };
-        }
+    /// <summary>Retains the filesystem variant's explicit output stem and original no-token behavior.</summary>
+    /// <param name="inputPath">Original SFX path.</param><param name="stem">The preplanned output stem.</param>
+    /// <param name="outputDir">Caller-owned destination.</param><returns>The existing cue extraction result.</returns>
+    public static AudioConvertResult ExtractToWav(string inputPath, string stem, string outputDir) =>
+        ExtractToWav(inputPath, stem, outputDir, CancellationToken.None);
 
-        return ExtractToWavCore(plan, stem, outputDir);
+    /// <summary>Resolves filesystem companions once and cancels before publishing an interrupted cue.</summary>
+    /// <param name="inputPath">Original SFX path.</param><param name="stem">The preplanned output stem.</param>
+    /// <param name="outputDir">Caller-owned destination; earlier completed WAVs are retained.</param>
+    /// <param name="cancellationToken">Cancels between resolution, decoding and publication boundaries.</param>
+    /// <returns>The unchanged completed-sample or resolution-error result.</returns>
+    /// <exception cref="OperationCanceledException">The owning job canceled; synchronous resolution/decoding first drains.</exception>
+    public static AudioConvertResult ExtractToWav(string inputPath, string stem, string outputDir,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var resolved = SfxPathResolver.TryResolvePlan(inputPath, out var plan, out var error);
+        cancellationToken.ThrowIfCancellationRequested();
+        return resolved ? ExtractToWavCore(plan, stem, outputDir, cancellationToken)
+            : new AudioConvertResult { ErrorMessage = error };
     }
 
-    /// <summary>In-memory variant of <see cref="ExtractToWav(string, string)" />.</summary>
-    public static AudioConvertResult ExtractToWav(
-        byte[] sfxData, string stem, SfxBankBytes? bankBytes, string outputDir)
-    {
-        if (!SfxByteBankResolver.TryResolvePlanFromBytes(sfxData, bankBytes, out var plan, out var error))
-        {
-            return new AudioConvertResult { ErrorMessage = error };
-        }
+    /// <summary>Preserves the original in-memory companion and output behavior without a cancellation request.</summary>
+    /// <param name="sfxData">Borrowed complete SFX bytes.</param><param name="stem">The preplanned output stem.</param>
+    /// <param name="bankBytes">The explicitly resolved companion bank, or null for the existing resolution failure.</param>
+    /// <param name="outputDir">Caller-owned destination.</param><returns>The unchanged extraction result.</returns>
+    public static AudioConvertResult ExtractToWav(byte[] sfxData, string stem, SfxBankBytes? bankBytes, string outputDir) =>
+        ExtractToWav(sfxData, stem, bankBytes, outputDir, CancellationToken.None);
 
-        return ExtractToWavCore(plan, stem, outputDir);
+    /// <summary>Exports borrowed source bytes under the existing mapping and output rules with cooperative cancellation.</summary>
+    /// <param name="sfxData">Borrowed complete SFX bytes; no caller data is mutated or retained beyond the call.</param>
+    /// <param name="stem">The preplanned output stem.</param><param name="bankBytes">The explicitly resolved companion bank.</param>
+    /// <param name="outputDir">Caller-owned destination; earlier published WAVs remain after cancellation.</param>
+    /// <param name="cancellationToken">Cancels between synchronous resolution, sample decoding and publication.</param>
+    /// <returns>The unchanged extraction result for completed work.</returns>
+    /// <exception cref="OperationCanceledException">The owning job canceled before the next output publication.</exception>
+    public static AudioConvertResult ExtractToWav(byte[] sfxData, string stem, SfxBankBytes? bankBytes, string outputDir,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var resolved = SfxByteBankResolver.TryResolvePlanFromBytes(sfxData, bankBytes, out var plan, out var error);
+        cancellationToken.ThrowIfCancellationRequested();
+        return resolved ? ExtractToWavCore(plan, stem, outputDir, cancellationToken)
+            : new AudioConvertResult { ErrorMessage = error };
     }
 
-    private static AudioConvertResult ExtractToWavCore(SfxExtractionPlan plan, string stem, string outputDir)
+    /// <summary>Decodes one cue into invocation-owned scratch and checks cancellation before moving it to the final destination.</summary>
+    /// <param name="plan">The existing resolved source and original-order cue mappings, borrowed through completion.</param>
+    /// <param name="stem">The existing output naming stem.</param>
+    /// <param name="outputDir">Caller-owned output; only this call's unique scratch child is deleted.</param>
+    /// <param name="cancellationToken">Cancels before creation, between cues and after each synchronous decode drains.</param>
+    /// <returns>The original count/result once all cues complete.</returns>
+    /// <exception cref="OperationCanceledException">Cancellation leaves earlier completed WAVs and retires the current scratch file.</exception>
+    /// <remarks>Cancellation cannot interrupt a blocked filesystem call or one synchronous sample decoder.
+    /// The decoder closes its writer before returning. No background task or source ownership is introduced.</remarks>
+    internal static AudioConvertResult ExtractToWavCore(SfxExtractionPlan plan, string stem, string outputDir,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var outDir = Path.Combine(outputDir, stem);
         // This directory is unconditionally removed in the finally block, so
         // give this invocation a name that it owns instead of reusing a
@@ -139,12 +187,14 @@ public static class SfxExtractor
 
             foreach (var mapping in plan.Mappings)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var tempPath = SfxPathResolver.ExtractBankSampleToWav(
                     plan.BankSource,
                     mapping.BankSample.ExternalIndex,
                     tempDir,
                     mapping.EffectiveSampleRate,
                     stem);
+                cancellationToken.ThrowIfCancellationRequested();
                 if (tempPath == null || !File.Exists(tempPath))
                 {
                     continue;
@@ -152,9 +202,11 @@ public static class SfxExtractor
 
                 Directory.CreateDirectory(outDir);
                 var finalPath = Path.Combine(outDir, $"{mapping.CueIndex:D3}.wav");
+                cancellationToken.ThrowIfCancellationRequested();
                 File.Move(tempPath, finalPath, true);
                 filesWritten++;
             }
+            cancellationToken.ThrowIfCancellationRequested();
 
             return new AudioConvertResult
             {

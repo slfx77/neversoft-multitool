@@ -88,7 +88,7 @@ public static class NdsTextureCompanions
     /// <param name="textures">The validated records, or an empty list when admission fails.</param>
     /// <param name="texels">The same cached reader used to validate all declared lengths.</param>
     /// <returns>Whether the original bank and companion-length requirements pass.</returns>
-    private static bool TryParseBank(
+    internal static bool TryParseBank(
         AssetSource source, byte[] data,
         out IReadOnlyList<NdsTextureEntry> textures, out Func<uint, byte[]?> texels, CancellationToken token)
     {

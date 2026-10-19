@@ -387,7 +387,7 @@ public static class AudioCommand
         {
             if (extension == ".sfx")
             {
-                return SfxExtractor.ExtractToWav(file, outputDirectory);
+                return SfxExtractor.ExtractToWav(file, outputDirectory, cancellationToken);
             }
             if (extension is ".vid" or ".ogg")
             {
@@ -402,7 +402,7 @@ public static class AudioCommand
 
         if (extension == ".sfx")
         {
-            return SfxExtractor.ExtractToWav(file, outputStem, outputDirectory);
+            return SfxExtractor.ExtractToWav(file, outputStem, outputDirectory, cancellationToken);
         }
         if (extension == ".seq")
         {

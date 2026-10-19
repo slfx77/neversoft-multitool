@@ -1,9 +1,14 @@
 using NeversoftMultitool.Core.Formats.Font;
+using NeversoftMultitool.Core.Formats.Gbc;
+using NeversoftMultitool.Core.Formats.Texture.Gba;
 using NeversoftMultitool.Core.Formats.Texture.N64;
+using NeversoftMultitool.Core.Formats.Texture.Nds;
 using NeversoftMultitool.Core.Formats.Texture.Ngc;
 using NeversoftMultitool.Core.Formats.Texture.NextGen;
 using NeversoftMultitool.Core.Formats.Texture.Ps2;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.ZoneTex;
+using NeversoftMultitool.Core.Formats.Texture.Psx;
+using NeversoftMultitool.Core.Formats.Texture.Pvr;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
 
 namespace NeversoftMultitool.Core.Formats.Texture;
@@ -23,6 +28,61 @@ internal static class TextureSourceDecoding
         ".tex.ps2", ".img.ps2", ".tex.stex.ngc", ".stex.ngc", ".tex.ngc", ".img.ngc", ".stex",
         ".tex.n64", ".tex.psp", ".img.psp"
     ];
+
+    /// <summary>Counts the same supported decoded textures used by browsing without copying a streamed PVR input.</summary>
+    /// <param name="source">The original source, whose owner remains retained through decoding and cursor retirement.</param>
+    /// <param name="format">The existing detected format; no new format inference or admission is introduced.</param>
+    /// <param name="cancellationToken">Cancels before and after synchronous parsing and during supported streaming reads.</param>
+    /// <returns>The original supported-texture count, including zero for a parser's recovered failure.</returns>
+    /// <exception cref="OperationCanceledException">The source request was canceled before publication.</exception>
+    /// <exception cref="IOException">Input reading or retirement fails; marked retirement must be retained by the caller.</exception>
+    /// <remarks>PVR retains its existing decoded RGBA allocation and decoder limits. Other formats keep their existing
+    /// byte-based readers and GBC cache. This method neither normalizes exceptions nor takes source ownership.</remarks>
+    internal static int CountTextures(AssetSource source, TextureFileFormat format,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        int count;
+        if (format == TextureFileFormat.GbcImages)
+        {
+            count = GbcTextureSourceCache.Get(source, cancellationToken).Entries.Count;
+        }
+        else if (format == TextureFileFormat.Pvr)
+        {
+            count = PvrFileDecoder.DecodeToRgba(source, cancellationToken) is not null ? 1 : 0;
+        }
+        else
+        {
+            var data = source.ReadBytes();
+            cancellationToken.ThrowIfCancellationRequested();
+            count = format switch
+            {
+                TextureFileFormat.StandardImage => CountParsedTextures(StandardImageFile.Parse(data)),
+                TextureFileFormat.InfospaceImages => CountParsedTextures(InfospaceImageBank.Parse(data)),
+                TextureFileFormat.Ps2Tex => CountParsedTextures(Ps2TextureParser.Parse(data)),
+                TextureFileFormat.NgcTex => CountParsedTextures(NgcTexFile.Parse(data)),
+                TextureFileFormat.NextGenTex => CountParsedTextures(ParseNextGenTextures(source, data)),
+                TextureFileFormat.Ps3Img => CountParsedTextures(Ps3ImgFile.Parse(source, data)),
+                TextureFileFormat.XbxTex or TextureFileFormat.XbxImg or TextureFileFormat.Thps4PcDatImg =>
+                    CountParsedTextures(ParseXbxTextures(data, format)),
+                TextureFileFormat.N64Tex => N64TexFile.IsN64Texture(data) ? 1 : 0,
+                TextureFileFormat.Fnt => TryParseFnt(data)?.Glyphs.Length ?? 0,
+                TextureFileFormat.GbaImage => GbaRomImages.ScanFullScreenImages(data).Count,
+                TextureFileFormat.NdsTextureBank =>
+                    NdsTextureCompanions.TryParseBank(source, data, out var nds, out _, cancellationToken) ? nds.Count : 0,
+                _ => PsxLibrary.EnumerateTextures(data).Count
+            };
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return count;
+    }
+
+    /// <summary>Retains the established success and decoded-pixel admission for parsed texture dictionaries.</summary>
+    /// <param name="result">The original parser result, including metadata-only rows.</param>
+    /// <returns>Only textures with decoded pixels when the parser reports success.</returns>
+    private static int CountParsedTextures(Ps2TexResult result) =>
+        result.Success ? result.Textures.Count(static texture => texture.Pixels is not null) : 0;
 
     /// <summary>Returns the existing parsed font or null for an unsupported font payload.</summary>
     /// <param name="data">The original reader payload.</param>
