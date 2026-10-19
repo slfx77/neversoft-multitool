@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.ExceptionServices;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
@@ -6,6 +7,7 @@ using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Settings;
@@ -29,7 +31,7 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
     private readonly Action<Exception> _failure;
     private readonly Dictionary<IListEntry, AudioBrowserTile> _tiles = new(ReferenceEqualityComparer.Instance);
     private readonly BrowserFilterController<AudioBrowserTile> _filter;
-    private readonly List<MediaInputOwner> _retiring = [];
+    private readonly RetainedAsyncDisposal _retiring = new();
     private IReadOnlyList<AudioFileEntry> _parents = [];
     private IStringCatalog _catalog = ExploreStrings.Create();
     private LocalizationController? _localization;
@@ -184,8 +186,8 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
             if (loader is not null) { owners.Add(loader); }
             if (producer is not null) { owners.Add(producer); }
             if (lease is not null) { owners.Add(lease); }
-            _retiring.Add(new MediaInputOwner([.. owners]));
-            try { await RetireOwnersAsync(); }
+            var retiring = _retiring.Own(new MediaInputOwner([.. owners]));
+            try { await RetireOwnersAsync(retiring); }
             catch (Exception cleanup) { throw new AggregateException(failure, cleanup); }
             throw;
         }
@@ -476,44 +478,57 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
     /// <returns>Completion after retained cleanup attempts finish.</returns>
     private async Task ClearCoreAsync()
     {
-        _source = null;
-        _checks = null;
-        _gallery.ClearPreviewFocus();
-        _loader = null;
-        if (_owner is { } owner) { _retiring.Add(owner); _owner = null; }
-        _filter.ReplaceItems([]);
-        _types.ReplaceOptions([]);
-        foreach (var parent in _parents) { parent.PropertyChanged -= OnParentChanged; }
-        foreach (var tile in _tiles.Values)
+        IAsyncDisposable? retiring = null;
+        if (_owner is { } owner)
         {
-            tile.PropertyChanged -= OnTileMetadataChanged;
-            tile.Dispose();
+            retiring = _retiring.Own(owner);
+            _owner = null;
         }
-        _tiles.Clear();
-        _parents = [];
-        if (!_disposed) { _gallery.ResetScrollPositions(); }
-        Exception? checkFailure = null;
-        try { ChecksChanged?.Invoke(this, EventArgs.Empty); }
-        catch (Exception error) { checkFailure = error; }
-        try { await RetireOwnersAsync(); }
-        catch (Exception cleanup) when (checkFailure is not null)
+        ExceptionDispatchInfo? presentationFailure = null;
+        try
         {
-            throw new AggregateException("Audio check presentation and artwork retirement failed.", checkFailure, cleanup);
+            _source = null;
+            _checks = null;
+            _gallery.ClearPreviewFocus();
+            _loader = null;
+            _filter.ReplaceItems([]);
+            _types.ReplaceOptions([]);
+            foreach (var parent in _parents) { parent.PropertyChanged -= OnParentChanged; }
+            foreach (var tile in _tiles.Values)
+            {
+                tile.PropertyChanged -= OnTileMetadataChanged;
+                tile.Dispose();
+            }
+            _tiles.Clear();
+            _parents = [];
+            if (!_disposed) { _gallery.ResetScrollPositions(); }
+            ChecksChanged?.Invoke(this, EventArgs.Empty);
         }
-        if (checkFailure is not null)
+        catch (Exception error)
         {
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(checkFailure);
+            // Native callbacks must not strand the captured owner's first cleanup attempt.
+            presentationFailure = ExceptionDispatchInfo.Capture(error);
         }
+        try { await RetireOwnersAsync(retiring); }
+        catch (Exception cleanup) when (presentationFailure is not null)
+        {
+            throw new AggregateException("Audio check presentation and artwork retirement failed.",
+                presentationFailure.SourceException, cleanup);
+        }
+        presentationFailure?.Throw();
     }
 
-    /// <summary>Retries unfinished ordered cleanup without repeating already successful releases.</summary>
+    /// <summary>Retries previous failures and separately releases the captured ordered owner once.</summary>
+    /// <param name="retiring">The just-detached owner handle, excluded from Shared's earlier-failure snapshot.</param>
     /// <returns>Completion or the original retained cleanup failures.</returns>
-    private async Task RetireOwnersAsync()
+    private async Task RetireOwnersAsync(IAsyncDisposable? retiring)
     {
         List<Exception> failures = [];
-        foreach (var owner in _retiring.ToArray())
+        try { await _retiring.RetryFailedAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        if (retiring is not null)
         {
-            try { await owner.DisposeAsync(); _retiring.Remove(owner); }
+            try { await retiring.DisposeAsync(); }
             catch (Exception error) { failures.Add(error); }
         }
         if (failures.Count > 0) { throw new AggregateException("Audio artwork retirement failed.", failures); }

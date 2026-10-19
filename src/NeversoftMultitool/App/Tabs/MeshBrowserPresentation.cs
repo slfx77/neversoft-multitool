@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using System.Runtime.ExceptionServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Settings;
@@ -29,7 +31,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     private readonly BrowserFilterController<MeshBrowserTile> _filter;
     private readonly BrowserTypeFilterSelection _typeSelection = new();
     private readonly BrowserTypeFilterControl _typeFilters = new();
-    private readonly List<MediaInputOwner> _retiringOwners = [];
+    private readonly RetainedAsyncDisposal _retiringOwners = new();
     private IReadOnlyList<MeshFileEntry> _entries = [];
     private IStringCatalog _catalog = ExploreStrings.Create();
     private LocalizationController? _localization;
@@ -188,8 +190,8 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
             {
                 owners.Add(lease);
             }
-            _retiringOwners.Add(new MediaInputOwner([.. owners]));
-            try { await RetireOwnersAsync(); }
+            var retiring = _retiringOwners.Own(new MediaInputOwner([.. owners]));
+            try { await RetireOwnersAsync(retiring); }
             catch (Exception cleanupError) { throw new AggregateException(creationError, cleanupError); }
             throw;
         }
@@ -446,38 +448,61 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     /// <returns>Completion after every retained owner has been attempted.</returns>
     private async Task ClearCoreAsync()
     {
-        _active = false;
-        _source = null;
-        _gallery.ClearPreviewFocus();
-        _loader = null;
-        if (_owner is { } owner) { _retiringOwners.Add(owner); _owner = null; }
-        _filter.ReplaceItems([]);
-        _updatingTypes = true;
-        try { _typeSelection.ReplaceOptions([]); }
-        finally { _updatingTypes = false; }
-        _visible.Clear();
-        foreach (var pair in _tiles)
+        IAsyncDisposable? retiring = null;
+        if (_owner is { } owner)
         {
-            pair.Key.PropertyChanged -= OnEntryChanged;
-            pair.Value.Dispose();
+            retiring = _retiringOwners.Own(owner);
+            _owner = null;
         }
-        _tiles.Clear();
-        _entries = [];
-        if (!_disposed)
+        ExceptionDispatchInfo? presentationFailure = null;
+        try
         {
-            _gallery.ResetScrollPositions();
+            _active = false;
+            _source = null;
+            _gallery.ClearPreviewFocus();
+            _loader = null;
+            _filter.ReplaceItems([]);
+            _updatingTypes = true;
+            try { _typeSelection.ReplaceOptions([]); }
+            finally { _updatingTypes = false; }
+            _visible.Clear();
+            foreach (var pair in _tiles)
+            {
+                pair.Key.PropertyChanged -= OnEntryChanged;
+                pair.Value.Dispose();
+            }
+            _tiles.Clear();
+            _entries = [];
+            if (!_disposed)
+            {
+                _gallery.ResetScrollPositions();
+            }
         }
-        await RetireOwnersAsync();
+        catch (Exception error)
+        {
+            // Native callbacks must not strand the captured owner's first cleanup attempt.
+            presentationFailure = ExceptionDispatchInfo.Capture(error);
+        }
+        try { await RetireOwnersAsync(retiring); }
+        catch (Exception cleanup) when (presentationFailure is not null)
+        {
+            throw new AggregateException("Mesh browser presentation and source retirement failed.",
+                presentationFailure.SourceException, cleanup);
+        }
+        presentationFailure?.Throw();
     }
 
-    /// <summary>Uses Shared ordered retirement to retry failed prerequisites without repeating successful cleanup.</summary>
+    /// <summary>Retries previous failures and separately releases the captured ordered owner once.</summary>
+    /// <param name="retiring">The just-detached owner handle, excluded from Shared's earlier-failure snapshot.</param>
     /// <returns>Completion, or all current cleanup failures with ownership retained.</returns>
-    private async Task RetireOwnersAsync()
+    private async Task RetireOwnersAsync(IAsyncDisposable? retiring)
     {
         List<Exception> failures = [];
-        foreach (var owner in _retiringOwners.ToArray())
+        try { await _retiringOwners.RetryFailedAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        if (retiring is not null)
         {
-            try { await owner.DisposeAsync(); _retiringOwners.Remove(owner); }
+            try { await retiring.DisposeAsync(); }
             catch (Exception error) { failures.Add(error); }
         }
         if (failures.Count > 0)
