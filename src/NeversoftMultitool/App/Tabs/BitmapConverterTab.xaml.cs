@@ -7,6 +7,7 @@ using NeversoftMultitool.Core.Formats.Rle;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Workflows;
@@ -23,7 +24,9 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     private readonly List<RleFileEntry> _files = [];
     private readonly BitmapBrowserPresentation _browser;
     private readonly ExclusiveWorkflowOperation _conversion;
-    private readonly List<IAsyncDisposable> _retired = [];
+    // A native callback can fail before the first attempt; keep those sources reachable until the drain stage.
+    private readonly List<IAsyncDisposable> _pendingSourceRetirements = [];
+    private readonly RetainedAsyncDisposal _retiredSources = new();
     private static readonly RetainedWorkflowOperationMessages InputMessages = new(
         "No bitmap conversion action owns input retirement.",
         "The bitmap conversion action has already drained.",
@@ -203,7 +206,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         _preview = null;
         if (_source is { } source)
         {
-            _retired.Add(source);
+            _pendingSourceRetirements.Add(source);
         }
         _source = null;
         _sourceReady = false;
@@ -240,9 +243,24 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
                 _scanOperation = null;
             }
         }
-        foreach (var owner in _retired.ToArray())
+        var pending = _pendingSourceRetirements.ToArray();
+        var firstAttempts = new IAsyncDisposable?[pending.Length];
+        for (var index = 0; index < pending.Length; index++)
         {
-            try { await owner.DisposeAsync(); _retired.Remove(owner); }
+            try
+            {
+                firstAttempts[index] = _retiredSources.Own(pending[index]);
+                _pendingSourceRetirements.Remove(pending[index]);
+            }
+            catch (Exception error) { failures.Add(error); }
+        }
+        // Publish all initial handles before callbacks; reentrant retries exclude these unattempted sources.
+        try { await _retiredSources.RetryFailedAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        foreach (var attempt in firstAttempts)
+        {
+            if (attempt is null) continue;
+            try { await attempt.DisposeAsync(); }
             catch (Exception error) { failures.Add(error); }
         }
         try { await RetireConversionInputsAsync(); }
