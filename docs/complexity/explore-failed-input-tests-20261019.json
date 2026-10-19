@@ -1,0 +1,193 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-19T21:54:11.376559+00:00",
+  "baseCommit": "ec574ebc0c8a85cb82a6506d66dad71fac294d43",
+  "status": "SOURCE REVIEW ONLY; no SDK/build/test/native/GUI execution",
+  "scope": "Exactly two new test methods and six contained test lambdas in existing ExploreSourceLifetimeTests.cs; no helper, production, prior Bitmap-tool, project, lock, pin, README or index changes.",
+  "callableCount": 8,
+  "inputDefinitions": {
+    "B": "Synthetic WAD bytes authored by existing ExploreArchiveOwnershipFixture; one two-byte entry in the cancellation/retry fact.",
+    "N": "Two retained failed-input adapters: latest succeeds once and earlier fails once before its explicit retry.",
+    "A": "One existing observed nested archive and one registered observed resource.",
+    "F": "One original IOException, asserted by object identity through the real first disposal."
+  },
+  "sourceFiles": [
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/ExploreSourceLifetimeTests.cs",
+      "sourceSha256": "cec57c824ce90d8456b26c69d42705f4a8eb6312237522e8627c0236c639ddb3",
+      "byteLength": 24817,
+      "eol": "LF"
+    }
+  ],
+  "sourceComparison": {
+    "preexistingSourceSha256": "325bc12a8c05f51bb0ad5c486461968815f6cee1432c843492d81425ab20d17c",
+    "onlyNewMethodsInserted": true,
+    "preexistingBytesRetainedByExactInsertion": true
+  },
+  "coverage": {
+    "intendedCases": 3,
+    "caseInventory": [
+      "FailedInputsRetainedAfterCancellationRetireBeforeSourcePrerequisitesWithRetry",
+      "RejectedFailedInputRemainsOwnedByItsCaller(disposed=false)",
+      "RejectedFailedInputRemainsOwnedByItsCaller(disposed=true)"
+    ],
+    "behavior": [
+      "Real BrowserSession generation is canceled before failed-input retirement bookkeeping is accepted.",
+      "Failed-input owners retire in reverse registration order before registered resources, nested archives and the real source.",
+      "The exact once-failing owner prevents downstream cleanup; the real root remains readable until an explicit disposal retry succeeds.",
+      "Successful observed owners are not replayed on retry or repeated disposal; the real original source and root reject reads after completion.",
+      "Frozen/completed and disposed graphs reject transfer without visiting the caller-owned adapter; explicit caller disposal remains observable."
+    ],
+    "limits": [
+      "No execution or portable/native acceptance has occurred. Existing fixture/helper/production behavior is called, not independently requalified.",
+      "No GUI lifecycle, live decoder, active job, full shutdown, archive-format fidelity, corpus or platform/release acceptance is claimed."
+    ]
+  },
+  "reviews": [
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/ExploreSourceLifetimeTests.cs",
+      "callable": "FailedInputsRetainedAfterCancellationRetireBeforeSourcePrerequisitesWithRetry",
+      "kind": "test method",
+      "line": 183,
+      "endLine": 219,
+      "sourceSha256": "cec57c824ce90d8456b26c69d42705f4a8eb6312237522e8627c0236c639ddb3",
+      "callableSha256": "4c2ff1f70103a5af2a59616c16c24cf3a0dbca6f1c1a0175b699134323bc0bc3",
+      "callableByteOffset": 10015,
+      "callableByteLength": 2364,
+      "bodySha256": "50297f1da7460dc24eb87b9fd9b803d261259e1a20e12de0fd5655a5a62d4848",
+      "bodyByteOffset": 10121,
+      "bodyByteLength": 2258,
+      "time": "O(B + N + A + F) fixed fixture preparation and assertions plus existing real BrowserSession/Explore owner/IO/disposal work. No wall-clock bound on filesystem or production callbacks.",
+      "auxiliarySpace": "O(B + N + A + F) bounded synthetic WAD metadata/payload, observed owners/order entries and exception references. B is the tiny authored fixture size, N<=2 failed inputs, A<=1 nested archive and one registered resource, F<=1 intended cleanup fault; original source/IO/exception costs remain external.",
+      "assumptionsAndExternalCosts": "Actual cancellation precedes failed-input registration. Existing ObservedResource/ObservedArchive/ExploreArchiveOwner adapters are reused; real root readability is checked after the injected failure and unavailability after explicit retry. A third disposal asserts no replay of already successful observed dependencies.",
+      "status": "source-reviewed analytical estimate only; tests not built or executed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/ExploreSourceLifetimeTests.cs",
+      "callable": "RejectedFailedInputRemainsOwnedByItsCaller",
+      "kind": "test theory method",
+      "line": 226,
+      "endLine": 255,
+      "sourceSha256": "cec57c824ce90d8456b26c69d42705f4a8eb6312237522e8627c0236c639ddb3",
+      "callableSha256": "fef130b6043ed8a368eafe4d8f37eaa741f5bf29b89e6761c245d941f64d297e",
+      "callableByteOffset": 12689,
+      "callableByteLength": 1186,
+      "bodySha256": "45d84baa5d06f204e4c15f3ed5498e083b5d0b7c2ba183070ee075177772af14",
+      "bodyByteOffset": 12773,
+      "bodyByteLength": 1102,
+      "time": "O(1) local state/ownership checks plus the actual empty-folder source and production freeze/disposal costs.",
+      "auxiliarySpace": "O(B + N + A + F) bounded synthetic WAD metadata/payload, observed owners/order entries and exception references. B is the tiny authored fixture size, N<=2 failed inputs, A<=1 nested archive and one registered resource, F<=1 intended cleanup fault; original source/IO/exception costs remain external.",
+      "assumptionsAndExternalCosts": "Two literal theory cases exercise completed and disposed graphs separately. A rejected existing adapter must remain unvisited by the lifetime, then its caller disposes it. This is ownership-boundary coverage, not a claim of runtime GUI handling.",
+      "status": "source-reviewed analytical estimate only; tests not built or executed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/ExploreSourceLifetimeTests.cs",
+      "callable": "FailedInputsRetainedAfterCancellationRetireBeforeSourcePrerequisitesWithRetry.openNested",
+      "kind": "test lambda",
+      "line": 197,
+      "endLine": 197,
+      "sourceSha256": "cec57c824ce90d8456b26c69d42705f4a8eb6312237522e8627c0236c639ddb3",
+      "callableSha256": "ea7b859fcd9b521d835bd2ec97db80aebfd04ee44c4231876cd354ab05365679",
+      "callableByteOffset": 10944,
+      "callableByteLength": 52,
+      "bodySha256": "596b0892e0c69d4096e7e7cd903adc481ff7948466d18b1eba42a9821cf79b05",
+      "bodyByteOffset": 10954,
+      "bodyByteLength": 42,
+      "time": "O(1) local adapter, assertion, or forwarding work plus actual production/IO/exception costs of the invoked boundary.",
+      "auxiliarySpace": "O(B + N + A + F) bounded synthetic WAD metadata/payload, observed owners/order entries and exception references. B is the tiny authored fixture size, N<=2 failed inputs, A<=1 nested archive and one registered resource, F<=1 intended cleanup fault; original source/IO/exception costs remain external.",
+      "assumptionsAndExternalCosts": "Fixed synthetic fixture/owner references; callback does not reimplement the production state machine.",
+      "status": "source-reviewed analytical estimate only; tests not built or executed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/ExploreSourceLifetimeTests.cs",
+      "callable": "FailedInputsRetainedAfterCancellationRetireBeforeSourcePrerequisitesWithRetry.firstCleanup",
+      "kind": "test lambda",
+      "line": 208,
+      "endLine": 208,
+      "sourceSha256": "cec57c824ce90d8456b26c69d42705f4a8eb6312237522e8627c0236c639ddb3",
+      "callableSha256": "de7656ad49b3304a0327389b2ab6519036cdd011de6fb23d2d8630094e361bf8",
+      "callableByteOffset": 11660,
+      "callableByteLength": 41,
+      "bodySha256": "43eb75261ec3076fc9822e8b5f108f979413e5fb4225dd5e1133ed7a7c03193c",
+      "bodyByteOffset": 11672,
+      "bodyByteLength": 29,
+      "time": "O(1) local adapter, assertion, or forwarding work plus actual production/IO/exception costs of the invoked boundary.",
+      "auxiliarySpace": "O(B + N + A + F) bounded synthetic WAD metadata/payload, observed owners/order entries and exception references. B is the tiny authored fixture size, N<=2 failed inputs, A<=1 nested archive and one registered resource, F<=1 intended cleanup fault; original source/IO/exception costs remain external.",
+      "assumptionsAndExternalCosts": "Fixed synthetic fixture/owner references; callback does not reimplement the production state machine.",
+      "status": "source-reviewed analytical estimate only; tests not built or executed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/ExploreSourceLifetimeTests.cs",
+      "callable": "FailedInputsRetainedAfterCancellationRetireBeforeSourcePrerequisitesWithRetry.rootSourceUnavailable",
+      "kind": "test lambda",
+      "line": 215,
+      "endLine": 215,
+      "sourceSha256": "cec57c824ce90d8456b26c69d42705f4a8eb6312237522e8627c0236c639ddb3",
+      "callableSha256": "61f4406baa14ba798ab591e90193f27172d450cf775855cc76e039c3c3ce80bc",
+      "callableByteOffset": 12110,
+      "callableByteLength": 34,
+      "bodySha256": "f4e88c91d75e3c29fb3e9b882266c13688f2db7a60ab5aa49d4704c98e6c3ab0",
+      "bodyByteOffset": 12116,
+      "bodyByteLength": 28,
+      "time": "O(1) local adapter, assertion, or forwarding work plus actual production/IO/exception costs of the invoked boundary.",
+      "auxiliarySpace": "O(B + N + A + F) bounded synthetic WAD metadata/payload, observed owners/order entries and exception references. B is the tiny authored fixture size, N<=2 failed inputs, A<=1 nested archive and one registered resource, F<=1 intended cleanup fault; original source/IO/exception costs remain external.",
+      "assumptionsAndExternalCosts": "Fixed synthetic fixture/owner references; callback does not reimplement the production state machine.",
+      "status": "source-reviewed analytical estimate only; tests not built or executed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/ExploreSourceLifetimeTests.cs",
+      "callable": "FailedInputsRetainedAfterCancellationRetireBeforeSourcePrerequisitesWithRetry.rootReadUnavailable",
+      "kind": "test lambda",
+      "line": 216,
+      "endLine": 216,
+      "sourceSha256": "cec57c824ce90d8456b26c69d42705f4a8eb6312237522e8627c0236c639ddb3",
+      "callableSha256": "b4b2403f089483935d9483cdf00575fbe61e3dc88f2cb0185cf83a0fbf491aa5",
+      "callableByteOffset": 12194,
+      "callableByteLength": 54,
+      "bodySha256": "cdae40a09741e6dbfad9ae349d54db768b14b1c7b97c9af332ad8cfb58865a62",
+      "bodyByteOffset": 12200,
+      "bodyByteLength": 48,
+      "time": "O(1) local adapter, assertion, or forwarding work plus actual production/IO/exception costs of the invoked boundary.",
+      "auxiliarySpace": "O(B + N + A + F) bounded synthetic WAD metadata/payload, observed owners/order entries and exception references. B is the tiny authored fixture size, N<=2 failed inputs, A<=1 nested archive and one registered resource, F<=1 intended cleanup fault; original source/IO/exception costs remain external.",
+      "assumptionsAndExternalCosts": "Fixed synthetic fixture/owner references; callback does not reimplement the production state machine.",
+      "status": "source-reviewed analytical estimate only; tests not built or executed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/ExploreSourceLifetimeTests.cs",
+      "callable": "RejectedFailedInputRemainsOwnedByItsCaller.disposedRejection",
+      "kind": "test lambda",
+      "line": 244,
+      "endLine": 244,
+      "sourceSha256": "cec57c824ce90d8456b26c69d42705f4a8eb6312237522e8627c0236c639ddb3",
+      "callableSha256": "c8859b5a53df5f25edf3d51ec9c6a9b2e9c18933c234e801904cf75f8646b4a6",
+      "callableByteOffset": 13494,
+      "callableByteLength": 42,
+      "bodySha256": "3e18092f71b3553bfce0f6f1afdd70598488fc5a0d1b87bb51db3876e2293656",
+      "bodyByteOffset": 13500,
+      "bodyByteLength": 36,
+      "time": "O(1) local adapter, assertion, or forwarding work plus actual production/IO/exception costs of the invoked boundary.",
+      "auxiliarySpace": "O(B + N + A + F) bounded synthetic WAD metadata/payload, observed owners/order entries and exception references. B is the tiny authored fixture size, N<=2 failed inputs, A<=1 nested archive and one registered resource, F<=1 intended cleanup fault; original source/IO/exception costs remain external.",
+      "assumptionsAndExternalCosts": "Fixed synthetic fixture/owner references; callback does not reimplement the production state machine.",
+      "status": "source-reviewed analytical estimate only; tests not built or executed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/ExploreSourceLifetimeTests.cs",
+      "callable": "RejectedFailedInputRemainsOwnedByItsCaller.frozenRejection",
+      "kind": "test lambda",
+      "line": 248,
+      "endLine": 248,
+      "sourceSha256": "cec57c824ce90d8456b26c69d42705f4a8eb6312237522e8627c0236c639ddb3",
+      "callableSha256": "c8859b5a53df5f25edf3d51ec9c6a9b2e9c18933c234e801904cf75f8646b4a6",
+      "callableByteOffset": 13625,
+      "callableByteLength": 42,
+      "bodySha256": "3e18092f71b3553bfce0f6f1afdd70598488fc5a0d1b87bb51db3876e2293656",
+      "bodyByteOffset": 13631,
+      "bodyByteLength": 36,
+      "time": "O(1) local assertion forwarding plus the actual production frozen-ownership check and exception allocation.",
+      "auxiliarySpace": "O(B + N + A + F) bounded synthetic WAD metadata/payload, observed owners/order entries and exception references. B is the tiny authored fixture size, N<=2 failed inputs, A<=1 nested archive and one registered resource, F<=1 intended cleanup fault; original source/IO/exception costs remain external.",
+      "assumptionsAndExternalCosts": "No ownership transfer or cleanup occurs on rejection; caller disposal is independently observed.",
+      "status": "source-reviewed analytical estimate only; tests not built or executed"
+    }
+  ]
+}

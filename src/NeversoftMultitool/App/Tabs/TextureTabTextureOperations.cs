@@ -180,23 +180,27 @@ internal static class TextureTabTextureOperations
     /// <param name="token">Cancels source reads and parsing before count publication.</param>
     /// <returns>The existing decoded-texture count, including a parser's recovered zero.</returns>
     /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
-    /// <exception cref="IOException">Reading or retirement fails; the caller must retain marked PVR inputs.</exception>
-    /// <remarks>PVR avoids a complete encoded byte array; decoded pixel surfaces remain allocated.</remarks>
+    /// <exception cref="IOException">Reading or retirement fails; the caller must retain marked texture inputs.</exception>
+    /// <remarks>PVR and standard-image counting avoid a complete encoded byte array; decoded surfaces remain allocated.</remarks>
     public static int CountTextures(AssetSource source, TextureFileFormat format, CancellationToken token) =>
         TextureSourceDecoding.CountTextures(source, format, token);
 
-    /// <summary>Uses bounded original-source decoding for selected PVR child discovery.</summary>
+    /// <summary>Uses bounded original-source decoding for selected PVR and standard-image child discovery.</summary>
     /// <param name="parent">The exact parent row whose source and archive occurrence remain caller-retained.</param>
-    /// <param name="token">Cancels PVR cursor preparation, decoding reads and completed-result publication.</param>
-    /// <returns>The unchanged PVR child identity and metadata, or the existing child list for other formats.</returns>
-    /// <exception cref="OperationCanceledException">The selected PVR request is canceled before publication.</exception>
+    /// <param name="token">Cancels streamed cursor preparation, decoding reads and completed-result publication.</param>
+    /// <returns>The unchanged child identity and metadata for streamed images, or the existing child list for other formats.</returns>
+    /// <exception cref="OperationCanceledException">The selected streamed image request is canceled before publication.</exception>
     /// <exception cref="IOException">Reading or input cleanup fails; the caller captures marked cleanup before normalization.</exception>
-    /// <remarks>The caller retains its source lease through failed cleanup. Non-PVR parsing keeps its existing path.</remarks>
+    /// <remarks>The caller retains its source lease through failed cleanup. Other format parsing keeps its existing path.</remarks>
     public static List<PsxTextureEntry> EnumerateSelectedChildren(PsxFileEntry parent, CancellationToken token)
     {
         if (parent.Format == TextureFileFormat.Pvr)
         {
             return BuildPvrEntries(PvrFileDecoder.DecodeToRgba(parent.Source, token), parent);
+        }
+        if (parent.Format == TextureFileFormat.StandardImage)
+        {
+            return BuildStandardImageEntries(TextureSourceDecoding.ParseStandardImage(parent.Source, token), parent);
         }
         return EnumerateChildren(parent);
     }
@@ -212,7 +216,7 @@ internal static class TextureTabTextureOperations
         var data = source.ReadBytes();
         return parent.Format switch
         {
-            TextureFileFormat.StandardImage => BuildStandardImageEntries(data, parent),
+            TextureFileFormat.StandardImage => BuildStandardImageEntries(StandardImageFile.Parse(data), parent),
             TextureFileFormat.InfospaceImages => BuildPs2Entries(InfospaceImageBank.Parse(data), parent),
             TextureFileFormat.Ps2Tex => BuildPs2Entries(Ps2TextureParser.Parse(data), parent),
             TextureFileFormat.NgcTex => BuildNgcEntries(NgcTexFile.Parse(data), parent),
@@ -257,6 +261,11 @@ internal static class TextureTabTextureOperations
             var palette = NdsTextureDecoder.DescribePalette(nds.Entry, paletteLocation);
             token.ThrowIfCancellationRequested();
             return ([new DecodedImage(nds.Entry.Width, nds.Entry.Height, nds.Rgba)], palette);
+        }
+        if (format == TextureFileFormat.StandardImage)
+        {
+            var standard = GetPreviewTexture(TextureSourceDecoding.ParseStandardImage(source, token), textureIndex);
+            return standard is { } image ? ([new DecodedImage(image.width, image.height, image.rgba)], null) : null;
         }
         if (format == TextureFileFormat.Pvr)
         {
@@ -391,9 +400,8 @@ internal static class TextureTabTextureOperations
         }
     }
 
-    private static List<PsxTextureEntry> BuildStandardImageEntries(byte[] data, PsxFileEntry parent)
+    private static List<PsxTextureEntry> BuildStandardImageEntries(Ps2TexResult result, PsxFileEntry parent)
     {
-        var result = StandardImageFile.Parse(data);
         if (!result.Success)
         {
             return [];

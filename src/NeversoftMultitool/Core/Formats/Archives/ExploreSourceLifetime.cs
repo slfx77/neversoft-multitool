@@ -21,6 +21,7 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
         new(ReferenceEqualityComparer.Instance);
     private readonly List<IArchiveFileSystem> _nested = [];
     private readonly List<IDisposable> _resources = [];
+    private readonly List<IAsyncDisposable> _failedInputs = [];
     private MediaInputOwner? _inputOwner;
     private bool _complete;
     private bool _disposed;
@@ -246,6 +247,24 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
         _resources.Add(resource);
     }
 
+    /// <summary>Retains failed decoder input after scan workers drain, including a canceled source generation.</summary>
+    /// <param name="input">The completed failure's retry owner, which must settle before nested archives and the source.</param>
+    /// <remarks>This is retirement bookkeeping, not new source admission. The caller serializes it after all scan
+    /// workers settle and before source disposal or successful scan publication freezes owners.</remarks>
+    /// <exception cref="ArgumentNullException">The input owner is null.</exception>
+    /// <exception cref="InvalidOperationException">The source owner graph has already frozen.</exception>
+    /// <exception cref="ObjectDisposedException">Source retirement has begun.</exception>
+    internal void RetainFailedInput(IAsyncDisposable input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_inputOwner is not null)
+        {
+            throw new InvalidOperationException("Explore input ownership has already frozen.");
+        }
+        _failedInputs.Add(input);
+    }
+
     /// <summary>Freezes a successfully drained scan before its rows are published or jobs admitted.</summary>
     internal void CompleteScan()
     {
@@ -300,14 +319,18 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
         {
             return;
         }
-        var owners = new IAsyncDisposable[_resources.Count + _nested.Count + 1];
+        var owners = new IAsyncDisposable[_failedInputs.Count + _resources.Count + _nested.Count + 1];
+        for (var i = 0; i < _failedInputs.Count; i++)
+        {
+            owners[i] = _failedInputs[_failedInputs.Count - i - 1];
+        }
         for (var i = 0; i < _resources.Count; i++)
         {
-            owners[i] = new ExploreArchiveOwner(_resources[_resources.Count - i - 1]);
+            owners[_failedInputs.Count + i] = new ExploreArchiveOwner(_resources[_resources.Count - i - 1]);
         }
         for (var i = 0; i < _nested.Count; i++)
         {
-            owners[_resources.Count + i] = new ExploreArchiveOwner(_nested[_nested.Count - i - 1]);
+            owners[_failedInputs.Count + _resources.Count + i] = new ExploreArchiveOwner(_nested[_nested.Count - i - 1]);
         }
         owners[^1] = _sourceLease;
         _inputOwner = new MediaInputOwner(owners);

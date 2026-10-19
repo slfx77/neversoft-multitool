@@ -15,20 +15,12 @@ public static class PvrFileDecoder
 {
     private static readonly byte[] GbixMagic = "GBIX"u8.ToArray();
     private static readonly byte[] PvrtMagic = "PVRT"u8.ToArray();
-    private static readonly IReadOnlyList<IReadOnlyList<string>> InputRetirementStages =
-    [
-        ["PvrFileDecoder.InputRetirement"],
-        ["PvrFileDecoder.SnapshotRetirement", "SeekableInputSnapshot.InputRetirement",
-            "PreEntrySnapshot.EncodedInputRetirement", "PreEntrySnapshot.DecodedInputRetirement"]
-    ];
-    private static readonly string[] PreparationFailures = [];
-
     /// <summary>Projects known failed PVR cursor and snapshot cleanup before the caller's original source lease.</summary>
     /// <param name="failure">The original completed failure graph, captured before presentation or cancellation normalization.</param>
     /// <returns>A cached retryable owner, or null when no known input remains pending.</returns>
     /// <remarks>Projection never releases an input. The caller keeps its source lease until this owner retires.</remarks>
     internal static IAsyncDisposable? GetInputRetirement(Exception failure) =>
-        AssetInputRetirement.GetRetirement(failure, "PvrFileDecoder.Retirement", InputRetirementStages, PreparationFailures);
+        TextureSourceDecoding.GetInputRetirement(failure);
 
     /// <summary>Decodes the original asset occurrence without requiring its complete encoded byte array.</summary>
     /// <param name="source">Borrowed source or archive occurrence, retained by the caller through marked cleanup.</param>

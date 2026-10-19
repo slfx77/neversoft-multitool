@@ -1,0 +1,346 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-19T21:53:02.359092+00:00",
+  "baseCheckpoint": "ec574ebc (parent-provided checkpoint; no Git commands used)",
+  "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+  "status": "SOURCE REVIEW ONLY; no SDK/build/test/native/GUI execution",
+  "scope": "Only additive tests in the existing TextureSourceCountingTests and TextureExtractionOperationTests. Production ParseStandardImage/GetInputRetirement and four caller adoptions are root-owned and outside these source hashes.",
+  "inputDefinitions": {
+    "L": "Actual encoded PNG bytes. Synthetic payloads encode one pixel; malformed fixture is four bytes.",
+    "P": "Decoded RGBA pixels; fixture P=1.",
+    "R": "Fragmented read callbacks.",
+    "K": "Retained prerequisite/cleanup owners; fixture count <=2, explicit attempts <=2 per cursor."
+  },
+  "sourceFiles": [
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "sourceSha256": "14a066f487b4d6f252890bf3ada548245f8e6d042aa829a6f897c03a1c77e7d3",
+      "byteLength": 15572,
+      "lineEnding": "LF"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureExtractionOperationTests.cs",
+      "sourceSha256": "e437979c2407602ad43a8fadb00699d8e16108efa9dd5ab6aba6d013e67b13c3",
+      "byteLength": 54814,
+      "lineEnding": "CRLF"
+    }
+  ],
+  "originalBytesPreserved": {
+    "proof": "Removing only the exact inserted regions/usings and added StandardImage theory attribute reconstructs both original raw hashes. All original tests, assertion bodies, fixtures, archive occurrence, source-safe and partial-success cases remain unchanged.",
+    "originalSourceHashes": {
+      "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs": "4ba3cb5385b74076138e2829d83c08b8e809dcafda91fc26f2b855b682da9506",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureExtractionOperationTests.cs": "14df5ef7946a682edc68a1151eb4c6fb86da266e7a15c298a424a086efe9ad8e"
+    }
+  },
+  "tests": {
+    "addedTheoryMethods": 7,
+    "addedTheoryCases": 18,
+    "addedCasesToExistingPreCancellationTheory": 1,
+    "totalAddedCases": 19,
+    "executed": false,
+    "coverage": "Actual fragmented seekable/forward PNG parsing, texture count and registered output pixels; ReadBytes forbidden by existing source fixture; original cancellation token and cursor closure; malformed zero count; original read versus cleanup error identity; generic Streaming prerequisite before cursor; no immediate retry; PVR compatibility projector identity; no registered publication before failed cleanup, and cleanup retry never resumes output."
+  },
+  "fixtureReuse": [
+    "WavePassThroughTestSource",
+    "BinkProbeTestStream",
+    "AudioRetirementTestStream",
+    "AssetInputRetirementFixture",
+    "existing TextureExtractionOperationTests.CreatePng; equivalent small local PNG composition for counting tests"
+  ],
+  "limitations": [
+    "No result is qualified until the parent runs the affected tests and builds against the combined source candidate.",
+    "No GUI/native/platform/publish/release, performance or real-game fidelity evidence is claimed.",
+    "Pinned OpenRead adapters may still buffer internally; these tests establish no universal archive memory bound."
+  ],
+  "reviews": [
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "StandardImageUsesOriginalCursorAndRetainsSource",
+      "kind": "method",
+      "line": 72,
+      "endLine": 101,
+      "bodyByteOffset": 3456,
+      "bodyByteLength": 1350,
+      "bodySha256": "e1364389c8c854917dac393540c307eda0e98d7da594061296602cc63125133c",
+      "time": "O(L + P + K) plus codec and filesystem costs; these fixtures have one pixel, constant retry count and bounded reads. No finite external I/O completion bound.",
+      "auxiliarySpace": "O(L + P + K) retained encoded fixture, pixel/output buffers and small owner graph, plus codec/Shared capture workspace. Forward snapshot uses O(L) disposable disk, capped by production policy."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "StandardImageUsesOriginalCursorAndRetainsSource lambda 1",
+      "kind": "lambda",
+      "line": 77,
+      "endLine": 77,
+      "bodyByteOffset": 3774,
+      "bodyByteLength": 6,
+      "bodySha256": "46a4eebd20d881ecfc0ecb54f6d8346524fadb143726d256b1a045303fc67717",
+      "time": "One callback/delegate invocation is O(1) local work plus delegated assertion, disposal or filesystem costs; read callbacks occur O(R) times in the parent method.",
+      "auxiliarySpace": "O(1) local captures/temporaries plus delegated codec/I/O/disposal/assertion workspace. Captured fixture storage is accounted by the containing method."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "StandardImageCancellationRetiresCursor",
+      "kind": "method",
+      "line": 112,
+      "endLine": 142,
+      "bodyByteOffset": 5380,
+      "bodyByteLength": 1163,
+      "bodySha256": "f621178b67d3a55375a945b8b43fed49069c03282cba3ab23fc3eab97a839ad7",
+      "time": "O(L + P + K) plus codec and filesystem costs; these fixtures have one pixel, constant retry count and bounded reads. No finite external I/O completion bound.",
+      "auxiliarySpace": "O(L + P + K) retained encoded fixture, pixel/output buffers and small owner graph, plus codec/Shared capture workspace. Forward snapshot uses O(L) disposable disk, capped by production policy."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "StandardImageCancellationRetiresCursor lambda 1",
+      "kind": "lambda",
+      "line": 117,
+      "endLine": 122,
+      "bodyByteOffset": 5713,
+      "bodyByteLength": 118,
+      "bodySha256": "17aca493c979270debf4478bb89f6d6af5aca2e303dc59f1fad378bae1b31189",
+      "time": "One callback/delegate invocation is O(1) local work plus delegated assertion, disposal or filesystem costs; read callbacks occur O(R) times in the parent method.",
+      "auxiliarySpace": "O(1) local captures/temporaries plus delegated codec/I/O/disposal/assertion workspace. Captured fixture storage is accounted by the containing method."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "StandardImageCancellationRetiresCursor lambda 2",
+      "kind": "lambda",
+      "line": 123,
+      "endLine": 123,
+      "bodyByteOffset": 5912,
+      "bodyByteLength": 6,
+      "bodySha256": "46a4eebd20d881ecfc0ecb54f6d8346524fadb143726d256b1a045303fc67717",
+      "time": "One callback/delegate invocation is O(1) local work plus delegated assertion, disposal or filesystem costs; read callbacks occur O(R) times in the parent method.",
+      "auxiliarySpace": "O(1) local captures/temporaries plus delegated codec/I/O/disposal/assertion workspace. Captured fixture storage is accounted by the containing method."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "StandardImageCancellationRetiresCursor lambda 3",
+      "kind": "lambda",
+      "line": 126,
+      "endLine": 135,
+      "bodyByteOffset": 6002,
+      "bodyByteLength": 311,
+      "bodySha256": "4ef673744a23662930345eeecaa43d75d2526a405b8dc34630ab26c84b8aebc2",
+      "time": "Decode/count delegate: O(L + P) plus I/O/codec/capture; original source errors are observed, no finite external completion bound.",
+      "auxiliarySpace": "O(1) local captures/temporaries plus delegated codec/I/O/disposal/assertion workspace. Captured fixture storage is accounted by the containing method."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "MalformedStandardImageKeepsZeroCountAndRetiresCursor",
+      "kind": "method",
+      "line": 150,
+      "endLine": 162,
+      "bodyByteOffset": 6946,
+      "bodyByteLength": 563,
+      "bodySha256": "58bc7a37b2a5a1330938f313d6984fc6ef97da32e9aa0e36d2ace3acdb49433c",
+      "time": "O(L + P + K) plus codec and filesystem costs; these fixtures have one pixel, constant retry count and bounded reads. No finite external I/O completion bound.",
+      "auxiliarySpace": "O(L + P + K) retained encoded fixture, pixel/output buffers and small owner graph, plus codec/Shared capture workspace. Forward snapshot uses O(L) disposable disk, capped by production policy."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "MalformedStandardImageKeepsZeroCountAndRetiresCursor lambda 1",
+      "kind": "lambda",
+      "line": 153,
+      "endLine": 153,
+      "bodyByteOffset": 7186,
+      "bodyByteLength": 6,
+      "bodySha256": "46a4eebd20d881ecfc0ecb54f6d8346524fadb143726d256b1a045303fc67717",
+      "time": "One callback/delegate invocation is O(1) local work plus delegated assertion, disposal or filesystem costs; read callbacks occur O(R) times in the parent method.",
+      "auxiliarySpace": "O(1) local captures/temporaries plus delegated codec/I/O/disposal/assertion workspace. Captured fixture storage is accounted by the containing method."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "StandardImageReadFailureRetainsOriginalErrorAndOrderedRetry",
+      "kind": "method",
+      "line": 171,
+      "endLine": 217,
+      "bodyByteOffset": 8027,
+      "bodyByteLength": 2082,
+      "bodySha256": "dce2b0671a9f1f5d1ac8593246f6cb07bea88cce5866cc475b56b6678f88af6e",
+      "time": "O(L + P + K) plus codec and filesystem costs; these fixtures have one pixel, constant retry count and bounded reads. No finite external I/O completion bound.",
+      "auxiliarySpace": "O(L + P + K) retained encoded fixture, pixel/output buffers and small owner graph, plus codec/Shared capture workspace. Forward snapshot uses O(L) disposable disk, capped by production policy."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "StandardImageReadFailureRetainsOriginalErrorAndOrderedRetry lambda 1",
+      "kind": "lambda",
+      "line": 185,
+      "endLine": 186,
+      "bodyByteOffset": 8664,
+      "bodyByteLength": 29,
+      "bodySha256": "49b20a8ed1d146c5647ba167e0284a37e13bd3974c61e8c40f88004bed56b39d",
+      "time": "One callback/delegate invocation is O(1) local work plus delegated assertion, disposal or filesystem costs; read callbacks occur O(R) times in the parent method.",
+      "auxiliarySpace": "O(1) local captures/temporaries plus delegated codec/I/O/disposal/assertion workspace. Captured fixture storage is accounted by the containing method."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "StandardImageReadFailureRetainsOriginalErrorAndOrderedRetry lambda 2",
+      "kind": "lambda",
+      "line": 187,
+      "endLine": 187,
+      "bodyByteOffset": 8772,
+      "bodyByteLength": 6,
+      "bodySha256": "46a4eebd20d881ecfc0ecb54f6d8346524fadb143726d256b1a045303fc67717",
+      "time": "One callback/delegate invocation is O(1) local work plus delegated assertion, disposal or filesystem costs; read callbacks occur O(R) times in the parent method.",
+      "auxiliarySpace": "O(1) local captures/temporaries plus delegated codec/I/O/disposal/assertion workspace. Captured fixture storage is accounted by the containing method."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "StandardImageReadFailureRetainsOriginalErrorAndOrderedRetry lambda 3",
+      "kind": "lambda",
+      "line": 189,
+      "endLine": 190,
+      "bodyByteOffset": 8836,
+      "bodyByteLength": 100,
+      "bodySha256": "df0b7326929b7ea35dff88c757ce72587cbd1ac9f0b9ad866e3ca05473dad5ed",
+      "time": "Decode/count delegate: O(L + P) plus I/O/codec/capture; original source errors are observed, no finite external completion bound.",
+      "auxiliarySpace": "O(1) local captures/temporaries plus delegated codec/I/O/disposal/assertion workspace. Captured fixture storage is accounted by the containing method."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "StandardImageReadFailureRetainsOriginalErrorAndOrderedRetry lambda 4",
+      "kind": "lambda",
+      "line": 200,
+      "endLine": 200,
+      "bodyByteOffset": 9427,
+      "bodyByteLength": 31,
+      "bodySha256": "5a9cddc21baed02a71dbd3fbc141fc7e911c59404ebab6dff63dd034380bba1a",
+      "time": "One callback/delegate invocation is O(1) local work plus delegated assertion, disposal or filesystem costs; read callbacks occur O(R) times in the parent method.",
+      "auxiliarySpace": "O(1) local captures/temporaries plus delegated codec/I/O/disposal/assertion workspace. Captured fixture storage is accounted by the containing method."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "CreatePng",
+      "kind": "method",
+      "line": 330,
+      "endLine": 335,
+      "bodyByteOffset": 15391,
+      "bodyByteLength": 178,
+      "bodySha256": "784e2beee3c439409d1c43219eabaecdb3f7fb26cfdf11f883ba516bf10ba52f",
+      "time": "O(P + L) delegated PNG compression/serialization; fixture P=1; allocator/codec external costs apply.",
+      "auxiliarySpace": "O(P + L) image, encoded memory stream and returned fixture byte array; fixture dimensions are fixed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureExtractionOperationTests.cs",
+      "callable": "RegisteredStandardImageStreamsPixelsAndRetainsSource",
+      "kind": "method",
+      "line": 109,
+      "endLine": 139,
+      "bodyByteOffset": 5811,
+      "bodyByteLength": 1743,
+      "bodySha256": "5548a099523e291e992e93050732ecaee83ad3863c519c2d8b38927ce6f3896a",
+      "time": "O(L + P + K) plus codec and filesystem costs; these fixtures have one pixel, constant retry count and bounded reads. No finite external I/O completion bound.",
+      "auxiliarySpace": "O(L + P + K) retained encoded fixture, pixel/output buffers and small owner graph, plus codec/Shared capture workspace. Forward snapshot uses O(L) disposable disk, capped by production policy."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureExtractionOperationTests.cs",
+      "callable": "RegisteredStandardImageStreamsPixelsAndRetainsSource lambda 1",
+      "kind": "lambda",
+      "line": 114,
+      "endLine": 114,
+      "bodyByteOffset": 6134,
+      "bodyByteLength": 6,
+      "bodySha256": "46a4eebd20d881ecfc0ecb54f6d8346524fadb143726d256b1a045303fc67717",
+      "time": "One callback/delegate invocation is O(1) local work plus delegated assertion, disposal or filesystem costs; read callbacks occur O(R) times in the parent method.",
+      "auxiliarySpace": "O(1) local captures/temporaries plus delegated codec/I/O/disposal/assertion workspace. Captured fixture storage is accounted by the containing method."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureExtractionOperationTests.cs",
+      "callable": "RegisteredStandardImageCancellationPreventsPublication",
+      "kind": "method",
+      "line": 148,
+      "endLine": 176,
+      "bodyByteOffset": 8091,
+      "bodyByteLength": 1433,
+      "bodySha256": "901a113a4bee01e2b12f1b622c5bfee0a263da7793e45675448548442bce15da",
+      "time": "O(L + P + K) plus codec and filesystem costs; these fixtures have one pixel, constant retry count and bounded reads. No finite external I/O completion bound.",
+      "auxiliarySpace": "O(L + P + K) retained encoded fixture, pixel/output buffers and small owner graph, plus codec/Shared capture workspace. Forward snapshot uses O(L) disposable disk, capped by production policy."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureExtractionOperationTests.cs",
+      "callable": "RegisteredStandardImageCancellationPreventsPublication lambda 1",
+      "kind": "lambda",
+      "line": 153,
+      "endLine": 158,
+      "bodyByteOffset": 8429,
+      "bodyByteLength": 123,
+      "bodySha256": "e5aa0c5f5d15cb27697c2e49f1447e01266ef9f520f0dcb426b5130b6b48f2a4",
+      "time": "One callback/delegate invocation is O(1) local work plus delegated assertion, disposal or filesystem costs; read callbacks occur O(R) times in the parent method.",
+      "auxiliarySpace": "O(1) local captures/temporaries plus delegated codec/I/O/disposal/assertion workspace. Captured fixture storage is accounted by the containing method."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureExtractionOperationTests.cs",
+      "callable": "RegisteredStandardImageCancellationPreventsPublication lambda 2",
+      "kind": "lambda",
+      "line": 159,
+      "endLine": 159,
+      "bodyByteOffset": 8634,
+      "bodyByteLength": 6,
+      "bodySha256": "46a4eebd20d881ecfc0ecb54f6d8346524fadb143726d256b1a045303fc67717",
+      "time": "One callback/delegate invocation is O(1) local work plus delegated assertion, disposal or filesystem costs; read callbacks occur O(R) times in the parent method.",
+      "auxiliarySpace": "O(1) local captures/temporaries plus delegated codec/I/O/disposal/assertion workspace. Captured fixture storage is accounted by the containing method."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureExtractionOperationTests.cs",
+      "callable": "RegisteredStandardImageCancellationPreventsPublication lambda 3",
+      "kind": "lambda",
+      "line": 167,
+      "endLine": 167,
+      "bodyByteOffset": 9085,
+      "bodyByteLength": 46,
+      "bodySha256": "dc4741d08b31c8f65c28e984b2bf3467e8a2a793fe4a47e3d9e0092eccf23019",
+      "time": "Decode/count delegate: O(L + P) plus I/O/codec/capture; original source errors are observed, no finite external completion bound.",
+      "auxiliarySpace": "O(1) local captures/temporaries plus delegated codec/I/O/disposal/assertion workspace. Captured fixture storage is accounted by the containing method."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureExtractionOperationTests.cs",
+      "callable": "RegisteredStandardImageCleanupFailurePreventsPublication",
+      "kind": "method",
+      "line": 185,
+      "endLine": 223,
+      "bodyByteOffset": 10078,
+      "bodyByteLength": 1944,
+      "bodySha256": "9db56108e5269a8ffb3535bc415e989b0896b5b1e080536aa2faa19014b2d67d",
+      "time": "O(L + P + K) plus codec and filesystem costs; these fixtures have one pixel, constant retry count and bounded reads. No finite external I/O completion bound.",
+      "auxiliarySpace": "O(L + P + K) retained encoded fixture, pixel/output buffers and small owner graph, plus codec/Shared capture workspace. Forward snapshot uses O(L) disposable disk, capped by production policy."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureExtractionOperationTests.cs",
+      "callable": "RegisteredStandardImageCleanupFailurePreventsPublication lambda 1",
+      "kind": "lambda",
+      "line": 194,
+      "endLine": 195,
+      "bodyByteOffset": 10583,
+      "bodyByteLength": 49,
+      "bodySha256": "d953d6cbf0b70a5bb53d02a3cd9121e17834f69e596c9cbf6d141882da170ad9",
+      "time": "One callback/delegate invocation is O(1) local work plus delegated assertion, disposal or filesystem costs; read callbacks occur O(R) times in the parent method.",
+      "auxiliarySpace": "O(1) local captures/temporaries plus delegated codec/I/O/disposal/assertion workspace. Captured fixture storage is accounted by the containing method."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureExtractionOperationTests.cs",
+      "callable": "RegisteredStandardImageCleanupFailurePreventsPublication lambda 2",
+      "kind": "lambda",
+      "line": 196,
+      "endLine": 196,
+      "bodyByteOffset": 10714,
+      "bodyByteLength": 6,
+      "bodySha256": "46a4eebd20d881ecfc0ecb54f6d8346524fadb143726d256b1a045303fc67717",
+      "time": "One callback/delegate invocation is O(1) local work plus delegated assertion, disposal or filesystem costs; read callbacks occur O(R) times in the parent method.",
+      "auxiliarySpace": "O(1) local captures/temporaries plus delegated codec/I/O/disposal/assertion workspace. Captured fixture storage is accounted by the containing method."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureExtractionOperationTests.cs",
+      "callable": "RegisteredStandardImageCleanupFailurePreventsPublication lambda 3",
+      "kind": "lambda",
+      "line": 203,
+      "endLine": 203,
+      "bodyByteOffset": 11087,
+      "bodyByteLength": 46,
+      "bodySha256": "dc4741d08b31c8f65c28e984b2bf3467e8a2a793fe4a47e3d9e0092eccf23019",
+      "time": "Decode/count delegate: O(L + P) plus I/O/codec/capture; original source errors are observed, no finite external completion bound.",
+      "auxiliarySpace": "O(1) local captures/temporaries plus delegated codec/I/O/disposal/assertion workspace. Captured fixture storage is accounted by the containing method."
+    }
+  ]
+}

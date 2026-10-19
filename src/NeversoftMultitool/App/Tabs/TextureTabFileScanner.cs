@@ -35,7 +35,13 @@ internal static class TextureTabFileScanner
             new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = Environment.ProcessorCount },
             file =>
             {
-                var probe = FormatProbe.ProbeTexture(file);
+                FormatProbe.FormatProbeResult probe;
+                try { probe = FormatProbeTexture.Probe(file, ct); }
+                catch (OperationCanceledException error) when (TextureSourceDecoding.GetInputRetirement(error) is not null)
+                {
+                    // Parallel cancellation normalization must retain the original cursor/snapshot failure.
+                    throw new AggregateException("Texture scan input cleanup failed.", error);
+                }
                 if (probe.Support == FormatProbe.FormatSupport.Unsupported)
                 {
                     unsupported.Add(new ScanSummaryDialog.UnsupportedFile(
@@ -73,7 +79,7 @@ internal static class TextureTabFileScanner
         // open its source-bound image catalog directly.
         if (OrdinalFileName.HasSuffix(archivePath, ".gbc"))
         {
-            var probe = FormatProbe.ProbeTexture(archivePath);
+            var probe = FormatProbeTexture.Probe(archivePath, ct);
             progress?.Report(1);
             return probe.Support == FormatProbe.FormatSupport.Unsupported
                 ? new ScanResult([], [
@@ -132,7 +138,7 @@ internal static class TextureTabFileScanner
 
                     if (StandardImageFile.IsCandidateFileName(archiveEntry.Name))
                     {
-                        var image = StandardImageFile.Parse(source.ReadBytes());
+                        var image = TextureSourceDecoding.ParseStandardImage(source, ct);
                         if (!image.Success)
                         {
                             unsupported.Add(new ScanSummaryDialog.UnsupportedFile(

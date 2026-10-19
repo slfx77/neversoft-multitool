@@ -1,3 +1,4 @@
+using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Font;
 using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Formats.Texture.Gba;
@@ -11,11 +12,85 @@ using NeversoftMultitool.Core.Formats.Texture.Psx;
 using NeversoftMultitool.Core.Formats.Texture.Pvr;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
 
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Processes;
+
 namespace NeversoftMultitool.Core.Formats.Texture;
 
 /// <summary>Shares the existing texture parsing and name interpretation between previews and portable exports.</summary>
 internal static class TextureSourceDecoding
 {
+    private const string StandardImageRetirementKey = "StandardImageFile.SourceRetirement";
+    private static readonly IReadOnlyList<IReadOnlyList<string>> InputRetirementStages =
+    [
+        ["PvrFileDecoder.InputRetirement"],
+        ["PvrFileDecoder.SnapshotRetirement", "SeekableInputSnapshot.InputRetirement",
+            "PreEntrySnapshot.EncodedInputRetirement", "PreEntrySnapshot.DecodedInputRetirement",
+            StreamingMediaProcess.RetirementDataKey],
+        [StandardImageRetirementKey]
+    ];
+    private static readonly IReadOnlyList<IReadOnlyList<string>> StandardImagePrerequisites =
+        [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]];
+
+    /// <summary>Retains completed texture input failures before the original source lease.</summary>
+    /// <param name="failure">The original failure graph, captured before cancellation or display normalization.</param>
+    /// <returns>A cached ordered retry owner, or null when no known input remains pending.</returns>
+    /// <remarks>Existing PVR stage order is preserved. Standard-image cursors retire after failed capture
+    /// prerequisites. Lookup never releases resources; callers retain the owner until explicit retirement succeeds.</remarks>
+    internal static IAsyncDisposable? GetInputRetirement(Exception failure) =>
+        AssetInputRetirement.GetRetirement(failure, "TextureSourceDecoding.InputRetirement", InputRetirementStages, []);
+
+    /// <summary>Decodes one original image occurrence and retires its opened cursor before publishing pixels.</summary>
+    /// <param name="source">The borrowed asset and source lease, retained by the caller through failed cleanup.</param>
+    /// <param name="cancellationToken">Cancels opening, bounded capture, decoding and publication.</param>
+    /// <returns>The original strict PNG/BMP/static-GIF result with independent decoded pixels.</returns>
+    /// <exception cref="OperationCanceledException">The original request was canceled.</exception>
+    /// <exception cref="IOException">Reading or cursor retirement fails; marked inputs remain retryable.</exception>
+    /// <remarks>Only the opened cursor is owned here. Seekable streams avoid a full encoded array; forward-only
+    /// streams use Shared's bounded disk snapshot. Legacy source adapters may still buffer inside OpenRead.
+    /// Original decode/read failures survive secondary cleanup failures, and failed cleanup is never retried here.</remarks>
+    internal static Ps2TexResult ParseStandardImage(AssetSource source, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        var input = source.OpenRead(cancellationToken);
+        var owner = new MediaInputOwner(new ExploreArchiveOwner(input));
+        Ps2TexResult result;
+        try
+        {
+            result = StandardImageFile.ParseInput(input, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch (Exception error)
+        {
+            var pending = AssetInputRetirement.GetRetirement(error, "StandardImageFile.PrerequisiteRetirement",
+                StandardImagePrerequisites, []);
+            if (pending is not null)
+            {
+                // A failed snapshot must settle before the original archive cursor or source is released.
+                error.Data[StandardImageRetirementKey] = owner;
+            }
+            else
+            {
+                try { AssetInputRetirement.RetireOwner(owner); }
+                catch (Exception cleanup)
+                {
+                    error.Data["StandardImageFile.InputCleanupFailure"] = cleanup;
+                    error.Data[StandardImageRetirementKey] = owner;
+                }
+            }
+            throw;
+        }
+        try { AssetInputRetirement.RetireOwner(owner); }
+        catch (Exception error)
+        {
+            error.Data[StandardImageRetirementKey] = owner;
+            throw;
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return result;
+    }
+
     private static readonly string[] XbxFamilyImageSuffixes =
         [".img.xbx", ".img.wpc", ".img.xen", ".img.ps3", ".img.ngc", ".img"];
 
@@ -29,15 +104,15 @@ internal static class TextureSourceDecoding
         ".tex.n64", ".tex.psp", ".img.psp"
     ];
 
-    /// <summary>Counts the same supported decoded textures used by browsing without copying a streamed PVR input.</summary>
+    /// <summary>Counts the same supported decoded textures used by browsing without materializing streamed PVR or standard-image input.</summary>
     /// <param name="source">The original source, whose owner remains retained through decoding and cursor retirement.</param>
     /// <param name="format">The existing detected format; no new format inference or admission is introduced.</param>
     /// <param name="cancellationToken">Cancels before and after synchronous parsing and during supported streaming reads.</param>
     /// <returns>The original supported-texture count, including zero for a parser's recovered failure.</returns>
     /// <exception cref="OperationCanceledException">The source request was canceled before publication.</exception>
     /// <exception cref="IOException">Input reading or retirement fails; marked retirement must be retained by the caller.</exception>
-    /// <remarks>PVR retains its existing decoded RGBA allocation and decoder limits. Other formats keep their existing
-    /// byte-based readers and GBC cache. This method neither normalizes exceptions nor takes source ownership.</remarks>
+    /// <remarks>PVR and standard images retain decoded RGBA allocations and their existing limits. Other formats keep
+    /// their existing byte-based readers and GBC cache. This method neither normalizes exceptions nor takes source ownership.</remarks>
     internal static int CountTextures(AssetSource source, TextureFileFormat format,
         CancellationToken cancellationToken = default)
     {
@@ -52,13 +127,16 @@ internal static class TextureSourceDecoding
         {
             count = PvrFileDecoder.DecodeToRgba(source, cancellationToken) is not null ? 1 : 0;
         }
+        else if (format == TextureFileFormat.StandardImage)
+        {
+            count = CountParsedTextures(ParseStandardImage(source, cancellationToken));
+        }
         else
         {
             var data = source.ReadBytes();
             cancellationToken.ThrowIfCancellationRequested();
             count = format switch
             {
-                TextureFileFormat.StandardImage => CountParsedTextures(StandardImageFile.Parse(data)),
                 TextureFileFormat.InfospaceImages => CountParsedTextures(InfospaceImageBank.Parse(data)),
                 TextureFileFormat.Ps2Tex => CountParsedTextures(Ps2TextureParser.Parse(data)),
                 TextureFileFormat.NgcTex => CountParsedTextures(NgcTexFile.Parse(data)),
