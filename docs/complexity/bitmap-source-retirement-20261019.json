@@ -1,0 +1,88 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-19T21:22:57.476989+00:00",
+  "baseCommit": "be8bc3e2b32af3bcde783fefe4df6696b5342ed0",
+  "baselineWorkingSourceSha256": "f5d51f949dd11952107096e10767b959f5af7d5941ae257db4d4dbe403173ef0",
+  "status": "SOURCE REVIEW ONLY; no SDK/build/test/native/GUI execution",
+  "scope": "Exactly BitmapConverterTab.ResetSourceAsync plus the pinned Shared using and retirement fields. The existing raw list becomes only a pending-first-attempt queue; Shared now retains failed attempts. Other inherited changes in this file and seven existing dirty App files are not qualified by this review. No browser, codec, rendering, portable/test, lock, README, index or pin changes.",
+  "callableCount": 1,
+  "inputDefinitions": {
+    "Q": "Pending original ExploreSourceLifetime inputs that have not yet received an initial disposal attempt; normally one, but retained after an early UI failure.",
+    "R": "Earlier failed sources retained by Shared at explicit retry entry.",
+    "F": "Independent native/cancellation/drain/admission/cleanup failures accumulated by the existing reset.",
+    "U": "Existing native frame/control/filter/check reset work, including callbacks.",
+    "D": "Existing scan, preview, thumbnail and completed conversion-owner disposal tasks, source/BrowserLease cleanup and IO/native resource work.",
+    "C": "Reentrant callbacks and source/reset admissions; no finite external latency bound."
+  },
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/BitmapConverterTab.xaml.cs",
+      "sourceSha256": "5dc81d6eb450ee365bd655f3d0245b75183b730ded4c429611a44487d1b81ad0",
+      "byteLength": 49869
+    }
+  ],
+  "sharedApi": {
+    "pin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+    "path": "src/Slfx77.Multitool.Core/Lifetime/RetainedAsyncDisposal.cs",
+    "entries": [
+      "Own(IAsyncDisposable?)",
+      "RetryFailedAsync()"
+    ],
+    "sourceSha256": "0e5608e069c5671ffca4100914482a081a7b28d6d84876d22eacbb4ec9ea49d0",
+    "boundary": "Shared owns failed-cleanup state and explicit retry. The application retains its pending-first-attempt queue so a native callback failure before the retirement stage cannot strand an unattempted source."
+  },
+  "unchangedBoundaries": [
+    "Current source is queued before _source is nulled and before ClearFrameChoices or native/property callbacks.",
+    "Scan cancellation then existing scan/preview/thumbnail drains and native reset ordering are unchanged.",
+    "Capture all pending inputs, reserve the fixed handle array and passively register/remove their queue entries before retry callbacks can reenter. No cleanup callback runs during Shared admission.",
+    "Retry only the earlier Shared failed snapshot once, then attempt each captured initial handle once. Just-failed current sources wait for a later explicit reset; registration failures leave their raw queue entry reachable.",
+    "Reentrant resets cannot own the captured pending inputs again after passive transfer; Shared retry excludes these still-unattempted handles and joins an already-running failed-input retry.",
+    "The completed conversion input owner remains independent and is retired afterward through the existing RetireConversionInputsAsync/IsBusy policy.",
+    "Independent failures retain the Bitmap source retirement failed. outer prefix and original causes. Shared may add an AggregateException layer; identical nested shape is not claimed.",
+    "ResetExploreAsync task-sharing/eligibility, source admission, shutdown, all five qualified browser files and existing processing/test source bytes are unchanged."
+  ],
+  "sourceComparison": {
+    "exactInversePatchMatchesBaselineWorkingBytes": true,
+    "changedAuthoredBodies": [
+      "ResetSourceAsync"
+    ],
+    "newAuthoredHelpersOrLambdas": 0,
+    "eol": "Existing CRLF preserved; every byte outside the one method, using and two-field declaration replacement matches the baseline hash."
+  },
+  "existingMeaningfulCoverage": {
+    "sharedTests": "shared/Multitool.Shared/tests/Slfx77.Multitool.Core.Tests/Lifetime/RetainedAsyncDisposalTests.cs",
+    "methods": [
+      "FailedCleanupPreservesOriginalCauseUntilExplicitRetry",
+      "ReentrantAndConcurrentHandleCallsJoinThePublishedAttempt",
+      "RetryJoinsReentrantlyAndDoesNotReleaseActiveOrNewResources",
+      "RetryAttemptsEveryFailedOwnerAndRetainsOnlyUnfinishedOnes",
+      "FinalBrowserLeaseFailureRetainsTheActualSourceForRetry"
+    ],
+    "applicationTests": [
+      "tests/NeversoftMultitool.Tests/Core/Formats/Rle/BitmapConversionOperationTests.cs",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Rle/BitmapSourceScannerTests.cs"
+    ],
+    "limit": "Existing Shared coverage exercises actual retained ownership/retry; application tests cover processing/source policy, not this native reset. No mirrored portable test or execution result is added. Actual source replacement/shutdown/early-native-failure/retry and conversion independence remain native acceptance gaps."
+  },
+  "reviews": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/BitmapConverterTab.xaml.cs",
+      "callable": "ResetSourceAsync",
+      "kind": "method",
+      "line": 200,
+      "endLine": 272,
+      "sourceSha256": "5dc81d6eb450ee365bd655f3d0245b75183b730ded4c429611a44487d1b81ad0",
+      "callableSha256": "9d59d309075969346f97bc39838db193d4d46ae6918ae564e8af79c1adaf22e6",
+      "callableByteOffset": 9151,
+      "callableByteLength": 2854,
+      "bodySha256": "428bf294af7a4e7adec8fd4cb34486b81a6cc7b4b2f78a8894f9d0361e312b4d",
+      "bodyByteOffset": 9194,
+      "bodyByteLength": 2811,
+      "time": "O(Q^2 + R + F) expected local retirement bookkeeping, plus existing native work U and external drain/disposal/callback costs D/C. Repeated pending List.Remove shifting/search retains the original worst-case quadratic queue cost; Shared reference-identity dictionary admission is expected amortized O(1). No finite completion time is promised for native/decoder/IO work.",
+      "auxiliarySpace": "O(Q + R + F) source/handle/snapshot/failure references plus existing resource/exception/native state. The initial-attempt array is reserved before Shared ownership transfer; no media buffer or source/payload copy is added.",
+      "assumptionsAndExternalCosts": "Runs on the existing UI context. Fixed queued entries are original ExploreSourceLifetime objects with reference identity; callbacks execute only after all captured pending handles have been stored and their raw entries removed. Synchronous Shared registration failures remain independently reported and leave the corresponding raw pending entry for a later attempt. Early native callback failures retain raw source ownership just as before; this extraction does not newly bypass or swallow them. Shared keeps failed inputs until explicit retry succeeds. Existing cancellation/drain and active conversion lifetimes remain responsible for users of the source.",
+      "status": "source-reviewed analytical estimate only; candidate not built or executed"
+    }
+  ]
+}
