@@ -75,7 +75,10 @@ internal sealed class TextureBrowserThumbnailProducer : IAsyncDisposable
         token.ThrowIfCancellationRequested();
         var (image, failure) = ProduceAsync(source, occurrenceIdentity, textureIndex, cellPixels, persistentEligible, decode, token)
             .ConfigureAwait(false).GetAwaiter().GetResult();
-        if (failure is not null) ExceptionDispatchInfo.Throw(failure);
+        if (failure is not null)
+        {
+            ExceptionDispatchInfo.Throw(failure);
+        }
         return image;
     }
 
@@ -125,10 +128,16 @@ internal sealed class TextureBrowserThumbnailProducer : IAsyncDisposable
             }).ConfigureAwait(false);
             if (_reportedFailure is { } failure)
             {
-                if (!ReferenceEquals(failure, actionFailure)) _cleanupPending = true;
+                if (!ReferenceEquals(failure, actionFailure))
+                {
+                    _cleanupPending = true;
+                }
                 return (null, failure);
             }
-            if (!admitted) throw new InvalidOperationException("Texture artwork preparation was not admitted.");
+            if (!admitted)
+            {
+                throw new InvalidOperationException("Texture artwork preparation was not admitted.");
+            }
             return (result, null);
         }
         finally { _gate.Release(); }
@@ -199,9 +208,18 @@ internal sealed class TextureBrowserThumbnailProducer : IAsyncDisposable
         catch (Exception error) { failure = error; }
 
         List<IAsyncDisposable> owners = [];
-        if (captured is not null) owners.Add(captured.CloseAdmission());
-        if (snapshot is not null) owners.Add(new ExploreArchiveOwner(snapshot));
-        if (input is not null) owners.Add(new ExploreArchiveOwner(input));
+        if (captured is not null)
+        {
+            owners.Add(captured.CloseAdmission());
+        }
+        if (snapshot is not null)
+        {
+            owners.Add(new ExploreArchiveOwner(snapshot));
+        }
+        if (input is not null)
+        {
+            owners.Add(new ExploreArchiveOwner(input));
+        }
         var remaining = new MediaInputOwner([.. owners]);
         if (failure is not null && TextureSourceDecoding.GetInputRetirement(failure) is { } pending)
         {
@@ -213,14 +231,26 @@ internal sealed class TextureBrowserThumbnailProducer : IAsyncDisposable
             try { AssetInputRetirement.RetireOwner(remaining); }
             catch (Exception cleanup)
             {
-                if (failure is null) failure = cleanup;
-                else failure.Data[CleanupFailureKey] = cleanup;
+                if (failure is null)
+                {
+                    failure = cleanup;
+                }
+                else
+                {
+                    failure.Data[CleanupFailureKey] = cleanup;
+                }
                 failure.Data[InputRetirementKey] = remaining;
             }
         }
-        if (failure is not null) ExceptionDispatchInfo.Throw(failure);
+        if (failure is not null)
+        {
+            ExceptionDispatchInfo.Throw(failure);
+        }
         token.ThrowIfCancellationRequested();
-        if (!cacheHit && image is not null) storage?.TryStore(key!, image, token);
+        if (!cacheHit && image is not null)
+        {
+            storage?.TryStore(key!, image, token);
+        }
         token.ThrowIfCancellationRequested();
         return image;
     }
@@ -383,7 +413,10 @@ internal sealed class TextureBrowserThumbnailProducer : IAsyncDisposable
             {
                 token.ThrowIfCancellationRequested();
                 ObjectDisposedException.ThrowIf(_retirement is not null, this);
-                if (_bytes is not null) return _bytes;
+                if (_bytes is not null)
+                {
+                    return _bytes;
+                }
                 using var cursor = OpenRead(token);
                 _bytes = SourceFileRead.ReadToEndBytes(cursor, MaximumSourceBytes, token);
                 return _bytes;

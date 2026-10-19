@@ -35,32 +35,6 @@ public static class StandardImageFile
         return Parse(input);
     }
 
-    /// <summary>Decodes an actual borrowed input, using Shared's bounded disk capture only when seeking is unavailable.</summary>
-    /// <param name="input">The original readable cursor, never closed by this operation.</param>
-    /// <param name="cancellationToken">Cancels capture, validation, decoding and result publication.</param>
-    /// <returns>The existing RGBA result, or a per-image format/policy diagnostic including genuine encoded-size overflow.</returns>
-    /// <remarks>Seekable input retains its incoming position. Forward-only input advances through at most the
-    /// encoded limit plus one overflow byte. No encoded payload is retained in heap storage by this adapter.
-    /// Original source failures and retained snapshot cleanup failures propagate instead of becoming size diagnostics.</remarks>
-    public static Ps2TexResult ParseInput(Stream input, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(input);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (input.CanSeek) return Parse(input, cancellationToken);
-
-        using var observed = new SourceReadObservationStream(input);
-        SeekableInputSnapshot snapshot;
-        try { snapshot = SeekableInputSnapshot.Create(observed, MaximumEncodedBytes, cancellationToken); }
-        catch (NotSupportedException error)
-        {
-            observed.ThrowIfSourceFailed(error);
-            // Failed temporary retirement carries a real owner and must not be hidden as an invalid image.
-            if (error.Data.Contains("SeekableInputSnapshot.InputRetirement")) throw;
-            return Ps2TexResult.Fail("Image exceeds the 64 MiB encoded-size limit.");
-        }
-        using (snapshot) return Parse(snapshot.Stream, cancellationToken);
-    }
-
     /// <summary>Decodes a bounded PNG, BMP or static GIF through Shared without copying its encoded payload.</summary>
     /// <param name="input">Borrowed readable, seekable image at its first byte; its position and ownership are preserved.</param>
     /// <param name="cancellationToken">Cancels validation, decoder reads and returned pixel publication.</param>
@@ -144,6 +118,41 @@ public static class StandardImageFile
         {
             observed.ThrowIfSourceFailed(ex);
             return Ps2TexResult.Fail($"Invalid standard image: {ex.Message}");
+        }
+    }
+
+    /// <summary>Decodes an actual borrowed input, using Shared's bounded disk capture only when seeking is unavailable.</summary>
+    /// <param name="input">The original readable cursor, never closed by this operation.</param>
+    /// <param name="cancellationToken">Cancels capture, validation, decoding and result publication.</param>
+    /// <returns>The existing RGBA result, or a per-image format/policy diagnostic including genuine encoded-size overflow.</returns>
+    /// <remarks>Seekable input retains its incoming position. Forward-only input advances through at most the
+    /// encoded limit plus one overflow byte. No encoded payload is retained in heap storage by this adapter.
+    /// Original source failures and retained snapshot cleanup failures propagate instead of becoming size diagnostics.</remarks>
+    public static Ps2TexResult ParseInput(Stream input, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (input.CanSeek)
+        {
+            return Parse(input, cancellationToken);
+        }
+
+        using var observed = new SourceReadObservationStream(input);
+        SeekableInputSnapshot snapshot;
+        try { snapshot = SeekableInputSnapshot.Create(observed, MaximumEncodedBytes, cancellationToken); }
+        catch (NotSupportedException error)
+        {
+            observed.ThrowIfSourceFailed(error);
+            // Failed temporary retirement carries a real owner and must not be hidden as an invalid image.
+            if (error.Data.Contains("SeekableInputSnapshot.InputRetirement"))
+            {
+                throw;
+            }
+            return Ps2TexResult.Fail("Image exceeds the 64 MiB encoded-size limit.");
+        }
+        using (snapshot)
+        {
+            return Parse(snapshot.Stream, cancellationToken);
         }
     }
 

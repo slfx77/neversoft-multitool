@@ -25,7 +25,9 @@ public sealed class VagDecoderTests
             Assert.Null(VagDecoder.Probe(data));
             Assert.Null(VagDecoder.Probe(inputPath));
 
+#pragma warning disable xUnit1051 // Exercise the public compatibility overload, whose token is CancellationToken.None.
             var byteResult = VagDecoder.ConvertToWav(data, "truncated", byteOutputDir);
+#pragma warning restore xUnit1051
             var pathResult = VagDecoder.ConvertToWav(inputPath, pathOutputDir);
             const string expectedError =
                 "VAG payload is truncated: header declares 32 bytes, but only 16 bytes are available.";
@@ -56,7 +58,9 @@ public sealed class VagDecoderTests
         try
         {
             var probe = VagDecoder.Probe(data);
+#pragma warning disable xUnit1051 // Exercise the public compatibility overload, whose token is CancellationToken.None.
             var result = VagDecoder.ConvertToWav(data, "complete", outputDir);
+#pragma warning restore xUnit1051
 
             Assert.NotNull(probe);
             Assert.True(probe.HasHeader);

@@ -319,7 +319,10 @@ public sealed class StandardImageFileTests(TestPaths paths)
         byte[] original = seekable ? [0xCC, .. encoded] : [.. encoded];
         using var source = new ArchiveVideoAdmissionStream(original, seekable: seekable,
             lengthKnown: seekable, chunkBytes: 7);
-        if (seekable) source.Position = 1;
+        if (seekable)
+        {
+            source.Position = 1;
+        }
 
         var result = StandardImageFile.ParseInput(source, TestContext.Current.CancellationToken);
 
@@ -327,7 +330,10 @@ public sealed class StandardImageFileTests(TestPaths paths)
         var actual = Assert.Single(result.Textures);
         Assert.Equal((expected.Width, expected.Height, format), (actual.Width, actual.Height, actual.Name));
         Assert.Equal(expected.Pixels, actual.Pixels);
-        if (seekable) Assert.Equal(1, source.Position);
+        if (seekable)
+        {
+            Assert.Equal(1, source.Position);
+        }
         Assert.Equal(0, source.DisposeAttempts);
         Assert.True(source.CanRead);
         original.AsSpan().Clear();
@@ -348,13 +354,22 @@ public sealed class StandardImageFileTests(TestPaths paths)
         {
             AfterFirstRead = cancelDuringRead ? cancellation.Cancel : null
         };
-        if (seekable) source.Position = 1;
-        if (!cancelDuringRead) cancellation.Cancel();
+        if (seekable)
+        {
+            source.Position = 1;
+        }
+        if (!cancelDuringRead)
+        {
+            cancellation.Cancel();
+        }
 
         var error = Assert.ThrowsAny<OperationCanceledException>(() => StandardImageFile.ParseInput(source, cancellation.Token));
 
         Assert.Equal(cancellation.Token, error.CancellationToken);
-        if (seekable) Assert.Equal(1, source.Position);
+        if (seekable)
+        {
+            Assert.Equal(1, source.Position);
+        }
         Assert.Equal(0, source.DisposeAttempts);
         Assert.Equal(cancelDuringRead, source.ReadAttempts > 0);
     }
@@ -437,10 +452,16 @@ public sealed class StandardImageFileTests(TestPaths paths)
         var failure = new IOException("Original image source failed.");
         using var source = new ArchiveVideoAdmissionStream([0xCC, .. CreateIndexedPng()],
             seekable: seekable, lengthKnown: seekable) { ReadFailure = failure };
-        if (seekable) source.Position = 1;
+        if (seekable)
+        {
+            source.Position = 1;
+        }
 
-        Assert.Same(failure, Assert.Throws<IOException>(() => StandardImageFile.ParseInput(source)));
-        if (seekable) Assert.Equal(1, source.Position);
+        Assert.Same(failure, Assert.Throws<IOException>(() => StandardImageFile.ParseInput(source, TestContext.Current.CancellationToken)));
+        if (seekable)
+        {
+            Assert.Equal(1, source.Position);
+        }
         Assert.Equal(0, source.DisposeAttempts);
     }
 
@@ -454,7 +475,7 @@ public sealed class StandardImageFileTests(TestPaths paths)
             AfterFirstRead = () => throw failure
         };
 
-        Assert.Same(failure, Assert.Throws<NotSupportedException>(() => StandardImageFile.ParseInput(source)));
+        Assert.Same(failure, Assert.Throws<NotSupportedException>(() => StandardImageFile.ParseInput(source, TestContext.Current.CancellationToken)));
         Assert.Equal(0, source.DisposeAttempts);
         Assert.True(source.CanRead);
     }

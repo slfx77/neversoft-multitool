@@ -12,6 +12,12 @@ namespace NeversoftMultitool.Tests.Core.Formats.Texture;
 /// <summary>Exercises the portable counter actually used by background texture discovery.</summary>
 public sealed class TextureSourceCountingTests
 {
+
+    /// <summary>Exact process-first retirement and explicit cursor retry order.</summary>
+    private static readonly string[] ProcessCursorRetirementOrder = ["process", "cursor", "cursor"];
+
+    /// <summary>Exact cursor retirement and explicit retry order without a process prerequisite.</summary>
+    private static readonly string[] CursorRetirementOrder = ["cursor", "cursor"];
     /// <summary>The actual GBC counting route observes cancellation raised by its byte source before admitting unsupported data.</summary>
     [Fact]
     public void GbcCountForwardsReadTimeCancellationAndDoesNotPoisonRetry()
@@ -210,7 +216,7 @@ public sealed class TextureSourceCountingTests
 
         Assert.True(cursor.Closed);
         Assert.Equal(2, cursor.DisposeAttempts);
-        Assert.Equal(marked ? new[] { "process", "cursor", "cursor" } : new[] { "cursor", "cursor" }, order);
+        Assert.Equal(marked ? ProcessCursorRetirementOrder : CursorRetirementOrder, order);
         Assert.Equal(1, source.Opens);
         Assert.Equal(0, source.Reads);
         Assert.False(source.Disposed);

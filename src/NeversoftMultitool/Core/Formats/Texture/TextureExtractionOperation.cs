@@ -172,7 +172,8 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
 
         var texture = result.Textures[0];
         TransactionalOutputFile.WriteTransactionally(path, [entry.Source.FileSystemPath], temporary =>
-            ImageWriter.WritePng(temporary, texture.Width, texture.Height, texture.Pixels!));
+            ImageWriter.WritePng(temporary, texture.Width, texture.Height, texture.Pixels!),
+            cancellationToken: cancellationToken);
         return new(1, 1, false, true);
     }
 
