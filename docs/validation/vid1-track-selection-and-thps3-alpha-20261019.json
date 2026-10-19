@@ -95,10 +95,45 @@
     "RCS1075": "DisposeCoreAsync observes original preparation failure before actual ordered retirement; original requester retains that failure."
   },
   "gaps": [
-    "Corrected THPS3 native capture and gallery cache interaction pending.",
+    "Gallery cache hit/invalidation and actual GUI interaction pending; same-camera corrected native image passed separately.",
     "Actual FFmpeg multi-soundtrack switch, native playback/listening, malformed real tracks and platform/release coverage pending.",
     "Repository-wide diagnostics, graphs and complete callable review remain open."
   ],
   "actualResultPath": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vid1-track-selection-20261018\\qualification-r3\\qualification-result.json",
-  "actualResultSha256": "c6d3aa8a2dd42bb67f71883c59a7ac4f7eaac04cdac655126fde06207f228b0c"
+  "actualResultSha256": "c6d3aa8a2dd42bb67f71883c59a7ac4f7eaac04cdac655126fde06207f228b0c",
+  "nativeAlphaComparison": {
+    "sourceCommit": "21e57d963b5c284fae8098f2479d448d0443d486",
+    "capture": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-browser-audio-20261018\\visual-probe\\results-r3\\receipt.json",
+      "sha256": "6799b574281efaac9d329d8dec995f2253525fe0d8823a18abb72c3b79fdbc2b"
+    },
+    "wrapper": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-browser-audio-20261018\\visual-probe\\results-r3.wrapper.json",
+      "sha256": "911ed9d6cf9db3416d603d1d359776772f1e84c335b49d5aa038cbb50da2708c"
+    },
+    "after": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-browser-audio-20261018\\visual-probe\\results-r3\\thps3-rider-rest-thumbnail.png",
+      "width": 384,
+      "height": 384,
+      "visiblePixels": 12519,
+      "rgbaSha256": "52d50c4937a617378bbbe541e5d3190ad96d464b92b6c40c0c61f56503d316d0",
+      "pngSha256": "b14656c9e63e0fc6809619c0af3fc3efc69d4eabc0f6045f133cfc300d616d31",
+      "bytes": 25701,
+      "cache": "Disabled for a fresh production capture; recipe/cache hit and invalidation are not tested."
+    },
+    "before": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-browser-audio-20261018\\visual-probe\\results-r2\\thps3-rider-rest-thumbnail.png",
+      "sha256": "688165c8133aa90029a345e9fbd8662cffca36b3739ee91fa582db45ac55d26e"
+    },
+    "productionPath": true,
+    "sameSourceAndCamera": true,
+    "cacheUsed": false,
+    "producerDisposed": true,
+    "sourceOwnerDisposed": true,
+    "sessionDisposed": true,
+    "leaseReleased": true,
+    "guiStarted": false,
+    "scope": "Actual production ScanOwnedArchive, retained Explore source, PreparePreview and MeshBrowserThumbnailProducer rest artwork; not engine idle, actor headshot, GUI interaction, cache-hit/invalidation or source-replacement qualification.",
+    "visualObservation": "Opaque black hair/foot regions removed; source appearance, idle, cache and complete rendering fidelity remain unqualified."
+  }
 }
