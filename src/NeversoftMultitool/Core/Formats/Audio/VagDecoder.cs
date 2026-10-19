@@ -20,21 +20,27 @@ public static class VagDecoder
     private const int VagHeaderSize = 48;
     private const int DefaultSampleRate = 22050;
 
-    /// <summary>
-    ///     Converts a VAG or raw SPU-ADPCM file to a WAV file.
-    ///     Returns an AudioConvertResult indicating success/failure.
-    /// </summary>
+    /// <summary>Converts a complete VAG, raw SPU, stereo or KVAG file through bounded sample windows.</summary>
+    /// <param name="inputPath">The original file retained for the full read, conversion and any pending input cleanup.</param>
+    /// <param name="outputDir">The existing destination; output that aliases the source is rejected.</param>
+    /// <param name="overrideSampleRate">A positive effective rate, otherwise the selected format's original rate.</param>
+    /// <returns>The existing ordinary format or file-access error result, or one successfully published WAV.</returns>
+    /// <exception cref="Exception">Marked input or output retirement remains observable with its retained retry owner.</exception>
+    /// <remarks>Drains the complete encoded extent within Array.MaxLength before decoding, preserving read failures
+    /// after an early audio end marker. Reuses the retained file range rather than an immutable encoded array;
+    /// external mutations or later read failures remain observable. Public decoded-byte APIs are unchanged.</remarks>
     public static AudioConvertResult ConvertToWav(string inputPath, string outputDir, int overrideSampleRate = 0)
     {
         try
         {
-            return ConvertToWav(
-                File.ReadAllBytes(inputPath),
+            return ConvertCompleteSourceToWav(
+                new FileSystemAssetSource(inputPath),
                 Path.GetFileNameWithoutExtension(inputPath),
                 outputDir,
                 overrideSampleRate);
         }
-        catch (Exception ex) when (!AudioProcessRetirement.HasRetirement(ex))
+        catch (Exception ex) when (!AudioProcessRetirement.HasRetirement(ex) &&
+                                   AudioSourceInput.GetRetirement(ex) is null)
         {
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }

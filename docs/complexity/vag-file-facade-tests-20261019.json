@@ -1,0 +1,137 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-19T22:53:03.630146+00:00",
+  "status": "SOURCE REVIEW ONLY; no SDK/build/test/decoder/native/GUI execution",
+  "baseCheckpoint": "05c08260 (parent-provided checkpoint; no Git mutation/query performed)",
+  "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+  "scope": "Only four additive file-facade test methods/nine literal cases in existing VagSourceConversionTests and this review. Root owns the runtime patch and its callable review; runtime reference below is a passive exact hash, not another review.",
+  "source": {
+    "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+    "sourceSha256": "a350f20fd90413951864b2c1b930af4caaec73ac7304025a495a484443c61a3d",
+    "byteLength": 46522,
+    "lineEnding": "CRLF",
+    "originalSourceSha256": "4f3fcc3639a26095d4636f6009d6a5eaf1594f3ac1804999b367c2186efaa4ba",
+    "originalBodiesPreserved": "Removing only this appended block reconstructs the exact prior raw bytes, preserving every existing method/helper/assertion and earlier prepared-byte cases."
+  },
+  "runtimeReference": {
+    "path": "src/NeversoftMultitool/Core/Formats/Audio/VagDecoder.cs",
+    "sourceSha256": "3a7f559fa5019957a67dc03d2b51c878917c328de060eb7a7a93ca7d8384e1cb",
+    "byteLength": 37827,
+    "owner": "root",
+    "reviewedHere": false
+  },
+  "inputDefinitions": {
+    "L": "Literal encoded extent: VAGp80bytes, raw32bytes, KVAG46bytes or stereo4*0x18000=393216bytes.",
+    "P": "Real output frames inspected only through header/first signed sample; stereo344064, monoVAG/SPU56, KVAG64.",
+    "D": "Owned synthetic output directory entries, at most one output or one pre-existing conflict marker."
+  },
+  "coverage": {
+    "addedMethods": 4,
+    "addedLiteralCases": 9,
+    "executed": false,
+    "caseInventory": [
+      {
+        "method": "NeversoftMultitool.Tests.Core.Formats.Audio.VagSourceConversionTests.FileFacadePreservesFormatDefaultsStemAndClosedInput",
+        "literalCases": 6,
+        "inlineDataArgumentText": [
+          "\"vagp\", 0",
+          "\"raw\", 0",
+          "\"raw\", 44100",
+          "\"stereo\", 24000",
+          "\"kvag\", 0",
+          "\"kvag\", 11025"
+        ]
+      },
+      {
+        "method": "NeversoftMultitool.Tests.Core.Formats.Audio.VagSourceConversionTests.FileFacadeMissingInputRetainsIoDiagnosticAndNoOutput",
+        "literalCases": 1,
+        "inlineDataArgumentText": []
+      },
+      {
+        "method": "NeversoftMultitool.Tests.Core.Formats.Audio.VagSourceConversionTests.FileFacadeRejectsSamePathOutputAndClosesOriginalInput",
+        "literalCases": 1,
+        "inlineDataArgumentText": []
+      },
+      {
+        "method": "NeversoftMultitool.Tests.Core.Formats.Audio.VagSourceConversionTests.FileFacadeDestinationConflictPreservesMarkerAndClosesInput",
+        "literalCases": 1,
+        "inlineDataArgumentText": []
+      }
+    ],
+    "compatibility": "Public file overload retains dotted basename, selected output folder, authored/default and representative overridden rates, source bytes and ordinary missing-file diagnostic. Failure paths leave no unexpected stage and release input handles.",
+    "deliberateRepair": "A source already named .wav targeting its own folder is rejected by the protected-source alias guard; source bytes must remain unchanged. This is explicitly a repair, not an unchanged legacy behavior claim.",
+    "ownership": "Successful, alias-rejected and conflicting-destination cases open the original input with FileAccess.ReadWrite/FileShare.None after return. This tests the facade closed its input handle; no source object/lease is replaced.",
+    "limits": [
+      "Source-only expectations do not qualify the runtime or actual payload.",
+      "No duplicated full codec oracle: earlier independent prepared/source PCM tests remain unchanged; file-facade checks cover transport/stem/rates/first samples/ownership.",
+      "Missing-file expected text comes from the original File.ReadAllBytes API on the same absent path, retaining OS-specific I/O wording without hardcoding a locale/path.",
+      "No injected marked writer-close test, allocation benchmark, corpus/native listening/GUI/platform/publish/release evidence is added."
+    ]
+  },
+  "fixtureReuse": [
+    "VagConversionTestStream",
+    "AudioConversionTestDirectory",
+    "SmallBytes",
+    "AssertWave",
+    "AssertSample"
+  ],
+  "reviewedAuthoredBodies": 5,
+  "reviews": [
+    {
+      "callable": "FileFacadePreservesFormatDefaultsStemAndClosedInput",
+      "kind": "test method",
+      "line": 786,
+      "endLine": 826,
+      "bodyByteOffset": 38975,
+      "bodyByteLength": 1760,
+      "bodySha256": "95b285053f21cab9b3cadee55462878ec0e04a88eea8a2d2090b725ea142b1eb",
+      "time": "O(L + P + D) fixture, conversion and source/output verification plus external codec, file/share/delete and directory costs; no finite external I/O completion bound.",
+      "auxiliarySpace": "O(L) fixed encoded fixture/copies and source readback plus bounded adapter workspace; L<=393216bytes. WAV probes use44-byte headers and at most two2-byte sample reads; no full PCM oracle array."
+    },
+    {
+      "callable": "FileFacadeMissingInputRetainsIoDiagnosticAndNoOutput",
+      "kind": "test method",
+      "line": 831,
+      "endLine": 844,
+      "bodyByteOffset": 40951,
+      "bodyByteLength": 653,
+      "bodySha256": "46364cf5babaf1463a94b7bdec81de318d6c7165d243dbdc8a6086fe2a6cb7e5",
+      "time": "O(L + P + D) fixture, conversion and source/output verification plus external codec, file/share/delete and directory costs; no finite external I/O completion bound.",
+      "auxiliarySpace": "O(L) fixed encoded fixture/copies and source readback plus bounded adapter workspace; L<=393216bytes. WAV probes use44-byte headers and at most two2-byte sample reads; no full PCM oracle array."
+    },
+    {
+      "callable": "FileFacadeMissingInputRetainsIoDiagnosticAndNoOutput expected ordinary File.ReadAllBytes failure",
+      "kind": "lambda",
+      "line": 835,
+      "endLine": 835,
+      "bodyByteOffset": 41220,
+      "bodyByteLength": 33,
+      "bodySha256": "b7b24d0d72e6d697899e5c929c642b73bdcf3d252b045d582386f3bdea5a6609",
+      "time": "O(1) missing-file open/error propagation plus external path/filesystem latency; no bytes are read.",
+      "auxiliarySpace": "O(1) error/callback state and fixed path strings."
+    },
+    {
+      "callable": "FileFacadeRejectsSamePathOutputAndClosesOriginalInput",
+      "kind": "test method",
+      "line": 849,
+      "endLine": 865,
+      "bodyByteOffset": 41837,
+      "bodyByteLength": 892,
+      "bodySha256": "22f4b196f9c3f68a6924eabb413afc9f4ce145fc1aaefec20cae48a1bb3dad08",
+      "time": "O(L + P + D) fixture, conversion and source/output verification plus external codec, file/share/delete and directory costs; no finite external I/O completion bound.",
+      "auxiliarySpace": "O(L) fixed encoded fixture/copies and source readback plus bounded adapter workspace; L<=393216bytes. WAV probes use44-byte headers and at most two2-byte sample reads; no full PCM oracle array."
+    },
+    {
+      "callable": "FileFacadeDestinationConflictPreservesMarkerAndClosesInput",
+      "kind": "test method",
+      "line": 870,
+      "endLine": 894,
+      "bodyByteOffset": 42972,
+      "bodyByteLength": 1359,
+      "bodySha256": "55570dcfb504c49ece7bf5f4590a1ba42f8c19f6049c71b64d4cd528434ec989",
+      "time": "O(L + P + D) fixture, conversion and source/output verification plus external codec, file/share/delete and directory costs; no finite external I/O completion bound.",
+      "auxiliarySpace": "O(L) fixed encoded fixture/copies and source readback plus bounded adapter workspace; L<=393216bytes. WAV probes use44-byte headers and at most two2-byte sample reads; no full PCM oracle array."
+    }
+  ]
+}
