@@ -10,6 +10,7 @@ using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.WinUI.Images;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Browsing;
@@ -29,7 +30,9 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
     private readonly BrowserTypeFilterControl _typeFilters = new();
     private readonly List<VideoBrowserTile> _tiles = [];
     private readonly HashSet<VideoBrowserTile> _tileMembership = new(ReferenceEqualityComparer.Instance);
+    // Pending first attempts remain queued while native callbacks can append owners during drainage.
     private readonly List<IAsyncDisposable> _retiringOwners = [];
+    private readonly RetainedAsyncDisposal _retainedOwners = new();
     private LocalizationController? _localization;
     private bool _disposed;
     private bool _galleryDisposed;
@@ -307,7 +310,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         {
             return _retirement;
         }
-        if (_retiringOwners.Count == 0)
+        if (_retiringOwners.Count == 0 && !_retainedOwners.HasPending)
         {
             return Task.CompletedTask;
         }
@@ -317,22 +320,28 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         return _retirement;
     }
 
-    /// <summary>Drains Shared loaders and untransferred leases, keeping failed owners reachable for retry.</summary>
+    /// <summary>Drains queued owners while Shared retains failed cleanup for later explicit retry.</summary>
     /// <param name="completion">The attempt published before invoking cancellation or release callbacks.</param>
     /// <returns>Completion after all detached owners finish or their retained failures are reported.</returns>
+    /// <remarks>Capture the pending batch before retry callbacks. Reentrant arrivals wait for the next successful
+    /// batch, and a newly failed current owner is never retried automatically within this drain.</remarks>
     private async Task RetireOwnersAsync(TaskCompletionSource completion)
     {
         try
         {
-            while (_retiringOwners.Count > 0)
+            var pending = _retiringOwners.ToArray();
+            List<Exception> failures = [];
+            try { await _retainedOwners.RetryFailedAsync(); }
+            catch (Exception error) { failures.Add(error); }
+            while (true)
             {
-                List<Exception> failures = [];
-                foreach (var owner in _retiringOwners.ToArray())
+                foreach (var owner in pending)
                 {
                     try
                     {
-                        await owner.DisposeAsync();
+                        var retiring = _retainedOwners.Own(owner)!;
                         _retiringOwners.Remove(owner);
+                        await retiring.DisposeAsync();
                     }
                     catch (Exception error) { failures.Add(error); }
                 }
@@ -340,6 +349,11 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
                 {
                     throw new AggregateException("Video thumbnail retirement failed.", failures);
                 }
+                if (_retiringOwners.Count == 0)
+                {
+                    break;
+                }
+                pending = _retiringOwners.ToArray();
             }
             completion.TrySetResult();
         }
