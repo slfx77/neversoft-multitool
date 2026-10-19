@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using NeversoftMultitool.Core.BinaryIO;
+using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Media.Files;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
@@ -242,13 +243,45 @@ public static class KvagAudio
     public static AudioConvertResult ConvertToWav(byte[] data, string stem, string outputDirectory,
         int sampleRateOverride = 0)
     {
+        return ConvertToWav(data, stem, outputDirectory, sampleRateOverride, CancellationToken.None);
+    }
+
+    /// <summary>Converts prepared bytes with the admitted operation's cancellation and ordered cleanup lifetime.</summary>
+    /// <param name="data">The original encoded array, borrowed without copying or modification.</param>
+    /// <param name="stem">The existing validated output stem.</param>
+    /// <param name="outputDirectory">The original output destination.</param>
+    /// <param name="sampleRateOverride">A positive effective rate or the authored-rate default.</param>
+    /// <param name="cancellationToken">Cancels preparation, bounded decoding and transactional publication.</param>
+    /// <returns>The same one-WAV conversion result or ordinary invalid-input/output diagnostic.</returns>
+    /// <exception cref="OperationCanceledException">The admitted operation is canceled.</exception>
+    /// <exception cref="Exception">Marked output cleanup remains pending; its retry owner retains the borrowed input.</exception>
+    internal static AudioConvertResult ConvertToWav(byte[] data, string stem, string outputDirectory,
+        int sampleRateOverride, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         // Preserve the original invalid-carrier result, including a null array, before preparing any output.
         if (Probe(data) is null)
         {
             return new AudioConvertResult { ErrorMessage = "Invalid or truncated KVAG audio." };
         }
-        using var input = new MemoryStream(data, writable: false);
-        return ConvertPreparedInputToWav(input, null, stem, outputDirectory, sampleRateOverride);
+        var input = new MemoryStream(data, writable: false);
+        var retained = false;
+        try
+        {
+            return ConvertPreparedInputToWav(input, null, stem, outputDirectory, sampleRateOverride, cancellationToken);
+        }
+        catch (Exception failure) when (AudioProcessRetirement.HasRetirement(failure))
+        {
+            retained = AudioProcessRetirement.RetainPrerequisite(failure, new ExploreArchiveOwner(input));
+            throw;
+        }
+        finally
+        {
+            if (!retained)
+            {
+                input.Dispose();
+            }
+        }
     }
 
     public sealed record Info(int SampleRate, int Channels, int EncodedBytes)

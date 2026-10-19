@@ -1,0 +1,295 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-19T22:41:04.905940+00:00",
+  "baseCheckpoint": "2a27be75059c429e2a0d4610e0bda4849c75d527",
+  "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+  "status": "SOURCE ONLY; no SDK/build/test/native/GUI/decoder execution",
+  "scope": "Prepared KVAG adapter and operation token forwarding only, plus byte-identical rebasing of the preceding seven KVAG test cases. VAG adapter and twelve new test cases have separate current records.",
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/KvagAudio.cs",
+      "sourceSha256": "6de7e66e3133a7e4308f8be2466274aecfa0ed0e427e69e55279d97ae0354494",
+      "byteLength": 17034,
+      "eol": "CRLF"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/AudioConversionOperation.cs",
+      "sourceSha256": "55728d3cc7d51c969bdd7bab38f5d23f4fa798b8fd945f93811f83a0109a343c",
+      "byteLength": 28509,
+      "eol": "CRLF"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "sourceSha256": "4f3fcc3639a26095d4636f6009d6a5eaf1594f3ac1804999b367c2186efaa4ba",
+      "byteLength": 40515,
+      "eol": "CRLF"
+    }
+  ],
+  "reviews": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/KvagAudio.cs",
+      "sourceSha256": "6de7e66e3133a7e4308f8be2466274aecfa0ed0e427e69e55279d97ae0354494",
+      "callable": "public prepared compatibility",
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14460,
+          "endByteExclusive": 14709,
+          "sha256": "697109bb9286d3b924b4ead9d0e31414779835a1799882cda0fddf8cffed98b1"
+        },
+        {
+          "kind": "body",
+          "startByte": 14598,
+          "endByteExclusive": 14709,
+          "sha256": "ee7d62a7aa2e4187d99ad0cd4b32d499ec8b2d207daad09df6a3487b5d5d0b1a"
+        }
+      ],
+      "inputVariables": [
+        "L: encoded payload length (KVAG <=64 MiB)",
+        "W: existing fixed decode windows",
+        "C: codec/process/companion work of selected route",
+        "F: output filesystem/publication cost"
+      ],
+      "timeBound": "O(L) through existing bounded converter; facade dispatch itself O(1)",
+      "additionalSpaceBound": "O(W) decode/output windows; caller retains encoded L bytes. On marked failure, existing Shared owner graph retains the backing cursor after output prerequisites.",
+      "assumptionsAndExternalCosts": [
+        "Caller owns and serializes input arrays/source leases.",
+        "Existing codec state machines and Shared output publication are reused unchanged.",
+        "Cancellation, dependency callbacks, file I/O, staging and cleanup costs are external."
+      ],
+      "status": "source reviewed; unbuilt/unexecuted"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/KvagAudio.cs",
+      "sourceSha256": "6de7e66e3133a7e4308f8be2466274aecfa0ed0e427e69e55279d97ae0354494",
+      "callable": "internal cancellable prepared adapter",
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 15666,
+          "endByteExclusive": 16790,
+          "sha256": "2fc0184a80196bef9ae832bdb8e564066ab431637323cddc78ecfd022bf49ee8"
+        },
+        {
+          "kind": "body",
+          "startByte": 15839,
+          "endByteExclusive": 16790,
+          "sha256": "21f992e1a7f26e5ee75f244a004e4ade451c03a4d947a2160f4315b520c3cc32"
+        }
+      ],
+      "inputVariables": [
+        "L: encoded payload length (KVAG <=64 MiB)",
+        "W: existing fixed decode windows",
+        "C: codec/process/companion work of selected route",
+        "F: output filesystem/publication cost"
+      ],
+      "timeBound": "O(L) through existing bounded converter; facade dispatch itself O(1)",
+      "additionalSpaceBound": "O(W) decode/output windows; caller retains encoded L bytes. On marked failure, existing Shared owner graph retains the backing cursor after output prerequisites.",
+      "assumptionsAndExternalCosts": [
+        "Caller owns and serializes input arrays/source leases.",
+        "Existing codec state machines and Shared output publication are reused unchanged.",
+        "Cancellation, dependency callbacks, file I/O, staging and cleanup costs are external."
+      ],
+      "status": "source reviewed; unbuilt/unexecuted"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/AudioConversionOperation.cs",
+      "sourceSha256": "55728d3cc7d51c969bdd7bab38f5d23f4fa798b8fd945f93811f83a0109a343c",
+      "callable": "Convert",
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 9776,
+          "endByteExclusive": 16158,
+          "sha256": "3b88b7129083098eed3a5938338c297272e8959e1ea79405cce5dac1e3f9c2d0"
+        },
+        {
+          "kind": "body",
+          "startByte": 9892,
+          "endByteExclusive": 16158,
+          "sha256": "0f214192dfb901ea585b4fc8aca08a0ad17ee3f0e86ffde8cf628af205fc721a"
+        }
+      ],
+      "inputVariables": [
+        "L: encoded payload length (KVAG <=64 MiB)",
+        "W: existing fixed decode windows",
+        "C: codec/process/companion work of selected route",
+        "F: output filesystem/publication cost"
+      ],
+      "timeBound": "O(1) dispatch plus selected codec/companion/source-read work C; unchanged legacy routes can still materialize L encoded bytes",
+      "additionalSpaceBound": "O(1) added dispatch state; selected adapters own their existing buffers/processes and retained prerequisites. No all-format memory bound is claimed.",
+      "assumptionsAndExternalCosts": [
+        "Caller owns and serializes input arrays/source leases.",
+        "Existing codec state machines and Shared output publication are reused unchanged.",
+        "Cancellation, dependency callbacks, file I/O, staging and cleanup costs are external."
+      ],
+      "status": "source reviewed; unbuilt/unexecuted"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/AudioConversionOperation.cs",
+      "sourceSha256": "55728d3cc7d51c969bdd7bab38f5d23f4fa798b8fd945f93811f83a0109a343c",
+      "callable": "ConvertPayload",
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 26601,
+          "endByteExclusive": 28504,
+          "sha256": "b68e82129834beb7c0afbcb4515a78393fec5ca7ba2587f95c27d1b0da35b2de"
+        },
+        {
+          "kind": "body",
+          "startByte": 26746,
+          "endByteExclusive": 28504,
+          "sha256": "ab429718b991495cb0a6dc4e1eb5236f781a4e06a1267579c23e49776359841e"
+        }
+      ],
+      "inputVariables": [
+        "L: encoded payload length (KVAG <=64 MiB)",
+        "W: existing fixed decode windows",
+        "C: codec/process/companion work of selected route",
+        "F: output filesystem/publication cost"
+      ],
+      "timeBound": "O(1) dispatch plus selected codec/companion/source-read work C; unchanged legacy routes can still materialize L encoded bytes",
+      "additionalSpaceBound": "O(1) added dispatch state; selected adapters own their existing buffers/processes and retained prerequisites. No all-format memory bound is claimed.",
+      "assumptionsAndExternalCosts": [
+        "Caller owns and serializes input arrays/source leases.",
+        "Existing codec state machines and Shared output publication are reused unchanged.",
+        "Cancellation, dependency callbacks, file I/O, staging and cleanup costs are external."
+      ],
+      "status": "source reviewed; unbuilt/unexecuted"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "sourceSha256": "4f3fcc3639a26095d4636f6009d6a5eaf1594f3ac1804999b367c2186efaa4ba",
+      "callable": "PreparedKvagPreservesPcmAcrossWindowBoundaries",
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 11225,
+          "endByteExclusive": 12909,
+          "sha256": "42fb6970266e186df2e2579fb1f250781151bd10c4860a3952c5ba99a9fc7f90"
+        },
+        {
+          "kind": "body",
+          "startByte": 11325,
+          "endByteExclusive": 12909,
+          "sha256": "7982d1c992572cafa6dbda32c3d40e2bc8fcd7aceef239f52c0491319b983528"
+        }
+      ],
+      "inputVariables": [
+        "Fixture encoded length <=40001 bytes",
+        "Sample checks <=10",
+        "Temporary WAV length <=160048 bytes"
+      ],
+      "timeBound": "O(fixture input + WAV output) with fixed sample checks; no corpus walk",
+      "additionalSpaceBound": "O(fixed fixture bytes); existing helpers only, all temporary ownership scoped by using",
+      "assumptions": [
+        "No test was executed; independent step-zero nibble arithmetic supplies expected samples.",
+        "Existing original test bodies remain unchanged."
+      ],
+      "externalCosts": [
+        "Temporary filesystem creation/read/write/disposal and assertion costs."
+      ],
+      "status": "source reviewed; not built or executed",
+      "rebasedFrom": {
+        "path": "docs/complexity/kvag-prepared-bounded-conversion-20261019.json",
+        "sha256": "b063d3fe8f19bc6d2397854e2220c8b58f493964bc4baf121aa0198709c372bc",
+        "proof": "All three prior test callable/body ranges remain byte-identical at their original offsets; only a later additive test block changed the source hash."
+      }
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "sourceSha256": "4f3fcc3639a26095d4636f6009d6a5eaf1594f3ac1804999b367c2186efaa4ba",
+      "callable": "PreparedKvagFailurePreservesExistingDestination",
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 13240,
+          "endByteExclusive": 14428,
+          "sha256": "9daa6a7eba8482c8f5e651b3885ee44b6538b737ea48ddca9774a3aaee200047"
+        },
+        {
+          "kind": "body",
+          "startByte": 13333,
+          "endByteExclusive": 14428,
+          "sha256": "95b41f243f63d0aef5039f5ea691fa59a2dd9bcb05f71263c1e99278cd6ce5fb"
+        }
+      ],
+      "inputVariables": [
+        "Fixture encoded length <=40001 bytes",
+        "Sample checks <=10",
+        "Temporary WAV length <=160048 bytes"
+      ],
+      "timeBound": "O(fixture input + WAV output) with fixed sample checks; no corpus walk",
+      "additionalSpaceBound": "O(fixed fixture bytes); existing helpers only, all temporary ownership scoped by using",
+      "assumptions": [
+        "No test was executed; independent step-zero nibble arithmetic supplies expected samples.",
+        "Existing original test bodies remain unchanged."
+      ],
+      "externalCosts": [
+        "Temporary filesystem creation/read/write/disposal and assertion costs."
+      ],
+      "status": "source reviewed; not built or executed",
+      "rebasedFrom": {
+        "path": "docs/complexity/kvag-prepared-bounded-conversion-20261019.json",
+        "sha256": "b063d3fe8f19bc6d2397854e2220c8b58f493964bc4baf121aa0198709c372bc",
+        "proof": "All three prior test callable/body ranges remain byte-identical at their original offsets; only a later additive test block changed the source hash."
+      }
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "sourceSha256": "4f3fcc3639a26095d4636f6009d6a5eaf1594f3ac1804999b367c2186efaa4ba",
+      "callable": "PreparedKvagNullInputRetainsInvalidCarrierDiagnostic",
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14566,
+          "endByteExclusive": 14998,
+          "sha256": "1a901e1061f9f8923c1e5c0c6b99d3fc5868f3a7513b16fa5babf982278c02f9"
+        },
+        {
+          "kind": "body",
+          "startByte": 14642,
+          "endByteExclusive": 14998,
+          "sha256": "ecae93a7d0be6d075707996a96c2b9c13e785f783e1b6145a7b17c0817cbb895"
+        }
+      ],
+      "inputVariables": [
+        "Fixture encoded length <=40001 bytes",
+        "Sample checks <=10",
+        "Temporary WAV length <=160048 bytes"
+      ],
+      "timeBound": "O(fixture input + WAV output) with fixed sample checks; no corpus walk",
+      "additionalSpaceBound": "O(fixed fixture bytes); existing helpers only, all temporary ownership scoped by using",
+      "assumptions": [
+        "No test was executed; independent step-zero nibble arithmetic supplies expected samples.",
+        "Existing original test bodies remain unchanged."
+      ],
+      "externalCosts": [
+        "Temporary filesystem creation/read/write/disposal and assertion costs."
+      ],
+      "status": "source reviewed; not built or executed",
+      "rebasedFrom": {
+        "path": "docs/complexity/kvag-prepared-bounded-conversion-20261019.json",
+        "sha256": "b063d3fe8f19bc6d2397854e2220c8b58f493964bc4baf121aa0198709c372bc",
+        "proof": "All three prior test callable/body ranges remain byte-identical at their original offsets; only a later additive test block changed the source hash."
+      }
+    }
+  ],
+  "callableCount": 7,
+  "rawRangeCount": 14,
+  "newPreparedCases": 12,
+  "casesExecuted": false,
+  "compatibilityRepairs": [
+    "Prepared non-KVAG output uses existing transactional publication instead of direct partial overwrite.",
+    "Public compatibility facades retain None while operation paths propagate caller cancellation.",
+    "Marked output cleanup is observable and retains the range/backing cursor after its upstream owner; legacy blanket error normalization no longer discards it."
+  ],
+  "remainingGaps": [
+    "Current portable/Windows builds and source/deployed payload evidence.",
+    "Prepared pre-cancellation tests prove admission/token/source ownership only, not mid-window operation cancellation.",
+    "Forced output-retirement failure and retry, allocation measurements and GUI/platform/release acceptance.",
+    "Legacy public VAG file overload still reads an encoded byte array; public Decode APIs intentionally retain their compatibility arrays."
+  ]
+}

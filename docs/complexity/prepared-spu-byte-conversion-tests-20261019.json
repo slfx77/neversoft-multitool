@@ -1,0 +1,165 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-19T22:38:58.864939+00:00",
+  "status": "SOURCE REVIEW ONLY; no SDK/build/test/native/GUI/decoder execution",
+  "baseCheckpoint": "2a27be75 (parent-provided checkpoint; no Git mutation/query required)",
+  "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+  "scope": "Exactly four appended methods/twelve literal cases in existing VagSourceConversionTests.cs, plus this review. Runtime/fixtures/source requests and old test/helper bodies remain untouched.",
+  "source": {
+    "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+    "sourceSha256": "4f3fcc3639a26095d4636f6009d6a5eaf1594f3ac1804999b367c2186efaa4ba",
+    "byteLength": 40515,
+    "lineEnding": "CRLF",
+    "originalSourceSha256": "b2a431dfc9163dd5b0d557e6c8b0c73986033279b3438ad50e671c932b6eaa0c",
+    "originalBytesPreserved": "Removing exactly the appended block reconstructs the original raw source hash; includes the prior seven KVAG cases and all original helpers/assertions."
+  },
+  "inputDefinitions": {
+    "E": "Literal prepared encoded extent: mono2000blocks*16 plus optional48-byte VAGp header, or stereo4*0x18000 bytes; largest393216 bytes. Cancellation/failure fixtures are32encodedbytes plus optionalheader.",
+    "N": "Actual decoded frames: mono56000, stereo344064; produced only by the real adapter when later admitted.",
+    "Q": "Constant literal inspected sample coordinates, at most24 signed sample checks per case."
+  },
+  "apiContract": {
+    "VagDecoder": "internal ConvertToWav(byte[], string, string, int, CancellationToken)",
+    "KvagAudio": "internal ConvertToWav(byte[], string, string, int, CancellationToken)",
+    "argumentPolicy": "New token calls are positional, preserving distinct parameter names. Public four-argument VAG conversion remains the PCM compatibility entrypoint under test."
+  },
+  "coverage": {
+    "addedMethods": 4,
+    "addedLiteralCases": 12,
+    "executed": false,
+    "caseInventory": [
+      {
+        "method": "NeversoftMultitool.Tests.Core.Formats.Audio.VagSourceConversionTests.PreparedSpuPreservesIndependentPcmAcrossWindows",
+        "literalCases": 6,
+        "inlineDataArgumentText": [
+          "\"vagp\", 0",
+          "\"vagp\", 44100",
+          "\"raw\", 0",
+          "\"raw\", 11025",
+          "\"stereo\", 0",
+          "\"stereo\", 24000"
+        ]
+      },
+      {
+        "method": "NeversoftMultitool.Tests.Core.Formats.Audio.VagSourceConversionTests.PreparedByteAdapterPreCancellationRetainsTokenAndOutput",
+        "literalCases": 2,
+        "inlineDataArgumentText": [
+          "false",
+          "true"
+        ]
+      },
+      {
+        "method": "NeversoftMultitool.Tests.Core.Formats.Audio.VagSourceConversionTests.PreparedOperationPreCancellationDoesNotAdmitOriginalSource",
+        "literalCases": 2,
+        "inlineDataArgumentText": [
+          "false",
+          "true"
+        ]
+      },
+      {
+        "method": "NeversoftMultitool.Tests.Core.Formats.Audio.VagSourceConversionTests.PreparedSpuFailurePreservesExistingDestination",
+        "literalCases": 2,
+        "inlineDataArgumentText": [
+          "false",
+          "true"
+        ]
+      }
+    ],
+    "meaning": "Independent signed stereo/filter-one closed-form PCM, authored/default/override WAV rates and complete extents across writer/channel windows; prepared byte ownership; direct exact-token pre-cancel; actual prepared operation admission preserves source/output; malformed carrier/destination conflict retain previous output and clean stage state.",
+    "existingCoverage": "Existing PreparedPayloadCannotAdmitSource remains unchanged for successful VAG/KVAG prepared-source precedence. General operation pre-cancel test uses Payload=null, so the two added prepared admission cases cover a distinct request contract.",
+    "limits": [
+      "Pre-cancellation proves admission and exact-token propagation only; it does not prove the operation forwards cancellation during an active prepared-array decode. No timing race or new injection seam is added.",
+      "No full Decode/converted-output comparison is used as the PCM oracle. Existing generated fixture semantics supply independent literals, headers and signed samples.",
+      "Corpus, native GUI, source replacement, payload memory measurements, published binaries and release acceptance remain open."
+    ]
+  },
+  "fixtureReuse": [
+    "VagConversionTestStream",
+    "AudioConversionTestDirectory",
+    "WavePassThroughTestSource",
+    "SmallBytes",
+    "AssertWave",
+    "AssertSample"
+  ],
+  "reviewedAuthoredBodies": 7,
+  "reviews": [
+    {
+      "callable": "PreparedSpuPreservesIndependentPcmAcrossWindows",
+      "kind": "test method",
+      "line": 346,
+      "endLine": 396,
+      "bodyByteOffset": 16626,
+      "bodyByteLength": 2246,
+      "bodySha256": "c71abf2297bec6ab70a93bccc937dd28eaf570c66270d34f5a3fdc7381c95be1",
+      "time": "O(E + N + Q) delegated fixture/conversion/byte comparisons plus codec and filesystem costs; fixed literal observations Q<=24; no finite external I/O completion bound.",
+      "auxiliarySpace": "O(E) encoded fixture and unchanged-payload copy plus adapter working buffers; literal E<=393216 bytes. WAV checks read only44-byte headers and2-byte samples, never allocate the full decoded result."
+    },
+    {
+      "callable": "PreparedByteAdapterPreCancellationRetainsTokenAndOutput",
+      "kind": "test method",
+      "line": 404,
+      "endLine": 429,
+      "bodyByteOffset": 19255,
+      "bodyByteLength": 1092,
+      "bodySha256": "0a7e51ca0ea6be9803728df2bdd1bb5b0e0535c3d35315f79f9af30ae87000a5",
+      "time": "O(E) bounded fixture/materialization and comparison, then O(1) pre-cancellation admission plus external filesystem/source assertions; no mid-window processing observation.",
+      "auxiliarySpace": "O(E) small32/80/46-byte encoded fixture/copy plus fixed cancellation/request/error state; no admitted output buffers."
+    },
+    {
+      "callable": "PreparedByteAdapterPreCancellationRetainsTokenAndOutput lambda 1",
+      "kind": "lambda",
+      "line": 414,
+      "endLine": 423,
+      "bodyByteOffset": 19799,
+      "bodyByteLength": 300,
+      "bodySha256": "37b0560b7742260c090cde19b5515c6eb693bfcefc2452ff09b095b7effac2c1",
+      "time": "O(1) admission/dispatch/throw plus bounded delegated work and external error/filesystem costs.",
+      "auxiliarySpace": "O(1) callback captures/error state, referencing storage owned by the containing test."
+    },
+    {
+      "callable": "PreparedOperationPreCancellationDoesNotAdmitOriginalSource",
+      "kind": "test method",
+      "line": 438,
+      "endLine": 464,
+      "bodyByteOffset": 20865,
+      "bodyByteLength": 1433,
+      "bodySha256": "dcdd0257c399ed4c56a2ca0e86c39fb7cd2aa9d04f77a0c527c2e83def35f500",
+      "time": "O(E) bounded fixture/materialization and comparison, then O(1) pre-cancellation admission plus external filesystem/source assertions; no mid-window processing observation.",
+      "auxiliarySpace": "O(E) small32/80/46-byte encoded fixture/copy plus fixed cancellation/request/error state; no admitted output buffers."
+    },
+    {
+      "callable": "PreparedOperationPreCancellationDoesNotAdmitOriginalSource lambda 1",
+      "kind": "lambda",
+      "line": 444,
+      "endLine": 444,
+      "bodyByteOffset": 21200,
+      "bodyByteLength": 93,
+      "bodySha256": "a021022065b24c605c3ef64b02adc2ded76695df04068efa51d38c286f554c79",
+      "time": "O(1) admission/dispatch/throw plus bounded delegated work and external error/filesystem costs.",
+      "auxiliarySpace": "O(1) callback captures/error state, referencing storage owned by the containing test."
+    },
+    {
+      "callable": "PreparedOperationPreCancellationDoesNotAdmitOriginalSource lambda 2",
+      "kind": "lambda",
+      "line": 455,
+      "endLine": 455,
+      "bodyByteOffset": 21858,
+      "bodyByteLength": 72,
+      "bodySha256": "b9aa7ff289b2dcdacb020a5f97127a08b470b9d3e5b38a05aee9ff59364d795d",
+      "time": "O(1) admission/dispatch/throw plus bounded delegated work and external error/filesystem costs.",
+      "auxiliarySpace": "O(1) callback captures/error state, referencing storage owned by the containing test."
+    },
+    {
+      "callable": "PreparedSpuFailurePreservesExistingDestination",
+      "kind": "test method",
+      "line": 472,
+      "endLine": 504,
+      "bodyByteOffset": 22723,
+      "bodyByteLength": 1349,
+      "bodySha256": "4ac2dec7cb4d2e39921f117da6d09c3caa269155cc16e1e768f7a0f89412f10d",
+      "time": "O(E + N + Q) delegated fixture/conversion/byte comparisons plus codec and filesystem costs; fixed literal observations Q<=24; no finite external I/O completion bound.",
+      "auxiliarySpace": "O(E) encoded fixture and unchanged-payload copy plus adapter working buffers; literal E<=393216 bytes. WAV checks read only44-byte headers and2-byte samples, never allocate the full decoded result."
+    }
+  ]
+}

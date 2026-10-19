@@ -1,0 +1,193 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-19T22:38:50.595811+00:00",
+  "baseCommit": "2a27be75059c429e2a0d4610e0bda4849c75d527",
+  "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+  "status": "SOURCE REVIEW ONLY; no SDK/build/test/native/GUI/decoder execution",
+  "scope": "Exactly VagDecoder existing public byte converter and legacy path catch filter, plus internal cancellation-aware prepared-byte overload and its operation lambda. No parser, sample counter, decoder, caller, KVAG, test, project, lock, pin, README or index edits.",
+  "callableCount": 4,
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VagDecoder.cs",
+      "sourceSha256": "1c4e88ebbf6ee1d24f99b4f8ca08fa88c66f5fcdc7619a86c29d5b72fca729ec",
+      "byteLength": 36815,
+      "eol": "CRLF",
+      "baselineGitBlobSha256": "49a042f73136a3faf9621c81e8fa344fd32a1a53262817d046e89c401b121643"
+    }
+  ],
+  "compatibility": [
+    "Public four-argument/default byte signature delegates with CancellationToken.None and borrows the same original encoded array without copying or mutation.",
+    "Reuses unchanged ConvertPreparedToWav and WithTokenBoundInput: KVAG/valid-VAGp/stereo/raw precedence, malformed-header fallback, declared payload truncation text, rate overrides, first-end/partial-tail behavior, channel order and one-output sample count remain.",
+    "Deliberate output cleanup repair: non-KVAG direct partial overwrite becomes existing Shared transactional publication; marked output retirement propagates through both byte and path facades with range then backing-stream retention.",
+    "Existing decoded PCM Array.MaxLength writer cap remains. Removing the obsolete complete PCM allocation also removes its capacity/OOM failure mode on large padded or early-ended arrays; no large-input benchmark is claimed.",
+    "Public decoder/Probe methods and all existing parsers/count/write helpers are unchanged. The legacy filepath facade still buffers encoded input."
+  ],
+  "acceptance": {
+    "implementation": "Source candidate only, unbuilt/unexecuted.",
+    "required": [
+      "Prepared VAG/raw/stereo inputs across existing bounded-window boundaries against independent expected samples and channel/rate/count/partial-tail/end-marker rules.",
+      "Original request cancellation before/during existing bounded reads/write; prior output survives failed/canceled transactional stage and ordinary errors do not become pending cleanup.",
+      "Marked transactional cleanup keeps original exception/retirement owner reachable through both byte and path facades, releasing borrowed range before backing stream only on explicit successful retirement."
+    ],
+    "limits": [
+      "No tests were authored or run in this scoped record; root owns caller/KVAG changes and coordinates separate tests.",
+      "No native playback, GUI/source replacement, heap/performance, private corpus, malformed-format fuzzing, platform/release or conversion fidelity acceptance is established."
+    ]
+  },
+  "reviews": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VagDecoder.cs",
+      "sourceSha256": "1c4e88ebbf6ee1d24f99b4f8ca08fa88c66f5fcdc7619a86c29d5b72fca729ec",
+      "callable": "ConvertToWav(string inputPath, string outputDir, int overrideSampleRate)",
+      "line": 27,
+      "endLine": 41,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 1042,
+          "endByteExclusive": 1584,
+          "sha256": "0dd9486ec1809cd6526e7a643ffe8894471f0eeee95cd44a730b70717564ea8e"
+        },
+        {
+          "kind": "body",
+          "startByte": 1157,
+          "endByteExclusive": 1584,
+          "sha256": "a2fb07ae2fc25c992973d728af47511b92d9c5f859cf56b4ae9b93003c92fe8b"
+        }
+      ],
+      "inputVariables": [
+        "N: original encoded input bytes, bounded by the existing byte-array length",
+        "P: actual PCM16 output bytes, admitted by existing Array.MaxLength writer cap",
+        "W: existing fixed codec/read/output windows, at most the existing 64 KiB PCM window plus fixed block buffers",
+        "F: external filesystem, Shared transactional writer/stage and pending-retirement costs"
+      ],
+      "timeBound": "O(N + P) plus F: unchanged complete encoded read followed by bounded conversion.",
+      "additionalSpaceBound": "O(N + W): this legacy file-path facade intentionally retains File.ReadAllBytes; no additional complete PCM array.",
+      "assumptions": [
+        "Only the existing outer catch filter changes: ordinary failures still become their original ErrorMessage result; marked cleanup escapes with its retained retry owner.",
+        "The legacy filepath read remains unbounded except by the original array/runtime/filesystem limits and does not acquire a new source owner."
+      ],
+      "externalCosts": [
+        "Existing VAG/raw/stereo/KVAG codec reads, sample counting and writer work are unchanged.",
+        "Shared stage creation, output writes/publication and explicit ordered cleanup may perform filesystem IO or fail. No external decoder process, SDK, GPU or UI is launched by this wrapper."
+      ],
+      "status": "source reviewed; not built or executed"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VagDecoder.cs",
+      "sourceSha256": "1c4e88ebbf6ee1d24f99b4f8ca08fa88c66f5fcdc7619a86c29d5b72fca729ec",
+      "callable": "ConvertToWav(byte[] data, string stem, string outputDir, int overrideSampleRate)",
+      "line": 50,
+      "endLine": 54,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 2408,
+          "endByteExclusive": 2645,
+          "sha256": "65fc564ff52da45bbc562913ec11a6e4c68cf3644de2b91d1ca85a9c90f71ad4"
+        },
+        {
+          "kind": "body",
+          "startByte": 2540,
+          "endByteExclusive": 2645,
+          "sha256": "1fac2ac59f60e73d17468fcefb21fc040b098874192616632326bf906ae6e571"
+        }
+      ],
+      "inputVariables": [
+        "N: original encoded input bytes, bounded by the existing byte-array length",
+        "P: actual PCM16 output bytes, admitted by existing Array.MaxLength writer cap",
+        "W: existing fixed codec/read/output windows, at most the existing 64 KiB PCM window plus fixed block buffers",
+        "F: external filesystem, Shared transactional writer/stage and pending-retirement costs"
+      ],
+      "timeBound": "O(1) delegation plus unchanged bounded converter O(N + P) and F.",
+      "additionalSpaceBound": "O(1) delegation plus existing O(W) converter windows; original array is borrowed, not cloned.",
+      "assumptions": [
+        "Public signature/default override remains unchanged and passes CancellationToken.None.",
+        "Ordinary malformed-input and output failures retain ErrorMessage results, including old byte-null NullReference message; marked cleanup is deliberately no longer swallowed."
+      ],
+      "externalCosts": [
+        "Existing VAG/raw/stereo/KVAG codec reads, sample counting and writer work are unchanged.",
+        "Shared stage creation, output writes/publication and explicit ordered cleanup may perform filesystem IO or fail. No external decoder process, SDK, GPU or UI is launched by this wrapper."
+      ],
+      "status": "source reviewed; not built or executed"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VagDecoder.cs",
+      "sourceSha256": "1c4e88ebbf6ee1d24f99b4f8ca08fa88c66f5fcdc7619a86c29d5b72fca729ec",
+      "callable": "ConvertToWav(byte[] data, string stem, string outputDir, int overrideSampleRate, CancellationToken cancellationToken)",
+      "line": 68,
+      "endLine": 105,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 4029,
+          "endByteExclusive": 5501,
+          "sha256": "cc49d6978ff4b850aeab6519146456a41dd5505376147ecad51696c4438d0311"
+        },
+        {
+          "kind": "body",
+          "startByte": 4196,
+          "endByteExclusive": 5501,
+          "sha256": "30011bcc59c690f3702effb6472e4f3b894f58fa4202398385db64815f92f225"
+        }
+      ],
+      "inputVariables": [
+        "N: original encoded input bytes, bounded by the existing byte-array length",
+        "P: actual PCM16 output bytes, admitted by existing Array.MaxLength writer cap",
+        "W: existing fixed codec/read/output windows, at most the existing 64 KiB PCM window plus fixed block buffers",
+        "F: external filesystem, Shared transactional writer/stage and pending-retirement costs"
+      ],
+      "timeBound": "O(1) cursor/token/ownership wrapper plus existing bounded converter O(N + P) and F.",
+      "additionalSpaceBound": "O(1) wrapper/callback/ownership nodes plus existing O(W) codec windows; no encoded or full PCM copy. Marked retirement intentionally retains the caller array reference until cleanup finishes.",
+      "assumptions": [
+        "Read-only MemoryStream over the exact original array plus existing WithTokenBoundInput applies the original token at every borrowed read; no parsing/count helper changes.",
+        "Caller owns the array and must keep bytes stable through conversion and any failed retirement. data.Length evaluation deliberately preserves old null diagnostics.",
+        "Original OCE/marked failure identity propagates. WithTokenBoundInput first retains its range; this wrapper then appends the backing stream after that range, avoiding premature source release. Ordinary MemoryStream disposal is nonthrowing under its runtime contract.",
+        "Existing prepared converter selects KVAG, valid VAGp, stereo, then raw; malformed valid-magic headers still fall back to raw when the unchanged parser rejects them."
+      ],
+      "externalCosts": [
+        "Existing VAG/raw/stereo/KVAG codec reads, sample counting and writer work are unchanged.",
+        "Shared stage creation, output writes/publication and explicit ordered cleanup may perform filesystem IO or fail. No external decoder process, SDK, GPU or UI is launched by this wrapper."
+      ],
+      "status": "source reviewed; not built or executed"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VagDecoder.cs",
+      "sourceSha256": "1c4e88ebbf6ee1d24f99b4f8ca08fa88c66f5fcdc7619a86c29d5b72fca729ec",
+      "callable": "ConvertToWav(byte[],..., CancellationToken): WithTokenBoundInput operation lambda",
+      "line": 77,
+      "endLine": 78,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 4510,
+          "endByteExclusive": 4625,
+          "sha256": "6d9ec7f3580fdcb49d07f8d4c5a25f0f0d2dcecb156100ef4f3cd15609ebb580"
+        },
+        {
+          "kind": "body",
+          "startByte": 4536,
+          "endByteExclusive": 4625,
+          "sha256": "6dac30a9ac3ce22c9d5c65b05aaca6a613e7b94d55e12f790364d1c8d0621d04"
+        }
+      ],
+      "inputVariables": [
+        "N: original encoded input bytes, bounded by the existing byte-array length",
+        "P: actual PCM16 output bytes, admitted by existing Array.MaxLength writer cap",
+        "W: existing fixed codec/read/output windows, at most the existing 64 KiB PCM window plus fixed block buffers",
+        "F: external filesystem, Shared transactional writer/stage and pending-retirement costs"
+      ],
+      "timeBound": "O(N + P) plus F in the unchanged prepared converter; lambda capture/invocation adds O(1).",
+      "additionalSpaceBound": "O(1) closure plus existing O(W) codec windows; null protectedSourcePath correctly reflects that an array has no original physical path.",
+      "assumptions": [
+        "Borrows only the existing cancellation-bound cursor for this synchronous invocation.",
+        "Codec precedence, sample-rate overrides, declared-payload/first-end/partial-tail behavior, channel mapping, writer PCM cap and success count are delegated unchanged."
+      ],
+      "externalCosts": [
+        "Unchanged ConvertPreparedToWav codec and Shared transactional publication/retirement work."
+      ],
+      "status": "source reviewed; not built or executed"
+    }
+  ]
+}

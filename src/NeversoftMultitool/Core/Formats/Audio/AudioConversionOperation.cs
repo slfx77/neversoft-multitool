@@ -19,7 +19,8 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
     /// complete ADPCM blocks; unprepared SND preserves decoder state across bounded nibble windows, and unprepared XA
     /// preserves complete header admission and per-channel predictor history across bounded sound-group windows.
     /// Unprepared NDS waves use fixed encoded/PCM windows, preserving content dispatch, channel blocks and codec resets.
-    /// Prepared payloads and other physical routes retain their existing boundaries.</remarks>
+    /// Prepared VAG/KVAG arrays use the same bounded converters with this operation's token. Other prepared
+    /// payloads and physical routes retain their existing boundaries.</remarks>
     public async Task<AudioConvertResult> ExecuteAsync(AudioConversionRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -281,7 +282,7 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
 
         if (request.AudioFormat == "KVAG")
         {
-            return KvagAudio.ConvertToWav(data, stem, output, request.SampleRate);
+            return KvagAudio.ConvertToWav(data, stem, output, request.SampleRate, cancellationToken);
         }
 
         return MobileAudioFormatSupport.ConvertToWav(request.AudioFormat, data, stem, output, cancellationToken)
@@ -463,7 +464,7 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             "ADX" => AdxDecoder.ConvertToWav(data, stem, output, request.Source.FileSystemPath, cancellationToken),
             "XA" => XaDecoder.ConvertToWav(data, stem, output),
             "VAB" => VabExtractor.ExtractToWav(data, stem, output, request.SampleRate),
-            "VAG" => VagDecoder.ConvertToWav(data, stem, output, request.SampleRate),
+            "VAG" => VagDecoder.ConvertToWav(data, stem, output, request.SampleRate, cancellationToken),
             "PCM" => XboxPcmDecoder.ConvertToWav(data, stem, output),
             "SND" => Thug2PcSndDecoder.ConvertToWav(data, stem, output),
             "DEE" => Thps4PcDeeAudio.ConvertToWav(data, stem, output, cancellationToken),
