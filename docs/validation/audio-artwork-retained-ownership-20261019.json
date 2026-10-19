@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-19T18:00:53.216515+00:00",
+  "component": "Audio thumbnail retained input ownership",
+  "status": "Windows implementation compiled and source-bound; native acceptance remains open",
+  "baselineHead": "8f35abe643a6acdfa847c07e3b80fa6aa2c1e6d7",
+  "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+  "source": "src/NeversoftMultitool/App/Tabs/AudioBrowserThumbnailProducer.cs",
+  "sourceSha256": "ddeb5e7935b948fb4518b03551e71ceccc2377d40c6ece4db3b495d9e032f6cb",
+  "qualificationSha256": "92c63c2fb403f9b394a754e6d9e2fa18e38abc256ccde25863bc12a24fefbc23",
+  "windows": {
+    "warnings": 289,
+    "errors": 0,
+    "elapsed": "00:04:58.61",
+    "fullAnalyzers": true,
+    "isolated": true,
+    "maxNodes": 1,
+    "lockedNoRestore": true,
+    "receiptSha256": "3af62cff4eec1cee50eee216e17182834952830f7b4c17154ccfacb1ce9f02c4"
+  },
+  "binding": {
+    "pdbGuid": "3e4ab4bd-f152-4a34-ade8-00535b147fe9",
+    "assembly": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/NeversoftMultitool.dll",
+    "sources": {
+      "src/NeversoftMultitool/App/Tabs/AudioBrowserThumbnailProducer.cs": {
+        "sha256": "ddeb5e7935b948fb4518b03551e71ceccc2377d40c6ece4db3b495d9e032f6cb",
+        "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/App/Tabs/AudioBrowserThumbnailProducer.cs"
+      }
+    },
+    "pdbSha256": "b435f9b6339394141b34fa296019dc1b26cc4d6612a8dd8ac41d6776252a4b66",
+    "pdb": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/NeversoftMultitool.pdb",
+    "assemblySha256": "580e8e828549b666c86941faf588bd7a6f4828b03e927f2395cb836378bb905e"
+  },
+  "bindingReceiptSha256": "080ccdc72cd2857f1fa117a0a47af778f778ba2f52662eabf14aaa7b18b5ebd5",
+  "scopedCallableReview": {
+    "path": "docs/complexity/audio-artwork-retained-ownership-20261019.json",
+    "sha256": "5d70b597d64eed0317a2694562428cd609dd9e75d1a80e455b016f12ce286138"
+  },
+  "preservedInputs": {
+    "guardedFiles": 32,
+    "lockFiles": 25,
+    "readmeSha256": "7084c3610e3e5e9498cf3fe6a68535008b54b7bd13d2c4fdd9403b1efd1b425d",
+    "indexSha256BeforeCommit": "3e89abaa86342b1843285cc05d3b4624cc3be16510589f69ce20a9ddfd0de2d4"
+  },
+  "firstExecution": {
+    "warnings": 291,
+    "errors": 0,
+    "receiptSha256": "34630628e7223775bec2aa004c420b2218f2f4fc890f0a2b1f859d00a91314fc",
+    "correction": "Braces and the specific prepared-file type; intended ownership behavior unchanged."
+  },
+  "portableTestsRepeated": false,
+  "portableReason": "Only a Windows-only producer changed; no portable compiler input changed. Existing Shared ownership tests remain separate evidence.",
+  "runtimeAcceptance": [
+    "Actual native artwork and fallback capture",
+    "Nested failure/explicit cleanup retry through this Windows adapter",
+    "Source replacement and gallery lifecycle"
+  ],
+  "evidenceRoot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-audio-thumbnail-retirement-20261019\\corrected-source"
+}
