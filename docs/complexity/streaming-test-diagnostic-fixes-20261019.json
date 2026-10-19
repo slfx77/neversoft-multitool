@@ -1,0 +1,661 @@
+{
+  "schema": "callable-review-addendum-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-19T23:43:42.748781+00:00",
+  "baseCheckpoint": "d67d3678598fc74f6fbaf7e52ff7b2700edbeab3",
+  "status": "SOURCE REVIEW ONLY; corrected-source compilation/tests not executed by this reviewer",
+  "scope": "Six root-corrected test files only. Reviewer creates this addendum, edits none of those sources/runtime/fixtures/historical M6/locks/README/index/pins or peer files.",
+  "sources": [
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagDecoderTests.cs",
+      "sourceSha256": "8ef77428871463dcb7db32cb9840df6da7dac48143503ee7bdf3a6c6770e6516",
+      "byteLength": 4411,
+      "lineEnding": "CRLF",
+      "priorWorkingSha256FromRootReceipt": "22285ae582fb6628676a8a5786b5b0398780218337ac10c386be4bc6f2c582ff",
+      "headBlobSha256": "0991917b77c15823910cacbe8906ce26f7ec4e3f743115a486249394381a9a85",
+      "diagnosticCodes": [
+        "xUnit1051"
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "sourceSha256": "1c0627cce96e8abd91a8c640da364238c1d3fa16045f3a2c9709f0fa2aec986b",
+      "byteLength": 47469,
+      "lineEnding": "CRLF",
+      "priorWorkingSha256FromRootReceipt": "a350f20fd90413951864b2c1b930af4caaec73ac7304025a495a484443c61a3d",
+      "headBlobSha256": "4e549ec8924748ed9e4096158007b57652639722dfbb29505823b8bb9a7572e1",
+      "diagnosticCodes": [
+        "S6966",
+        "xUnit1051"
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/SpuStereoMusicStreamTests.cs",
+      "sourceSha256": "5ad220824060dcfb60f21cb906d26b357e2cad754b7e908c98264be7f7fc2330",
+      "byteLength": 9132,
+      "lineEnding": "LF",
+      "priorWorkingSha256FromRootReceipt": "37a9b4f3843a81994af3de9d3499a0cabcd7f329c4c83debfcb635e8bd857070",
+      "headBlobSha256": "37a9b4f3843a81994af3de9d3499a0cabcd7f329c4c83debfcb635e8bd857070",
+      "diagnosticCodes": [
+        "xUnit1051"
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/MobileAudioTests.cs",
+      "sourceSha256": "a0990aa07b3897fdcd4bf3e87669415eaf24a68d1fd71f825fcff932b3a1dd77",
+      "byteLength": 8435,
+      "lineEnding": "CRLF",
+      "priorWorkingSha256FromRootReceipt": "d0ba219ab507432bb8f4fbd02cb66737b8edfb1231368f1340aa7ecf8c73b349",
+      "headBlobSha256": "60dea8c8d7596d195ee67f91f304aefe6fddb99ed5b8a962944be6e0fe6f864a",
+      "diagnosticCodes": [
+        "xUnit1051"
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/StandardImageFileTests.cs",
+      "sourceSha256": "896d849690962e372cde344c335daf8754aeb0f421bbb8732eca465d6123dc49",
+      "byteLength": 23875,
+      "lineEnding": "CRLF",
+      "priorWorkingSha256FromRootReceipt": "223df193eb7ecb5f9005ecd63d6fea255727b14e7cfc117b83d1623aa95c7f52",
+      "headBlobSha256": "5224c8f409bd1a6c82927b0e83594a30d10d57b6155f57e7bfa32ee9f6e7fcff",
+      "diagnosticCodes": [
+        "IDE0011",
+        "xUnit1051"
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "sourceSha256": "adc9d557264f28433f198fbdc952abf3bd0747c09b48f77bb67384b315dbff3b",
+      "byteLength": 15939,
+      "lineEnding": "LF",
+      "priorWorkingSha256FromRootReceipt": "14a066f487b4d6f252890bf3ada548245f8e6d042aa829a6f897c03a1c77e7d3",
+      "headBlobSha256": "14a066f487b4d6f252890bf3ada548245f8e6d042aa829a6f897c03a1c77e7d3",
+      "diagnosticCodes": [
+        "CA1861"
+      ]
+    }
+  ],
+  "changes": {
+    "publicCompatibilityPragmaSites": 13,
+    "explicitTestContextTokenCalls": 2,
+    "bracedIfStatements": 7,
+    "awaitedCancelAsyncCalls": 1,
+    "staticExpectedArrays": 2,
+    "changedTestMethods": 19,
+    "changedAssertionLambdas": 2,
+    "newCases": 0
+  },
+  "reviewConclusion": "No compile or semantic blocker found. All assertions, literal expected values, case metadata and public compatibility signatures remain. Inverting only the declared diagnostic edits restores every changed prior method body after line-ending normalization.",
+  "analyzerExceptionPolicy": "Thirteen per-call xUnit1051 disables are restored on the immediately following line. These exact byte[] calls intentionally exercise the public four-parameter VAG/KVAG compatibility overload, which supplies CancellationToken.None. Substituting the internal five-parameter API would remove public-wrapper coverage. Existing token-aware cases remain separate; no class/file/project suppression is added.",
+  "narrowAnalyzerExceptions": [
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagDecoderTests.cs",
+      "method": "DeclaredPayloadIsTruncated_ProbeAndConversionRejectWithoutOutput",
+      "line": 28,
+      "rule": "xUnit1051",
+      "call": "var byteResult = VagDecoder.ConvertToWav(data, \"truncated\", byteOutputDir);"
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagDecoderTests.cs",
+      "method": "CompleteDeclaredPayload_WithTrailingBlock_UsesOnlyDeclaredPayload",
+      "line": 61,
+      "rule": "xUnit1051",
+      "call": "var result = VagDecoder.ConvertToWav(data, \"complete\", outputDir);"
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "method": "MonoSourcePreservesSamplesRatesAndFallback",
+      "line": 61,
+      "rule": "xUnit1051",
+      "call": "var legacy = VagDecoder.ConvertToWav(SmallBytes(original), \"legacy\", directory.Path);"
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "method": "PreparedKvagPreservesPcmAcrossWindowBoundaries",
+      "line": 244,
+      "rule": "xUnit1051",
+      "call": "var result = KvagAudio.ConvertToWav(payload, \"prepared\", directory.Path, rateOverride);"
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "method": "PreparedKvagFailurePreservesExistingDestination",
+      "line": 297,
+      "rule": "xUnit1051",
+      "call": "var result = KvagAudio.ConvertToWav(payload, \"prepared\", directory.Path);"
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "method": "PreparedKvagNullInputRetainsInvalidCarrierDiagnostic",
+      "line": 316,
+      "rule": "xUnit1051",
+      "call": "var result = KvagAudio.ConvertToWav(null!, \"prepared\", directory.Path);"
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "method": "PreparedSpuPreservesIndependentPcmAcrossWindows",
+      "line": 366,
+      "rule": "xUnit1051",
+      "call": "var result = VagDecoder.ConvertToWav(payload, \"prepared\", directory.Path, rateOverride);"
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "method": "PreparedSpuFailurePreservesExistingDestination",
+      "line": 502,
+      "rule": "xUnit1051",
+      "call": "var result = VagDecoder.ConvertToWav(payload, \"prepared\", directory.Path);"
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/SpuStereoMusicStreamTests.cs",
+      "method": "ConvertToWav_StereoMusicStream_Writes48kStereoWav",
+      "line": 56,
+      "rule": "xUnit1051",
+      "call": "var result = VagDecoder.ConvertToWav(fixture, \"music_test\", outputDir);"
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/SpuStereoMusicStreamTests.cs",
+      "method": "ConvertToWav_PartialChannelBlock_FailsWithoutWritingOutput",
+      "line": 155,
+      "rule": "xUnit1051",
+      "call": "var result = VagDecoder.ConvertToWav(data, \"partial_music\", outputDir);"
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/SpuStereoMusicStreamTests.cs",
+      "method": "ConvertToWav_HeaderedVagp_StaysMonoAtHeaderRate",
+      "line": 184,
+      "rule": "xUnit1051",
+      "call": "var result = VagDecoder.ConvertToWav(data, \"sfx_test\", outputDir);"
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/MobileAudioTests.cs",
+      "method": "Kvag_RejectsMalformedPayloadAndNeverFallsThroughToSpu",
+      "line": 37,
+      "rule": "xUnit1051",
+      "call": "Assert.False(VagDecoder.ConvertToWav(data, \"bad\", temp.Path).Success);"
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/MobileAudioTests.cs",
+      "method": "Kvag_RejectsUnsafeOutputStem",
+      "line": 154,
+      "rule": "xUnit1051",
+      "call": "Assert.False(KvagAudio.ConvertToWav(Kvag([1, 2]), stem, temp.Path).Success);"
+    }
+  ],
+  "costProfiles": {
+    "audio": {
+      "inputs": [
+        "B existing encoded fixture bytes",
+        "F decoded frames/inspected sample positions",
+        "D owned synthetic directory entries",
+        "Rate/stem/channels/prepared or source route"
+      ],
+      "time": "Existing O(B + F + D) fixture/conversion/assertion work plus external file/command/cancellation callback costs. Pragmas cost nothing at runtime; awaited CancelAsync completes dispatch before the unchanged pre-cancel assertion. External I/O/callback time is not bounded.",
+      "auxiliarySpace": "Existing bounded encoded/PCM/readback buffers remain; no new payload allocation.",
+      "externalCosts": "Synthetic WAV conversion/publication/readback and owned cleanup remain; public wrappers intentionally use None."
+    },
+    "image": {
+      "inputs": [
+        "B encoded PNG/BMP/GIF fixture bytes",
+        "P decoded pixels",
+        "seekable and cancelDuringRead flags",
+        "Original read/NotSupported failure"
+      ],
+      "time": "Existing O(B + P) strict parse/decode/verification plus stream and decoder callbacks. Braces preserve original branch behavior; two calls now honor TestContext lifetime.",
+      "auxiliarySpace": "Existing encoded fixture and independently owned decoded pixels remain; no new buffer or decoder policy.",
+      "externalCosts": "Existing bounded Shared snapshot/stream cleanup and image decoding; no corpus sweep introduced."
+    },
+    "retirement": {
+      "inputs": [
+        "marked branch",
+        "Exact original read/close errors",
+        "Two/three observed retirement-order strings"
+      ],
+      "time": "Existing bounded PNG failure and explicit prerequisite/cursor retries plus external close callbacks; expected-array lookup O(1).",
+      "auxiliarySpace": "Two static arrays totaling five string references replace per-call expected arrays. Other fixture/owner state remains unchanged.",
+      "externalCosts": "Original disposal order/retries and borrowed-source lifetime are unchanged."
+    }
+  },
+  "reviewedChangedCallables": 21,
+  "reviewedStaticInitializers": 2,
+  "reviews": [
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagDecoderTests.cs",
+      "callable": "DeclaredPayloadIsTruncated_ProbeAndConversionRejectWithoutOutput",
+      "kind": "test method",
+      "line": 13,
+      "endLine": 50,
+      "callableRange": {
+        "byteOffset": 312,
+        "byteLength": 1828,
+        "sha256": "dafb3701cec4d2284f1a5f13d6c8af5b059b73e9840cf2cf3a205c2b878b1405"
+      },
+      "bodyRange": {
+        "byteOffset": 400,
+        "byteLength": 1740,
+        "sha256": "f0cb5e9a2774479bd79c342e85d5dfd2689e0bfa15ecf1e62f7097920f95b4fc"
+      },
+      "costProfile": "audio",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagDecoderTests.cs",
+      "callable": "CompleteDeclaredPayload_WithTrailingBlock_UsesOnlyDeclaredPayload",
+      "kind": "test method",
+      "line": 53,
+      "endLine": 79,
+      "callableRange": {
+        "byteOffset": 2156,
+        "byteLength": 1072,
+        "sha256": "0f6fc1d065825fff8f75366ef49ff2dca51a769b2429402ee78f0a97a907375c"
+      },
+      "bodyRange": {
+        "byteOffset": 2245,
+        "byteLength": 983,
+        "sha256": "20bd6e8c9b271f56262ba5e9fb8ab4b6abbf44e8385d1e7a232e5ddd0ef4d132"
+      },
+      "costProfile": "audio",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "callable": "MonoSourcePreservesSamplesRatesAndFallback",
+      "kind": "test method",
+      "line": 27,
+      "endLine": 79,
+      "callableRange": {
+        "byteOffset": 1363,
+        "byteLength": 2342,
+        "sha256": "420a1a58d586a2c5cbda739e19d0a373900ef4c2d46be189b3dbc8f5eaec49d2"
+      },
+      "bodyRange": {
+        "byteOffset": 1491,
+        "byteLength": 2214,
+        "sha256": "ebc1e71e1ee316eae8433c6d5adafae3bdeb16c26f1a31d0989e8a3110552b4f"
+      },
+      "costProfile": "audio",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "callable": "PreparedKvagPreservesPcmAcrossWindowBoundaries",
+      "kind": "test method",
+      "line": 236,
+      "endLine": 271,
+      "callableRange": {
+        "byteOffset": 11381,
+        "byteLength": 1840,
+        "sha256": "4c8e82e534dd957466c09f302fccac6b6a06bd302c84be16c5033d628d6cbc97"
+      },
+      "bodyRange": {
+        "byteOffset": 11481,
+        "byteLength": 1740,
+        "sha256": "0d9571b4722830c00fdbff44c8969ec70df1a9f663d5e1f7220c930fc6340a06"
+      },
+      "costProfile": "audio",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "callable": "PreparedKvagFailurePreservesExistingDestination",
+      "kind": "test method",
+      "line": 278,
+      "endLine": 308,
+      "callableRange": {
+        "byteOffset": 13552,
+        "byteLength": 1344,
+        "sha256": "1fb839c3bb3bebb5d73dceeb5f0203cf5f764bd3a732b98974840f59721400dd"
+      },
+      "bodyRange": {
+        "byteOffset": 13645,
+        "byteLength": 1251,
+        "sha256": "5782c38fffed0e3bf506de12e676300c35cc3a5a0a79546ba266dc5e6aba7184"
+      },
+      "costProfile": "audio",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "callable": "PreparedKvagNullInputRetainsInvalidCarrierDiagnostic",
+      "kind": "test method",
+      "line": 312,
+      "endLine": 323,
+      "callableRange": {
+        "byteOffset": 15034,
+        "byteLength": 588,
+        "sha256": "865d0620795362261cc1d7f7fc332893133203f121e7c94714567bb29e5e99bb"
+      },
+      "bodyRange": {
+        "byteOffset": 15110,
+        "byteLength": 512,
+        "sha256": "97dc59c8d153365ab74d3deab9320f6bcfd7e23324957c25d61244cbd4fb41ba"
+      },
+      "costProfile": "audio",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "callable": "PreparedSpuPreservesIndependentPcmAcrossWindows",
+      "kind": "test method",
+      "line": 353,
+      "endLine": 406,
+      "callableRange": {
+        "byteOffset": 17150,
+        "byteLength": 2502,
+        "sha256": "2e79ffd4ce21d05efc506607452ff994252e76b86a1e0a5702911ba22f15e5c6"
+      },
+      "bodyRange": {
+        "byteOffset": 17250,
+        "byteLength": 2402,
+        "sha256": "06b22e9f7e04e9b6b4b6f65cf0793d289935bb92ba5563084d4f4d58af6d7d94"
+      },
+      "costProfile": "audio",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "callable": "PreparedOperationPreCancellationDoesNotAdmitOriginalSource",
+      "kind": "test method",
+      "line": 447,
+      "endLine": 474,
+      "callableRange": {
+        "byteOffset": 21548,
+        "byteLength": 1541,
+        "sha256": "66ba18d1d59d43fcae3c761c9617ac60b362d0423303dd6141df7252a90c970e"
+      },
+      "bodyRange": {
+        "byteOffset": 21645,
+        "byteLength": 1444,
+        "sha256": "f8b87925bb89f3f46188a97bdb0833427ba4e7089c28e5f606ae9b0299125dd0"
+      },
+      "costProfile": "audio",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagSourceConversionTests.cs",
+      "callable": "PreparedSpuFailurePreservesExistingDestination",
+      "kind": "test method",
+      "line": 481,
+      "endLine": 516,
+      "callableRange": {
+        "byteOffset": 23422,
+        "byteLength": 1597,
+        "sha256": "e870eae14e277523b820e3cf7130a14a964294aac2cd5f296bbeb8ee8287e35d"
+      },
+      "bodyRange": {
+        "byteOffset": 23514,
+        "byteLength": 1505,
+        "sha256": "0ff98a5aa50bd38284a7aaaa74e68a497f22b9ec86dd91fc19b941f5e32d5003"
+      },
+      "costProfile": "audio",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/SpuStereoMusicStreamTests.cs",
+      "callable": "ConvertToWav_StereoMusicStream_Writes48kStereoWav",
+      "kind": "test method",
+      "line": 49,
+      "endLine": 76,
+      "callableRange": {
+        "byteOffset": 1776,
+        "byteLength": 1313,
+        "sha256": "caee974f44d90ef587abb4cb02ac82aa0eaa9dee629a03b8e11ec497821f1191"
+      },
+      "bodyRange": {
+        "byteOffset": 1848,
+        "byteLength": 1241,
+        "sha256": "ff48b59d59b35ab96ef9d67e00b65bf534ac11be49b8fc533e5236d7f8ecf5c8"
+      },
+      "costProfile": "audio",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/SpuStereoMusicStreamTests.cs",
+      "callable": "ConvertToWav_PartialChannelBlock_FailsWithoutWritingOutput",
+      "kind": "test method",
+      "line": 148,
+      "endLine": 170,
+      "callableRange": {
+        "byteOffset": 5447,
+        "byteLength": 923,
+        "sha256": "84f7feb74e64f04f20f0d47df24e132ec91d23a81d2c821ec062d3aaa27480fe"
+      },
+      "bodyRange": {
+        "byteOffset": 5528,
+        "byteLength": 842,
+        "sha256": "b28fd5bb9bd5bdc92b1b02cf91537b4255570eee1b1f09ca7931016b53310a4c"
+      },
+      "costProfile": "audio",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/SpuStereoMusicStreamTests.cs",
+      "callable": "ConvertToWav_HeaderedVagp_StaysMonoAtHeaderRate",
+      "kind": "test method",
+      "line": 173,
+      "endLine": 198,
+      "callableRange": {
+        "byteOffset": 6383,
+        "byteLength": 1192,
+        "sha256": "fcd5a9e86a5590a15174123dc36205b68ba02161a3549f9a1756596ef8661a36"
+      },
+      "bodyRange": {
+        "byteOffset": 6453,
+        "byteLength": 1122,
+        "sha256": "95785295d154cbcea22f50e042b78bf89c9edcb6a86ad110d293cf913b54c281"
+      },
+      "costProfile": "audio",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/MobileAudioTests.cs",
+      "callable": "Kvag_RejectsMalformedPayloadAndNeverFallsThroughToSpu",
+      "kind": "test method",
+      "line": 24,
+      "endLine": 43,
+      "callableRange": {
+        "byteOffset": 884,
+        "byteLength": 795,
+        "sha256": "c99b4646456d516ff5d48aec8e55cbd328abb952899e2bce5d651d541e69e561"
+      },
+      "bodyRange": {
+        "byteOffset": 961,
+        "byteLength": 718,
+        "sha256": "804edc6c7a4a61d4bdf574ececbeb8dec073c76fada0533254c14e8ee070fdf7"
+      },
+      "costProfile": "audio",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/MobileAudioTests.cs",
+      "callable": "Kvag_RejectsUnsafeOutputStem",
+      "kind": "test method",
+      "line": 151,
+      "endLine": 158,
+      "callableRange": {
+        "byteOffset": 7081,
+        "byteLength": 414,
+        "sha256": "feda578a59ad7b557cc397cc801dfcda30992f47f43b355508bb8d3b799d31a0"
+      },
+      "bodyRange": {
+        "byteOffset": 7144,
+        "byteLength": 351,
+        "sha256": "92ea41e4ca69e961e1767d997291fa22ad48aa55bfb89e47e45a30b4d1be6806"
+      },
+      "costProfile": "audio",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/StandardImageFileTests.cs",
+      "callable": "ParseInput_PreservesBorrowedCursorAndOwnedPixels",
+      "kind": "test method",
+      "line": 309,
+      "endLine": 341,
+      "callableRange": {
+        "byteOffset": 14067,
+        "byteLength": 1393,
+        "sha256": "4bfe6ef5de9570be65762af15fd5013f882942e8a584d3c880a041ed045c4d0b"
+      },
+      "bodyRange": {
+        "byteOffset": 14167,
+        "byteLength": 1293,
+        "sha256": "42c568117995ec83326a77f5294610f835a1dfbcbac4564dce4420c527b1ca19"
+      },
+      "costProfile": "image",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/StandardImageFileTests.cs",
+      "callable": "ParseInput_CancellationRemainsObservable",
+      "kind": "test method",
+      "line": 349,
+      "endLine": 375,
+      "callableRange": {
+        "byteOffset": 15726,
+        "byteLength": 999,
+        "sha256": "149c7b9cad07d139e278ed8fef2096ecb2a572d1bba8f609af37c90f66994732"
+      },
+      "bodyRange": {
+        "byteOffset": 15826,
+        "byteLength": 899,
+        "sha256": "e049bc673bb02b93e82cf57e6ba56fe2a2e68cf06d002ac00d94a3a97b9fd473"
+      },
+      "costProfile": "image",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/StandardImageFileTests.cs",
+      "callable": "ParseInput_PreservesSourceFailureAndBorrowedLifetime",
+      "kind": "test method",
+      "line": 450,
+      "endLine": 466,
+      "callableRange": {
+        "byteOffset": 20345,
+        "byteLength": 709,
+        "sha256": "58c842ca177eb984063d3f6d63d5cc9b0c5ed8a55f2e9f95c213483eef5161b1"
+      },
+      "bodyRange": {
+        "byteOffset": 20434,
+        "byteLength": 620,
+        "sha256": "807ab90fcf470289f90ddbe5e5fd94f0ec53ab9df3bc22c726f284c424b6d2f6"
+      },
+      "costProfile": "image",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/StandardImageFileTests.cs",
+      "callable": "ParseInput_PreservesSourceFailureAndBorrowedLifetime ParseInput assertion callback",
+      "kind": "lambda",
+      "line": 460,
+      "endLine": 460,
+      "callableRange": {
+        "byteOffset": 20824,
+        "byteLength": 78,
+        "sha256": "c72493f2a726a4db482d1fbda50305ab1981fad66d49b9907e6f0daf0e2be5c7"
+      },
+      "bodyRange": {
+        "byteOffset": 20827,
+        "byteLength": 75,
+        "sha256": "3cd4c53a95cb5372b853e4440b545a8ab796ba8bbfef8e850d9f798985883f52"
+      },
+      "costProfile": "image"
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/StandardImageFileTests.cs",
+      "callable": "ParseInput_PreservesForwardSourceNotSupportedFailure",
+      "kind": "test method",
+      "line": 470,
+      "endLine": 481,
+      "callableRange": {
+        "byteOffset": 21190,
+        "byteLength": 606,
+        "sha256": "2f669b4ec9856da58e258988fd71cfb586dc570a6dea3a167bda700d2c2f06c1"
+      },
+      "bodyRange": {
+        "byteOffset": 21266,
+        "byteLength": 530,
+        "sha256": "89b39c05bbccb9aae96b9a3d085aa1c15ceb794c52cba509da1816a14b93d777"
+      },
+      "costProfile": "image",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/StandardImageFileTests.cs",
+      "callable": "ParseInput_PreservesForwardSourceNotSupportedFailure ParseInput assertion callback",
+      "kind": "lambda",
+      "line": 478,
+      "endLine": 478,
+      "callableRange": {
+        "byteOffset": 21620,
+        "byteLength": 78,
+        "sha256": "c72493f2a726a4db482d1fbda50305ab1981fad66d49b9907e6f0daf0e2be5c7"
+      },
+      "bodyRange": {
+        "byteOffset": 21623,
+        "byteLength": 75,
+        "sha256": "3cd4c53a95cb5372b853e4440b545a8ab796ba8bbfef8e850d9f798985883f52"
+      },
+      "costProfile": "image"
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "callable": "StandardImageReadFailureRetainsOriginalErrorAndOrderedRetry",
+      "kind": "test method",
+      "line": 176,
+      "endLine": 223,
+      "callableRange": {
+        "byteOffset": 8313,
+        "byteLength": 2163,
+        "sha256": "67102ac422b50ae0b00bc5fd17742e8ebde6485ad9146715e79d7379de74dd63"
+      },
+      "bodyRange": {
+        "byteOffset": 8412,
+        "byteLength": 2064,
+        "sha256": "aa5cfdfa33b91dbbf80848e01d2b1073577e4d45e577e58f0191f2290a95a51e"
+      },
+      "costProfile": "retirement",
+      "inverseDiagnosticEditsRestoreNormalizedPriorBody": true
+    }
+  ],
+  "staticFieldInitializers": [
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "field": "ProcessCursorRetirementOrder",
+      "line": 17,
+      "rawRange": {
+        "byteOffset": 653,
+        "byteLength": 96,
+        "sha256": "215e8aee2f8572b54aa0fbcc42e0108fa21499afb71ad99a8ebda62ced90b007"
+      },
+      "contract": "Fixed three/two string references, O(1) initialization/storage, read only by Assert.Equal; values/order unchanged; no I/O or ownership."
+    },
+    {
+      "source": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/TextureSourceCountingTests.cs",
+      "field": "CursorRetirementOrder",
+      "line": 20,
+      "rawRange": {
+        "byteOffset": 863,
+        "byteLength": 78,
+        "sha256": "2854df4f68068fc3fc62371f4850f4a10bd706831d972d83ff17211f70cc4acc"
+      },
+      "contract": "Fixed three/two string references, O(1) initialization/storage, read only by Assert.Equal; values/order unchanged; no I/O or ownership."
+    }
+  ],
+  "evidenceReferences": [
+    {
+      "path": "../Multitool.Shared/TestOutput/nmt-standard-image-streaming-20261019/test-source-fixes-r2.json",
+      "sha256": "451e3b86d083be147d418ab5089673f5e6db05ddfa0b966f88588f562ad2244c",
+      "meaning": "Root-recorded prior/current raw hashes; all six current hashes verified here."
+    },
+    {
+      "path": "../Multitool.Shared/TestOutput/nmt-standard-image-streaming-20261019/owned-diagnostics-r1.json",
+      "sha256": "c24c0ecb090e943fbe0b1d02601535ee57ff926d41d9b1fa5ccf8181fd3f3eaf",
+      "meaning": "Historical diagnostics motivating this correction, not a current-source passing receipt."
+    }
+  ],
+  "limits": [
+    "No SDK/build/test/decoder/native/GUI/process workload by reviewer.",
+    "No test source or historical M6 JSON is changed. Prior working raw hashes are receipt references; HEAD blob and exact current raw ranges are separately identified.",
+    "No assertion weakening, changed case attributes, new fixtures/framework or public-to-internal API substitution.",
+    "Prior R1 actual266 passes remain historical; the corrected-source267-case successor requires its own actual receipt.",
+    "No broad diagnostic/platform/GUI/release completion is claimed."
+  ]
+}
