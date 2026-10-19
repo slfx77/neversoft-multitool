@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-19T20:30:32.663033+00:00",
+  "component": "NMT Texture/Bitmap/Audio/Mesh browser thumbnail retirement through Shared",
+  "states": {
+    "implementation": "Four-adapter common cleanup extraction implemented",
+    "consumerIntegration": "Actual Windows build and four-source PE/PDB correspondence passed",
+    "runtimeAcceptance": "Open; no GUI, probe or forced failure/retry execution in this chain",
+    "releaseReadiness": "Not established"
+  },
+  "qualifiedHead": "8dab4156d750c12d016030a5259815aada8ec5e5",
+  "implementationCheckpoints": [
+    "fddda03234c48ae57209c4e349b4f5b84ca1f584",
+    "8dab4156d750c12d016030a5259815aada8ec5e5"
+  ],
+  "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+  "freezeSha256": "6c74a17e9057642b7be9b5a32e61ccc0ec06d2389c0293e271787d6f36db51e3",
+  "implementation": {
+    "sharedApi": "RetainedAsyncDisposal.Own(IAsyncDisposable?) / RetryFailedAsync()",
+    "pinnedSharedSourceSha256": "0e5608e069c5671ffca4100914482a081a7b28d6d84876d22eacbb4ec9ea49d0",
+    "applicationSources": {
+      "src/NeversoftMultitool/App/Tabs/TextureBrowserPresentation.cs": "650e0ab71bd3946b5e0dbea1bd0a9eef4b5f54823ec4a10fb170f047f47d3d00",
+      "src/NeversoftMultitool/App/Tabs/BitmapBrowserPresentation.cs": "4dc99205c1d7e2b88d0d2fa51cb4648af72a0220e0e44ea06046b987d6fe62e6",
+      "src/NeversoftMultitool/App/Tabs/AudioBrowserPresentation.cs": "b780867c6c3a8bb94dc4ea4ff5355d09cba6007473d487c097812b43cbfeafcc",
+      "src/NeversoftMultitool/App/Tabs/MeshBrowserPresentation.cs": "5dd69b53ef4b2610ddd9e080f1239a01391da0ff66c0bbabf9ffdd2440262df1"
+    },
+    "preserved": "Existing source admission, callback statement order and explicit retry entry points. Audio/Mesh retain MediaInputOwner loader -> producer -> optional original source lease; no fresh-current same-call retry or automatic retry.",
+    "failurePathRepair": "Capture the per-call retiring handle before nulling its active pointer. A UI-detach exception cannot strand its first cleanup attempt; prior failures and captured current receive independent attempts. Lone UI exceptions retain original object/stack. Audio combined prefix remains; Mesh adds Mesh browser presentation and source retirement failed. for joint failures. Existing cleanup aggregates remain nested without blanket flattening."
+  },
+  "callableReviews": {
+    "docs/complexity/texture-thumbnail-retirement-20261019.json": "3d82b777f03c2fbc2d6fda2f0ee0e403bd384be356fb3b9ac87a52afe4d4f367",
+    "docs/complexity/audio-mesh-thumbnail-retirement-20261019.json": "4af992412f3590f3863e28442530ce00e3b03e74db8223bfa2458ce3b967792b"
+  },
+  "reviewedCallableCount": 8,
+  "windows": {
+    "exitCode": 0,
+    "startedUtc": "2026-10-19T20:23:31.7489115+00:00",
+    "finishedUtc": "2026-10-19T20:28:51.5260945+00:00",
+    "warnings": 289,
+    "errors": 0,
+    "msbuildElapsedSeconds": 312.3,
+    "framework": "net10.0-windows10.0.19041.0",
+    "platform": "x64",
+    "configuration": "Release",
+    "analyzerProfile": "Full",
+    "isolated": true,
+    "maxNodes": 1,
+    "lockedMode": true,
+    "noRestore": true,
+    "afterGuardMatched": true
+  },
+  "diagnostics": {
+    "changedSourceDiagnosticOccurrences": 0,
+    "scope": "Actual build log, exactly the four changed Windows presentation source files",
+    "inheritedCompilerAnalyzerDependencyDebtRemains": true
+  },
+  "sourceCorrespondence": {
+    "sourceDocuments": 4,
+    "actualPePdbPairs": 1,
+    "assembliesLoaded": false,
+    "assembly": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/NeversoftMultitool.dll",
+    "assemblySha256": "d5cd6490aec6709561d2ad2bba0857a0451f2a60345b23c9fb6688e8777e57c8",
+    "pdb": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/NeversoftMultitool.pdb",
+    "pdbSha256": "5eb38493281b9bd84dfe888b736537f05d8399fe692fc657d0dcf861b33641c1",
+    "pdbGuid": "d1cfd3e3-8655-4869-8cd1-a2c6856c2c20",
+    "scope": "Passive exact raw source checks against the actual Windows consumer PE/PDB; no runtime behavior or source replacement acceptance"
+  },
+  "notExecuted": {
+    "portableBuild": true,
+    "tests": true,
+    "guiOrNativeProbe": true,
+    "forcedCleanupFailureOrRetry": true
+  },
+  "preservation": {
+    "guardedInputs": 24,
+    "guardedLocks": 25,
+    "inheritedStagedDeletions": 4,
+    "indexSemanticSha256": "cb04aa86bbbc883d06c3ceaae78bc48bf7748c11956bd7b9d6b2b0d29f3ee556",
+    "readmeGuarded": true,
+    "sharedPinChanged": false,
+    "scope": "Actual frozen qualification and successful post-build guard; no new blanket inventory or Git operation"
+  },
+  "evidenceRoot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-texture-thumbnail-retirement-20261019\\combined",
+  "evidenceHashes": {
+    "qualification.json": "6c74a17e9057642b7be9b5a32e61ccc0ec06d2389c0293e271787d6f36db51e3",
+    "qualify-windows.ps1": "09d9f70501dcb6c2d30cf9201b9c18f4104dca6bedc40b83f9079614c993c0db",
+    "windows-build.json": "fe48d2e20ed5ec2ff5bb48ac66f14db448154a0cace12b4d83499668631022f1",
+    "windows-build.log": "9cf3904c6a848afe87acd5737c59bd8057878b0989df0597837475d7b90ce8c7",
+    "source-correspondence.json": "d13977631c01f5b2d642f4b4da125d8ef154518ceb4eec6ed280f67bcd84f232"
+  },
+  "remainingAcceptance": [
+    "Actual GUI source replacement and reentrant/throwing UI-detach behavior",
+    "Failed cleanup followed by explicit retry and full shutdown/resource lifetime acceptance",
+    "Broader platform publishes, performance and full migration/release readiness"
+  ],
+  "excluded": "Separate unqualified Video browser candidate; no Video source or evidence is included"
+}
