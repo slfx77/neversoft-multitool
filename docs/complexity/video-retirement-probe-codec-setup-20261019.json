@@ -1,0 +1,104 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-19T21:01:15.460444+00:00",
+  "baseCommit": "18425b74d74a8da45ee0b9c753372b9e65fb6a94",
+  "status": "SOURCE REVIEW ONLY; setup successor not built or executed",
+  "scope": "Exactly MountPresentation setup body, its existing documentation/reflection justification and one using in the app-owned native probe. Production App/Shared runtime, all26 observations/scenarios/assertion helpers, fixtures, deadlines and cleanup are unchanged.",
+  "callableCount": 1,
+  "inputDefinitions": {
+    "P": "Fixed six real NMT application providers after one Shared FFmpeg provider.",
+    "A": "Fixed constructor argument vectors, maximum one null optional argument per application provider.",
+    "U": "Existing native gallery/toolbar/grid mounting and callback costs; not bounded by this review.",
+    "M": "Loaded application metadata used by fixed type/constructor reflection."
+  },
+  "sourceFiles": [
+    {
+      "path": "tools/validation/video-browser-retirement-probe/VideoBrowserRetirementProbe.cs",
+      "sourceSha256": "4e0e576d1d52c84c8b41a2ab16102b1a43ed9798122c30411590cffc918e452f",
+      "byteLength": 32271
+    }
+  ],
+  "productionRegistration": {
+    "paths": [
+      "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs"
+    ],
+    "sourceSha256": {
+      "src/NeversoftMultitool/App/MainWindow.xaml.cs": "cec65f66c035c3dc88cdef06a92f67d5fe2ea44119dc65a3a05847555f40ee93",
+      "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs": "07a31396b17633189836db9254b6a6e045d6d78d7c7b79f8a74ed1ecf26d2949"
+    },
+    "order": [
+      "ffmpeg",
+      "neversoft-str",
+      "neversoft-vid1",
+      "neversoft-xa",
+      "neversoft-pss",
+      "neversoft-psmf",
+      "neversoft-vagp"
+    ],
+    "semantics": "Match actual MainWindow default registration, including null optional arguments, then invoke actual ConfigureMediaDecoders before any scenario. No empty-chain fallback, production bypass or new registry factory. Windows-native admission stays ahead of this fallback chain; provider construction captures options/delegates without decoding, tool discovery or process launch. This copied fixture composition is NMT-specific test setup; it introduces no playback owner or reusable common implementation."
+  },
+  "unchangedCoverage": {
+    "baselineProbeSourceSha256": "2d47b94f03458c6e77146a02bbd21dd4c2c4a97b2bae004ba65f3ed431d7addc",
+    "exactInversePatchMatchesBaseline": true,
+    "observationCount": 26,
+    "orderedObservationNames": [
+      "fixture-unchanged",
+      "actual-row-retains-original-entry",
+      "lease-transferred-to-actual-loader",
+      "root-retired-before-worker-drain",
+      "source-readable-after-root-release",
+      "active-clear-shared",
+      "active-shutdown-shared",
+      "source-readable-during-overlapping-drain",
+      "worker-read-after-cancellation-before-release",
+      "actual-source-retained-after-dependent-release-failure",
+      "source-released-after-worker-drain",
+      "actual-source-owner-retry-succeeded-once",
+      "late-canceled-thumbnail-not-published",
+      "successful-shutdown-reused",
+      "failed-clear-retains-unfinished-owner",
+      "replacement-retries-failed-clear",
+      "clear-retry-does-not-repeat-successful-owner",
+      "historical-clear-fault-does-not-poison-replacement",
+      "clear-owners-released-once",
+      "failed-shutdown-retains-owner",
+      "shutdown-fault-replaced-by-success",
+      "shutdown-retries-only-unfinished-owner",
+      "successful-shutdown-stable",
+      "owner-callback-reentered-actual-clear",
+      "reentrant-clear-prevents-stale-replacement",
+      "reentrant-owner-released-once"
+    ],
+    "orderedNamesSha256": "b1d1f9951a7c9676e6cb768e3257a5d8a22f91c4711e876e8dee3bfc1e2118a0",
+    "scenarioSourceRangesSha256": {
+      "CheckHeldSourceAsync": "23408b1a0e2519ee71563600f98877bd7125b31b9539998f47e457d225ce494f",
+      "CheckClearRetryAsync": "89b780d9b6f2c1c216ed7487c121b5425ed0741be28184f0c1f3dec7c93d6ce7",
+      "CheckDisposalRetryAsync": "fe3af14aef847c54c50712100e9f5d88f191a71ae4ace8ddbb4096babb7c3f71",
+      "CheckReentrantClearAsync": "464fd34e21de745a32ba9052efd052f791f17f599a6510ba2eb4aa78b6250085"
+    },
+    "allAssertionHelpersAndCleanupBytesUnchanged": true,
+    "qualificationLimit": "Static byte comparison only. The prior native failure occurred before the26 observations because current production codec configuration was absent. This setup repair has not been built or run and does not claim those observations pass."
+  },
+  "reviews": [
+    {
+      "path": "tools/validation/video-browser-retirement-probe/VideoBrowserRetirementProbe.cs",
+      "callable": "MountPresentation",
+      "kind": "method",
+      "line": 258,
+      "endLine": 298,
+      "sourceSha256": "4e0e576d1d52c84c8b41a2ab16102b1a43ed9798122c30411590cffc918e452f",
+      "callableSha256": "78ccd5751516bea6507dc0e3c569e55a39e02282cfc199b25d7b2680e7100620",
+      "callableByteOffset": 15041,
+      "callableByteLength": 2349,
+      "bodySha256": "a7366a453f3c73ada5358411ccf076dd23bd7beac84939ae3783c4dc277be17e",
+      "bodyByteOffset": 15093,
+      "bodyByteLength": 2297,
+      "time": "O(P + A) fixed registration bookkeeping plus metadata lookup/constructor binding costs over M and existing native mounting U. P=6 and A<=6 in this source; no payload read or decode is added. Reflection and native UI work have external implementation costs, not constant wall-clock guarantees.",
+      "auxiliarySpace": "O(P + A) temporary provider/argument references plus seven reusable provider option/delegate objects and the existing native control graph. No media buffer, file copy or decoder is allocated by registration.",
+      "assumptionsAndExternalCosts": "The six fixed internal provider types and constructor argument shapes match the current production default constructor; missing/ambiguous/changed constructors fail setup rather than silently declining. The presentation is retained in _presentations before configuration, so existing cleanup sees it if setup fails. The existing suppression covers fixed app-owned reflection, not arbitrary user type loading. Constructors must remain resource-free as currently implemented. The actual chain/presentation owns subsequent admission behavior; this probe registration adds no codec execution or test outcome.",
+      "status": "source-reviewed analytical estimate only; unbuilt/unexecuted setup successor"
+    }
+  ]
+}

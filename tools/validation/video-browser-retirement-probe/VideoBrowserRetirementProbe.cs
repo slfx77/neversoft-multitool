@@ -12,6 +12,7 @@ using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Images;
 using Windows.Graphics;
@@ -250,10 +251,10 @@ internal sealed class VideoBrowserRetirementProbe : Window, IAsyncDisposable
         Check("reentrant-owner-released-once", owner.Successes == 1);
     }
 
-    /// <summary>Mounts a fresh real gallery, toolbar, and table host and invokes the application's actual constructor.</summary>
+    /// <summary>Mounts the actual presentation with the production window's ordered, resource-free codec registration.</summary>
     /// <returns>The native controls and their actual internal NMT presentation.</returns>
     [SuppressMessage("Major Code Smell", "S3011",
-        Justification = "The app-owned native probe invokes one fixed internal constructor to exercise production code without a shipping test hook.")]
+        Justification = "The app-owned native probe invokes fixed internal presentation and codec constructors without a shipping test hook.")]
     private PresentationFixture MountPresentation()
     {
         var gallery = new ThumbnailGallery();
@@ -272,6 +273,27 @@ internal sealed class VideoBrowserRetirementProbe : Window, IAsyncDisposable
             ?? throw new MissingMethodException(PresentationType.FullName, ".ctor");
         var fixture = new PresentationFixture(constructor.Invoke([gallery, toolbar, table]));
         _presentations.Add(fixture);
+        // Match MainWindow's fallback order; Windows-native admission remains ahead of this chain.
+        var providers = new List<IMediaDecoderProvider> { new FfmpegDecoderProvider() };
+        (string Name, object?[] Arguments)[] applicationProviders =
+        [
+            ("Video.StrMediaDecoderProvider", []),
+            ("Vid1.Vid1MediaDecoderProvider", [null]),
+            ("Audio.XaMediaDecoderProvider", []),
+            ("Audio.PssMediaDecoderProvider", [null]),
+            ("Audio.PsmfMediaDecoderProvider", [null]),
+            ("Audio.VagMediaDecoderProvider", [])
+        ];
+        foreach (var provider in applicationProviders)
+        {
+            var providerType = PresentationType.Assembly.GetType(
+                "NeversoftMultitool.Core.Formats." + provider.Name, throwOnError: true)!;
+            providers.Add((IMediaDecoderProvider)(Activator.CreateInstance(providerType,
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                binder: null, args: provider.Arguments, culture: null)
+                ?? throw new InvalidOperationException("The production codec provider was not constructed.")));
+        }
+        Invoke(fixture.Presentation, "ConfigureMediaDecoders", new DecodedMediaProviderChain(providers));
         return fixture;
     }
 
