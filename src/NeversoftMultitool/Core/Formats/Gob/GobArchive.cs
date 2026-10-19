@@ -1,6 +1,7 @@
 using Microsoft.Win32.SafeHandles;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Gob;
 
@@ -187,13 +188,14 @@ public static class GobArchive
         try
         {
             var chunk = index.Chunks[(int)file.FirstChunk];
-            var stored = new byte[chunk.StoredSize];
-            read(chunk.Offset, stored);
-            var payload = GobCodec.Decode(chunk, stored, file.UncompressedSize, "GOB sniff");
+            var payload = GobCodec.ReadPrefix(chunk, read, file.UncompressedSize, "GOB sniff");
             return GobContentTypes.Detect(payload);
         }
-        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or OverflowException)
+        catch (Exception ex) when ((ex is InvalidDataException or EndOfStreamException or OverflowException) &&
+                                   !ex.Data.Contains("SeekableInputSnapshot.InputRetirement") &&
+                                   !ex.Data.Contains(StreamingMediaProcess.RetirementDataKey))
         {
+            // Retryable input retirement must escape with its owner instead of becoming a guessed extension.
             // A file that will not decode gets no extension rather than a wrong one;
             // reading it later reports the real error.
             return null;
@@ -225,8 +227,8 @@ public static class GobArchive
     /// <exception cref="InvalidDataException">The original file-size limit, chunk integrity or final declared length fails.</exception>
     /// <exception cref="OperationCanceledException">The original caller token is canceled.</exception>
     /// <remarks>The caller retains and disposes both source and destination. Failures may leave a partial borrowed
-    /// destination; extraction uses transactional publication. The existing codec still allocates one stored chunk
-    /// and its decoded payload, including compressed-chunk inflate scratch.</remarks>
+    /// destination; extraction uses transactional publication. Chunk decoding retains fixed working buffers and
+    /// bounded private snapshots, checking integrity before any bytes from that chunk reach the destination.</remarks>
     public static void CopyFile(GobIndex index, int fileIndex, GobDataReader read, Stream destination,
         CancellationToken cancellationToken = default)
     {
@@ -246,14 +248,8 @@ public static class GobArchive
         {
             cancellationToken.ThrowIfCancellationRequested();
             var chunk = index.Chunks[chunkIndex];
-            var stored = new byte[chunk.StoredSize];
-            cancellationToken.ThrowIfCancellationRequested();
-            read(chunk.Offset, stored);
-            cancellationToken.ThrowIfCancellationRequested();
-            var payload = GobCodec.Decode(chunk, stored, length - written, $"{what} chunk {chunkIndex}");
-            cancellationToken.ThrowIfCancellationRequested();
-            destination.Write(payload, 0, payload.Length);
-            written += payload.Length;
+            written += (int)GobCodec.CopyDecoded(chunk, read, length - written, $"{what} chunk {chunkIndex}",
+                destination, cancellationToken);
         }
         cancellationToken.ThrowIfCancellationRequested();
         if (written != length)
