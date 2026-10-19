@@ -136,18 +136,25 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         var identities = parents.ToDictionary(parent => parent, parent => CacheIdentity(source, parent));
         var scale = _gallery.XamlRoot?.RasterizationScale ?? 1;
         var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale), 1, 1024);
-        var lease = source.AcquireLease();
+        var producer = new TextureBrowserThumbnailProducer(_cache);
+        MediaInputLease? lease = null;
         try
         {
-            _loader = new ThumbnailLoader<IListEntry>(_gallery.DispatcherQueue, pixels, scale, inputOwner: lease);
+            lease = source.AcquireLease();
+            _loader = new ThumbnailLoader<IListEntry>(_gallery.DispatcherQueue, pixels, scale,
+                decoderOwner: producer, inputOwner: lease);
         }
-        catch
+        catch (Exception admission)
         {
-            // The scan still owns the root reference, so this nonfinal lease release cannot run source cleanup.
-            await lease.DisposeAsync();
+            // Failed construction transfers neither owner. Retain dependent cleanup before releasing this source lease.
+            var retiring = _retiringLoaders.Own(lease is null ? producer : new MediaInputOwner(producer, lease))!;
+            try { await retiring.DisposeAsync(); }
+            catch (Exception cleanup)
+            {
+                throw new AggregateException("Texture thumbnail admission and input cleanup failed.", admission, cleanup);
+            }
             throw;
         }
-        var producer = new TextureBrowserThumbnailProducer(_cache);
         _loader.BeginSession((entry, size, token) =>
         {
             var parent = entry is PsxTextureEntry child ? child.Parent : (PsxFileEntry)entry;

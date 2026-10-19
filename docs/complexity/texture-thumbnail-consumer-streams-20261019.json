@@ -1,0 +1,63 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-19T22:08:28.928256+00:00",
+  "baseCommit": "56da4755ba8e2638424bd8e3eb219f12d750cc39",
+  "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+  "status": "source-reviewed; paired producer implementation present; unbuilt/unexecuted",
+  "scope": "Two changed consumer callable bodies. No new XAML, styles, navigation, preference, cache budget or scheduling owner. Prior qualified browser/runtime evidence remains historical for its recorded source.",
+  "inputDefinitions": {
+    "F": "Completed source catalog rows and their existing child metadata.",
+    "L": "Admitted standard-image encoded input, at most64MiB.",
+    "P": "Decoded RGBA pixels, at most16MP for standard images."
+  },
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureBrowserPresentation.cs",
+      "sourceSha256": "a9cd17450526686c50e2732e8d0984446b7d04c18f4b44c7f5014878d02c427d",
+      "byteLength": 21349
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureTabTextureOperations.cs",
+      "sourceSha256": "71f4b0efb5cbde27228af59285e0cd5f844b81cde0bfece9ef7a0968599f7da6",
+      "byteLength": 32138
+    }
+  ],
+  "reviews": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureBrowserPresentation.cs",
+      "callable": "ReplaceItemsAsync",
+      "sourceSha256": "a9cd17450526686c50e2732e8d0984446b7d04c18f4b44c7f5014878d02c427d",
+      "callableByteOffset": 7024,
+      "callableByteLength": 2524,
+      "callableSha256": "824d2983c070bfdee62e012d00a0087541074b524643f5b1369db17c63cbcd94",
+      "bodyByteOffset": 7138,
+      "bodyByteLength": 2410,
+      "bodySha256": "749beb03ce32868023df4484f06d2449c9b28248f86b33bf2bf63b7608771b60",
+      "time": "O(F) metadata projection plus queued external thumbnail work",
+      "auxiliarySpace": "O(F) row/identity metadata; producer and source ownership are constant per session",
+      "assumptionsAndExternalCosts": "The loader drains workers, producer prerequisites, then its original source lease. Construction or lease-admission failure transfers neither owner; the existing retained registry owns failed cleanup. Native callback, cache and worker costs remain external.",
+      "status": "source-reviewed, unbuilt/unexecuted"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureTabTextureOperations.cs",
+      "callable": "GetPreviewRgba(source,index,format,token)",
+      "sourceSha256": "71f4b0efb5cbde27228af59285e0cd5f844b81cde0bfece9ef7a0968599f7da6",
+      "callableByteOffset": 14572,
+      "callableByteLength": 4211,
+      "callableSha256": "571fc72c15999de81c42445fcb5697afa6b786f0f735ea34db5506375558a9e8",
+      "bodyByteOffset": 14774,
+      "bodyByteLength": 4009,
+      "bodySha256": "c8f3afa557171a65a474eb8da5fa9f56a20b819fe9a308e415df8a586374cffb",
+      "time": "O(L + P) for standard images plus codec/IO",
+      "auxiliarySpace": "O(P) decoded RGBA plus bounded stream/snapshot scratch; other existing formats retain their existing allocations",
+      "assumptionsAndExternalCosts": "The caller retains the exact asset source. Standard-image decoding invokes the shared-backed ParseStandardImage helper; source/cursor retirement failures are projected by the retained producer. This method does not own a clock or source generation.",
+      "status": "source-reviewed, unbuilt/unexecuted"
+    }
+  ],
+  "limitations": [
+    "Paired IAsyncDisposable snapshot-backed producer is source-reviewed; actual portable/Windows/native integration remains unqualified.",
+    "Actual Windows source-replacement, cleanup retry, cache interaction and source/deployed payload checks remain open.",
+    "Ordinary tree expansion and legacy decoder buffering remain explicit gaps."
+  ]
+}

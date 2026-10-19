@@ -1,0 +1,270 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-19T22:13:37.636358+00:00",
+  "status": "SOURCE REVIEW ONLY; no SDK/build/test/native/GUI execution",
+  "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+  "scope": "One existing producer only. Root separately owns GUI decoderOwner transfer and standard-image preview adoption; tests are independently assigned. Checkpoint and workload evidence remain root-owned.",
+  "source": {
+    "path": "src/NeversoftMultitool/Core/Formats/Texture/TextureBrowserThumbnailProducer.cs",
+    "sourceSha256": "d481fbb2756d718a8b2dd31cff020e878f09f1255856ace28d8bce043b8afdcc",
+    "byteLength": 23651,
+    "lineEnding": "CRLF",
+    "preexistingSourceSha256": "703bee97cf9700709bce8c89cf4228cecc561a2b766dcfa9495dd3cfe362cea9"
+  },
+  "inputs": {
+    "L": "Actual encoded remaining bytes, admitted <=64MiB.",
+    "P": "Decoded pixels; existing post-decode limit16MP/edge8192. Decoder external allocations may precede admission.",
+    "F": "Fitted pixels <=1024 squared.",
+    "C": "Captured child cursors opened by the synchronous callback.",
+    "I": "Framed UTF-8 identity bytes within the existing key limit.",
+    "G": "Known marker/aggregate graph visited by the existing texture projector."
+  },
+  "costProfiles": {
+    "constant": {
+      "time": "O(1) local construction/callback bookkeeping; no source/cache access.",
+      "space": "O(1) fixed field/callback/empty-lease state."
+    },
+    "pipeline": {
+      "time": "O(L + P + F + C + I + G) local/delegated work plus codec, source, cache, disposal and scheduler costs. Seekable cold source makes two passes; warm one; forward one. No finite external completion bound.",
+      "space": "O(64KiB + P + F + C + I + G) plus codec/cache workspace; streamed standard images retain no complete encoded array. Legacy ReadBytes adds O(L); legacy OpenRead may already buffer. One snapshot uses O(L) delete-on-close disk, capped by input policy."
+    },
+    "hash": {
+      "time": "O(L) through Shared CopyToEnd, SHA256 and complete-extent/EOF checks plus external read latency.",
+      "space": "One pooled64KiB copy buffer plus fixed hash state/digest; O(1) metadata, no encoded payload retained."
+    },
+    "cache": {
+      "time": "O(F) decoded cached bytes plus bounded storage/index work and external disk latency.",
+      "space": "O(F) owned cached pixels plus existing cache workspace; no input snapshot/decode on a warm seekable hit."
+    },
+    "project": {
+      "time": "O(G) for the existing fallback marker projection, O(1) for a completed private owner; no cleanup callbacks.",
+      "space": "O(G) existing graph/cache references or O(1) private-owner reference; pending graph is bounded to one failed preparation by the producer fence."
+    },
+    "retire": {
+      "time": "Waits for active preparation, then visits remaining dependent owners in order; O(C + G) bookkeeping plus disposal/drain costs without a finite external bound. Completed action errors are not replayed.",
+      "space": "O(C + G) retained owners/failure metadata, already owned; no payload copies or new source leases."
+    },
+    "key": {
+      "time": "O(I) framing/UTF-8 validation plus fixed32-byte digest; legacy numeric layout unchanged.",
+      "space": "O(I) identity stream/key storage; no encoded source buffering."
+    },
+    "legacy": {
+      "time": "First ReadBytes O(L) exact snapshot read, later calls O(1); source-independent storage and original byte-array identity retained.",
+      "space": "O(L) only when a legacy decoder explicitly requests bytes; one shared result array, not one allocation per call."
+    },
+    "cursor": {
+      "time": "O(1) cursor admission plus amortized list growth; O(C) worst-case resize.",
+      "space": "O(1) per independent borrowed range cursor, O(C) retained child references until synchronous decode drains."
+    },
+    "close": {
+      "time": "O(C) owner-array construction on first close, O(1) on repeated lookup. No disposal occurs here.",
+      "space": "O(C) original child owner references and one ordered MediaInputOwner; no new retry framework."
+    }
+  },
+  "behavior": [
+    "Existing constructor/Produce signature and self-contained eligibility remain; no new source/navigation/scheduler owner.",
+    "Seekable cache hit hashes bounded bytes with no rewind, snapshot or decoder; miss snapshots and rechecks actual digest AND Int32 length. Forward input snapshots once and uses the same exact captured identity.",
+    "v1 key keeps recipe, strict UTF8 BinaryWriter string framing/order, occurrence, entry, texture index, cell size, Int32 encoded length and rawSHA256 digest. No length-prefix is added to the digest.",
+    "Existing nested CapturedSource now opens independent snapshot cursors and lazily caches ReadBytes for legacy decoders. Companion rejection and nonpersistent original-source behavior are unchanged.",
+    "Captured children retire before snapshot before original input. Pending decoder/snapshot cleanup is composed ahead of these parents under a private final marker before Shared normalizes errors; cached child projection is never expected to discover later parent markers.",
+    "Pinned RetainedWorkflowOperation.CreateBatchProjected/RunAsync with explicitly borrowed empty Own() retains failed inputs without automatic retry. Exact original action failure crosses an action-local outcome and is synchronously rethrown; actual cleanup faults retain original causes.",
+    "Normal cleanup precedes cache TryStore and pixel return. Pending cleanup fences further preparation. Dispose closes admission, drains/retries and remains before the loader real source lease; the gate is not disposed while waiters can still observe shutdown."
+  ],
+  "reviewException": "Narrow S1450 field suppression follows existing qualified audio/video producer composition: constructor callback assigns _reportedFailure; serialized ProduceAsync reads it before gate release. No diagnostic/build acceptance is implied.",
+  "unchangedMembers": [
+    "DecodeAndFit",
+    "CheckKnownSourceSize",
+    "CheckUncachedSourceSize",
+    "CheckSize",
+    "CapturedSource display/entry properties and all companion methods"
+  ],
+  "limitations": [
+    "Producer source is unbuilt/unexecuted; paired root GUI composition and independently assigned tests require actual qualification.",
+    "No new SDK/native/GUI/platform/publish/release/corpus/benchmark evidence.",
+    "Callback must complete all snapshot reads before return; child cursor references remain until that synchronous action drains. Existing source/codec internals may still allocate outside the producer bounds."
+  ],
+  "reviewedAuthoredBodies": 17,
+  "reviews": [
+    {
+      "callable": "TextureBrowserThumbnailProducer",
+      "kind": "method",
+      "line": 50,
+      "endLine": 54,
+      "bodyByteOffset": 3091,
+      "bodyByteLength": 210,
+      "bodySha256": "252ec8f06e090069f6b8fb627ff7da7f81c635d070a46375da23bc766f6feb4f",
+      "bounds": "constant"
+    },
+    {
+      "callable": "TextureBrowserThumbnailProducer lambda 1",
+      "kind": "lambda",
+      "line": 53,
+      "endLine": 53,
+      "bodyByteOffset": 3226,
+      "bodyByteLength": 3,
+      "bodySha256": "257c1be96ae69f4b01c2c69bdb6d78605f59175819fb007d0bf245bf48444c4a",
+      "bounds": "constant"
+    },
+    {
+      "callable": "TextureBrowserThumbnailProducer lambda 2",
+      "kind": "lambda",
+      "line": 53,
+      "endLine": 53,
+      "bodyByteOffset": 3240,
+      "bodyByteLength": 24,
+      "bodySha256": "cccfc983c0b490101403e19632761ff8026eb627a08f1b02d3724335f731bfa0",
+      "bounds": "constant"
+    },
+    {
+      "callable": "TextureBrowserThumbnailProducer lambda 3",
+      "kind": "lambda",
+      "line": 53,
+      "endLine": 53,
+      "bodyByteOffset": 3279,
+      "bodyByteLength": 3,
+      "bodySha256": "257c1be96ae69f4b01c2c69bdb6d78605f59175819fb007d0bf245bf48444c4a",
+      "bounds": "constant"
+    },
+    {
+      "callable": "Produce",
+      "kind": "method",
+      "line": 68,
+      "endLine": 80,
+      "bodyByteOffset": 4542,
+      "bodyByteLength": 750,
+      "bodySha256": "b0d393c09730dcb674a6ae4d3570f76b8bce4b9f11180283a5830f7c980ea3c9",
+      "bounds": "pipeline"
+    },
+    {
+      "callable": "ProduceAsync",
+      "kind": "method",
+      "line": 94,
+      "endLine": 135,
+      "bodyByteOffset": 6513,
+      "bodyByteLength": 1722,
+      "bodySha256": "6b58209477fbd965f5427f6490170e63350611343450bfac6783c29fc8ebd257",
+      "bounds": "pipeline"
+    },
+    {
+      "callable": "ProduceAsync lambda 1",
+      "kind": "lambda",
+      "line": 107,
+      "endLine": 107,
+      "bodyByteOffset": 7025,
+      "bodyByteLength": 21,
+      "bodySha256": "f4753dd91dc9d33027452dd2cefec1075e69775aca7d35551f1e1015201ec8fb",
+      "bounds": "constant"
+    },
+    {
+      "callable": "ProduceAsync lambda 2",
+      "kind": "lambda",
+      "line": 108,
+      "endLine": 125,
+      "bodyByteOffset": 7067,
+      "bodyByteLength": 730,
+      "bodySha256": "67f9a9d9128a6a9760dc37697a7ea61ddc9dd55fb47699e52103628b9c79e0b6",
+      "bounds": "pipeline"
+    },
+    {
+      "callable": "ProducePersistent",
+      "kind": "method",
+      "line": 150,
+      "endLine": 226,
+      "bodyByteOffset": 9560,
+      "bodyByteLength": 3723,
+      "bodySha256": "52f5eb61692695370c1b8786cace0c8954df5708acb63768630f97d20b057e97",
+      "bounds": "pipeline"
+    },
+    {
+      "callable": "HashEncoded",
+      "kind": "method",
+      "line": 233,
+      "endLine": 240,
+      "bodyByteOffset": 13814,
+      "bodyByteLength": 442,
+      "bodySha256": "3fd1ed991cb50856147dd3d77a77ee7c8eaf58fb1fe66308a32fc1dd3949f46d",
+      "bounds": "hash"
+    },
+    {
+      "callable": "ReadCached",
+      "kind": "method",
+      "line": 250,
+      "endLine": 254,
+      "bodyByteOffset": 14936,
+      "bodyByteLength": 220,
+      "bodySha256": "f573389f50608f99c18d4c40cbdea72ae000edfaddff5dc4cabb6046b81adab8",
+      "bounds": "cache"
+    },
+    {
+      "callable": "ProjectFailure",
+      "kind": "method",
+      "line": 260,
+      "endLine": 269,
+      "bodyByteOffset": 15567,
+      "bodyByteLength": 320,
+      "bodySha256": "d1bb93324fb58dc28418f801252bd6f52f47f560a091a50a5763c13008d2c2a1",
+      "bounds": "project"
+    },
+    {
+      "callable": "DisposeAsync",
+      "kind": "method",
+      "line": 276,
+      "endLine": 281,
+      "bodyByteOffset": 16439,
+      "bodyByteLength": 220,
+      "bodySha256": "c70ea86ae716111d7a59f87e00733d8c9232c80bd23cffe1b8109d6fb84f3294",
+      "bounds": "retire"
+    },
+    {
+      "callable": "CreateKey",
+      "kind": "method",
+      "line": 342,
+      "endLine": 364,
+      "bodyByteOffset": 18810,
+      "bodyByteLength": 1059,
+      "bodySha256": "2abb7b16afb425499398b2392cdc7069098a19a98d6a84a48e0624e266ea8a12",
+      "bounds": "key"
+    },
+    {
+      "callable": "CapturedSource.ReadBytes",
+      "kind": "method",
+      "line": 381,
+      "endLine": 391,
+      "bodyByteOffset": 20859,
+      "bodyByteLength": 443,
+      "bodySha256": "143da980071376f7c9644f54f3f584496473c3880d817e04571ca83b904e4dbb",
+      "bounds": "legacy"
+    },
+    {
+      "callable": "CapturedSource.OpenRead",
+      "kind": "method",
+      "line": 397,
+      "endLine": 407,
+      "bodyByteOffset": 21744,
+      "bodyByteLength": 461,
+      "bodySha256": "b01c25517e07870d21aa741775a7bc874d764fd5d9e843cff476d32c5c591a5d",
+      "bounds": "cursor"
+    },
+    {
+      "callable": "CapturedSource.CloseAdmission",
+      "kind": "method",
+      "line": 412,
+      "endLine": 417,
+      "bodyByteOffset": 22513,
+      "bodyByteLength": 150,
+      "bodySha256": "64e4ceda3b695fe544a5bfccb86ad6cd6674d687f0b3411fdca22edb6c06c5e6",
+      "bounds": "close"
+    }
+  ],
+  "primaryConstructorComposition": {
+    "callable": "CapturedSource primary-constructor composition",
+    "kind": "constructor signature",
+    "line": 367,
+    "endLine": 369,
+    "bodyByteOffset": 20004,
+    "bodyByteLength": 163,
+    "bodySha256": "ca4ca1f4a76c305dd28aaf1477c93e1827d410b90b6dd7cc99ba163c0cdd22e4",
+    "bounds": "constant"
+  }
+}
