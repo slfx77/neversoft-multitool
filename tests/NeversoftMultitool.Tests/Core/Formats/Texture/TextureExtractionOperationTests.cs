@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.NextGen;
 using NeversoftMultitool.Core.Formats.Texture.Ngc;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
+using NeversoftMultitool.Tests.Core.Formats.Audio;
 using NeversoftMultitool.Tests.Core.Formats.Texture.Ngc;
 using NeversoftMultitool.Tests.Core.Formats.Texture.Psx;
 using NeversoftMultitool.Tests.Core.Formats.Video;
@@ -96,6 +97,129 @@ public sealed class TextureExtractionOperationTests : IDisposable
         Assert.True(repeated.Skipped);
         Assert.Equal(0, repeated.TexturesWritten);
         Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
+    }
+
+    /// <summary>The registered standard-image exporter uses the original seekable or forward cursor and writes literal RGBA pixels.</summary>
+    /// <param name="seekable">Whether the original source permits direct decoding or needs bounded capture.</param>
+    /// <returns>Completion after registered output pixels and the retained source are checked.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RegisteredStandardImageStreamsPixelsAndRetainsSource(bool seekable)
+    {
+        var color = new Rgba32(17, 61, 123, 128);
+        var bytes = CreatePng(color);
+        var original = bytes.ToArray();
+        using var cursor = new BinkProbeTestStream(bytes, bytes.Length, maximumRead: 3, seekable: seekable);
+        using var source = new WavePassThroughTestSource("selected.png", () => cursor);
+        var output = Path.Combine(_directory, "streamed");
+        var registry = new CapabilityRegistry();
+        TextureExtractionOperations.Register(registry);
+        var request = new TextureExtractionRequest(source, "selected.png", "textures/selected.png",
+            TextureFileFormat.StandardImage, output, true, false, false);
+
+        var result = await registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>(
+            "texture.extract.standard-image", request, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.False(result.Skipped);
+        Assert.Equal(1, result.TotalTextures);
+        Assert.Equal(1, result.TexturesWritten);
+        var destination = Path.Combine(output, "textures", "selected.png");
+        Assert.Equal(destination, Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories)));
+        using var image = await Image.LoadAsync<Rgba32>(destination, TestContext.Current.CancellationToken);
+        Assert.Equal((1, 1), (image.Width, image.Height));
+        Assert.Equal(color, image[0, 0]);
+        Assert.Equal(original, bytes);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.InRange(cursor.MaximumRequested, 1, 64 * 1024);
+        Assert.True(cursor.Closed);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Read-time cancellation keeps its original token and retires the input before any registered output is published.</summary>
+    /// <param name="seekable">Whether cancellation happens during direct reading or forward capture.</param>
+    /// <returns>Completion after cancellation, cursor retirement and absence of published files are checked.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RegisteredStandardImageCancellationPreventsPublication(bool seekable)
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var bytes = CreatePng(new Rgba32(17, 61, 123, 128));
+        using var cursor = new BinkProbeTestStream(bytes, bytes.Length, maximumRead: 3, seekable: seekable);
+        cursor.AfterRead = _ =>
+        {
+            if (cursor.BytesRead >= 12)
+            {
+                cancellation.Cancel();
+            }
+        };
+        using var source = new WavePassThroughTestSource("selected.png", () => cursor);
+        var output = Path.Combine(_directory, "canceled");
+        var registry = new CapabilityRegistry();
+        TextureExtractionOperations.Register(registry);
+        var request = new TextureExtractionRequest(source, "selected.png", "textures/selected.png",
+            TextureFileFormat.StandardImage, output, true, false, false);
+
+        var actual = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>(
+                "texture.extract.standard-image", request, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, actual.CancellationToken);
+        Assert.True(cursor.Closed);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>A failed original cursor close prevents publication and remains explicitly retryable without replacing a read failure.</summary>
+    /// <param name="readFails">Whether an original read error precedes the independent close failure.</param>
+    /// <returns>Completion after the exact cursor retires through its retained owner, without resuming publication.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RegisteredStandardImageCleanupFailurePreventsPublication(bool readFails)
+    {
+        var failure = new IOException("Original registered PNG read failed.");
+        var cleanup = new IOException("Original registered PNG close failed.");
+        var output = Path.Combine(_directory, "failed-cleanup");
+        using var cursor = new AudioRetirementTestStream(CreatePng(new Rgba32(17, 61, 123, 128)))
+        {
+            ReadFailure = readFails ? failure : null,
+            CloseFailure = cleanup,
+            CloseFailuresRemaining = 1,
+            BeforeClose = () => Assert.False(Directory.Exists(output))
+        };
+        using var source = new WavePassThroughTestSource("selected.png", () => cursor);
+        var registry = new CapabilityRegistry();
+        TextureExtractionOperations.Register(registry);
+        var request = new TextureExtractionRequest(source, "selected.png", "textures/selected.png",
+            TextureFileFormat.StandardImage, output, true, false, false);
+
+        var actual = await Assert.ThrowsAsync<IOException>(() =>
+            registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>(
+                "texture.extract.standard-image", request, TestContext.Current.CancellationToken));
+
+        Assert.Same(readFails ? failure : cleanup, actual);
+        if (readFails)
+        {
+            Assert.Same(cleanup, actual.Data["StandardImageFile.InputCleanupFailure"]);
+        }
+        Assert.False(Directory.Exists(output));
+        Assert.False(cursor.Closed);
+        Assert.Equal(1, cursor.DisposeAttempts);
+        var retirement = Assert.IsAssignableFrom<IAsyncDisposable>(TextureSourceDecoding.GetInputRetirement(actual));
+        await retirement.DisposeAsync();
+
+        Assert.True(cursor.Closed);
+        Assert.Equal(2, cursor.DisposeAttempts);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(output));
     }
 
     /// <summary>Image registrations reject another interpretation before reading or disposing the borrowed source.</summary>

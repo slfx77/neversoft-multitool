@@ -6,6 +6,7 @@ using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.Formats.Bmp;
 using SixLabors.ImageSharp.Formats.Gif;
 using SixLabors.ImageSharp.Formats.Png;
+using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Texture;
@@ -24,28 +25,80 @@ public static class StandardImageFile
                Path.GetExtension(path).Equals(".gif", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>Preserves the byte-array entry point without copying the caller's encoded storage.</summary>
+    /// <param name="data">The existing encoded image, borrowed only until decoding finishes.</param>
+    /// <returns>The existing independent RGBA result or strict image-policy diagnostic.</returns>
     public static Ps2TexResult Parse(byte[] data)
     {
         ArgumentNullException.ThrowIfNull(data);
+        using var input = new MemoryStream(data, false);
+        return Parse(input);
+    }
+
+    /// <summary>Decodes an actual borrowed input, using Shared's bounded disk capture only when seeking is unavailable.</summary>
+    /// <param name="input">The original readable cursor, never closed by this operation.</param>
+    /// <param name="cancellationToken">Cancels capture, validation, decoding and result publication.</param>
+    /// <returns>The existing RGBA result, or a per-image format/policy diagnostic including genuine encoded-size overflow.</returns>
+    /// <remarks>Seekable input retains its incoming position. Forward-only input advances through at most the
+    /// encoded limit plus one overflow byte. No encoded payload is retained in heap storage by this adapter.
+    /// Original source failures and retained snapshot cleanup failures propagate instead of becoming size diagnostics.</remarks>
+    public static Ps2TexResult ParseInput(Stream input, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (input.CanSeek) return Parse(input, cancellationToken);
+
+        using var observed = new SourceReadObservationStream(input);
+        SeekableInputSnapshot snapshot;
+        try { snapshot = SeekableInputSnapshot.Create(observed, MaximumEncodedBytes, cancellationToken); }
+        catch (NotSupportedException error)
+        {
+            observed.ThrowIfSourceFailed(error);
+            // Failed temporary retirement carries a real owner and must not be hidden as an invalid image.
+            if (error.Data.Contains("SeekableInputSnapshot.InputRetirement")) throw;
+            return Ps2TexResult.Fail("Image exceeds the 64 MiB encoded-size limit.");
+        }
+        using (snapshot) return Parse(snapshot.Stream, cancellationToken);
+    }
+
+    /// <summary>Decodes a bounded PNG, BMP or static GIF through Shared without copying its encoded payload.</summary>
+    /// <param name="input">Borrowed readable, seekable image at its first byte; its position and ownership are preserved.</param>
+    /// <param name="cancellationToken">Cancels validation, decoder reads and returned pixel publication.</param>
+    /// <returns>The existing owned RGBA result or the existing format/policy diagnostic.</returns>
+    /// <remarks>The caller retains and serializes the source throughout this synchronous operation.</remarks>
+    public static Ps2TexResult Parse(Stream input, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var observed = new SourceReadObservationStream(input, allowSeek: true);
         try
         {
-            if (data.Length > MaximumEncodedBytes)
+            if (!input.CanRead || !input.CanSeek)
+            {
+                throw new NotSupportedException("Standard image decoding requires a readable, seekable stream.");
+            }
+            var length = observed.Length - observed.Position;
+            if (length > MaximumEncodedBytes)
             {
                 return Ps2TexResult.Fail("Image exceeds the 64 MiB encoded-size limit.");
             }
+            using var data = new BorrowedReadOnlyRangeStream(observed, observed.Position, length, cancellationToken);
+            Span<byte> header = stackalloc byte[26];
+            data.ReadExactly(header[..(int)Math.Min(data.Length, header.Length)]);
+            data.Position = 0;
 
             string format;
             IImageDecoder decoder;
-            if (data.Length >= 8 && data[0] == 0x89 && data.AsSpan(1, 7).SequenceEqual("PNG\r\n\u001a\n"u8))
+            if (data.Length >= 8 && header[0] == 0x89 && header.Slice(1, 7).SequenceEqual("PNG\r\n\u001a\n"u8))
             {
                 ValidatePng(data);
                 format = "PNG";
                 decoder = PngDecoder.Instance;
             }
-            else if (data.Length >= 26 && data.AsSpan(0, 2).SequenceEqual("BM"u8))
+            else if (data.Length >= 26 && header[..2].SequenceEqual("BM"u8))
             {
-                var declaredSize = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(2));
-                var pixelOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(10));
+                var declaredSize = BinaryPrimitives.ReadUInt32LittleEndian(header[2..]);
+                var pixelOffset = BinaryPrimitives.ReadUInt32LittleEndian(header[10..]);
                 if (declaredSize > data.Length || declaredSize < 26 || pixelOffset >= declaredSize)
                 {
                     return Ps2TexResult.Fail("BMP file or pixel bounds are invalid.");
@@ -54,10 +107,10 @@ public static class StandardImageFile
                 format = "BMP";
                 decoder = BmpDecoder.Instance;
             }
-            else if (data.Length >= 13 && (data.AsSpan(0, 6).SequenceEqual("GIF87a"u8) ||
-                                           data.AsSpan(0, 6).SequenceEqual("GIF89a"u8)))
+            else if (data.Length >= 13 && (header[..6].SequenceEqual("GIF87a"u8) ||
+                                           header[..6].SequenceEqual("GIF89a"u8)))
             {
-                ValidateStaticGif(data);
+                ValidateStaticGif(data, header[10]);
                 format = "GIF";
                 decoder = GifDecoder.Instance;
             }
@@ -66,66 +119,77 @@ public static class StandardImageFile
                 return Ps2TexResult.Fail("Not a PNG, BMP, or static GIF image.");
             }
 
+            data.Position = 0;
             var info = Image.Identify(Options, data);
+            observed.ThrowIfSourceFailed();
+            cancellationToken.ThrowIfCancellationRequested();
             if (info.Width <= 0 || info.Height <= 0 || (long)info.Width * info.Height > MaximumPixels)
             {
                 return Ps2TexResult.Fail("Image dimensions exceed the 16 megapixel limit.");
             }
 
-            using var input = new MemoryStream(data, false);
-            var image = ImageFrameDecoder.DecodeFirstFrame(input, decoder, Options);
+            data.Position = 0;
+            var image = ImageFrameDecoder.DecodeFirstFrame(data, decoder, Options, cancellationToken);
+            observed.ThrowIfSourceFailed();
             var pixels = MemoryMarshal.TryGetArray(image.Pixels, out var buffer)
                          && buffer.Offset == 0 && buffer.Array is { } owned && buffer.Count == owned.Length
                 ? owned
                 : image.Pixels.ToArray();
+            cancellationToken.ThrowIfCancellationRequested();
             return new Ps2TexResult([new Ps2Texture(0, image.Width, image.Height, 0, 0, pixels, format)]);
         }
         catch (Exception ex) when (ex is InvalidImageContentException or UnknownImageFormatException or
-                                       InvalidDataException or NotSupportedException or ArgumentException
+                                       InvalidDataException or EndOfStreamException or NotSupportedException or ArgumentException
                                        or OverflowException)
         {
+            observed.ThrowIfSourceFailed(ex);
             return Ps2TexResult.Fail($"Invalid standard image: {ex.Message}");
         }
     }
 
-    private static void ValidateStaticGif(ReadOnlySpan<byte> data)
+    /// <summary>Validates one complete static GIF without retaining its sub-block payloads.</summary>
+    /// <param name="data">The existing cancellable, bounded borrowed image view.</param>
+    /// <param name="globalPacked">The original logical-screen packed field.</param>
+    private static void ValidateStaticGif(Stream data, byte globalPacked)
     {
         // Walk the complete GIF block stream before the one-frame decoder, so
         // its MaxFrames limit cannot silently turn an animation into a still.
-        var position = 13;
-        if ((data[10] & 0x80) != 0)
+        data.Position = 13;
+        if ((globalPacked & 0x80) != 0)
         {
-            position += 3 * (2 << (data[10] & 7));
+            RequireGifBytes(data, 3 * (2 << (globalPacked & 7)));
+            data.Position += 3 * (2 << (globalPacked & 7));
         }
 
         var images = 0;
-        while (position < data.Length)
+        Span<byte> control = stackalloc byte[6];
+        Span<byte> descriptor = stackalloc byte[9];
+        while (data.Position < data.Length)
         {
-            switch (data[position++])
+            switch (data.ReadByte())
             {
                 case 0x3B:
-                    if (position != data.Length || images != 1)
+                    if (data.Position != data.Length || images != 1)
                     {
                         throw new InvalidDataException("GIF must contain one image and end at its trailer.");
                     }
 
                     return;
                 case 0x21:
-                    RequireGifBytes(data, position, 1);
-                    var label = data[position++];
+                    RequireGifBytes(data, 1);
+                    var label = data.ReadByte();
                     if (label == 0xF9)
                     {
-                        RequireGifBytes(data, position, 6);
-                        if (data[position] != 4 || data[position + 5] != 0 || (data[position + 1] & 2) != 0)
+                        RequireGifBytes(data, control.Length);
+                        data.ReadExactly(control);
+                        if (control[0] != 4 || control[5] != 0 || (control[1] & 2) != 0)
                         {
                             throw new InvalidDataException("GIF graphic control is invalid or requires user input.");
                         }
-
-                        position += 6;
                     }
                     else if (label is 0xFE or 0xFF)
                     {
-                        SkipGifSubBlocks(data, ref position);
+                        SkipGifSubBlocks(data);
                     }
                     else
                     {
@@ -140,21 +204,22 @@ public static class StandardImageFile
                         throw new InvalidDataException("Animated GIF requires an animation decoder.");
                     }
 
-                    RequireGifBytes(data, position, 9);
-                    var packed = data[position + 8];
-                    position += 9;
+                    RequireGifBytes(data, descriptor.Length);
+                    data.ReadExactly(descriptor);
+                    var packed = descriptor[8];
                     if ((packed & 0x80) != 0)
                     {
-                        position += 3 * (2 << (packed & 7));
+                        RequireGifBytes(data, 3 * (2 << (packed & 7)));
+                        data.Position += 3 * (2 << (packed & 7));
                     }
 
-                    RequireGifBytes(data, position, 1);
-                    if (data[position++] is < 2 or > 8)
+                    RequireGifBytes(data, 1);
+                    if (data.ReadByte() is < 2 or > 8)
                     {
                         throw new InvalidDataException("GIF LZW code size is invalid.");
                     }
 
-                    SkipGifSubBlocks(data, ref position);
+                    SkipGifSubBlocks(data);
                     break;
                 default:
                     throw new InvalidDataException("GIF contains an invalid block.");
@@ -164,52 +229,75 @@ public static class StandardImageFile
         throw new InvalidDataException("GIF is missing its complete trailer.");
     }
 
-    private static void SkipGifSubBlocks(ReadOnlySpan<byte> data, ref int position)
+    /// <summary>Skips only bounded GIF sub-block extents through their required terminator.</summary>
+    /// <param name="data">The original cancellable image view at a sub-block length byte.</param>
+    private static void SkipGifSubBlocks(Stream data)
     {
         while (true)
         {
-            RequireGifBytes(data, position, 1);
-            var length = data[position++];
+            RequireGifBytes(data, 1);
+            var length = data.ReadByte();
             if (length == 0)
             {
                 return;
             }
 
-            RequireGifBytes(data, position, length);
-            position += length;
+            RequireGifBytes(data, length);
+            data.Position += length;
         }
     }
 
-    private static void RequireGifBytes(ReadOnlySpan<byte> data, int position, int count)
+    /// <summary>Rejects a GIF read or skip beyond the admitted encoded extent.</summary>
+    /// <param name="data">The existing fixed-extent image view.</param>
+    /// <param name="count">The nonnegative upcoming block size.</param>
+    private static void RequireGifBytes(Stream data, int count)
     {
-        if (position < 0 || position > data.Length - count)
+        if (data.Position < 0 || data.Position > data.Length - count)
         {
             throw new InvalidDataException("GIF block exceeds the file bounds.");
         }
     }
 
-    private static void ValidatePng(ReadOnlySpan<byte> data)
+    /// <summary>Validates the complete PNG chunk stream and CRCs using a fixed 64 KiB scratch buffer.</summary>
+    /// <param name="data">The original cancellable image view; animated PNG and trailing bytes stay rejected.</param>
+    private static void ValidatePng(Stream data)
     {
-        var position = 8;
+        data.Position = 8;
         var hasImageData = false;
         var first = true;
-        while (position <= data.Length - 12)
+        Span<byte> header = stackalloc byte[8];
+        Span<byte> expectedCrc = stackalloc byte[4];
+        var buffer = new byte[64 * 1024];
+        var crc = new Crc32();
+        while (data.Position <= data.Length - 12)
         {
-            var size = BinaryPrimitives.ReadUInt32BigEndian(data[position..]);
+            var position = data.Position;
+            data.ReadExactly(header);
+            var size = BinaryPrimitives.ReadUInt32BigEndian(header);
             if (size > data.Length - position - 12)
             {
                 throw new InvalidDataException("PNG chunk exceeds the file bounds.");
             }
 
             var length = (int)size;
-            var type = data.Slice(position + 4, 4);
+            var type = header[4..];
             if (first && (!type.SequenceEqual("IHDR"u8) || length != 13))
             {
                 throw new InvalidDataException("PNG is missing its IHDR header.");
             }
 
-            if (Crc32.HashToUInt32(data.Slice(position + 4, length + 4)) !=
-                BinaryPrimitives.ReadUInt32BigEndian(data[(position + length + 8)..]))
+            crc.Reset();
+            crc.Append(type);
+            var remaining = length;
+            while (remaining > 0)
+            {
+                var count = Math.Min(remaining, buffer.Length);
+                data.ReadExactly(buffer.AsSpan(0, count));
+                crc.Append(buffer.AsSpan(0, count));
+                remaining -= count;
+            }
+            data.ReadExactly(expectedCrc);
+            if (crc.GetCurrentHashAsUInt32() != BinaryPrimitives.ReadUInt32BigEndian(expectedCrc))
             {
                 throw new InvalidDataException("PNG chunk failed CRC validation.");
             }
@@ -220,10 +308,9 @@ public static class StandardImageFile
             }
 
             hasImageData |= type.SequenceEqual("IDAT"u8);
-            position += length + 12;
             if (type.SequenceEqual("IEND"u8))
             {
-                if (length != 0 || !hasImageData || position != data.Length)
+                if (length != 0 || !hasImageData || data.Position != data.Length)
                 {
                     throw new InvalidDataException("PNG end chunk or image data is invalid.");
                 }

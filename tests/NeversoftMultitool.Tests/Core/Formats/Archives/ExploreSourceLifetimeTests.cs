@@ -178,6 +178,82 @@ public sealed class ExploreSourceLifetimeTests
         Assert.Throws<ObjectDisposedException>(() => source.BorrowLegacyBackend());
     }
 
+    /// <summary>Drained failures can join a canceled scan and block resources, nested archives, and its original source.</summary>
+    [Fact]
+    public async Task FailedInputsRetainedAfterCancellationRetireBeforeSourcePrerequisitesWithRetry()
+    {
+        using var fixture = new ExploreArchiveOwnershipFixture();
+        var path = await fixture.WriteWadAsync(TestContext.Current.CancellationToken, ("child.pre", [81, 82]));
+        await using var session = new BrowserSession();
+        var source = new ExploreArchiveSource(path);
+        await session.ReplaceAsync(source, TestContext.Current.CancellationToken);
+        var snapshot = Assert.IsType<BrowserSnapshot>(session.Current);
+        var order = new List<string>();
+        var child = new ObservedArchive("archive", order);
+        var resource = new ObservedResource("resource", order);
+        var failed = new ObservedResource("failed", order, failures: 1);
+        var latest = new ObservedResource("latest", order);
+        await using var lifetime = new ExploreSourceLifetime(snapshot,
+            (_, _) => ArchiveAssetBackend.TryBorrowLegacy(child));
+        var root = lifetime.BorrowArchive();
+        Assert.NotNull(root);
+        Assert.NotNull(lifetime.OpenNested(root, Assert.Single(root.Entries), TestContext.Current.CancellationToken));
+        lifetime.RegisterResource(resource);
+        await session.ReplaceAsync(new FolderAssetSource(fixture.DirectoryPath), TestContext.Current.CancellationToken);
+        Assert.True(snapshot.CancellationToken.IsCancellationRequested);
+        lifetime.RetainFailedInput(new ExploreArchiveOwner(failed));
+        lifetime.RetainFailedInput(new ExploreArchiveOwner(latest));
+        Assert.Empty(order);
+
+        var failure = await Assert.ThrowsAsync<IOException>(async () => await lifetime.DisposeAsync());
+        Assert.Same(failed.Failure, failure);
+        Assert.Equal(["latest", "failed"], order);
+        Assert.Same(root, source.BorrowLegacyBackend());
+        Assert.Equal([81, 82], root.ReadEntryBytes(Assert.Single(root.Entries)));
+        await lifetime.DisposeAsync();
+        Assert.Equal(["latest", "failed", "failed", "resource", "archive"], order);
+        Assert.Throws<ObjectDisposedException>(() => source.BorrowLegacyBackend());
+        Assert.Throws<ObjectDisposedException>(() => root.ReadEntryBytes(Assert.Single(root.Entries)));
+        await lifetime.DisposeAsync();
+        Assert.Equal(["latest", "failed", "failed", "resource", "archive"], order);
+    }
+
+    /// <summary>Frozen or disposed source graphs reject failed-input transfer without cleaning up the caller's owner.</summary>
+    /// <param name="disposed">Whether source retirement already began instead of successful scan publication.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RejectedFailedInputRemainsOwnedByItsCaller(bool disposed)
+    {
+        using var fixture = new ExploreArchiveOwnershipFixture();
+        await using var session = new BrowserSession();
+        await session.ReplaceAsync(new FolderAssetSource(fixture.DirectoryPath), TestContext.Current.CancellationToken);
+        await using var lifetime = new ExploreSourceLifetime(Assert.IsType<BrowserSnapshot>(session.Current));
+        if (disposed)
+        {
+            await lifetime.DisposeAsync();
+        }
+        else
+        {
+            lifetime.CompleteScan();
+        }
+        var order = new List<string>();
+        var rejected = new ExploreArchiveOwner(new ObservedResource("caller", order));
+        if (disposed)
+        {
+            Assert.Throws<ObjectDisposedException>(() => lifetime.RetainFailedInput(rejected));
+        }
+        else
+        {
+            Assert.Throws<InvalidOperationException>(() => lifetime.RetainFailedInput(rejected));
+        }
+        Assert.Empty(order);
+        await lifetime.DisposeAsync();
+        Assert.Empty(order);
+        await rejected.DisposeAsync();
+        Assert.Equal("caller", Assert.Single(order));
+    }
+
     /// <summary>Rejected registration never transfers ownership, including after canceled or incomplete retirement.</summary>
     /// <param name="state">The terminal registration state: completed, canceled, or disposed.</param>
     [Theory]

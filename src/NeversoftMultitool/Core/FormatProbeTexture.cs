@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Font;
 using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Formats.Texture;
@@ -32,8 +33,9 @@ internal static class FormatProbeTexture
     // content-discriminated to the Remix/P8 PspImgFile inside Ps2TexFile.Parse.
     private static readonly string[] Ps2TextureSuffixes = [".tex.ps2", ".img.ps2", ".tex.psp", ".img.psp"];
 
-    public static FormatProbe.FormatProbeResult Probe(string filePath)
+    public static FormatProbe.FormatProbeResult Probe(string filePath, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var name = Path.GetFileName(filePath);
 
         if (InfospaceImageBank.IsCandidateFileName(name))
@@ -53,12 +55,16 @@ internal static class FormatProbeTexture
 
         if (StandardImageFile.IsCandidateFileName(name))
         {
-            if (!BinaryProbeReader.TryReadAllBytes(filePath, out var imageData))
+            Ps2TexResult result;
+            try
+            {
+                result = TextureSourceDecoding.ParseStandardImage(new FileSystemAssetSource(filePath), cancellationToken);
+            }
+            catch (Exception error) when (error is not OperationCanceledException
+                && TextureSourceDecoding.GetInputRetirement(error) is null)
             {
                 return HeaderReadFailure();
             }
-
-            var result = StandardImageFile.Parse(imageData);
             return result.Success
                 ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported,
                     $"{result.Textures[0].Name} ({result.Textures[0].Width}x{result.Textures[0].Height})")

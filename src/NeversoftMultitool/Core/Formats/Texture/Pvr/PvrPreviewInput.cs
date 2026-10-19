@@ -2,7 +2,7 @@ using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Texture.Pvr;
 
-/// <summary>Retains failed PVR decoder prerequisites before one existing texture-preview source lease.</summary>
+/// <summary>Retains failed texture decoder prerequisites before one existing texture-preview source lease.</summary>
 /// <param name="sourceLease">The exact original lease transferred before Shared's latest-only admission.</param>
 /// <remarks>Callbacks are serialized by the retained preview action. Shared owns drainage and retries; this
 /// adapter only freezes the completed original failure graph and dependency order on first retirement.</remarks>
@@ -13,7 +13,7 @@ internal sealed class PvrPreviewInput(MediaInputLease sourceLease) : IAsyncDispo
     private MediaInputOwner? _retirement;
 
     /// <summary>Captures a decoder failure before it becomes a canceled or unavailable native preview.</summary>
-    /// <param name="failure">The completed original exception containing any pending PVR or archive-input markers.</param>
+    /// <param name="failure">The completed original exception containing any pending texture or archive-input markers.</param>
     /// <exception cref="InvalidOperationException">Retirement has already frozen this preview's failure graph.</exception>
     internal void CaptureFailure(Exception failure)
     {
@@ -34,7 +34,7 @@ internal sealed class PvrPreviewInput(MediaInputLease sourceLease) : IAsyncDispo
     {
         if (_retirement is null)
         {
-            var pending = _failure is null ? null : PvrFileDecoder.GetInputRetirement(_failure);
+            var pending = _failure is null ? null : TextureSourceDecoding.GetInputRetirement(_failure);
             _retirement = pending is null ? new MediaInputOwner(_sourceLease) : new MediaInputOwner(pending, _sourceLease);
         }
         return _retirement.DisposeAsync();

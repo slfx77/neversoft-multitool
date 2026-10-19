@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Texture;
+using NeversoftMultitool.Tests.Core.Formats.Video;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.PixelFormats;
@@ -295,6 +296,167 @@ public sealed class StandardImageFileTests(TestPaths paths)
                 }
             }
         }
+    }
+
+    /// <summary>Real decoding keeps the borrowed offset and owner while handling short source reads.</summary>
+    [Theory]
+    [InlineData("PNG", true)]
+    [InlineData("BMP", true)]
+    [InlineData("GIF", true)]
+    [InlineData("PNG", false)]
+    [InlineData("BMP", false)]
+    [InlineData("GIF", false)]
+    public void ParseInput_PreservesBorrowedCursorAndOwnedPixels(string format, bool seekable)
+    {
+        var encoded = format switch
+        {
+            "PNG" => CreateIndexedPng(),
+            "BMP" => CreateIndexedBmp(),
+            "GIF" => CreateStaticGif(),
+            _ => throw new ArgumentOutOfRangeException(nameof(format))
+        };
+        var expected = Assert.Single(StandardImageFile.Parse(encoded).Textures);
+        byte[] original = seekable ? [0xCC, .. encoded] : [.. encoded];
+        using var source = new ArchiveVideoAdmissionStream(original, seekable: seekable,
+            lengthKnown: seekable, chunkBytes: 7);
+        if (seekable) source.Position = 1;
+
+        var result = StandardImageFile.ParseInput(source, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        var actual = Assert.Single(result.Textures);
+        Assert.Equal((expected.Width, expected.Height, format), (actual.Width, actual.Height, actual.Name));
+        Assert.Equal(expected.Pixels, actual.Pixels);
+        if (seekable) Assert.Equal(1, source.Position);
+        Assert.Equal(0, source.DisposeAttempts);
+        Assert.True(source.CanRead);
+        original.AsSpan().Clear();
+        Assert.Equal(expected.Pixels, actual.Pixels);
+    }
+
+    /// <summary>Pre-canceled and newly canceled reads preserve the exact token, cursor and caller-owned source.</summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    public void ParseInput_CancellationRemainsObservable(bool cancelDuringRead, bool seekable)
+    {
+        using var cancellation = new CancellationTokenSource();
+        using var source = new ArchiveVideoAdmissionStream([0xCC, .. CreateIndexedPng()],
+            seekable: seekable, lengthKnown: seekable)
+        {
+            AfterFirstRead = cancelDuringRead ? cancellation.Cancel : null
+        };
+        if (seekable) source.Position = 1;
+        if (!cancelDuringRead) cancellation.Cancel();
+
+        var error = Assert.ThrowsAny<OperationCanceledException>(() => StandardImageFile.ParseInput(source, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, error.CancellationToken);
+        if (seekable) Assert.Equal(1, source.Position);
+        Assert.Equal(0, source.DisposeAttempts);
+        Assert.Equal(cancelDuringRead, source.ReadAttempts > 0);
+    }
+
+    /// <summary>Oversized encoded input is rejected from its extent without reading or allocating the virtual body.</summary>
+    [Fact]
+    public void ParseStream_RejectsEncodedLimitBeforeAnyRead()
+    {
+        using var source = new ArchiveVideoAdmissionStream(CreateIndexedPng(),
+            length: (long)StandardImageFile.MaximumEncodedBytes + 1) { ReadBudget = 0 };
+
+        var result = StandardImageFile.Parse(source, TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Equal("Image exceeds the 64 MiB encoded-size limit.", result.ErrorMessage);
+        Assert.Equal(0, source.ReadAttempts);
+        Assert.Equal(0, source.Position);
+        Assert.Equal(0, source.DisposeAttempts);
+    }
+
+    /// <summary>Forward capture overflow stays a per-image failure without allocating its virtual encoded body.</summary>
+    [Fact]
+    public void ParseInput_ForwardOverflowReturnsPolicyFailureAndKeepsSourceBorrowed()
+    {
+        using var source = new ArchiveVideoAdmissionStream(CreateIndexedPng(),
+            length: (long)StandardImageFile.MaximumEncodedBytes + 1, seekable: false, lengthKnown: false);
+
+        var result = StandardImageFile.ParseInput(source, TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Equal("Image exceeds the 64 MiB encoded-size limit.", result.ErrorMessage);
+        Assert.Equal((long)StandardImageFile.MaximumEncodedBytes + 1, source.BytesRead);
+        Assert.InRange(source.MaximumRequestedBytes, 1, 64 * 1024);
+        Assert.Equal(0, source.DisposeAttempts);
+        Assert.True(source.CanRead);
+    }
+
+    /// <summary>The streamed route keeps the strict malformed-container gates ahead of native pixel decoding.</summary>
+    [Theory]
+    [InlineData("PNG-CRC", "CRC")]
+    [InlineData("PNG-truncated", "PNG")]
+    [InlineData("BMP-bounds", "BMP file or pixel bounds")]
+    [InlineData("GIF-animated", "Animated GIF")]
+    [InlineData("GIF-trailing", "GIF must contain one image")]
+    public void ParseStream_PreservesStrictContainerRejection(string variant, string diagnostic)
+    {
+        var encoded = variant switch
+        {
+            "PNG-CRC" or "PNG-truncated" => CreateIndexedPng(),
+            "BMP-bounds" => CreateIndexedBmp(),
+            "GIF-animated" or "GIF-trailing" => CreateStaticGif(),
+            _ => throw new ArgumentOutOfRangeException(nameof(variant))
+        };
+        switch (variant)
+        {
+            case "PNG-CRC": encoded[29] ^= 1; break;
+            case "PNG-truncated": encoded = encoded[..^1]; break;
+            case "BMP-bounds": BinaryPrimitives.WriteUInt32LittleEndian(encoded.AsSpan(10), (uint)encoded.Length); break;
+            case "GIF-animated": encoded = [.. encoded[..^1], .. encoded[33..^1], 0x3B]; break;
+            case "GIF-trailing": encoded = [.. encoded, 0]; break;
+            default: throw new ArgumentOutOfRangeException(nameof(variant));
+        }
+        using var source = new ArchiveVideoAdmissionStream([0xCC, .. encoded], chunkBytes: 5);
+        source.Position = 1;
+
+        var result = StandardImageFile.Parse(source, TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Contains(diagnostic, result.ErrorMessage);
+        Assert.Equal(1, source.Position);
+        Assert.Equal(0, source.DisposeAttempts);
+    }
+
+    /// <summary>Source I/O failures preserve their identity instead of becoming an invalid-image result.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ParseInput_PreservesSourceFailureAndBorrowedLifetime(bool seekable)
+    {
+        var failure = new IOException("Original image source failed.");
+        using var source = new ArchiveVideoAdmissionStream([0xCC, .. CreateIndexedPng()],
+            seekable: seekable, lengthKnown: seekable) { ReadFailure = failure };
+        if (seekable) source.Position = 1;
+
+        Assert.Same(failure, Assert.Throws<IOException>(() => StandardImageFile.ParseInput(source)));
+        if (seekable) Assert.Equal(1, source.Position);
+        Assert.Equal(0, source.DisposeAttempts);
+    }
+
+    /// <summary>A source-origin NotSupportedException cannot be mistaken for Shared's encoded-limit marker.</summary>
+    [Fact]
+    public void ParseInput_PreservesForwardSourceNotSupportedFailure()
+    {
+        var failure = new NotSupportedException("Original source read is unsupported.");
+        using var source = new ArchiveVideoAdmissionStream(CreateIndexedPng(), seekable: false, lengthKnown: false)
+        {
+            AfterFirstRead = () => throw failure
+        };
+
+        Assert.Same(failure, Assert.Throws<NotSupportedException>(() => StandardImageFile.ParseInput(source)));
+        Assert.Equal(0, source.DisposeAttempts);
+        Assert.True(source.CanRead);
     }
 
     internal static byte[] CreateIndexedPng()

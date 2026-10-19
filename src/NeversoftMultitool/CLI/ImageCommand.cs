@@ -52,12 +52,12 @@ public static class ImageCommand
                 folderSources = SourceSafeOutputFile.PrepareSources(files, token);
                 foreach (var file in files)
                 {
-                    Export(File.ReadAllBytes(file), Path.GetRelativePath(root, file), []);
+                    Export(() => File.OpenRead(file), Path.GetRelativePath(root, file), []);
                 }
             }
             else if (File.Exists(input) && StandardImageFile.IsCandidateFileName(input))
             {
-                Export(File.ReadAllBytes(input), Path.GetFileName(input), [input]);
+                Export(() => File.OpenRead(input), Path.GetFileName(input), [input]);
             }
             else if (File.Exists(input))
             {
@@ -75,7 +75,7 @@ public static class ImageCommand
             }
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
-                                       or ArgumentException)
+                                       or ArgumentException or NotSupportedException)
         {
             AnsiConsole.MarkupLine($"[red]Image export failed:[/] {Markup.Escape(ex.Message)}");
             return 1;
@@ -92,7 +92,7 @@ public static class ImageCommand
                 var relativePath = prefix + "::" + entry.FullName;
                 if (StandardImageFile.IsCandidateFileName(entry.Name))
                 {
-                    Export(archive.ReadEntry(entry), relativePath, [input]);
+                    Export(() => archive.OpenRead(entry, token), relativePath, [input]);
                 }
                 else
                 {
@@ -105,10 +105,14 @@ public static class ImageCommand
             }
         }
 
-        void Export(byte[] data, string relativePath, IReadOnlyList<string> sources)
+        void Export(Func<Stream> open, string relativePath, IReadOnlyList<string> sources)
         {
             token.ThrowIfCancellationRequested();
-            var parsed = StandardImageFile.Parse(data);
+            Ps2TexResult parsed;
+            using (var inputStream = open())
+            {
+                parsed = StandardImageFile.ParseInput(inputStream, token);
+            }
             if (!parsed.Success)
             {
                 failures++;

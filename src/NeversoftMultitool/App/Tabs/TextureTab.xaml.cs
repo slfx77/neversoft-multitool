@@ -98,10 +98,10 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 _extractionStatus?.SetStatusResource("Status.TextureExtractionFailed", error.Message);
             });
         // Outer export admission serializes this report slot without rebinding a source owner.
-        _exportInputs = RetainedWorkflowOperation.CreateBatchProjected(PvrFileDecoder.GetInputRetirement, static () => { },
+        _exportInputs = RetainedWorkflowOperation.CreateBatchProjected(TextureSourceDecoding.GetInputRetirement, static () => { },
             error => _reportedExportInputFailure = error, static () => { }, ExportInputMessages);
         // Counting has an independent source lease and reports through its tracked completion, never the export slot.
-        _countInputs = RetainedWorkflowOperation.CreateBatchProjected(PvrFileDecoder.GetInputRetirement, static () => { },
+        _countInputs = RetainedWorkflowOperation.CreateBatchProjected(TextureSourceDecoding.GetInputRetirement, static () => { },
             static error => Trace.TraceError("Texture counting failed: {0}", error), static () => { }, CountInputMessages);
         _browser = new TextureBrowserPresentation(TextureGallery, TextureSearchToolbar, TextureCacheActions, TextureTableHost);
         _browser.PreviewRequested += Browser_PreviewRequested;
@@ -603,13 +603,15 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             UpdateUiState();
             _countTask = RunCountEnumerationAsync(source, token);
         }
-        catch (OperationCanceledException)
-        {
-            // Superseded by a newer scan or torn down.
-        }
         catch (Exception ex)
         {
-            if (IsCurrent(source))
+            // Parallel workers have drained. Preserve marked input before cancellation or status normalization.
+            var pending = TextureSourceDecoding.GetInputRetirement(ex);
+            if (pending is not null)
+            {
+                source.RetainFailedInput(pending);
+            }
+            if ((ex is not OperationCanceledException || pending is not null) && IsCurrent(source))
             {
                 status?.SetStatus($"Scan failed: {ex.Message}");
             }
@@ -706,7 +708,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                         {
                             // Capture before Parallel cancellation normalization can replace the marked original exception.
                             captureInputFailure(error);
-                            if (PvrFileDecoder.GetInputRetirement(error) is not null)
+                            if (TextureSourceDecoding.GetInputRetirement(error) is not null)
                             {
                                 // A marked cancellation must fault, preserving its cleanup cause rather than becoming a bare canceled task.
                                 throw new AggregateException("Texture count input cleanup failed.", error);
@@ -895,13 +897,13 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         _browser.Refresh();
     }
 
-    /// <summary>Retains existing lazy-child failure behavior while selected PVR reads use their admitted input owner.</summary>
+    /// <summary>Retains existing lazy-child failure behavior while selected PVR and standard-image reads use their admitted input owner.</summary>
     /// <param name="parent">The exact parent whose child cache is populated once.</param>
-    /// <param name="captureInputFailure">Selected-preview ownership callback, called before PVR errors become empty children.</param>
+    /// <param name="captureInputFailure">Selected-preview ownership callback, called before streamed texture errors become empty children.</param>
     /// <param name="token">The selected preview token; legacy expansion callers keep the existing default.</param>
-    /// <exception cref="OperationCanceledException">Selected PVR preparation is canceled; the original marked error remains captured.</exception>
-    /// <remarks>Ordinary expansion, expand-all and non-PVR discovery keep their original parsing policy. Requested
-    /// selected-PVR cancellation leaves the cache unset so later selection can retry; the existing caller suppresses stale presentation.</remarks>
+    /// <exception cref="OperationCanceledException">Selected streamed texture preparation is canceled; the original marked error remains captured.</exception>
+    /// <remarks>Ordinary expansion and expand-all keep their original byte-reader policy. Requested
+    /// selected streamed cancellation leaves the cache unset so later selection can retry; the existing caller suppresses stale presentation.</remarks>
     private static void EnsureChildren(PsxFileEntry parent, Action<Exception>? captureInputFailure = null,
         CancellationToken token = default)
     {
@@ -912,11 +914,11 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
 
         try
         {
-            parent.CachedChildren = parent.Format == TextureFileFormat.Pvr && captureInputFailure is not null
+            parent.CachedChildren = (parent.Format is TextureFileFormat.Pvr or TextureFileFormat.StandardImage) && captureInputFailure is not null
                 ? TextureTabTextureOperations.EnumerateSelectedChildren(parent, token)
                 : TextureTabTextureOperations.EnumerateChildren(parent);
         }
-        catch (OperationCanceledException error) when (parent.Format == TextureFileFormat.Pvr
+        catch (OperationCanceledException error) when ((parent.Format is TextureFileFormat.Pvr or TextureFileFormat.StandardImage)
             && captureInputFailure is not null && token.IsCancellationRequested)
         {
             captureInputFailure(error);
@@ -924,7 +926,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         }
         catch (Exception error)
         {
-            if (parent.Format == TextureFileFormat.Pvr)
+            if (parent.Format is TextureFileFormat.Pvr or TextureFileFormat.StandardImage)
             {
                 captureInputFailure?.Invoke(error);
             }

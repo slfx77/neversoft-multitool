@@ -75,11 +75,14 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
         {
             return ExtractPvr(entry.Source, outputDir, stem, createSubDirs, cancellationToken);
         }
+        if (entry.Format == TextureFileFormat.StandardImage)
+        {
+            return ExtractStandardImage(entry, outputDir, createSubDirs, cancellationToken);
+        }
         var data = entry.Source.ReadBytes();
 
         return entry.Format switch
         {
-            TextureFileFormat.StandardImage => ExtractStandardImage(entry, data, outputDir, createSubDirs),
             TextureFileFormat.InfospaceImages => ExtractInfospaceImages(entry, data, outputDir, createSubDirs),
             TextureFileFormat.Ps2Tex => ExtractPs2Textures(data, outputDir, stem),
             TextureFileFormat.NgcTex => ExtractNgcTextures(data, outputDir, stem),
@@ -146,14 +149,14 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
 
     /// <summary>Exports one standard image while preserving source aliases and existing outputs.</summary>
     /// <param name="entry">The captured immutable input plan and borrowed source.</param>
-    /// <param name="data">The original reader payload.</param>
     /// <param name="outputDir">The captured destination directory.</param>
     /// <param name="createSubDirs">Whether to use the format's established per-input directory.</param>
+    /// <param name="cancellationToken">Cancels source preparation and decoding before output publication.</param>
     /// <returns>The existing output counts and success/skip flags.</returns>
     private static TextureExtractionResult ExtractStandardImage(
-        TextureExtractionRequest entry, byte[] data, string outputDir, bool createSubDirs)
+        TextureExtractionRequest entry, string outputDir, bool createSubDirs, CancellationToken cancellationToken)
     {
-        var result = StandardImageFile.Parse(data);
+        var result = TextureSourceDecoding.ParseStandardImage(entry.Source, cancellationToken);
         if (!result.Success)
         {
             return new(0, 0, false, false);
