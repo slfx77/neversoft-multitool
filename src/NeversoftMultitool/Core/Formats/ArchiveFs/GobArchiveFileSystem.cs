@@ -16,8 +16,8 @@ namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 ///     The data lives either on disk (a <c>.gob</c> beside its <c>.gfc</c>, read
 ///     through <see cref="RandomAccess" />), in an independently owned bounded
 ///     capture for nested admission, or in caller-provided compatibility arrays.
-///     Parsed GFC tables and existing per-chunk decoding arrays remain in memory;
-///     source-based admission does not retain a complete encoded GFC array.
+///     Parsed GFC tables remain in memory; streamed entry reads and content sniffing
+///     use bounded chunk snapshots rather than encoded or decoded chunk arrays.
 /// </summary>
 /// <remarks>Concurrent entry reads are supported. The caller retains the source lease and drains those reads
 /// before disposing the filesystem; concurrent reads and disposal are not a supported lifetime boundary.</remarks>
@@ -228,7 +228,7 @@ public sealed class GobArchiveFileSystem : ArchiveFileSystemBase
     /// <returns>A read-only cursor owning only its completed private snapshot, independent of the archive handle.</returns>
     /// <exception cref="InvalidDataException">The entry index, chunk integrity or declared decoded size is invalid.</exception>
     /// <exception cref="OperationCanceledException">Preparation is canceled with the caller's token.</exception>
-    /// <remarks>Existing codec arrays remain per chunk; the parsed index remains application-owned.
+    /// <remarks>Chunk capture and decoding use fixed working buffers; the parsed index remains application-owned.
     /// The caller retains the source lease during preparation. Failed snapshot retirement propagates Shared's
     /// existing ownership markers; this method acquires no archive owner.</remarks>
     public override Stream OpenRead(ArchiveEntry entry, CancellationToken cancellationToken = default)

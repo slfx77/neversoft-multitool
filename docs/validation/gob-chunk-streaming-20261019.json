@@ -1,0 +1,200 @@
+{
+  "status": "Scoped local candidate qualified by portable/Windows builds, exact106/7 passing tests, and actual10-occurrence PE/PDB/source binding; checkpoint commit and release acceptance remain separate.",
+  "freezeSha256": "e0c8a523a3a4590c31a91f94d82273bda80166f7ab2a57b71043b2cfd57523e9",
+  "head": "500f0674abad22473d9072b3833a02a122e7d055",
+  "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+  "componentSourceHashes": {
+    "src/NeversoftMultitool/Core/Formats/Gob/GobArchive.cs": "c798c281003192319011a2a8c4222092097335b92f9183f7f977621fcd103667",
+    "src/NeversoftMultitool/Core/Formats/Gob/GobCodec.cs": "d8817d5baeec208f4c492e167eeabd9e99392caf4497c30b985cb1285e59b023",
+    "src/NeversoftMultitool/Core/Formats/ArchiveFs/GobArchiveFileSystem.cs": "7aa42f6854d9cc265f66e46f2d8d36ec2d1a618bb93ec6f3c5d5243e9ee25a77",
+    "tests/NeversoftMultitool.Tests/Core/Formats/Gob/GobChunkStreamingTests.cs": "c5a2e1c21771fe0665a43f81fa7cbaf7faaee965ee0fa3e37321347cfef75ccb"
+  },
+  "builds": {
+    "portable": {
+      "receipt": "portable-build.log.json",
+      "receiptSha256": "dc67485636503ab55d79b0322741135b406ced8bdfa19f1f64ca7e6ee135b126",
+      "log": "portable-build.log",
+      "logSha256": "e7560f94dd0a34807b78c0212779863f9d97856f61fce8c60ed73120cb5c66f7",
+      "exitCode": 0,
+      "warnings": 937,
+      "errors": 0,
+      "msbuildElapsed": "00:05:40.11",
+      "startedUtc": "2026-10-19T09:28:36.9052197Z",
+      "finishedUtc": "2026-10-19T09:34:22.9786260Z",
+      "ownedFileDiagnosticCount": 0,
+      "ownedFileDiagnosticScope": [
+        "src/NeversoftMultitool/Core/Formats/Gob/GobArchive.cs",
+        "src/NeversoftMultitool/Core/Formats/Gob/GobCodec.cs",
+        "src/NeversoftMultitool/Core/Formats/ArchiveFs/GobArchiveFileSystem.cs",
+        "tests/NeversoftMultitool.Tests/Core/Formats/Gob/GobChunkStreamingTests.cs"
+      ]
+    },
+    "windows": {
+      "receipt": "windows-build.log.json",
+      "receiptSha256": "dec650b88812917a42edb9510fce761171b2f1ac94c071d4979a5b925a47f86c",
+      "log": "windows-build.log",
+      "logSha256": "c6241c86dd7549a1c8ca51e77541387b687af14ef72f32d0208e760c35cfbecf",
+      "exitCode": 0,
+      "warnings": 1033,
+      "errors": 0,
+      "msbuildElapsed": "00:08:33.74",
+      "startedUtc": "2026-10-19T09:38:31.5406215Z",
+      "finishedUtc": "2026-10-19T09:47:20.2573646Z",
+      "ownedFileDiagnosticCount": 0,
+      "ownedFileDiagnosticScope": [
+        "src/NeversoftMultitool/Core/Formats/Gob/GobArchive.cs",
+        "src/NeversoftMultitool/Core/Formats/Gob/GobCodec.cs",
+        "src/NeversoftMultitool/Core/Formats/ArchiveFs/GobArchiveFileSystem.cs",
+        "tests/NeversoftMultitool.Tests/Core/Formats/Gob/GobChunkStreamingTests.cs"
+      ]
+    }
+  },
+  "tests": {
+    "focused": {
+      "receipt": "case-result.json",
+      "receiptSha256": "7a5be75f9f642eb08d283d3d3a7fb17ad204c178d7166f4f8e49db956b4b4ac5",
+      "expectedCases": 106,
+      "summary": {
+        "tests": 106,
+        "passed": 106,
+        "failed": 0,
+        "pending": 0,
+        "skipped": 0,
+        "other": 0,
+        "suites": 1,
+        "start": 1792402549440,
+        "stop": 1792402551832
+      },
+      "accepted": true,
+      "exitCode": 0,
+      "timedOut": false,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "startedUtc": "2026-10-19T09:35:41.2605554+00:00",
+      "finishedUtc": "2026-10-19T09:35:55.4711348+00:00"
+    },
+    "corpus": {
+      "receipt": "corpus/case-result.json",
+      "receiptSha256": "7deb350a4046762518ef252d67f9c41caf184d1622b42d8a8227c9857465357d",
+      "expectedCases": 7,
+      "summary": {
+        "tests": 7,
+        "passed": 7,
+        "failed": 0,
+        "pending": 0,
+        "skipped": 0,
+        "other": 0,
+        "suites": 1,
+        "start": 1792402587321,
+        "stop": 1792402665298
+      },
+      "accepted": true,
+      "exitCode": 0,
+      "timedOut": false,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "startedUtc": "2026-10-19T09:36:23.1910948+00:00",
+      "finishedUtc": "2026-10-19T09:37:50.0657384+00:00"
+    }
+  },
+  "sourceBinding": {
+    "status": "passed",
+    "result": "source-correspondence.json",
+    "resultSha256": "659e925fb724acc55df49037f86b06abb7bb25ab72bb271ddcf31e6269e76d37",
+    "script": "bind-source.ps1",
+    "scriptSha256": "e43e704feaa3e9162f06ed75622d55eab5a627ea128c4b33c5662101c11c8b14",
+    "sourceInventoryCount": 4,
+    "sourceBindingCount": 10,
+    "testDeploymentMatched": true,
+    "testExecutionPayloadMatched": true,
+    "qualifiedCases": [
+      106,
+      7
+    ],
+    "bindings": {
+      "testDeployed": {
+        "sources": {
+          "src/NeversoftMultitool/Core/Formats/ArchiveFs/GobArchiveFileSystem.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/ArchiveFs/GobArchiveFileSystem.cs",
+            "sha256": "7aa42f6854d9cc265f66e46f2d8d36ec2d1a618bb93ec6f3c5d5243e9ee25a77"
+          },
+          "src/NeversoftMultitool/Core/Formats/Gob/GobCodec.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Gob/GobCodec.cs",
+            "sha256": "d8817d5baeec208f4c492e167eeabd9e99392caf4497c30b985cb1285e59b023"
+          },
+          "src/NeversoftMultitool/Core/Formats/Gob/GobArchive.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Gob/GobArchive.cs",
+            "sha256": "c798c281003192319011a2a8c4222092097335b92f9183f7f977621fcd103667"
+          }
+        },
+        "assembly": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/bin/Release/net10.0/NeversoftMultitool.dll",
+        "pdb": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/bin/Release/net10.0/NeversoftMultitool.pdb",
+        "pdbGuid": "39968edd-259c-46c9-9f1c-ddb3df185e5a",
+        "pdbSha256": "2c7f985ff98b2abbd0e57cf4794c64d84d1b58774bd5097e014dbb480629449d",
+        "assemblySha256": "fd9229d3eb533872ba575fce14f219b8c1ed78f0a55a9620f030c86a3781ffb7"
+      },
+      "windows": {
+        "sources": {
+          "src/NeversoftMultitool/Core/Formats/ArchiveFs/GobArchiveFileSystem.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/ArchiveFs/GobArchiveFileSystem.cs",
+            "sha256": "7aa42f6854d9cc265f66e46f2d8d36ec2d1a618bb93ec6f3c5d5243e9ee25a77"
+          },
+          "src/NeversoftMultitool/Core/Formats/Gob/GobCodec.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Gob/GobCodec.cs",
+            "sha256": "d8817d5baeec208f4c492e167eeabd9e99392caf4497c30b985cb1285e59b023"
+          },
+          "src/NeversoftMultitool/Core/Formats/Gob/GobArchive.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Gob/GobArchive.cs",
+            "sha256": "c798c281003192319011a2a8c4222092097335b92f9183f7f977621fcd103667"
+          }
+        },
+        "assembly": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/NeversoftMultitool.dll",
+        "pdb": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/NeversoftMultitool.pdb",
+        "pdbGuid": "03a5ddd5-c877-4507-acc7-320af45eefee",
+        "pdbSha256": "e7413c26e3de432994d3694baf1de4aa6fa8c25af41e973644f2ec507af7cebb",
+        "assemblySha256": "75747ceb422258eda4aae53b97560a2dd9cf7740946aabc1636b8c45e421efc6"
+      },
+      "tests": {
+        "sources": {
+          "tests/NeversoftMultitool.Tests/Core/Formats/Gob/GobChunkStreamingTests.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Gob/GobChunkStreamingTests.cs",
+            "sha256": "c5a2e1c21771fe0665a43f81fa7cbaf7faaee965ee0fa3e37321347cfef75ccb"
+          }
+        },
+        "assembly": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/bin/Release/net10.0/NeversoftMultitool.Tests.dll",
+        "pdb": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/bin/Release/net10.0/NeversoftMultitool.Tests.pdb",
+        "pdbGuid": "14c0fc17-90a2-465f-8605-6cef7b62de17",
+        "pdbSha256": "aeced9d6cab5293204d9060fa3f87f0f981baf001d1fbecb88c05e22853741cf",
+        "assemblySha256": "a5cbd46a95bb020c6af8086e93a65e3038dd442a5fcce51fc4770958782ac24e"
+      },
+      "portable": {
+        "sources": {
+          "src/NeversoftMultitool/Core/Formats/ArchiveFs/GobArchiveFileSystem.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/ArchiveFs/GobArchiveFileSystem.cs",
+            "sha256": "7aa42f6854d9cc265f66e46f2d8d36ec2d1a618bb93ec6f3c5d5243e9ee25a77"
+          },
+          "src/NeversoftMultitool/Core/Formats/Gob/GobCodec.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Gob/GobCodec.cs",
+            "sha256": "d8817d5baeec208f4c492e167eeabd9e99392caf4497c30b985cb1285e59b023"
+          },
+          "src/NeversoftMultitool/Core/Formats/Gob/GobArchive.cs": {
+            "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Gob/GobArchive.cs",
+            "sha256": "c798c281003192319011a2a8c4222092097335b92f9183f7f977621fcd103667"
+          }
+        },
+        "assembly": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/Release/net10.0/NeversoftMultitool.dll",
+        "pdb": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/Release/net10.0/NeversoftMultitool.pdb",
+        "pdbGuid": "39968edd-259c-46c9-9f1c-ddb3df185e5a",
+        "pdbSha256": "2c7f985ff98b2abbd0e57cf4794c64d84d1b58774bd5097e014dbb480629449d",
+        "assemblySha256": "fd9229d3eb533872ba575fce14f219b8c1ed78f0a55a9620f030c86a3781ffb7"
+      }
+    }
+  },
+  "limits": [
+    "Copy and prefix sniff use bounded chunk snapshots; byte-array compatibility reads still allocate complete logical files.",
+    "Parsed indices remain in memory; snapshots require private temporary storage proportional to retained content.",
+    "Synthetic framing and three identified DS carts do not establish every possible compression header or malformed revision.",
+    "No GUI/native startup, allocation benchmark, clean recursive checkout, publish or other-platform acceptance."
+  ],
+  "evidenceRoot": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-gob-chunk-streaming-20261019"
+}
