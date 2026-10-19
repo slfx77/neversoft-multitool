@@ -1,0 +1,129 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-19T20:31:08.259701+00:00",
+  "baseCommit": "8dab4156d750c12d016030a5259815aada8ec5e5",
+  "baseCommitScope": "Last qualified four-browser runtime checkpoint; this Video source candidate has no build/native qualification yet.",
+  "scope": "Exactly ClearCoreAsync and RetireOwnersAsync in VideoBrowserPresentation; one new pinned Shared registry field and using. No new authored helper/lambda/type, no constructor/admission, codec, player, source enumeration, portable/test, pin or global M6 changes.",
+  "status": "SOURCE REVIEW ONLY; no SDK/build/test/native/GUI execution",
+  "callableCount": 2,
+  "methodology": {
+    "selection": "Manually selected authored signature/body ranges using exact raw UTF-8/EOL bytes, zero-based byte offsets and inclusive lines. Unchanged methods are not requalified; a fixed field initializer invokes the existing Shared constructor.",
+    "qualification": "Source review is not execution evidence. Reuse the existing actual-production retirement probe later; no mirrored reducer or new portable seam is introduced."
+  },
+  "inputDefinitions": {
+    "N": "Current Video visual tile count detached/disposed.",
+    "V": "Existing visible/filter projection size cleared by native controls.",
+    "U": "Existing type-option count cleared by the current selection controller.",
+    "Q": "Pending first-attempt owners queued at one snapshot.",
+    "R": "Earlier failed owners retained by the Shared registry at entry.",
+    "P": "Total pending first-attempt owners admitted across this finite drain, including later reentrant arrivals.",
+    "F": "Original independent cleanup failures/aggregate causes retained by the attempt.",
+    "T_ui/S_ui": "External native control, focus/filter/reset and callback time/state.",
+    "T_dispose/S_dispose": "External ThumbnailLoader worker cancellation/drain, producer/cache/native source shutdown, retained source/lease and IO disposal costs.",
+    "T_callbacks/S_callbacks": "Application/native reentry and queued work; no finite wall-clock bound.",
+    "S_exception": "Original exception/stack/aggregate/object graph retention."
+  },
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "sourceSha256": "2bf0f564138a2c802dea4e6a703da827846d4809287f51c49fe5ced11369ea4a",
+      "byteLength": 25244
+    }
+  ],
+  "sharedApi": {
+    "pin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+    "path": "src/Slfx77.Multitool.Core/Lifetime/RetainedAsyncDisposal.cs",
+    "entries": [
+      "Own(IAsyncDisposable?)",
+      "RetryFailedAsync()",
+      "HasPending"
+    ],
+    "boundary": "Shared retains failed cleanup and joins per-owner attempts; the application keeps its reentrant pending-first-attempt queue, task identity and ordered resource owners."
+  },
+  "unchangedBoundaries": [
+    "ClearAsync revision invalidation, source snapshot/lease acquisition and loader input transfer.",
+    "Constructor-failure MediaInputOwner ordering, native codec/poster/player paths and original exception reporting.",
+    "Published _retirement task, queued reentrant arrivals and stop-after-failed-batch boundary.",
+    "Qualified Texture/Bitmap/Audio/Mesh presentation sources and their scoped M6 reviews.",
+    "README,25locks,recorded/working Shared pin and four inherited staged SampleGenerator deletions."
+  ],
+  "existingMeaningfulProbe": {
+    "path": "tools/validation/video-browser-retirement-probe/VideoBrowserRetirementProbe.cs",
+    "sourceSha256": "2d47b94f03458c6e77146a02bbd21dd4c2c4a97b2bae004ba65f3ed431d7addc",
+    "changed": false,
+    "methods": [
+      "CheckHeldSourceAsync",
+      "CheckClearRetryAsync",
+      "CheckDisposalRetryAsync",
+      "CheckReentrantClearAsync"
+    ],
+    "scope": "Existing real presentation/Shared loader injection checks source readability through drain, overlapping task identity, explicit retry without repeating successful releases, canceled thumbnail suppression and reentrant stale-source rejection. Its26-observation historical execution is not relabeled as this candidate passing."
+  },
+  "reviews": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "callable": "ClearCoreAsync",
+      "kind": "method",
+      "componentChange": "changed Windows-only source retirement adapter",
+      "line": 282,
+      "endLine": 321,
+      "sourceSha256": "2bf0f564138a2c802dea4e6a703da827846d4809287f51c49fe5ced11369ea4a",
+      "callableSha256": "5c6f16abdad121ed43f8daeb1282e225d73807505e6b2b330d151f9e0658226f",
+      "callableByteOffset": 15584,
+      "callableByteLength": 1230,
+      "bodySha256": "f195bf87a5549b4c44998893e2afc7f28f7549e7f96020b56421fc5cadafe9b9",
+      "bodyByteOffset": 15619,
+      "bodyByteLength": 1195,
+      "inputSizeVariables": [
+        "N",
+        "V",
+        "U",
+        "Q",
+        "R",
+        "P",
+        "F",
+        "T_ui/S_ui",
+        "T_dispose/S_dispose",
+        "T_callbacks/S_callbacks",
+        "S_exception"
+      ],
+      "time": "O(N + V + U + Q) local/native projection bookkeeping plus T_ui/T_callbacks; returning a shared drain task does not bound its eventual completion.",
+      "auxiliarySpace": "O(Q) pending owner references after capture plus existing tile/filter/native state. No media payload buffer is added.",
+      "assumptionsAndExternalCosts": "The _revision reservation, current _loader/_lease transfer, UI detach/reset order and published _retirement task remain unchanged. Shared HasPending prevents an empty pending queue from bypassing earlier failed cleanup. Already-registered in-progress work is protected by the existing active _retirement branch. UI callbacks can throw before the worker starts, but original resources remain in the existing pending queue; no newly transferred active Shared handle is stranded by this method.",
+      "status": "source-reviewed analytical estimate only; candidate not built or executed"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "callable": "RetireOwnersAsync",
+      "kind": "method",
+      "componentChange": "changed Windows-only source retirement adapter",
+      "line": 328,
+      "endLine": 361,
+      "sourceSha256": "2bf0f564138a2c802dea4e6a703da827846d4809287f51c49fe5ced11369ea4a",
+      "callableSha256": "ae1a6daa7b5eca689bd7bba656474b83217b3adfe898c932a8a602397880cf77",
+      "callableByteOffset": 17386,
+      "callableByteLength": 1264,
+      "bodySha256": "0bfb5c683a4bdd329ca56b510da9c24db6218d24d6b850ff82ed812e7382e2b6",
+      "bodyByteOffset": 17461,
+      "bodyByteLength": 1189,
+      "inputSizeVariables": [
+        "N",
+        "V",
+        "U",
+        "Q",
+        "R",
+        "P",
+        "F",
+        "T_ui/S_ui",
+        "T_dispose/S_dispose",
+        "T_callbacks/S_callbacks",
+        "S_exception"
+      ],
+      "time": "O(R + P^2) expected bookkeeping over a finite drain, plus the sum of T_dispose/T_callbacks. Repeated List.Remove shifts/searches retain the existing worst-case quadratic queue cost; reference-identity Shared dictionary operations are expected amortized O(1). No finite latency or finite P is promised for continuously reentrant producers.",
+      "auxiliarySpace": "O(R + P + F) owner/snapshot/failure references plus S_dispose/S_callbacks/S_exception and existing resource graphs. This adds no encoded/video/audio buffer.",
+      "assumptionsAndExternalCosts": "Snapshot the initial pending owners before invoking any retry callback, preserving which reentrant arrivals belong to a later batch. Retry Shared earlier-failed owners once, then for each captured pending owner register ownership before removing its queue entry and invoke its handle once. An Own failure leaves that queue entry reachable; a failed cleanup stays in Shared and is not retried again in this drain. All captured siblings are attempted before the existing Video thumbnail retirement failed aggregate is published. If a batch fails, reentrant later arrivals remain queued for an explicit later drain, as before; successful batches collect the next queued snapshot. Shared retry can add an AggregateException layer; the existing outer Video thumbnail retirement failed prefix and original causes are preserved without claiming the same nested exception shape or flattening. The original TaskCompletionSource is published by ClearCoreAsync before cancellation/disposal callbacks, and all outcomes still complete that same task. Existing ThumbnailLoader, MediaInputOwner and BrowserLease identities use ordinary reference equality and retain producer/source prerequisite order. Dispose callbacks must not synchronously wait on the drain currently invoking them.",
+      "status": "source-reviewed analytical estimate only; candidate not built or executed"
+    }
+  ]
+}
