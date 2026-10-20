@@ -18,7 +18,7 @@ public sealed class DspMediaDecoderProviderTests
         var bytes = DspAudioSourceTests.BuildData();
         await File.WriteAllBytesAsync(path, bytes, Token);
         var provider = new DspMediaDecoderProvider();
-        var input = new MediaDecoderInput(path, "archive/path/duplicate.anything");
+        var input = new MediaDecoderInput(path, "duplicate.anything");
         await using var playback = Assert.IsType<PcmDecodedMediaDecoder>(await provider.TryOpenAsync(input, Token));
         await using var analysis = Assert.IsType<PcmDecodedMediaDecoder>(await provider.TryOpenAsync(input, Token));
         Assert.Equal(MediaSampleTime.FromFrames(29, 32000), playback.Description.Duration);
@@ -48,7 +48,7 @@ public sealed class DspMediaDecoderProviderTests
         using var stream = new DspAudioSourceTests.ObservedStream(new byte[size]);
         var provider = new DspMediaDecoderProvider(_ => stream);
 
-        Assert.Null(await provider.TryOpenAsync(new MediaDecoderInput("unused", "claimed.dsp"), Token));
+        Assert.Null(await provider.TryOpenAsync(new MediaDecoderInput(Path.GetFullPath("unused"), "claimed.dsp"), Token));
 
         Assert.True(stream.Closed);
         Assert.Equal(1, stream.CloseAttempts);
@@ -72,7 +72,7 @@ public sealed class DspMediaDecoderProviderTests
         using var stream = new DspAudioSourceTests.ObservedStream(bytes) { MaximumRead = 3 };
         var provider = new DspMediaDecoderProvider(_ => stream);
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => provider.TryOpenAsync(new MediaDecoderInput("unused", "voice"), Token).AsTask());
+        await Assert.ThrowsAsync<InvalidDataException>(() => provider.TryOpenAsync(new MediaDecoderInput(Path.GetFullPath("unused"), "voice"), Token).AsTask());
 
         Assert.True(stream.Closed);
         Assert.Equal(1, stream.CloseAttempts);
@@ -96,7 +96,7 @@ public sealed class DspMediaDecoderProviderTests
         var provider = new DspMediaDecoderProvider(_ => stage == "open" ? throw original : stream);
 
         var failure = await Assert.ThrowsAsync<NotSupportedException>(() => provider.TryOpenAsync(
-            new MediaDecoderInput("unused", "extensionless"), Token).AsTask());
+            new MediaDecoderInput(Path.GetFullPath("unused"), "extensionless"), Token).AsTask());
 
         Assert.Same(original, failure);
         Assert.Equal(stage == "open" ? 0 : 1, stream.CloseAttempts);
@@ -114,7 +114,7 @@ public sealed class DspMediaDecoderProviderTests
         var chain = new DecodedMediaProviderChain([new DspMediaDecoderProvider(_ => stream)]);
 
         var failure = await Assert.ThrowsAsync<IOException>(() => chain.OpenAsync(
-            new MediaDecoderInput("unused", "extensionless"), prerequisite, Token).AsTask());
+            new MediaDecoderInput(Path.GetFullPath("unused"), "extensionless"), prerequisite, Token).AsTask());
 
         Assert.Same(io, failure);
         Assert.False(stream.Closed);
@@ -138,7 +138,7 @@ public sealed class DspMediaDecoderProviderTests
         var provider = new DspMediaDecoderProvider(_ => stream);
 
         var failure = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => provider.TryOpenAsync(
-            new MediaDecoderInput("unused", "extensionless"), cancellation.Token).AsTask());
+            new MediaDecoderInput(Path.GetFullPath("unused"), "extensionless"), cancellation.Token).AsTask());
 
         Assert.Equal(cancellation.Token, failure.CancellationToken);
         Assert.True(stream.Closed);

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scope": "Four exact intentional test diagnostics only; no suppression or production exemption",
-  "status": "SOURCE_POLICY_ONLY_SUCCESSOR_UNBUILT",
+  "status": "R7_SOURCE_POLICY_UNBUILT_UNEXECUTED_FOUR_R4_MATCHED_SITES_RETAINED",
   "expectedIntentionalDiagnosticCount": 4,
   "exceptions": [
     {
@@ -44,6 +44,15 @@
   "limits": [
     "A source hash, location or rule change invalidates its exception. No file-wide rule allowance.",
     "The actual successor compiler/analyzer output must establish the remaining diagnostic count; this source policy is not a passing result.",
-    "All30newcases/21methods and the affected167case/81method cohort remain unchanged and unexecuted."
-  ]
+    "The30newcases/21methods and167case/81method inventory are unchanged. R6 actually ran148passed/19failed/0skipped; R7 repaired provider fixtures and stale routing contracts are unbuilt/unexecuted."
+  ],
+  "retainedR4Match": {
+    "warnings": 636,
+    "errors": 0,
+    "rawQualityAccepted": false,
+    "intentionalDiagnosticCount": 4,
+    "actionableFindingCount": 0,
+    "qualityWithExceptionsAccepted": true,
+    "receipt": "Shared/TestOutput/nmt-dsp-playback-20261020/qualification-r4/tests-build.log.json"
+  }
 }
