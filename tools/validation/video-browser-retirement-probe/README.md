@@ -1,6 +1,6 @@
 # Native retirement probe
 
-Actual R6 probe-only graph, build and source/payload binding pass. Native Audio9 is **not accepted**: its process exited before writing observations. Earlier video/bitmap evidence does not qualify audio.
+Actual R6/R7 probe-only graph, build and source/payload binding pass. Native Audio9 is **not accepted**: its process exited before writing observations. Earlier video/bitmap evidence does not qualify audio.
 
 The transitive-reference correction passed the exact app/RID-empty path/count/hash gate at R6; probe-only Full compilation reported23warnings/0errors in31.97s. The retained app and dependency payloads were not rebuilt or changed.
 The retained `gui-source-r3/windows-probe-build.log` reports WMC1006 for RID-specific
@@ -29,12 +29,28 @@ its workload lease was released, and cleanupFailures is empty. Both redirected l
 No Audio observation, listening or lifecycle pass follows from the build. R6 receipts remain in
 canonical Shared `TestOutput/nmt-native-audio-retirement-20261020/probe-r6`.
 
-The follow-up registers a native UnhandledException diagnostic before XAML initialization.
-It writes the original exception/HRESULT to the existing redirected stderr without setting
-Handled, suppressing the crash, changing assertions, or accepting a failed run. This diagnostic
-successor is UNBUILT/UNEXECUTED; its next coordinated probe-only build/binding and native run
-will identify the failure before a production change is chosen. Existing application builds
-and portable tests are retained; protected dependencies and exact graph gates stay unchanged.
+R7 builds the diagnostic at NMT 5b0f04dd/exact15d and passes graph validation,
+probe-only Full compilation (23 warnings/0 errors, 28.86s) and source/deployed binding
+against retained Windows935. Native PID 71536 again exited 0xC000027B before observations.
+Its stderr now identifies HRESULT 0x80004005: Cannot locate resource from
+`ms-appx:///NeversoftMultitool/App/Styles/TabStyles.xaml`, at OnLaunched line 56.
+There was no timeout or forced termination; process absence, lease release and empty
+cleanupFailures were recorded. Audio9 remains unaccepted. R7 receipts remain in
+canonical Shared `TestOutput/nmt-native-audio-retirement-20261020/probe-r7`.
+
+The next source-only correction changes exactly that URI to
+`ms-appx:///App/Styles/TabStyles.xaml`, matching production App.xaml:12 and the existing
+SDK PRI dump's `Files/App/Styles/TabStyles.xbf` embedded resource. Unpackaged WinExe
+resources use the application root; the app-name path prefix was incorrect. R7's final
+probe PRI already contains the exact retained TabStyles and AudioConverterTab XBF bytes
+at zero-based offsets 200756 and 210628, respectively; no resource copy or project change
+is needed. Existing application and dependency payloads remain retained.
+
+This one-URI successor is **UNBUILT/UNEXECUTED**. Constructors, diagnostic handler,
+mode/context checks, dictionary order, assertions and Handled behavior are unchanged.
+The handler still writes the original failure to redirected stderr without suppressing
+or accepting it. A future probe-only build/binding/native run must qualify the correction;
+no Audio observation, playback or lifecycle acceptance is inferred.
 
 The existing executable accepts a new JSON receipt path followed by at most one optional mode:
 
