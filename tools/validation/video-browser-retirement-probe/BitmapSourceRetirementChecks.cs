@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml.Controls;
+using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Localization;
