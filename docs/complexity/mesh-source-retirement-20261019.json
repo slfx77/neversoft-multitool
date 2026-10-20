@@ -1,0 +1,105 @@
+{
+  "schema": "callable-review-v1",
+  "createdUtc": "2026-10-20T05:00:25.660270+00:00",
+  "repository": "NeversoftMultitool",
+  "baseCommit": "0a52eaa47dcf82eb4216fd9db901b81d3ad89e94",
+  "status": "SOURCE ONLY; UNBUILT / UNEXECUTED. Windows/source-PDB/native/performance/platform/release acceptance open.",
+  "scope": "Four changed/new methods, one new eligibility-filter lambda and four declarations; no repository-wide scanner/lambda audit claim.",
+  "source": {
+    "path": "src/NeversoftMultitool/App/Tabs/MeshTabScanSession.cs",
+    "sha256": "a4444d2313c1461f7b1598fdf0af666688519b6a3ed59c1f786dd54c98efcc19",
+    "byteLength": 14966,
+    "lineEndings": "CRLF"
+  },
+  "inputs": {
+    "P": "Raw pending unpublished/detached roots at safe retirement entry.",
+    "R": "Old failed registry roots.",
+    "E": "Independent admission/cleanup errors.",
+    "F": "Existing scan file/archive entry count.",
+    "B": "Existing scanner encoded/decoded work.",
+    "D": "External owner IO/callback disposal costs, not bounded by registry bookkeeping.",
+    "A": "Roots actively preparing; at most the established scan concurrency, with expected O(1) reference-set membership."
+  },
+  "assumptions": [
+    "Existing serialized session context remains; no new worker or scheduler.",
+    "Cancellation drains only captured jobs; newer scans may be admitted through Changed. Retirement explicitly excludes all currently preparing roots.",
+    "Preparation becomes eligible only on its terminal catch before cleanup or its finally; successful publication removes its pending root as before.",
+    "All fresh handles admitted before callbacks; failed-only old snapshot precedes fresh attempts. New failures wait for explicit retry.",
+    "Task marker is published before disposal callbacks; admitted job/preview leases remain source-last release owners."
+  ],
+  "declarations": [
+    {
+      "line": 30,
+      "source": "private readonly RetainedAsyncDisposal _retiredSources = new();",
+      "sha256": "575eb3b3529f463d8f585eed304d44df19a836841c4d57d734760a9bc1164745"
+    },
+    {
+      "line": 31,
+      "source": "private readonly List<ExploreSourceLifetime> _pendingSourceRetirements = [];",
+      "sha256": "f5929f864a75bc3dd28d8d58e9050b728c804ed31700da3b8088918d836e593f"
+    },
+    {
+      "line": 32,
+      "source": "private readonly HashSet<ExploreSourceLifetime> _preparingSources = new(ReferenceEqualityComparer.Instance);",
+      "sha256": "2f9b1f3b64ee2222770090d2da76d64e1885257753a8aa400c6d22e8501ed667"
+    },
+    {
+      "line": 33,
+      "source": "private Task? _sourceRetirement;",
+      "sha256": "1a7aedca7a74219dea66512c01c86c9c1f91674924d546a546729730f9294716"
+    }
+  ],
+  "callables": [
+    {
+      "callable": "PrepareAsync",
+      "startLine": 139,
+      "bodyStartLine": 141,
+      "endLine": 203,
+      "bodySha256": "fc3dec3b533410176ec82f68424efc8b23b7a21f3532e657b77577e53a0609c6",
+      "time": "Unchanged Scan(F,B) plus existing confirmation, status and IO; Add amortized O(1), Remove O(P). Active-set admission/removal has expected O(1) cost.",
+      "space": "Unchanged scanner/row/decoder storage plus O(P) root references."
+    },
+    {
+      "callable": "RetireSourcesAsync",
+      "startLine": 207,
+      "bodyStartLine": 208,
+      "endLine": 217,
+      "bodySha256": "e7d3f3f3308e664f316d567188d947b79df1ace6bac511a4a979ac038bc274ae",
+      "time": "O(1) marker admission plus synchronous prefix of delegated retirement.",
+      "space": "O(1) marker plus delegated snapshots."
+    },
+    {
+      "callable": "CompleteSourceRetirementAsync",
+      "startLine": 222,
+      "bodyStartLine": 223,
+      "endLine": 259,
+      "bodySha256": "a7e1a80b9f2830b12da19f1d0875441c7bc75e8ca161dcbffad5789e19fbd65d",
+      "time": "O(P^2+R) bookkeeping plus serial external disposal sum(D).",
+      "space": "O(P+R+E) handles/retry snapshot/failures; external source/lease storage retained. Eligibility set holds O(A) existing source references."
+    },
+    {
+      "callable": "Clear",
+      "startLine": 288,
+      "bodyStartLine": 289,
+      "endLine": 298,
+      "bodySha256": "b5a91e56dfa569d9f1b31f8db66531102de952440075dce7a424d4c798379fb2",
+      "time": "Amortized O(1) queue and empty-list publication plus all existing Changed callback costs.",
+      "space": "O(1) added root reference; old row reclamation is external GC work."
+    }
+  ],
+  "notCovered": [
+    "Windows build/binding, native interrupted scan, failed preparation, reentry, held lease, replacement and shutdown.",
+    "Complete scanner/decoder/lambda callable audit and external costs.",
+    "Geometry/material/animation/conversion fidelity and measured performance."
+  ],
+  "lambdas": [
+    {
+      "line": 228,
+      "source": "var pending = _pendingSourceRetirements.Where(source => !_preparingSources.Contains(source)).ToArray();",
+      "sha256": "e53d0515642cba601618a3b3972370fdcbb74e808dedacbf6097757e5f39fc01",
+      "captures": "This session preparing-source reference set only; no user callback or disposal.",
+      "time": "Expected O(1) membership per pending root, O(P) full filter.",
+      "space": "O(1) capture plus O(P) materialized snapshot."
+    }
+  ]
+}

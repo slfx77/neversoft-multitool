@@ -1,0 +1,159 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-20T04:58:48.925977+00:00",
+  "baseCommit": "0a52eaa47dcf82eb4216fd9db901b81d3ad89e94",
+  "scope": "Exactly one Windows-only runtime file: three changed/new reset methods and two ownership declarations. No scan/parser/preview/exporter/test/portable framework/Shared API or pin changes.",
+  "status": "SOURCE CANDIDATE: UNBUILT / UNEXECUTED. No Windows compile/source-PDB/native/performance/platform/release acceptance.",
+  "callableCount": 3,
+  "declarationCount": 2,
+  "rangeCount": 8,
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ScriptDecompilerTab.xaml.cs",
+      "sourceSha256": "4a8f8938609132c6fb76e155585179a5b5a381c8bc09d270e55062f99c5d43df",
+      "byteLength": 73181,
+      "lineEndings": "CRLF"
+    }
+  ],
+  "sharedApi": {
+    "pin": "15d3458e67a4feb407f10175684ff40049069606",
+    "entries": [
+      "RetainedAsyncDisposal.Own(IAsyncDisposable?)",
+      "RetainedAsyncDisposal.RetryFailedAsync()",
+      "IAsyncDisposable.DisposeAsync on locally captured handles"
+    ],
+    "boundary": "Shared owns failed/running cleanup retention and successful forgetting. Application keeps only raw pending roots until the established reader/projection barrier, then explicit first-attempt handles. No RetainFailed/new Shared API, wrapper or parallel source owner."
+  },
+  "inputDefinitions": {
+    "P": "Raw pending roots at admitted cleanup boundary; repeated List.Remove contributes O(P^2) worst-case bookkeeping.",
+    "R": "Registry roots scanned for older failed subset; hash dictionary usual expected O(1) admission/removal.",
+    "C": "Existing failed content owners; unchanged ToArray/Remove loop has O(C^2) worst-case bookkeeping.",
+    "W": "Existing scan/detail/content preparation and native clear task set.",
+    "T_drain/S_drain": "Actual existing reader/selection preparation cancellation and completion.",
+    "T_native": "Native contents/details/filter/property/user callback cost, external and potentially reentrant.",
+    "T_cleanup/S_cleanup": "Actual content/fallback/root/nested resource retirement and held independent source/export leases.",
+    "T_reset/S_reset": "Whole ResetSourceAsync estimate below.",
+    "S_error": "Original exception/aggregate/stack graphs and completion state."
+  },
+  "deliberateOverlapRepair": "Old _resetTask = ResetSourceAsync() could reenter before assignment. New TCS task is published before reset starts; incomplete overlaps join. Existing source loader awaits reset and checks source/disposal authority afterward.",
+  "errorSemantics": "Captured cleanup/cancellation remains original Script source retirement AggregateException. Escaping OCE mirrors canceled task/token; TCS await may emit TaskCanceledException. No fresh failed root gets a same-reset retry.",
+  "preservation": {
+    "methodBodies": [
+      {
+        "callable": "LoadSourceAsync",
+        "comparison": "body equal after CRLF/LF normalization only",
+        "baseAndCurrentBodySha256Normalized": "d2fe66304fe45f9e3deac23794f58b94a36385de7f477f140b2714391d7cc174"
+      },
+      {
+        "callable": "ScanAsync",
+        "comparison": "body equal after CRLF/LF normalization only",
+        "baseAndCurrentBodySha256Normalized": "eb8a7252aa75261f6060afbeccf83bb8e4b284571dd1fa823a03dbedec147b51"
+      }
+    ],
+    "barrier": "Unchanged contentsCleared plus both file/node filters empty/disposed condition encloses BOTH old-failed and fresh cleanup. Native/content failure keeps roots reachable without bypassing reader-before-source order.",
+    "exports": "ScriptDecompilerTabExporter remains untouched; its existing retained workflow acquires source.AcquireLease. Source reset still does not cancel or wait for independent exports. No lease weakening/rebinding.",
+    "unchangedScopes": [
+      "Existing _retiredContentOwners/fallback and ScriptContentReaderFactory failure graph",
+      "Source loader/scan and error/token normalization",
+      "File/node selection, checks/focus, details/contents presentation and parser behavior"
+    ],
+    "nativeProbe": "Other component probes do not qualify actual Scripts. No source-text assertion substituted for runtime acceptance."
+  },
+  "methodology": {
+    "ranges": "Zero-based raw UTF-8 byte offsets/inclusive lines; balanced declaration/body ranges and exact field ranges. Only changed/new bodies, no tab/repository census.",
+    "qualification": "Source-only diff/hash/range inspection; no SDK/test/discovery/native/GUI/decoder/process/Git/pin operations."
+  },
+  "reviews": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ScriptDecompilerTab.xaml.cs",
+      "callable": "ScriptDecompilerTab.ResetExploreAsync",
+      "kind": "method",
+      "componentChange": "new or changed authored body",
+      "line": 527,
+      "endLine": 537,
+      "sourceSha256": "4a8f8938609132c6fb76e155585179a5b5a381c8bc09d270e55062f99c5d43df",
+      "callableSha256": "d64cf4f712b657c7357f8dcfd3bbb2b7e3b8be5cd39d74f93ac2295202588aa5",
+      "callableByteOffset": 26306,
+      "callableByteLength": 373,
+      "bodySha256": "c59fbf7a38bbe200ef76ff89e0ebca41dbc230b98b144f7ec572321eae26ef80",
+      "bodyByteOffset": 26345,
+      "bodyByteLength": 334,
+      "time": "O(1) setup plus synchronous prefix of T_reset until first yield",
+      "auxiliarySpace": "O(1) marker plus S_reset",
+      "assumptionsAndExternalCosts": "Installs completion before any reset/native/user callback. Overlapping and synchronous reentrant resets join the same full retirement. Independent export jobs/leases remain unchanged; no new owner, schedule, token source, generation or automatic retry.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ScriptDecompilerTab.xaml.cs",
+      "callable": "ScriptDecompilerTab.CompleteResetAsync",
+      "kind": "method",
+      "componentChange": "new or changed authored body",
+      "line": 542,
+      "endLine": 551,
+      "sourceSha256": "4a8f8938609132c6fb76e155585179a5b5a381c8bc09d270e55062f99c5d43df",
+      "callableSha256": "912efe2933ef4d6341509b5c7ad8481c66f1dafd5eddcacec0387b5ab76443f6",
+      "callableByteOffset": 27008,
+      "callableByteLength": 376,
+      "bodySha256": "68d427c1aa52d3bb91f74f7ae2d05607529c52fa2186e1d41bdd6ea2e20316b4",
+      "bodyByteOffset": 27084,
+      "bodyByteLength": 300,
+      "time": "O(T_reset)",
+      "auxiliarySpace": "O(S_reset + S_error)",
+      "assumptionsAndExternalCosts": "Mirrors success/original non-cancellation failure and genuinely escaping OCE canceled status/token. Existing caught cleanup/cancellation still aggregates in ResetSourceAsync. Awaiting TCS cancellation does not promise original OCE object/type.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ScriptDecompilerTab.xaml.cs",
+      "callable": "ScriptDecompilerTab.ResetSourceAsync",
+      "kind": "method",
+      "componentChange": "new or changed authored body",
+      "line": 555,
+      "endLine": 678,
+      "sourceSha256": "4a8f8938609132c6fb76e155585179a5b5a381c8bc09d270e55062f99c5d43df",
+      "callableSha256": "9ec21badd11ce1733770a346294a6aaf9a87bd8f22473af0f4d7d28cae8369d0",
+      "callableByteOffset": 27646,
+      "callableByteLength": 4832,
+      "bodySha256": "f2c468cb06c1d78b2571e87e2bfa114153f56b387170277c48a48fcd70fb2329",
+      "bodyByteOffset": 27689,
+      "bodyByteLength": 4789,
+      "time": "O(P^2 + R + C^2 + W + T_drain + T_native + T_cleanup)",
+      "auxiliarySpace": "O(P + R + C + W + S_drain + S_cleanup + S_error)",
+      "assumptionsAndExternalCosts": "Queues original root before native callbacks. Existing scan/details/content preparation/control drains and failed content-owner visits remain unchanged. ONLY after contentsCleared and both file/node filters empty/disposed does the raw snapshot transfer to passive Shared handles. Blocked projection/content retains raw or registry roots. Register all fresh handles before retrying older failed registry snapshot; each fresh handle then gets one first attempt. New failures wait for later explicit reset. Preserves child/content-before-root order, original aggregates and independent export leases. List.Remove is linear per root/content owner; Shared dictionary admission/removal usual expected O(1). External native/cleanup/drain costs are not bounded constants.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    }
+  ],
+  "declarations": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ScriptDecompilerTab.xaml.cs",
+      "declaration": "ScriptDecompilerTab._retiredSources",
+      "line": 35,
+      "endLine": 35,
+      "sourceSha256": "4a8f8938609132c6fb76e155585179a5b5a381c8bc09d270e55062f99c5d43df",
+      "declarationSha256": "a90517b03f2383ee7c3a1def693211d688d435a5689bf33b59220da5cc881a43",
+      "declarationByteOffset": 1351,
+      "declarationByteLength": 63,
+      "review": "Pinned Shared registry retains exact roots, active/running/failed cleanup and successful forgetting. Registration is passive, no extra source or export lease."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ScriptDecompilerTab.xaml.cs",
+      "declaration": "ScriptDecompilerTab._pendingSourceRetirements",
+      "line": 36,
+      "endLine": 36,
+      "sourceSha256": "4a8f8938609132c6fb76e155585179a5b5a381c8bc09d270e55062f99c5d43df",
+      "declarationSha256": "1b64f45319381c587d67ea409f2f06e5cb8a5b99eb1422c88be04b0e2beacd3b",
+      "declarationByteOffset": 1420,
+      "declarationByteLength": 76,
+      "review": "Raw pending roots survive prefix/native failures and blocked content/projection barrier. First-admission queue only; failed cleanup bookkeeping belongs to Shared."
+    }
+  ],
+  "acceptancePending": [
+    "Windows compilation/source-PDB correspondence at final consumer source.",
+    "Actual Scripts content/detail reader drain before root retirement.",
+    "Failed native projection/content clear keeps raw/registry roots until later successful reset.",
+    "Old failed and fresh roots each attempted once; fresh failure waits for explicit retry.",
+    "Synchronous reset reentry shares prepublished task.",
+    "Independent admitted export remains readable across browser source replacement.",
+    "Native source replacement/full-tab shutdown/selection, parser/fidelity/performance/platform/release."
+  ]
+}
