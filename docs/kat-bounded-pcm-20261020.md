@@ -1,6 +1,6 @@
 # Bounded selected-KAT PCM candidate
 
-**SOURCE ONLY â€” UNBUILT / UNEXECUTED.** Base NMT checkpoint:
+**SOURCE ONLY - UNBUILT / UNEXECUTED.** Base NMT checkpoint:
 `dfcfeb40529acec7edae83a7afb95da893cdc3bc`; Shared pin:
 `15d3458e67a4feb407f10175684ff40049069606`. Scope is KatExtractor.cs,
 new KatBoundedPcmTests.cs, this note and the
