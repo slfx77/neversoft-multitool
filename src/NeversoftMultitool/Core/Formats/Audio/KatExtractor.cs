@@ -105,10 +105,16 @@ public static class KatExtractor
         return results;
     }
 
-    /// <summary>
-    ///     Extracts a single KAT sample by index to a WAV file.
-    ///     Returns the output path on success, or null on failure.
-    /// </summary>
+    /// <summary>Exports one original entry from a physical KAT bank as a mono PCM16 WAV.</summary>
+    /// <param name="inputPath">The bank opened read-only; its filename without extension supplies the output stem.</param>
+    /// <param name="sampleIndex">The original zero-based table index, before any entries are skipped.</param>
+    /// <param name="outputDir">The directory containing the resulting <c>fileStem_NNN.wav</c>.</param>
+    /// <returns>The WAV path, or null for invalid or skipped input and any caught read, decode, output or close failure.</returns>
+    /// <remarks>A complete table and the selected entry's declared range are required; other payload ranges are not checked.
+    /// Zero size or rate skips payload reads. Otherwise the selected extent is observed through its declared end or first EOF
+    /// before all-zero, unsupported-encoding and empty-frame decisions, then reread with bounded windows.
+    /// The WAV is created or truncated directly; a failed write can leave a partial file. This overload accepts no
+    /// cancellation token and normalizes caught failures to null.</remarks>
     public static string? ExtractSingleToWav(string inputPath, int sampleIndex, string outputDir)
     {
         try
@@ -122,7 +128,17 @@ public static class KatExtractor
         }
     }
 
-    /// <summary>In-memory variant.</summary>
+    /// <summary>Exports one original KAT entry from caller-owned bytes as a mono PCM16 WAV.</summary>
+    /// <param name="data">The bank bytes, viewed read-only without copying or freezing the caller's array.</param>
+    /// <param name="stem">The supplied basename in <c>stem_NNN.wav</c>.</param>
+    /// <param name="sampleIndex">The original zero-based table index, before any entries are skipped.</param>
+    /// <param name="outputDir">The directory containing the indexed WAV.</param>
+    /// <returns>The WAV path, or null for invalid or skipped input and any caught read, decode, output or close failure.</returns>
+    /// <remarks>A complete table and only the selected declared payload range are checked. Zero size or rate skips reads;
+    /// otherwise the actual prefix through the declared end or first EOF is fully observed before all-zero, unsupported
+    /// encoding or empty-frame skips, then reread with bounded windows. Caller mutations can change that reread.
+    /// The WAV is created or truncated directly and may remain partial after failure. This overload accepts no
+    /// cancellation token and normalizes caught failures to null.</remarks>
     public static string? ExtractSingleToWav(byte[] data, string stem, int sampleIndex, string outputDir)
     {
         try
@@ -266,6 +282,16 @@ public static class KatExtractor
         return wavPath;
     }
 
+    /// <summary>Exports supported entries from a physical KAT bank as indexed mono PCM16 WAV files.</summary>
+    /// <param name="inputPath">The bank opened read-only; its filename without extension names the output subdirectory.</param>
+    /// <param name="outputDir">The directory containing that bank subdirectory and its <c>NNN.wav</c> files.</param>
+    /// <returns>Success with the written count, including zero when every entry skips, or failure with an error message
+    /// and a zero count. Earlier output files can remain even when the returned count is zero.</returns>
+    /// <remarks>The complete table and every nonempty declared range are validated before any WAV is created.
+    /// Original indices and sample rates are retained. Zero size or rate skips reads; other selected extents are fully
+    /// observed through the declared end or first EOF before all-zero, unsupported-encoding and empty-frame skips,
+    /// then reread with bounded windows. Files are created or truncated directly; earlier files and a partial current
+    /// file can survive a later error. This overload accepts no cancellation token; caught failures become error results.</remarks>
     public static AudioConvertResult ExtractToWav(string inputPath, string outputDir)
     {
         try
@@ -279,7 +305,17 @@ public static class KatExtractor
         }
     }
 
-    /// <summary>In-memory variant.</summary>
+    /// <summary>Exports supported entries from caller-owned KAT bytes as indexed mono PCM16 WAV files.</summary>
+    /// <param name="data">The bank bytes, viewed read-only without copying or freezing the caller's array.</param>
+    /// <param name="stem">The supplied bank subdirectory name beneath <paramref name="outputDir"/>.</param>
+    /// <param name="outputDir">The directory containing the bank subdirectory and its <c>NNN.wav</c> files.</param>
+    /// <returns>Success with the written count, including zero when every entry skips, or failure with an error message
+    /// and a zero count. Earlier output files can remain even when the returned count is zero.</returns>
+    /// <remarks>The complete table and every nonempty declared range are validated before output. Original indices and
+    /// sample rates are retained. Zero size or rate skips reads; other actual selected prefixes through the declared end
+    /// or first EOF are fully observed before all-zero, unsupported-encoding and empty-frame skips, then reread in fixed
+    /// windows. Caller mutations can change that reread. Direct creation or truncation can leave earlier files and a
+    /// partial current file after error. This overload accepts no cancellation token; caught failures become error results.</remarks>
     public static AudioConvertResult ExtractToWav(byte[] data, string stem, string outputDir)
     {
         try
