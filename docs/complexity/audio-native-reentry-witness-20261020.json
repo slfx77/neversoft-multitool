@@ -3,7 +3,7 @@
   "repository": "NeversoftMultitool",
   "createdUtc": "2026-10-20T11:46:45.343622+00:00",
   "baseCommit": "a4f3884c9ed9e5dfa649c0c84a7da73bd23162e9",
-  "status": "SOURCE ONLY: probe-fixture correction UNBUILT / UNEXECUTED; no production lifecycle fix or native acceptance.",
+  "status": "R11: controlled native9/9, normalexit0/lease andprocess closed; graph/build/sourcebinding accepted. Existing2S3011 reflection findings remain open; no broader media/application acceptance.",
   "sharedPin": "15d3458e67a4feb407f10175684ff40049069606",
   "scope": "Exactly CheckAudioSynchronousResetAsync and its existing nested native callback, plus probe README/audio note. No production code, new tests, scenario/deadline/cleanup changes.",
   "rangeMethodology": "Zero-based raw UTF-8 offsets, end exclusive; one-based inclusive lines. Exact source-range/hash/delta checks only; no SDK, compilation or execution.",
@@ -134,5 +134,55 @@
     "Authored fixture correction of incidental native notification multiplicity, with the synchronous published-task contract retained for every callback.",
     "Original R9/R10 failures remain historical; no production reset defect or lifecycle repair is established.",
     "No SDK/test/native/GUI/process/slot/queue/seal/index/commit/mailbox action. Live portable SND inputs and HEAD remain unchanged."
-  ]
+  ],
+  "actualR11": {
+    "recordedUtc": "2026-10-20T12:32:39.037082+00:00",
+    "executedSourceCommit": "da98af76676793e4dbe6a1bff5d0486c72c58db8",
+    "witnessCommit": "ac241325ae58fa798ec7ead6fc457f822d7cd940",
+    "retainedWindowsApplicationCommit": "caacf744dcae55925bceca82bfe34f846742b269",
+    "build": {
+      "warnings": 23,
+      "errors": 0,
+      "elapsedSeconds": 26.08,
+      "sourceQualityAccepted": false,
+      "openReflectionFindings": 2
+    },
+    "controlledNative": {
+      "passed": 9,
+      "failed": 0,
+      "unreached": 0,
+      "callbackCountLogged": false,
+      "everyObservedCallbackJoinedOuterTask": true,
+      "exitCode": 0,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "cleanupFailures": []
+    },
+    "references": {
+      "qualification-freeze.json": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r11-every-callback\\qualification-freeze.json",
+        "sha256": "bf253a1ab79601e01b6a810d61231e50b5dce5c024e79010a6cc6f8fa43513a7"
+      },
+      "evaluated-reference-check.json": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r11-every-callback\\evaluated-reference-check.json",
+        "sha256": "ae91a45eb660b53e79e8fd58a4d85c3aacf3377ff7c4939ba52a2e2dbb1d7202"
+      },
+      "windows-probe-build.log.json": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r11-every-callback\\windows-probe-build.log.json",
+        "sha256": "084538bca830a345e4af2f65834a5bea2cc97b217e8905aa83e9d2702a210485"
+      },
+      "windows-probe-source-correspondence.json": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r11-every-callback\\windows-probe-source-correspondence.json",
+        "sha256": "7452b1f978394d649fc230c00f5f9a25e7026901cc7fb63061f3419957683e12"
+      },
+      "audio-reset-native-1.json": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r11-every-callback\\audio-reset-native-1.json",
+        "sha256": "c38929c189b3da9e358dfba3095ee0bf1a38c9445cb8e01c5787fe950fda5b41"
+      },
+      "audio-reset-native-1-exit.json": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r11-every-callback\\audio-reset-native-1-exit.json",
+        "sha256": "ebe0e70fcebcab9c6ed465b09ed0dd2292fa83972d1b8eb55aceb03d0409c8df"
+      }
+    }
+  }
 }
