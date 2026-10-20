@@ -29,6 +29,14 @@ public static class Thug2PcSndDecoder
         }
     }
 
+    /// <summary>Converts supplied SND bytes through the existing bounded decoder without a complete PCM array.</summary>
+    /// <param name="data">Borrowed complete encoded bytes, left unchanged and never replaced by an original source.</param>
+    /// <param name="stem">The output basename without directory components.</param>
+    /// <param name="outputDir">The destination whose missing parents are created after input and PCM-size admission.</param>
+    /// <returns>The existing error result, or success counting one completed mono WAV as one sample.</returns>
+    /// <remarks>Retains direct overwrite/truncation and partial output on an output failure. The supplied array and
+    /// public array-returning decoder remain compatible; only encoded/sample/output scratch is bounded here.
+    /// This synchronous compatibility overload adds no cancellation or source ownership.</remarks>
     public static AudioConvertResult ConvertToWav(byte[] data, string stem, string outputDir)
     {
         try
@@ -46,15 +54,22 @@ public static class Thug2PcSndDecoder
                 return new AudioConvertResult { ErrorMessage = error };
             }
 
-            var pcm = Thug2PcSndCodec.Decode(
-                data.AsSpan(info.DataOffset, info.DataLength),
-                sampleCount);
-            if (pcm.Length == 0)
+            if (sampleCount == 0)
             {
                 return new AudioConvertResult { ErrorMessage = "No audio samples decoded" };
             }
 
-            WavWriter.WritePcm16(Path.Combine(outputDir, $"{stem}.wav"), info.SampleRate, 1, pcm);
+            ValidateOutputSampleCount(sampleCount);
+            var destination = Path.Combine(outputDir, $"{stem}.wav");
+            var directory = Path.GetDirectoryName(destination);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            using var input = new MemoryStream(data, writable: false);
+            using var output = File.Create(destination);
+            WriteDecodedSamples(input, info, sampleCount, output, CancellationToken.None);
             return new AudioConvertResult { Success = true, SamplesWritten = 1 };
         }
         catch (Exception ex)
