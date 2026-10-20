@@ -58,7 +58,7 @@ public static class VabExtractor
     /// <returns>The original ordered sample metadata, or an empty list for an unrecognized header.</returns>
     /// <exception cref="IOException">The borrowed cursor cannot supply the existing metadata grammar.</exception>
     /// <exception cref="OperationCanceledException">The request is canceled.</exception>
-    private static List<VabSampleInfo> EnumerateSamplesFromStream(Stream stream,
+    internal static List<VabSampleInfo> EnumerateSamplesFromStream(Stream stream,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

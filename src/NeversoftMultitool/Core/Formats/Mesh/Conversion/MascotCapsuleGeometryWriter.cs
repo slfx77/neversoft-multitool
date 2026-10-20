@@ -67,7 +67,7 @@ public static class MascotCapsuleGeometryWriter
                     {
                         Name = keyed ? "texture_index0_keyed" : "texture_opaque",
                         PngBytes = ImageWriter.WritePngToMemory(texture.Width, texture.Height,
-                            texture.DecodeRgba(keyed)),
+                            texture.DecodeRgba(keyed, token)),
                         WrapU = ModelTextureWrap.ClampToEdge,
                         WrapV = ModelTextureWrap.ClampToEdge,
                         NearestFilter = true

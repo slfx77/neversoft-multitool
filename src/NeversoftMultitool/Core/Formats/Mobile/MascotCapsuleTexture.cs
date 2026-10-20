@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
@@ -63,18 +64,52 @@ public sealed record MascotCapsuleTexture(int Width, int Height, byte[] Indices,
         return new MascotCapsuleTexture(width, height, indices, palette);
     }
 
-    public byte[] DecodeRgba(bool colorKey)
+    /// <summary>Expands original palette indices while retaining the existing index-zero color-key policy.</summary>
+    /// <param name="colorKey">Whether only index zero receives transparent alpha, with its original RGB retained.</param>
+    /// <returns>A separate straight RGBA image; borrowed indices and palette bytes remain unchanged.</returns>
+    public byte[] DecodeRgba(bool colorKey) => DecodeRgba(colorKey, CancellationToken.None);
+
+    /// <summary>Expands original palette indices through Shared's cancellable straight-RGBA kernel.</summary>
+    /// <param name="colorKey">Whether only index zero receives transparent alpha, preserving its hidden RGB.</param>
+    /// <param name="cancellationToken">Cancels before allocation, during Shared expansion, or before publication.</param>
+    /// <returns>A separate completed image without changing source palette or row order.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">A referenced palette entry is absent or incomplete.</exception>
+    /// <exception cref="OperationCanceledException">Expansion was canceled before a complete image could be returned.</exception>
+    /// <remarks>Unused palette tails and dimensions remain ignored by this public-record conversion, as before.</remarks>
+    public byte[] DecodeRgba(bool colorKey, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var pixels = new byte[Indices.Length * 4];
-        for (var i = 0; i < Indices.Length; i++)
+        if (Indices.Length == 0)
         {
-            PaletteRgba.AsSpan(Indices[i] * 4, 4).CopyTo(pixels.AsSpan(i * 4));
-            if (colorKey && Indices[i] == 0)
+            return pixels;
+        }
+
+        var palette = PaletteRgba.AsSpan();
+        // Byte indices cannot address entries above 255; ignore unused incomplete trailing bytes, as before.
+        palette = palette[..Math.Min(palette.Length - palette.Length % 4, 256 * 4)];
+        var entries = palette.Length / 4;
+        if (entries < 256)
+        {
+            var invalid = entries == 0 ? 0 : Indices.AsSpan().IndexOfAnyExceptInRange((byte)0, (byte)(entries - 1));
+            // Keep the legacy AsSpan exception for manually constructed records with a missing referenced entry.
+            if (invalid >= 0)
             {
-                pixels[i * 4 + 3] = 0;
+                _ = PaletteRgba.AsSpan(Indices[invalid] * 4, 4);
             }
         }
 
+        if (colorKey)
+        {
+            Span<byte> keyedPalette = stackalloc byte[256 * 4];
+            palette.CopyTo(keyedPalette);
+            keyedPalette[3] = 0;
+            PixelBuffers.ExpandIndexedRgba(Indices, keyedPalette[..palette.Length], pixels, cancellationToken);
+        }
+        else
+        {
+            PixelBuffers.ExpandIndexedRgba(Indices, palette, pixels, cancellationToken);
+        }
         return pixels;
     }
 }

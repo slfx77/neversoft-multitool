@@ -56,7 +56,7 @@ public static class KatExtractor
     /// <returns>The original supported metadata rows, or an empty list for invalid input.</returns>
     /// <exception cref="IOException">Metadata access fails.</exception>
     /// <exception cref="OperationCanceledException">The request is canceled.</exception>
-    private static List<KatSampleInfo> EnumerateSamplesFromStream(Stream stream,
+    internal static List<KatSampleInfo> EnumerateSamplesFromStream(Stream stream,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

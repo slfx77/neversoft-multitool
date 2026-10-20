@@ -1037,13 +1037,13 @@ internal static partial class AudioConverterTabOperations
             return result.Success ? Path.Combine(tempDir, $"{stem}_{sample.SampleIndex:D3}.wav") : null;
         }
 
-        var data = parentEntry.Source.ReadBytes();
-        cancellationToken.ThrowIfCancellationRequested();
-
         if (sample is { CueSheet: { } sheet, CueIndex: { } cueIndex })
         {
-            return ConvertCueSamplePreview(parentEntry, sheet, data, stem, cueIndex, tempDir, cancellationToken);
+            return ConvertCueSamplePreview(parentEntry, sheet, stem, cueIndex, tempDir, cancellationToken);
         }
+
+        var data = parentEntry.Source.ReadBytes();
+        cancellationToken.ThrowIfCancellationRequested();
 
         return parentEntry.AudioFormat switch
         {
@@ -1059,17 +1059,16 @@ internal static partial class AudioConverterTabOperations
     /// <summary>Prepares one resolved cue while preserving cancellation instead of treating it as a missing cue.</summary>
     /// <param name="parent">The original VAB or KAT bank.</param>
     /// <param name="sheet">The resolved companion cue sheet.</param>
-    /// <param name="bankData">The already-read bank bytes.</param>
     /// <param name="stem">The existing output stem.</param>
     /// <param name="cueIndex">The exact cue occurrence to extract.</param>
     /// <param name="tempDir">The preview's owned output directory.</param>
     /// <param name="cancellationToken">The preview and source lifetime token.</param>
     /// <returns>The prepared path, or null for an unsupported or unreadable cue.</returns>
     /// <exception cref="OperationCanceledException">The preview was canceled before or during extraction.</exception>
+    /// <exception cref="IOException">Original bank capture or retryable owned-input retirement failed.</exception>
     private static string? ConvertCueSamplePreview(
         AudioFileEntry parent,
         AudioCueSheetBinding sheet,
-        byte[] bankData,
         string stem,
         int cueIndex,
         string tempDir,
@@ -1081,27 +1080,7 @@ internal static partial class AudioConverterTabOperations
             return null;
         }
 
-        try
-        {
-            var sheetData = sheet.Source.ReadBytes();
-            cancellationToken.ThrowIfCancellationRequested();
-            var path = SfxExtractor.ExtractSingleToWav(
-                sheetData,
-                stem,
-                cueIndex,
-                new SfxExtractor.SfxBankBytes(bankData, parent.AudioFormat),
-                tempDir);
-            cancellationToken.ThrowIfCancellationRequested();
-            return path;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return null;
-        }
+        return SfxExtractor.ExtractSingleSourceToWav(sheet.Source, stem, cueIndex,
+            parent.Source, parent.AudioFormat, tempDir, cancellationToken);
     }
 }

@@ -96,6 +96,27 @@ public static class SfxExtractor
             stem);
     }
 
+    /// <summary>Resolves and exports one original cue without materializing its bank or cue sheet.</summary>
+    /// <param name="sfxSource">The explicit borrowed cue-sheet occurrence; companion discovery is not repeated.</param>
+    /// <param name="stem">The existing preview output basename.</param>
+    /// <param name="cueIndex">The original cue ordinal, or original bank index under full-bank fallback.</param>
+    /// <param name="bankSource">The explicit borrowed VAB or KAT companion, captured once before reading the sheet.</param>
+    /// <param name="bankFormat">The existing VAB or KAT format discriminator.</param>
+    /// <param name="outputDir">The existing caller-owned preview destination.</param>
+    /// <param name="cancellationToken">Cancels capture, cue parsing, metadata and bounded decoding/writing.</param>
+    /// <returns>The original selected-sample WAV path, or null under the existing cue/decoder failure policy.</returns>
+    /// <exception cref="ArgumentNullException">An explicit source is null.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    /// <exception cref="IOException">Bank capture or retryable owned-input retirement fails.</exception>
+    /// <exception cref="NotSupportedException">The bank exceeds the former byte-array input limit.</exception>
+    /// <remarks>The caller retains both source leases through the call and any marked asynchronous retirement.
+    /// Shared snapshots bound capture memory and retain temporary disk proportional to the bank and any forward-only
+    /// cue sheet. Source implementations using the base OpenRead fallback can still materialize their existing payload.</remarks>
+    public static string? ExtractSingleSourceToWav(AssetSource sfxSource, string stem, int cueIndex,
+        AssetSource bankSource, string bankFormat, string outputDir, CancellationToken cancellationToken = default) =>
+        SfxSourceExtractor.ExtractSingleToWav(sfxSource, stem, cueIndex, bankSource, bankFormat, outputDir,
+            cancellationToken);
+
     /// <summary>Exports filesystem-resolved cues with the original stem and no cancellation request.</summary>
     /// <param name="inputPath">Original SFX path used by the existing companion resolver.</param>
     /// <param name="outputDir">Caller-owned destination; only the invocation's unique scratch directory is retired.</param>

@@ -1,0 +1,661 @@
+{
+  "schemaVersion": 1,
+  "scope": "NMT Shared indexed palette adoption and source-backed selected SFX cue preparation",
+  "status": "SOURCE_REVIEWED_BUILD_AND_CONSUMER_ACCEPTANCE_PENDING",
+  "baseCommit": "32e1a6110d35325179af86c8afacb1029f1fadb3",
+  "sharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "declarationExtractorLimit": "Known empty-collection recovery sites are recorded per source; this is not a compiler syntax or acceptance pass.",
+  "recordedUtc": "2026-10-20T19:37:14.369893+00:00",
+  "variables": {
+    "P": "image index count",
+    "K": "byte-addressable complete palette entries, at most256",
+    "B": "complete bank encoded bytes, bounded by Array.MaxLength",
+    "Q": "cue input bytes, bounded by Array.MaxLength",
+    "C": "parsed cue records",
+    "S": "bank sample metadata rows",
+    "D": "selected decoded PCM frames",
+    "V": "model vertices and bones",
+    "F": "model polygons"
+  },
+  "costProfiles": {
+    "palette": {
+      "time": "O(P+K), including bounded Shared validation/expansion; no extra image pass for keying.",
+      "space": "O(P) returned RGBA; at most1024B keyed-palette stack scratch, no source mutation."
+    },
+    "geometry": {
+      "time": "Existing O(V+F) transform/group work plus O(P) texture expansion and external PNG encoding per keyed/opaque recipe.",
+      "space": "Existing geometry/material/PNG output and encoder workspace; palette scratch bounded."
+    },
+    "forwarding": {
+      "time": "O(1) local dispatch plus the selected source operation.",
+      "space": "O(1) local references."
+    },
+    "capture": {
+      "time": "O(B) complete observed capture plus synchronous original cursor closure and existing Shared snapshot ownership.",
+      "space": "O(1) copy buffer plus O(B) temporary disk; no complete bank managed array. Existing uncapped caller defaults remain."
+    },
+    "cueSource": {
+      "time": "O(B+Q+C+S+D) source/capture/metadata/resolution/decode work; existing dictionary/sort/lookup costs apply to cue mappings.",
+      "space": "Fixed stream/copy/decoder buffers plus O(C+S) parsed metadata and bounded VAB prefix; O(B) bank snapshot and possible O(Q) forward-only cue disk."
+    },
+    "bankMetadata": {
+      "time": "Existing O(S+B) metadata and declared waveform observation, no parser body change.",
+      "space": "O(S) parsed rows and existing fixed windows/prefix; no complete bank or PCM managed array."
+    },
+    "preview": {
+      "time": "Existing selection/source dispatch plus cueSource; other bank and GAX routes remain unchanged.",
+      "space": "O(1) dispatch plus existing request-owned output/source state and cueSource costs."
+    },
+    "boundedTest": {
+      "time": "Fixed authored fixtures, short-read/fault/cancellation/retirement actions, and external filesystem/test-framework latency.",
+      "space": "Deliberate bounded fixture/expected output arrays and files; not a process-memory benchmark."
+    }
+  },
+  "assumptions": [
+    "The GUI retains the exact source generation and archive lease through preparation and marked retirement.",
+    "Shared snapshot limits and transactions own temporary storage; arbitrary blocked synchronous I/O is an external cost.",
+    "Cue resolution remains fresh and retains the existing VAB tone/pitch, KAT direct/fallback, index and output policies.",
+    "Existing byte-only AssetSource fallbacks may allocate internally; no whole-suite or full-source memory bound is claimed."
+  ],
+  "externalCosts": [
+    "Original source/backend OpenRead behavior, archive decompression and lease ownership.",
+    "Filesystem/temporary disk admission, reads, publication, close and deletion latency.",
+    "Existing Shared palette kernel, image/PNG writers, VAB/KAT metadata and PCM decoder algorithms.",
+    "GUI dispatch/native playback/waveform and downstream conversion are separate acceptance gates."
+  ],
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mobile/MascotCapsuleTexture.cs",
+      "beforeGitBlobSha256": "49c8b4e7ce3ad150b691632c9949f56299d90a23bc7999880efe39e70b3e9765",
+      "sha256": "4f9461755d1522058e91324e2d8dd936fdfb40e1fd02f943f1bb5de6621d3420",
+      "bytes": 5696,
+      "parserRecoveryNodes": 0,
+      "baselineParserRecoveryNodes": 0,
+      "parserRecoveries": [],
+      "changedOrNewCallables": [
+        {
+          "name": "DecodeRgba",
+          "kind": "method_declaration",
+          "line": 70,
+          "endLine": 70,
+          "byteOffset": 3330,
+          "byteLength": 88,
+          "sha256": "f97571776ffe784d213c584c36d4dd47df2584aeafe0a420e5457b9f39176c6e",
+          "comparisonSha256": "f97571776ffe784d213c584c36d4dd47df2584aeafe0a420e5457b9f39176c6e",
+          "costProfile": "palette"
+        },
+        {
+          "name": "DecodeRgba",
+          "kind": "method_declaration",
+          "line": 79,
+          "endLine": 114,
+          "byteOffset": 4257,
+          "byteLength": 1434,
+          "sha256": "09316fec91f9385284b5f7186c369b23744e32ddeaa6e906f776d3538a90f643",
+          "comparisonSha256": "2a01446b93f8b46bc1b0bad7d71d3714674bbc60eca8a945e0cec1286a199e35",
+          "costProfile": "palette"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/MascotCapsuleGeometryWriter.cs",
+      "beforeGitBlobSha256": "313451312e8cdbe77b74a89af8a90e0bd7261726807ee75667c5f9eccaf12c04",
+      "sha256": "1835c8c131aa05af158ff72a1c379c3293144bdbb1e5f48def4511458bdcbedd",
+      "bytes": 7272,
+      "parserRecoveryNodes": 0,
+      "baselineParserRecoveryNodes": 0,
+      "parserRecoveries": [],
+      "changedOrNewCallables": [
+        {
+          "name": "BuildTransformedDocument",
+          "kind": "method_declaration",
+          "line": 28,
+          "endLine": 141,
+          "byteOffset": 1388,
+          "byteLength": 5386,
+          "sha256": "b05522be8ef0a30a6c37723ed4775f7098a941445dcb2190371567b0110c721f",
+          "comparisonSha256": "bd24d99fcc832d42c1b8ab1066af9f5fac24bf8edf4003c6ff6eae2028d20a0a",
+          "costProfile": "geometry"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/SfxExtractor.cs",
+      "beforeGitBlobSha256": "30d9f47ab16ace36ba0daf921276be04f015bb793af1cb30f4a35bc902fa7025",
+      "sha256": "44ee808fddb85989814d3270ad4743cdf5d89d57cab96db69b98280b73d45c50",
+      "bytes": 15189,
+      "parserRecoveryNodes": 2,
+      "baselineParserRecoveryNodes": 2,
+      "parserRecoveries": [
+        {
+          "kind": "identifier",
+          "line": 28,
+          "context": "t()\r\n            : [];\r\n    }\r\n\r\n    ///"
+        },
+        {
+          "kind": "identifier",
+          "line": 40,
+          "context": "t()\r\n            : [];\r\n    }\r\n\r\n    ///"
+        }
+      ],
+      "changedOrNewCallables": [
+        {
+          "name": "ExtractSingleSourceToWav",
+          "kind": "method_declaration",
+          "line": 115,
+          "endLine": 118,
+          "byteOffset": 5730,
+          "byteLength": 358,
+          "sha256": "8c7d3e99f652ffe272a7902a378e4ba6d00f611d74e3fd9f44fd66728e78929e",
+          "comparisonSha256": "aba30d83a40a917f8bcbd00d701a20a8c2734328efb5ed67cea4183a266f350f",
+          "costProfile": "forwarding"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/SfxSourceExtractor.cs",
+      "beforeGitBlobSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sha256": "b6626a1eb98a65feeeaeabc96e03fb433a874b3847dc41ccc69614b5ef30d1e3",
+      "bytes": 7380,
+      "parserRecoveryNodes": 1,
+      "baselineParserRecoveryNodes": 0,
+      "parserRecoveries": [
+        {
+          "kind": "identifier",
+          "line": 135,
+          "context": "st()\n            : [];\n        return ne"
+        }
+      ],
+      "changedOrNewCallables": [
+        {
+          "name": "ExtractSingleToWav",
+          "kind": "method_declaration",
+          "line": 23,
+          "endLine": 67,
+          "byteOffset": 1532,
+          "byteLength": 1807,
+          "sha256": "3d4988423bf1643f7a74aad69c85b47d749cd48ba6fddf37e4206748daadbd69",
+          "comparisonSha256": "3d4988423bf1643f7a74aad69c85b47d749cd48ba6fddf37e4206748daadbd69",
+          "costProfile": "cueSource"
+        },
+        {
+          "name": "ExtractCaptured",
+          "kind": "method_declaration",
+          "line": 80,
+          "endLine": 108,
+          "byteOffset": 4368,
+          "byteLength": 1242,
+          "sha256": "f7452ab11504e9bef3bf0c6dbfbe2cb98c138f2e55418db1d1ffbde00a3de220",
+          "comparisonSha256": "f7452ab11504e9bef3bf0c6dbfbe2cb98c138f2e55418db1d1ffbde00a3de220",
+          "costProfile": "cueSource"
+        },
+        {
+          "name": "ReadBankMetadata",
+          "kind": "method_declaration",
+          "line": 117,
+          "endLine": 137,
+          "byteOffset": 6310,
+          "byteLength": 1067,
+          "sha256": "2f80255575bea87149c621b96a9c4ac9678d51daece6b9196a5f50675fc798e9",
+          "comparisonSha256": "2f80255575bea87149c621b96a9c4ac9678d51daece6b9196a5f50675fc798e9",
+          "costProfile": "cueSource"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VabExtractor.cs",
+      "beforeGitBlobSha256": "f6c419fe94ae8c4c4528fca5bb412ad12a05eef7e8ecca7ab7658c421c971c46",
+      "sha256": "bd1a1f0de17f3be7997772b5851b06d862f1bdec7019fca0862650f958b34572",
+      "bytes": 31976,
+      "parserRecoveryNodes": 3,
+      "baselineParserRecoveryNodes": 3,
+      "parserRecoveries": [
+        {
+          "kind": "identifier",
+          "line": 70,
+          "context": "            return [];\r\n        }\r\n\r\n   "
+        },
+        {
+          "kind": "identifier",
+          "line": 538,
+          "context": "            return [];\r\n                "
+        },
+        {
+          "kind": "identifier",
+          "line": 556,
+          "context": "        infoList = [];\r\n                "
+        }
+      ],
+      "changedOrNewCallables": [
+        {
+          "name": "EnumerateSamplesFromStream",
+          "kind": "method_declaration",
+          "line": 61,
+          "endLine": 102,
+          "byteOffset": 3449,
+          "byteLength": 1440,
+          "sha256": "e11363dbcac95a999486df280fbfcc94df3185ab78b401f3f20709c52e977db2",
+          "comparisonSha256": "cb58d3f2a005e06e2a50653a2c95acf36c9864c31f204ef96b547fb1fbfd440f",
+          "costProfile": "bankMetadata"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
+      "beforeGitBlobSha256": "480872f11e7152fb637e0b35d1c4995ac08d9563c200848b752585359991d465",
+      "sha256": "f5776ab6d51b56a0c5fe968fa54e40fec1a16092b3be53384ddfd24f4d4b38e9",
+      "bytes": 41521,
+      "parserRecoveryNodes": 4,
+      "baselineParserRecoveryNodes": 4,
+      "parserRecoveries": [
+        {
+          "kind": "identifier",
+          "line": 67,
+          "context": "            return [];\r\n        }\r\n\r\n   "
+        },
+        {
+          "kind": "identifier",
+          "line": 73,
+          "context": "            return [];\r\n        }\r\n\r\n   "
+        },
+        {
+          "kind": "identifier",
+          "line": 638,
+          "context": "         entries = [];\r\n            erro"
+        },
+        {
+          "kind": "identifier",
+          "line": 663,
+          "context": "         entries = [];\r\n                "
+        }
+      ],
+      "changedOrNewCallables": [
+        {
+          "name": "EnumerateSamplesFromStream",
+          "kind": "method_declaration",
+          "line": 59,
+          "endLine": 107,
+          "byteOffset": 3158,
+          "byteLength": 1476,
+          "sha256": "5544b33e7d609eecb428eda913ebcb6d48d51fd3fcf03758a177d1070242eebe",
+          "comparisonSha256": "704c0d80924278c45fe264a383f3cc01cb27a8b20a8145069df636a00661686c",
+          "costProfile": "bankMetadata"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/AudioSourceInput.cs",
+      "beforeGitBlobSha256": "dd10d0b76ad6a38eae29aaef23277c946a048cc829998dd24e6eb261af55ffed",
+      "sha256": "5a46b6867f569760ba4b45fb2b1e3949af1b5912dc80cdb5dce997a5d505c11d",
+      "bytes": 30987,
+      "parserRecoveryNodes": 1,
+      "baselineParserRecoveryNodes": 1,
+      "parserRecoveries": [
+        {
+          "kind": "identifier",
+          "line": 428,
+          "context": "\r\n            _ => []\r\n        };\r\n     "
+        }
+      ],
+      "changedOrNewCallables": [
+        {
+          "name": "PrepareSnapshot",
+          "kind": "method_declaration",
+          "line": 240,
+          "endLine": 242,
+          "byteOffset": 15829,
+          "byteLength": 200,
+          "sha256": "72517308ad01ca0fe2cd5dc42283e8ec38c25703ea5129c9190a5d7c360edaa5",
+          "comparisonSha256": "7a3e83625515bec2caaccfb778a26be388ab15e14c48339d3e7b6d5635f565ae",
+          "costProfile": "capture"
+        },
+        {
+          "name": "PrepareSnapshot",
+          "kind": "method_declaration",
+          "line": 255,
+          "endLine": 314,
+          "byteOffset": 17224,
+          "byteLength": 1922,
+          "sha256": "cd2b6736db2fc0f8d226b11b017e432407a9a4a1c25f4e0ca5a90cd59f938fb8",
+          "comparisonSha256": "83fedba1afd88f53dd505931e6e827ee31c2d78384149b6c1e6fc5ce3cf94c94",
+          "costProfile": "capture"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTabOperations.cs",
+      "beforeGitBlobSha256": "e3e8baeb30a9aadf1e85083fa2678c099b373c00b68da6c0ef34faa983528272",
+      "sha256": "e6e596f6a9faccad48ec784670ab48275e88455071949e377e1fb78611da94aa",
+      "bytes": 51352,
+      "parserRecoveryNodes": 6,
+      "baselineParserRecoveryNodes": 6,
+      "parserRecoveries": [
+        {
+          "kind": "identifier",
+          "line": 143,
+          "context": "ring> audioFiles = [];\r\n        foreach "
+        },
+        {
+          "kind": "identifier",
+          "line": 432,
+          "context": "\r\n            _ => []\r\n        };\r\n    }"
+        },
+        {
+          "kind": "identifier",
+          "line": 484,
+          "context": "            return [];\r\n        }\r\n\r\n   "
+        },
+        {
+          "kind": "identifier",
+          "line": 506,
+          "context": "            return [];\r\n        }\r\n\r\n   "
+        },
+        {
+          "kind": "identifier",
+          "line": 573,
+          "context": "            return [];\r\n        }\r\n\r\n   "
+        },
+        {
+          "kind": "identifier",
+          "line": 643,
+          "context": "            return [];\r\n        }\r\n\r\n   "
+        }
+      ],
+      "changedOrNewCallables": [
+        {
+          "name": "ConvertSamplePreview",
+          "kind": "method_declaration",
+          "line": 1006,
+          "endLine": 1057,
+          "byteOffset": 47354,
+          "byteLength": 2514,
+          "sha256": "22c7b78bdd2e7b1e133717a95c6c2a7e8e7373fe0f81d767d74dd75e0f5a4c6a",
+          "comparisonSha256": "7d548211a97a7f0309ff47fb4ca52a667e641187e453ec3259b8ae026ad64f67",
+          "costProfile": "preview"
+        },
+        {
+          "name": "ConvertCueSamplePreview",
+          "kind": "method_declaration",
+          "line": 1069,
+          "endLine": 1085,
+          "byteOffset": 50774,
+          "byteLength": 573,
+          "sha256": "19ea95b1353c4b37d713edcbe8d5d9b0b6d0bce1789d4c263348c0ce448e2038",
+          "comparisonSha256": "44ef92f0a9b0e1968e3a4cf7c81b8f1e4a170db2e37313b84ac01378d7564715",
+          "costProfile": "preview"
+        }
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Mobile/MascotCapsuleModelTests.cs",
+      "beforeGitBlobSha256": "2857afe2ff13bd56b73cec75e25c34ab002d8ca6a49785c3f9fc007952d658a3",
+      "sha256": "203ff345c43c6085a1090260018d571d26343ce540f4ca2f9361f7a8386f7178",
+      "bytes": 10091,
+      "parserRecoveryNodes": 2,
+      "baselineParserRecoveryNodes": 1,
+      "parserRecoveries": [
+        {
+          "kind": "identifier",
+          "line": 164,
+          "context": "  byte[] indices = [];\n        byte[] pa"
+        },
+        {
+          "kind": "identifier",
+          "line": 197,
+          "context": "CapsuleModel.Parse([], new CancellationT"
+        }
+      ],
+      "changedOrNewCallables": [
+        {
+          "name": "IndexedExpansionPreservesStraightRgbaAndBorrowedInputs",
+          "kind": "method_declaration",
+          "line": 99,
+          "endLine": 117,
+          "byteOffset": 5213,
+          "byteLength": 906,
+          "sha256": "bb8775029cb04fe6eb345927f99b16cb973d1fb86934d8a8b4513cd6b733da44",
+          "comparisonSha256": "bb8775029cb04fe6eb345927f99b16cb973d1fb86934d8a8b4513cd6b733da44",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "UnreferencedPartialPaletteTailRemainsCompatible",
+          "kind": "method_declaration",
+          "line": 121,
+          "endLine": 137,
+          "byteOffset": 6358,
+          "byteLength": 718,
+          "sha256": "11a5db75d8bbea2031d162a6db06e352edef9b3264904f25fdaa77c474b4f585",
+          "comparisonSha256": "11a5db75d8bbea2031d162a6db06e352edef9b3264904f25fdaa77c474b4f585",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "MissingReferencedPaletteEntryRetainsLegacyException",
+          "kind": "method_declaration",
+          "line": 142,
+          "endLine": 158,
+          "byteOffset": 7388,
+          "byteLength": 755,
+          "sha256": "a08c0e35a7d6513dd28e90b9ef2191a0139e11adb7e38dfb1c15bfb90c9e80cc",
+          "comparisonSha256": "a08c0e35a7d6513dd28e90b9ef2191a0139e11adb7e38dfb1c15bfb90c9e80cc",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "EmptyManualTextureRetainsLegacyConversionBehavior",
+          "kind": "method_declaration",
+          "line": 161,
+          "endLine": 170,
+          "byteOffset": 8252,
+          "byteLength": 451,
+          "sha256": "d3c4bdbc1fe04cf45145bf18aff9def5f07e2349b7505d6b3b05d501b08baf89",
+          "comparisonSha256": "d3c4bdbc1fe04cf45145bf18aff9def5f07e2349b7505d6b3b05d501b08baf89",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "CanceledIndexedExpansionRetainsBorrowedBuffers",
+          "kind": "method_declaration",
+          "line": 173,
+          "endLine": 188,
+          "byteOffset": 8832,
+          "byteLength": 746,
+          "sha256": "5f7306e6ce97e7f620364d843e6db692bdb61e6485fd2eadba35cedef7517036",
+          "comparisonSha256": "5f7306e6ce97e7f620364d843e6db692bdb61e6485fd2eadba35cedef7517036",
+          "costProfile": "boundedTest"
+        }
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxSourcePreviewTests.cs",
+      "beforeGitBlobSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sha256": "7b61ab3af07c8fd4012197f93937a5e52d0d9c7ac1902371d4a811f56fe75dea",
+      "bytes": 24438,
+      "parserRecoveryNodes": 1,
+      "baselineParserRecoveryNodes": 0,
+      "parserRecoveries": [
+        {
+          "kind": "identifier",
+          "line": 435,
+          "context": "inkProbeTestStream([], 4, actualLength: "
+        }
+      ],
+      "changedOrNewCallables": [
+        {
+          "name": "VabToneSelectionPreservesRateNameAndWholeWave",
+          "kind": "method_declaration",
+          "line": 17,
+          "endLine": 66,
+          "byteOffset": 787,
+          "byteLength": 2581,
+          "sha256": "79869e0cbd11033c25ff9ae64226b1becabbc92ae1423ebc973ad84f1791bf17",
+          "comparisonSha256": "79869e0cbd11033c25ff9ae64226b1becabbc92ae1423ebc973ad84f1791bf17",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "KatDirectAndFallbackKeepOriginalCueIdentityAndPcm",
+          "kind": "method_declaration",
+          "line": 70,
+          "endLine": 106,
+          "byteOffset": 3611,
+          "byteLength": 2035,
+          "sha256": "9d743c2ab454eb1df38e59ecafac4a55a5a887c5cc97600cc4e69e0ca7c5e745",
+          "comparisonSha256": "9d743c2ab454eb1df38e59ecafac4a55a5a887c5cc97600cc4e69e0ca7c5e745",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "VabFallbackPreservesOneBasedBankIndex",
+          "kind": "method_declaration",
+          "line": 109,
+          "endLine": 131,
+          "byteOffset": 5785,
+          "byteLength": 1223,
+          "sha256": "beedd3c7be6d2322e045623b479c658afc91b1ba3d0004ec269a4f773cb4744d",
+          "comparisonSha256": "beedd3c7be6d2322e045623b479c658afc91b1ba3d0004ec269a4f773cb4744d",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "CapturedBankRemainsStableThroughFreshCueResolution",
+          "kind": "method_declaration",
+          "line": 134,
+          "endLine": 162,
+          "byteOffset": 7149,
+          "byteLength": 1480,
+          "sha256": "5e83bd89e2a65c77082e4eee4593d36c3e1142f81c3a2a74d3eb5453740c25ab",
+          "comparisonSha256": "5e83bd89e2a65c77082e4eee4593d36c3e1142f81c3a2a74d3eb5453740c25ab",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "InvalidSheetOrMissingCueKeepsNullAndConsumesInput",
+          "kind": "method_declaration",
+          "line": 166,
+          "endLine": 208,
+          "byteOffset": 8856,
+          "byteLength": 1728,
+          "sha256": "65826790d609d91ad7082f6726ba212a93e9ca76abaecabee556c93eff6bbea9",
+          "comparisonSha256": "65826790d609d91ad7082f6726ba212a93e9ca76abaecabee556c93eff6bbea9",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "BankCaptureFailurePreservesOriginalIdentityAndClosePriority",
+          "kind": "method_declaration",
+          "line": 212,
+          "endLine": 251,
+          "byteOffset": 10831,
+          "byteLength": 1967,
+          "sha256": "71b69a08bcb309766d52ad6943cd8ee165d179c1530935d394d1152a0bdbe65a",
+          "comparisonSha256": "71b69a08bcb309766d52ad6943cd8ee165d179c1530935d394d1152a0bdbe65a",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "OrdinarySheetReadFailureRemainsNull",
+          "kind": "method_declaration",
+          "line": 254,
+          "endLine": 278,
+          "byteOffset": 12934,
+          "byteLength": 1175,
+          "sha256": "b1bdc186711f698ba040937fd36a23e0a17fe5bfa9b96ea5b20d26d7eb631ed5",
+          "comparisonSha256": "b1bdc186711f698ba040937fd36a23e0a17fe5bfa9b96ea5b20d26d7eb631ed5",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "SelectedWriterFailureRetainsNullPolicy",
+          "kind": "method_declaration",
+          "line": 281,
+          "endLine": 299,
+          "byteOffset": 14246,
+          "byteLength": 996,
+          "sha256": "3355d8f7195e567aa7a51a0c98b6dce476f0f9b74fd5993563a7fdbd239ff9ee",
+          "comparisonSha256": "3355d8f7195e567aa7a51a0c98b6dce476f0f9b74fd5993563a7fdbd239ff9ee",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "PreCancellationDoesNotOpenEitherSource",
+          "kind": "method_declaration",
+          "line": 302,
+          "endLine": 322,
+          "byteOffset": 15357,
+          "byteLength": 1133,
+          "sha256": "6d8578b268ca4a9123a61d9dcd1c7f3fbafe256dea22d0ab1ed6683ccb295e76",
+          "comparisonSha256": "6d8578b268ca4a9123a61d9dcd1c7f3fbafe256dea22d0ab1ed6683ccb295e76",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "SourceCancellationIsNeverNormalized",
+          "kind": "method_declaration",
+          "line": 326,
+          "endLine": 358,
+          "byteOffset": 16742,
+          "byteLength": 1645,
+          "sha256": "3e9b4fddf0d023d3d1838a91e63e2f625291256bf71f441c236b9f7982b87fdc",
+          "comparisonSha256": "3e9b4fddf0d023d3d1838a91e63e2f625291256bf71f441c236b9f7982b87fdc",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "SheetRetirementFailureRetainsSourceLastOrderAndRetry",
+          "kind": "method_declaration",
+          "line": 361,
+          "endLine": 397,
+          "byteOffset": 18527,
+          "byteLength": 1898,
+          "sha256": "e96ad70974d8d8a295b1fc5f7cdb9dae20b99182b8123e88847e6fd70bc7e147",
+          "comparisonSha256": "e96ad70974d8d8a295b1fc5f7cdb9dae20b99182b8123e88847e6fd70bc7e147",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "CappedSnapshotAdmitsExactExtentAndClosesOriginal",
+          "kind": "method_declaration",
+          "line": 402,
+          "endLine": 426,
+          "byteOffset": 20706,
+          "byteLength": 1065,
+          "sha256": "25d015fc21db8e89bc34cf4b7c7ce0795a2db2898839919cb55d70eae2c1845b",
+          "comparisonSha256": "25d015fc21db8e89bc34cf4b7c7ce0795a2db2898839919cb55d70eae2c1845b",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "CappedSnapshotRejectsActualOverflowWithoutDrainingTheSource",
+          "kind": "method_declaration",
+          "line": 430,
+          "endLine": 448,
+          "byteOffset": 22019,
+          "byteLength": 798,
+          "sha256": "5cacadc3499da5fd9530363a6fcf1583228491c8ef51252cb5d2998d903038fb",
+          "comparisonSha256": "5cacadc3499da5fd9530363a6fcf1583228491c8ef51252cb5d2998d903038fb",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "CappedSnapshotRejectsNegativeLimitBeforeOpening",
+          "kind": "method_declaration",
+          "line": 451,
+          "endLine": 463,
+          "byteOffset": 22930,
+          "byteLength": 571,
+          "sha256": "825494c6d72bbddfab2bc3123e3c2e780c6fd76300a18044e6a3fdc303d04700",
+          "comparisonSha256": "825494c6d72bbddfab2bc3123e3c2e780c6fd76300a18044e6a3fdc303d04700",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "CreateVab",
+          "kind": "method_declaration",
+          "line": 467,
+          "endLine": 477,
+          "byteOffset": 23738,
+          "byteLength": 390,
+          "sha256": "a991213b2b5c911daf9ef408da3267cc129f3b866845f306d6e08dfe069a6eec",
+          "comparisonSha256": "a991213b2b5c911daf9ef408da3267cc129f3b866845f306d6e08dfe069a6eec",
+          "costProfile": "boundedTest"
+        },
+        {
+          "name": "CreateKat",
+          "kind": "method_declaration",
+          "line": 481,
+          "endLine": 481,
+          "byteOffset": 24346,
+          "byteLength": 89,
+          "sha256": "5d9f2b1a4c24e4e07655215f284d407f5f5a491dbd33449dc31bc4eb1909a975",
+          "comparisonSha256": "5d9f2b1a4c24e4e07655215f284d407f5f5a491dbd33449dc31bc4eb1909a975",
+          "costProfile": "boundedTest"
+        }
+      ]
+    }
+  ],
+  "reviewedChangedCallableCount": 34
+}
