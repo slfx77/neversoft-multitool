@@ -73,3 +73,13 @@ pending. No real-codec, rendering fidelity, performance, platform, publish or
 release acceptance follows from the scoped qualification. README, dependency
 locks, inherited work and the four staged SampleGenerator deletions remain outside
 this scope.
+
+
+## Qualification — October 20, 2026
+
+Committed source935/exact15d now passes the scoped112-case test successor and
+Windows293/0 build with actual source binding. The four changed Windows drivers
+report no warnings. The probe build failed WMC1006; native Audio9 did not run,
+and other native lifecycle gates remain open. Earlier unbuilt and historical
+results above retain their original source scope.
+[Exact results and limits](../../Multitool.Shared/docs/foundation-source-qualification-20261020.md).
