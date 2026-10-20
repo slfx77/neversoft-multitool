@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Audio;
 using Slfx77.Multitool.Media.Audio;
@@ -17,13 +16,6 @@ internal static class N64AudioOutput
         "Static pitch is represented by the WAV rate. Positional/voice/handle state, " +
         "native RSP resampling and unknown runtime cue controls are not applied. " +
         "Preview plays the finite WAV once; exported smpl metadata retains supported loops.";
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
-    };
 
     internal static void WriteRender(N64RomAudioRenderResult result, string outputPath,
         IReadOnlyList<string?> sourcePaths, CancellationToken cancellationToken = default)
@@ -95,22 +87,14 @@ internal static class N64AudioOutput
         // Replace a previous completed report before modifying any WAV. If
         // cancellation interrupts a repeated export, the old completion claim
         // must not remain beside a mixture of old and newly completed files.
-        var pendingJson = JsonSerializer.Serialize(new
-        {
-            SchemaVersion = 1,
-            CompletionState = "inProgress",
-            Scope = FidelityNotice,
-            catalog.Identity,
-            catalog.HasPinnedCueMap,
-            catalog.CueMapUnavailableReason,
-            Entries = entries,
-            UnavailableEntries = unavailable
-        }, JsonOptions);
+        var pendingJson = JsonSerializer.Serialize(new N64AudioPendingReport(1, "inProgress", FidelityNotice,
+            catalog.Identity, catalog.HasPinnedCueMap, catalog.CueMapUnavailableReason, entries, unavailable),
+            N64AudioReportJsonContext.CamelCase.N64AudioPendingReport);
         SourceSafeOutputFile.WriteTransactionally(reportPath, sources,
             path => File.WriteAllText(path, pendingJson), cancellationToken);
 
         var written = 0;
-        var failures = new List<object>();
+        var failures = new List<N64AudioReportFailure>();
         for (var index = 0; index < entries.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -132,24 +116,15 @@ internal static class N64AudioOutput
                                            or UnauthorizedAccessException or NotSupportedException
                                            or ArgumentException or OverflowException)
             {
-                failures.Add(new { entry.Id, Error = ex.Message });
+                failures.Add(new N64AudioReportFailure(entry.Id, ex.Message));
             }
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var json = JsonSerializer.Serialize(new
-        {
-            SchemaVersion = 1,
-            CompletionState = failures.Count == 0 ? "completed" : "completedWithFailures",
-            Scope = FidelityNotice,
-            catalog.Identity,
-            catalog.HasPinnedCueMap,
-            catalog.CueMapUnavailableReason,
-            Entries = entries,
-            SamplesWritten = written,
-            UnavailableEntries = unavailable,
-            Failures = failures
-        }, JsonOptions);
+        var json = JsonSerializer.Serialize(new N64AudioCompletedReport(1,
+            failures.Count == 0 ? "completed" : "completedWithFailures", FidelityNotice,
+            catalog.Identity, catalog.HasPinnedCueMap, catalog.CueMapUnavailableReason,
+            entries, written, unavailable, failures), N64AudioReportJsonContext.CamelCase.N64AudioCompletedReport);
         SourceSafeOutputFile.WriteTransactionally(reportPath, sources,
             path => File.WriteAllText(path, json), cancellationToken);
         return new AudioConvertResult
