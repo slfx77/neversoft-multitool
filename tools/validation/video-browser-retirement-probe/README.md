@@ -2,6 +2,22 @@
 
 Source-only audio extension: **unbuilt and unexecuted**. Earlier video/bitmap evidence does not qualify it.
 
+The explicit Shared library-reference correction is **UNBUILT / UNEVALUATED**.
+The retained `gui-source-r3/windows-probe-build.log` reports WMC1006 for RID-specific
+WinUI/Direct3D12 paths; their existing library producers use non-RID paths. Local .NET SDK
+10.0.401 `Microsoft.PackageDependencyResolution.targets:489-494` adds transitive project
+references without the application's clear-RID edge metadata; `Microsoft.Common.CurrentVersion.targets:2133-2140`
+then queries their target paths even with `BuildProjectReferences=false`. The probe now declares
+both edges using the application's exact clear-RID library contract. WinUI is directly used by
+the controls/resources; Direct3D12 satisfies NMT's metadata/XAML dependency, without claiming
+direct renderer coverage. The RID-specific application reference remains unchanged.
+
+The next coordinated check is only the corrected probe graph evaluation and probe-project build
+with `BuildProjectReferences=false`, followed by source/deployment binding and optional audio's
+nine observations. Existing application builds and portable tests are retained; protected
+dependencies must remain unchanged. The failed receipts remain historical and no audio run is
+qualified by this source correction.
+
 The existing executable accepts a new JSON receipt path followed by at most one optional mode:
 
 - No flag: unchanged video scenarios.
