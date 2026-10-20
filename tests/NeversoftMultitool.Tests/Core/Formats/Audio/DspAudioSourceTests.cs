@@ -197,9 +197,9 @@ public sealed class DspAudioSourceTests
         while (true)
         {
             var pending = source.ReadAsync(buffer, Token);
-            if (!pending.IsCompleted)
+            if (!pending.IsCompletedSuccessfully)
             {
-                throw new InvalidOperationException("DSP allocation witness requires synchronous read completion.");
+                throw new InvalidOperationException("DSP allocation witness requires synchronous successful read completion.");
             }
             var read = pending.GetAwaiter().GetResult();
             if (read == 0)
@@ -209,9 +209,9 @@ public sealed class DspAudioSourceTests
             frames += read;
         }
         var retirement = source.DisposeAsync();
-        if (!retirement.IsCompleted)
+        if (!retirement.IsCompletedSuccessfully)
         {
-            throw new InvalidOperationException("Borrowed DSP allocation witness requires synchronous retirement.");
+            throw new InvalidOperationException("Borrowed DSP allocation witness requires synchronous successful retirement.");
         }
         retirement.GetAwaiter().GetResult();
         return frames;

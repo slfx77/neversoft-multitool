@@ -9,7 +9,7 @@
       "line": 99,
       "column": 74,
       "rule": "S5034",
-      "sourceSha256": "5dc81d141e30ccc574955f33d3b24086c4847c5f0e9f0430b099657aad5f3a45",
+      "sourceSha256": "1593ca086fd7b884e4622040d68e2ad8f0b9038f3b61571c7d81cb4d6b5f49bf",
       "sourceLine": "Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() => source.ReadAsync(new float[1], Token).AsTask()));",
       "rationale": "Independent ReadAsync invocations return distinct ValueTask instances, each consumed once. The faulted-read assertion, readable-state rejection and post-seek literal PCM checks intentionally exercise separate calls; no ValueTask instance is reused."
     },
@@ -18,7 +18,7 @@
       "line": 115,
       "column": 85,
       "rule": "S5034",
-      "sourceSha256": "5dc81d141e30ccc574955f33d3b24086c4847c5f0e9f0430b099657aad5f3a45",
+      "sourceSha256": "1593ca086fd7b884e4622040d68e2ad8f0b9038f3b61571c7d81cb4d6b5f49bf",
       "sourceLine": "var failure = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => source.SeekAsync(15, cancellation.Token).AsTask());",
       "rationale": "SeekAsync and ReadAsync invocations return distinct ValueTask instances, consumed once each. The canceled replay and subsequent read rejection test partial-state admission independently; replay recovery and literal values remain asserted."
     },
@@ -27,7 +27,7 @@
       "line": 140,
       "column": 21,
       "rule": "S5034",
-      "sourceSha256": "5dc81d141e30ccc574955f33d3b24086c4847c5f0e9f0430b099657aad5f3a45",
+      "sourceSha256": "1593ca086fd7b884e4622040d68e2ad8f0b9038f3b61571c7d81cb4d6b5f49bf",
       "sourceLine": "var first = source.DisposeAsync().AsTask();",
       "rationale": "Two DisposeAsync invocations return separate ValueTask wrappers around the deliberately coalesced active retirement Task. Each wrapper is converted once with AsTask; Assert.Same verifies shared in-flight retirement while the gated input close is pending."
     },
