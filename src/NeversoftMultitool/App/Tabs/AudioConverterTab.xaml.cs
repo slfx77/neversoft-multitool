@@ -4,6 +4,7 @@ using Microsoft.UI.Dispatching;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.Media.Playback;
@@ -63,7 +64,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private bool _previewShutdownObserved;
     private CancellationTokenSource? _scanCts;
     private ExploreSourceLifetime? _source;
-    private readonly List<ExploreSourceLifetime> _retiredSources = [];
+    private readonly RetainedAsyncDisposal _retiredSources = new();
+    private readonly List<ExploreSourceLifetime> _pendingSourceRetirements = [];
     private Task _scanTask = Task.CompletedTask;
     private Task _metadataTask = Task.CompletedTask;
     private Task? _resetTask;
@@ -202,8 +204,24 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         {
             return _resetTask;
         }
-        _resetTask = ResetSourceAsync();
-        return _resetTask;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _resetTask = completion.Task;
+        _ = CompleteResetAsync(completion);
+        return completion.Task;
+    }
+
+    /// <summary>Publishes the original reset outcome on the marker installed before any cleanup or native callback.</summary>
+    /// <param name="completion">The completion already retained by overlapping or reentrant source changes.</param>
+    /// <returns>Completion after the existing reset and its independent cleanup attempts settle.</returns>
+    private async Task CompleteResetAsync(TaskCompletionSource completion)
+    {
+        try
+        {
+            await ResetSourceAsync();
+            completion.TrySetResult();
+        }
+        catch (OperationCanceledException error) { completion.TrySetCanceled(error.CancellationToken); }
+        catch (Exception error) { completion.TrySetException(error); }
     }
 
     /// <summary>Closes admission, cancels the current conversion policy, and drains all readers before release.</summary>
@@ -218,7 +236,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         _expandRequestVersion++;
         if (source is not null)
         {
-            _retiredSources.Add(source);
+            _pendingSourceRetirements.Add(source);
         }
         List<Exception> failures = [];
         var browserDrain = _browser.ClearAsync();
@@ -267,16 +285,33 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             }
             catch (Exception error) { failures.Add(error); }
         }
-        foreach (var retired in _retiredSources.ToArray())
+        // The scan can transfer a queued root behind a failed child while this reset drains it.
+        // Register only the remaining roots after every scan/preview reader has settled.
+        var pending = _pendingSourceRetirements.ToArray();
+        var firstAttempts = new IAsyncDisposable?[pending.Length];
+        for (var index = 0; index < pending.Length; index++)
         {
             try
             {
-                await retired.DisposeAsync();
-                _retiredSources.Remove(retired);
+                firstAttempts[index] = _retiredSources.Own(pending[index]);
+                _pendingSourceRetirements.Remove(pending[index]);
             }
             catch (Exception error) { failures.Add(error); }
         }
-        if (failures.Count == 0 && Directory.Exists(_tempDir))
+        // Initial handles are all registered before retry callbacks; fresh failures wait for a later reset.
+        try { await _retiredSources.RetryFailedAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        foreach (var attempt in firstAttempts)
+        {
+            if (attempt is null)
+            {
+                continue;
+            }
+            try { await attempt.DisposeAsync(); }
+            catch (Exception error) { failures.Add(error); }
+        }
+        if (failures.Count == 0 && !_retiredSources.HasPending && _pendingSourceRetirements.Count == 0
+            && Directory.Exists(_tempDir))
         {
             // All readers, native requests and waveform cursors have drained. This pane's obsolete
             // auditions no longer need to occupy disk space until the application closes.
@@ -370,7 +405,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             try
             {
                 // This generated directory belongs only to this pane; never remove another instance's previews.
-                if (_mediaDisposed && _playerDisposed && _retiredPreviewOwners.Count == 0 && Directory.Exists(_tempDir))
+                if (_mediaDisposed && _playerDisposed && _retiredPreviewOwners.Count == 0
+                    && !_retiredSources.HasPending && _pendingSourceRetirements.Count == 0 && Directory.Exists(_tempDir))
                 {
                     Directory.Delete(_tempDir, true);
                 }
@@ -526,7 +562,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             if (AudioSourceInput.GetRetirement(error) is { } retirement)
             {
                 failedInputs = new MediaInputOwner(retirement, source);
-                _retiredSources.Remove(source);
+                _pendingSourceRetirements.Remove(source);
                 await RetainFailedAudioProbeAsync(error, failedInputs);
             }
             // Source or selection replacement cancels obsolete work without publishing an error.
@@ -536,7 +572,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             if (AudioSourceInput.GetRetirement(error) is { } retirement)
             {
                 failedInputs = new MediaInputOwner(retirement, source);
-                _retiredSources.Remove(source);
+                _pendingSourceRetirements.Remove(source);
                 await RetainFailedAudioProbeAsync(error, failedInputs);
             }
             Trace.TraceError("Audio scan failed: {0}", error);
@@ -550,7 +586,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             // Reset can already have nulled _source and queued this lifetime while its scan was draining.
             if (failedInputs is not null)
             {
-                _retiredSources.Remove(source);
+                _pendingSourceRetirements.Remove(source);
             }
             if (!published && ReferenceEquals(_source, source))
             {
@@ -558,16 +594,18 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 _sourceReady = false;
                 if (failedInputs is null)
                 {
-                    _retiredSources.Add(source);
+                    _pendingSourceRetirements.Add(source);
                 }
                 try { await _browser.ClearAsync(); }
                 catch (Exception error) { Trace.TraceError("Audio artwork scan cleanup failed: {0}", error); }
-                if (failedInputs is null)
+                if (failedInputs is null && _resetTask is not { IsCompleted: false })
                 {
                     try
                     {
-                        await source.DisposeAsync();
-                        _retiredSources.Remove(source);
+                        // An overlapping reset owns the drain; otherwise retire only this unpublished root.
+                        var retirement = _retiredSources.Own(source)!;
+                        _pendingSourceRetirements.Remove(source);
+                        await retirement.DisposeAsync();
                     }
                     catch (Exception error) { Trace.TraceError("Audio scan cleanup failed: {0}", error); }
                 }

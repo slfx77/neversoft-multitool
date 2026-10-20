@@ -1,0 +1,204 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-20T04:47:02.470062+00:00",
+  "baseCommit": "e9a023cfe93cdc7ab8bf26a4532ca68caf5de9ac",
+  "scope": "One Windows-only runtime file: five changed/new authored methods and two ownership field declarations. No new/changed authored lambda, test, decoder, portable lifetime framework or Shared source/pin. Native probe is separately owned.",
+  "status": "SOURCE CANDIDATE: UNBUILT / UNEXECUTED. No SDK/test/native GUI/source-PDB/performance/platform/release acceptance.",
+  "callableCount": 5,
+  "declarationCount": 2,
+  "rangeCount": 12,
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs",
+      "sourceSha256": "bc43d4ca8976c3c150bf134d082bcd05fbdb421d684ccc8e15f17bb222fe1155",
+      "byteLength": 114769,
+      "lineEndings": "CRLF"
+    }
+  ],
+  "inputDefinitions": {
+    "P": "Raw pending roots at post-reader-drain transfer. List.Remove contributes O(P^2) worst-case bookkeeping.",
+    "R": "Shared registry entries examined during failed-only snapshot; dictionary admission/removal usual expected O(1).",
+    "L": "Existing independent preview owners; unchanged ToArray/Remove loop O(L^2) worst-case bookkeeping.",
+    "W": "Tracked scan/metadata/preview/playback/conversion/browser/child tasks and snapshots.",
+    "N": "Existing accepted scan entries; actual archive/parser discovery is T_scan/S_scan.",
+    "T_reset/S_reset": "Whole ResetSourceAsync estimate, including existing reader drains and source dependency cleanup.",
+    "T_cleanup/S_cleanup": "Actual retries, fresh source cleanup, held leases and nested resources; no constant-duration assumption.",
+    "T_native/S_native": "Existing gallery/property/media/cancellation callbacks and player cleanup, external and potentially reentrant.",
+    "T_delete": "Recursive deletion of pane-private preview directory, external filesystem cost.",
+    "T_drain/S_drain": "Existing tracked-operation cancellation and reader completion, external duration.",
+    "S_error": "Original exception graphs, aggregate lists, stack data and completion state."
+  },
+  "sharedApi": {
+    "pin": "15d3458e67a4feb407f10175684ff40049069606",
+    "entries": [
+      "RetainedAsyncDisposal.Own(IAsyncDisposable?)",
+      "RetainedAsyncDisposal.RetryFailedAsync()",
+      "RetainedAsyncDisposal.HasPending",
+      "IAsyncDisposable.DisposeAsync on captured returned handle"
+    ],
+    "sourceFiles": [
+      {
+        "path": "src/Slfx77.Multitool.Core/Lifetime/RetainedAsyncDisposal.cs",
+        "sourceSha256": "0e5608e069c5671ffca4100914482a081a7b28d6d84876d22eacbb4ec9ea49d0",
+        "byteLength": 8126
+      },
+      {
+        "path": "src/Slfx77.Multitool.Core/Lifetime/RetainedAsyncDisposalAttempt.cs",
+        "sourceSha256": "35ac25472bf17ed99d699787f64a278ae4e9c539e2565f0385138cb8a22150c9",
+        "byteLength": 2748
+      },
+      {
+        "path": "src/Slfx77.Multitool.Core/Lifetime/RetainedAsyncDisposalLease.cs",
+        "sourceSha256": "04b7646be21ef04de663a63429453fef04a2ee9a1ab73d95a6dd011d52946c92",
+        "byteLength": 1556
+      }
+    ],
+    "boundary": "Shared retains root-source cleanup failures and forgets successes; application retains raw pending roots only until scan/preview drains can finish ownership transfer. Existing preview-owner collection, decoder/parser/source lease behavior, conversion ordering, checks, focus and selection remain unchanged."
+  },
+  "deliberateOverlapRepair": "Old _resetTask = ResetSourceAsync() exposed synchronous reentry before assignment. TCS task now publishes before reset starts; overlaps join it. Current root queues before callbacks and registry transfer waits for scan/preview drain so failed scan can preserve its child-before-source chain.",
+  "errorSemantics": "Caught cancellation/cleanup remains original Audio source retirement AggregateException. Escaping OCE mirrors canceled task status/token; other exceptions remain faulted with original object. TCS cancellation does not claim original awaited OCE identity. No fresh failure retried in same reset.",
+  "preservation": {
+    "scanWorkerLambda": "Exact existing discovery lambda text unchanged against base. No new worker or scheduling.",
+    "unchangedScopes": [
+      "Existing _retiredPreviewOwners collection and failed-child-before-source ownership",
+      "ExploreSourceLifetime and held conversion/source leases",
+      "Native playback, preview generation, conversion/media retirement ordering",
+      "Archive/loose decoding, source identity, checks, focus, metadata and token guards"
+    ],
+    "tests": "No source-text tests. Actual native held-lease, explicit retry, synchronous reentry and temp-retention probe is separate and unexecuted."
+  },
+  "methodology": {
+    "ranges": "Zero-based raw UTF-8 byte offsets; inclusive lines. Balanced declaration/body ranges include braces. Two field declarations have exact ranges. No broad repository review.",
+    "qualification": "Source/diff/hash/range inspection only; no SDK, tests/discovery, decoder/native/GUI/process or Git mutation."
+  },
+  "reviews": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs",
+      "callable": "AudioConverterTab.ResetExploreAsync",
+      "kind": "method",
+      "componentChange": "new or changed authored body",
+      "line": 201,
+      "endLine": 211,
+      "sourceSha256": "bc43d4ca8976c3c150bf134d082bcd05fbdb421d684ccc8e15f17bb222fe1155",
+      "callableSha256": "d64cf4f712b657c7357f8dcfd3bbb2b7e3b8be5cd39d74f93ac2295202588aa5",
+      "callableByteOffset": 10864,
+      "callableByteLength": 373,
+      "bodySha256": "c59fbf7a38bbe200ef76ff89e0ebca41dbc230b98b144f7ec572321eae26ef80",
+      "bodyByteOffset": 10903,
+      "bodyByteLength": 334,
+      "time": "O(1) setup plus synchronous prefix of T_reset until first yield",
+      "auxiliarySpace": "O(1) marker plus S_reset",
+      "assumptionsAndExternalCosts": "Installs the completion marker BEFORE ResetSourceAsync can invoke native/user callbacks. Overlapping and synchronous reentrant calls join the same reset. No scheduler, automatic retry, cancellation source or new generation.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs",
+      "callable": "AudioConverterTab.CompleteResetAsync",
+      "kind": "method",
+      "componentChange": "new or changed authored body",
+      "line": 216,
+      "endLine": 225,
+      "sourceSha256": "bc43d4ca8976c3c150bf134d082bcd05fbdb421d684ccc8e15f17bb222fe1155",
+      "callableSha256": "912efe2933ef4d6341509b5c7ad8481c66f1dafd5eddcacec0387b5ab76443f6",
+      "callableByteOffset": 11600,
+      "callableByteLength": 376,
+      "bodySha256": "68d427c1aa52d3bb91f74f7ae2d05607529c52fa2186e1d41bdd6ea2e20316b4",
+      "bodyByteOffset": 11676,
+      "bodyByteLength": 300,
+      "time": "O(T_reset)",
+      "auxiliarySpace": "O(S_reset + S_error)",
+      "assumptionsAndExternalCosts": "Mirrors success, original non-cancellation exception and escaping cancellation status/token onto the prepublished marker. Caught cleanup/cancellation remains the existing AggregateException. Native/property publication in the prefix can escape; TrySetCanceled preserves Task.IsCanceled/token without promising original awaited OCE object/type.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs",
+      "callable": "AudioConverterTab.ResetSourceAsync",
+      "kind": "method",
+      "componentChange": "new or changed authored body",
+      "line": 229,
+      "endLine": 325,
+      "sourceSha256": "bc43d4ca8976c3c150bf134d082bcd05fbdb421d684ccc8e15f17bb222fe1155",
+      "callableSha256": "cc854266e2eb2c8b94e7a130baca69992a7ba76f02ae9df1f61e089f1ecaa81f",
+      "callableByteOffset": 12223,
+      "callableByteLength": 4016,
+      "bodySha256": "1f08f50a288b6b22a32aeefd8dd209aed46acb37cf089d42b0e55f19bcd4030a",
+      "bodyByteOffset": 12266,
+      "bodyByteLength": 3973,
+      "time": "O(P^2 + R + L^2 + W + T_drain + T_native + T_cleanup + T_delete)",
+      "auxiliarySpace": "O(P + R + L + W + S_drain + S_cleanup + S_error)",
+      "assumptionsAndExternalCosts": "Shared retains root-source cleanup failures and forgets successes; application retains raw pending roots only until scan/preview drains can finish ownership transfer. Existing preview-owner collection, decoder/parser/source lease behavior, conversion ordering, checks, focus and selection remain unchanged. Queue transfer precedes callbacks; all first handles register after reader drain and before older-failed retry. Own uses reference-keyed dictionary bookkeeping; queue List.Remove is linear per root. RetryFailed snapshots only already-failed entries, excluding new active handles; each captured fresh handle is then attempted once. New failures wait for later reset. Temp deletion requires no pending/raw or registry owner plus original zero-failure condition. Existing independent preview owners are visited first and their failure/aggregate handling is untouched. Disk deletion and callbacks are external.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs",
+      "callable": "AudioConverterTab.CompleteDisposalAsync",
+      "kind": "method",
+      "componentChange": "new or changed authored body",
+      "line": 354,
+      "endLine": 422,
+      "sourceSha256": "bc43d4ca8976c3c150bf134d082bcd05fbdb421d684ccc8e15f17bb222fe1155",
+      "callableSha256": "bfb273acae15f5a156160970df9c5bfc1b346c57138c15aec6656f1c29530d0d",
+      "callableByteOffset": 17677,
+      "callableByteLength": 3068,
+      "bodySha256": "faa37804ac8e147788efd2ef1fc04e8e021fe81a9779e929177f6dfd93658774",
+      "bodyByteOffset": 17756,
+      "bodyByteLength": 2989,
+      "time": "O(T_reset + T_preview + T_browser + T_conversion + T_native + T_delete)",
+      "auxiliarySpace": "O(S_reset + S_preview + S_browser + S_conversion + S_native + S_error)",
+      "assumptionsAndExternalCosts": "Only final private-temp deletion additionally requires no registry-retained or raw pending root. Existing independent cleanup visits, event detachment, layout failure retention, native/player ordering and disposal outcome handling are unchanged. Actual full-tab shutdown acceptance is pending.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs",
+      "callable": "AudioConverterTab.RunAudioScanAsync",
+      "kind": "method",
+      "componentChange": "new or changed authored body",
+      "line": 522,
+      "endLine": 615,
+      "sourceSha256": "bc43d4ca8976c3c150bf134d082bcd05fbdb421d684ccc8e15f17bb222fe1155",
+      "callableSha256": "4154812ed75f692f2d4ad98ff38d3aa2a6b44cdcf3c7a0e0e13330ef89b730af",
+      "callableByteOffset": 25941,
+      "callableByteLength": 4022,
+      "bodySha256": "5ecfe5f343aca7aa0caefcb6f360e76e4286f83fd41fd747feb5c54dc5a3ea49",
+      "bodyByteOffset": 26111,
+      "bodyByteLength": 3852,
+      "time": "O(T_scan + N + P + T_browser + T_cleanup)",
+      "auxiliarySpace": "O(S_scan + N + P + R + S_browser + S_cleanup + S_error)",
+      "assumptionsAndExternalCosts": "Existing discovery stays off-thread. Marked scan failures move source behind the existing failed-input owner and remove it from RAW pending queue before registry transfer. Unpublished roots queue before native clear. If reset is draining this scan, the queue retains its root for post-drain transfer; otherwise one captured Shared handle receives one initial cleanup. Fresh root failures are retained without immediate RetryFailedAsync. Existing token/publication checks, metadata, checks and source identity remain. The Task.Run discovery lambda itself is unchanged.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    }
+  ],
+  "declarations": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs",
+      "declaration": "AudioConverterTab._retiredSources",
+      "line": 67,
+      "endLine": 67,
+      "sourceSha256": "bc43d4ca8976c3c150bf134d082bcd05fbdb421d684ccc8e15f17bb222fe1155",
+      "declarationSha256": "a90517b03f2383ee7c3a1def693211d688d435a5689bf33b59220da5cc881a43",
+      "declarationByteOffset": 3274,
+      "declarationByteLength": 63,
+      "review": "One pinned Shared registry per pane; retains exact root, active first handle, running/failed cleanup. Registration is passive; no extra source/lease owner."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs",
+      "declaration": "AudioConverterTab._pendingSourceRetirements",
+      "line": 68,
+      "endLine": 68,
+      "sourceSha256": "bc43d4ca8976c3c150bf134d082bcd05fbdb421d684ccc8e15f17bb222fe1155",
+      "declarationSha256": "1b64f45319381c587d67ea409f2f06e5cb8a5b99eb1422c88be04b0e2beacd3b",
+      "declarationByteOffset": 3343,
+      "declarationByteLength": 76,
+      "review": "Raw roots await reader drain so failed scan can preserve its child-before-source chain. Not a second failed-cleanup registry."
+    }
+  ],
+  "acceptancePending": [
+    "Windows compilation and source/PDB correspondence at final source.",
+    "Actual native source lease drains before root close.",
+    "Failed root receives one attempt per explicit reset; temp survives until success.",
+    "Synchronous reentry joins published task without duplicate source close.",
+    "Marked scan keeps failed-child-before-source ownership.",
+    "Full-tab shutdown, source replacement, playback/codecs, selection continuity, performance/platform/release."
+  ]
+}
