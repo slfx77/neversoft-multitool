@@ -1,13 +1,17 @@
 # Bounded prepared-SND PCM candidate
 
-**SOURCE ONLY — UNBUILT / UNEXECUTED.** Base NMT checkpoint:
+**R1 RUNTIME BUILD ACCEPTED; TEST SOURCE QUALITY FAILED; TESTS/BINDING UNRUN.** Base NMT checkpoint:
 `1c01c7af7207db5f34b41b7a15d5611384bd7735`; exact Shared pin:
 `15d3458e67a4feb407f10175684ff40049069606`. Scope is the public byte-array
 `Thug2PcSndDecoder.ConvertToWav` body/XML, new `Thug2PcSndBytePcmTests.cs`,
 this note and the [bounded callable review](complexity/snd-prepared-bounded-pcm-20261020.json).
-No SDK, build, analyzer, test/discovery, native/GUI, admission, lease or queue
-work was performed. This candidate does not update a consumer pin or establish
-qualification, application-wide M6 completion, playback or release acceptance.
+R1 at NMT `a4f3884c` passes the portable Full runtime build315warnings/0errors
+with zero changed-source findings. Its test-project build633/0 fails strict
+source quality on one S6966 in the async prepared-operation fixture. All60 cases
+and source binding remain unrun. The current one-call test correction below is
+**UNBUILT / UNEXECUTED** and performs no SDK, discovery, test, native/GUI,
+admission, lease or queue work. No consumer pin, application-wide M6, playback
+or release acceptance is implied.
 
 The byte compatibility method previously decoded all samples into one `short[]`
 before passing them to the existing Shared-backed WAV writer. It now wraps the
@@ -55,3 +59,21 @@ failure retaining its result/message. The array-allocation regression is authore
 but unexecuted. Existing `Thug2PcSndSourceTests.PreparedPayloadCannotOpenOriginalSource`,
 source-window tests, public executable-oracle codec tests and output-stem tests
 are unchanged and remain focused future entry points.
+
+## R1 result and test-only source correction
+
+The sole emitted component finding is S6966 at the async
+`PreparedOperationKeepsPayloadAndSourceOwnership` file assertion. It now awaits
+`File.ReadAllBytesAsync(..., token)` with the existing TestContext-derived token.
+All assertions, six new method declarations/16 cases and the full selected
+60-case/30-method inventory remain unchanged. Production source retains its
+accepted R1 bytes; no runtime rebuild is needed for this test-only correction.
+
+Original R1 seal `60cfbf2e172b7d0ef828241fbc14713dc7ab36b3164fb9e1c1589a54827c2edf`,
+build logs and receipts remain untouched under canonical Shared
+`TestOutput/nmt-snd-prepared-bounded-pcm-20261020/qualification-r1/`. Neither the
+failed test quality gate nor the unexecuted allocation test is relabeled.
+The compact unsealed `qualification-r2/` successor plans one test-project build,
+the same60 cases and source binding while guarding the actual accepted R1
+runtime, unchanged Shared15d producers and original R9 Windows evidence.
+No R2 build, tests, binding, resource action or seal has occurred.
