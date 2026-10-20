@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "qualifiedSource": "6b4410ed6b90d5fd54723ebbc2ad166bd536cb95",
+  "sharedPin": "7acd9f2d2f9c19b2647b370a30d4ee64d858ee95",
+  "runtimeBuild": {
+    "warnings": 313,
+    "errors": 0,
+    "seconds": 162.56,
+    "affectedFindings": 0
+  },
+  "testBuild": {
+    "warnings": 632,
+    "errors": 0,
+    "seconds": 105.54,
+    "affectedFindings": 0
+  },
+  "tests": {
+    "cases": 103,
+    "methods": 66,
+    "passed": 103,
+    "failed": 0,
+    "skipped": 0,
+    "reportedSeconds": 2.666,
+    "classCounts": {
+      "NeversoftMultitool.Tests.Core.Formats.Audio.N64AdpcmDecoderTests": 4,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.N64RomAudioSessionTests": 8,
+      "NeversoftMultitool.Tests.CLI.N64AudioOutputTests": 21,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.N64BoundedStereoExportTests": 13,
+      "NeversoftMultitool.Tests.CLI.N64AudioDecodeCommandTests": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.N64RomAudioCatalogTests": 23,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.N64SoundToolsEffectPcmRendererTests": 11,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.N64BoundedMonoExportTests": 22
+    },
+    "exitCode": 0,
+    "processAbsent": true,
+    "leaseReleased": true
+  },
+  "sourceBinding": {
+    "executableDocuments": 15,
+    "occurrences": 22,
+    "metadataRecordSeparatelyRawGuarded": true,
+    "producerDeploymentExecutionMatched": true
+  },
+  "portableQualificationAccepted": true,
+  "nativePlaybackVerified": false,
+  "listeningVerified": false,
+  "wholeApplicationAccepted": false,
+  "history": [
+    "Original123total was an arithmetic error; unchanged eight class counts sum103. First run103passed/0failed exited9 for its minimum123 policy. Preserved.",
+    "Corrected R2 runs same selectors/assertions/products:103/66 pass0fail/skip. Its passive binder initially lacked Get-Sha256; that failure stays in its raw receipt.",
+    "Binding-only successor supplies existing passive hash dependency and passes without another compile/test/native run."
+  ],
+  "limits": [
+    "Prepared mono/stereo arrays removed; encoded catalog/control/source storage and public array-returning APIs remain.",
+    "Warm calling-thread allocation assertion passes below256KiB for1,048,576stored frames; no exact value logged and no process-memory bound inferred.",
+    "Full runtime/test builds only, unchanged Media product retained. No Windows/native/listening/corpus/platform/release qualification."
+  ],
+  "evidence": {
+    "inputs.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-n64-bounded-mono-20261020\\inputs.json",
+      "sha256": "14b7008e9c000465941a1483d9ddda81141487a243da71c4fcc640045f2412b2",
+      "bytes": 12078
+    },
+    "runtime-build.log.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-n64-bounded-mono-20261020\\runtime-build.log.json",
+      "sha256": "049799f6b0516447b3ba4f1de6a152cbdc94a8a27374a5cbe98992a1302c5032",
+      "bytes": 676
+    },
+    "tests-build.log.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-n64-bounded-mono-20261020\\tests-build.log.json",
+      "sha256": "2c265e935becd0a979fb3f46d8f88ff6a39eece495159af8a367c5db5fadbba3",
+      "bytes": 688
+    },
+    "case-result.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-n64-bounded-mono-20261020\\case-result.json",
+      "sha256": "5879eaa1334eef87250b951da2f30662d7e63c2d3e21596efd3d953614ebbb4f",
+      "bytes": 3849
+    },
+    "qualification-r2-exact-count/tests-plan.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-n64-bounded-mono-20261020\\qualification-r2-exact-count\\tests-plan.json",
+      "sha256": "1bc309ee39da0d34456239dfb6c15412423d01d8cdea31b627a4e3e70c0bbe7a",
+      "bytes": 3046
+    },
+    "qualification-r2-exact-count/case-result.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-n64-bounded-mono-20261020\\qualification-r2-exact-count\\case-result.json",
+      "sha256": "6576c68bb7f9635c617a7fd0780e56a8310c29a244624ae72c25a97e4e03a7dd",
+      "bytes": 4145
+    },
+    "qualification-r2-exact-count/cases.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-n64-bounded-mono-20261020\\qualification-r2-exact-count\\cases.json",
+      "sha256": "9e3305cc7169c09cc51117cc8c64c0bf73d28693072fa4204d9e5526a6023606",
+      "bytes": 99173
+    },
+    "qualification-r2-exact-count/source-correspondence.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-n64-bounded-mono-20261020\\qualification-r2-exact-count\\source-correspondence.json",
+      "sha256": "c4b248579baf83749ae5f7945f38de034a27150c0c43bdbc7a52f9fbaf7589a8",
+      "bytes": 9427
+    }
+  }
+}
