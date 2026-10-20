@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using NeversoftMultitool.Core.BinaryIO;
 
@@ -497,6 +498,10 @@ public static class KatExtractor
     /// <exception cref="ArgumentException">PCM exceeds the existing exact writer's runtime byte-array limit.</exception>
     /// <exception cref="IOException">Input, directory creation, direct output or output closure fails.</exception>
     /// <exception cref="OperationCanceledException">Decoding is canceled; the direct current output may remain partial.</exception>
+    [SuppressMessage("Usage", "S3928",
+        Justification = "Retains the legacy exact WAV writer's samples parameter name, message and pre-output validation order.")]
+    [SuppressMessage("Usage", "CA2208:Instantiate argument exceptions correctly",
+        Justification = "This internal helper preserves the public writer error contract; renaming samples would change that contract.")]
     private static void WriteEntryWav(Stream input, KatEntry entry, int bytes, long frames, string path,
         CancellationToken cancellationToken)
     {
@@ -532,7 +537,16 @@ public static class KatExtractor
     {
         var remaining = bits is 0 or 16 ? bytes / 2 * 2 : bytes;
         var encoded = new byte[Math.Min(remaining, 16 * 1024)];
-        var pcm = new byte[encoded.Length * (bits == 4 ? 4 : bits == 8 ? 2 : 1)];
+        var pcmExpansion = 1;
+        if (bits == 4)
+        {
+            pcmExpansion = 4;
+        }
+        else if (bits == 8)
+        {
+            pcmExpansion = 2;
+        }
+        var pcm = new byte[encoded.Length * pcmExpansion];
         input.Position = offset;
         var stepSize = 127;
         var history = 0;
