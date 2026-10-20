@@ -1,0 +1,1575 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-20T07:39:46.481300+00:00",
+  "baseCommit": "7841338166bfe1d7aa0c839ca0c16ee3e15c4f9b",
+  "sharedPin": "15d3458e67a4feb407f10175684ff40049069606",
+  "status": "SOURCE CANDIDATE ONLY: UNBUILT / UNEXECUTED. No SDK, build, test, native, admission, queue or benchmark.",
+  "scope": "Three selected-VAB/mono-writer runtime sources, every new authored test callable/declaration, scoped notes and this ledger only. No global audio/M6 clearance.",
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VabExtractor.cs",
+      "sourceSha256": "ade13b71e12070b4b0f1f7c426250bd441e9de1f54ab7783b5cde8709b596cd3",
+      "byteLength": 31975,
+      "lineEndings": "CRLF"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VagDecoder.cs",
+      "sourceSha256": "984241e223e3387f58f0fe43b5e34283959908e0b2cb60956354406ae69279b1",
+      "byteLength": 35138,
+      "lineEndings": "CRLF"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/SpuAdpcm.cs",
+      "sourceSha256": "86ec49cfe22180f75d4508893319d11bd6b52c9fe16b53a53ccd587f3c76ace6",
+      "byteLength": 10933,
+      "lineEndings": "CRLF"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "byteLength": 16575,
+      "lineEndings": "LF"
+    }
+  ],
+  "callableCount": 30,
+  "declarationCount": 26,
+  "counts": {
+    "newTestMethods": 9,
+    "newDeclaredCases": 22,
+    "runtimeCallableBodies": 8,
+    "testCallableBodies": 22,
+    "preservedAffectedBodies": 7
+  },
+  "inputDefinitions": [
+    "S/A: VAB declared/observed selected bytes0<=A<=S<=524280; N: standalone VAG encoded extent under existing admission.",
+    "B: complete blocks through first end marker; F=28B mono frames and P=2F sample bytes. VAB F<=917476/P<=1834952; standalone VAG uses its existing caller-count and Array.MaxLength cap.",
+    "M/S_layout: unchanged VAB layout/program/tone work/storage; I<=256 bank slots.",
+    "D=65536: drain scratch; C=4096: existing counter stack window; W=149760: maximum moved mono-writer array bytes.",
+    "T_io/T_close/T_assert: external stream/filesystem/retirement and xUnit enumeration/diagnostic costs."
+  ],
+  "methodology": {
+    "parser": "Local tree-sitter C# only; zero ERROR or missing nodes. No compiler/test discovery/execution.",
+    "ranges": "Zero-based exact raw byte offsets, end exclusive; one-based inclusive lines. Declaration includes authored attributes; body includes block/arrow/expression. Overlapping nested ranges are intentional.",
+    "historicalCoverage": "Prior VAB/VAG ledgers are preserved. No historical whole-file hash is relabeled as fresh review; only exact current ranges below are reviewed. Preserved body identities compare normalized baseline/current bytes with both raw ranges reported.",
+    "allocationLimits": "Drain<=65536 bytes and count4096 stack; moved writer149760 byte arrays. Conservative sum of these windows219392 bytes, excluding metadata, source capture, GC retention, stream/runtime buffers and disk. Per-selected analytical bound only; not measured application RAM/performance."
+  },
+  "movedWriter": {
+    "fromPath": "src/NeversoftMultitool/Core/Formats/Audio/VagDecoder.cs",
+    "baselineCommit": "7841338166bfe1d7aa0c839ca0c16ee3e15c4f9b",
+    "baselineGitSourceSha256": "164046962e3b13756b01d2b65b7d33a4f60159f6891ee1f33021b8be542899d6",
+    "baselineGitDeclarationRange": {
+      "kind": "declaration",
+      "startByte": 17233,
+      "endByteExclusive": 19060,
+      "sha256": "72e5aa46394791d85b1cee0acfa4935a76bd31c4224a9b790c926f5da514ac1b"
+    },
+    "baselineGitBodyRange": {
+      "kind": "body",
+      "startByte": 17374,
+      "endByteExclusive": 19060,
+      "sha256": "c3f25ed703b10fae2984420c921afa4a2b969b87ad809008e28841bd41703953"
+    },
+    "toPath": "src/NeversoftMultitool/Core/Formats/Audio/SpuAdpcm.cs",
+    "currentDeclarationRange": {
+      "kind": "declaration",
+      "startByte": 6964,
+      "endByteExclusive": 8825,
+      "sha256": "5f5284e5b045a918df3a001bdc0a2d55df08d0bc2f07ae2105b3261c02f4eb56"
+    },
+    "currentBodyRange": {
+      "kind": "body",
+      "startByte": 7108,
+      "endByteExclusive": 8825,
+      "sha256": "7f07fd7d4c6608924c7853ce316a6f1c1b4b5225819f985b615574f6079e5058"
+    },
+    "normalizedBodySha256": "c3f25ed703b10fae2984420c921afa4a2b969b87ad809008e28841bd41703953",
+    "comparison": "Identical implementation body after CRLF/LF normalization; only accessibility/location/documentation change. VAG mono caller redirects to this body."
+  },
+  "behaviorLimits": [
+    "Original all-range preflight, public signatures/wrappers, names/rates, complete-end/partial-tail rules retained.",
+    "Full selected drain observes late input failures before count/decode/output, and actual firstEOF limits subsequent passes.",
+    "Borrowed seekable input is reread, not frozen; bytes/failures can change between passes. AssetSource retains existing whole-bank capture only.",
+    "Direct overwrite/partial-output policy retained. Added window cancellation/reread failures can leave a partial current WAV; earlier completed files remain.",
+    "New fixtures/analytical review do not qualify current source, retained935 app, Audio9, private corpus, playback fidelity or release gates."
+  ],
+  "preservedAffectedBodyIdentities": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VabExtractor.cs",
+      "callable": "IsDataRangeWithinStream",
+      "currentSourceSha256": "ade13b71e12070b4b0f1f7c426250bd441e9de1f54ab7783b5cde8709b596cd3",
+      "currentBodyRange": {
+        "kind": "body",
+        "startByte": 23292,
+        "endByteExclusive": 23449,
+        "sha256": "eece608f40e09da021324f7784306c236a28e68d152643c2fbd1b892c1f2a1cd"
+      },
+      "baselineGitBodyRange": {
+        "kind": "body",
+        "startByte": 19526,
+        "endByteExclusive": 19678,
+        "sha256": "27e6b25868e7300e4dce7a46a1ac8302238d0a84ea0b1367a221884f4003f538"
+      },
+      "normalizedBodySha256": "27e6b25868e7300e4dce7a46a1ac8302238d0a84ea0b1367a221884f4003f538",
+      "claim": "Exact body preservation after CRLF/LF normalization, not a fresh semantic or whole-file review."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VabExtractor.cs",
+      "callable": "ReadCapturedSource",
+      "currentSourceSha256": "ade13b71e12070b4b0f1f7c426250bd441e9de1f54ab7783b5cde8709b596cd3",
+      "currentBodyRange": {
+        "kind": "body",
+        "startByte": 15121,
+        "endByteExclusive": 16059,
+        "sha256": "8a2de20094d7e7ab361766096a8d7060655f3b4978ab419829148dccb18f51bd"
+      },
+      "baselineGitBodyRange": {
+        "kind": "body",
+        "startByte": 14969,
+        "endByteExclusive": 15883,
+        "sha256": "0ae9f3f2d6c4019c5dfae627e40b10f1fe0d5e9f1cf728dac1f27c9e66de1bdd"
+      },
+      "normalizedBodySha256": "0ae9f3f2d6c4019c5dfae627e40b10f1fe0d5e9f1cf728dac1f27c9e66de1bdd",
+      "claim": "Exact body preservation after CRLF/LF normalization, not a fresh semantic or whole-file review."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VabExtractor.cs",
+      "callable": "ReadLayout",
+      "currentSourceSha256": "ade13b71e12070b4b0f1f7c426250bd441e9de1f54ab7783b5cde8709b596cd3",
+      "currentBodyRange": {
+        "kind": "body",
+        "startByte": 24130,
+        "endByteExclusive": 24695,
+        "sha256": "79b631ed70a5b53ecdb011d42b6a67b2b26b910c395a0ebeea4ec3a5eac6d8c4"
+      },
+      "baselineGitBodyRange": {
+        "kind": "body",
+        "startByte": 20350,
+        "endByteExclusive": 20902,
+        "sha256": "2d9f37a9a1645e2e66dbf6387c0830045b24e7470fbe7fc0d8da1892ef72fb3c"
+      },
+      "normalizedBodySha256": "2d9f37a9a1645e2e66dbf6387c0830045b24e7470fbe7fc0d8da1892ef72fb3c",
+      "claim": "Exact body preservation after CRLF/LF normalization, not a fresh semantic or whole-file review."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VabExtractor.cs",
+      "callable": "ReadVagSizes",
+      "currentSourceSha256": "ade13b71e12070b4b0f1f7c426250bd441e9de1f54ab7783b5cde8709b596cd3",
+      "currentBodyRange": {
+        "kind": "body",
+        "startByte": 29455,
+        "endByteExclusive": 29737,
+        "sha256": "14055d044d7517b817944e11448b12d987ee24c0895aaabec4fe47c11f6c44eb"
+      },
+      "baselineGitBodyRange": {
+        "kind": "body",
+        "startByte": 25565,
+        "endByteExclusive": 25838,
+        "sha256": "b1fb8b851ee4e27116c5a8336b49f7e41d5e6297407e3ba464446b7c94c19d13"
+      },
+      "normalizedBodySha256": "b1fb8b851ee4e27116c5a8336b49f7e41d5e6297407e3ba464446b7c94c19d13",
+      "claim": "Exact body preservation after CRLF/LF normalization, not a fresh semantic or whole-file review."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VabExtractor.cs",
+      "callable": "GetSuggestedSampleRate",
+      "currentSourceSha256": "ade13b71e12070b4b0f1f7c426250bd441e9de1f54ab7783b5cde8709b596cd3",
+      "currentBodyRange": {
+        "kind": "body",
+        "startByte": 29827,
+        "endByteExclusive": 30010,
+        "sha256": "3490ecf7707029bc339777ff8595c888ca7549c803d4434583e2f2de35e858aa"
+      },
+      "baselineGitBodyRange": {
+        "kind": "body",
+        "startByte": 25925,
+        "endByteExclusive": 26104,
+        "sha256": "3aaa6b7739d49a730c5341c29ab38d03b6dac7c60d96412e46d6d2129d60c6e5"
+      },
+      "normalizedBodySha256": "3aaa6b7739d49a730c5341c29ab38d03b6dac7c60d96412e46d6d2129d60c6e5",
+      "claim": "Exact body preservation after CRLF/LF normalization, not a fresh semantic or whole-file review."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VabExtractor.cs",
+      "callable": "ExtractSingleSourceToWav",
+      "currentSourceSha256": "ade13b71e12070b4b0f1f7c426250bd441e9de1f54ab7783b5cde8709b596cd3",
+      "currentBodyRange": {
+        "kind": "body",
+        "startByte": 7691,
+        "endByteExclusive": 8205,
+        "sha256": "f1935715d400dfe46e633c2f0edbfaeba4d2c2b581090735346eea801861a372"
+      },
+      "baselineGitBodyRange": {
+        "kind": "body",
+        "startByte": 7524,
+        "endByteExclusive": 8025,
+        "sha256": "0d1dfc648b75c84afe1078341dc2a3d66bd7505c5caecc78aedacd1e159b4f28"
+      },
+      "normalizedBodySha256": "0d1dfc648b75c84afe1078341dc2a3d66bd7505c5caecc78aedacd1e159b4f28",
+      "claim": "Exact body preservation after CRLF/LF normalization, not a fresh semantic or whole-file review."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VabExtractor.cs",
+      "callable": "ExtractSourceToWav",
+      "currentSourceSha256": "ade13b71e12070b4b0f1f7c426250bd441e9de1f54ab7783b5cde8709b596cd3",
+      "currentBodyRange": {
+        "kind": "body",
+        "startByte": 13199,
+        "endByteExclusive": 13763,
+        "sha256": "dab45a9d7fdde2d5eb450e92c875565b2ff1982837e511f14c6b7d27fa535488"
+      },
+      "baselineGitBodyRange": {
+        "kind": "body",
+        "startByte": 13075,
+        "endByteExclusive": 13626,
+        "sha256": "c89855a4b7e740b07d30929c793ff485305be1b10f3d00f1ffc501b1521b1e75"
+      },
+      "normalizedBodySha256": "c89855a4b7e740b07d30929c793ff485305be1b10f3d00f1ffc501b1521b1e75",
+      "claim": "Exact body preservation after CRLF/LF normalization, not a fresh semantic or whole-file review."
+    }
+  ],
+  "reviews": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VabExtractor.cs",
+      "sourceSha256": "ade13b71e12070b4b0f1f7c426250bd441e9de1f54ab7783b5cde8709b596cd3",
+      "callable": "ExtractSingleToWavFromStream",
+      "syntaxKind": "method_declaration",
+      "line": 182,
+      "endLine": 224,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 9154,
+          "endByteExclusive": 10730,
+          "sha256": "1ed08665171a4a7a7a4f2447a19b354ea70499ce738546de57ab5d3c86172369"
+        },
+        {
+          "kind": "body",
+          "startByte": 9357,
+          "endByteExclusive": 10730,
+          "sha256": "13f3e223a70852c345539cf82d2922a1985e7ec37cd96f3075be6f7c746c8698"
+        }
+      ],
+      "inputVariables": [
+        "S/A: VAB declared/observed selected bytes0<=A<=S<=524280; N: standalone VAG encoded extent under existing admission.",
+        "B: complete blocks through first end marker; F=28B mono frames and P=2F sample bytes. VAB F<=917476/P<=1834952; standalone VAG uses its existing caller-count and Array.MaxLength cap.",
+        "M/S_layout: unchanged VAB layout/program/tone work/storage; I<=256 bank slots.",
+        "D=65536: drain scratch; C=4096: existing counter stack window; W=149760: maximum moved mono-writer array bytes.",
+        "T_io/T_close/T_assert: external stream/filesystem/retirement and xUnit enumeration/diagnostic costs."
+      ],
+      "timeBound": "O(M + I + A + F) + T_io + T_close. Original metadata/index/range checks precede full selected drain, bounded count and output.",
+      "additionalSpaceBound": "S_layout + O(D+C+W) conservative fixed-window bound; actual helper phases are sequential. No selected-size/PCM output array.",
+      "externalCostsAndLimits": "Borrowed bank seek/read up to three selected passes; direct one-file create/write/flush/close only for nonzero F. Output format/name policy and exception normalization remain at existing callers.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VabExtractor.cs",
+      "sourceSha256": "ade13b71e12070b4b0f1f7c426250bd441e9de1f54ab7783b5cde8709b596cd3",
+      "callable": "ExtractToWavFromStream",
+      "syntaxKind": "method_declaration",
+      "line": 330,
+      "endLine": 394,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 16992,
+          "endByteExclusive": 19463,
+          "sha256": "35f357e9729b8478adf2463887dccf55334f527631a0a7d6e31353547a58a701"
+        },
+        {
+          "kind": "body",
+          "startByte": 17174,
+          "endByteExclusive": 19463,
+          "sha256": "e10f81eb66d1f2ee2a51f8800442c5b3b5b0bfb265a5fa09ea4eedee220911c1"
+        }
+      ],
+      "inputVariables": [
+        "S/A: VAB declared/observed selected bytes0<=A<=S<=524280; N: standalone VAG encoded extent under existing admission.",
+        "B: complete blocks through first end marker; F=28B mono frames and P=2F sample bytes. VAB F<=917476/P<=1834952; standalone VAG uses its existing caller-count and Array.MaxLength cap.",
+        "M/S_layout: unchanged VAB layout/program/tone work/storage; I<=256 bank slots.",
+        "D=65536: drain scratch; C=4096: existing counter stack window; W=149760: maximum moved mono-writer array bytes.",
+        "T_io/T_close/T_assert: external stream/filesystem/retirement and xUnit enumeration/diagnostic costs."
+      ],
+      "timeBound": "O(M + 256 + sum(A_i+F_i)) + T_io + T_close; original all-range preflight completes before first output.",
+      "additionalSpaceBound": "S_layout + O(D+C+W) reused sequentially per waveform; output disk O(sum(P_i)); no all-samples memory retention.",
+      "externalCostsAndLimits": "Per admitted nonempty waveform direct directory/create/write/close. A later failure preserves earlier files and existing wrapper failure/count conventions; no atomic batch policy.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VabExtractor.cs",
+      "sourceSha256": "ade13b71e12070b4b0f1f7c426250bd441e9de1f54ab7783b5cde8709b596cd3",
+      "callable": "CountSelectedWaveform",
+      "syntaxKind": "method_declaration",
+      "line": 408,
+      "endLine": 430,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 20754,
+          "endByteExclusive": 21603,
+          "sha256": "7bec5396912207b1746c857a64f6edb12f11fc41fe2ab7bb2a887131f923c6a5"
+        },
+        {
+          "kind": "body",
+          "startByte": 20885,
+          "endByteExclusive": 21603,
+          "sha256": "bbb0f6748981209cc3bf8513c2124e7ce42031f53d374f014c5eddcd4d1da98b"
+        }
+      ],
+      "inputVariables": [
+        "S/A: VAB declared/observed selected bytes0<=A<=S<=524280; N: standalone VAG encoded extent under existing admission.",
+        "B: complete blocks through first end marker; F=28B mono frames and P=2F sample bytes. VAB F<=917476/P<=1834952; standalone VAG uses its existing caller-count and Array.MaxLength cap.",
+        "M/S_layout: unchanged VAB layout/program/tone work/storage; I<=256 bank slots.",
+        "D=65536: drain scratch; C=4096: existing counter stack window; W=149760: maximum moved mono-writer array bytes.",
+        "T_io/T_close/T_assert: external stream/filesystem/retirement and xUnit enumeration/diagnostic costs."
+      ],
+      "timeBound": "O(A + min(A,16*(B+255))) + T_io, hence O(A), including all selected bytes after an early end marker. Positive short reads can require O(A) calls.",
+      "additionalSpaceBound": "At most min(S,65536) heap bytes plus existing4096-byte counter stack and O(1) counters; no encoded snapshot.",
+      "externalCostsAndLimits": "Initial cursor seek; reads stop at S or first zero without neighboring-byte/extra-EOF read at full S; second seek/count rereads only the observed prefix. Mutable source content/failures can differ between passes.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VabExtractor.cs",
+      "sourceSha256": "ade13b71e12070b4b0f1f7c426250bd441e9de1f54ab7783b5cde8709b596cd3",
+      "callable": "WritePreparedWaveform",
+      "syntaxKind": "method_declaration",
+      "line": 441,
+      "endLine": 455,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 22558,
+          "endByteExclusive": 23193,
+          "sha256": "570303d927a6a93af1ac8280daac594a91712d29aebf15460f2c3b3a07aa0406"
+        },
+        {
+          "kind": "body",
+          "startByte": 22720,
+          "endByteExclusive": 23193,
+          "sha256": "0d5f047ca6efc795c9d6c09aa89cadd06cb68d4d2be16a906e855c8a2c2f872e"
+        }
+      ],
+      "inputVariables": [
+        "S/A: VAB declared/observed selected bytes0<=A<=S<=524280; N: standalone VAG encoded extent under existing admission.",
+        "B: complete blocks through first end marker; F=28B mono frames and P=2F sample bytes. VAB F<=917476/P<=1834952; standalone VAG uses its existing caller-count and Array.MaxLength cap.",
+        "M/S_layout: unchanged VAB layout/program/tone work/storage; I<=256 bank slots.",
+        "D=65536: drain scratch; C=4096: existing counter stack window; W=149760: maximum moved mono-writer array bytes.",
+        "T_io/T_close/T_assert: external stream/filesystem/retirement and xUnit enumeration/diagnostic costs."
+      ],
+      "timeBound": "O(F) + T_io + T_close; 44-byte header and P exact sample bytes.",
+      "additionalSpaceBound": "O(W) codec windows plus fixed stream/header state; output disk44+P. Caller metadata/storage excluded.",
+      "externalCostsAndLimits": "Existing Directory.CreateDirectory/File.Create direct overwrite/truncation; post-close cancellation check. Midstream failure/cancellation may leave a partial current WAV; no transaction introduced.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VagDecoder.cs",
+      "sourceSha256": "984241e223e3387f58f0fe43b5e34283959908e0b2cb60956354406ae69279b1",
+      "callable": "ConvertPreparedToWav",
+      "syntaxKind": "method_declaration",
+      "line": 172,
+      "endLine": 255,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 12032,
+          "endByteExclusive": 15988,
+          "sha256": "8beed5337d3a8b41e10259d3bdc1006647ff2b2c9990d9fa74a68b60b907d710"
+        },
+        {
+          "kind": "body",
+          "startByte": 12236,
+          "endByteExclusive": 15988,
+          "sha256": "aaf024c452b77b415c49835c9c02831c0a5f10553bb239878749c53ce41ac3c4"
+        }
+      ],
+      "inputVariables": [
+        "S/A: VAB declared/observed selected bytes0<=A<=S<=524280; N: standalone VAG encoded extent under existing admission.",
+        "B: complete blocks through first end marker; F=28B mono frames and P=2F sample bytes. VAB F<=917476/P<=1834952; standalone VAG uses its existing caller-count and Array.MaxLength cap.",
+        "M/S_layout: unchanged VAB layout/program/tone work/storage; I<=256 bank slots.",
+        "D=65536: drain scratch; C=4096: existing counter stack window; W=149760: maximum moved mono-writer array bytes.",
+        "T_io/T_close/T_assert: external stream/filesystem/retirement and xUnit enumeration/diagnostic costs."
+      ],
+      "timeBound": "Existing O(N+P) codec/count/write path plus unchanged KVAG/stereo delegated work and transactional filesystem costs; call-target qualification adds O(1).",
+      "additionalSpaceBound": "Existing bounded codec scratch (mono<=149760 bytes; other branches unchanged) plus existing closure/transaction state. No new storage.",
+      "externalCostsAndLimits": "Unchanged prepared cursor, Shared transactional publication/retirement, codec precedence, sample validation/rates and result policy. Only mono call target changes.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VagDecoder.cs",
+      "sourceSha256": "984241e223e3387f58f0fe43b5e34283959908e0b2cb60956354406ae69279b1",
+      "callable": "ConvertPreparedToWav:lambda@230",
+      "syntaxKind": "lambda_expression",
+      "line": 230,
+      "endLine": 242,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14851,
+          "endByteExclusive": 15502,
+          "sha256": "bef3a6d198ba7e33b648271daf48f36f14ade4621b46debe83fe236b49cbe7d2"
+        },
+        {
+          "kind": "body",
+          "startByte": 14877,
+          "endByteExclusive": 15502,
+          "sha256": "ac4952fa1703cf914eac3b7b85d9f61858c3601338dc6e30707a9f2e192c211b"
+        }
+      ],
+      "inputVariables": [
+        "S/A: VAB declared/observed selected bytes0<=A<=S<=524280; N: standalone VAG encoded extent under existing admission.",
+        "B: complete blocks through first end marker; F=28B mono frames and P=2F sample bytes. VAB F<=917476/P<=1834952; standalone VAG uses its existing caller-count and Array.MaxLength cap.",
+        "M/S_layout: unchanged VAB layout/program/tone work/storage; I<=256 bank slots.",
+        "D=65536: drain scratch; C=4096: existing counter stack window; W=149760: maximum moved mono-writer array bytes.",
+        "T_io/T_close/T_assert: external stream/filesystem/retirement and xUnit enumeration/diagnostic costs."
+      ],
+      "timeBound": "Existing O(P) mono/stereo output plus T_io/T_close; stage callback delegates without new traversal.",
+      "additionalSpaceBound": "O(1) captures plus unchanged existing bounded codec scratch.",
+      "externalCostsAndLimits": "Shared transaction/output writer ownership unchanged; mono callback now invokes the same body on SpuAdpcm.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VagDecoder.cs",
+      "sourceSha256": "984241e223e3387f58f0fe43b5e34283959908e0b2cb60956354406ae69279b1",
+      "callable": "ConvertPreparedToWav:lambda@231",
+      "syntaxKind": "lambda_expression",
+      "line": 231,
+      "endLine": 242,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14912,
+          "endByteExclusive": 15405,
+          "sha256": "fafc0f64cb7bb57f9e73a17bfd0cbf29ed4db877f5f5e95cc6f5f7b1cf6a96d2"
+        },
+        {
+          "kind": "body",
+          "startByte": 14939,
+          "endByteExclusive": 15405,
+          "sha256": "606c8c51791931abf3de588cf4f0ae770026ed8673fe5d4f2ec88988c69d0114"
+        }
+      ],
+      "inputVariables": [
+        "S/A: VAB declared/observed selected bytes0<=A<=S<=524280; N: standalone VAG encoded extent under existing admission.",
+        "B: complete blocks through first end marker; F=28B mono frames and P=2F sample bytes. VAB F<=917476/P<=1834952; standalone VAG uses its existing caller-count and Array.MaxLength cap.",
+        "M/S_layout: unchanged VAB layout/program/tone work/storage; I<=256 bank slots.",
+        "D=65536: drain scratch; C=4096: existing counter stack window; W=149760: maximum moved mono-writer array bytes.",
+        "T_io/T_close/T_assert: external stream/filesystem/retirement and xUnit enumeration/diagnostic costs."
+      ],
+      "timeBound": "Existing O(P) mono/stereo output plus T_io/T_close; stage callback delegates without new traversal.",
+      "additionalSpaceBound": "O(1) captures plus unchanged existing bounded codec scratch.",
+      "externalCostsAndLimits": "Shared transaction/output writer ownership unchanged; mono callback now invokes the same body on SpuAdpcm.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/SpuAdpcm.cs",
+      "sourceSha256": "86ec49cfe22180f75d4508893319d11bd6b52c9fe16b53a53ccd587f3c76ace6",
+      "callable": "WriteMonoSamples",
+      "syntaxKind": "method_declaration",
+      "line": 156,
+      "endLine": 189,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 6964,
+          "endByteExclusive": 8825,
+          "sha256": "5f5284e5b045a918df3a001bdc0a2d55df08d0bc2f07ae2105b3261c02f4eb56"
+        },
+        {
+          "kind": "body",
+          "startByte": 7108,
+          "endByteExclusive": 8825,
+          "sha256": "7f07fd7d4c6608924c7853ce316a6f1c1b4b5225819f985b615574f6079e5058"
+        }
+      ],
+      "inputVariables": [
+        "S/A: VAB declared/observed selected bytes0<=A<=S<=524280; N: standalone VAG encoded extent under existing admission.",
+        "B: complete blocks through first end marker; F=28B mono frames and P=2F sample bytes. VAB F<=917476/P<=1834952; standalone VAG uses its existing caller-count and Array.MaxLength cap.",
+        "M/S_layout: unchanged VAB layout/program/tone work/storage; I<=256 bank slots.",
+        "D=65536: drain scratch; C=4096: existing counter stack window; W=149760: maximum moved mono-writer array bytes.",
+        "T_io/T_close/T_assert: external stream/filesystem/retirement and xUnit enumeration/diagnostic costs."
+      ],
+      "timeBound": "O(F) + T_io, with one decode per16-byte block and two-byte serialization per frame.",
+      "additionalSpaceBound": "1170-block ceiling: encoded18720 + short samples65520 + PCM bytes65520 =149760 heap bytes, independent of total F.",
+      "externalCostsAndLimits": "Borrowed seek to offset; ReadExactly requests<=18720 encoded bytes; output writes<=65520 bytes; cancellation around each window. Predictor ints survive windows. Same original body, no new ownership.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "PredictorAcrossWindowsMatchesOriginalDecode",
+      "syntaxKind": "method_declaration",
+      "line": 14,
+      "endLine": 34,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 638,
+          "endByteExclusive": 1635,
+          "sha256": "803f89b8ab7882d3f36d436f78115a6311f6bc59d4061e643889fa6660c5869b"
+        },
+        {
+          "kind": "body",
+          "startByte": 770,
+          "endByteExclusive": 1635,
+          "sha256": "7226c0adb59cd3d08321d326d4a45d51c7aaa748fabb9b05cc238e5dbedad750"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(E+F+P) + T_io + T_assert for65552-byte selected fixture; both array oracle and bounded real flow.",
+      "additionalSpaceBound": "O(E+F+P) fixture/oracle/output comparisons; test-only arrays are not production scratch.",
+      "externalCostsAndLimits": "Small synthetic bank, one actual output and expected output;37-byte short reads,64KiB request ceiling, multiple predictor windows.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "EndAndPartialTailRetainOriginalTimeline",
+      "syntaxKind": "method_declaration",
+      "line": 39,
+      "endLine": 69,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 1929,
+          "endByteExclusive": 3368,
+          "sha256": "0c7ecfafe9dfdedb0601059e61f686993445fdb2589cb9e61eb30dcb3d16d10b"
+        },
+        {
+          "kind": "body",
+          "startByte": 2169,
+          "endByteExclusive": 3368,
+          "sha256": "3df3450f9e135c34758ca3ac157a92f231d8926da006ea74c179a7c33e9cdb28"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(E+F+P) + T_io + T_assert; E<=48 selected bytes.",
+      "additionalSpaceBound": "O(E+F+P) tiny fixture/oracle/file-comparison arrays.",
+      "externalCostsAndLimits": "Exercises public single and default-rate batch routes, no-output empty case, complete end blocks and partial tails.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "ShortSelectedReadUsesObservedPrefix",
+      "syntaxKind": "method_declaration",
+      "line": 73,
+      "endLine": 105,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 3633,
+          "endByteExclusive": 4966,
+          "sha256": "2bd9a6fa4c9b87d8b6d3686a8f61c5b80ea21294aba8288ce2c3183c4812e76a"
+        },
+        {
+          "kind": "body",
+          "startByte": 3818,
+          "endByteExclusive": 4966,
+          "sha256": "08e8aae8f3f95a6d20d6781e8bb8baeb2e1c1afef66dea0bd3ed4f546160b8c8"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(E+F+P) + T_io + T_assert over two flow invocations; declared64bytes, actual0..40.",
+      "additionalSpaceBound": "O(E+F+P) small complete/truncated arrays and parity outputs.",
+      "externalCostsAndLimits": "Advertised length passes original preflight;3-byte reads reach exactly one initial EOF per flow; count/write honor observed prefix.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "ReadFailureAfterEndMarkerPrecedesOutputAndRetainsException",
+      "syntaxKind": "method_declaration",
+      "line": 109,
+      "endLine": 131,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 5183,
+          "endByteExclusive": 6134,
+          "sha256": "7adae600e7918e4e6fc1e74b13c7613a1534fd2e2f1a70b18d9aa57c2a188499"
+        },
+        {
+          "kind": "body",
+          "startByte": 5330,
+          "endByteExclusive": 6134,
+          "sha256": "70e158b6a94e34ca3e38f95f2be3dc249a16f5a209b8386872b629585236aca4"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(E) + T_assert for65552-byte declared input;251-byte reads fail only after65539 selected bytes.",
+      "additionalSpaceBound": "O(E) fixture plus bounded runtime windows and original exception.",
+      "externalCostsAndLimits": "Actual flow reads beyond first end-marked block and propagates the exact injected IOException before destination creation.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "ReadFailureAfterEndMarkerPrecedesOutputAndRetainsException:lambda@125",
+      "syntaxKind": "lambda_expression",
+      "line": 125,
+      "endLine": 125,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 5884,
+          "endByteExclusive": 5928,
+          "sha256": "ac7ae6969594b460c6d58d844cbaabf705dc3c128b9ff59bbafd9cdbca451da4"
+        },
+        {
+          "kind": "body",
+          "startByte": 5890,
+          "endByteExclusive": 5928,
+          "sha256": "bd96bae51918f2f2e5781d845d4a8cfca1e6c01ee46608a4378a7343ec7337bc"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "Delegated O(M+A+F) actual extraction plus stream/filesystem/assertion costs; lambda invocation O(1).",
+      "additionalSpaceBound": "O(1) captured fixture references plus delegated bounded codec/layout scratch.",
+      "externalCostsAndLimits": "Executes only when xUnit invokes the original-failure assertion; no test execution occurred in preparation.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "CancellationDuringSelectedDrainPrecedesOutput",
+      "syntaxKind": "method_declaration",
+      "line": 135,
+      "endLine": 159,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 6357,
+          "endByteExclusive": 7387,
+          "sha256": "9c283f47cbf49e5d53bc5bd5f1ca529b7db8a3a70ba60a216f1de5a6fab4135e"
+        },
+        {
+          "kind": "body",
+          "startByte": 6491,
+          "endByteExclusive": 7387,
+          "sha256": "a69119fcaa780857d3e7245a00017edf8d012afb7dfa43b723f932817b78dd14"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(E) + T_assert for64 selected bytes, stopping after the cancellation observer fires.",
+      "additionalSpaceBound": "O(E) tiny fixture, linked token source and constant callback closure plus bounded runtime windows.",
+      "externalCostsAndLimits": "Original test-lifetime linked token is canceled after selected bytes are observed; no output file, borrowed stream remains open.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "CancellationDuringSelectedDrainPrecedesOutput:lambda@146",
+      "syntaxKind": "lambda_expression",
+      "line": 146,
+      "endLine": 149,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 6861,
+          "endByteExclusive": 6982,
+          "sha256": "ac6db46da26d6e7e571974c1a34fa8b2f928cd99cbcd847b046ed1579f568c3d"
+        },
+        {
+          "kind": "body",
+          "startByte": 6885,
+          "endByteExclusive": 6982,
+          "sha256": "345a603b66779cba2cf78d4beefc7d3963aa10573283e9b4e9abc1b10fe5cef6"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(1) observer per fixture read; cumulative O(read calls).",
+      "additionalSpaceBound": "O(1) captured token/source-boundary references.",
+      "externalCostsAndLimits": "Cancels only the test token after its exact selected-position threshold; no stream mutation.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "CancellationDuringSelectedDrainPrecedesOutput:lambda@153",
+      "syntaxKind": "lambda_expression",
+      "line": 153,
+      "endLine": 154,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 7124,
+          "endByteExclusive": 7219,
+          "sha256": "b625dc541796048c5b23cb01b1ddb2def93a60e341f037a2f2967e133d82ca01"
+        },
+        {
+          "kind": "body",
+          "startByte": 7142,
+          "endByteExclusive": 7219,
+          "sha256": "cdd28661fdb2bbd58b96fd8825ee377e2d0ae94dcc82ca857c4435d089f0440d"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "Delegated O(M+A+F) actual extraction plus stream/filesystem/assertion costs; lambda invocation O(1).",
+      "additionalSpaceBound": "O(1) captured fixture references plus delegated bounded codec/layout scratch.",
+      "externalCostsAndLimits": "Executes only when xUnit invokes the original-failure assertion; no test execution occurred in preparation.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "SparseNamesAndRatesRemainOriginal",
+      "syntaxKind": "method_declaration",
+      "line": 163,
+      "endLine": 184,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 7606,
+          "endByteExclusive": 8630,
+          "sha256": "d7884932bb82589ddcb8e976552985fb271211703a1cbf3db1562fcdd40ba2c4"
+        },
+        {
+          "kind": "body",
+          "startByte": 7723,
+          "endByteExclusive": 8630,
+          "sha256": "32dc24d8ed757018391a9e92f0c86876e75dd15db8d29b23ca3c8f730f99465e"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(E+F+P) + T_io + T_assert over two nonzero sparse slots and one selected extraction.",
+      "additionalSpaceBound": "O(E+F+P) small fixture and file comparisons; constant two output-name expectations.",
+      "externalCostsAndLimits": "Actual public paths verify001/003 and bank_003 names, packed offsets,44100/22050 Auto rates and32000 override.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "LaterSampleFailurePreservesEarlierDirectOutput",
+      "syntaxKind": "method_declaration",
+      "line": 187,
+      "endLine": 208,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 8771,
+          "endByteExclusive": 9719,
+          "sha256": "83d36e70a81beb550dc3b81493d8a7c264273d201d6637f5a59ebe953f3320fc"
+        },
+        {
+          "kind": "body",
+          "startByte": 8847,
+          "endByteExclusive": 9719,
+          "sha256": "04f51a73a095601880c2fa4a8dcf1048572f9e29b28f86094e75fd7b756735e1"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(E+F+P) + T_io + T_assert for64 selected bytes across two samples.",
+      "additionalSpaceBound": "O(E+F+P) tiny fixture, existing original exception and earlier output comparison.",
+      "externalCostsAndLimits": "Second input fails after its end marker; first direct output stays exact and second destination is not created.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "LaterSampleFailurePreservesEarlierDirectOutput:lambda@200",
+      "syntaxKind": "lambda_expression",
+      "line": 200,
+      "endLine": 201,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 9290,
+          "endByteExclusive": 9375,
+          "sha256": "4d148f21563ac65866e437b803466ff6a6bd6812156b3a876f1abd2c3914deb3"
+        },
+        {
+          "kind": "body",
+          "startByte": 9308,
+          "endByteExclusive": 9375,
+          "sha256": "a26bce12da7b8e85ff349429abf2006899aa64e004cb968d972a5b2eceed1872"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "Delegated O(M+A+F) actual extraction plus stream/filesystem/assertion costs; lambda invocation O(1).",
+      "additionalSpaceBound": "O(1) captured fixture references plus delegated bounded codec/layout scratch.",
+      "externalCostsAndLimits": "Executes only when xUnit invokes the original-failure assertion; no test execution occurred in preparation.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "DirectOverwriteKeepsExactExistingTargetName",
+      "syntaxKind": "method_declaration",
+      "line": 211,
+      "endLine": 223,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 9854,
+          "endByteExclusive": 10383,
+          "sha256": "13207a036427a20086b00024850e61112a6331ae34eb48c3299eb8a04411cd01"
+        },
+        {
+          "kind": "body",
+          "startByte": 9927,
+          "endByteExclusive": 10383,
+          "sha256": "8c2019e4db25f795fc2dcd3c4eda6479dc9cf816c9dfff1ce7d1ffb823ef7e21"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(E+P+4096) + T_io + T_assert.",
+      "additionalSpaceBound": "O(4096+E+P) test-only sentinel and expected/actual file buffers.",
+      "externalCostsAndLimits": "Existing selected destination is overwritten and truncated; oracle verifies no old longer tail remains.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "MonoWriterMoveKeepsVagPcmBytes",
+      "syntaxKind": "method_declaration",
+      "line": 226,
+      "endLine": 243,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 10515,
+          "endByteExclusive": 11346,
+          "sha256": "afc198c87ece6d7a9a94ccd0fb60390b2454cc31fd3cacb750c28a6fd4f29320"
+        },
+        {
+          "kind": "body",
+          "startByte": 10575,
+          "endByteExclusive": 11346,
+          "sha256": "4cb7ccdfe037146abe5e4efa697d168426ad57e37b1d619c371763a83ec6c661"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(E+F+P) + T_io + T_assert for1173 blocks crossing the1170-block writer window.",
+      "additionalSpaceBound": "O(E+F+P) test-only VAB/VAGp/oracle/output arrays plus existing VAG preparation.",
+      "externalCostsAndLimits": "Actual public VAGp conversion at28000Hz compared with unchanged array decoder/WAV oracle; no native codec.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "Extract",
+      "syntaxKind": "method_declaration",
+      "line": 246,
+      "endLine": 257,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 11464,
+          "endByteExclusive": 12118,
+          "sha256": "b7127692897406335dd073426be5a5440f2b17aaa4424584418a61222408391c"
+        },
+        {
+          "kind": "body",
+          "startByte": 11636,
+          "endByteExclusive": 12118,
+          "sha256": "c47b1a2fedeb1508e4f9aa20e62e75ae0f5d885a863cfee571532903be93c374"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "Delegated real single/batch O(M+A+F) + T_io + T_assert; wrapper adds O(1).",
+      "additionalSpaceBound": "Existing delegated fixed codec/layout scratch; O(1) fixture wrapper state.",
+      "externalCostsAndLimits": "Internal actual stream entry points preserve production behavior; assertions inspect success/count without normalizing injected failures.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "CreateBank",
+      "syntaxKind": "method_declaration",
+      "line": 260,
+      "endLine": 279,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 12229,
+          "endByteExclusive": 13036,
+          "sha256": "96dffbde42c88f5e82c70d981346dc68c1d3fe56acd30b44b48060355f5561be"
+        },
+        {
+          "kind": "body",
+          "startByte": 12298,
+          "endByteExclusive": 13036,
+          "sha256": "f60b54a7520c19bd84cd114a749325abbc74c3f1fbd7c822947ae4b3f8825b54"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(E) plus existing fixture builder initialization; visits each complete encoded block and14 packed bytes.",
+      "additionalSpaceBound": "O(E) small synthetic encoded bank from existing builder; no production input.",
+      "externalCostsAndLimits": "No external I/O; distinct predictor-dependent block data, authored end flag, existing layout metadata.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "WriteExpected",
+      "syntaxKind": "method_declaration",
+      "line": 282,
+      "endLine": 287,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 13163,
+          "endByteExclusive": 13418,
+          "sha256": "20969b495247b30642e2d93ba518a081ef8d63786ba5a46dedad6f2aaa9e749b"
+        },
+        {
+          "kind": "body",
+          "startByte": 13259,
+          "endByteExclusive": 13418,
+          "sha256": "d3ab8c0bff836ba22a83d7cf4b375815cab3c1f43f96ba82297032928d9bdb63"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(E+F+P) + T_io + T_close, using retained public array decoder as small-fixture oracle.",
+      "additionalSpaceBound": "O(F+P) old list/array oracle and comparison storage, intentionally test-only.",
+      "externalCostsAndLimits": "Direct expected WAV overwrite in isolated test directory; no original assets.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "ReadRate",
+      "syntaxKind": "method_declaration",
+      "line": 290,
+      "endLine": 290,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 13527,
+          "endByteExclusive": 13646,
+          "sha256": "0a76351079976089c0fc9e00ff561cee4397c5179dfc5805344fc67eb755977d"
+        },
+        {
+          "kind": "body",
+          "startByte": 13568,
+          "endByteExclusive": 13645,
+          "sha256": "53469c674beb90a58a9fd3f90fd83b45d10fa0e0be878eef08936a6c1d88f8d4"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(P) file read + T_io + O(1) header interpretation.",
+      "additionalSpaceBound": "O(P) small fixture WAV file bytes.",
+      "externalCostsAndLimits": "Reads little-endian rate at byte24 independently of converter metadata.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "GuardedBankStream",
+      "syntaxKind": "constructor_declaration",
+      "line": 301,
+      "endLine": 308,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14159,
+          "endByteExclusive": 14468,
+          "sha256": "3732d49ab41d81898e5813f1c7a06e053e6f9a92d9caa24205f2b90d5ca83d22"
+        },
+        {
+          "kind": "body",
+          "startByte": 14301,
+          "endByteExclusive": 14468,
+          "sha256": "914846426e7ec59b807492a8c45ab4b9917bc1bf2f98b3d52c109bdb780cfaa4"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(1) constructor, borrowing existing fixture array and recording scalar limits.",
+      "additionalSpaceBound": "O(1) aliases/scalars; MemoryStream borrows test bytes, no additional encoded copy.",
+      "externalCostsAndLimits": "No external I/O or ownership of original assets.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "Length:get",
+      "syntaxKind": "accessor_declaration",
+      "line": 318,
+      "endLine": 318,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14968,
+          "endByteExclusive": 15016,
+          "sha256": "f721c608c4c9d8fe373b13c8488252a356b258f15dd98521f6515da7d1bfa909"
+        },
+        {
+          "kind": "body",
+          "startByte": 14972,
+          "endByteExclusive": 15016,
+          "sha256": "b8adff010ddfd29ff3f9922b07cc0128ae79110b2e85a2e8524515b75c3040a0"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(1).",
+      "additionalSpaceBound": "O(1).",
+      "externalCostsAndLimits": "Queries base MemoryStream liveness then returns fixed advertised test length; no payload read.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "Read",
+      "syntaxKind": "method_declaration",
+      "line": 321,
+      "endLine": 321,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 15133,
+          "endByteExclusive": 15234,
+          "sha256": "ee8dcd37486dfd78ee0192e5e0d9ef0c729087518122056b7992e770449c1b95"
+        },
+        {
+          "kind": "body",
+          "startByte": 15196,
+          "endByteExclusive": 15233,
+          "sha256": "caf3d6829f399240a02f7910f62ba2b4618295f9c3297e26b80ad8fa4d495303"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(r) delegated fixture span read for requested r<=65536; array-slice validation O(1).",
+      "additionalSpaceBound": "O(1) slice plus existing fixture storage.",
+      "externalCostsAndLimits": "Routes array reads through the exact same short-read/failure observer; no external I/O.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "Read",
+      "syntaxKind": "method_declaration",
+      "line": 324,
+      "endLine": 340,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 15351,
+          "endByteExclusive": 16295,
+          "sha256": "5f5b4a64eebaa311bca691b26e602674d34499b6463b01420199123feece39e2"
+        },
+        {
+          "kind": "body",
+          "startByte": 15403,
+          "endByteExclusive": 16295,
+          "sha256": "f4ac482e0cf6ae27e2c5df4c6ce2474c0e0379d91df5c760f7ac2a0844a13dfc"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(k) for actual returned k<=min(request,maximumRead), plus T_assert and constant observer.",
+      "additionalSpaceBound": "O(1) extra; borrows backing test bytes and caller destination.",
+      "externalCostsAndLimits": "Asserts64KiB request ceiling, injects exact exception at failure offset, copies actual available prefix and recordsEOF/payload bytes; no recursive MemoryStream read dispatch.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "callable": "ReadByte",
+      "syntaxKind": "method_declaration",
+      "line": 343,
+      "endLine": 347,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 16412,
+          "endByteExclusive": 16566,
+          "sha256": "2b388604952215dae1d7321d50d229536a10d6bb24e97d21d28078621917bcd3"
+        },
+        {
+          "kind": "body",
+          "startByte": 16451,
+          "endByteExclusive": 16566,
+          "sha256": "57535ec93b925b4b223817e1ae9520a7b4f9d1c14edeb8f566e0dea6f3349da8"
+        }
+      ],
+      "inputVariables": [
+        "E: small fixture encoded bytes; F/P: decoded frames/sample bytes; r/k: requested/returned fixture bytes.",
+        "T_io/T_close/T_assert: external isolated-file operations, disposal and xUnit costs."
+      ],
+      "timeBound": "O(1) delegated one-byte fixture read plus T_assert.",
+      "additionalSpaceBound": "One-byte stack span and O(1) locals.",
+      "externalCostsAndLimits": "Metadata single-byte reads use the same observer; no external I/O.",
+      "status": "source reviewed; UNBUILT / UNEXECUTED"
+    }
+  ],
+  "declarations": [
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "VabBoundedPcmTests:class_declaration@8",
+      "line": 8,
+      "endLine": 349,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 300,
+          "endByteExclusive": 16574,
+          "sha256": "e430c4290d023c0c61599990241969560274ff5431983daa84bc7ce48802d370"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "VabBoundedPcmTests:field_declaration@10",
+      "line": 10,
+      "endLine": 10,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 345,
+          "endByteExclusive": 415,
+          "sha256": "458b82389aae154d15f763b66e846583e6a865cc7fefdcc759f844a1b0a73713"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "GuardedBankStream:class_declaration@293",
+      "line": 293,
+      "endLine": 348,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 13793,
+          "endByteExclusive": 16572,
+          "sha256": "39d20dc00c9b74361fc081cc204d008f1a2e6d061ae05d5474aef17b229013ee"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "GuardedBankStream:field_declaration@295",
+      "line": 295,
+      "endLine": 295,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 13861,
+          "endByteExclusive": 13892,
+          "sha256": "20d40c92f07e68e0e7cb40ec845735351bfd76eb20807b2e22f931185218eff5"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "GuardedBankStream:field_declaration@296",
+      "line": 296,
+      "endLine": 296,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 13901,
+          "endByteExclusive": 13939,
+          "sha256": "21c9ae57d55019649b737b29c55f364cd1b9220837ba7b7246cb7c4029641640"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "GuardedBankStream:field_declaration@297",
+      "line": 297,
+      "endLine": 297,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 13948,
+          "endByteExclusive": 13983,
+          "sha256": "c119cd54418c7311b47dc5f32d9d422d1a407519af946df3f5e93e459578dbfb"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "GuardedBankStream:field_declaration@298",
+      "line": 298,
+      "endLine": 298,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 13992,
+          "endByteExclusive": 14026,
+          "sha256": "ec0cb5f803e5b85f4efd9060e08d87fdc4395ca3cf99c39e387c995dac7d8b2a"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "MaximumRequestedBytes:property_declaration@310",
+      "line": 310,
+      "endLine": 310,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14478,
+          "endByteExclusive": 14534,
+          "sha256": "91c456d264ff1c25e297e98d8b353a103802a9d94a7b59aa18362a2ff915adaf"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "MaximumRequestedBytes:accessor_declaration@310",
+      "line": 310,
+      "endLine": 310,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14515,
+          "endByteExclusive": 14519,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "MaximumRequestedBytes:accessor_declaration@310",
+      "line": 310,
+      "endLine": 310,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14520,
+          "endByteExclusive": 14532,
+          "sha256": "a5d0335002ef0f5c577c13b71d90fc3055f07bd631f831792440ea6b8225ec2d"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "PayloadBytesRead:property_declaration@311",
+      "line": 311,
+      "endLine": 311,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14543,
+          "endByteExclusive": 14595,
+          "sha256": "20773676533b8d1427e03b4603dc8be012d04bde68db8291be4574017f80f20f"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "PayloadBytesRead:accessor_declaration@311",
+      "line": 311,
+      "endLine": 311,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14576,
+          "endByteExclusive": 14580,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "PayloadBytesRead:accessor_declaration@311",
+      "line": 311,
+      "endLine": 311,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14581,
+          "endByteExclusive": 14593,
+          "sha256": "a5d0335002ef0f5c577c13b71d90fc3055f07bd631f831792440ea6b8225ec2d"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "EofReads:property_declaration@312",
+      "line": 312,
+      "endLine": 312,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14604,
+          "endByteExclusive": 14647,
+          "sha256": "2ae86b3b7c4c2a43b10ecf7d4d8ea2115e876996c5fa9712848954a34b13ec1a"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "EofReads:accessor_declaration@312",
+      "line": 312,
+      "endLine": 312,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14628,
+          "endByteExclusive": 14632,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "EofReads:accessor_declaration@312",
+      "line": 312,
+      "endLine": 312,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14633,
+          "endByteExclusive": 14645,
+          "sha256": "a5d0335002ef0f5c577c13b71d90fc3055f07bd631f831792440ea6b8225ec2d"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "FailureOffset:property_declaration@313",
+      "line": 313,
+      "endLine": 313,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14656,
+          "endByteExclusive": 14715,
+          "sha256": "50d07ab9faa21eb7fe84bde88ac6178869888d1c2e826df511126403032f7616"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "FailureOffset:accessor_declaration@313",
+      "line": 313,
+      "endLine": 313,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14686,
+          "endByteExclusive": 14690,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "FailureOffset:accessor_declaration@313",
+      "line": 313,
+      "endLine": 313,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14691,
+          "endByteExclusive": 14696,
+          "sha256": "1fd6258000a939271eac2fbc196934e62fed001138f74022c5febe7456ee22c6"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "Failure:property_declaration@314",
+      "line": 314,
+      "endLine": 314,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14724,
+          "endByteExclusive": 14768,
+          "sha256": "95a7eedce374585f00cbc0797a5b77a008240b999234c3475537e8b4e67d8a7b"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "Failure:accessor_declaration@314",
+      "line": 314,
+      "endLine": 314,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14756,
+          "endByteExclusive": 14760,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "Failure:accessor_declaration@314",
+      "line": 314,
+      "endLine": 314,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14761,
+          "endByteExclusive": 14766,
+          "sha256": "1fd6258000a939271eac2fbc196934e62fed001138f74022c5febe7456ee22c6"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "AfterRead:property_declaration@315",
+      "line": 315,
+      "endLine": 315,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14777,
+          "endByteExclusive": 14824,
+          "sha256": "f2ae3482418126f9df32460d1c8ba955a60dfd4ee55f9bc8f46ed4f0c95370a0"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "AfterRead:accessor_declaration@315",
+      "line": 315,
+      "endLine": 315,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14812,
+          "endByteExclusive": 14816,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "AfterRead:accessor_declaration@315",
+      "line": 315,
+      "endLine": 315,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14817,
+          "endByteExclusive": 14822,
+          "sha256": "1fd6258000a939271eac2fbc196934e62fed001138f74022c5febe7456ee22c6"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabBoundedPcmTests.cs",
+      "sourceSha256": "6b3f53706a5ec4f2fcbf261e19f61d556fde106dcc8e923336096c68d117a498",
+      "declaration": "Length:property_declaration@318",
+      "line": 318,
+      "endLine": 318,
+      "ranges": [
+        {
+          "kind": "declaration",
+          "startByte": 14938,
+          "endByteExclusive": 15018,
+          "sha256": "c599163766da0e90bfefc7272ad02baf8d063e018f2f0b5b43eb26bb51508573"
+        }
+      ],
+      "cost": "Auto field/accessor/class declarations add O(1) metadata or field access; static SparseNames initializes exactly two references once. Explicit constructor/getter bodies and initializers are represented by enclosing ranges; no implicit generated constructor is claimed reviewed."
+    }
+  ]
+}
