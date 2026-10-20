@@ -1,0 +1,240 @@
+{
+  "schema": "nmt-scoped-startup-repair-v1",
+  "date": "2026-10-20",
+  "scope": "Correct the dependency-property owner of the Models conversion-button live caption.",
+  "source": {
+    "baseHead": "64b727e000ea67b5aa206170c6e32361223092fd",
+    "sharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+    "path": "src/NeversoftMultitool/App/Tabs/MeshConverterTab.xaml.cs",
+    "sha256": "07a59c683f20a0c6fdbe2b9d03701e22627f1f7157dffc072c3fe8d3ecab3618",
+    "line": 636,
+    "callable": "MeshConverterTab.UpdateUiState",
+    "before": "Localization.Bind(ConvertButton, ContentProperty, convertKey, checkedCount, hiddenChecked);",
+    "after": "Localization.Bind(ConvertButton, Button.ContentProperty, convertKey, checkedCount, hiddenChecked);",
+    "sharedApiChanged": false,
+    "portableLogicChanged": false,
+    "existingCallableReview": "docs/complexity/mesh-localization-startup-20261020.json"
+  },
+  "failure": {
+    "exception": "System.ArgumentException",
+    "hresult": "0x80070057",
+    "terminalException": "0xc000027b",
+    "stack": [
+      "Microsoft.UI.Xaml.DependencyObject.SetValue",
+      "Slfx77.Multitool.WinUI.Localization.DisplayBinding.Apply:57",
+      "NeversoftMultitool.MeshConverterTab.UpdateUiState:636",
+      "NeversoftMultitool.MeshConverterTab.BindScanSession",
+      "NeversoftMultitool.MainWindow constructor"
+    ],
+    "cause": "Unqualified ContentProperty resolves on the containing UserControl and is invalid for the target Button.",
+    "startupSourceDecodingImplicated": false,
+    "attempt2": {
+      "pid": 38216,
+      "rawNormalExit": true,
+      "rawExitCode": null,
+      "normalExitAccepted": false,
+      "reason": "Raw process-disappearance inference is rejected; the run crashed before interaction. Original receipt is retained unchanged."
+    },
+    "ownedDump": {
+      "bytes": 683514877,
+      "disposition": "Deleted by coordinating root after retaining attached text trace; no dump retained or required by this receipt.",
+      "provenance": "Coordinating-root observation, not a new cleanup performed by this author."
+    }
+  },
+  "windowsBuild": {
+    "accepted": true,
+    "profile": "Release / Full",
+    "warnings": 293,
+    "errors": 0,
+    "changedLineDiagnostics": [],
+    "sourceGuardPassed": true,
+    "sourceIdentityAccepted": true,
+    "sourceDocuments": 11,
+    "sourceOccurrences": 22,
+    "startedUtc": "2026-10-20T20:06:07.2161159+00:00",
+    "finishedUtc": "2026-10-20T20:09:19.4074132+00:00",
+    "portableTestsRepeated": false,
+    "limit": "293 existing warnings are not cleared by zero findings on the repaired line."
+  },
+  "nativeObservation": {
+    "processId": 71960,
+    "creationUtc": "2026-10-20T20:10:07.9090650Z",
+    "readyExecutable": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\NeversoftMultitool.exe",
+    "sourceFolder": "C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk's Downhill Jam (2006-11-19, Wii - Final)\\streams\\streamsn\\streams\\fx",
+    "sourceFiles": [
+      {
+        "sha256": "480e5dc6c8d4f8e6809c50b193cbe64b09c7750f1cbfc139aebff87645b0a5c4",
+        "bytes": 28160,
+        "name": "all_gates_hit"
+      },
+      {
+        "sha256": "8ad77e65065a1a056c4031810b61cbd9997c1a86b15a2a732a910c5d9f583213",
+        "bytes": 24480,
+        "name": "fallwater"
+      }
+    ],
+    "startedUtc": "2026-10-20T20:10:04.1000492+00:00",
+    "finishedUtc": "2026-10-20T20:12:59.8302398+00:00",
+    "deadlineSeconds": 180,
+    "normalExit": true,
+    "exitCode": 0,
+    "processAbsent": true,
+    "forced": false,
+    "leaseReleased": true,
+    "lifecycleExecutableIsNull": true,
+    "executableIdentityLimit": "Ready receipt records the executable; the completed lifecycle receipt has executable=null after exit.",
+    "observed": [
+      "Actual native window initialized and reached Audio with original fallwater DSP row selected.",
+      "One-channel nonflat waveform and enabled native transport are visible.",
+      "Play/Pause invocation records and actual enabled Pause peer were retained.",
+      "Half-seek screenshot shows both sliders near midpoint; this is visual placement, not measured seek accuracy.",
+      "Settings-to-Audio return retains the waveform and exposes Play.",
+      "Normal owned shutdown completed with exit0, process absence and lease release."
+    ],
+    "coarseClockReads": [
+      "0:00 / 0:01",
+      "0:00 / 0:01",
+      "0:00 / 0:01"
+    ],
+    "screenshotsInspected": true,
+    "conversionPerformed": false
+  },
+  "acceptance": {
+    "startupRepairQualified": true,
+    "listedNativeInteractionsObserved": true,
+    "fineClockProgressionVerified": false,
+    "finePauseStabilityVerified": false,
+    "preciseSeekAccuracyVerified": false,
+    "decoderProviderRouteVerified": false,
+    "humanListeningVerified": false,
+    "sampleLevelPlaybackFidelityVerified": false,
+    "loopOrGameMixerFidelityVerified": false,
+    "sourceReplacementRetirementVerified": false,
+    "wholeApplicationAcceptance": false,
+    "releaseReady": false
+  },
+  "evidenceRoot": "../../../Multitool.Shared/TestOutput/nmt-dsp-native-winapp-20261020",
+  "evidence": [
+    {
+      "path": "attached-diagnostic/full-debug.log",
+      "bytes": 8269,
+      "sha256": "402abbef8177e6270738315eb152cf93560cb2f111333fd2dc195827e5898dde"
+    },
+    {
+      "path": "attached-diagnostic/result.json",
+      "bytes": 310,
+      "sha256": "e5d8ddbb04d3d0440b57ddb62aabecde5fb9d340b47e202e9daae4d52b5f7e84"
+    },
+    {
+      "path": "startup-fix/result.json",
+      "bytes": 901,
+      "sha256": "b2dee16c3c9b4a92746a3f36dc4a21fe8701909bd46b33269b07071fa6a174a6"
+    },
+    {
+      "path": "startup-fix/inputs.json",
+      "bytes": 16162,
+      "sha256": "f4581b7a27a4d8afdb4c08085e9fc185e4c5af0c15c93b3b06b445bd84781fdf"
+    },
+    {
+      "path": "startup-fix/windows-build.log",
+      "bytes": 217460,
+      "sha256": "3c7a1f959da9b2b8e69635134552b566da35e332cf2596be26d9aaf72938a30b"
+    },
+    {
+      "path": "startup-fix/windows-source-correspondence.json",
+      "bytes": 13591,
+      "sha256": "e9d0d6dd579ca11bc3c3069fc29e9e00a46ba010c20d7447c4c9cd1149a414c0"
+    },
+    {
+      "path": "attempt-2/lifecycle.json",
+      "bytes": 1033,
+      "sha256": "556bfcd1390cec576353701daeea22b7f1e40966ae38ddcd2a79bfbb891df186"
+    },
+    {
+      "path": "attempt-3/ready.json",
+      "bytes": 393,
+      "sha256": "492e9b1eea7755393b15ac3ec0d887ca43418c2add0ff689d58b1429c41964b1"
+    },
+    {
+      "path": "attempt-3/lifecycle.json",
+      "bytes": 893,
+      "sha256": "a8e556cb7fb54881e143313f7befa54bff4142763d8e235e09e28cfaa2f44168"
+    },
+    {
+      "path": "attempt-3/play.json",
+      "bytes": 163,
+      "sha256": "7003c58828a802fc9ea00eed0d31e3b2f8f93dccac6ae852493e534b5b7637d8"
+    },
+    {
+      "path": "attempt-3/during-play.json",
+      "bytes": 431,
+      "sha256": "de64c4bcf08a6f93a8b248e5ddfdf08196c81cc9836625473aea5e1319621c7f"
+    },
+    {
+      "path": "attempt-3/pause.json",
+      "bytes": 163,
+      "sha256": "7003c58828a802fc9ea00eed0d31e3b2f8f93dccac6ae852493e534b5b7637d8"
+    },
+    {
+      "path": "attempt-3/paused-clock-before.json",
+      "bytes": 75,
+      "sha256": "24ff46dba242aad74573f7655d16768cec7e0fe291c98b14739915942708e94e"
+    },
+    {
+      "path": "attempt-3/paused-clock-after.json",
+      "bytes": 75,
+      "sha256": "24ff46dba242aad74573f7655d16768cec7e0fe291c98b14739915942708e94e"
+    },
+    {
+      "path": "attempt-3/native-slider-properties.json",
+      "bytes": 1078,
+      "sha256": "7e12e5491a1c2dafc4ddd8c230a82fbcc762e060b78cf80aa1c58753e7cb60b9"
+    },
+    {
+      "path": "attempt-3/waveform-properties.json",
+      "bytes": 1003,
+      "sha256": "5f414f3a2a7c000219f10f63bd3614aeefefccdd1f9c275b5e11a4990563cd60"
+    },
+    {
+      "path": "attempt-3/seek-zero.json",
+      "bytes": 70,
+      "sha256": "384e07a7c920507c3cee4e809f80e4a48f3f0eacb1fe92055cdffb472b3fb42c"
+    },
+    {
+      "path": "attempt-3/leave-audio.json",
+      "bytes": 172,
+      "sha256": "2b8d44d81ef69daa0e210adf8f17be0be08e2fd50e4f9fe976cff8cd56863f96"
+    },
+    {
+      "path": "attempt-3/return-audio.json",
+      "bytes": 172,
+      "sha256": "cf6d9b3846cb0aea2a3e6f1bab93841dde4ac3c26ccd99ce1e2b0db175c09930"
+    },
+    {
+      "path": "attempt-3/returned-clock.json",
+      "bytes": 75,
+      "sha256": "24ff46dba242aad74573f7655d16768cec7e0fe291c98b14739915942708e94e"
+    },
+    {
+      "path": "attempt-3/returned-transport.json",
+      "bytes": 429,
+      "sha256": "70131413121c983101786652e831bb1fd1494db9aca6d5f93c7ef0b8f1eda292"
+    },
+    {
+      "path": "attempt-3/01-audio-waveform.png",
+      "bytes": 205215,
+      "sha256": "1f734eb3bbff096fa6e184a632e37da5e967c5780d06fc5f5ba584430ba909b7"
+    },
+    {
+      "path": "attempt-3/02-seek-half.png",
+      "bytes": 161450,
+      "sha256": "c25c550732fa5674ba2456c204d7905ed65ea26b60947c38be7e4062d832744d"
+    },
+    {
+      "path": "attempt-3/03-returned-audio.png",
+      "bytes": 155376,
+      "sha256": "12f6f849105a7b22950491571da846b79856633e2cabf189425b693f9aab639e"
+    }
+  ],
+  "authoring": "Derived from retained evidence only. No new builds, tests, GUI input, staging or commits were performed while authoring these two documentation files."
+}

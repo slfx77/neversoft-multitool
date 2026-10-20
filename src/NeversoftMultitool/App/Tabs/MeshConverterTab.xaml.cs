@@ -633,7 +633,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             (1, false) => "Models.Convert.One",
             _ => "Models.Convert.Many"
         };
-        Localization.Bind(ConvertButton, ContentProperty, convertKey, checkedCount, hiddenChecked);
+        Localization.Bind(ConvertButton, Button.ContentProperty, convertKey, checkedCount, hiddenChecked);
         ConvertButton.IsEnabled = !_disposed && _exportWorkflow?.IsBusy != true && checkedCount > 0 && hasFormat;
         UpdateRenderButtons();
     }

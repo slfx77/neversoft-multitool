@@ -1,0 +1,34 @@
+{
+  "schema": "scoped-authored-callable-review-v1",
+  "source": "src/NeversoftMultitool/App/Tabs/MeshConverterTab.xaml.cs",
+  "sourceSha256": "07a59c683f20a0c6fdbe2b9d03701e22627f1f7157dffc072c3fe8d3ecab3618",
+  "callable": "MeshConverterTab.UpdateUiState",
+  "byteStart": 29745,
+  "byteEndExclusive": 31189,
+  "lineStart": 613,
+  "lineEnd": 639,
+  "callableSha256": "ee2d8b5ea104b7ddafe4f96c39a66381412824b29ce56732c9ecfbd2874d4bc4",
+  "change": "Use Button.ContentProperty for Button target instead of containing WinUI UserControl.ContentProperty.",
+  "variables": [
+    "row count n",
+    "current checked rows",
+    "query/name matching cost",
+    "selected output formats",
+    "source disposal state",
+    "busy state",
+    "localized label length"
+  ],
+  "timeBound": "O(n * (1 + filter-match cost)) plus existing localization and render-button update calls.",
+  "spaceBound": "O(1) local state plus localized text/formatter storage; existing rows and browser remain borrowed.",
+  "assumptions": [
+    "Runs on the UI thread under existing scan-session lifecycle.",
+    "No collection or source membership changes.",
+    "ConvertButton remains the XAML Button declared in MeshConverterTab.xaml."
+  ],
+  "externalCosts": [
+    "Localization catalog formatting and binding registration retain existing implementation.",
+    "UpdateRenderButtons and query matching retain existing behavior; not re-certified globally."
+  ],
+  "review": "Exact attached native crash stack and XAML target type establish invalid DP ownership; no Shared API/renderer/media or portable logic changed.",
+  "acceptance": "Windows build and actual startup/interaction are separate required observations."
+}
