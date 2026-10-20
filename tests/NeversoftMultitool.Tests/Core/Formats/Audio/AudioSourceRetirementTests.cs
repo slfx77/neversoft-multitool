@@ -1,3 +1,4 @@
+using Slfx77.Multitool.Core.Playback;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Archives;
@@ -488,4 +489,247 @@ public sealed class AudioSourceRetirementTests
         Assert.True(input.CanRead);
         Assert.Same(snapshot, failure.Data["AudioSourceInput.SnapshotRetirement"]);
     }
+    /// <summary>A normalized result or aggregate followup cannot discard declared prepared ownership from the original source failure.</summary>
+    /// <param name="cancel">Whether the original failure carries the actual requested cancellation token.</param>
+    /// <param name="aggregateFollowup">Whether a distinct operation aggregate carries the completed prepared owner.</param>
+    /// <returns>Completion after prepared storage, the real source cursor and borrowed source retire explicitly.</returns>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task PreparedStorageSurvivesOriginalFailureNormalization(bool cancel, bool aggregateFollowup)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var storage = await PreparedPlaybackRetirementFixture.CreateAsync(token);
+        using var requested = CancellationTokenSource.CreateLinkedTokenSource(token);
+        Exception primary = cancel ? new OperationCanceledException("Original read was canceled.", requested.Token)
+            : new IOException("Original read failed.");
+        var producerFailure = new InvalidDataException("Prepared producer followup.");
+        storage.Attach(aggregateFollowup ? producerFailure : primary);
+        var operationFailure = new AggregateException("Operation normalization retained preparation.", primary, producerFailure);
+        var closeFailure = new IOException("Original cursor cannot close on its first attempt.");
+        using var cursor = new AudioRetirementTestStream([1, 2, 3])
+        {
+            ReadFailure = primary, CloseFailure = closeFailure, CloseFailuresRemaining = 1
+        };
+        using var source = new WavePassThroughTestSource("original.adx", () => cursor);
+        Task? cancellation = null;
+        var actual = Record.Exception(() => AudioSourceInput.Execute<int>(source, input =>
+        {
+            Assert.Same(primary, Record.Exception(() => input.ReadByte()));
+            if (cancel)
+            {
+                cancellation = requested.CancelAsync();
+            }
+            if (aggregateFollowup)
+            {
+                throw operationFailure;
+            }
+            return 17;
+        }, requested.Token));
+        if (cancellation is not null)
+        {
+            await cancellation;
+        }
+        Assert.Same(primary, actual);
+        if (cancel)
+        {
+            Assert.Equal(requested.Token, Assert.IsType<OperationCanceledException>(actual).CancellationToken);
+            Assert.True(requested.IsCancellationRequested);
+        }
+        if (aggregateFollowup)
+        {
+            Assert.IsAssignableFrom<IAsyncDisposable>(actual!.Data[PreparedMediaFile.RetirementDataKey]);
+            Assert.Same(producerFailure, actual.Data["AudioSourceReadStream.FollowupFailure"]);
+            Assert.False(actual.Data.Contains("AudioSourceInput.OperationResult"));
+        }
+        else
+        {
+            Assert.Equal(17, actual!.Data["AudioSourceInput.OperationResult"]);
+        }
+        Assert.False(cursor.Closed);
+        Assert.Equal(0, cursor.DisposeAttempts);
+        Assert.False(source.Disposed);
+        var retirement = AudioSourceInput.GetRetirement(actual!);
+        Assert.NotNull(retirement);
+        Assert.Same(retirement, AudioSourceInput.GetRetirement(actual!));
+        await using var owner = new MediaInputOwner(retirement, new ExploreArchiveOwner(source));
+        Assert.IsAssignableFrom<IOException>(await Record.ExceptionAsync(() => owner.DisposeAsync().AsTask()));
+        Assert.Equal(0, cursor.DisposeAttempts);
+        Assert.True(File.Exists(storage.ChildPath));
+        Assert.False(source.Disposed);
+        storage.Unblock();
+        Assert.Same(closeFailure, await Record.ExceptionAsync(() => owner.DisposeAsync().AsTask()));
+        Assert.False(Directory.Exists(storage.DirectoryPath));
+        Assert.Equal(1, cursor.DisposeAttempts);
+        Assert.False(source.Disposed);
+        await owner.DisposeAsync();
+        Assert.True(cursor.Closed);
+        Assert.Equal(2, cursor.DisposeAttempts);
+        Assert.True(source.Disposed);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        await owner.DisposeAsync();
+        Assert.Equal(2, cursor.DisposeAttempts);
+        Assert.Same(primary, actual);
+    }
+
+    /// <summary>The convenience capture path also retains its original cursor behind declared failed prepared storage.</summary>
+    /// <param name="cancel">Whether the exact original read failure is requested cancellation.</param>
+    /// <returns>Completion after actual snapshot capture fails and explicit ordered cleanup completes.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PreparedStorageGatesFailedSnapshotCaptureInput(bool cancel)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var storage = await PreparedPlaybackRetirementFixture.CreateAsync(token);
+        using var requested = CancellationTokenSource.CreateLinkedTokenSource(token);
+        Exception primary = cancel ? new OperationCanceledException("Capture source was canceled.", requested.Token)
+            : new IOException("Capture source failed.");
+        storage.Attach(primary);
+        Task? cancellation = null;
+        using var cursor = new AudioPlaybackTestStream(3, maximumRead: 1);
+        cursor.AfterRead = () =>
+        {
+            if (cancel)
+            {
+                cancellation = requested.CancelAsync();
+            }
+            throw primary;
+        };
+        using var source = new WavePassThroughTestSource("original.adx", () => cursor);
+        var actual = Record.Exception(() => AudioSourceInput.PrepareSnapshot(source, requested.Token));
+        if (cancellation is not null)
+        {
+            await cancellation;
+        }
+        Assert.Same(primary, actual);
+        if (cancel)
+        {
+            Assert.Equal(requested.Token, Assert.IsType<OperationCanceledException>(actual).CancellationToken);
+            Assert.True(requested.IsCancellationRequested);
+        }
+        Assert.Equal(0, cursor.DisposeAttempts);
+        Assert.False(cursor.IsDisposed);
+        Assert.False(source.Disposed);
+        var retirement = AudioSourceInput.GetRetirement(actual!);
+        Assert.NotNull(retirement);
+        await using var owner = new MediaInputOwner(retirement, new ExploreArchiveOwner(source));
+        Assert.IsAssignableFrom<IOException>(await Record.ExceptionAsync(() => owner.DisposeAsync().AsTask()));
+        Assert.Equal(0, cursor.DisposeAttempts);
+        Assert.False(source.Disposed);
+        storage.Unblock();
+        await owner.DisposeAsync();
+        Assert.False(Directory.Exists(storage.DirectoryPath));
+        Assert.True(cursor.IsDisposed);
+        Assert.Equal(1, cursor.DisposeAttempts);
+        Assert.True(source.Disposed);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+    }
+
+    /// <summary>Existing process retirement remains ahead of failed prepared storage and the exact completed snapshot.</summary>
+    /// <returns>Completion after process retry, blocked storage retry and final snapshot retirement in separate attempts.</returns>
+    [Fact]
+    public async Task ProcessPrecedesPreparedStorageAndSnapshotRetirement()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var storage = await PreparedPlaybackRetirementFixture.CreateAsync(token);
+        var order = new List<string>();
+        var process = new AssetInputRetirementFixture("process", order, failures: 1);
+        var failure = new IOException("Process and prepared storage remain retained.");
+        storage.Attach(failure);
+        failure.Data[StreamingMediaProcess.RetirementDataKey] = new MediaInputOwner(new ExploreArchiveOwner(process));
+        using var original = new MemoryStream([1, 2, 3], writable: false);
+        using var snapshot = SeekableInputSnapshot.Create(original, 3, token);
+        AudioSourceInput.RetireSnapshot(snapshot, failure);
+        Assert.Empty(order);
+        Assert.True(snapshot.Stream.CanRead);
+        var retirement = AudioSourceInput.GetRetirement(failure);
+        Assert.NotNull(retirement);
+        await using var owner = retirement;
+        Assert.Same(process.Failure, await Record.ExceptionAsync(() => owner.DisposeAsync().AsTask()));
+        Assert.True(snapshot.Stream.CanRead);
+        Assert.Equal(1, process.Attempts);
+        Assert.IsAssignableFrom<IOException>(await Record.ExceptionAsync(() => owner.DisposeAsync().AsTask()));
+        Assert.True(snapshot.Stream.CanRead);
+        Assert.Equal(2, process.Attempts);
+        Assert.True(File.Exists(storage.ChildPath));
+        storage.Unblock();
+        await owner.DisposeAsync();
+        Assert.False(Directory.Exists(storage.DirectoryPath));
+        Assert.Throws<ObjectDisposedException>(() => snapshot.Stream.ReadByte());
+        Assert.True(original.CanRead);
+        Assert.Equal(2, process.Attempts);
+        await owner.DisposeAsync();
+        Assert.Equal(2, process.Attempts);
+    }
+
+    /// <summary>Aggregate followup process and storage owners cannot disappear when the original source error is restored.</summary>
+    /// <returns>Completion after deduplicated source/nested processes, failed storage and actual original inputs retire.</returns>
+    [Fact]
+    public async Task AggregateProcessAndPreparedOwnersSurviveOriginalSourceRestoration()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var storage = await PreparedPlaybackRetirementFixture.CreateAsync(token);
+        var order = new List<string>();
+        var sourceProcess = new AssetInputAsyncRetirementFixture("source-process", order);
+        var nestedProcess = new AssetInputRetirementFixture("nested-process", order, failures: 1);
+        var primary = new IOException("Original source read failed.");
+        primary.Data[StreamingMediaProcess.RetirementDataKey] = sourceProcess;
+        var producerFailure = new InvalidDataException("Nested prepared producer and process failed.");
+        storage.Attach(producerFailure);
+        producerFailure.Data[StreamingMediaProcess.RetirementDataKey] =
+            new MediaInputOwner(new ExploreArchiveOwner(nestedProcess));
+        var operationFailure = new AggregateException("Operation failure retained both dependencies.", primary, producerFailure);
+        using var cursor = new AudioRetirementTestStream([1, 2, 3])
+        {
+            ReadFailure = primary, BeforeClose = () => order.Add("input")
+        };
+        using var source = new WavePassThroughTestSource("original.adx", () => cursor);
+        var actual = Record.Exception(() => AudioSourceInput.Execute<int>(source, input =>
+        {
+            Assert.Same(primary, Record.Exception(() => input.ReadByte()));
+            throw operationFailure;
+        }, token));
+        Assert.Same(primary, actual);
+        Assert.Same(producerFailure, actual!.Data["AudioSourceReadStream.FollowupFailure"]);
+        Assert.IsAssignableFrom<IAsyncDisposable>(actual.Data[StreamingMediaProcess.RetirementDataKey]);
+        Assert.IsAssignableFrom<IAsyncDisposable>(actual.Data[PreparedMediaFile.RetirementDataKey]);
+        Assert.Empty(order);
+        Assert.Equal(0, cursor.DisposeAttempts);
+        Assert.False(source.Disposed);
+        var retirement = AudioSourceInput.GetRetirement(actual);
+        Assert.NotNull(retirement);
+        await using var owner = new MediaInputOwner(retirement, new ExploreArchiveOwner(source));
+        Assert.Same(nestedProcess.Failure, await Record.ExceptionAsync(() => owner.DisposeAsync().AsTask()));
+        Assert.Equal(1, sourceProcess.Attempts);
+        Assert.Equal(1, nestedProcess.Attempts);
+        Assert.Equal(0, cursor.DisposeAttempts);
+        Assert.False(source.Disposed);
+        Assert.IsAssignableFrom<IOException>(await Record.ExceptionAsync(() => owner.DisposeAsync().AsTask()));
+        Assert.Equal(1, sourceProcess.Attempts);
+        Assert.Equal(2, nestedProcess.Attempts);
+        Assert.Equal(0, cursor.DisposeAttempts);
+        Assert.True(File.Exists(storage.ChildPath));
+        Assert.False(source.Disposed);
+        storage.Unblock();
+        await owner.DisposeAsync();
+        Assert.False(Directory.Exists(storage.DirectoryPath));
+        Assert.Equal(1, sourceProcess.Attempts);
+        Assert.Equal(2, nestedProcess.Attempts);
+        Assert.Equal(1, cursor.DisposeAttempts);
+        Assert.True(cursor.Closed);
+        Assert.True(source.Disposed);
+        Assert.Equal("input", order[^1]);
+        Assert.Equal(4, order.Count);
+        await owner.DisposeAsync();
+        Assert.Equal(1, sourceProcess.Attempts);
+        Assert.Equal(2, nestedProcess.Attempts);
+        Assert.Equal(1, cursor.DisposeAttempts);
+        Assert.Same(primary, actual);
+    }
+
 }

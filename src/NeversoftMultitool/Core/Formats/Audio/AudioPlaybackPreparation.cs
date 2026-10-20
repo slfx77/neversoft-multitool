@@ -35,7 +35,8 @@ internal static class AudioPlaybackPreparation
     /// <remarks>
     ///     This method owns only its cursor and prepared output, never the borrowed asset or archive. On cleanup failure,
     ///     the original exception carries <see cref="RetirementDataKey"/>; retain that owner ahead of the existing source
-    ///     lease and retry disposal before releasing the lease. Compressed sources may still buffer within OpenRead.
+    ///     lease and retry disposal before releasing the lease. Failed Shared preparation storage precedes the cursor;
+    ///     declared unfinished cleanup is never retried by this catch. Compressed sources may still buffer within OpenRead.
     /// </remarks>
     internal static async Task<PreparedMediaFile> PrepareAsync(AssetSource source, string originalFileName,
         long expectedLength, CancellationToken cancellationToken = default)
@@ -68,7 +69,17 @@ internal static class AudioPlaybackPreparation
         catch (Exception failure)
         {
             var retirement = prepared is null ? inputOwner : new MediaInputOwner(inputOwner, prepared);
-            if (retiringInput && !inputRetired)
+            var pendingPreparation = PreparedMediaFile.GetInputRetirement(failure);
+            if (pendingPreparation is not null)
+            {
+                // Creation already failed cleanup; retain its exact storage before this cursor without retrying it.
+                failure.Data[RetirementDataKey] = new MediaInputOwner(pendingPreparation, retirement);
+                if (prepared is not null)
+                {
+                    failure.Data[PreparedFilePathDataKey] = prepared.FilePath;
+                }
+            }
+            else if (retiringInput && !inputRetired)
             {
                 // Cursor retirement already failed once; preserve the file and its dependency order for an explicit retry.
                 failure.Data[RetirementDataKey] = retirement;

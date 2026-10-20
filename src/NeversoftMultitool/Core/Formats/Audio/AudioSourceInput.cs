@@ -2,6 +2,7 @@ using System.Runtime.ExceptionServices;
 using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
@@ -11,7 +12,7 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// Seekable sources expose their remaining range without a payload copy. Forward-only sources use Shared's
 /// delete-on-close seekable snapshot when seeking is required; readable operations consume their original cursor.
 /// Cursor access is synchronous and serialized.
-/// Marked process failures retain prerequisites for ordered asynchronous retirement; callers retain the source
+/// Marked process and prepared-storage failures retain prerequisites for ordered asynchronous retirement; callers retain the source
 /// and its lease until the operation and any marked retirement complete.
 /// </remarks>
 internal static class AudioSourceInput
@@ -22,9 +23,16 @@ internal static class AudioSourceInput
     private static readonly IReadOnlyList<IReadOnlyList<string>> RetirementOwnerStages =
     [
         [StreamingMediaProcess.RetirementDataKey],
+        [PreparedMediaFile.RetirementDataKey],
         ["AudioSourceInput.InputRetirement"],
-        ["AudioSourceInput.SnapshotRetirement", "SeekableInputSnapshot.InputRetirement"]
+        ["AudioSourceInput.SnapshotRetirement", "SeekableInputSnapshot.InputRetirement"],
+        [DeferredInputRetirementDataKey]
     ];
+    private const string DeferredInputRetirementDataKey = "AudioSourceInput.DeferredInputRetirement";
+    private static readonly IReadOnlyList<IReadOnlyList<string>> PreparedOwnerStages =
+        [[PreparedMediaFile.RetirementDataKey]];
+    private static readonly IReadOnlyList<IReadOnlyList<string>> ProcessOwnerStages =
+        [[StreamingMediaProcess.RetirementDataKey]];
     private static readonly string[] PreparationKeys = ["AudioSourceInput.InputPreparationFailure"];
 
     /// <summary>Projects known retryable input prerequisites into one cached, ordered retirement owner.</summary>
@@ -32,8 +40,8 @@ internal static class AudioSourceInput
     /// <returns>The same cached owner on subsequent lookup, or null when no known disposable marker exists.</returns>
     /// <exception cref="ArgumentNullException">The failure is null.</exception>
     /// <remarks>
-    /// Marked process retirement precedes every input prerequisite. Without that marker, the original source
-    /// cursors precede completed snapshots and failed capture temporary files. Repeated
+    /// Marked process retirement precedes failed prepared storage and every input prerequisite. Without those markers,
+    /// the original source cursors precede completed snapshots and failed capture temporary files. Repeated
     /// markers retain one resource by reference identity. Lookup never disposes a resource or changes the
     /// existing failure markers; callers retain this owner before their borrowed source lease. Only this
     /// failure, known InputPreparationFailure links and aggregate children are examined after marker publication is complete.
@@ -57,7 +65,8 @@ internal static class AudioSourceInput
     /// If the operation returned a nonnull result before failure, Data["AudioSourceInput.OperationResult"] retains that
     /// result for diagnostics without interpreting its contents or changing the operation's result contract.
     /// A marked process failure retains its borrowed range or snapshot, observer and source cursor behind the
-    /// upstream process owner. Obtain the completed failure's retirement owner before releasing the source lease.
+    /// upstream process owner. Failed prepared storage also gates every owned input without retrying it here.
+    /// Obtain the completed failure's retirement owner before releasing the source lease.
     /// </remarks>
     internal static TResult Execute<TResult>(AssetSource source, Func<Stream, TResult> operation,
         CancellationToken cancellationToken = default)
@@ -171,9 +180,14 @@ internal static class AudioSourceInput
         }
         finally
         {
-            if (failure is not null && AudioProcessRetirement.HasRetirement(failure))
+            var pendingPreparation = failure is null ? null : GetPreparedRetirement(failure);
+            if (failure is not null && (AudioProcessRetirement.HasRetirement(failure) || pendingPreparation is not null))
             {
-                var prerequisites = new List<IAsyncDisposable>(4);
+                var prerequisites = new List<IAsyncDisposable>(5);
+                if (pendingPreparation is not null && AudioProcessRetirement.HasRetirement(failure))
+                {
+                    prerequisites.Add(pendingPreparation);
+                }
                 if (range is not null)
                 {
                     prerequisites.Add(new ExploreArchiveOwner(range));
@@ -184,7 +198,11 @@ internal static class AudioSourceInput
                 }
                 prerequisites.Add(new ExploreArchiveOwner(observed));
                 prerequisites.Add(new ExploreArchiveOwner(input));
-                AudioProcessRetirement.RetainPrerequisite(failure, new MediaInputOwner([.. prerequisites]));
+                var inputs = new MediaInputOwner([.. prerequisites]);
+                if (!AudioProcessRetirement.RetainPrerequisite(failure, inputs))
+                {
+                    RetainPreparedPrerequisite(failure, inputs);
+                }
             }
             else
             {
@@ -217,7 +235,8 @@ internal static class AudioSourceInput
     /// <exception cref="IOException">Original input, temporary storage or cursor retirement fails.</exception>
     /// <remarks>Original cursor retirement precedes decoding. Its failure remains primary over an earlier
     /// preparation failure, retained in Data["AudioSourceInput.InputPreparationFailure"]. A failed cursor
-    /// remains available under Data["AudioSourceInput.InputRetirement"]; snapshot cleanup retains the primary.</remarks>
+    /// remains available under Data["AudioSourceInput.InputRetirement"]; snapshot cleanup retains the primary.
+    /// Declared failed prepared storage defers original-input and completed-snapshot retirement without another attempt.</remarks>
     internal static SeekableInputSnapshot PrepareSnapshot(AssetSource source,
         CancellationToken cancellationToken = default)
     {
@@ -235,19 +254,22 @@ internal static class AudioSourceInput
             failure = preparationFailure;
         }
 
-        try
+        if (failure is null || !RetainPreparedPrerequisite(failure, new ExploreArchiveOwner(input)))
         {
-            input.Dispose();
-        }
-        catch (Exception closeFailure)
-        {
-            if (failure is not null && !ReferenceEquals(failure, closeFailure))
+            try
             {
-                closeFailure.Data["AudioSourceInput.InputPreparationFailure"] = failure;
+                input.Dispose();
             }
+            catch (Exception closeFailure)
+            {
+                if (failure is not null && !ReferenceEquals(failure, closeFailure))
+                {
+                    closeFailure.Data["AudioSourceInput.InputPreparationFailure"] = failure;
+                }
 
-            closeFailure.Data["AudioSourceInput.InputRetirement"] = input;
-            failure = closeFailure;
+                closeFailure.Data["AudioSourceInput.InputRetirement"] = input;
+                failure = closeFailure;
+            }
         }
 
         if (failure is null)
@@ -280,6 +302,7 @@ internal static class AudioSourceInput
     /// <param name="failure">The active failure, if any, to retain as primary.</param>
     /// <param name="result">An already returned operation result, retained only if retirement itself fails.</param>
     /// <remarks>A marked process retains this snapshot behind its upstream owner without attempting disposal.
+    /// Failed prepared storage also gates this exact snapshot without another cleanup attempt.
     /// Otherwise a failed snapshot remains available under Data["AudioSourceInput.SnapshotRetirement"].
     /// Successful outputs and operation counts are not interpreted or changed.</remarks>
     internal static void RetireSnapshot(SeekableInputSnapshot snapshot, Exception? failure,
@@ -287,7 +310,14 @@ internal static class AudioSourceInput
     {
         if (failure is not null && AudioProcessRetirement.HasRetirement(failure))
         {
-            AudioProcessRetirement.RetainPrerequisite(failure, new ExploreArchiveOwner(snapshot));
+            var pendingPreparation = GetPreparedRetirement(failure);
+            IAsyncDisposable retiredSnapshot = new ExploreArchiveOwner(snapshot);
+            AudioProcessRetirement.RetainPrerequisite(failure, pendingPreparation is null
+                ? retiredSnapshot : new MediaInputOwner(pendingPreparation, retiredSnapshot));
+            return;
+        }
+        if (failure is not null && RetainPreparedPrerequisite(failure, new ExploreArchiveOwner(snapshot)))
+        {
             return;
         }
         try
@@ -339,7 +369,19 @@ internal static class AudioSourceInput
             return sourceFailure;
         }
 
-        if (operationFailure.Data[StreamingMediaProcess.RetirementDataKey] is IAsyncDisposable upstream)
+        if (operationFailure is AggregateException
+            || operationFailure.Data["AudioSourceInput.InputPreparationFailure"] is Exception)
+        {
+            // Join only completed upstream process markers; repeated source children are reference-deduplicated.
+            var processGraph = new AggregateException(sourceFailure, operationFailure);
+            var processes = AssetInputRetirement.GetRetirement(processGraph,
+                "AudioSourceInput.OperationProcessRetirement", ProcessOwnerStages, PreparationKeys);
+            if (processes is not null)
+            {
+                sourceFailure.Data[StreamingMediaProcess.RetirementDataKey] = processes;
+            }
+        }
+        else if (operationFailure.Data[StreamingMediaProcess.RetirementDataKey] is IAsyncDisposable upstream)
         {
             if (!AudioProcessRetirement.HasRetirement(sourceFailure))
             {
@@ -349,6 +391,16 @@ internal static class AudioSourceInput
             {
                 AudioProcessRetirement.RetainPrerequisite(sourceFailure, upstream);
             }
+        }
+
+        var preparation = GetPreparedRetirement(operationFailure);
+        if (preparation is not null)
+        {
+            var previousPreparation = AssetInputRetirement.GetRetirement(sourceFailure,
+                "AudioSourceInput.SourcePreparedRetirement", PreparedOwnerStages, PreparationKeys);
+            sourceFailure.Data[PreparedMediaFile.RetirementDataKey] = previousPreparation is null
+                || ReferenceEquals(previousPreparation, preparation) ? preparation
+                : new MediaInputOwner(previousPreparation, preparation);
         }
 
         const string followupKey = "AudioSourceReadStream.FollowupFailure";
@@ -370,6 +422,30 @@ internal static class AudioSourceInput
         }
 
         return sourceFailure;
+    }
+
+    /// <summary>Projects only completed prepared-storage markers, including declared preparation links and aggregates.</summary>
+    /// <param name="failure">The completed producer failure; input/snapshot markers may still be published later.</param>
+    /// <returns>The cached preparation subset, never the still-growing outer input graph.</returns>
+    internal static IAsyncDisposable? GetPreparedRetirement(Exception failure) =>
+        AssetInputRetirement.GetRetirement(failure, "AudioSourceInput.PreparedRetirement",
+            PreparedOwnerStages, PreparationKeys);
+
+    /// <summary>Defers one owned input behind already-failed prepared storage without starting another cleanup attempt.</summary>
+    /// <param name="failure">The original error carrying completed prepared-storage markers.</param>
+    /// <param name="prerequisite">The existing cursor or snapshot owner, already ordered internally.</param>
+    /// <returns>Whether prepared storage requires this prerequisite to remain retained.</returns>
+    private static bool RetainPreparedPrerequisite(Exception failure, IAsyncDisposable prerequisite)
+    {
+        if (GetPreparedRetirement(failure) is null)
+        {
+            return false;
+        }
+
+        var previous = failure.Data[DeferredInputRetirementDataKey] as IAsyncDisposable;
+        failure.Data[DeferredInputRetirementDataKey] = previous is null ? prerequisite
+            : new MediaInputOwner(previous, prerequisite);
+        return true;
     }
 
     /// <summary>Attempts one owned-component retirement without replacing an existing failure or retrying disposal.</summary>

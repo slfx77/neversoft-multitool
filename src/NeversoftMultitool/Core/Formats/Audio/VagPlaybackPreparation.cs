@@ -28,7 +28,8 @@ internal static class VagPlaybackPreparation
     /// The admitted private file uses .vag while its caller preserves the original decoder filename.
     /// The producer uses a 48-byte prefix and at most one 64 KiB copy buffer; compressed OpenRead implementations
     /// may still buffer internally. Failed cleanup uses the existing AudioPlaybackPreparation retirement keys;
-    /// retain that owner ahead of the original source lease and explicitly retry disposal before releasing it.</remarks>
+    /// retain that owner ahead of the original source lease and explicitly retry disposal before releasing it.
+    /// Failed Shared preparation storage precedes cursor cleanup without an immediate retry.</remarks>
     internal static async Task<PreparedMediaFile?> TryPrepareAsync(AssetSource source, string originalFileName,
         long expectedLength, CancellationToken cancellationToken = default)
     {
@@ -62,7 +63,17 @@ internal static class VagPlaybackPreparation
         catch (Exception failure)
         {
             var retirement = prepared is null ? inputOwner : new MediaInputOwner(inputOwner, prepared);
-            if (retiringInput && !inputRetired)
+            var pendingPreparation = PreparedMediaFile.GetInputRetirement(failure);
+            if (pendingPreparation is not null)
+            {
+                // Creation already failed cleanup; retain its exact storage before this cursor without retrying it.
+                failure.Data[AudioPlaybackPreparation.RetirementDataKey] = new MediaInputOwner(pendingPreparation, retirement);
+                if (prepared is not null)
+                {
+                    failure.Data[AudioPlaybackPreparation.PreparedFilePathDataKey] = prepared.FilePath;
+                }
+            }
+            else if (retiringInput && !inputRetired)
             {
                 // Preserve the failed cursor and any prepared file for an explicit retry in dependency order.
                 failure.Data[AudioPlaybackPreparation.RetirementDataKey] = retirement;

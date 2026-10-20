@@ -1,3 +1,5 @@
+using Slfx77.Multitool.Core.Media;
+using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Tests.Core.Formats.Video;
 using Slfx77.Multitool.Core.Playback;
@@ -194,4 +196,67 @@ public sealed class XaPlaybackPreparationTests
                 XaStreamConversionFixture.Audio(5, 5, 0x65), second),
             XaStreamConversionFixture.Join(first, second), null);
     }
+    /// <summary>Declared failed storage remains ahead of XA's real borrowed range, observer, cursor and source.</summary>
+    /// <param name="cancel">Whether the exact original body-read failure is requested-token cancellation.</param>
+    /// <returns>Completion after explicit storage-first retirement; this is declared-marker adapter coverage.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeclaredPreparedFailureGatesXaInputRetirement(bool cancel)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var storage = await PreparedPlaybackRetirementFixture.CreateAsync(token);
+        using var requested = CancellationTokenSource.CreateLinkedTokenSource(token);
+        Exception primary = cancel ? new OperationCanceledException("XA body read was canceled.", requested.Token)
+            : new IOException("XA body read failed.");
+        storage.Attach(primary);
+        Task? cancellation = null;
+        using var cursor = new StrObservedStream(XaStreamConversionFixture.Create("mono")) { MaximumRead = 7 };
+        cursor.AfterRead = () =>
+        {
+            if (cursor.Position % XaStreamConversionFixture.SectorBytes <= 8)
+            {
+                return;
+            }
+            if (cancel)
+            {
+                cancellation = requested.CancelAsync();
+            }
+            throw primary;
+        };
+        using var source = new WavePassThroughTestSource("original.xa", () => cursor);
+        var actual = Record.Exception(() => XaPlaybackPreparation.Prepare(source, cancellationToken: requested.Token));
+        if (cancellation is not null)
+        {
+            await cancellation;
+        }
+        Assert.Same(primary, actual);
+        if (cancel)
+        {
+            Assert.Equal(requested.Token, Assert.IsType<OperationCanceledException>(actual).CancellationToken);
+            Assert.True(requested.IsCancellationRequested);
+        }
+        Assert.Same(storage.Failure, actual!.Data[PreparedMediaFile.CleanupFailureDataKey]);
+        Assert.False(actual.Data.Contains("AudioSourceInput.OperationResult"));
+        Assert.False(cursor.WasDisposed);
+        Assert.False(source.Disposed);
+        var retirement = AudioSourceInput.GetRetirement(actual);
+        Assert.NotNull(retirement);
+        Assert.Same(retirement, AudioSourceInput.GetRetirement(actual));
+        await using var owner = new MediaInputOwner(retirement, new ExploreArchiveOwner(source));
+        Assert.IsAssignableFrom<IOException>(await Record.ExceptionAsync(() => owner.DisposeAsync().AsTask()));
+        Assert.False(cursor.WasDisposed);
+        Assert.False(source.Disposed);
+        Assert.True(File.Exists(storage.ChildPath));
+        storage.Unblock();
+        await owner.DisposeAsync();
+        Assert.False(Directory.Exists(storage.DirectoryPath));
+        Assert.True(cursor.WasDisposed);
+        Assert.True(source.Disposed);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        await owner.DisposeAsync();
+        Assert.Same(primary, actual);
+    }
+
 }
