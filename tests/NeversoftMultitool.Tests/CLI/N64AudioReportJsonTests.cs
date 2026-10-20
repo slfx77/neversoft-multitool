@@ -78,7 +78,7 @@ public sealed class N64AudioReportJsonTests
           "unavailableEntries": 0
         }
         """;
-        Assert.Equal(expected.ReplaceLineEndings("\n"), json);
+        Assert.Equal(expected.ReplaceLineEndings(Environment.NewLine), json);
     }
 
     /// <summary>Both final states preserve full legacy JSON, including empty failures and non-null cue metadata.</summary>
@@ -180,7 +180,7 @@ public sealed class N64AudioReportJsonTests
           "failures": {{failureJson}}
         }
         """;
-        Assert.Equal(expected.ReplaceLineEndings("\n"), json);
+        Assert.Equal(expected.ReplaceLineEndings(Environment.NewLine), json);
     }
 
     /// <summary>The two closed generic converters retain every legacy named enum spelling.</summary>
