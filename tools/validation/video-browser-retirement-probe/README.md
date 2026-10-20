@@ -1,6 +1,6 @@
 # Native retirement probe
 
-Actual R9 application/probe builds, exact graph and source/payload binding pass. Native Audio9 is **not accepted**: R9 and the actual R10 diagnostic run both record two observations passed, synchronous-reset reentry observation3 failed and six unreached. The current callback witness correction is unbuilt/unexecuted. Earlier video/bitmap evidence does not qualify audio.
+Current R11 Audio9 passes all nine controlled observations with normal exit0, process absence, lease release and zero cleanup failures. Graph, probe Full23/0 and four-document source/payload binding pass against retained R9 appcaacf744. Two existing probe reflection findings remain open; real decoding/playback and full-application acceptance remain separate. R9/R10 failed receipts stay historical.
 
 The transitive-reference correction passed the exact app/RID-empty path/count/hash gate at R6; probe-only Full compilation reported23warnings/0errors in31.97s. The retained app and dependency payloads were not rebuilt or changed.
 The retained `gui-source-r3/windows-probe-build.log` reports WMC1006 for RID-specific
@@ -134,7 +134,7 @@ the synchronous published-task contract remains strict for every callback.
 
 All nine observation names, witness arming, held-lease/failure/retry scenarios,
 deadlines and cleanup remain unchanged. This is a probe-fixture correction,
-**UNBUILT/UNEXECUTED**, with no production lifecycle repair or new acceptance.
+**UNBUILT/UNEXECUTED** at `ac241325`, with no production lifecycle repair; its later R11 controlled result is recorded below.
 Every-callback behavior requires the corrected native probe to run. Scoped
 source/range evidence is in
 [audio-native-reentry-witness-20261020.json](../../../docs/complexity/audio-native-reentry-witness-20261020.json).
@@ -179,3 +179,18 @@ Unexpected cache files prevent nonrecursive fixture cleanup.
 Native TabStyles loading, status/control initialization, reflection signatures and callback timing
 remain actual execution gates. This source does not establish playback, conversion fidelity, full
 application shutdown or replacement admission during a persistent prior cleanup failure.
+
+## R11 controlled Audio9 result
+
+Current R11 at source `da98af76` / fixture `ac241325` passes all nine controlled
+native observations against the retained Windows application `caacf744`, exact
+Shared `15d3458e`. Graph, probe Full23 warnings/0errors (26.08s) and four-document
+source/payload binding pass. Native process73800 exits0 normally, is absent,
+releases its lease and records no cleanup failures. Two existing reflection
+findings remain; this proves the controlled source-retirement scenarios, not
+real decoding/listening, complete shutdown, or application/release readiness.
+
+Every observed callback joins the exact outer task; the passing run does not log
+the callback count. All nine scenario names and cleanup/deadline contracts remain.
+R11 uses the retained app/dependencies and has no production lifecycle patch.
+[Scoped result and original failures](../../../docs/audio-source-retirement-20261019.md).

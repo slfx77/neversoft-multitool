@@ -1,7 +1,15 @@
 # Audio source retirement
 
+Current R11 at source `da98af76` / fixture `ac241325` passes all nine controlled
+native observations against the retained Windows application `caacf744`, exact
+Shared `15d3458e`. Graph, probe Full23 warnings/0errors (26.08s) and four-document
+source/payload binding pass. Native process73800 exits0 normally, is absent,
+releases its lease and records no cleanup failures. Two existing reflection
+findings remain; this proves the controlled source-retirement scenarios, not
+real decoding/listening, complete shutdown, or application/release readiness.
+
 The initial source candidate at NMT e9a023cfe93cdc7ab8bf26a4532ca68caf5de9ac uses unchanged recorded and working
-Shared 15d3458e67a4feb407f10175684ff40049069606. It is **unbuilt / unexecuted**.
+Shared 15d3458e67a4feb407f10175684ff40049069606. It was **unbuilt / unexecuted** at that initial checkpoint.
 The separately authored native probe was also unexecuted at that checkpoint. Earlier qualification
 retains its recorded source limits and does not qualify this Windows-only change.
 
@@ -164,8 +172,24 @@ task and first exception use O(1) state without an event list.
 This corrects incidental notification-count assumptions while retaining the
 strict prepublished-task contract for every callback. All nine observation
 names, witness arming, source/held-lease/failure-retry scenarios, cleanup and
-deadlines are unchanged. The correction is **UNBUILT/UNEXECUTED**; it changes no
+deadlines are unchanged. The correction was **UNBUILT/UNEXECUTED** at `ac241325`; it changes no
 production lifecycle code and does not establish every-callback acceptance.
 The [compact callable addendum](complexity/audio-native-reentry-witness-20261020.json)
 records exact source ranges and original R10 evidence references. This source
 checkpoint has no accompanying SDK, test or native run.
+
+## R11 controlled native result - October 20, 2026
+
+The corrected witness passes: at least one callback is observed, every callback
+enters before outer return and returns the identical published task, and none
+throws. The passing receipt does not log the number of callbacks; R10's count3
+belongs to its earlier failed run. All nine authored observations pass, including
+held-source readability/retirement, independent failed/fresh roots, explicit
+retry and temp retention, plus unchanged fixture bytes. No production repair was
+added by the fixture correction.
+
+Original R9/R10 failures remain recorded. R11 rebuilt only the probe; the actual
+R9 app and dependency payloads were retained. Its two S3011 reflection findings
+remain open, so source-quality and full-application acceptance are separate.
+The [callable addendum](complexity/audio-native-reentry-witness-20261020.json)
+links the actual R11 receipts and their hashes. There was no extra native retry.

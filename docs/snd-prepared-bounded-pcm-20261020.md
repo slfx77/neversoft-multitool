@@ -1,17 +1,17 @@
 # Bounded prepared-SND PCM candidate
 
-**R1 RUNTIME BUILD ACCEPTED; TEST SOURCE QUALITY FAILED; TESTS/BINDING UNRUN.** Base NMT checkpoint:
+**ACTUAL R2 PORTABLE QUALIFICATION ACCEPTED: 60/60 CASES / 30 METHODS.** Original base NMT checkpoint:
 `1c01c7af7207db5f34b41b7a15d5611384bd7735`; exact Shared pin:
 `15d3458e67a4feb407f10175684ff40049069606`. Scope is the public byte-array
 `Thug2PcSndDecoder.ConvertToWav` body/XML, new `Thug2PcSndBytePcmTests.cs`,
 this note and the [bounded callable review](complexity/snd-prepared-bounded-pcm-20261020.json).
-R1 at NMT `a4f3884c` passes the portable Full runtime build315warnings/0errors
-with zero changed-source findings. Its test-project build633/0 fails strict
-source quality on one S6966 in the async prepared-operation fixture. All60 cases
-and source binding remain unrun. The current one-call test correction below is
-**UNBUILT / UNEXECUTED** and performs no SDK, discovery, test, native/GUI,
-admission, lease or queue work. No consumer pin, application-wide M6, playback
-or release acceptance is implied.
+R2 at NMT `da98af76` accepts the corrected test-only Full build, the focused
+60-case run and final source binding. It reuses the accepted R1 runtime315/0 at
+`a4f3884c` without rebuilding it. Original R1 test633/0 still failed strict
+source quality on S6966; its cases and binding were unrun. This update records
+existing receipts and performs no SDK, discovery, test, native/GUI, admission,
+lease or queue work. No consumer pin, application-wide M6, playback or release
+acceptance is implied.
 
 The byte compatibility method previously decoded all samples into one `short[]`
 before passing them to the existing Shared-backed WAV writer. It now wraps the
@@ -55,12 +55,14 @@ decoded-size preflight with no directory or stage; one warmed synchronous
 calling-thread allocation assertion below 512 KiB for 1,048,577 samples with
 input allocated beforehand and the roughly two-MiB WAV deleted immediately;
 parent creation and overwrite/truncation; and a normal valid-input File.Create
-failure retaining its result/message. The array-allocation regression is authored
-but unexecuted. Existing `Thug2PcSndSourceTests.PreparedPayloadCannotOpenOriginalSource`,
+failure retaining its result/message. All 16 new cases, including that warmed
+calling-thread allocation assertion, passed within the R2 cohort. This asserts
+the fixture's below-512-KiB bound, not a measured process-memory bound.
+Existing `Thug2PcSndSourceTests.PreparedPayloadCannotOpenOriginalSource`,
 source-window tests, public executable-oracle codec tests and output-stem tests
-are unchanged and remain focused future entry points.
+are unchanged and contribute to the focused R2 inventory.
 
-## R1 result and test-only source correction
+## R1 history and actual R2 test-only result
 
 The sole emitted component finding is S6966 at the async
 `PreparedOperationKeepsPayloadAndSourceOwnership` file assertion. It now awaits
@@ -72,8 +74,25 @@ accepted R1 bytes; no runtime rebuild is needed for this test-only correction.
 Original R1 seal `60cfbf2e172b7d0ef828241fbc14713dc7ab36b3164fb9e1c1589a54827c2edf`,
 build logs and receipts remain untouched under canonical Shared
 `TestOutput/nmt-snd-prepared-bounded-pcm-20261020/qualification-r1/`. Neither the
-failed test quality gate nor the unexecuted allocation test is relabeled.
-The compact unsealed `qualification-r2/` successor plans one test-project build,
-the same60 cases and source binding while guarding the actual accepted R1
-runtime, unchanged Shared15d producers and original R9 Windows evidence.
-No R2 build, tests, binding, resource action or seal has occurred.
+failed test quality gate nor R1's unexecuted cases/binding is relabeled.
+
+Actual R2 evidence is under canonical Shared
+`TestOutput/nmt-snd-prepared-bounded-pcm-20261020/qualification-r2/`, seal
+`0d7fc1e5bfeb5a16fb7a6532ff72784649d1b8a42bc94accda3cdcfed50af0f5`:
+
+- The test-only Full build reports 632 warnings / 0 errors, SDK elapsed
+  114.37 seconds, zero changed-source findings and accepted strict quality.
+  `BuildProjectReferences=false`; accepted R1 runtime315/0 was reused, not rebuilt.
+- The same 60 cases / 30 methods pass, with no failed or skipped cases;
+  `cases.log` reports 2.653 seconds. The preliminary `case-result.json` accepts
+  functionality while leaving identity/overall pending binding.
+- Final `source-correspondence.json` accepts five authored documents / six
+  occurrences, all 60 cases / 30 methods, with functional, source identity,
+  source quality and overall qualification all true. Unchanged Shared15d
+  producers and original R9 Windows evidence retain their original scope.
+
+The SND production/test raw hashes and callable ranges remain unchanged by this
+receipt-only documentation update. The sealed R2 source-guard proof is now
+historical after these docs edits; it is not replayed or relabeled as a current
+tree guard. Original R1/R2 receipts remain untouched. No corpus, native/GUI,
+playback, broad memory/performance or release acceptance follows.
