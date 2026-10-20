@@ -796,5 +796,58 @@
     "declaredCases": 24,
     "declaredMethods": 21,
     "status": "UNEXECUTED; no runner preparation or discovery"
+  },
+  "samplerLoopStreamingCandidate": {
+    "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED_PENDING_SHARED_PIN_ADOPTION",
+    "scope": "Only N64AudioOutput private WritePreparedRender plus its wrapper XML; original ledger above remains historical to prior loop-free extraction.",
+    "currentPin": "15d3458e67a4feb407f10175684ff40049069606 (unchanged; lacks new overload)",
+    "requiredSharedApi": "Qualified declared-frame WaveExporter.WritePcm16Blocks(Stream,int,int,long,IEnumerable<ReadOnlyMemory<short>>,Pcm16WaveLoop?,CancellationToken) from canonical Shared 3d79c32fbeb7cee01ae9fde4e26ecf9de66f84f6; root owns separate compatible child/pin adoption.",
+    "sourcePath": "src/NeversoftMultitool/CLI/N64AudioOutput.cs",
+    "beforeSourceSha256": "0f48d1a9f1ee04cc222accb4466c6dcb1b4b56f9ea2d4e5ca9f9dd0ecf4d3247",
+    "sourceSha256": "ea52c938d031881907d125655eb587e873eb046931091e44e99a0363cf445f4e",
+    "sourceBytes": 8333,
+    "changedCallable": {
+      "name": "N64AudioOutput.WritePreparedRender (private)",
+      "kind": "method_declaration",
+      "line": 40,
+      "endLine": 57,
+      "byteOffset": 2037,
+      "byteLength": 1028,
+      "sha256": "7125ec4c48b3b3e3e14c000147f2fcb149a0e4db3c17f323ad6b20a598181dbe",
+      "cost": "O(F+U) delegated single-pass rendering/serialization; <=4096-frame (16 KiB) stereo producer; retained decoded mono 2*D, encoded/catalog E and controls U remain. No complete rendered-stereo array in the prepared route, including sampler loops."
+    },
+    "changedNestedLambda": [
+      {
+        "kind": "lambda_expression",
+        "line": 49,
+        "endLine": 56,
+        "byteOffset": 2637,
+        "byteLength": 419,
+        "sha256": "fa9b273cd45a29d71373db0e808db7453afd562b6c194615849cce2c64539059"
+      }
+    ],
+    "otherMethodBodiesByteIdentical": true,
+    "unchangedContracts": [
+      "Public Render/WriteRender/result and array-returning APIs unchanged.",
+      "Existing normal catalog/renderer selection, mono decode, plan/array admission and loop-inclusive WAV cap remain before publication; adapter also retains loop-inclusive ValidateRenderedWavBounds.",
+      "Exact StartSampleFrame/EndSampleFrameInclusive/PlayCount copied to literal Shared smpl metadata; no repetition or fidelity change.",
+      "Existing source-safe transaction and linked session lifetime, block math/order/tails, CLI JSON/defaults, names, partial-batch policy, cancellation and staged cleanup remain."
+    ],
+    "existingMeaningfulTests": [
+      "N64BoundedStereoExportTests.SamplerLoopRetainsOriginalArrayWriterAndExactWaveBytes (existing historical name; actual prepared adapter output vs independent public-array/WAV oracle)",
+      "N64BoundedStereoExportTests.NormalBatchPublishesExactPreparedRendersAndRetainsReportContract",
+      "N64BoundedStereoExportTests.FinalSourceRecheckCancellationPreservesDestinationAndCleansStage",
+      "N64BoundedStereoExportTests.OutputFailureRetainsInputAndCleansExactStage"
+    ],
+    "verification": {
+      "treeSitterErrorOrMissingNodes": [],
+      "scope": "One changed production file and exact unchanged-other-method comparison only; no build/discovery/tests/PDB/corpus.",
+      "currentCandidateQualified": false
+    },
+    "limits": [
+      "Current exact15d cannot compile the new overload call until root deliberately adopts a compatible Shared pin.",
+      "Prior N64 R3 37/24 and Shared 43/28 qualifications are historical evidence, not execution of this adapter.",
+      "No mono decoder/kernel/test/lock/submodule/index/pin/product/GUI/probe changes; whole-render memory remains unbounded by retained ROM/mono/control state."
+    ]
   }
 }

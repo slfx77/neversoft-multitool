@@ -27,7 +27,7 @@ internal static class N64AudioOutput
                 result.Rendered.InterleavedPcm16, result.WavLoop), cancellationToken);
     }
 
-    /// <summary>Streams loop-free prepared stereo while preserving the original materialized sampler-loop writer.</summary>
+    /// <summary>Streams prepared stereo with declared frame extent and literal sampler-loop metadata.</summary>
     internal static void WritePreparedRender(N64RomAudioPreparedRender prepared, string outputPath,
         IReadOnlyList<string?> sourcePaths, CancellationToken cancellationToken = default)
     {
@@ -41,23 +41,18 @@ internal static class N64AudioOutput
         Action<Action<string>> writeTransaction, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(prepared);
-        if (prepared.WavLoop is not null)
-        {
-            var rendered = N64SoundToolsEffectPcmRenderer.RenderPrepared(prepared.DecodedMono, prepared.Playback,
-                prepared.Plan, cancellationToken);
-            writeTransaction(stage => WavWriter.WritePcm16(stage, rendered.SampleRateHz,
-                rendered.ChannelCount, rendered.InterleavedPcm16, prepared.WavLoop));
-            return;
-        }
-
+        Pcm16WaveLoop? loop = prepared.WavLoop is { } value
+            ? new Pcm16WaveLoop(value.StartSampleFrame, value.EndSampleFrameInclusive, value.PlayCount)
+            : null;
         N64RomAudioCatalog.ValidateRenderedWavBounds(prepared.Plan.OutputSampleFrameCount,
-            prepared.Playback.NearestWavRateHz, 2, false);
+            prepared.Playback.NearestWavRateHz, 2, loop is not null);
         writeTransaction(stage =>
         {
             using var output = File.Create(stage);
             WaveExporter.WritePcm16Blocks(output, prepared.Playback.NearestWavRateHz, 2,
+                prepared.Plan.OutputSampleFrameCount,
                 N64SoundToolsEffectPcmRenderer.RenderPreparedBlocks(prepared.DecodedMono, prepared.Playback,
-                    prepared.Plan, cancellationToken), cancellationToken);
+                    prepared.Plan, cancellationToken), loop, cancellationToken);
         });
     }
 
