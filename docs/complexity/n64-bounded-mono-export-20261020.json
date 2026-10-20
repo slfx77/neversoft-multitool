@@ -1,0 +1,617 @@
+{
+  "schemaVersion": 1,
+  "scope": "N64 normal prepared export: eliminate retained complete decoded mono while preserving public array/reference paths",
+  "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "baseCommit": "5ee1c4dcaac3f6bf96d89c87982df12f3b596876",
+  "sharedPin": "7acd9f2d2f9c19b2647b370a30d4ee64d858ee95 (unchanged)",
+  "requirements": [
+    "Preserve independent public array APIs, existing literal decoder vectors and complete WAV reference assertions.",
+    "Retain catalog-owned detached encoded input; preflight every encoded header/book/extent and original mono/output limits before destination admission.",
+    "Advance one private decoder cursor per enumeration; preserve original recurrence, finite hard stops, source-index loop replay, sampler metadata and original gain/time math.",
+    "Capture partial-frame/history state at arbitrary loop starts; never consume ALADPCM Loop.State and never admit finite stored loop counts.",
+    "Keep normal GUI/CLI source-safe transactions, batch contracts, linked cancellation, exact Shared pin and bounded block writer.",
+    "No SDK/test/native/corpus/payload work during source-only authoring."
+  ],
+  "variables": {
+    "H": "Stored encoded frames; nine bytes per frame",
+    "D": "Stored decoded sample-frame count, sixteen per encoded frame",
+    "F": "Rendered output sample frames",
+    "U": "Existing ordered control updates",
+    "M": "Fresh pointer/BFX/cue/render metadata",
+    "E": "Encoded/catalog source storage retained independently of PCM cursor"
+  },
+  "costProfiles": {
+    "compatibilityMonoArray": {
+      "time": "O(H), decoding each 16-sample stored frame once after complete header admission",
+      "space": "O(D) returned mono samples plus 16-byte history and 32-byte per-frame stack residuals"
+    },
+    "fullHeaderAdmission": {
+      "time": "O(H), checking the whole stored extent even when a finite plan consumes only a prefix",
+      "space": "O(1), no mono allocation; supplied encoded extent/book remain retained"
+    },
+    "fixedDecoderState": {
+      "time": "O(1) per sample/frame; at most a fixed 16-sample recurrence or 24-sample checkpoint restore",
+      "space": "O(1), at most 96 bytes of frame/history sample arrays plus object/scalar overhead and 32-byte per-frame stack residuals"
+    },
+    "catalogPreparedAdmission": {
+      "time": "O(H) plus existing fresh pointer/BFX/cue parsing, control resolution and source selection",
+      "space": "Existing encoded catalog storage E remains retained; fresh metadata/control data M+U; no complete decoded PCM allocation"
+    },
+    "catalogArrayRender": {
+      "time": "O(H+F+U) plus existing fresh metadata/control resolution; compatibility Decode repeats its own header admission",
+      "space": "O(D+F+M+U) compatibility arrays/metadata; E remains retained"
+    },
+    "boundedPcmProducer": {
+      "time": "O(F+U), fixed 16-sample frame decode and checkpoint operations; monotonically advancing control index",
+      "space": "At most one 16 KiB stereo block and fixed decoder/checkpoint state; E+M+U remain retained. Existing array caller supplies its complete array separately."
+    },
+    "existingPublicationBoundary": {
+      "time": "O(F+U) PCM production/serialization plus delegated original alias checks, filesystem I/O, stage creation and replacement",
+      "space": "Bounded producer and Shared serialization buffers plus existing source/report structures; no complete PCM allocation"
+    },
+    "fixedPlanOrRecord": {
+      "time": "O(1) local validation/reference/scalar work, with existing CreatePlan arithmetic delegated",
+      "space": "O(1) local record/reference/scalar state; referenced encoded/control data remain retained"
+    },
+    "boundedSyntheticTest": {
+      "time": "Authored bounded synthetic inputs only: at most 1048576 stored mono frames, 8209 explicit loop/render frames, plus finite fixture-plan block consumption. Filesystem/assertion/serialization costs are external.",
+      "space": "Deliberate expected arrays/WAV references for small cases; one approximately 576 KiB encoded long-wave input and catalog detachment established before warmed allocation measurement. No corpus enumeration."
+    }
+  },
+  "assumptions": [
+    "PrepareRender supplies an already validated slice of immutable catalog-owned encoded memory and a fresh private parsed predictor book.",
+    "Only sequential source indices and a previously captured loop start are requested by the unchanged renderer source-index rule.",
+    "The fixed decoder loop bounds remain sixteen samples/eight residual lanes and predictor books remain at most sixteen predictors.",
+    "Public compatibility and test/reference arrays remain proportional to their declared output; no whole-ROM/source-loading memory bound is claimed."
+  ],
+  "externalCosts": [
+    "Existing source-safe alias/recheck/rename/delete and filesystem latency",
+    "Catalog input/carving and metadata/control resolution",
+    "Shared WAV serialization buffers and output I/O",
+    "Test assertion/runtime/framework allocations; warmed ceiling is calling-thread allocation, not process working set"
+  ],
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/N64AdpcmDecoder.cs",
+      "beforeGitBlobSha256": "8dba44f78f9f6d3714016ba7a880f78aa72be965d4fe1ddf7f581f120a99ba4c",
+      "sha256": "e3e8aaef17f0c1a83fbfb4286e30d9756fe690c081d5eb40f5aff2309260dd85",
+      "bytes": 7907,
+      "changedOrNewCallables": [
+        {
+          "name": "Decode",
+          "kind": "method_declaration",
+          "line": 29,
+          "endLine": 49,
+          "byteOffset": 1229,
+          "byteLength": 731,
+          "sha256": "8e783900d31cce302ba850f8a509a65ce9ee9c5d6e46a3af3b19d9df42a3607e",
+          "costProfile": "compatibilityMonoArray"
+        },
+        {
+          "name": "ValidateEncodedFrames",
+          "kind": "method_declaration",
+          "line": 52,
+          "endLine": 99,
+          "byteOffset": 2074,
+          "byteLength": 1933,
+          "sha256": "339cde83aea9e3019873276aaba841489f6674ed164e7e6374f049bf7f4fd563",
+          "costProfile": "fullHeaderAdmission"
+        },
+        {
+          "name": "DecodeFrame",
+          "kind": "method_declaration",
+          "line": 102,
+          "endLine": 157,
+          "byteOffset": 4136,
+          "byteLength": 2682,
+          "sha256": "13e56161a25cf37afb66f97bbaed97acc23ae3854b7e7632671c9825ad1456f4",
+          "costProfile": "fixedDecoderState"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/N64AdpcmCursor.cs",
+      "beforeGitBlobSha256": null,
+      "sha256": "549633cae3d95a09d90604dc968909a0062c10cdec74fd7a091672bdfac21aa0",
+      "bytes": 3302,
+      "changedOrNewCallables": [
+        {
+          "name": "N64AdpcmCursor",
+          "kind": "constructor_declaration",
+          "line": 28,
+          "endLine": 38,
+          "byteOffset": 1346,
+          "byteLength": 416,
+          "sha256": "ccf70ed0b3a84786747576fcbccd939e2f94568edd0884dea5cd42fe174bbea1",
+          "costProfile": "fixedDecoderState"
+        },
+        {
+          "name": "ReadSample",
+          "kind": "method_declaration",
+          "line": 41,
+          "endLine": 77,
+          "byteOffset": 1875,
+          "byteLength": 1422,
+          "sha256": "ab218607d3e406e95639e66876f751c3e13598e0198d92e213821383ea164168",
+          "costProfile": "fixedDecoderState"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/N64SoundToolsEffectPcmRenderer.cs",
+      "beforeGitBlobSha256": "b5cc36db2ae2d60fda2092c4d1ad0d9956d57ca2c3cdcd94a5504112581f4390",
+      "sha256": "d25d6b2b0c8a980e807080dcd8a9c6391c8518d82b4f3db3745e8140643cc73e",
+      "bytes": 15813,
+      "changedOrNewCallables": [
+        {
+          "name": "Prepare",
+          "kind": "method_declaration",
+          "line": 32,
+          "endLine": 37,
+          "byteOffset": 1452,
+          "byteLength": 303,
+          "sha256": "67fe753b265ed7e5634da5aeae9504c491d9802862e964ba0c1489fc4af9c239",
+          "costProfile": "fixedPlanOrRecord"
+        },
+        {
+          "name": "Prepare",
+          "kind": "method_declaration",
+          "line": 40,
+          "endLine": 72,
+          "byteOffset": 1884,
+          "byteLength": 1496,
+          "sha256": "08ae08a51427bbb2cfda128137a410cb98b73f782ccc9a4ea8d4aba81baee219",
+          "costProfile": "fixedPlanOrRecord"
+        },
+        {
+          "name": "RenderPreparedBlocks",
+          "kind": "method_declaration",
+          "line": 116,
+          "endLine": 137,
+          "byteOffset": 5698,
+          "byteLength": 1279,
+          "sha256": "73e4c384f58bad3d9eb269ee60cdb2504834a9e8f49f8dae56e9d37505f4604a",
+          "costProfile": "boundedPcmProducer"
+        },
+        {
+          "name": "RenderFrames",
+          "kind": "method_declaration",
+          "line": 140,
+          "endLine": 184,
+          "byteOffset": 7116,
+          "byteLength": 2247,
+          "sha256": "92291ce08d34770e1c6e25beec6afe7a0fd6e233975a90fd6f4fcb4856612025",
+          "costProfile": "boundedPcmProducer"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/N64RomAudioPreparedRender.cs",
+      "beforeGitBlobSha256": "f70925371a1e5547ce4641d1c7847e8a75539fcc1733b62ad10e4d1ddc660bd1",
+      "sha256": "acf1a52f046c32781d00383373eee018bfe1bbc8d5a8932c2be3f7b0936d3bb0",
+      "bytes": 550,
+      "changedOrNewCallables": [
+        {
+          "name": "N64RomAudioPreparedRender",
+          "kind": "record_declaration",
+          "line": 6,
+          "endLine": 13,
+          "byteOffset": 237,
+          "byteLength": 311,
+          "sha256": "79d2b412a41dc3fe53c4529d495f5106ac0c0bcbf20cb08f8bbffde0fead7028",
+          "costProfile": "fixedPlanOrRecord"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/N64RomAudioCatalog.cs",
+      "beforeGitBlobSha256": "f41ac8216ee2bd0c533759ac464e702f19c1870a7b3e0c06872fff02c598c9b2",
+      "sha256": "cc78c90a465800c947a3712896ab650ae1b7efe5eebd757ac37d1c2d40a062eb",
+      "bytes": 25870,
+      "changedOrNewCallables": [
+        {
+          "name": "Render",
+          "kind": "method_declaration",
+          "line": 299,
+          "endLine": 309,
+          "byteOffset": 13504,
+          "byteLength": 701,
+          "sha256": "25518b0db70668f83049ce871d5c8eb698c7f9cfa33d489dce8fa2129c5b75f1",
+          "costProfile": "catalogArrayRender"
+        },
+        {
+          "name": "PrepareRender",
+          "kind": "method_declaration",
+          "line": 312,
+          "endLine": 357,
+          "byteOffset": 14356,
+          "byteLength": 2856,
+          "sha256": "a6ae14469fad37556db03b48f269a0dceadbadeb49ab0b24ea0ef7024cbf3fee",
+          "costProfile": "catalogPreparedAdmission"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioOutput.cs",
+      "beforeGitBlobSha256": "2952a10af5117dd70a79cbde715465f014a9f642682461cd330f35c610a5ed62",
+      "sha256": "687ee364183e9228dd5c780021de6750220b85f636841af9adc14b577ed26881",
+      "bytes": 8266,
+      "changedOrNewCallables": [
+        {
+          "name": "WritePreparedRender",
+          "kind": "method_declaration",
+          "line": 40,
+          "endLine": 56,
+          "byteOffset": 2037,
+          "byteLength": 961,
+          "sha256": "7e7360586dc1e5e6cba3d1722771c1cb208cb1b99675008a49c565a0bb985346",
+          "costProfile": "existingPublicationBoundary"
+        },
+        {
+          "name": "lambda_expression@49",
+          "kind": "lambda_expression",
+          "line": 49,
+          "endLine": 55,
+          "byteOffset": 2637,
+          "byteLength": 352,
+          "sha256": "12fc7ac4ab3bae04c28a2931b696800c391a49d63d037975ff5c9207678b995f",
+          "costProfile": "existingPublicationBoundary"
+        }
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64BoundedStereoExportTests.cs",
+      "beforeGitBlobSha256": "fc177e7f437139680cff4125d38428f43c814faffab63ca5349f8ac6785af8cf",
+      "sha256": "b06d78abc36ce16feeb4ea304f2fad5462d3b2fcce5bd91c6e78969a930112d1",
+      "bytes": 17143,
+      "changedOrNewCallables": [
+        {
+          "name": "SessionLifetimeRemainsLinkedThroughBlockConsumption",
+          "kind": "method_declaration",
+          "line": 159,
+          "endLine": 178,
+          "byteOffset": 8115,
+          "byteLength": 1062,
+          "sha256": "3130f05ff23d3177bde74f66d1af972fba0ffbad1a720eafca0ba82ba78f04a6",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@167",
+          "kind": "lambda_expression",
+          "line": 167,
+          "endLine": 177,
+          "byteOffset": 8523,
+          "byteLength": 645,
+          "sha256": "bceed13ec5db10668e0f79e2c6324e94ac5855caa76932c2caa2bc345905cef7",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@168",
+          "kind": "lambda_expression",
+          "line": 168,
+          "endLine": 177,
+          "byteOffset": 8604,
+          "byteLength": 556,
+          "sha256": "4c5622c5a03219e2040d792416b7ad0238f4e6d1b9465d921b9deec418e71bed",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "SamplerLoopRetainsOriginalArrayWriterAndExactWaveBytes",
+          "kind": "method_declaration",
+          "line": 214,
+          "endLine": 242,
+          "byteOffset": 10939,
+          "byteLength": 1733,
+          "sha256": "3f12466eec9e3102a0f71daf27df19b7086087fc20aed705fc7d3c4a7e156693",
+          "costProfile": "boundedSyntheticTest"
+        }
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64BoundedMonoExportTests.cs",
+      "beforeGitBlobSha256": null,
+      "sha256": "e5f2c78e67106ce62bce17ff024ce7d8a6d877fa3ad7818a1c4da9af523604a4",
+      "bytes": 15797,
+      "changedOrNewCallables": [
+        {
+          "name": "Token",
+          "kind": "property_declaration",
+          "line": 13,
+          "endLine": 13,
+          "byteOffset": 461,
+          "byteLength": 80,
+          "sha256": "f3f194233fa3420f0b5225d504e706e9cd967d20d51b665e6a0f44b5ab4885e4",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "CursorPreservesLiteralSignedAccumulatorVector",
+          "kind": "method_declaration",
+          "line": 16,
+          "endLine": 35,
+          "byteOffset": 671,
+          "byteLength": 903,
+          "sha256": "f4e70e19675a5fe90d135b1f1983076785453901820666869f20828e3c848bd1",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@31",
+          "kind": "lambda_expression",
+          "line": 31,
+          "endLine": 31,
+          "byteOffset": 1400,
+          "byteLength": 40,
+          "sha256": "84d2ee291b43f91381b8f5102fd08a9345c6805364ce6707cb0fbc8841980b33",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "CheckpointPreservesEveryLoopStartGranularity",
+          "kind": "method_declaration",
+          "line": 38,
+          "endLine": 60,
+          "byteOffset": 1723,
+          "byteLength": 1037,
+          "sha256": "42df0aff6c0e39ba690f3c40ac8fc96b0159e062a4ebf0b51a6d3c7bb80a5b90",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@59",
+          "kind": "lambda_expression",
+          "line": 59,
+          "endLine": 59,
+          "byteOffset": 2707,
+          "byteLength": 44,
+          "sha256": "53bfec773722c9e10706718e15e1bd62de92ee92e6f84a1f87e0d4d742ecb659",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "FiniteHardStopPreservesExactArrayOutput",
+          "kind": "method_declaration",
+          "line": 63,
+          "endLine": 80,
+          "byteOffset": 2892,
+          "byteLength": 536,
+          "sha256": "c5d1867b8e3b4470833836d0acaa108f69a216515b3f3ac012e5e14f7be538e0",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "EffectCycleBeyondNaturalWaveEndKeepsSilentTail",
+          "kind": "method_declaration",
+          "line": 83,
+          "endLine": 109,
+          "byteOffset": 3555,
+          "byteLength": 1166,
+          "sha256": "b175ef2ab658b88a0929eb0eacfef1fa2d18cf88b4ece9757abc0378c9d05088",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@107",
+          "kind": "lambda_expression",
+          "line": 107,
+          "endLine": 107,
+          "byteOffset": 4624,
+          "byteLength": 31,
+          "sha256": "3715d24c7d6121376770aab865503d7fe154dcd15e8f205243393d39351dfe81",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "ConcurrentEnumerationsDoNotShareMutableDecoderOrLoopState",
+          "kind": "method_declaration",
+          "line": 112,
+          "endLine": 129,
+          "byteOffset": 4859,
+          "byteLength": 826,
+          "sha256": "2d9183f3dba8a9d07470d20ae2f3b653541d07bed5161d6b847a997c7808fa66",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "PreparedPathBorrowsOwnedEncodedWaveAndKeepsPcmAllocationBounded",
+          "kind": "method_declaration",
+          "line": 132,
+          "endLine": 157,
+          "byteOffset": 5836,
+          "byteLength": 1346,
+          "sha256": "0e721a0da814f222216fd085e3627b1069b7ffffbc9e942b2444f974b175074b",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "InvalidUnplayedTailRejectsBeforeOutputAdmission",
+          "kind": "method_declaration",
+          "line": 160,
+          "endLine": 191,
+          "byteOffset": 7321,
+          "byteLength": 1604,
+          "sha256": "b41db0e3a79d5dcccc12bf34d86a2e5661818296920470e414335b4855bdd0d7",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@172",
+          "kind": "lambda_expression",
+          "line": 172,
+          "endLine": 176,
+          "byteOffset": 8116,
+          "byteLength": 115,
+          "sha256": "692050e1f543df7e52446b457a86fda5880919fcc665bb6744a77ab396f6b655",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@180",
+          "kind": "lambda_expression",
+          "line": 180,
+          "endLine": 185,
+          "byteOffset": 8402,
+          "byteLength": 266,
+          "sha256": "28b3f28c9505bfb31b8576d2a0bc4c6163d076ae4974705de7da86804e67a8ee",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@181",
+          "kind": "lambda_expression",
+          "line": 181,
+          "endLine": 185,
+          "byteOffset": 8484,
+          "byteLength": 176,
+          "sha256": "313056ebe452da147fc68fab0ac2f91bc6a4bc942f7463d4f6ce6255ef9b5bfc",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "CanceledCursorAndBlockProducerKeepOriginalToken",
+          "kind": "method_declaration",
+          "line": 194,
+          "endLine": 214,
+          "byteOffset": 9076,
+          "byteLength": 1271,
+          "sha256": "ffcddfcf02825c4e4c96f4fcfcccf307393fba14682e1c950c695c2cb4088d45",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@205",
+          "kind": "lambda_expression",
+          "line": 205,
+          "endLine": 205,
+          "byteOffset": 9733,
+          "byteLength": 46,
+          "sha256": "c7ae4b0e02b7a2514a06e433f23e6b2d8512d7fd3e78d8e1391ea310da37b339",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@206",
+          "kind": "lambda_expression",
+          "line": 206,
+          "endLine": 206,
+          "byteOffset": 9853,
+          "byteLength": 23,
+          "sha256": "447b37bd830391ea33730c3973b455ea14f6f226d6b237fbc7cdf0e7fd328b1e",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@207",
+          "kind": "lambda_expression",
+          "line": 207,
+          "endLine": 209,
+          "byteOffset": 9955,
+          "byteLength": 156,
+          "sha256": "8579ecef4b53f9e7d3dbbca8da9394dda1610fd2be7eeb42d506d0e4debb1d63",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "CreatePrepared",
+          "kind": "method_declaration",
+          "line": 216,
+          "endLine": 264,
+          "byteOffset": 10355,
+          "byteLength": 2301,
+          "sha256": "e2d981819c1fa64fee4197f4922102ea9def005dd47aca48720e8d8d40dbb644",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "AssertCompleteWaveMatchesPublicArray",
+          "kind": "method_declaration",
+          "line": 266,
+          "endLine": 281,
+          "byteOffset": 12664,
+          "byteLength": 1122,
+          "sha256": "f1bc2ed0ec357b64f3e633af57d1dd7e22fa892e98145ecef57f0b651bb96f3f",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "CollectWords",
+          "kind": "method_declaration",
+          "line": 283,
+          "endLine": 291,
+          "byteOffset": 13794,
+          "byteLength": 327,
+          "sha256": "6673d0f66addc98c3877109253b20970fdad2fcbc6bca9a8b246d234e40fa409",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "ConsumeWithoutCollecting",
+          "kind": "method_declaration",
+          "line": 293,
+          "endLine": 308,
+          "byteOffset": 14129,
+          "byteLength": 684,
+          "sha256": "05e5ea4ae80a363071617fe40acf2ca8b646bd8064c72aad31f67db509ae4d7c",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "BuildLongSources",
+          "kind": "method_declaration",
+          "line": 310,
+          "endLine": 325,
+          "byteOffset": 14821,
+          "byteLength": 971,
+          "sha256": "2096dd592a23f8f90d3a0e641016558c2b84cfbee7eefbbb9aa13b2a749511c1",
+          "costProfile": "boundedSyntheticTest"
+        }
+      ]
+    }
+  ],
+  "note": {
+    "path": "docs/n64-bounded-mono-export-20261020.md",
+    "sha256": "893e58996859511e75e63177720d83b4ffcb1971278fbcaf300a2b5e0dbfa535"
+  },
+  "authoredFocusedCases": 22,
+  "authoredFocusedMethods": 8,
+  "staticSyntaxReview": {
+    "parser": "tree_sitter_c_sharp",
+    "newGrammarRecoveries": 0,
+    "files": [
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/N64AdpcmDecoder.cs",
+        "baselineRecoveryCount": 1,
+        "candidateRecoveryCount": 1,
+        "notes": "Existing empty collection-expression grammar recovery only"
+      },
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/N64AdpcmCursor.cs",
+        "baselineRecoveryCount": 0,
+        "candidateRecoveryCount": 0,
+        "notes": "No grammar recovery"
+      },
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/N64SoundToolsEffectPcmRenderer.cs",
+        "baselineRecoveryCount": 0,
+        "candidateRecoveryCount": 0,
+        "notes": "No grammar recovery"
+      },
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/N64RomAudioPreparedRender.cs",
+        "baselineRecoveryCount": 0,
+        "candidateRecoveryCount": 0,
+        "notes": "No grammar recovery"
+      },
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/N64RomAudioCatalog.cs",
+        "baselineRecoveryCount": 2,
+        "candidateRecoveryCount": 2,
+        "notes": "Existing empty collection-expression grammar recovery only"
+      },
+      {
+        "path": "src/NeversoftMultitool/CLI/N64AudioOutput.cs",
+        "baselineRecoveryCount": 0,
+        "candidateRecoveryCount": 0,
+        "notes": "No grammar recovery"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64BoundedStereoExportTests.cs",
+        "baselineRecoveryCount": 1,
+        "candidateRecoveryCount": 1,
+        "notes": "Existing empty collection-expression grammar recovery only"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64BoundedMonoExportTests.cs",
+        "baselineRecoveryCount": 0,
+        "candidateRecoveryCount": 0,
+        "notes": "No grammar recovery"
+      }
+    ]
+  },
+  "acceptance": {
+    "compiled": false,
+    "testsExecuted": false,
+    "sourceProducerBound": false,
+    "nativePlaybackVerified": false,
+    "listeningVerified": false,
+    "overallAccepted": false
+  }
+}

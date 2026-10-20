@@ -33,16 +33,23 @@ public static class N64SoundToolsEffectPcmRenderer
         N64SoundToolsEffectPlayback playback, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(decodedMono);
+        return Prepare(decodedMono.Length, playback, cancellationToken);
+    }
+
+    /// <summary>Preserves the same length, loop and output limits without allocating the admitted mono wave.</summary>
+    internal static N64SoundToolsEffectRenderPlan Prepare(int decodedSampleFrameCount,
+        N64SoundToolsEffectPlayback playback, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(playback);
         cancellationToken.ThrowIfCancellationRequested();
 
         var expectedDecodedFrames = checked((int)(
             playback.PointerWave.WaveLength / N64AdpcmDecoder.FrameSize *
             N64AdpcmDecoder.SamplesPerFrame));
-        if (decodedMono.Length != expectedDecodedFrames)
+        if (decodedSampleFrameCount != expectedDecodedFrames)
         {
             throw new InvalidDataException(
-                $"decoded PTR wave has {decodedMono.Length} samples; expected {expectedDecodedFrames}");
+                $"decoded PTR wave has {decodedSampleFrameCount} samples; expected {expectedDecodedFrames}");
         }
 
         var storedLoop = playback.PointerWave.Loop;
@@ -53,8 +60,8 @@ public static class N64SoundToolsEffectPcmRenderer
                 $"0x{storedLoop.CountRaw:X8}; source-exact offline materialization is not proven");
         }
 
-        ValidateStoredLoop(storedLoop, decodedMono.Length);
-        var plan = CreatePlan(playback, decodedMono.Length);
+        ValidateStoredLoop(storedLoop, decodedSampleFrameCount);
+        var plan = CreatePlan(playback, decodedSampleFrameCount);
         var interleavedLength = checked(plan.OutputSampleFrameCount * 2L);
         if (interleavedLength > Array.MaxLength)
         {
@@ -104,9 +111,35 @@ public static class N64SoundToolsEffectPcmRenderer
         cancellationToken.ThrowIfCancellationRequested();
     }
 
+    /// <summary>Streams prevalidated encoded mono through a private cursor and one reusable stereo block.</summary>
+    /// <remarks>Retains the catalog's encoded input and fresh metadata; no complete mono or stereo array is allocated.</remarks>
+    internal static IEnumerable<ReadOnlyMemory<short>> RenderPreparedBlocks(N64RomAudioPreparedRender prepared,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var playback = prepared.Playback;
+        var plan = prepared.Plan;
+        var loopStart = playback.PointerWave.Loop is { } loop ? checked((int?)loop.Start) : null;
+        var cursor = new N64AdpcmCursor(prepared.EncodedMono, playback.PointerWave.Book, loopStart);
+        var buffer = new short[Math.Min(plan.OutputSampleFrameCount, 4096) * 2];
+        var updateIndex = 0;
+        for (var firstFrame = 0; firstFrame < plan.OutputSampleFrameCount;)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var frames = Math.Min(4096, plan.OutputSampleFrameCount - firstFrame);
+            RenderFrames(ReadOnlySpan<short>.Empty, playback, firstFrame, buffer.AsSpan(0, frames * 2),
+                ref updateIndex, cancellationToken, cursor, prepared.DecodedSampleFrameCount);
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return buffer.AsMemory(0, frames * 2);
+            firstFrame += frames;
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
     /// <summary>Applies the original sample math using global frame time and a monotonically advancing control cursor.</summary>
-    private static void RenderFrames(short[] decodedMono, N64SoundToolsEffectPlayback playback,
-        int firstFrame, Span<short> interleaved, ref int updateIndex, CancellationToken cancellationToken)
+    private static void RenderFrames(ReadOnlySpan<short> decodedMono, N64SoundToolsEffectPlayback playback,
+        int firstFrame, Span<short> interleaved, ref int updateIndex, CancellationToken cancellationToken,
+        N64AdpcmCursor? cursor = null, int decodedSampleFrameCount = 0)
     {
         var timeline = playback.ControlTimeline;
         var storedLoop = playback.PointerWave.Loop;
@@ -127,8 +160,13 @@ public static class N64SoundToolsEffectPcmRenderer
                 updateIndex++;
             }
 
-            var sourceIndex = ResolveSourceIndex(outputFrame, decodedMono.Length, storedLoop);
-            var source = sourceIndex >= 0 ? decodedMono[sourceIndex] : (short)0;
+            var sourceIndex = ResolveSourceIndex(outputFrame,
+                cursor is null ? decodedMono.Length : decodedSampleFrameCount, storedLoop);
+            short source = 0;
+            if (sourceIndex >= 0)
+            {
+                source = cursor is null ? decodedMono[sourceIndex] : cursor.ReadSample(sourceIndex, cancellationToken);
+            }
             var update = updates[updateIndex];
             var leftGain = N64SoundToolsEffectControlTimelineResolver.EstimateNMicroGain(
                 update.StartLeftGain,

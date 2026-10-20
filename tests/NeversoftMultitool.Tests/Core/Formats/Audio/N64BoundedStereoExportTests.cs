@@ -168,8 +168,7 @@ public sealed class N64BoundedStereoExportTests
             (prepared, token) =>
             {
                 Assert.True(prepared.Plan.OutputSampleFrameCount > 4096);
-                using var cursor = N64SoundToolsEffectPcmRenderer.RenderPreparedBlocks(prepared.DecodedMono,
-                    prepared.Playback, prepared.Plan, token).GetEnumerator();
+                using var cursor = N64SoundToolsEffectPcmRenderer.RenderPreparedBlocks(prepared, token).GetEnumerator();
                 Assert.True(cursor.MoveNext());
                 session.Dispose();
                 var canceled = Assert.ThrowsAny<OperationCanceledException>(() => cursor.MoveNext());
@@ -211,7 +210,7 @@ public sealed class N64BoundedStereoExportTests
         AssertNoTemporaryFiles(scratch.Path);
     }
 
-    /// <summary>Sampler-loop outputs still use the original complete array and exact smpl serialization.</summary>
+    /// <summary>Sampler-loop output matches the independent public array render and exact smpl serialization.</summary>
     [Fact]
     public void SamplerLoopRetainsOriginalArrayWriterAndExactWaveBytes()
     {
@@ -225,7 +224,8 @@ public sealed class N64BoundedStereoExportTests
             },
             ControlTimeline = original.Playback.ControlTimeline with { SettledMixerSampleOffset = 9000 }
         };
-        var expected = N64SoundToolsEffectPcmRenderer.Render(original.DecodedMono, playback, Token);
+        var originalMono = N64AdpcmDecoder.Decode(original.EncodedMono.Span, original.Playback.PointerWave.Book);
+        var expected = N64SoundToolsEffectPcmRenderer.Render(originalMono, playback, Token);
         var loop = Assert.IsType<N64SoundToolsRenderedLoop>(expected.Plan.Loop);
         var wavLoop = new Pcm16WavLoop((uint)loop.StartSampleFrame, (uint)(loop.EndSampleFrameExclusive - 1), 0);
         var prepared = original with { Playback = playback, Plan = expected.Plan, WavLoop = wavLoop };

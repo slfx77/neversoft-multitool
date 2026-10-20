@@ -30,7 +30,30 @@ public static class N64AdpcmDecoder
         ReadOnlySpan<byte> encodedFrames,
         N64SoundToolsAdpcmBook book)
     {
+        var sampleCount = ValidateEncodedFrames(encodedFrames, book, CancellationToken.None);
+        if (sampleCount == 0)
+        {
+            return [];
+        }
+
+        var samples = new short[sampleCount];
+        Span<short> state = stackalloc short[SamplesPerSubvector];
+        state.Clear();
+        for (var frame = 0; frame < encodedFrames.Length / FrameSize; frame++)
+        {
+            DecodeFrame(encodedFrames.Slice(frame * FrameSize, FrameSize), book, state,
+                samples.AsSpan(frame * SamplesPerFrame, SamplesPerFrame));
+        }
+
+        return samples;
+    }
+
+    /// <summary>Checks every stored frame before an output publisher may admit a destination.</summary>
+    internal static int ValidateEncodedFrames(ReadOnlySpan<byte> encodedFrames,
+        N64SoundToolsAdpcmBook book, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(book);
+        cancellationToken.ThrowIfCancellationRequested();
         ValidateBook(book);
         if (encodedFrames.Length % FrameSize != 0)
         {
@@ -49,6 +72,11 @@ public static class N64AdpcmDecoder
         // frame therefore cannot yield a prefix that looks successfully decoded.
         for (var frame = 0; frame < frameCount; frame++)
         {
+            if ((frame & 0xFFF) == 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
             var header = encodedFrames[frame * FrameSize];
             var scale = header >> 4;
             var predictor = header & 0x0F;
@@ -66,73 +94,66 @@ public static class N64AdpcmDecoder
             }
         }
 
-        if (frameCount == 0)
-        {
-            return [];
-        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return (int)sampleCount;
+    }
 
-        var samples = new short[(int)sampleCount];
-        Span<short> state = stackalloc short[SamplesPerSubvector];
-        state.Clear();
+    /// <summary>Decodes one prevalidated frame using the unchanged ABI1 recurrence and caller-owned history.</summary>
+    internal static void DecodeFrame(ReadOnlySpan<byte> encodedFrame, N64SoundToolsAdpcmBook book,
+        Span<short> state, Span<short> samples)
+    {
         Span<int> residuals = stackalloc int[SamplesPerSubvector];
+        var header = encodedFrame[0];
+        var scale = header >> 4;
+        var predictor = header & 0x0F;
+        var coefficientBase = predictor * CoefficientsPerPredictor;
 
-        for (var frame = 0; frame < frameCount; frame++)
+        for (var half = 0; half < 2; half++)
         {
-            var frameOffset = frame * FrameSize;
-            var header = encodedFrames[frameOffset];
-            var scale = header >> 4;
-            var predictor = header & 0x0F;
-            var coefficientBase = predictor * CoefficientsPerPredictor;
-
-            for (var half = 0; half < 2; half++)
+            var payloadOffset = 1 + half * 4;
+            for (var i = 0; i < SamplesPerSubvector; i++)
             {
-                var payloadOffset = frameOffset + 1 + half * 4;
-                for (var i = 0; i < SamplesPerSubvector; i++)
-                {
-                    var packed = encodedFrames[payloadOffset + (i >> 1)];
-                    var nibble = (i & 1) == 0 ? packed >> 4 : packed & 0x0F;
-                    var signedNibble = (nibble & 8) == 0 ? nibble : nibble - 16;
-                    residuals[i] = signedNibble << scale;
-                }
+                var packed = encodedFrame[payloadOffset + (i >> 1)];
+                var nibble = (i & 1) == 0 ? packed >> 4 : packed & 0x0F;
+                var signedNibble = (nibble & 8) == 0 ? nibble : nibble - 16;
+                residuals[i] = signedNibble << scale;
+            }
 
-                // Both history taps are frozen for this whole eight-sample
-                // subvector. Intra-subvector feedback uses RAW residuals below,
-                // not samples that have already been clamped.
-                var older = state[6];
-                var newer = state[7];
-                for (var i = 0; i < SamplesPerSubvector; i++)
+            // Both history taps are frozen for this whole eight-sample
+            // subvector. Intra-subvector feedback uses RAW residuals below,
+            // not samples that have already been clamped.
+            var older = state[6];
+            var newer = state[7];
+            for (var i = 0; i < SamplesPerSubvector; i++)
+            {
+                // ABI1's VMUDH/VMADH sequence exposes ACC[47:16] as a signed
+                // 32-bit Q11 sum. Nintendo's sdk-tools reference likewise uses
+                // int32_t: accepted pathological books can wrap even though
+                // authored banks do not. Accumulate explicitly modulo 2^32 so
+                // behavior is deterministic in checked and unchecked builds.
+                var accumulator = unchecked((uint)((long)residuals[i] << FractionBits));
+                accumulator = AddProduct(
+                    accumulator,
+                    book.Coefficients[coefficientBase + i],
+                    older);
+                accumulator = AddProduct(
+                    accumulator,
+                    book.Coefficients[coefficientBase + SamplesPerSubvector + i],
+                    newer);
+                for (var k = 0; k < i; k++)
                 {
-                    // ABI1's VMUDH/VMADH sequence exposes ACC[47:16] as a signed
-                    // 32-bit Q11 sum. Nintendo's sdk-tools reference likewise uses
-                    // int32_t: accepted pathological books can wrap even though
-                    // authored banks do not. Accumulate explicitly modulo 2^32 so
-                    // behavior is deterministic in checked and unchecked builds.
-                    var accumulator = unchecked((uint)((long)residuals[i] << FractionBits));
                     accumulator = AddProduct(
                         accumulator,
-                        book.Coefficients[coefficientBase + i],
-                        older);
-                    accumulator = AddProduct(
-                        accumulator,
-                        book.Coefficients[coefficientBase + SamplesPerSubvector + i],
-                        newer);
-                    for (var k = 0; k < i; k++)
-                    {
-                        accumulator = AddProduct(
-                            accumulator,
-                            book.Coefficients[coefficientBase + SamplesPerSubvector + k],
-                            residuals[i - 1 - k]);
-                    }
-
-                    var decoded = unchecked((int)accumulator) >> FractionBits;
-                    var clamped = (short)Math.Clamp(decoded, short.MinValue, short.MaxValue);
-                    state[i] = clamped;
-                    samples[frame * SamplesPerFrame + half * SamplesPerSubvector + i] = clamped;
+                        book.Coefficients[coefficientBase + SamplesPerSubvector + k],
+                        residuals[i - 1 - k]);
                 }
+
+                var decoded = unchecked((int)accumulator) >> FractionBits;
+                var clamped = (short)Math.Clamp(decoded, short.MinValue, short.MaxValue);
+                state[i] = clamped;
+                samples[half * SamplesPerSubvector + i] = clamped;
             }
         }
-
-        return samples;
     }
 
     private static uint AddProduct(uint accumulator, short coefficient, int value)
