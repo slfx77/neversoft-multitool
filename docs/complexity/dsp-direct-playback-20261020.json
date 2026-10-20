@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scope": "DSP direct native playback: bounded authored-pass application source reusing Shared PCM decoder, staging and ownership",
-  "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "status": "SOURCE_ONLY_S1854_REPAIR_UNBUILT_TESTS_UNEXECUTED",
   "baseCommit": "026f2d50798998d18155bafd58a6a672e221903e",
   "createdUtc": "2026-10-20T17:51:40.882106+00:00",
   "sharedPin": "f35c58a928549ae178ce27a8dd3570082e9e805e",
@@ -368,8 +368,8 @@
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/DspMediaDecoderProvider.cs",
       "beforeGitBlobSha256": null,
-      "sha256": "8d41feea4b0eb5da17a883aac650e8a35616a5e1ef6fdeb041fae3645bba6ce2",
-      "bytes": 2750,
+      "sha256": "0e53593173352bf3a88a5e4b5e5d2e042e911a2372e1d3dabc553258db52559a",
+      "bytes": 2808,
       "parserRecoveryNodes": 0,
       "baselineParserRecoveryNodes": 0,
       "changedOrNewCallables": [
@@ -419,16 +419,16 @@
           "line": 26,
           "endLine": 60,
           "byteOffset": 1232,
-          "byteLength": 1513,
-          "sha256": "baa9c9f535c2b1f159c0bcde3a822618ee57d35912d6ba3f20bcb98e6ba6784c",
+          "byteLength": 1571,
+          "sha256": "a4ec0125f9c80472e55e41f1c2bc919405aebfd7b4b55479de40a5aec5c63958",
           "costProfile": "providerAdmission"
         },
         {
-          "name": "lambda_expression@34",
+          "name": "lambda_expression@35",
           "kind": "lambda_expression",
-          "line": 34,
-          "endLine": 35,
-          "byteOffset": 1595,
+          "line": 35,
+          "endLine": 36,
+          "byteOffset": 1639,
           "byteLength": 106,
           "sha256": "47853cbc8f74e6c0a196a1446b371fb5d7871311bc335d5cbf6f2621d638f44f",
           "costProfile": "providerAdmission"
@@ -1816,7 +1816,37 @@
     "nativeGuiPlayback": false,
     "listening": false,
     "realFixtures": false,
-    "releaseReadiness": false
+    "releaseReadiness": false,
+    "sourceQuality": false
   },
-  "parserLimit": "Syntax parser is not the C# compiler or analyzer; UI grammar recovery is inherited and compared with the exact base."
+  "parserLimit": "Syntax parser is not the C# compiler or analyzer; UI grammar recovery is inherited and compared with the exact base.",
+  "qualificationAttempts": [
+    {
+      "sourceCommit": "afd5fd33",
+      "stage": "adopted Shared Media build",
+      "warnings": 203,
+      "errors": 0,
+      "elapsedSeconds": 19.22,
+      "result": "ACCEPTED_RETAINED_NO_REPEAT",
+      "reportedBy": "root"
+    },
+    {
+      "sourceCommit": "afd5fd33",
+      "stage": "portable runtime R1",
+      "warnings": 314,
+      "errors": 0,
+      "elapsedSeconds": 145.69,
+      "result": "QUALITY_REJECTED_S1854",
+      "finding": "DspMediaDecoderProvider.cs:36 overwritten owner assignment; compiler completed, quality gate rejected before test build/run.",
+      "reportedBy": "root"
+    }
+  ],
+  "currentRepair": "Retain source and decoder construction states separately; catch retires decoder when constructed, otherwise source. No suppression, helper or test change; current repair unbuilt.",
+  "affectedPortableCohort": {
+    "expectedCases": 167,
+    "expectedMethods": 81,
+    "executed": false,
+    "testBuildCompleted": false,
+    "plan": "Shared/TestOutput/nmt-dsp-playback-20261020/tests-plan.json"
+  }
 }

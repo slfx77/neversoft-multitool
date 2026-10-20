@@ -28,19 +28,19 @@ internal sealed class DspMediaDecoderProvider : IMediaDecoderProvider
     {
         ArgumentNullException.ThrowIfNull(input);
         cancellationToken.ThrowIfCancellationRequested();
-        IAsyncDisposable? owner = null;
+        DspAudioSource? source = null;
+        PcmDecodedMediaDecoder? decoder = null;
         try
         {
-            var source = await Task.Run(() => new DspAudioSource(_open(input.PreparedPath),
+            source = await Task.Run(() => new DspAudioSource(_open(input.PreparedPath),
                 cancellationToken: cancellationToken), cancellationToken).ConfigureAwait(false);
-            owner = source;
-            var decoder = new PcmDecodedMediaDecoder(source, "audio:dsp:0", "nintendo-dsp-adpcm");
-            owner = decoder;
+            decoder = new PcmDecodedMediaDecoder(source, "audio:dsp:0", "nintendo-dsp-adpcm");
             cancellationToken.ThrowIfCancellationRequested();
             return decoder;
         }
         catch (Exception failure)
         {
+            IAsyncDisposable? owner = (IAsyncDisposable?)decoder ?? source;
             if (owner is not null)
             {
                 try { await owner.DisposeAsync().ConfigureAwait(false); }
