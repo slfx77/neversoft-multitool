@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using NeversoftMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Media.Audio;
 using Slfx77.Multitool.Media.Files;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
@@ -33,6 +34,15 @@ public static class XboxPcmDecoder
         }
     }
 
+    /// <summary>Converts supplied Xbox ADPCM bytes through bounded decode windows after complete header admission.</summary>
+    /// <param name="data">Borrowed complete encoded bytes, left unchanged without opening an original source.</param>
+    /// <param name="stem">The planned output basename without directory components.</param>
+    /// <param name="outputDir">The destination whose missing parents are created only after input/output admission.</param>
+    /// <returns>The existing ordinary error result, or success counting one completed WAV as one sample.</returns>
+    /// <remarks>Retains ignored partial blocks, complete block-header validation, exact writer limits and direct
+    /// overwrite/truncation/partial-output policy. The existing decoder still allocates one short array per window;
+    /// working buffers are bounded, while total managed allocations grow with emitted samples. No cancellation,
+    /// transaction, snapshot or caller-array ownership is added.</remarks>
     public static AudioConvertResult ConvertToWav(byte[] data, string stem, string outputDir)
     {
         try
@@ -55,13 +65,27 @@ public static class XboxPcmDecoder
                 return new AudioConvertResult { ErrorMessage = error };
             }
 
-            var pcm = XboxImaAdpcm.Decode(data.AsSpan(info.DataOffset, usable), info.Channels);
-            if (pcm.Length == 0)
+            XboxImaAdpcm.ValidateHeaders(data.AsSpan(info.DataOffset, usable), info.Channels, 0);
+            var frames = (long)(usable / info.BlockAlign) * XboxImaAdpcm.SamplesPerBlock;
+            if (frames == 0)
             {
                 return new AudioConvertResult { ErrorMessage = "No audio samples decoded" };
             }
 
-            WavWriter.WritePcm16(Path.Combine(outputDir, $"{stem}.wav"), info.SampleRate, info.Channels, pcm);
+            var destination = Path.Combine(outputDir, $"{stem}.wav");
+            // Preserve the existing exact writer's format diagnostics before its separate PCM byte cap and file admission.
+            WaveExporter.WritePcm16(Stream.Null, info.SampleRate, info.Channels, ReadOnlySpan<short>.Empty);
+            ValidateSampleCount(frames * info.Channels);
+            var directory = Path.GetDirectoryName(destination);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            using var input = new MemoryStream(data, writable: false);
+            using var output = File.Create(destination);
+            WavWriter.WritePcm16Header(output, info.SampleRate, info.Channels, frames);
+            WriteDecodedBlocks(input, info, usable, output, CancellationToken.None);
             return new AudioConvertResult { Success = true, SamplesWritten = 1 };
         }
         catch (Exception ex)

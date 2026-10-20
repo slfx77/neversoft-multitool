@@ -1,0 +1,489 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-20T12:10:35.374848+00:00",
+  "baseCommit": "da98af76676793e4dbe6a1bff5d0486c72c58db8",
+  "sharedPin": "15d3458e67a4feb407f10175684ff40049069606",
+  "status": "SOURCE ONLY: UNBUILT / UNEXECUTED; canonical test source restored after root confirmed SND/R11 batch terminal/returned; dirty candidate ready for root review.",
+  "scope": "Two Xbox runtime files, one new focused test file and bounded scope/M6 docs only. No normal-source ownership/transaction change, framework, Shared API or package/pin change.",
+  "testSourceDeferral": {
+    "intendedPath": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBytePcmTests.cs",
+    "currentDraftPath": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBytePcmTests.cs",
+    "historicalDeferredPath": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBytePcmTests.cs.pending",
+    "state": "RESOLVED: verified in-workspace move restored canonical source after root confirmed SND/R11 terminal/returned. No copy or byte change; historical deferred path is absent. Candidate remains unbuilt/unexecuted.",
+    "restoredSourceSha256": "0274f4caaa945932102eedb241bccd6f26093e96b30d31f10862e4d61bffc448",
+    "rangeResolution": "Test sourceFiles and callables now resolve directly to the canonical intended path. Historical deferral kept SND default compiler inputs unchanged without project exclusions or feature flags."
+  },
+  "guardEligibility": {
+    "sourceGuardRoots": [
+      "Shared/TestOutput/nmt-snd-prepared-bounded-pcm-20261020/qualification-r2/qualification-freeze.json",
+      "Shared/TestOutput/nmt-native-audio-retirement-20261020/probe-r11-every-callback/qualification-freeze.json"
+    ],
+    "referencedQualificationFreezeMetadataRead": 15,
+    "intendedPathIntersection": [],
+    "compilerProductsRead": false,
+    "canonicalClaimSha256": "745e616c",
+    "meaning": "Historical eligibility checked before edits while SND/R11 were pending, then exact five-path claim recorded by root. The batch is now terminal/returned. This Xbox candidate edits no guarded SND/R11 source or preparation path."
+  },
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxPcmDecoder.cs",
+      "sourceSha256": "4fe8e8951b7810682426a216067c4178f8eb898384de91f7aff1279cb79f0501",
+      "byteLength": 17137,
+      "baselineGitSha256": "2393925429ebc148fe6e31af9d1c28d33ea20cc66d4a9bd99d8325aa2233c71e"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxImaAdpcm.cs",
+      "sourceSha256": "b350d5138824a0b0547e372a360ee0c4a2aa0dbcf6a9527e80a68489b1193c6a",
+      "byteLength": 8631,
+      "baselineGitSha256": "60645c59812f2852463e7fcc0ebe85383c8f73a9391550c88711164aafd08563"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBytePcmTests.cs",
+      "sourceSha256": "0274f4caaa945932102eedb241bccd6f26093e96b30d31f10862e4d61bffc448",
+      "byteLength": 12978,
+      "baselineGitSha256": null
+    }
+  ],
+  "counts": {
+    "runtimeCallableBodies": 3,
+    "testMethods": 6,
+    "declaredTestCases": 19,
+    "testHelpers": 2,
+    "nestedTestCallbacks": 3,
+    "reviewedCallables": 14
+  },
+  "inputDefinitions": {
+    "B": "Floor(usable encoded length / blockAlign) complete blocks.",
+    "C": "Admitted channel count1or2.",
+    "S": "64*B*C interleaved sample words.",
+    "W": "Existing decode windows contain at most65536PCM bytes; mono512/stereo256 complete blocks.",
+    "external": "Caller-array mutation, stream/filesystem/runtime/GC state and unbounded external I/O latency are outside allocation/timing claims."
+  },
+  "extractionProof": {
+    "originalCompleteHeaderLoopNormalizedSha256": "2f1651a78b73bd1efd7702ef860288b392726492fb33798fc074521fb5c01b47",
+    "extractedCompleteHeaderLoopNormalizedSha256": "2f1651a78b73bd1efd7702ef860288b392726492fb33798fc074521fb5c01b47",
+    "originalAllocationAndDecodeTailNormalizedSha256": "2d0d86689788191504a87646cd91bd3f8319cf291c00b8172929159685917f24",
+    "currentAllocationAndDecodeTailNormalizedSha256": "2d0d86689788191504a87646cd91bd3f8319cf291c00b8172929159685917f24",
+    "headerLoopAndDecodeTailUnchangedAfterLineEndingNormalization": true,
+    "normalSourceAndPublicDecodeBehaviorPreserved": true,
+    "preservedBodyIdentities": [
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxPcmDecoder.cs",
+        "callableSignature": "public static AudioConvertResult ConvertToWav(string inputPath, string outputDir)",
+        "normalizedUnchangedBodySha256": "4309725f1c3f92a77e5063d9ea78bcde09420477cb116fea9023bc59c14bb687"
+      },
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxPcmDecoder.cs",
+        "callableSignature": "internal static AudioConvertResult ConvertSourceToWav(AssetSource source, string stem, string outputDir,",
+        "normalizedUnchangedBodySha256": "78932bcb1a2d63e1bb969fa2fe40b3fcff483e40fa1e8e3c7ebb0cabb684d2f4"
+      },
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxPcmDecoder.cs",
+        "callableSignature": "private static bool TryGetUsablePayload(in RiffWaveInfo info, out int usable, out string error)",
+        "normalizedUnchangedBodySha256": "33baa6297e587f6fdb7eeabc9c029005e14bcac81e79a9472e1f33fc00f6975b"
+      },
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxPcmDecoder.cs",
+        "callableSignature": "private static void ValidateSampleCount(long samples)",
+        "normalizedUnchangedBodySha256": "e54e981638de8b55b15ab5b6049f06c20c22df84c68ba9152317a26ed6b4e548"
+      },
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxPcmDecoder.cs",
+        "callableSignature": "private static void WriteWaveStage(Stream input, in RiffWaveInfo info, int usable, string stage,",
+        "normalizedUnchangedBodySha256": "cb96ff8d36ebac98acccd7d927627bd2985a0769eec122ca25f059b943738fb8"
+      },
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxPcmDecoder.cs",
+        "callableSignature": "private static void WriteDecodedBlocks(Stream input, in RiffWaveInfo info, int usable, Stream output,",
+        "normalizedUnchangedBodySha256": "7b5839f4f41c01bb0d6f9233221e66213373c1de4fa752ded0dc3eb960f4fc1c"
+      },
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxImaAdpcm.cs",
+        "callableSignature": "public static short[] Decode(ReadOnlySpan<byte> data, int channels)",
+        "normalizedUnchangedBodySha256": "bc91d7ec918ae5f7f85678fff8b3609cd970b5b1b8ff0a6938598dc8d283d40d"
+      },
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxImaAdpcm.cs",
+        "callableSignature": "private static void DecodeBlock(ReadOnlySpan<byte> block, short[] samples, int outIndex, int stride)",
+        "normalizedUnchangedBodySha256": "3a4cf7d9af0506a810a95206b8bf94ea3e4668fdb2452bcdb4192515ffc57dea"
+      }
+    ]
+  },
+  "methodology": {
+    "ranges": "Zero-based raw byte offsets, end exclusive; one-based inclusive source lines. Named declarations exclude attributes/XML; nested callback ranges overlap owner tests.",
+    "review": "Manual scoped source review and direct byte/range/hash/extraction checks; no SDK, compiler, test/discovery, native/GUI, process/resource/slot/queue, seal, index, commit, mailbox or pin actions.",
+    "memory": "Analytical bound on current local buffers only. Existing Decode allocates a short[] for every window, so total thread-managed allocation is O(S); no fixed total-allocation assertion is authored or executed."
+  },
+  "compatibilityLimits": [
+    "Encoded input remains a complete caller-owned byte array; public file facade and array-returning Decode retain their contracts.",
+    "Normal source transactional conversion and cancellation/retirement bodies remain unchanged.",
+    "Complete encoded headers are prevalidated before all writer admission/output creation; exact block/channel/field diagnostics retain ordering.",
+    "Shared format validation precedes the existing byte cap, after Path.Combine and before missing-parent/output creation.",
+    "Concurrent mutation after validation is not frozen and can fail after direct output begins; partial output policy remains.",
+    "Deliberate resource-admission repair: enormous decoded extents reach the existing byte cap without the former whole-array allocation; incidental CLR allocation/overflow failure messages are not preserved.",
+    "No executed parity, allocation, corpus, native/listening, broad M3/M6, platform or release acceptance is claimed."
+  ],
+  "focusedExistingTests": [
+    "XboxImaAdpcmValidationTests",
+    "XboxPcmDecoderTests",
+    "XboxPcmDecoderOutputStemTests",
+    "XboxPcmSourceConversionTests"
+  ],
+  "callables": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxPcmDecoder.cs",
+      "callable": "XboxPcmDecoder.ConvertToWav(byte[],string,string)",
+      "declarationRange": {
+        "startByte": 2352,
+        "endByteExclusive": 4553,
+        "startLine": 46,
+        "endLine": 95,
+        "sha256": "4df9d0912b475b1994ded3394bb791b264e191ebcfcf7a2dc04d2ac8a0244cd9"
+      },
+      "bodyRange": {
+        "startByte": 2447,
+        "endByteExclusive": 4553,
+        "startLine": 47,
+        "endLine": 95,
+        "sha256": "319d8253eb1c7cfdaf6db20b2cd3ca9104b81fd03c9bdc3867815397b5c86b0c"
+      },
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED",
+      "timeBound": "O(B*C + S), including complete header preflight, repeated bounded-window header checks and sample output. Filesystem costs are external.",
+      "additionalSpaceBound": "Local working buffers at most18432 encoded +65536 serialized +65536 current decoded bytes =149504, excluding caller input/runtime/GC retention. Total per-window short[] allocations grow O(S).",
+      "review": [
+        "Retain stem/RIFF/format admission, full header validation before no-audio/path/format/byte-cap/output decisions.",
+        "Use existing Shared writer/Stream.Null empty-sample format preflight after Path.Combine, retaining exact byte-rate diagnostic/order before byte cap.",
+        "Borrow noncopying read-only MemoryStream, reuse existing writer, direct create/overwrite/truncation/partial failure and ordinary result policy."
+      ],
+      "baselineDeclarationRange": {
+        "startByte": 1272,
+        "endByteExclusive": 2589,
+        "startLine": 36,
+        "endLine": 71,
+        "sha256": "a39a3950389e169efd3e6ff46048fc643c3cb8cf24f11fa89a0f66f497e000dc"
+      },
+      "baselineBodyRange": {
+        "startByte": 1366,
+        "endByteExclusive": 2589,
+        "startLine": 37,
+        "endLine": 71,
+        "sha256": "097ef38ff980bd14dc17b4df64b8a656a0818d4ec27711090df17ee836699aa7"
+      }
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxImaAdpcm.cs",
+      "callable": "XboxImaAdpcm.Decode(window)",
+      "declarationRange": {
+        "startByte": 3915,
+        "endByteExclusive": 4878,
+        "startLine": 75,
+        "endLine": 104,
+        "sha256": "0bcb856c2cf993f7a16ab24fae2968abb82a45b1c24871a5693f970b7412de47"
+      },
+      "bodyRange": {
+        "startByte": 4011,
+        "endByteExclusive": 4878,
+        "startLine": 76,
+        "endLine": 104,
+        "sha256": "8ecf41956ec275327bdb08a961729fe4eb18ba436247664809c57086671c5920"
+      },
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED",
+      "timeBound": "O(B*C + S)",
+      "additionalSpaceBound": "O(S) returned sample array; existing public/normal-source contract remains.",
+      "review": [
+        "Delegate original all-block validation to extracted helper before allocating. Original empty result and allocation/decode tail preserved."
+      ],
+      "baselineDeclarationRange": {
+        "startByte": 3841,
+        "endByteExclusive": 5965,
+        "startLine": 75,
+        "endLine": 132,
+        "sha256": "a9f419b9b0adea633e9210d3ef0bb188e3ff4ab8299bde057dd8a7b8e5a1f602"
+      },
+      "baselineBodyRange": {
+        "startByte": 3936,
+        "endByteExclusive": 5965,
+        "startLine": 76,
+        "endLine": 132,
+        "sha256": "ac9eba54877cb6caaebbd16026aff3b64d84783d635f582fb51ba799614abc6d"
+      }
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxImaAdpcm.cs",
+      "callable": "XboxImaAdpcm.ValidateHeaders",
+      "declarationRange": {
+        "startByte": 5686,
+        "endByteExclusive": 7180,
+        "startLine": 113,
+        "endLine": 146,
+        "sha256": "85d8cd10a34fa3e4c9451b8200598340ae3d4efede22051777301549de648f37"
+      },
+      "bodyRange": {
+        "startByte": 5788,
+        "endByteExclusive": 7180,
+        "startLine": 114,
+        "endLine": 146,
+        "sha256": "11b1795c9082d545bc56a8d2a92ad26def34770f1f5832cd99cf11a08b0f7b15"
+      },
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED",
+      "timeBound": "O(B*C)",
+      "additionalSpaceBound": "O(1), no payload or PCM arrays.",
+      "review": [
+        "Retain channel/first-index arguments, complete-block floor, original block/channel iteration and step-before-reserved errors. Ignore incomplete tail."
+      ],
+      "baseline": "New internal helper; original validation is extracted from existing Decode."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBytePcmTests.cs",
+      "callable": "XboxPcmBytePcmTests.ByteConversionMatchesPublicDecodeAcrossWindowsAndIgnoredTails",
+      "declarationRange": {
+        "startByte": 1057,
+        "endByteExclusive": 1799,
+        "startLine": 24,
+        "endLine": 38,
+        "sha256": "44799eb3e5a747273b6dd61e79e0a68e10150f872614599497640af389ab0a23"
+      },
+      "bodyRange": {
+        "startByte": 1171,
+        "endByteExclusive": 1799,
+        "startLine": 25,
+        "endLine": 38,
+        "sha256": "ce4631ce7197ddcdee9e99a2e116dbd830de539732f6ac492bf2b4d8fe1284e0"
+      },
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED",
+      "timeBound": "O(S)",
+      "additionalSpaceBound": "O(S) small public-decoder/writer parity oracle; largest output262444bytes.",
+      "review": [
+        "Eight mono/stereo cases span multiple windows, vary predictors/nibbles, include invalid ignored tails, compare complete output and verify input immutability."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBytePcmTests.cs",
+      "callable": "XboxPcmBytePcmTests.InvalidLateHeaderPrecedesWriterAdmissionAndPreservesPriorOutput",
+      "declarationRange": {
+        "startByte": 2310,
+        "endByteExclusive": 4723,
+        "startLine": 50,
+        "endLine": 94,
+        "sha256": "d133aeffd028fc1b70fbf8a535ab17c5b85c882319452edc78a92ec98932a8ec"
+      },
+      "bodyRange": {
+        "startByte": 2420,
+        "endByteExclusive": 4723,
+        "startLine": 51,
+        "endLine": 94,
+        "sha256": "adc4bdc497d23a186f4606032a5cc6dda620578e3c65ad429104611be1fffac2"
+      },
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED",
+      "timeBound": "O(B*C)",
+      "additionalSpaceBound": "O(B*C) small encoded fixture; no successful PCM output.",
+      "review": [
+        "Six step/reserved/both cases in final channel of block1024 require exact public diagnostics before writer rate failure, missing-directory creation or prior-target truncation."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBytePcmTests.cs",
+      "callable": "XboxPcmBytePcmTests.PreparedOperationKeepsOriginalSourceUnopened",
+      "declarationRange": {
+        "startByte": 5119,
+        "endByteExclusive": 6519,
+        "startLine": 102,
+        "endLine": 129,
+        "sha256": "9aece84bd7702d425bdb848a16dfd534cd97b56af9c6646657f27a6d8dee9cb1"
+      },
+      "bodyRange": {
+        "startByte": 5205,
+        "endByteExclusive": 6519,
+        "startLine": 103,
+        "endLine": 129,
+        "sha256": "6d32e4eb05bc73e84186515bb202579e487f0534e9e964cf43358c77c483983c"
+      },
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED",
+      "timeBound": "O(S)",
+      "additionalSpaceBound": "O(S) small oracle/fixture.",
+      "review": [
+        "Two actual operation entry points retain caller array/source ownership and zero source reads/opens; async output assertion receives the original TestContext token."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBytePcmTests.cs",
+      "callable": "XboxPcmBytePcmTests.StereoRateOverflowRetainsWriterDiagnosticBeforeOutput",
+      "declarationRange": {
+        "startByte": 6664,
+        "endByteExclusive": 8246,
+        "startLine": 133,
+        "endLine": 161,
+        "sha256": "f461f900ed54681b94af20573368ee71bb45a1099c70deaa653f1afe51403b45"
+      },
+      "bodyRange": {
+        "startByte": 6736,
+        "endByteExclusive": 8246,
+        "startLine": 134,
+        "endLine": 161,
+        "sha256": "07d157af81daf6b16f8e847e9a6ea308e39d620a519e057b6e81d66ab325cdba"
+      },
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED",
+      "timeBound": "O(1) fixed block",
+      "additionalSpaceBound": "O(1) tiny fixture/oracle.",
+      "review": [
+        "Use exact old Shared writer failure as oracle; require diagnostic before directory creation or target truncation."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBytePcmTests.cs",
+      "callable": "XboxPcmBytePcmTests.ByteConversionCreatesParentsAndDirectlyOverwritesTarget",
+      "declarationRange": {
+        "startByte": 8393,
+        "endByteExclusive": 9442,
+        "startLine": 165,
+        "endLine": 186,
+        "sha256": "088396d6d6d509c999f07cf3d97262abe7e01c5a73b37c6c9924f87cd817c580"
+      },
+      "bodyRange": {
+        "startByte": 8467,
+        "endByteExclusive": 9442,
+        "startLine": 166,
+        "endLine": 186,
+        "sha256": "875d23e28791d0b165e262d122073060a5169262b402ed705640a41ed82b1368"
+      },
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED",
+      "timeBound": "O(1) fixed fixture",
+      "additionalSpaceBound": "O(1) small target/oracle.",
+      "review": [
+        "Require nested parent creation, literal stem, direct overwrite/truncation and one output without stage artifacts."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBytePcmTests.cs",
+      "callable": "XboxPcmBytePcmTests.ValidInputRetainsDirectOutputFailure",
+      "declarationRange": {
+        "startByte": 9582,
+        "endByteExclusive": 10523,
+        "startLine": 190,
+        "endLine": 214,
+        "sha256": "cbf622f290d208d303c6639eff00ee70c838e27140dd2bb92a7e49d7d8f2a29e"
+      },
+      "bodyRange": {
+        "startByte": 9637,
+        "endByteExclusive": 10523,
+        "startLine": 191,
+        "endLine": 214,
+        "sha256": "9c420a4c5c513ef74c2ae0a8f2336126feb935de4a18de4c1eb87837b6bc141a"
+      },
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED",
+      "timeBound": "O(1) fixed fixture",
+      "additionalSpaceBound": "O(1) tiny fixture.",
+      "review": [
+        "Compare actual File.Create directory-target failure message with ordinary result, zero samples and no new artifacts."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBytePcmTests.cs",
+      "callable": "XboxPcmBytePcmTests.Payload",
+      "declarationRange": {
+        "startByte": 11018,
+        "endByteExclusive": 12265,
+        "startLine": 221,
+        "endLine": 243,
+        "sha256": "7725f30ae17c9b989265c17e5f13f90bdfee9a4219f47a6ce59bf7350e1ff154"
+      },
+      "bodyRange": {
+        "startByte": 11092,
+        "endByteExclusive": 12265,
+        "startLine": 222,
+        "endLine": 243,
+        "sha256": "89b72f1c007c6e000ad28d36b46b380bd4a0d6bdb6c63abc9f3f1c098873023b"
+      },
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED",
+      "timeBound": "O(B*C)",
+      "additionalSpaceBound": "O(B*C) encoded test fixture.",
+      "review": [
+        "Reuse independent XboxPcmBlockTestStream header, then vary per-lane predictors/indices/nibbles and hostile incomplete tails without a second decoder."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBytePcmTests.cs",
+      "callable": "XboxPcmBytePcmTests.OriginalWave",
+      "declarationRange": {
+        "startByte": 12581,
+        "endByteExclusive": 12975,
+        "startLine": 248,
+        "endLine": 255,
+        "sha256": "23f5b173adf4c5c34c83e20f1aac4c847c52ca6d6d0d808c7fa46dde5c1a3556"
+      },
+      "bodyRange": {
+        "startByte": 12636,
+        "endByteExclusive": 12975,
+        "startLine": 249,
+        "endLine": 255,
+        "sha256": "5b1ecf0a351d2ad997df93d45c297344cbd42adc128058d3a8c4984348924fe3"
+      },
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED",
+      "timeBound": "O(S)",
+      "additionalSpaceBound": "O(S) public returned PCM and exact file oracle in bounded tests only.",
+      "review": [
+        "Use public Decode and pinned Shared exact-integer writer, outside any production working-memory claim."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBytePcmTests.cs",
+      "callable": "InvalidLateHeader.decoderOracle",
+      "kind": "nested test expression lambda",
+      "range": {
+        "startByte": 3497,
+        "endByteExclusive": 3594,
+        "startLine": 71,
+        "endLine": 72,
+        "sha256": "da53efb387083ac4e6adea1611e229d6c4fc7ae5228f455d940b22d9f48985b1"
+      },
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED",
+      "timeBound": "O(1) callback plus the existing production/public oracle call cost recorded in its owner.",
+      "additionalSpaceBound": "O(1) callback plus bounded fixture/oracle costs recorded in its owner.",
+      "review": [
+        "Throwing opener must never run; oracle callbacks must retain their exact existing parser/writer failure."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBytePcmTests.cs",
+      "callable": "PreparedOperation.originalOpen",
+      "kind": "nested test expression lambda",
+      "range": {
+        "startByte": 5489,
+        "endByteExclusive": 5586,
+        "startLine": 109,
+        "endLine": 109,
+        "sha256": "391860fcf83db7083a3028ce61cf41a52915522dce827b49012cd1a90d1359ab"
+      },
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED",
+      "timeBound": "O(1) callback plus the existing production/public oracle call cost recorded in its owner.",
+      "additionalSpaceBound": "O(1) callback plus bounded fixture/oracle costs recorded in its owner.",
+      "review": [
+        "Throwing opener must never run; oracle callbacks must retain their exact existing parser/writer failure."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBytePcmTests.cs",
+      "callable": "StereoRate.writerOracle",
+      "kind": "nested test expression lambda",
+      "range": {
+        "startByte": 7213,
+        "endByteExclusive": 7303,
+        "startLine": 141,
+        "endLine": 142,
+        "sha256": "ddd93e5fbca19474b99c15c4ab41d44cde3bd99b6e95933cf775e1b2dd5ed5c5"
+      },
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED",
+      "timeBound": "O(1) callback plus the existing production/public oracle call cost recorded in its owner.",
+      "additionalSpaceBound": "O(1) callback plus bounded fixture/oracle costs recorded in its owner.",
+      "review": [
+        "Throwing opener must never run; oracle callbacks must retain their exact existing parser/writer failure."
+      ]
+    }
+  ],
+  "rootSourceReview": {
+    "reviewedUtc": "2026-10-20T12:14:33.502664+00:00",
+    "status": "SOURCE_REVIEW_CLEAR_UNBUILT_UNEXECUTED",
+    "scope": "Two runtime diffs, complete-header/writer admission ordering, six tests/nineteen cases and explicit memory/compatibility limits reviewed; pending rename and checkpoint after SND/R11 close."
+  }
+}
