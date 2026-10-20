@@ -1,17 +1,18 @@
 {
   "schema": "callable-review-v1",
   "repository": "NeversoftMultitool",
-  "createdUtc": "2026-10-20T08:12:07.934503+00:00",
+  "createdUtc": "2026-10-20T09:33:19.344458+00:00",
   "baseCommit": "dfcfeb40529acec7edae83a7afb95da893cdc3bc",
   "sharedPin": "15d3458e67a4feb407f10175684ff40049069606",
-  "status": "SOURCE CANDIDATE: UNBUILT / UNEXECUTED. No SDK/build/test/native/admission/queue or benchmark.",
+  "status": "CURRENT ANALYZER CORRECTION SOURCE ONLY: UNBUILT / UNEXECUTED. Prior R1 portable-runtime SDK succeeded but strict three-finding gate rejected.",
   "scope": "Only selected-KAT export in KatExtractor, new KatBoundedPcmTests, scoped note and this exact-range analytical review. No broad audio/M6 clearance.",
   "sourceFiles": [
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
-      "byteLength": 40919,
-      "lineEndings": "CRLF"
+      "sourceSha256": "c39a2113c2c2a6e2fc8e042a033b612e31fc46422588eec1208783504d66cb8d",
+      "byteLength": 41520,
+      "lineEndings": "CRLF",
+      "analyzerCorrectionBaseSourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
@@ -38,22 +39,22 @@
     "external": "Source seek/read, filesystem open/create/write/flush/close and xUnit diagnostics can fail or have arbitrary latency; no timing benchmark inferred."
   },
   "methodology": {
-    "parser": "Local tree-sitter C#; zero ERROR or missing nodes. Static source inventory only, not compiler/test discovery.",
+    "parser": "Current C# source has zero ERROR/missing nodes. The root error flag has four inherited zero-length collection-expression identifier flags at the same constructs in R1 and current source. Static source/range checking is not SDK/analyzer acceptance or test execution.",
     "ranges": "Zero-based raw byte offsets, end exclusive; one-based inclusive lines. Methods include authored attributes; body includes block/arrow/expression. Nested ranges overlap.",
     "historical": "Prior ledgers stay historical. Current raw ranges/source hashes are authoritative; preserved baseline/current identities do not relabel stale file hashes as fresh review.",
     "publicSignatures": "All public static method header bytes compare equal after CRLF/LF normalization. Three retained byte decoders and selected stream helper only gain internal accessibility."
   },
   "preservation": {
     "baselineGitSourceSha256": "fa0db7c018dc995a21bedca24eb7f1fbfab7a902f9ad941c3509481fea5e91fb",
-    "currentSourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
+    "currentSourceSha256": "c39a2113c2c2a6e2fc8e042a033b612e31fc46422588eec1208783504d66cb8d",
     "publicSignaturesUnchanged": true,
     "bodies": [
       {
         "callable": "DecodeAicaAdpcm",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 36950,
-          "endByteExclusive": 37617,
+          "startByte": 37551,
+          "endByteExclusive": 38218,
           "sha256": "4769b243f1c712cd5d2b40eb1f46a827aca6bd4294249ae37f71b5f05bafee1c"
         },
         "baselineGitBodyRange": {
@@ -69,8 +70,8 @@
         "callable": "DecodeAdpcmNibble",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 37715,
-          "endByteExclusive": 38233,
+          "startByte": 38316,
+          "endByteExclusive": 38834,
           "sha256": "a9a55a2ed1e84bc2fea0c776c71e93dee6f5d3e7a08755a1ce49b8bc3fcc5fe4"
         },
         "baselineGitBodyRange": {
@@ -86,8 +87,8 @@
         "callable": "DecodePcm8",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 38767,
-          "endByteExclusive": 39160,
+          "startByte": 39368,
+          "endByteExclusive": 39761,
           "sha256": "a5aba893666e193f27a828886baafee13d663c2986b6165bf41f7601b0135489"
         },
         "baselineGitBodyRange": {
@@ -103,8 +104,8 @@
         "callable": "DecodePcm16",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 39759,
-          "endByteExclusive": 40066,
+          "startByte": 40360,
+          "endByteExclusive": 40667,
           "sha256": "095787f0f8170a076abf8ba3754f99ddb9050160fcd5c3c94d1604ab126eeacf"
         },
         "baselineGitBodyRange": {
@@ -120,8 +121,8 @@
         "callable": "GetDecodedFrameCount",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 40276,
-          "endByteExclusive": 40462,
+          "startByte": 40877,
+          "endByteExclusive": 41063,
           "sha256": "2a2dc54d21b309f5d6945efddeb0aa22fdc057ee69184fead2335a162e5dbba5"
         },
         "baselineGitBodyRange": {
@@ -137,8 +138,8 @@
         "callable": "ReadCapturedSource",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 10819,
-          "endByteExclusive": 11757,
+          "startByte": 10859,
+          "endByteExclusive": 11797,
           "sha256": "8a2de20094d7e7ab361766096a8d7060655f3b4978ab419829148dccb18f51bd"
         },
         "baselineGitBodyRange": {
@@ -154,8 +155,8 @@
         "callable": "TryReadEntries",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 34130,
-          "endByteExclusive": 35418,
+          "startByte": 34731,
+          "endByteExclusive": 36019,
           "sha256": "0241146f13adf07e429bcdf0fe6e03ad5f728c7a8f923d850611001e73f622e4"
         },
         "baselineGitBodyRange": {
@@ -171,8 +172,8 @@
         "callable": "HasCompleteTable",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 35500,
-          "endByteExclusive": 35610,
+          "startByte": 36101,
+          "endByteExclusive": 36211,
           "sha256": "dac457d5d9ecdfa732b5176efae8d3c5e17b750f60b9b5e91db9405b1de51316"
         },
         "baselineGitBodyRange": {
@@ -188,8 +189,8 @@
         "callable": "ReadEntry",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 35678,
-          "endByteExclusive": 36309,
+          "startByte": 36279,
+          "endByteExclusive": 36910,
           "sha256": "5d0a11595b984cf8383de2d2e8e3c9445d4f09a8f49d191ef70c30857a4c3301"
         },
         "baselineGitBodyRange": {
@@ -205,8 +206,8 @@
         "callable": "ExtractSingleSourceToWav",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 9013,
-          "endByteExclusive": 9510,
+          "startByte": 9053,
+          "endByteExclusive": 9550,
           "sha256": "2c8fb64266b72d49d6885a830eef9bcc0ec91406ce9dc351654d17caed00f781"
         },
         "baselineGitBodyRange": {
@@ -222,8 +223,8 @@
         "callable": "ExtractPreparedToWav",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 20926,
-          "endByteExclusive": 21275,
+          "startByte": 20966,
+          "endByteExclusive": 21315,
           "sha256": "7dce4df8b0a10a1dce440aa3a9acbbad6bb51159d519f9a5d95293d8728b8097"
         },
         "baselineGitBodyRange": {
@@ -239,8 +240,8 @@
         "callable": "ExtractSourceToWav",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 19073,
-          "endByteExclusive": 20034,
+          "startByte": 19113,
+          "endByteExclusive": 20074,
           "sha256": "23d59048e96e47df52b5e2070c247c08fb3f1cbf9955800bc396c9b7bb1c07f6"
         },
         "baselineGitBodyRange": {
@@ -264,7 +265,25 @@
       "authoredConstructorsCompared": 0,
       "publicMethodPropertyHeadersCompared": 13,
       "rawBodyAndHeaderBytesIdentical": true,
-      "qualification": "Documentation-only source/range refresh; existing review costs and historical baseline ranges are unchanged. No SDK/build/test execution or new runtime review scope."
+      "qualification": "Documentation-only source/range refresh; existing review costs and historical baseline ranges are unchanged. No SDK/build/test execution or new runtime review scope.",
+      "historical": true,
+      "meaning": "Historical XML-only refresh ending at5d355995; the following analyzer correction is separate."
+    },
+    "analyzerCorrection": {
+      "baseCommit": "5b0f04ddc04bf8e0f0c2128d983469e36e263f62",
+      "baseRawSourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
+      "currentRawSourceSha256": "c39a2113c2c2a6e2fc8e042a033b612e31fc46422588eec1208783504d66cb8d",
+      "exactThreeEditRawRoundTrip": true,
+      "edits": [
+        "CodeAnalysis import",
+        "Two method-scoped compatibility suppressions on WriteEntryWav",
+        "Equivalent if/else PCM allocation multiplier"
+      ],
+      "allOtherRawSourceBytesIdentical": true,
+      "writeEntryWavBodySha256BeforeAndAfter": "4ee61f76aa0ec725bc5c17ccda26aee78a070aad7ea0d892e84b503c6b3e4843",
+      "writeDecodedWindowsBodyRecoveredExactlyByReversingOnlyAllocationSelector": true,
+      "otherBodiesAndPublicHeadersUnchanged": true,
+      "selectorEquivalence": "Both forms choose4 for bits==4,2 for bits==8,1 for every other uint. Encoded allocation remains first; only pure integer selector statements precede the same PCM allocation. No I/O, decoder or cancellation statement moves."
     }
   },
   "behaviorLimits": [
@@ -278,22 +297,22 @@
   "reviews": [
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
+      "sourceSha256": "c39a2113c2c2a6e2fc8e042a033b612e31fc46422588eec1208783504d66cb8d",
       "callable": "ExtractSingleFromStream",
       "syntaxKind": "method_declaration",
-      "line": 230,
-      "endLine": 283,
+      "line": 231,
+      "endLine": 284,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 12617,
-          "endByteExclusive": 14448,
+          "startByte": 12657,
+          "endByteExclusive": 14488,
           "sha256": "aae547788ccef1c78b0bad6d17f2e003d93d86b66d907d2cf9fe4c456df3bb7f"
         },
         {
           "kind": "body",
-          "startByte": 12789,
-          "endByteExclusive": 14448,
+          "startByte": 12829,
+          "endByteExclusive": 14488,
           "sha256": "3ba750fdfbd6d6ba5caa5cf789b6c4303387cd10f9a73e0892d9ee0bff36326f"
         }
       ],
@@ -304,22 +323,22 @@
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
+      "sourceSha256": "c39a2113c2c2a6e2fc8e042a033b612e31fc46422588eec1208783504d66cb8d",
       "callable": "ExtractToWavFromStream",
       "syntaxKind": "method_declaration",
-      "line": 405,
-      "endLine": 452,
+      "line": 406,
+      "endLine": 453,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 22090,
-          "endByteExclusive": 23957,
+          "startByte": 22130,
+          "endByteExclusive": 23997,
           "sha256": "f56800fb2fa4a58f60b158a4b3e54c9dc9c1ed0c0bd893ab966bcf7043d73c72"
         },
         {
           "kind": "body",
-          "startByte": 22254,
-          "endByteExclusive": 23957,
+          "startByte": 22294,
+          "endByteExclusive": 23997,
           "sha256": "a3b9c57c6cf083d3a7c02bbb122027ca7ca72842ef540b9edb2db5931d94b90a"
         }
       ],
@@ -330,22 +349,22 @@
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
+      "sourceSha256": "c39a2113c2c2a6e2fc8e042a033b612e31fc46422588eec1208783504d66cb8d",
       "callable": "ObserveSelectedEntry",
       "syntaxKind": "method_declaration",
-      "line": 466,
-      "endLine": 487,
+      "line": 467,
+      "endLine": 488,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 25227,
-          "endByteExclusive": 26098,
+          "startByte": 25267,
+          "endByteExclusive": 26138,
           "sha256": "68c5f5b881ceed07bfbb101bf38f3811deb853e7e439768e13f1c7c6c9bcda6b"
         },
         {
           "kind": "body",
-          "startByte": 25380,
-          "endByteExclusive": 26098,
+          "startByte": 25420,
+          "endByteExclusive": 26138,
           "sha256": "2379ac0c75bb8ca3608b976f2bb9e29d2ab73d6b75cc75dc5ad274630a5ef8d5"
         }
       ],
@@ -356,74 +375,74 @@
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
+      "sourceSha256": "c39a2113c2c2a6e2fc8e042a033b612e31fc46422588eec1208783504d66cb8d",
       "callable": "WriteEntryWav",
       "syntaxKind": "method_declaration",
-      "line": 500,
-      "endLine": 519,
+      "line": 501,
+      "endLine": 524,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 27243,
-          "endByteExclusive": 28177,
-          "sha256": "2a6fc5d1e57a341c11f53ccfe6ba08b45b0060799462b65fa668bfbe94bc9b5e"
+          "startByte": 27283,
+          "endByteExclusive": 28611,
+          "sha256": "45355ae45043cf053b01e00403feb3bca2ab8a265c2683e8a152587b944fe6d7"
         },
         {
           "kind": "body",
-          "startByte": 27395,
-          "endByteExclusive": 28177,
+          "startByte": 27829,
+          "endByteExclusive": 28611,
           "sha256": "4ee61f76aa0ec725bc5c17ccda26aee78a070aad7ea0d892e84b503c6b3e4843"
         }
       ],
       "timeBound": "O(1) signed-rate/payload admission + O(F) streaming + filesystem create/flush/close.",
       "additionalSpaceBound": "O(W) codec windows + fixed writer/header state; direct output disk44+P.",
-      "externalCostsAndLimits": "Positive signed rate then existing PCM Array.MaxLength cap before directory/File.Create. Header writer uses same mono rate/frame fields. Direct overwrite and caller final cancellation policy retained.",
+      "externalCostsAndLimits": "Positive signed rate then existing PCM Array.MaxLength cap before directory/File.Create. Header writer uses same mono rate/frame fields. Direct overwrite and caller final cancellation policy retained. Method-scoped S3928/CA2208 suppressions preserve the legacy ArgumentException samples parameter/message and exact prior body.",
       "status": "source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
+      "sourceSha256": "c39a2113c2c2a6e2fc8e042a033b612e31fc46422588eec1208783504d66cb8d",
       "callable": "WriteDecodedWindows",
       "syntaxKind": "method_declaration",
-      "line": 530,
-      "endLine": 551,
+      "line": 535,
+      "endLine": 565,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 29091,
-          "endByteExclusive": 30144,
-          "sha256": "38ccce0b10c6b6fec9262d4825b5412e1cd9495cef3d74c45f8485bdb58cb381"
+          "startByte": 29525,
+          "endByteExclusive": 30745,
+          "sha256": "1837c81891718ad48337335e0e07fcf5d102a1cc95af83c588eeca47615a4f63"
         },
         {
           "kind": "body",
-          "startByte": 29246,
-          "endByteExclusive": 30144,
-          "sha256": "44f1aeb2b1347cf793484d2401a3352d2785b62436134fb6d94674b5a35da8bf"
+          "startByte": 29680,
+          "endByteExclusive": 30745,
+          "sha256": "ac0fb7ca701f0071742684f7c5bda903a9f5fcd2b76a916aeb10df50d57cbb77"
         }
       ],
       "timeBound": "O(A+F) read/expand/serialize + selected reread/output costs, at most one observed-prefix reread.",
       "additionalSpaceBound": "encoded<=16384 bytes; PCM<=65536 bytes; sum W<=81920, independent of A.",
-      "externalCostsAndLimits": "Reads exactly observed complete input units through borrowed cursor; PCM16 ignores odd byte. State127/0 initialized per entry and retained across windows; cancellation around reads/decoding/pre-write.",
+      "externalCostsAndLimits": "Reads exactly observed complete input units through borrowed cursor; PCM16 ignores odd byte. State127/0 initialized per entry and retained across windows; cancellation around reads/decoding/pre-write. Allocation multiplier is if/else:4 for bits4,2 for bits8,1 otherwise; allocation sizes/order and read/decode/write/cancellation statements are unchanged.",
       "status": "source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
+      "sourceSha256": "c39a2113c2c2a6e2fc8e042a033b612e31fc46422588eec1208783504d66cb8d",
       "callable": "DecodeWindow",
       "syntaxKind": "method_declaration",
-      "line": 562,
-      "endLine": 601,
+      "line": 576,
+      "endLine": 615,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 31042,
-          "endByteExclusive": 32905,
+          "startByte": 31643,
+          "endByteExclusive": 33506,
           "sha256": "9c83aa0f83b6f650734ce78c145abe88b3ef02d7d170142573f32cb1aa3523dc"
         },
         {
           "kind": "body",
-          "startByte": 31215,
-          "endByteExclusive": 32905,
+          "startByte": 31816,
+          "endByteExclusive": 33506,
           "sha256": "446f61b12b0549616e1aee65d019ffd3672f745a78cbb3f298ae3849d29048f0"
         }
       ],
@@ -434,22 +453,22 @@
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
+      "sourceSha256": "c39a2113c2c2a6e2fc8e042a033b612e31fc46422588eec1208783504d66cb8d",
       "callable": "DecodeAicaAdpcm",
       "syntaxKind": "method_declaration",
-      "line": 694,
-      "endLine": 715,
+      "line": 708,
+      "endLine": 729,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 36845,
-          "endByteExclusive": 37617,
+          "startByte": 37446,
+          "endByteExclusive": 38218,
           "sha256": "c8dd14c26a86c0457270914f4a3b916de37ca28b7c5eefe784f4ee72dfcc05a3"
         },
         {
           "kind": "body",
-          "startByte": 36950,
-          "endByteExclusive": 37617,
+          "startByte": 37551,
+          "endByteExclusive": 38218,
           "sha256": "4769b243f1c712cd5d2b40eb1f46a827aca6bd4294249ae37f71b5f05bafee1c"
         }
       ],
@@ -460,22 +479,22 @@
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
+      "sourceSha256": "c39a2113c2c2a6e2fc8e042a033b612e31fc46422588eec1208783504d66cb8d",
       "callable": "DecodePcm8",
       "syntaxKind": "method_declaration",
-      "line": 744,
-      "endLine": 756,
+      "line": 758,
+      "endLine": 770,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 38667,
-          "endByteExclusive": 39160,
+          "startByte": 39268,
+          "endByteExclusive": 39761,
           "sha256": "63b180207b06fcd63561d495114e73ec2750008b07d0c5701face1a31615819f"
         },
         {
           "kind": "body",
-          "startByte": 38767,
-          "endByteExclusive": 39160,
+          "startByte": 39368,
+          "endByteExclusive": 39761,
           "sha256": "a5aba893666e193f27a828886baafee13d663c2986b6165bf41f7601b0135489"
         }
       ],
@@ -486,22 +505,22 @@
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
+      "sourceSha256": "c39a2113c2c2a6e2fc8e042a033b612e31fc46422588eec1208783504d66cb8d",
       "callable": "DecodePcm16",
       "syntaxKind": "method_declaration",
-      "line": 765,
-      "endLine": 773,
+      "line": 779,
+      "endLine": 787,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 39658,
-          "endByteExclusive": 40066,
+          "startByte": 40259,
+          "endByteExclusive": 40667,
           "sha256": "045b943b64a99dc9b1fa24270d205ef8258efa3edf8a691b353b4e07e8cce3f9"
         },
         {
           "kind": "body",
-          "startByte": 39759,
-          "endByteExclusive": 40066,
+          "startByte": 40360,
+          "endByteExclusive": 40667,
           "sha256": "095787f0f8170a076abf8ba3754f99ddb9050160fcd5c3c94d1604ab126eeacf"
         }
       ],
@@ -512,22 +531,22 @@
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
+      "sourceSha256": "c39a2113c2c2a6e2fc8e042a033b612e31fc46422588eec1208783504d66cb8d",
       "callable": "IsAllZeros",
       "syntaxKind": "method_declaration",
-      "line": 775,
-      "endLine": 778,
+      "line": 789,
+      "endLine": 792,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 40074,
-          "endByteExclusive": 40195,
+          "startByte": 40675,
+          "endByteExclusive": 40796,
           "sha256": "da4f3e69c2668321622b9f36a64426f2032b9cada658370cbb31e47b1b7f1280"
         },
         {
           "kind": "body",
-          "startByte": 40135,
-          "endByteExclusive": 40195,
+          "startByte": 40736,
+          "endByteExclusive": 40796,
           "sha256": "c4fc2a1bcf070489a1a2013554c6b2ac8a0e5dd2f0f99ec833a188c1ddf09d28"
         }
       ],
@@ -1736,5 +1755,57 @@
       ],
       "analyticalCost": "O(1) field/accessor/class metadata; fixed golden arrays have4/12 shorts and SparseNames2 references once. Explicit constructor/getter/initializer ranges are included; compiler-generated members are not claimed authored review."
     }
-  ]
+  ],
+  "analyzerMetadata": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
+      "callable": "WriteEntryWav",
+      "rule": "S3928",
+      "startByte": 27283,
+      "endByteExclusive": 27449,
+      "sha256": "fdba20ec4279a9147f2d9d39301bfac7f7ae0eb400fc93d9468d078574d08a72",
+      "justification": "Retains the legacy exact-writer ArgumentException message and samples parameter name before output admission; no public contract is renamed."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
+      "callable": "WriteEntryWav",
+      "rule": "CA2208",
+      "startByte": 27455,
+      "endByteExclusive": 27671,
+      "sha256": "8bf980a8db9467a9620641b2e6a77308efd095fe095c8bce5ee2ecfb546d719e",
+      "justification": "Retains the legacy exact-writer ArgumentException message and samples parameter name before output admission; no public contract is renamed."
+    }
+  ],
+  "qualification": {
+    "currentCorrectionState": "UNBUILT / UNEXECUTED",
+    "currentCorrectionCompiled": false,
+    "testCasesDeclared": 38,
+    "testMethodsDeclared": 11,
+    "testsExecuted": false,
+    "sourceBindingExecuted": false,
+    "nativeQualification": false,
+    "priorR1": {
+      "directory": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vab-kat-bounded-pcm-20261020\\qualification-r1",
+      "sourceCommit": "5b0f04ddc04bf8e0f0c2128d983469e36e263f62",
+      "receiptHashes": {
+        "qualification-freeze.json": "d8fa562b2b28df6802592481009d7cf1b2ac2363c2954ce113a1d15e8cffff37",
+        "portable-runtime-build.log.json": "a73dda11b46b6edbafb599dcfafc104009eb724484d8b58ad90c8bd2f68fe198",
+        "portable-runtime-build.log": "19aa4688602b5fe6007a9d3c73baa5446a1294b241711ef8ff8071572855564b"
+      },
+      "phase": "portable-runtime",
+      "framework": "net10.0",
+      "sdkExitCode": 0,
+      "sdkWarnings": 318,
+      "sdkErrors": 0,
+      "sdkElapsedSeconds": 134.2,
+      "strictAccepted": false,
+      "strictChangedSourceFindings": 3,
+      "findingRules": {
+        "S3928": 1,
+        "CA2208": 1,
+        "S3358": 1
+      },
+      "meaning": "Actual portable runtime compilation only; strict gate rejected before test-project qualification, tests or source binding. Current correction has no SDK acceptance."
+    }
+  }
 }
