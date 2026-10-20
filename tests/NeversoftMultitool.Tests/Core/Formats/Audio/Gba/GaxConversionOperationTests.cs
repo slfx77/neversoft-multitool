@@ -14,6 +14,13 @@ public sealed class GaxConversionOperationTests(TestPaths paths)
 {
     private const string Build = "Tony Hawk's Pro Skater 2 (2001-6-11, GBA - Final)";
     private const string RomName = "Tony Hawk's Pro Skater 2 (USA, Europe).gba";
+    private static readonly byte[] _literalPcm = [0x00, 0x00, 0x00, 0x7F, 0x00, 0x80, 0x00, 0xFF];
+    private static readonly int[] _firstTwoOrdinals = [0, 1];
+    private static readonly string[] _sampleNames =
+    [
+        "bank_00_sample_001.wav", "bank_00_sample_002.wav", "bank_00_sample_003.wav", "bank_00_sample_004.wav",
+        "bank_00_sample_005.wav", "bank_00_sample_006.wav", "bank_00_sample_007.wav", "bank_00_sample_008.wav"
+    ];
 
     /// <summary>The actual registered operation publishes exact title PCM while prepared bytes retain precedence over source reads.</summary>
     /// <param name="prepared">Whether the ROM is already retained in the request rather than borrowed through its source.</param>
@@ -296,6 +303,211 @@ public sealed class GaxConversionOperationTests(TestPaths paths)
         Assert.Equal(destination, Assert.Single(Directory.GetFiles(directory.Path)));
         Assert.Equal(0, source.Reads);
         Assert.False(source.Disposed);
+    }
+
+    /// <summary>The whole-catalog route discovers literal stored samples and preserves its default-rate output plan.</summary>
+    /// <returns>Completion after every independently expected filename, PCM byte and borrowed input is checked.</returns>
+    [Fact]
+    public async Task WholeCatalogPreservesLiteralSamplesDefaultRateAndOriginalInput()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (smallRom, _, _) = PreparedSample();
+        var rom = new byte[192];
+        smallRom.CopyTo(rom, 0);
+        var original = rom.ToArray();
+        using var directory = new AudioConversionTestDirectory();
+        using var source = new AudioConversionTestSource("original.gba", rom);
+        var request = new AudioConversionRequest(source, source.EntryName, "GAX", directory.Path, "planned",
+            SampleRate: 22050);
+
+        var result = await ApplicationOperations.Create().ExecuteAsync<AudioConversionRequest, AudioConvertResult>(
+            "audio.convert.gax", request, token);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(8, result.SamplesWritten);
+        var outputs = Directory.GetFiles(directory.Path, "*", SearchOption.AllDirectories)
+            .Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(_sampleNames, outputs.Select(Path.GetFileName));
+        foreach (var destination in outputs)
+        {
+            Assert.Equal(Path.Combine(directory.Path, "planned"), Path.GetDirectoryName(destination));
+            var wave = await File.ReadAllBytesAsync(destination, token);
+            Assert.Equal(52, wave.Length);
+            Assert.Equal(11025u, BinaryPrimitives.ReadUInt32LittleEndian(wave.AsSpan(24)));
+            Assert.Equal(8u, BinaryPrimitives.ReadUInt32LittleEndian(wave.AsSpan(40)));
+            Assert.Equal(_literalPcm, wave[44..]);
+        }
+        Assert.Equal(1, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.Empty(source.CompanionNames);
+        Assert.Equal(original, rom);
+    }
+
+    /// <summary>A normally returned no-content cue retains its position and permits the next actual WAV conversion.</summary>
+    /// <returns>Completion after ordered result identity, successful counts and exact partial output are checked.</returns>
+    [Fact]
+    public async Task BatchReturnedFailureRetainsOrderAndAllowsNextPublication()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (rom, entry, waveSets) = PreparedSample();
+        using var directory = new AudioConversionTestDirectory();
+        using var source = new AudioConversionTestSource("original.gba", []);
+        var completed = new List<(int Index, AudioConvertResult Result)>();
+        var results = GbaGaxBatchOperation.Execute(3, (index, jobToken) => AudioConversionOperations.Execute(
+            new AudioConversionRequest(source, source.EntryName, "GAX", directory.Path, $"cue_{index}")
+            {
+                Payload = rom,
+                GaxEntry = index == 1 ? entry with { SampleIndex = 999 } : entry,
+                GaxWaveSets = waveSets
+            }, jobToken), (index, result) => completed.Add((index, result)), token);
+
+        Assert.Equal(3, results.Count);
+        Assert.Equal(3, completed.Count);
+        for (var index = 0; index < results.Count; index++)
+        {
+            Assert.Equal(index, results[index].Input);
+            Assert.Equal(index, completed[index].Index);
+            Assert.Same(completed[index].Result, results[index].Result);
+            Assert.Equal(index != 1, results[index].Result.Success);
+        }
+        Assert.Equal("No GAX content rendered", results[1].Result.ErrorMessage);
+        Assert.Equal(0, results[1].Result.SamplesWritten);
+        Assert.False(File.Exists(Path.Combine(directory.Path, "cue_1.wav")));
+        var outputs = Directory.GetFiles(directory.Path, "*", SearchOption.AllDirectories);
+        Assert.Equal(2, outputs.Length);
+        foreach (var destination in outputs)
+        {
+            Assert.Equal(_literalPcm, (await File.ReadAllBytesAsync(destination, token))[44..]);
+        }
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>A later original conversion fault leaves earlier confirmed WAV output and accounting intact.</summary>
+    /// <returns>Completion after exact error identity, original ordering and preservation of the later destination are checked.</returns>
+    [Fact]
+    public async Task BatchLaterFailurePreservesEarlierPublicationAndOriginalError()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (rom, entry, waveSets) = PreparedSample();
+        using var directory = new AudioConversionTestDirectory();
+        using var source = new AudioConversionTestSource("original.gba", []);
+        var request = new AudioConversionRequest(source, source.EntryName, "GAX", directory.Path, "first")
+        {
+            Payload = rom, GaxEntry = entry, GaxWaveSets = waveSets
+        };
+        var later = Path.Combine(directory.Path, "later.wav");
+        byte[] previous = [0xA1, 0xB2, 0xC3];
+        await File.WriteAllBytesAsync(later, previous, token);
+        var failure = new IOException("second cue failed");
+        var started = new List<int>();
+        var completed = new List<(int Index, AudioConvertResult Result)>();
+
+        var observed = Assert.Throws<IOException>(() => GbaGaxBatchOperation.Execute(3, (index, jobToken) =>
+        {
+            Assert.Equal(token, jobToken);
+            started.Add(index);
+            if (index == 1)
+            {
+                throw failure;
+            }
+            return AudioConversionOperations.Execute(request, jobToken);
+        }, (index, result) => completed.Add((index, result)), token));
+
+        Assert.Same(failure, observed);
+        Assert.Equal(_firstTwoOrdinals, started);
+        var confirmed = Assert.Single(completed);
+        Assert.Equal(0, confirmed.Index);
+        Assert.True(confirmed.Result.Success, confirmed.Result.ErrorMessage);
+        Assert.Equal(1, confirmed.Result.SamplesWritten);
+        var wave = await File.ReadAllBytesAsync(Path.Combine(directory.Path, "first.wav"), token);
+        Assert.Equal(_literalPcm, wave[44..]);
+        Assert.Equal(previous, await File.ReadAllBytesAsync(later, token));
+        Assert.Equal(2, Directory.GetFiles(directory.Path, "*", SearchOption.AllDirectories).Length);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Cancellation after a normal WAV publication retains its result and stops only a subsequent cue.</summary>
+    /// <param name="finalCue">Whether the canceled publication is the final cue or precedes another planned cue.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BatchCancellationAfterPublicationPreservesFinalCueAccounting(bool finalCue)
+    {
+        var (rom, entry, waveSets) = PreparedSample();
+        using var directory = new AudioConversionTestDirectory();
+        using var source = new AudioConversionTestSource("original.gba", []);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var request = new AudioConversionRequest(source, source.EntryName, "GAX", directory.Path, "first")
+        {
+            Payload = rom, GaxEntry = entry, GaxWaveSets = waveSets
+        };
+        var started = 0;
+        var completed = new List<AudioConvertResult>();
+        var returnedCount = 0;
+        var failure = Record.Exception(() => returnedCount = GbaGaxBatchOperation.Execute(finalCue ? 1 : 2,
+            (index, token) =>
+            {
+                Assert.Equal(0, index);
+                Assert.Equal(cancellation.Token, token);
+                started++;
+                var result = AudioConversionOperations.Execute(request, token);
+                cancellation.Cancel();
+                return result;
+            }, (_, result) => completed.Add(result), cancellation.Token).Count);
+
+        if (finalCue)
+        {
+            Assert.Null(failure);
+            Assert.Equal(1, returnedCount);
+        }
+        else
+        {
+            Assert.Equal(cancellation.Token, Assert.IsAssignableFrom<OperationCanceledException>(failure).CancellationToken);
+        }
+        Assert.Equal(1, started);
+        var confirmed = Assert.Single(completed);
+        Assert.True(confirmed.Success, confirmed.ErrorMessage);
+        Assert.Equal(1, confirmed.SamplesWritten);
+        var destination = Assert.Single(Directory.GetFiles(directory.Path, "*", SearchOption.AllDirectories));
+        Assert.Equal(Path.Combine(directory.Path, "first.wav"), destination);
+        Assert.Equal(_literalPcm, File.ReadAllBytes(destination)[44..]);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>An empty selection remains inert while pre-cancellation prevents any nonempty cue from accessing its source.</summary>
+    /// <param name="count">The number of selected cues, including the original empty CLI selection boundary.</param>
+    /// <returns>Completion after source access, callbacks and output admission are excluded for both cases.</returns>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task BatchPreCancellationPreservesEmptySelectionAndPreventsSourceAccess(int count)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var source = new AudioConversionTestSource("unopened.gba", []);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        await cancellation.CancelAsync();
+        var request = new AudioConversionRequest(source, source.EntryName, "GAX", directory.Path, "planned");
+        var callbacks = 0;
+        var returnedCount = -1;
+        var failure = Record.Exception(() => returnedCount = GbaGaxBatchOperation.Execute(count,
+            (_, token) => AudioConversionOperations.Execute(request, token), (_, _) => callbacks++, cancellation.Token).Count);
+
+        if (count == 0)
+        {
+            Assert.Null(failure);
+            Assert.Equal(0, returnedCount);
+        }
+        else
+        {
+            Assert.Equal(cancellation.Token, Assert.IsAssignableFrom<OperationCanceledException>(failure).CancellationToken);
+        }
+        Assert.Equal(0, callbacks);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.Empty(Directory.GetFiles(directory.Path));
     }
 
     /// <summary>Provides one literal GAX v1 table with eight four-byte stored samples and matching borrowed metadata.</summary>

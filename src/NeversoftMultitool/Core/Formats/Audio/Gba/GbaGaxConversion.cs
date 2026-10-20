@@ -34,13 +34,12 @@ internal static class GbaGaxConversion
         var directory = Path.Combine(request.OutputDirectory, request.OutputStem);
         Directory.CreateDirectory(directory);
         var written = 0;
-        foreach (var entry in entries)
+        GbaGaxBatchOperation.Execute(entries.Count, (index, token) =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var result = ConvertEntry(rom, entry, Path.Combine(directory, entry.Name + ".wav"),
-                request.Source.FileSystemPath, 0, null, null, cancellationToken);
-            written += result.SamplesWritten;
-        }
+            var entry = entries[index];
+            return ConvertEntry(rom, entry, Path.Combine(directory, entry.Name + ".wav"),
+                request.Source.FileSystemPath, 0, null, null, token);
+        }, (_, result) => written += result.SamplesWritten, cancellationToken);
 
         return new AudioConvertResult
         {

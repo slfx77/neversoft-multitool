@@ -113,33 +113,36 @@ public static class GbaGaxCommand
                     + $"{waveSet.Samples.Count}/{waveSet.SlotCount} populated slots, {waveSet.Encoding}");
             }
 
-            foreach (var sample in waveSet.Samples)
+            GbaGaxBatchOperation.Execute(waveSet.Samples.Count, (index, token) =>
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                var sample = waveSet.Samples[index];
                 ValidateSampleRate(rate);
                 var stem = GbaGaxCatalog.SampleName(waveSet.Index, sample.Index);
-                var fileName = stem + ".wav";
                 var entry = new GbaGaxEntry(GbaGaxEntryKind.Sample, written, -1, waveSet.Index, sample.Index,
                     stem, waveSet.Encoding.ToString(), rate, sample.Size, null);
-                var result = AudioConversionOperations.Execute(
+                return AudioConversionOperations.Execute(
                     new AudioConversionRequest(source, Path.GetFileName(input), "GAX", dir, stem)
                     {
                         Payload = rom,
                         GaxEntry = entry,
                         GaxWaveSets = waveSets,
                         SampleRate = rate
-                    }, cancellationToken);
+                    }, token);
+            }, (index, result) =>
+            {
                 if (!result.Success)
                 {
-                    continue;
+                    return;
                 }
                 written++;
                 if (verbose)
                 {
+                    var sample = waveSet.Samples[index];
+                    var fileName = GbaGaxCatalog.SampleName(waveSet.Index, sample.Index) + ".wav";
                     AnsiConsole.MarkupLine(
                         $"    {fileName}  0x{sample.Address:X8}  {sample.Size} bytes");
                 }
-            }
+            }, cancellationToken);
         }
 
         AnsiConsole.MarkupLine($"Extracted [green]{written}[/] WAV samples to [green]{Markup.Escape(dir)}[/]");

@@ -101,26 +101,24 @@ public static class GbaMusicCommand
 
         var rendered = 0;
         var source = new FileSystemAssetSource(input);
-        for (var i = 0; i < headers.Count; i++)
+        var selected = Enumerable.Range(0, headers.Count).Where(index => song < 0 || index == song).ToArray();
+        GbaGaxBatchOperation.Execute(selected.Length, (index, token) =>
         {
-            if (song >= 0 && i != song)
-            {
-                continue;
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
+            var i = selected[index];
             var entry = new GbaGaxEntry(GbaGaxEntryKind.Song, i, i, -1, -1,
                 GbaGaxCatalog.SongName(i), string.Empty, 0, 0, null);
-            var result = AudioConversionOperations.Execute(
+            return AudioConversionOperations.Execute(
                 new AudioConversionRequest(source, Path.GetFileName(input), "GAX", dir, entry.Name)
                 {
                     Payload = rom,
                     GaxEntry = entry,
                     GaxSongHeaders = headers
-                }, cancellationToken);
+                }, token);
+        }, (index, result) =>
+        {
             if (!result.Success)
             {
-                continue;
+                return;
             }
 
             var sampleRate = result.OutputSampleRate ??
@@ -130,12 +128,13 @@ public static class GbaMusicCommand
             rendered++;
             if (verbose)
             {
+                var i = selected[index];
                 AnsiConsole.MarkupLine(
                     $"  song_{i:D2}.wav  hdr 0x{headers[i].Address:X8}  {headers[i].ChannelCount} ch  "
                     + $"{headers[i].OrderLength} patterns  {headers[i].Layout}  "
                     + $"{frames / sampleRate}s @ {sampleRate} Hz");
             }
-        }
+        }, cancellationToken);
 
         AnsiConsole.MarkupLine($"Rendered [green]{rendered}[/] songs to [green]{Markup.Escape(dir)}[/]");
         AnsiConsole.MarkupLine(
