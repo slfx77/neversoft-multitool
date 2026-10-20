@@ -318,14 +318,13 @@ public static class N64AudioDecodeCommand
         string outputPath,
         CancellationToken cancellationToken)
     {
-        var result = catalog.Render(entryId, cancellationToken);
+        var result = catalog.PrepareRender(entryId, cancellationToken);
         var effectIndex = result.Entry.EffectIndex!.Value;
         var playback = result.Playback;
-        var rendered = result.Rendered;
         var cueReference = result.CueReference;
-        N64AudioOutput.WriteRender(result, outputPath, [input], cancellationToken);
+        N64AudioOutput.WritePreparedRender(result, outputPath, [input], cancellationToken);
 
-        var loopSummary = rendered.Plan.Loop is { } loop
+        var loopSummary = result.Plan.Loop is { } loop
             ? $"infinite {loop.Basis} loop {loop.StartSampleFrame}..{loop.EndSampleFrameExclusive} (exclusive render bounds)"
             : "no output loop";
         var selectionSummary = cueReference == null
@@ -350,12 +349,12 @@ public static class N64AudioDecodeCommand
         AnsiConsole.MarkupLine(
             $"Decoded {selectionSummary} via PTR wave " +
             $"[green]{playback.PointerWaveIndex}[/] to " +
-            $"[green]{rendered.Plan.OutputSampleFrameCount}[/] stereo PCM16 frames at " +
+            $"[green]{result.Plan.OutputSampleFrameCount}[/] stereo PCM16 frames at " +
             $"[green]{playback.NearestWavRateHz} Hz[/] WAV metadata " +
             $"(exact effective rate {playback.EffectiveStoredPcmRateHz:R} Hz; " +
             $"integer representation error {playback.WavRateRepresentationErrorHz:R} Hz), {loopSummary}: " +
             $"[green]{Markup.Escape(outputPath)}[/] " +
-            $"({rendered.Plan.Termination}; Sound Tools envelope, intrinsic volume, squared gain, " +
+            $"({result.Plan.Termination}; Sound Tools envelope, intrinsic volume, squared gain, " +
             "N_MICRO linear ramp, and equal-power pan rendered; stored samples were not resampled, " +
             $"the mixer-microframe phase is normalized to effect start, and {cueSummary})");
         return 0;

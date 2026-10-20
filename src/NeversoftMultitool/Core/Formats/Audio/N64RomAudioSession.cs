@@ -77,6 +77,17 @@ internal sealed class N64RomAudioSession : IDisposable
         return rendered;
     }
 
+    /// <summary>Retains the linked session lifetime through eager admission and synchronous publication of every PCM block.</summary>
+    internal void ConsumePreparedRender(N64RomAudioEntryId id,
+        Action<N64RomAudioPreparedRender, CancellationToken> consume, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(consume);
+        using var linked = Link(cancellationToken);
+        var prepared = GetCatalogCore(linked.Token).PrepareRender(id, linked.Token);
+        linked.Token.ThrowIfCancellationRequested();
+        consume(prepared, linked.Token);
+    }
+
     private N64RomAudioCatalog GetCatalogCore(CancellationToken cancellationToken)
     {
         _loadGate.Wait(cancellationToken);

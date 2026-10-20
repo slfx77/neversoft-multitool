@@ -298,6 +298,18 @@ internal sealed class N64RomAudioCatalog
 
     public N64RomAudioRenderResult Render(N64RomAudioEntryId id, CancellationToken cancellationToken = default)
     {
+        var prepared = PrepareRender(id, cancellationToken);
+        var rendered = N64SoundToolsEffectPcmRenderer.RenderPrepared(prepared.DecodedMono, prepared.Playback,
+            prepared.Plan, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return new N64RomAudioRenderResult(prepared.Entry, prepared.Playback, rendered,
+            prepared.CueReference, prepared.WavLoop);
+    }
+
+    /// <summary>Completes original selection, fresh metadata, mono decode and render-plan validation before output admission.</summary>
+    internal N64RomAudioPreparedRender PrepareRender(N64RomAudioEntryId id,
+        CancellationToken cancellationToken = default)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         if (!string.Equals(id.RomSha256, Identity.RomSha256, StringComparison.Ordinal))
         {
@@ -331,13 +343,13 @@ internal sealed class N64RomAudioCatalog
         // ADPCM currently has no token parameter; retain checks immediately around it.
         var decoded = N64AdpcmDecoder.Decode(_waveData.AsSpan((int)wave.WaveBase, (int)wave.WaveLength), wave.Book);
         cancellationToken.ThrowIfCancellationRequested();
-        var rendered = N64SoundToolsEffectPcmRenderer.Render(decoded, playback, cancellationToken);
-        Pcm16WavLoop? wavLoop = rendered.Plan.Loop is { } loop
+        var plan = N64SoundToolsEffectPcmRenderer.Prepare(decoded, playback, cancellationToken);
+        Pcm16WavLoop? wavLoop = plan.Loop is { } loop
             ? new Pcm16WavLoop(checked((uint)loop.StartSampleFrame), checked((uint)(loop.EndSampleFrameExclusive - 1)),
                 0)
             : null;
         cancellationToken.ThrowIfCancellationRequested();
-        return new N64RomAudioRenderResult(entry, playback, rendered, cue, wavLoop);
+        return new N64RomAudioPreparedRender(entry, playback, decoded, plan, cue, wavLoop);
     }
 
     private int FindCueBank(string exactSource)

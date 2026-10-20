@@ -1,0 +1,800 @@
+{
+  "schemaVersion": 1,
+  "scope": "Loop-free N64 effect/cue rendered-stereo export only",
+  "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "baseCommit": "7522a2ee48eb2b5b46d3a1ea754dbc4bec181b91",
+  "sharedPin": "15d3458e (unchanged)",
+  "requirements": [
+    "Remove the normal GUI/CLI full rendered-stereo array for loop-free output using the pinned Shared block writer; do not chunk an already materialized stereo array.",
+    "Preserve public Render and rendered-result APIs, eager validation/array limits and original diagnostics, one sample equation, control order/global time, tails and fidelity notices.",
+    "Keep sampler-loop output on the original complete array/PCM16/smpl writer route. No Shared loop API, pin, feature flag or decoder framework.",
+    "Keep decoded mono, encoded/catalog data and control metadata retained; never claim whole N64 rendering memory is bounded.",
+    "Preserve output naming, source preflight/rechecks, staged publication, batch partial failures/reporting and cancellation. Keep the linked session lifetime alive through synchronous block enumeration.",
+    "Author meaningful boundary/vector/allocation/actual-export/preflight/cancellation/cleanup/loop regressions; source-only, no SDK/test/native execution or corpus/payload access."
+  ],
+  "variables": {
+    "D": "Decoded stored-wave mono frames retained by existing N64AdpcmDecoder",
+    "F": "Rendered output frames, including existing stored-loop materialization where finite output has no smpl loop",
+    "U": "Already resolved ordered control updates",
+    "E": "Encoded ROM/catalog and parsed metadata retained by the existing catalog",
+    "R": "Existing batch entries/destinations/report rows",
+    "W": "At most 4096 stereo frames (8192 shorts / 16384 bytes)"
+  },
+  "costProfiles": {
+    "fixedControl": {
+      "time": "O(1) local references/checks plus delegated existing work",
+      "space": "O(1) local references/scalars; referenced data remains retained"
+    },
+    "delegatedBoundary": {
+      "time": "O(1) local delegation plus selected admission/render/publication work",
+      "space": "O(1) closure state plus delegated retained data"
+    },
+    "admissionAndMonoDecode": {
+      "time": "Existing selection/fresh metadata/mono decode plus existing plan checks; O(D) decoder work and delegated metadata/control resolution",
+      "space": "Existing E + O(D + U) retained data; no rendered stereo array at this point"
+    },
+    "stereoFrames": {
+      "time": "O(F + U) over a complete render: each global frame once, update cursor only advances",
+      "space": "O(1) additional scalar state plus caller storage; same source-index, gain, rounding and clamp equations"
+    },
+    "arrayStereo": {
+      "time": "O(F + U)",
+      "space": "O(F) complete stereo array (4*F bytes), retained for public/looped compatibility; original D/E/U remain"
+    },
+    "boundedStereo": {
+      "time": "O(F + U), fixed-size sequential windows without rescanning controls",
+      "space": "At most 16 KiB reusable stereo buffer plus O(1) iterator/cursor state; original 2*D mono bytes, E and U remain. Shared writer uses its existing bounded serialization state."
+    },
+    "existingBatch": {
+      "time": "Original O(R) planning/reporting plus the selected render/publication work for each admitted row",
+      "space": "Original O(R) destinations/entries/reporting plus one selected mono/control state and bounded stereo producer; sampler-loop array route remains"
+    },
+    "focusedTestOrFixture": {
+      "time": "Authored synthetic sizes only; declared maximum producer input 1048576 mono frames. Ordinary filesystem/serialization costs remain external.",
+      "space": "Tests deliberately allocate expected arrays/WAVs for finite parity; producer allocation measurement excludes its preallocated mono input/metadata and consumes without collecting output."
+    }
+  },
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/N64SoundToolsEffectPcmRenderer.cs",
+      "beforeSha256": "ca6fcf21e5163bad77e61afc57a6916fa612813c5d71f4a6912735c7f1c0177f",
+      "sha256": "946eec8263d3da15fc37a1633e6a11876a963ce2f4ea3927986c9c962e31e782",
+      "bytes": 13594,
+      "changedOrNewCallables": [
+        {
+          "name": "N64SoundToolsEffectPcmRenderer.Render",
+          "kind": "method_declaration",
+          "line": 22,
+          "endLine": 29,
+          "byteOffset": 977,
+          "byteLength": 347,
+          "sha256": "89fbbbed54285592c0dfa20d7275e33d2ffb1f2a89014c27f8a14d27fd9e10ca",
+          "costProfile": "fixedControl"
+        },
+        {
+          "name": "N64SoundToolsEffectPcmRenderer.Prepare",
+          "kind": "method_declaration",
+          "line": 32,
+          "endLine": 65,
+          "byteOffset": 1452,
+          "byteLength": 1525,
+          "sha256": "f25f01832e84bc0369c921cfe5a8c10292bdeaebef66829d85eacd5f8f144796",
+          "costProfile": "fixedControl"
+        },
+        {
+          "name": "N64SoundToolsEffectPcmRenderer.RenderPrepared",
+          "kind": "method_declaration",
+          "line": 68,
+          "endLine": 84,
+          "byteOffset": 3100,
+          "byteLength": 728,
+          "sha256": "2ad36b0457f9461e9e7200c5e8e66a30331684a839dcf3a2e08624aef2651621",
+          "costProfile": "arrayStereo"
+        },
+        {
+          "name": "N64SoundToolsEffectPcmRenderer.RenderPreparedBlocks",
+          "kind": "method_declaration",
+          "line": 88,
+          "endLine": 105,
+          "byteOffset": 4085,
+          "byteLength": 953,
+          "sha256": "cf84846386658fdd9cb0ab1f66a78141c09fc4545740d4d8073566f1b259c4a7",
+          "costProfile": "boundedStereo"
+        },
+        {
+          "name": "N64SoundToolsEffectPcmRenderer.RenderFrames",
+          "kind": "method_declaration",
+          "line": 108,
+          "endLine": 146,
+          "byteOffset": 5177,
+          "byteLength": 1967,
+          "sha256": "22840d4724e652b574e0ae9aa70b574327e21278f1da6ee4717861c974df3659",
+          "costProfile": "stereoFrames"
+        }
+      ],
+      "beforeGitBlobSha256": "36c96e435a90f5e73e7739fbbbb57a7ecbc2dba5162bf5e719535a93e90ef060"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/N64RomAudioCatalog.cs",
+      "beforeSha256": "4125ae09cc15d486bb397ebba7d006024504ac89d91f3f0bea51ac996f2e73d6",
+      "sha256": "05332be050b56eddc03f20e8e35bc7c7e30e53cb2cd954cde20015caf581c339",
+      "bytes": 25498,
+      "changedOrNewCallables": [
+        {
+          "name": "N64RomAudioCatalog.Render",
+          "kind": "method_declaration",
+          "line": 299,
+          "endLine": 307,
+          "byteOffset": 13504,
+          "byteLength": 545,
+          "sha256": "35f8cdedb4a4661f1a390c2e271e68c04b84b23e5939c4f6ed8a98a405fcd2c2",
+          "costProfile": "fixedControl"
+        },
+        {
+          "name": "N64RomAudioCatalog.PrepareRender",
+          "kind": "method_declaration",
+          "line": 310,
+          "endLine": 353,
+          "byteOffset": 14195,
+          "byteLength": 2645,
+          "sha256": "a3ecf51078f04640fe69e0f57e62b7e9f34cbb5c4d2e2e4a5c3b5a45de1bd6f8",
+          "costProfile": "admissionAndMonoDecode"
+        }
+      ],
+      "beforeGitBlobSha256": "b226290d459044809fe06752c0ee1fdbb7c92a89004625c43695efb37db67809"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/N64RomAudioSession.cs",
+      "beforeSha256": "39eaec4178d61bb6dea828e66b673d0611d980975779781a8ab6b731a83e7d63",
+      "sha256": "072fea0f784fb5b938b28cb65e13beeaeabc49875df17d76cd97892cae065c6c",
+      "bytes": 4685,
+      "changedOrNewCallables": [
+        {
+          "name": "N64RomAudioSession.ConsumePreparedRender",
+          "kind": "method_declaration",
+          "line": 81,
+          "endLine": 89,
+          "byteOffset": 2944,
+          "byteLength": 478,
+          "sha256": "c4bf51d196f76482954806bea807cadcb41785792ebc1a5f303f2189fecce934",
+          "costProfile": "fixedControl"
+        }
+      ],
+      "beforeGitBlobSha256": "472af8e26798131e79af720bc40b4d96b3022b5a16d78c0c0dfb27f124b9f2f7"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/N64RomAudioPreparedRender.cs",
+      "beforeSha256": null,
+      "sha256": "f70925371a1e5547ce4641d1c7847e8a75539fcc1733b62ad10e4d1ddc660bd1",
+      "bytes": 484,
+      "changedOrNewCallables": [],
+      "newMetadataType": {
+        "name": "N64RomAudioPreparedRender",
+        "line": 6,
+        "endLine": 12,
+        "byteOffset": 225,
+        "byteLength": 258,
+        "sha256": "7c177b667d76bb2b9c0bbe811ca92e56cd666387dc6479d3906e4648a9eec064",
+        "cost": "Fixed references/scalars; retains existing mono/control/entry data and has no resource or disposal ownership."
+      },
+      "beforeGitBlobSha256": null
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioOutput.cs",
+      "beforeSha256": "94ed5d4d4f2fc70afac5b10aff565183d09928cbed7e8520216bcdd659773122",
+      "sha256": "177c3fec4cd4952bff07f1a445a9c37c25ecb506912eee23991744bc43494671",
+      "bytes": 9037,
+      "changedOrNewCallables": [
+        {
+          "name": "N64AudioOutput.WritePreparedRender",
+          "kind": "method_declaration",
+          "line": 39,
+          "endLine": 45,
+          "byteOffset": 1819,
+          "byteLength": 389,
+          "sha256": "e5f3eb2e570e200f37510a9904dd0a3eae4917e06a98a0def1e372aea8ca3985",
+          "costProfile": "fixedControl"
+        },
+        {
+          "name": "N64AudioOutput.WritePreparedRender.<lambda>",
+          "kind": "lambda_expression",
+          "line": 42,
+          "endLine": 43,
+          "byteOffset": 2053,
+          "byteLength": 114,
+          "sha256": "936ce329e0cd79b4e05e979723e6c06b0c920bad085026da58ec1a68b02c23f4",
+          "costProfile": "delegatedBoundary"
+        },
+        {
+          "name": "N64AudioOutput.WritePreparedRender",
+          "kind": "method_declaration",
+          "line": 48,
+          "endLine": 70,
+          "byteOffset": 2349,
+          "byteLength": 1201,
+          "sha256": "1372b93fdc67ebc6d22352c0708936a850aca7ec63ede1b93a63b86937b79fd1",
+          "costProfile": "fixedControl"
+        },
+        {
+          "name": "N64AudioOutput.WritePreparedRender.<lambda>",
+          "kind": "lambda_expression",
+          "line": 56,
+          "endLine": 57,
+          "byteOffset": 2824,
+          "byteLength": 144,
+          "sha256": "47a0781ed8651e52b9aa11fae29d39e066b0deb797b56bdd4052089417403930",
+          "costProfile": "delegatedBoundary"
+        },
+        {
+          "name": "N64AudioOutput.WritePreparedRender.<lambda>",
+          "kind": "lambda_expression",
+          "line": 63,
+          "endLine": 69,
+          "byteOffset": 3183,
+          "byteLength": 358,
+          "sha256": "f6ecdbd5a90a905dac79cbae3b95296e5233131c26fd781c204beea6a212ee6c",
+          "costProfile": "delegatedBoundary"
+        },
+        {
+          "name": "N64AudioOutput.ExportAll",
+          "kind": "method_declaration",
+          "line": 72,
+          "endLine": 165,
+          "byteOffset": 3558,
+          "byteLength": 4314,
+          "sha256": "9d72b361d285233b79b1f5c905fe55efaba7ae7a66c45f947b32762dde1037bc",
+          "costProfile": "existingBatch"
+        },
+        {
+          "name": "N64AudioOutput.ExportAll.<lambda>",
+          "kind": "lambda_expression",
+          "line": 125,
+          "endLine": 127,
+          "byteOffset": 6037,
+          "byteLength": 199,
+          "sha256": "6fc5b8c7d67642fabaa322b441f8eb30cd460d544d5b8bedef575ec538f37944",
+          "costProfile": "delegatedBoundary"
+        },
+        {
+          "name": "N64AudioOutput.ExportAll.<lambda>.<lambda>",
+          "kind": "lambda_expression",
+          "line": 126,
+          "endLine": 127,
+          "byteOffset": 6109,
+          "byteLength": 119,
+          "sha256": "6a5511c46173617e206a15c167aed8782fe225f23d5e844309eb028c37f8bc19",
+          "costProfile": "delegatedBoundary"
+        }
+      ],
+      "beforeGitBlobSha256": "3c35e4337654a747caf58545e028c31a5ca530749c83a92cc7c8e6d9a9e4fd2d"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioDecodeCommand.cs",
+      "beforeSha256": "2b02eff76980202694cd02ee2d5d803b7530464492f4ec48eb0c0f296969d4a7",
+      "sha256": "b91e1387672ab950a75907640a6b4c8df265e0f2553cb4f402f79559c1e893e6",
+      "bytes": 18220,
+      "changedOrNewCallables": [
+        {
+          "name": "N64AudioDecodeCommand.RenderEffect",
+          "kind": "method_declaration",
+          "line": 314,
+          "endLine": 361,
+          "byteOffset": 12389,
+          "byteLength": 2956,
+          "sha256": "e30a39dbc3ba266ca27c609f76758856b19603dddc7334b666452e0ace7de2e9",
+          "costProfile": "fixedControl"
+        }
+      ],
+      "beforeGitBlobSha256": "bb475e33402f2fd8662919cda32beb25c72dbf08c4c2f8e34e70fd8a6711e2d3"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTabN64Operations.cs",
+      "beforeSha256": "65a5d99b94d0e0c85f79427c23179bde628482506c31c0d766f10c3ac12c8e19",
+      "sha256": "4e5b0d1dc2127e6f1be311d02cc3ec3c2fc503bf076a62ba14eafd1872b7165e",
+      "bytes": 2595,
+      "changedOrNewCallables": [
+        {
+          "name": "AudioConverterTabOperations.ConvertN64Preview",
+          "kind": "method_declaration",
+          "line": 37,
+          "endLine": 53,
+          "byteOffset": 1625,
+          "byteLength": 753,
+          "sha256": "fb4944288e9ec970d8460b5f22d9b0ce3486cae9957e6207089f77130c5c30ba",
+          "costProfile": "fixedControl"
+        },
+        {
+          "name": "AudioConverterTabOperations.ConvertN64Preview.<lambda>",
+          "kind": "lambda_expression",
+          "line": 46,
+          "endLine": 51,
+          "byteOffset": 1986,
+          "byteLength": 340,
+          "sha256": "e87197e4a4e1ee8d5a21be42013ca81c249551a06b5b62ef97363fe070f8cfa6",
+          "costProfile": "delegatedBoundary"
+        }
+      ],
+      "beforeGitBlobSha256": "1fb022c5d07b23ba95452fdce0c7805cc2d4a3b0616f7b035a886b68583b7be4"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64BoundedStereoExportTests.cs",
+      "beforeSha256": null,
+      "sha256": "fc177e7f437139680cff4125d38428f43c814faffab63ca5349f8ac6785af8cf",
+      "bytes": 16753,
+      "changedOrNewCallables": [
+        {
+          "name": "N64BoundedStereoExportTests.Token",
+          "kind": "property_declaration",
+          "line": 20,
+          "endLine": 20,
+          "byteOffset": 857,
+          "byteLength": 80,
+          "sha256": "f3f194233fa3420f0b5225d504e706e9cd967d20d51b665e6a0f44b5ab4885e4",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.BlocksPreservePublicRenderAndWaveBytesAcrossWindows",
+          "kind": "method_declaration",
+          "line": 23,
+          "endLine": 44,
+          "byteOffset": 1043,
+          "byteLength": 1107,
+          "sha256": "fef7bbd23dfdd602846061906dc8fa3c33998f81b216f08a29c404e6fd011e48",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.BlocksPreservePublicRenderAndWaveBytesAcrossWindows.<lambda>",
+          "kind": "lambda_expression",
+          "line": 31,
+          "endLine": 31,
+          "byteOffset": 1329,
+          "byteLength": 39,
+          "sha256": "d93a0698d67e8edd500c2a3ad9e3f5e1adcf45d10ccc9604adc23c1313199184",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.BlocksPreservePublicRenderAndWaveBytesAcrossWindows.<lambda>",
+          "kind": "lambda_expression",
+          "line": 43,
+          "endLine": 43,
+          "byteOffset": 2102,
+          "byteLength": 39,
+          "sha256": "d93a0698d67e8edd500c2a3ad9e3f5e1adcf45d10ccc9604adc23c1313199184",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.ControlBoundaryUsesOriginalGlobalFrameAndIndependentSampleVector",
+          "kind": "method_declaration",
+          "line": 47,
+          "endLine": 63,
+          "byteOffset": 2288,
+          "byteLength": 952,
+          "sha256": "084ccc2ae763a0cff4f3d434e2198f2c1a1ce6511a739a7478f0c23b9f673f1e",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.StereoProducerReusesOneBufferWithoutAllocatingItsCompleteOutput",
+          "kind": "method_declaration",
+          "line": 66,
+          "endLine": 82,
+          "byteOffset": 3388,
+          "byteLength": 724,
+          "sha256": "d1e4f103005efe7d86a738134df25785b2e73bbe2781977df6d5d933ce944997",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.OriginalArrayLimitStillRejectsBeforeAnyOutputAdmission",
+          "kind": "method_declaration",
+          "line": 85,
+          "endLine": 101,
+          "byteOffset": 4246,
+          "byteLength": 734,
+          "sha256": "729543f6a81f85221be03298fb322ef3519b24e5c20f8ac9d361f873b2ff4a0a",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.OriginalArrayLimitStillRejectsBeforeAnyOutputAdmission.<lambda>",
+          "kind": "lambda_expression",
+          "line": 98,
+          "endLine": 99,
+          "byteOffset": 4798,
+          "byteLength": 78,
+          "sha256": "3ebfbbb5b439cf8ae68a9ec63a94ecef617cff9ca5e9ed803e8c242639113def",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.NormalBatchPublishesExactPreparedRendersAndRetainsReportContract",
+          "kind": "method_declaration",
+          "line": 104,
+          "endLine": 130,
+          "byteOffset": 5126,
+          "byteLength": 1529,
+          "sha256": "f31000c110ba8780aee89312021916aed21528af2bc984f34be0ea5cf376c11c",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.NormalBatchPublishesExactPreparedRendersAndRetainsReportContract.<lambda>",
+          "kind": "lambda_expression",
+          "line": 117,
+          "endLine": 117,
+          "byteOffset": 5794,
+          "byteLength": 25,
+          "sha256": "47755192c2b8ba0a3bac12b7ac9f7519ee1f7f69e2040849da7c810c831e5df2",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.MalformedEncodedFrameFailsBeforePreparedPublisher",
+          "kind": "method_declaration",
+          "line": 133,
+          "endLine": 156,
+          "byteOffset": 6779,
+          "byteLength": 1044,
+          "sha256": "30fed75eb83f102f905f5dd5ef984a6ea12487af047cc44a3579e7895737f647",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.MalformedEncodedFrameFailsBeforePreparedPublisher.<lambda>",
+          "kind": "lambda_expression",
+          "line": 145,
+          "endLine": 150,
+          "byteOffset": 7340,
+          "byteLength": 255,
+          "sha256": "91dcc6b2008fdb1af3a18878e98ed3471b11b71f13b98811ffa617d75963bef3",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.MalformedEncodedFrameFailsBeforePreparedPublisher.<lambda>.<lambda>",
+          "kind": "lambda_expression",
+          "line": 146,
+          "endLine": 150,
+          "byteOffset": 7420,
+          "byteLength": 167,
+          "sha256": "feba087f5f9995b859d845db3fbd9721ef41aa6fb42df06abd92461dc583708f",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.SessionLifetimeRemainsLinkedThroughBlockConsumption",
+          "kind": "method_declaration",
+          "line": 159,
+          "endLine": 179,
+          "byteOffset": 7957,
+          "byteLength": 1109,
+          "sha256": "b560a7a71aa2cc6327f6004350d516594faeb1b150262d31e5c85291133b0195",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.SessionLifetimeRemainsLinkedThroughBlockConsumption.<lambda>",
+          "kind": "lambda_expression",
+          "line": 167,
+          "endLine": 178,
+          "byteOffset": 8357,
+          "byteLength": 701,
+          "sha256": "a65c0782ef01e3b87e3f7bc7e38cba2560f62c2716328d5fd418ed1433f987ac",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.SessionLifetimeRemainsLinkedThroughBlockConsumption.<lambda>.<lambda>",
+          "kind": "lambda_expression",
+          "line": 168,
+          "endLine": 178,
+          "byteOffset": 8437,
+          "byteLength": 613,
+          "sha256": "7c84af3b854fa72c389b3e84edce4e45e9b5a4fd7e11cee2780211be83c0ffe0",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.SessionLifetimeRemainsLinkedThroughBlockConsumption.<lambda>.<lambda>.<lambda>",
+          "kind": "lambda_expression",
+          "line": 175,
+          "endLine": 175,
+          "byteOffset": 8892,
+          "byteLength": 23,
+          "sha256": "d10a4745f4ec81cde8f4df8b70dcc09a26bbd7eac517c845bcc3bac89fb5f5d4",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.FinalSourceRecheckCancellationPreservesDestinationAndCleansStage",
+          "kind": "method_declaration",
+          "line": 182,
+          "endLine": 212,
+          "byteOffset": 9206,
+          "byteLength": 1459,
+          "sha256": "796465230f880c566caa5a1d8d7cace543529e1f0848e1b971608b0adfba728d",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.FinalSourceRecheckCancellationPreservesDestinationAndCleansStage.<lambda>",
+          "kind": "lambda_expression",
+          "line": 194,
+          "endLine": 203,
+          "byteOffset": 9900,
+          "byteLength": 392,
+          "sha256": "d8d7258a489ba02e2736f25a3c41bb588aed51fc33aefaa032345c0615b1d615",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.FinalSourceRecheckCancellationPreservesDestinationAndCleansStage.<lambda>",
+          "kind": "lambda_expression",
+          "line": 205,
+          "endLine": 206,
+          "byteOffset": 10349,
+          "byteLength": 99,
+          "sha256": "7c6169ad5b4e8fb00a114ff983a1060040c649a88bda3c03cb4708f40f07f77c",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.SamplerLoopRetainsOriginalArrayWriterAndExactWaveBytes",
+          "kind": "method_declaration",
+          "line": 215,
+          "endLine": 242,
+          "byteOffset": 10787,
+          "byteLength": 1599,
+          "sha256": "d6440ccd4c31febfffc5491c0273fc9cabe91b1dd6decb4f5ea81d5857170b12",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.OutputFailureRetainsInputAndCleansExactStage",
+          "kind": "method_declaration",
+          "line": 245,
+          "endLine": 261,
+          "byteOffset": 12526,
+          "byteLength": 855,
+          "sha256": "7b42c0e6c3152cd1c0cdc05bfe937cc5867104683ba0aec0d26802f7833cff9d",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.OutputFailureRetainsInputAndCleansExactStage.<lambda>",
+          "kind": "lambda_expression",
+          "line": 255,
+          "endLine": 255,
+          "byteOffset": 13036,
+          "byteLength": 75,
+          "sha256": "539a25979b8e6197d6f2ce0e70b435fd72b8e13084e9af3256adb19540f5194b",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.CreatePlayback",
+          "kind": "method_declaration",
+          "line": 263,
+          "endLine": 283,
+          "byteOffset": 13387,
+          "byteLength": 983,
+          "sha256": "48516a5afcfab9a1b3bd49fe992f63d737b17f83b99b883d67a05c88bf4d8dbc",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.ConsumeBlocks",
+          "kind": "method_declaration",
+          "line": 285,
+          "endLine": 301,
+          "byteOffset": 14376,
+          "byteLength": 765,
+          "sha256": "6d679854e45ba3c3953db88517c801d1efb3cc43c8c558c89afedaabbcb563db",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.ExpectedWave",
+          "kind": "method_declaration",
+          "line": 303,
+          "endLine": 311,
+          "byteOffset": 15147,
+          "byteLength": 491,
+          "sha256": "31d1ac0b4772ce92bdc9f68c2d80cfa3c5c4103761b840c650b0d27b43bdff9b",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.CreateSession",
+          "kind": "method_declaration",
+          "line": 313,
+          "endLine": 318,
+          "byteOffset": 15644,
+          "byteLength": 254,
+          "sha256": "a02d2965c97293398d15d8aa1c06aed16a84621ca95dc3f2cd7c892ef2066fdc",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.CreateSession.<lambda>",
+          "kind": "lambda_expression",
+          "line": 314,
+          "endLine": 318,
+          "byteOffset": 15785,
+          "byteLength": 111,
+          "sha256": "d7bc7899f502213cdef7911dd955099720e4fab81687aea2af271d7f6f4d33ab",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.WriteSource",
+          "kind": "method_declaration",
+          "line": 320,
+          "endLine": 325,
+          "byteOffset": 15904,
+          "byteLength": 204,
+          "sha256": "7b178ebf2e1d56244a70d0b8b655866605f11b7124e60d7c4126d170b4667263",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.AssertNoTemporaryFiles",
+          "kind": "method_declaration",
+          "line": 327,
+          "endLine": 328,
+          "byteOffset": 16114,
+          "byteLength": 155,
+          "sha256": "ab30e81fe6df26e52e788847aee1cf084222402f16ac4a4a66b08fdc569543a8",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.ObservedSources.Count",
+          "kind": "property_declaration",
+          "line": 332,
+          "endLine": 332,
+          "byteOffset": 16379,
+          "byteLength": 22,
+          "sha256": "42b5b7697dc32e467b97f1d6cf6a058de7003c15f4390a5f42c15300e3e2d148",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.ObservedSources.get",
+          "kind": "accessor_declaration",
+          "line": 335,
+          "endLine": 340,
+          "byteOffset": 16462,
+          "byteLength": 126,
+          "sha256": "2cb281afb0e148b3c2801c16d24e81f7318681e1c6ecae93c8b78b841d122464",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.ObservedSources.GetEnumerator",
+          "kind": "method_declaration",
+          "line": 342,
+          "endLine": 342,
+          "byteOffset": 16607,
+          "byteLength": 69,
+          "sha256": "e19cecb5a5a3c9eaf1baa7a87f68dab59ef259ea68dc896d95e3e11d5a4199e5",
+          "costProfile": "focusedTestOrFixture"
+        },
+        {
+          "name": "N64BoundedStereoExportTests.ObservedSources.GetEnumerator",
+          "kind": "method_declaration",
+          "line": 343,
+          "endLine": 343,
+          "byteOffset": 16685,
+          "byteLength": 59,
+          "sha256": "72efab0e984b9453fa25392d5feefa8395787e7e9fc6221ab37afa345e4a8d27",
+          "costProfile": "focusedTestOrFixture"
+        }
+      ],
+      "beforeGitBlobSha256": null
+    }
+  ],
+  "focusedTests": {
+    "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64BoundedStereoExportTests.cs",
+    "declaredCases": 13,
+    "declaredMethods": 10,
+    "inventory": [
+      {
+        "method": "BlocksPreservePublicRenderAndWaveBytesAcrossWindows",
+        "declaredCases": 4
+      },
+      {
+        "method": "ControlBoundaryUsesOriginalGlobalFrameAndIndependentSampleVector",
+        "declaredCases": 1
+      },
+      {
+        "method": "StereoProducerReusesOneBufferWithoutAllocatingItsCompleteOutput",
+        "declaredCases": 1
+      },
+      {
+        "method": "OriginalArrayLimitStillRejectsBeforeAnyOutputAdmission",
+        "declaredCases": 1
+      },
+      {
+        "method": "NormalBatchPublishesExactPreparedRendersAndRetainsReportContract",
+        "declaredCases": 1
+      },
+      {
+        "method": "MalformedEncodedFrameFailsBeforePreparedPublisher",
+        "declaredCases": 1
+      },
+      {
+        "method": "SessionLifetimeRemainsLinkedThroughBlockConsumption",
+        "declaredCases": 1
+      },
+      {
+        "method": "FinalSourceRecheckCancellationPreservesDestinationAndCleansStage",
+        "declaredCases": 1
+      },
+      {
+        "method": "SamplerLoopRetainsOriginalArrayWriterAndExactWaveBytes",
+        "declaredCases": 1
+      },
+      {
+        "method": "OutputFailureRetainsInputAndCleansExactStage",
+        "declaredCases": 1
+      }
+    ],
+    "discovery": "NOT_RUN",
+    "execution": "NOT_RUN",
+    "allocationClaim": "One authored warmed producer-only thread-allocation assertion below 64 KiB for 1048576 preallocated mono frames; NOT EXECUTED and not a whole-render memory claim."
+  },
+  "verification": {
+    "csharpTreeSitter": {
+      "files": 8,
+      "errorOrMissingNodes": [],
+      "meaning": "Syntax only; not compiler, analyzer, discovery, execution or PDB evidence"
+    },
+    "gitDiffCheck": "PASS for changed tracked runtime paths",
+    "sdkBuild": "NOT_RUN",
+    "testExecution": "NOT_RUN",
+    "nativeGui": "NOT_RUN",
+    "sourcePayloadBinding": "NOT_RUN",
+    "overallQualification": false
+  },
+  "compatibilityAndLimits": [
+    "N64RomAudioRenderResult.cs restored to exact original SHA256 6b86e1f29d9f3c84c462b4f40a79e8b535699f3a21ac76553398dfd8afabc86f. New prepared state is internal metadata, not an owning session or replacement public result.",
+    "The producer removes 4*F bytes of stereo storage only for plan.Loop==null. Finite hard-stop stored-wave repetition still uses original source indexing. Both infinite effect-cycle and relocated stored-wave smpl loops retain full-array output.",
+    "Original eager interleaved Array.MaxLength admission remains; catalog RIFF/byte-array policies are not expanded by the streaming route.",
+    "Actual GUI convert-ROM and preview methods plus CLI effect/cue RenderEffect call the new prepared output path. The focused normal-batch test exercises the same ExportAll method; no Windows interaction or native listening is claimed.",
+    "All existing source alias checks, captured batch sources, in-progress/final report policies, exact relative names and SourceSafeOutputFile transaction/cleanup remain. Existing array WriteRender compatibility entry stays.",
+    "No mono decoder change, full ROM/ADPCM buffering removal, RSP fidelity improvement, live runtime/game-state reconstruction, corpus evidence or whole-render bounded-memory claim.",
+    "No SDK, discovery, tests, native GUI, admission/queue, payload/corpus copies, index, pin, README, lock or historical receipt changes."
+  ],
+  "callableSelection": "Compare scoped old/new callable text with CRLF normalized only to identify unchanged bodies; each recorded range and SHA256 binds exact current raw bytes. No unchanged whole-codebase ledger.",
+  "futureAffectedRendererTests": {
+    "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64SoundToolsEffectPcmRendererTests.cs",
+    "sha256": "f81fc2c55a4003b39f275b974ee414d679590590270bdc716f49e12d815bffe7",
+    "declaredCases": 11,
+    "declaredMethods": 11,
+    "inventory": [
+      {
+        "method": "Timeline_NtscClockHardStopAndNMicroTargets_AreSourceExact",
+        "declaredCases": 1
+      },
+      {
+        "method": "EqualPower_EndpointsCentreAndWholeTableHash_AreExact",
+        "declaredCases": 1
+      },
+      {
+        "method": "Timeline_DefaultVolumeSquaringAndPanEndpoints_AreExact",
+        "declaredCases": 1
+      },
+      {
+        "method": "Timeline_ZeroEffectScaleAnnihilatesEveryEnvelopeBeforeTheNMicroRamp",
+        "declaredCases": 1
+      },
+      {
+        "method": "NMicroGain_UsesEightSampleAdditiveRateAndExactBoundaryTarget",
+        "declaredCases": 1
+      },
+      {
+        "method": "Timeline_ZeroSpeedAttackDecayAndUnusedReleaseFollowRetailRules",
+        "declaredCases": 1
+      },
+      {
+        "method": "Renderer_FiniteStoredLoopMaterializesThroughHardStopWithoutOutputLoop",
+        "declaredCases": 1
+      },
+      {
+        "method": "Renderer_UnloopedWaveEndingBeforeFiniteStopKeepsNaturalLength",
+        "declaredCases": 1
+      },
+      {
+        "method": "Renderer_IndefiniteStoredLoopRelocatesPastStartupRamp",
+        "declaredCases": 1
+      },
+      {
+        "method": "Renderer_InfiniteBfxRepeatEmitsExplicitLogicalCycleApproximation",
+        "declaredCases": 1
+      },
+      {
+        "method": "Renderer_PreCancelledRejectsBeforeAllocation",
+        "declaredCases": 1
+      }
+    ],
+    "reason": "Existing public renderer and timing assertions are affected by the extracted shared kernel and must accompany the 13 new cases. No corpus/cart cohort or execution is implied."
+  },
+  "minimumFutureFocusedAcceptance": {
+    "declaredCases": 24,
+    "declaredMethods": 21,
+    "status": "UNEXECUTED; no runner preparation or discovery"
+  }
+}

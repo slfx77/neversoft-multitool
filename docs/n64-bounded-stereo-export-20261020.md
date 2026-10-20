@@ -1,0 +1,32 @@
+# N64 bounded rendered-stereo export - source checkpoint
+
+Status: **SOURCE ONLY - UNBUILT / UNEXECUTED**. No SDK, discovery, test or native workload ran for this candidate. Exact Shared `15d3458e` remains unchanged.
+
+Loop-free N64 effect and fixed-cue output now produces stereo directly in one reusable buffer of at most 4096 frames (16 KiB), then uses the pinned Shared `WaveExporter.WritePcm16Blocks`. It no longer creates the complete `4 x rendered frames` stereo array first. Existing decoded mono (`2 x stored-wave frames` bytes), encoded ROM/catalog storage and resolved control metadata remain retained; this is not a bound on whole N64 rendering memory.
+
+The normal paths are GUI ConvertN64Rom -> N64AudioOutput.ExportAll, selected GUI preview -> ConsumePreparedRender, and CLI --effect/--cue -> RenderEffect -> WritePreparedRender. The session retains its linked cancellation source until synchronous block consumption/publication returns. No new source, decoder owner or framework is introduced.
+
+Public `N64SoundToolsEffectPcmRenderer.Render`, catalog Render and `N64RomAudioRenderResult` retain their array contracts. One RenderFrames kernel serves array and block outputs, preserving global frame time, monotonic control-update order, source loop indexing, gain equations, rounding, clamp, stop/tail length and the existing fidelity notice. Full selection, fresh metadata, complete mono decode and render-plan/unsupported/array-limit validation precede output admission. Streaming does not expand previously accepted output sizes.
+
+Outputs with sampler-loop metadata retain the original complete stereo array and exact WavWriter PCM16/smpl route. Loop-free finite hard-stop materialization may still repeat a stored-wave loop; that uses the same original source-index equation. Shared gains no loop API or pin change.
+
+Output names, source protection/rechecks, captured batch source set, staging/overwrite/cleanup and in-progress/final catalog reporting remain in the existing owners. Batch failures retain earlier completed files and the existing per-row failure policy. No format, native RSP fidelity, runtime voice state or music reconstruction claim changes.
+
+The new focused test file declares **13 cases / 10 methods**, all unrun: four window/tail byte-parity cases; an independent [500,250] half/quarter-gain vector at the 4096-frame boundary and zero target at eight samples; a warmed producer-only allocation bound with one reused buffer; the original eager array-size limit; actual ExportAll/report reachability; malformed late-frame preflight before the publisher; linked session cancellation during enumeration; cancellation on final source recheck with stage cleanup; exact sampler-loop output; and failed output replacement cleanup. Existing synthetic catalog and scratch fixtures are reused. The allocation bound is an authored assertion, not an observed measurement. Future qualification must also run the unchanged N64SoundToolsEffectPcmRendererTests (11 cases / 11 methods), giving a minimum focused slice of 24 cases / 21 methods. No long corpus/cart cohort is included, and no corpus is read.
+
+Static tree-sitter parsing covers the eight authored C# files with zero ERROR/missing nodes, and scoped git diff --check passes. These checks do not establish compilation, analyzers, test discovery/execution or source/PDB binding. The [incremental M6 ledger](complexity/n64-bounded-stereo-export-20261020.json) binds only changed/new callables and the internal prepared metadata type; unchanged callable bodies are omitted.
+
+Original N64RomAudioRenderResult.cs is byte-identical to its preimage (`6b86e1f29d9f3c84c462b4f40a79e8b535699f3a21ac76553398dfd8afabc86f`). Bitmap/Video/Audio native probe sources, old receipts, root README, inherited dirty/staged work, locks and the Shared pin remain outside this change.
+
+Raw authored source SHA-256:
+
+| Source | SHA-256 |
+| --- | --- |
+| src/NeversoftMultitool/Core/Formats/Audio/N64SoundToolsEffectPcmRenderer.cs | 946eec8263d3da15fc37a1633e6a11876a963ce2f4ea3927986c9c962e31e782 |
+| src/NeversoftMultitool/Core/Formats/Audio/N64RomAudioCatalog.cs | 05332be050b56eddc03f20e8e35bc7c7e30e53cb2cd954cde20015caf581c339 |
+| src/NeversoftMultitool/Core/Formats/Audio/N64RomAudioSession.cs | 072fea0f784fb5b938b28cb65e13beeaeabc49875df17d76cd97892cae065c6c |
+| src/NeversoftMultitool/Core/Formats/Audio/N64RomAudioPreparedRender.cs | f70925371a1e5547ce4641d1c7847e8a75539fcc1733b62ad10e4d1ddc660bd1 |
+| src/NeversoftMultitool/CLI/N64AudioOutput.cs | 177c3fec4cd4952bff07f1a445a9c37c25ecb506912eee23991744bc43494671 |
+| src/NeversoftMultitool/CLI/N64AudioDecodeCommand.cs | b91e1387672ab950a75907640a6b4c8df265e0f2553cb4f402f79559c1e893e6 |
+| src/NeversoftMultitool/App/Tabs/AudioConverterTabN64Operations.cs | 4e5b0d1dc2127e6f1be311d02cc3ec3c2fc503bf076a62ba14eafd1872b7165e |
+| tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64BoundedStereoExportTests.cs | fc177e7f437139680cff4125d38428f43c814faffab63ca5349f8ac6785af8cf |
