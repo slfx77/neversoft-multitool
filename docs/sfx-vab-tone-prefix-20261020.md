@@ -1,6 +1,10 @@
 # SFX VAB cue metadata prefix
 
-This is a source candidate: **UNBUILT / UNEXECUTED**. Earlier 112-test and Windows qualification receipts remain historical and do not qualify these changed bytes. No codec, CLI policy, GUI behavior, platform, performance, publish or release acceptance is claimed.
+The `621d973b` prefix is **PORTABLE QUALIFIED** within `cfa4b084`/exact Shared15d:
+application315/0, test-project632/0 and88/88cases across46methods, including all24
+prefix cases. [Actual source/payload evidence](../../Multitool.Shared/docs/nmt-sfx-streaming-qualification-20261020.md).
+Earlier112-test/Windows receipts retain their own source. Windows/native, codec,
+listening, performance, platform, publish and release acceptance remain open.
 
 `SfxCueResolver.TryCreateVabCueMappings` previously used `File.ReadAllBytes` for a physical companion VAB after the existing sample enumeration. The active filesystem SFX enumeration, extraction and probe paths use this method. Physical acquisition now opens the same file and calls the internal borrowed-stream `ReadVabCueMetadataPrefix` seam. Explicit `BankData` retains precedence and its existing borrowed array.
 
@@ -18,7 +22,8 @@ Only the new prefix constant, prefix-reader method and physical acquisition stat
 
 There is one intended I/O difference: the bounded metadata read does not observe failures confined to the unneeded waveform tail. Other existing consumers may still access that tail. The slice does not validate or decode omitted payload bytes.
 
-The new `SfxVabMetadataPrefixTests` source declares nine methods and 24 cases. None has been built, discovered or executed for this candidate:
+The new `SfxVabMetadataPrefixTests` source declares nine methods and24cases, all
+now compiled and executed in the qualified cohort. Its original coverage inventory is:
 
 | Authored coverage | Declared cases |
 | --- | ---: |
@@ -43,4 +48,8 @@ Raw source identity at preparation:
 | `src/NeversoftMultitool/Core/Formats/Audio/SfxCueResolver.cs` | `68a471febcd198b7a16232b6fd9533f90b575a36b567baa9e305bfcad1382e04` |
 | `tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxVabMetadataPrefixTests.cs` | `d671666a6d9f4b554eef6714896045e208281975cf3433d43c3b9b4ba4f0774a` |
 
-Fresh portable compilation and a nonzero matched execution of the authored cohort plus retained affected tests remain required. Any required Windows compilation and source/PDB correspondence also remain open. No SDK, test runner, native process or GUI was used to prepare this slice.
+Portable compilation, nonzero execution and actual source/PDB correspondence
+passed as recorded above. Windows and native acceptance remain open. The raw
+identities above are historical preparation identities; the later SFX stream
+checkpoint separately rehashes the unchanged prefix bodies. Preparation itself
+used no SDK, test runner, native process or GUI.

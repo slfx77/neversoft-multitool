@@ -1,6 +1,9 @@
 # Physical SFX cue-table streaming — October 20, 2026
 
-Source-only successor to `621d973b`; **UNBUILT / UNEXECUTED**.
+Portable successor `cfa4b084` to `621d973b` is **QUALIFIED**: application315/0,
+test-project632/0 and88/88cases across46methods, with actual source/payload
+binding. [Scoped evidence and limits](../../Multitool.Shared/docs/nmt-sfx-streaming-qualification-20261020.md).
+Windows/native, listening and broader acceptance remain open.
 
 `SfxPathResolver.TryParseEntries` now reads the physical cue table through a
 borrowed stream instead of `BinaryProbeReader.TryReadAllBytes`. Its companion
@@ -39,7 +42,8 @@ tree parse establishes compilation, execution or codec/listening parity.
 
 [Source-hashed callable review](complexity/sfx-cue-streaming-20261020.json)
 
-Next acceptance: one portable application/test build with retained project
-references, the exact affected cohort and actual source/payload correspondence.
+That portable application/test build, exact cohort and source/payload
+correspondence passed on October20. The declared inventory above records its
+preparation; it is no longer an unexecuted candidate.
 The earlier Windows `935bf2f7` payload is retained for the separate native Audio
 lifecycle probe; it does not qualify this parser successor.
