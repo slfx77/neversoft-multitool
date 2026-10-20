@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scope": "Trim-safe N64 batch catalog JSON only",
-  "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "status": "TEST_ORACLE_LINE_ENDING_CORRECTION_UNBUILT_UNEXECUTED",
   "sourceBaseCommit": "d16ea7d2cc199b7cbfab9b996c8521936c30b55b",
   "sharedPinUnchanged": "15d3458e67a4feb407f10175684ff40049069606",
   "cause": "Two inherited IL2026 warnings from anonymous-root JsonSerializer.Serialize(value, options) in N64AudioOutput caused the preceding strict runtime quality rejection; compilation itself had 315 warnings, zero errors and 145.51 seconds. Tests were not built or run.",
@@ -66,8 +66,8 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/CLI/N64AudioReportJsonTests.cs",
-      "sha256": "ffef90f4ce09e421959f5bb208cd5b09a6eee4360d529c0713a0d14245f0b607",
-      "bytes": 10094,
+      "sha256": "689206daae9558d6eb28a7776411c0ac73c229494fa128e1b50a96448d04b11e",
+      "bytes": 10124,
       "lines": 223,
       "role": "authored executable source",
       "pdbDocumentExpected": true
@@ -103,9 +103,9 @@
       "line": 12,
       "endLine": 82,
       "byteOffset": 478,
-      "byteLength": 2595,
-      "callableSha256": "c4a9721922d670d879c32169f4ab4bc29613e9d3315eff89f6c7c78da392025e",
-      "sourceSha256": "ffef90f4ce09e421959f5bb208cd5b09a6eee4360d529c0713a0d14245f0b607"
+      "byteLength": 2610,
+      "callableSha256": "fcac7f163d16a9b8011cf25bda0a4af73c260d9e1e2d6b01d9ede28fbf094521",
+      "sourceSha256": "689206daae9558d6eb28a7776411c0ac73c229494fa128e1b50a96448d04b11e"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/CLI/N64AudioReportJsonTests.cs",
@@ -113,10 +113,10 @@
       "kind": "method_declaration",
       "line": 86,
       "endLine": 184,
-      "byteOffset": 3284,
-      "byteLength": 3754,
-      "callableSha256": "8dab5fb6d855155afb6d0d6db18259b3d9bcaec9c6b0a34cd043eb69264f761a",
-      "sourceSha256": "ffef90f4ce09e421959f5bb208cd5b09a6eee4360d529c0713a0d14245f0b607"
+      "byteOffset": 3299,
+      "byteLength": 3769,
+      "callableSha256": "eb67d91ed1ad4307c9c8559a5353e8f241b9b6c31e849eb1f95fc4b3925caddb",
+      "sourceSha256": "689206daae9558d6eb28a7776411c0ac73c229494fa128e1b50a96448d04b11e"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/CLI/N64AudioReportJsonTests.cs",
@@ -124,10 +124,10 @@
       "kind": "method_declaration",
       "line": 189,
       "endLine": 211,
-      "byteOffset": 7395,
+      "byteOffset": 7425,
       "byteLength": 1916,
       "callableSha256": "fdb0dbca183647d694f5ae1c23ab5cb694893d81ff2d426adf76143353819f3d",
-      "sourceSha256": "ffef90f4ce09e421959f5bb208cd5b09a6eee4360d529c0713a0d14245f0b607"
+      "sourceSha256": "689206daae9558d6eb28a7776411c0ac73c229494fa128e1b50a96448d04b11e"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/CLI/N64AudioReportJsonTests.cs",
@@ -135,10 +135,10 @@
       "kind": "method_declaration",
       "line": 214,
       "endLine": 217,
-      "byteOffset": 9432,
+      "byteOffset": 9462,
       "byteLength": 272,
       "callableSha256": "4e9d96753c89a06aae56b57bfa1b67d5cd44dd0c2f238a54c47d30a9893de344",
-      "sourceSha256": "ffef90f4ce09e421959f5bb208cd5b09a6eee4360d529c0713a0d14245f0b607"
+      "sourceSha256": "689206daae9558d6eb28a7776411c0ac73c229494fa128e1b50a96448d04b11e"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/CLI/N64AudioReportJsonTests.cs",
@@ -146,10 +146,10 @@
       "kind": "method_declaration",
       "line": 220,
       "endLine": 222,
-      "byteOffset": 9829,
+      "byteOffset": 9859,
       "byteLength": 262,
       "callableSha256": "eac3244be145df32453d703b05eff18e285bf668ea89ecbc0384150130ad629d",
-      "sourceSha256": "ffef90f4ce09e421959f5bb208cd5b09a6eee4360d529c0713a0d14245f0b607"
+      "sourceSha256": "689206daae9558d6eb28a7776411c0ac73c229494fa128e1b50a96448d04b11e"
     }
   ],
   "metadataOnlyDeclarations": [
@@ -180,13 +180,13 @@
     ],
     "oracle": "Hand-authored complete legacy JSON literals and explicit expected enum strings. No reflective serializer or two matching conversions as the oracle.",
     "existingTests": "Original N64AudioOutputTests and all prior focused kernel tests are unchanged.",
-    "execution": "NOT_RUN"
+    "execution": "R2 exact37 cases: 33 passed/4 failed. All original24 N64 cases and all9 enum cases passed; two pending and two completed full-string comparisons first differed at position1 because expected LF differed from Windows STJ CRLF. Current corrected cohort has not run."
   },
   "verification": {
-    "csharpSyntax": "Six source files parse with tree-sitter C#: zero ERROR/missing nodes. Syntax-only, not compilation.",
+    "csharpSyntax": "Current corrected test source parses with zero ERROR/missing nodes; five production source files are unchanged from accepted R2 builds.",
     "unchangedMethods": "All four non-ExportAll N64AudioOutput method declarations match sourceBaseCommit byte-for-byte after CRLF/LF normalization.",
-    "sdkBuild": "NOT_RUN",
-    "tests": "NOT_RUN",
+    "sdkBuild": "R2 runtime Full: 313 warnings/0 errors/151.02 seconds, accepted with zero owned findings. R2 test Full: 632 warnings/0 errors/111.58 seconds, accepted with zero owned findings. Current two-expression test-oracle correction is unbuilt.",
+    "tests": "R2 exact37 cases: 33 passed/4 failed. All original24 N64 cases and all9 enum cases passed; two pending and two completed full-string comparisons first differed at position1 because expected LF differed from Windows STJ CRLF. Current corrected cohort has not run.",
     "sourcePayloadBinding": "NOT_RUN",
     "qualified": false
   },
@@ -194,5 +194,22 @@
     "No new dependency, feature flag, Core-to-CLI reference, media clock, renderer, payload copy, pin/index/README change or publication operation.",
     "The source-generated context is a justified non-GUI partial declaration required by STJ code generation.",
     "No historical build/test or source/PDB receipt is relabeled as evidence for this source-only candidate. Runtime/test builds, 13 new cases and affected existing tests remain pending root qualification."
-  ]
+  ],
+  "testOracleCorrection": {
+    "originalExecutedTestSourceSha256": "ffef90f4ce09e421959f5bb208cd5b09a6eee4360d529c0713a0d14245f0b607",
+    "correctedTestSourceSha256": "689206daae9558d6eb28a7776411c0ac73c229494fa128e1b50a96448d04b11e",
+    "changedMethods": [
+      "PendingReportMatchesCompleteLegacyJson",
+      "CompletedReportMatchesCompleteLegacyJson"
+    ],
+    "changedExpressions": 2,
+    "before": "expected.ReplaceLineEndings(\"\\n\")",
+    "after": "expected.ReplaceLineEndings(Environment.NewLine)",
+    "rationale": "Preserve the legacy platform-default STJ newline. Normalize only independently authored expected literal line endings to the platform default; compare the actual JSON unchanged, including every property, value, null, order and character.",
+    "sourcePayloadBinding": "NOT_RUN",
+    "currentCandidateBuilt": false,
+    "currentCandidateExecuted": false,
+    "declaredCasesUnchanged": 13,
+    "declaredMethodsUnchanged": 3
+  }
 }
