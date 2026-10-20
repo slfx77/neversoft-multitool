@@ -798,10 +798,11 @@
     "status": "UNEXECUTED; no runner preparation or discovery"
   },
   "samplerLoopStreamingCandidate": {
-    "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED_PENDING_SHARED_PIN_ADOPTION",
+    "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED_AT_COMPATIBLE_PIN",
     "scope": "Only N64AudioOutput private WritePreparedRender plus its wrapper XML; original ledger above remains historical to prior loop-free extraction.",
-    "currentPin": "15d3458e67a4feb407f10175684ff40049069606 (unchanged; lacks new overload)",
-    "requiredSharedApi": "Qualified declared-frame WaveExporter.WritePcm16Blocks(Stream,int,int,long,IEnumerable<ReadOnlyMemory<short>>,Pcm16WaveLoop?,CancellationToken) from canonical Shared 3d79c32fbeb7cee01ae9fde4e26ecf9de66f84f6; root owns separate compatible child/pin adoption.",
+    "basePin": "15d3458e67a4feb407f10175684ff40049069606",
+    "currentPin": "7acd9f2d2f9c19b2647b370a30d4ee64d858ee95",
+    "requiredSharedApi": "Qualified declared-frame WaveExporter.WritePcm16Blocks(Stream,int,int,long,IEnumerable<ReadOnlyMemory<short>>,Pcm16WaveLoop?,CancellationToken) from canonical Shared 3d79c32fbeb7cee01ae9fde4e26ecf9de66f84f6; canonical compatibility child7acd carries this exact qualified implementation; consumer integration is unbuilt.",
     "sourcePath": "src/NeversoftMultitool/CLI/N64AudioOutput.cs",
     "beforeSourceSha256": "0f48d1a9f1ee04cc222accb4466c6dcb1b4b56f9ea2d4e5ca9f9dd0ecf4d3247",
     "sourceSha256": "ea52c938d031881907d125655eb587e873eb046931091e44e99a0363cf445f4e",
@@ -845,7 +846,7 @@
       "currentCandidateQualified": false
     },
     "limits": [
-      "Current exact15d cannot compile the new overload call until root deliberately adopts a compatible Shared pin.",
+      "Exact7acd is deliberately adopted; this private adapter and consumer dependency require their own focused build/test/source-binding gate.",
       "Prior N64 R3 37/24 and Shared 43/28 qualifications are historical evidence, not execution of this adapter.",
       "No mono decoder/kernel/test/lock/submodule/index/pin/product/GUI/probe changes; whole-render memory remains unbounded by retained ROM/mono/control state."
     ]
