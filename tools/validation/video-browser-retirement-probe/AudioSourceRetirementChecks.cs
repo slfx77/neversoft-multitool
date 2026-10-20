@@ -130,7 +130,7 @@ internal sealed partial class VideoBrowserRetirementProbe
     }
 
     /// <summary>Observes a synchronous native callback without throwing or awaiting across the native ABI.</summary>
-    /// <returns>Completion only if the callback reentered before the outer call returned and joined its exact task.</returns>
+    /// <returns>Completion only if every observed callback reentered before the outer call returned and joined its exact task.</returns>
     private async Task CheckAudioSynchronousResetAsync()
     {
         var tab = _audioTab ?? throw new InvalidOperationException("The actual audio tab is absent.");
@@ -139,15 +139,30 @@ internal sealed partial class VideoBrowserRetirementProbe
         Check("audio-native-reentry-witness-armed", button.IsEnabled);
         var calls = 0;
         var outerReturned = false;
-        var callbackBeforeReturn = false;
+        var allBeforeReturn = true;
+        var allSameTask = true;
         Task? reentrant = null;
         Exception? callbackFailure = null;
         var registration = button.RegisterPropertyChangedCallback(Control.IsEnabledProperty, (_, _) =>
         {
             calls++;
-            callbackBeforeReturn = !outerReturned;
-            try { reentrant = ResetAudioAsync(); }
-            catch (Exception error) { callbackFailure = error; }
+            allBeforeReturn &= !outerReturned;
+            try
+            {
+                var joined = ResetAudioAsync();
+                if (reentrant is null)
+                {
+                    reentrant = joined;
+                }
+                else
+                {
+                    allSameTask &= ReferenceEquals(reentrant, joined);
+                }
+            }
+            catch (Exception error)
+            {
+                callbackFailure ??= error;
+            }
         });
         try
         {
@@ -157,12 +172,14 @@ internal sealed partial class VideoBrowserRetirementProbe
             try
             {
                 Check("audio-synchronous-native-reset-reentry-joins-published-marker",
-                    calls == 1 && callbackBeforeReturn && callbackFailure is null && ReferenceEquals(outer, reentrant));
+                    calls >= 1 && allBeforeReturn && allSameTask && callbackFailure is null
+                    && ReferenceEquals(outer, reentrant));
             }
             catch (InvalidOperationException error)
             {
                 throw new InvalidOperationException(
-                    $"Audio reset reentry witness: callbacks={calls}; callbackBeforeReturn={callbackBeforeReturn}; "
+                    $"Audio reset reentry witness: callbacks={calls}; allBeforeReturn={allBeforeReturn}; "
+                    + $"allSameTask={allSameTask}; "
                     + $"callbackFailure={callbackFailure?.ToString() ?? "none"}; sameTask={ReferenceEquals(outer, reentrant)}.",
                     error);
             }

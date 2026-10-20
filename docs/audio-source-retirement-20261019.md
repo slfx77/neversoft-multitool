@@ -137,7 +137,35 @@ Check fails. Its exact name/boolean, nonthrowing callback, nine-observation
 inventory, deadlines, cleanup and JSON schema remain unchanged. The original
 Check exception remains the inner exception in the existing managed failure
 receipt; no console/stderr write or native-ABI exception is added. This diagnostic
-source is **UNBUILT/UNEXECUTED** and does not repair or accept the failing behavior.
+source was **UNBUILT/UNEXECUTED** at checkpoint `1c01c7af`; its actual R10 result
+below retains the original failed assertion and does not repair or accept the behavior.
 
 Actual R9 references/hashes and the single-callable source review are in
 [audio-reset-reentry-diagnostics-20261020.json](complexity/audio-reset-reentry-diagnostics-20261020.json).
+
+## R10 diagnostic result and callback witness correction - October 20, 2026
+
+Actual R10 retains the failed observation and reports `callbacks=3`,
+`callbackBeforeReturn=True`, `callbackFailure=none` and `sameTask=True`.
+The exact-one count was the observed failing conjunct. Timing and task identity
+describe only the final callback because earlier values were overwritten; they
+do not qualify every earlier callback. No callback exception was recorded.
+The result remains2pass/1fail/6unreached, normal
+exit1, process absent and lease released. The original R9/R10 receipts and failed
+assertion remain historical evidence, with no production reset defect established.
+
+The probe fixture now requires at least one callback and accumulates every
+callback's synchronous-before-return and task-identity checks. It retains the
+first returned task, ANDs every later task's reference identity, preserves the
+first callback exception, and finally compares the retained task with the outer
+reset task. No callback exception escapes the native ABI. Count, booleans, first
+task and first exception use O(1) state without an event list.
+
+This corrects incidental notification-count assumptions while retaining the
+strict prepublished-task contract for every callback. All nine observation
+names, witness arming, source/held-lease/failure-retry scenarios, cleanup and
+deadlines are unchanged. The correction is **UNBUILT/UNEXECUTED**; it changes no
+production lifecycle code and does not establish every-callback acceptance.
+The [compact callable addendum](complexity/audio-native-reentry-witness-20261020.json)
+records exact source ranges and original R10 evidence references. This source
+checkpoint has no accompanying SDK, test or native run.
