@@ -9,6 +9,7 @@ using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Playback;
+using Slfx77.Multitool.Media.Processes;
 using Windows.Media.Playback;
 using Slfx77.Multitool.WinUI.Playback;
 using Microsoft.UI.Xaml;
@@ -27,6 +28,10 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
 {
     private static readonly TimeSpan CacheMaxAge = TimeSpan.FromDays(30);
     private const string StagingRetirementKey = "NeversoftMultitool.VideoPreview.StagingRetirement";
+    private const string StagingCleanupFailureKey = "NeversoftMultitool.VideoPreview.StagingCleanupFailure";
+    private static readonly IReadOnlyList<IReadOnlyList<string>> PreparationRetirementStages =
+        [[WindowsFirstMediaInput.RetirementDataKey], [StreamingMediaProcess.RetirementDataKey],
+         [VideoConversionOperation.InputRetirementDataKey]];
 
     private readonly string _cacheDir;
     private readonly VideoPreviewView _view;
@@ -127,30 +132,56 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             return null;
         }
 
+        var input = entry.Source.OpenRead(token);
         ArchiveVideoTempFile? staged = null;
+        Exception? failure = null;
         try
         {
-            using (var input = entry.Source.OpenRead(token))
-            {
-                staged = await ArchiveVideoTempFile.WriteAsync("VideoPreview", entry.FileName, input, token)
-                    .ConfigureAwait(false);
-            }
-            return staged;
+            staged = await ArchiveVideoTempFile.WriteAsync("VideoPreview", entry.FileName, input, token)
+                .ConfigureAwait(false);
         }
-        catch (Exception failure)
+        catch (Exception error)
         {
-            // A source may fail during disposal after copying has completed.
-            if (staged is not null)
-            {
-                try { await staged.DisposeAsync(); }
-                catch (Exception cleanup)
-                {
-                    failure.Data[StagingRetirementKey] = staged;
-                    failure.Data["NeversoftMultitool.VideoPreview.StagingCleanupFailure"] = cleanup;
-                }
-            }
-            throw;
+            failure = error;
         }
+        if (failure is not null && AssetInputRetirement.GetRetirement(failure,
+                "NeversoftMultitool.VideoPreview.StagingPreparationRetirement", PreparationRetirementStages, [])
+            is { } preparation)
+        {
+            // The failed Shared stage may still depend on the exact original cursor. Do not retry it here.
+            failure.Data[StagingRetirementKey] = new MediaInputOwner(preparation, input);
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+        try
+        {
+            input.Dispose();
+        }
+        catch (Exception cleanup)
+        {
+            if (failure is null)
+            {
+                failure = cleanup;
+            }
+            else
+            {
+                var previous = failure.Data[StagingCleanupFailureKey] as Exception;
+                failure.Data[StagingCleanupFailureKey] = previous is null
+                    ? cleanup : new AggregateException(previous, cleanup);
+            }
+            // Preserve a just-failed close for explicit retry before its independent stage and source lease.
+            var cursorOwner = staged is null
+                ? new MediaInputOwner(input)
+                : new MediaInputOwner(input, staged);
+            var preparation = AssetInputRetirement.GetRetirement(cleanup,
+                "NeversoftMultitool.VideoPreview.CursorCleanupRetirement", PreparationRetirementStages, []);
+            failure.Data[StagingRetirementKey] = preparation is null
+                ? cursorOwner : new MediaInputOwner(preparation, cursorOwner);
+        }
+        if (failure is not null)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+        return staged;
     }
 
     /// <summary>Accepts the latest selection and acquires its source lease before any asynchronous work.</summary>
@@ -284,7 +315,10 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         }
         catch (Exception ex)
         {
-            if (ex.Data[StagingRetirementKey] is IAsyncDisposable stagedOwner)
+            var stagedOwner = ex.Data[StagingRetirementKey] as IAsyncDisposable
+                ?? AssetInputRetirement.GetRetirement(ex,
+                    "NeversoftMultitool.VideoPreview.StagingPreparationRetirement", PreparationRetirementStages, []);
+            if (stagedOwner is not null)
             {
                 _retiredSourceOwners.Add(new MediaInputOwner(stagedOwner, sourceOwner.AcquireLease()));
             }
@@ -806,15 +840,22 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
                 {
                     if (retained is not null)
                     {
-                        if (failure.Data[WindowsFirstMediaInput.RetirementDataKey] is IAsyncDisposable partial)
+                        var partial = AssetInputRetirement.GetRetirement(failure,
+                            "NeversoftMultitool.VideoPreview.SharedStagingRetirement", PreparationRetirementStages, []);
+                        if (partial is not null)
                         {
-                            retained = new MediaInputOwner(partial, retained);
+                            // Shared preparation has already reported failed cleanup. Keep its dependencies intact
+                            // until the session's explicit retirement retry, ahead of the cursor and source lease.
+                            failure.Data[WindowsFirstMediaInput.RetirementDataKey] = new MediaInputOwner(partial, retained);
                         }
-                        try { await retained.DisposeAsync(); }
-                        catch (Exception cleanup)
+                        else
                         {
-                            failure.Data[WindowsFirstMediaInput.RetirementDataKey] = retained;
-                            failure.Data[WindowsFirstMediaInput.CleanupFailureDataKey] = cleanup;
+                            try { await retained.DisposeAsync(); }
+                            catch (Exception cleanup)
+                            {
+                                failure.Data[WindowsFirstMediaInput.RetirementDataKey] = retained;
+                                failure.Data[WindowsFirstMediaInput.CleanupFailureDataKey] = cleanup;
+                            }
                         }
                     }
                     throw;
