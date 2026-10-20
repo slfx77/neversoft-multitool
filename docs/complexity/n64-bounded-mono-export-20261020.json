@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scope": "N64 normal prepared export: eliminate retained complete decoded mono while preserving public array/reference paths",
-  "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "status": "PORTABLE_FULL_BUILDS_103_CASES_SOURCE_BOUND_NATIVE_OPEN",
   "baseCommit": "5ee1c4dcaac3f6bf96d89c87982df12f3b596876",
   "sharedPin": "7acd9f2d2f9c19b2647b370a30d4ee64d858ee95 (unchanged)",
   "requirements": [
@@ -607,11 +607,13 @@
     ]
   },
   "acceptance": {
-    "compiled": false,
-    "testsExecuted": false,
-    "sourceProducerBound": false,
+    "compiled": true,
+    "testsExecuted": true,
+    "sourceProducerBound": true,
     "nativePlaybackVerified": false,
     "listeningVerified": false,
-    "overallAccepted": false
-  }
+    "overallAccepted": false,
+    "portableQualificationAccepted": true
+  },
+  "qualificationEvidence": "../validation/n64-bounded-mono-export-20261020.json"
 }
