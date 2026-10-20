@@ -1,0 +1,198 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-20T10:36:46.997650+00:00",
+  "baseCommit": "caacf744dcae55925bceca82bfe34f846742b269",
+  "implementationSourceCommit": "2d683fa3543696d701abad77d8ded3711a5839b4",
+  "sharedPin": "15d3458e67a4feb407f10175684ff40049069606",
+  "scope": "Exactly one probe callable adds failure-only managed exception context. No production, Check name/boolean, callback behavior, nine-observation inventory, cleanup, deadline or JSON schema change. Historical reviews retain their original hashes/ranges.",
+  "status": "SOURCE ONLY: diagnostic UNBUILT/UNEXECUTED. No SDK, lease, native retry or acceptance.",
+  "rangeMethodology": "Zero-based raw UTF-8 byte offsets, end exclusive; one-based inclusive lines; tree-sitter method declaration/body nodes, exact LF source bytes.",
+  "sourceFiles": [
+    {
+      "path": "tools/validation/video-browser-retirement-probe/AudioSourceRetirementChecks.cs",
+      "beforeSha256": "402c42cfa48d9bf6724cf36793ad1e379c9810a76a6a4151cf4cded2cd9d623e",
+      "sourceSha256": "cbb13e9d6d19a5a3f40a5e2ce15f3432f729d400c41f924dfca88ca29aba96a9",
+      "beforeByteLength": 15384,
+      "byteLength": 15843
+    }
+  ],
+  "callableCount": 1,
+  "reviews": [
+    {
+      "path": "tools/validation/video-browser-retirement-probe/AudioSourceRetirementChecks.cs",
+      "callable": "CheckAudioSynchronousResetAsync",
+      "before": {
+        "declaration": {
+          "startByte": 8060,
+          "endByteExclusive": 9380,
+          "startLine": 134,
+          "endLine": 164,
+          "sha256": "9c22ddad75ede0b0f5c29e7a8f2a7033dfdb3d1c06c85eaaa7258bf6db3f0c64"
+        },
+        "body": {
+          "startByte": 8117,
+          "endByteExclusive": 9380,
+          "startLine": 135,
+          "endLine": 164,
+          "sha256": "15274077f65b7fe7eed71cacc65d57bd88cdc403f2d0bb41cbfc98e563b5dae1"
+        }
+      },
+      "current": {
+        "declaration": {
+          "startByte": 8060,
+          "endByteExclusive": 9839,
+          "startLine": 134,
+          "endLine": 174,
+          "sha256": "ba3016705a1a98d9001f03900a848b9a56422f88c5f381c3fb630355b9bbfe05"
+        },
+        "body": {
+          "startByte": 8117,
+          "endByteExclusive": 9839,
+          "startLine": 135,
+          "endLine": 174,
+          "sha256": "e4edff1fabb5bd8d84fd0f4566a65a80ace365ec9d0ca49d092982eda3000c6f"
+        }
+      },
+      "inputVariables": [
+        "C: existing native callback count",
+        "E: formatted callback exception length",
+        "D: existing external reset/drain/native dispatch costs"
+      ],
+      "timeBounds": "Successful witness remains O(C)+D. Failure-only exception formatting adds O(E). Existing reset, callbacks and bounded WaitAsync remain.",
+      "spaceBounds": "Existing successful state O(1); failure-only text/exception adds O(E), retaining the original Check exception as InnerException. No payload, worker or retry added.",
+      "assumptions": [
+        "Original Check throws InvalidOperationException when its exact original boolean is false.",
+        "Callbacks remain nonthrowing and never await across the native ABI.",
+        "Formatting runs outside the native callback after the original await; exception size follows the existing callback exception."
+      ],
+      "externalCosts": [
+        "Existing native IsEnabled notifications and production reset/drain.",
+        "Existing managed failure serialization; no new I/O, console/stderr or native calls."
+      ],
+      "preservedEvidence": {
+        "unaffectedMethodsByteIdentical": 7,
+        "outsideChangedCallableByteIdentical": true,
+        "nativeCallbackByteIdentical": true,
+        "unregisterFinallyByteIdentical": true,
+        "originalCheckNameAndBooleanUnchanged": true,
+        "originalCheckExceptionRetainedAsInner": true
+      }
+    }
+  ],
+  "actualR9": {
+    "sourceCommit": "caacf744dcae55925bceca82bfe34f846742b269",
+    "implementationSourceCommit": "2d683fa3543696d701abad77d8ded3711a5839b4",
+    "freezeSha256": "dd67a874cc9cb5bf6ab5e334f6890d75899868cd817b935c24e5d84bfdad4903",
+    "applicationBuild": {
+      "warnings": 293,
+      "errors": 0,
+      "sdkSeconds": 208.46,
+      "changedDriverWarnings": 0,
+      "sourceDocumentsBound": 2,
+      "accepted": true
+    },
+    "graph": {
+      "exactTargetCount": 3,
+      "accepted": true
+    },
+    "probeBuild": {
+      "warnings": 23,
+      "errors": 0,
+      "sdkSeconds": 27.31,
+      "sourceDocumentsBound": 4,
+      "compilationAccepted": true,
+      "changedSourceFindings": 2,
+      "findingId": "S3011",
+      "sourceQualityAccepted": false
+    },
+    "native": {
+      "pid": 53276,
+      "exitCode": 1,
+      "passed": 2,
+      "failed": 1,
+      "unreached": 6,
+      "failedObservation": "audio-synchronous-native-reset-reentry-joins-published-marker",
+      "whichConjunctFailed": "not recorded; no cause established",
+      "processAbsent": true,
+      "leaseReleased": true,
+      "timedOut": false,
+      "forcedTermination": false,
+      "cleanupFailures": [],
+      "stderrBytes": 0,
+      "accepted": false
+    },
+    "references": [
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r9-windows-localization\\qualification-freeze.json",
+        "bytes": 29389,
+        "sha256": "dd67a874cc9cb5bf6ab5e334f6890d75899868cd817b935c24e5d84bfdad4903"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r9-windows-localization\\windows-app-build.log",
+        "bytes": 217503,
+        "sha256": "2da27863c1592ae6c630c86fde97e59aa5c65c098a2f56987dc18ca71ee872d4"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r9-windows-localization\\windows-app-build.log.json",
+        "bytes": 2391,
+        "sha256": "6b6f2672ab630e7ab7a6078d111c2bb0cefd3487734d74d89ee066a30930e8e7"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r9-windows-localization\\windows-app-source-correspondence.json",
+        "bytes": 6577,
+        "sha256": "8b31c938a7e44b81dc7c6083ec2b690ae4736fcca5113f5e47bcf243e90c8ccb"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r9-windows-localization\\evaluated-reference-check.json",
+        "bytes": 1550,
+        "sha256": "823d90d76eb1aecfd9cc7f1f249cd5a7c99b4de0795b451e0f623660cbc971d8"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r9-windows-localization\\project-reference-paths.json",
+        "bytes": 41626,
+        "sha256": "e1820cf8d842a466a1d5774e9e2e196f5fd648d6e045fd63a10fc4794d0bf8a8"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r9-windows-localization\\windows-probe-build.log",
+        "bytes": 14747,
+        "sha256": "1c4433904eee942e6c789192e959169ec8a82599fb8aa9e525b593695458dd4f"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r9-windows-localization\\windows-probe-build.log.json",
+        "bytes": 1382,
+        "sha256": "8c857e6064586db3d3c7b052ed5133959913744f03979a7c1da4f77eab0c3825"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r9-windows-localization\\windows-probe-source-correspondence.json",
+        "bytes": 8674,
+        "sha256": "00fe6901213602642737b6aa8c0577cd1c160ad2d7adaa2602bb65b349d03723"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r9-windows-localization\\audio-reset-native-1.json",
+        "bytes": 2605,
+        "sha256": "018cbba0af6e7fc154e77480992c6c6e92e549fac8bedeb78430327b1be1d716"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r9-windows-localization\\audio-reset-native-1-exit.json",
+        "bytes": 946,
+        "sha256": "a9c30c3c7758e28e9e27bab612cf22baf1a20633609858b6bd2b102279a00b72"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r9-windows-localization\\audio-reset-native-1-stdout.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r9-windows-localization\\audio-reset-native-1-stderr.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ]
+  },
+  "nextAcceptance": "Review source, purposefully rebuild/bind only the matching probe against retained R9 application, then obtain a fresh coordinated native window. Original assertion/failure remain; no blind retry or production fix is justified.",
+  "winuiReview": {
+    "scope": "Probe-only managed diagnostic; no XAML, binding, MVVM, theming or product localization change.",
+    "result": "No new source-review issue identified; async Task, nonthrowing native callback, unregistration finally and absence of UI blocking remain. Build/analyzer/native checks pending; existing reflection findings remain."
+  }
+}

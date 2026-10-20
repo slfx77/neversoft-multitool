@@ -154,8 +154,18 @@ internal sealed partial class VideoBrowserRetirementProbe
             var outer = ResetAudioAsync();
             outerReturned = true;
             await outer.WaitAsync(TimeSpan.FromSeconds(10));
-            Check("audio-synchronous-native-reset-reentry-joins-published-marker",
-                calls == 1 && callbackBeforeReturn && callbackFailure is null && ReferenceEquals(outer, reentrant));
+            try
+            {
+                Check("audio-synchronous-native-reset-reentry-joins-published-marker",
+                    calls == 1 && callbackBeforeReturn && callbackFailure is null && ReferenceEquals(outer, reentrant));
+            }
+            catch (InvalidOperationException error)
+            {
+                throw new InvalidOperationException(
+                    $"Audio reset reentry witness: callbacks={calls}; callbackBeforeReturn={callbackBeforeReturn}; "
+                    + $"callbackFailure={callbackFailure?.ToString() ?? "none"}; sameTask={ReferenceEquals(outer, reentrant)}.",
+                    error);
+            }
         }
         finally
         {

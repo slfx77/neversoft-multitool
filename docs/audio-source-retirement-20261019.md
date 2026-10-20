@@ -111,3 +111,33 @@ another native Audio9 run. A portable test cohort or probe-only refs=false build
 against retained935 cannot qualify this repair. No playback, conversion or wider
 application acceptance is claimed. Exact raw ranges/body identity and analytical
 costs are in [audio-localization-construction-20261020.json](complexity/audio-localization-construction-20261020.json).
+
+
+## R9 actual lifecycle result and diagnostic successor - October 20, 2026
+
+R9 builds/binds the localization repair at NMT `caacf744` (implementation
+`2d683fa3`), exact Shared `15d3458e`. Its purposeful application Full build passes
+293 warnings/0 errors in208.46s, with zero changed-driver warnings and actual
+LiveText/AudioConverterTab source/PE/PDB binding. The exact graph gate passes;
+the matching probe Full build passes23warnings/0errors in27.31s and four-document
+source/deployed binding. Two existing S3011 reflection findings remain separate
+source-quality debt; successful compilation does not clear them.
+
+Native PID53276 reaches the configured actual Audio tab. Empty-folder generation
+publication and the armed native reentry witness pass; observation3,
+`audio-synchronous-native-reset-reentry-joins-published-marker`, fails and six
+later observations are unreached. Exit1 is normal: no timeout/forced termination,
+empty stderr, process absent, lease released and no cleanup failures. Audio9
+is not accepted. The receipt omits the individual callback-count, timing,
+callback-exception and task-identity values, so which conjunct failed is unknown.
+No production reset defect or behavioral cause is established.
+
+The probe-only successor adds those four values only when the original combined
+Check fails. Its exact name/boolean, nonthrowing callback, nine-observation
+inventory, deadlines, cleanup and JSON schema remain unchanged. The original
+Check exception remains the inner exception in the existing managed failure
+receipt; no console/stderr write or native-ABI exception is added. This diagnostic
+source is **UNBUILT/UNEXECUTED** and does not repair or accept the failing behavior.
+
+Actual R9 references/hashes and the single-callable source review are in
+[audio-reset-reentry-diagnostics-20261020.json](complexity/audio-reset-reentry-diagnostics-20261020.json).
