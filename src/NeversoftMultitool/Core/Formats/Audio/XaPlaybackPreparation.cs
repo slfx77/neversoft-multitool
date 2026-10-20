@@ -1,4 +1,5 @@
 using Slfx77.Multitool.Core.Playback;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
@@ -77,7 +78,14 @@ internal static class XaPlaybackPreparation
         }
         catch (Exception failure)
         {
-            if (prepared is not null)
+            if (prepared is not null && AudioSourceInput.GetPreparedRetirement(failure) is not null)
+            {
+                // Execute has finished publishing all source markers; storage and source inputs must retire first.
+                var inputs = AudioSourceInput.GetRetirement(failure)!;
+                failure.Data[AudioPlaybackPreparation.RetirementDataKey] = new MediaInputOwner(inputs, prepared);
+                failure.Data[AudioPlaybackPreparation.PreparedFilePathDataKey] = prepared.FilePath;
+            }
+            else if (prepared is not null)
             {
                 // The producer is drained; this independent output no longer borrows the failed source cursor.
                 try { prepared.DisposeAsync().AsTask().GetAwaiter().GetResult(); }

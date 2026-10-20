@@ -1,3 +1,5 @@
+using Slfx77.Multitool.Core.Playback;
+using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Audio;
 using Slfx77.Multitool.Core.Media;
 
@@ -125,4 +127,68 @@ public sealed class AudioPlaybackPreparationTests
         await retirement.DisposeAsync();
         Assert.True(input.IsDisposed);
     }
+    /// <summary>Declared failed Shared storage gates the original encoded cursor and source for IO and requested cancellation.</summary>
+    /// <param name="cancel">Whether the exact original read failure is requested-token cancellation.</param>
+    /// <returns>Completion after storage, failed cursor retry and original source retire in that order.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeclaredPreparedFailureRetainsCursorAndSourceUntilExplicitRetry(bool cancel)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var storage = await PreparedPlaybackRetirementFixture.CreateAsync(token);
+        using var requested = CancellationTokenSource.CreateLinkedTokenSource(token);
+        Exception primary = cancel ? new OperationCanceledException("The original encoded read was canceled.", requested.Token)
+            : new IOException("The original encoded read failed.");
+        storage.Attach(primary);
+        Task? cancellation = null;
+        using var input = new AudioPlaybackTestStream(6, maximumRead: 2) { DisposeFailures = 1 };
+        input.AfterRead = () =>
+        {
+            if (cancel)
+            {
+                cancellation = requested.CancelAsync();
+            }
+            throw primary;
+        };
+        using var source = new WavePassThroughTestSource("original.wav", () => input);
+        var actual = await Record.ExceptionAsync(() => AudioPlaybackPreparation.PrepareAsync(source, "original.wav", 6, requested.Token));
+        if (cancellation is not null)
+        {
+            await cancellation;
+        }
+        Assert.Same(primary, actual);
+        if (cancel)
+        {
+            Assert.Equal(requested.Token, Assert.IsType<OperationCanceledException>(actual).CancellationToken);
+            Assert.True(requested.IsCancellationRequested);
+        }
+        Assert.Same(storage.Failure, actual!.Data[PreparedMediaFile.CleanupFailureDataKey]);
+        Assert.False(actual.Data.Contains(AudioPlaybackPreparation.CleanupFailureDataKey));
+        Assert.False(actual.Data.Contains(AudioPlaybackPreparation.PreparedFilePathDataKey));
+        Assert.Equal(0, input.DisposeAttempts);
+        Assert.False(input.IsDisposed);
+        Assert.False(source.Disposed);
+        var retirement = Assert.IsAssignableFrom<IAsyncDisposable>(actual.Data[AudioPlaybackPreparation.RetirementDataKey]);
+        await using var owner = new MediaInputOwner(retirement, new ExploreArchiveOwner(source));
+        Assert.IsAssignableFrom<IOException>(await Record.ExceptionAsync(() => owner.DisposeAsync().AsTask()));
+        Assert.Equal(0, input.DisposeAttempts);
+        Assert.True(File.Exists(storage.ChildPath));
+        Assert.False(source.Disposed);
+        storage.Unblock();
+        Assert.IsType<IOException>(await Record.ExceptionAsync(() => owner.DisposeAsync().AsTask()));
+        Assert.False(Directory.Exists(storage.DirectoryPath));
+        Assert.Equal(1, input.DisposeAttempts);
+        Assert.False(source.Disposed);
+        await owner.DisposeAsync();
+        Assert.True(input.IsDisposed);
+        Assert.Equal(2, input.DisposeAttempts);
+        Assert.True(source.Disposed);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        await owner.DisposeAsync();
+        Assert.Equal(2, input.DisposeAttempts);
+        Assert.Same(primary, actual);
+    }
+
 }
