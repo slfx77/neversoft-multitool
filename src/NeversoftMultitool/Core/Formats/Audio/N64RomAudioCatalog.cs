@@ -299,14 +299,16 @@ internal sealed class N64RomAudioCatalog
     public N64RomAudioRenderResult Render(N64RomAudioEntryId id, CancellationToken cancellationToken = default)
     {
         var prepared = PrepareRender(id, cancellationToken);
-        var rendered = N64SoundToolsEffectPcmRenderer.RenderPrepared(prepared.DecodedMono, prepared.Playback,
+        var decoded = N64AdpcmDecoder.Decode(prepared.EncodedMono.Span, prepared.Playback.PointerWave.Book);
+        cancellationToken.ThrowIfCancellationRequested();
+        var rendered = N64SoundToolsEffectPcmRenderer.RenderPrepared(decoded, prepared.Playback,
             prepared.Plan, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return new N64RomAudioRenderResult(prepared.Entry, prepared.Playback, rendered,
             prepared.CueReference, prepared.WavLoop);
     }
 
-    /// <summary>Completes original selection, fresh metadata, mono decode and render-plan validation before output admission.</summary>
+    /// <summary>Completes original selection, fresh metadata, complete encoded validation and render-plan admission before output.</summary>
     internal N64RomAudioPreparedRender PrepareRender(N64RomAudioEntryId id,
         CancellationToken cancellationToken = default)
     {
@@ -340,16 +342,18 @@ internal sealed class N64RomAudioCatalog
             cue?.EffectScaleOverride ?? N64SoundToolsEffectControlTimelineResolver.DefaultEffectScale);
         var wave = playback.PointerWave;
         cancellationToken.ThrowIfCancellationRequested();
-        // ADPCM currently has no token parameter; retain checks immediately around it.
-        var decoded = N64AdpcmDecoder.Decode(_waveData.AsSpan((int)wave.WaveBase, (int)wave.WaveLength), wave.Book);
+        // The immutable catalog owns this slice for the entire synchronous consumer. Check all
+        // frame headers, including tails a finite effect will never play, before its publisher runs.
+        var encoded = _waveData.AsMemory((int)wave.WaveBase, (int)wave.WaveLength);
+        var decodedFrames = N64AdpcmDecoder.ValidateEncodedFrames(encoded.Span, wave.Book, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        var plan = N64SoundToolsEffectPcmRenderer.Prepare(decoded, playback, cancellationToken);
+        var plan = N64SoundToolsEffectPcmRenderer.Prepare(decodedFrames, playback, cancellationToken);
         Pcm16WavLoop? wavLoop = plan.Loop is { } loop
             ? new Pcm16WavLoop(checked((uint)loop.StartSampleFrame), checked((uint)(loop.EndSampleFrameExclusive - 1)),
                 0)
             : null;
         cancellationToken.ThrowIfCancellationRequested();
-        return new N64RomAudioPreparedRender(entry, playback, decoded, plan, cue, wavLoop);
+        return new N64RomAudioPreparedRender(entry, playback, encoded, decodedFrames, plan, cue, wavLoop);
     }
 
     private int FindCueBank(string exactSource)

@@ -51,8 +51,7 @@ internal static class N64AudioOutput
             using var output = File.Create(stage);
             WaveExporter.WritePcm16Blocks(output, prepared.Playback.NearestWavRateHz, 2,
                 prepared.Plan.OutputSampleFrameCount,
-                N64SoundToolsEffectPcmRenderer.RenderPreparedBlocks(prepared.DecodedMono, prepared.Playback,
-                    prepared.Plan, cancellationToken), loop, cancellationToken);
+                N64SoundToolsEffectPcmRenderer.RenderPreparedBlocks(prepared, cancellationToken), loop, cancellationToken);
         });
     }
 
