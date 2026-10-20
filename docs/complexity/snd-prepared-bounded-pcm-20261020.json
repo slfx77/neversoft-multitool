@@ -1,0 +1,326 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-20T10:55:27.016322+00:00",
+  "baseCommit": "1c01c7af7207db5f34b41b7a15d5611384bd7735",
+  "sharedPin": "15d3458e67a4feb407f10175684ff40049069606",
+  "status": "SOURCE ONLY: UNBUILT / UNEXECUTED; candidate ready for root review, no qualification claimed.",
+  "scope": "One changed public byte ConvertToWav callable plus all new test callable bodies and one throwing test lambda; no unchanged-codebase review or application-wide M6 clearance.",
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/Thug2PcSndDecoder.cs",
+      "sourceSha256": "888309e58f724bd2b79bf0740e6f7d0e1d1cdc48d6d7da1c5c9ba4ffc703bd12",
+      "byteLength": 19213,
+      "lineEndings": "CRLF"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/Thug2PcSndBytePcmTests.cs",
+      "sourceSha256": "af46b0f6c0dbfe13d21ff3cc054333473b2aa9f0142926f31d258fde28e0cde5",
+      "byteLength": 10787,
+      "lineEndings": "LF"
+    }
+  ],
+  "callableCount": 10,
+  "declarationCount": 9,
+  "counts": {
+    "runtimeCallableBodies": 1,
+    "testCallableBodies": 9,
+    "newTestMethods": 6,
+    "newDeclaredCases": 16
+  },
+  "inputDefinitions": {
+    "E": "Actual supplied complete encoded/container byte array length.",
+    "S": "Admitted decoded mono sample count; byte TryDescribe retains E extent/geometry discrimination.",
+    "W": "min(S,32768) samples per existing bounded window; final odd sample discards its high nibble.",
+    "external": "Filesystem opening/creation/writes/flush/close, runtime buffers, GC retention and concurrency are outside an application-memory or speed claim."
+  },
+  "methodology": {
+    "ranges": "Zero-based raw byte offsets, end exclusive; one-based inclusive lines. Declarations start at signature, excluding XML/attributes. Nested lambda range overlaps its owner.",
+    "review": "Manual bounded source/diff review plus mechanical byte/hash/range checks only. No SDK, compiler, analyzer, tests, test discovery, native/GUI, leases/admission or queue actions.",
+    "staticAssertions": "Changed method signature matches baseline; every byte outside the added XML and changed byte method matches baseline after CRLF/LF normalization; 6 methods/16 declared cases and byte-cap-before-creation order checked.",
+    "execution": "All new tests including the allocation assertion remain UNBUILT / UNEXECUTED."
+  },
+  "preservation": {
+    "baselineGitSourceSha256": "184c6c6b15bda556060bc7c32d42c72db24122e3c2bad816e090021f6a08d8e2",
+    "currentSourceSha256": "888309e58f724bd2b79bf0740e6f7d0e1d1cdc48d6d7da1c5c9ba4ffc703bd12",
+    "baselineChangedCallableBody": {
+      "startByte": 1101,
+      "endByteExclusive": 2182,
+      "startLine": 33,
+      "endLine": 64,
+      "sha256": "ce6255542d398563f26f5bfbf7ef1996d4f8d634b7f842d436a5855b30181b24"
+    },
+    "publicSignatureUnchanged": true,
+    "allSourceOutsideChangedCallableAndAddedXmlUnchangedAfterLineEndingNormalization": true,
+    "publicFileFacadeUnchanged": true,
+    "normalSourceConversionUnchanged": true,
+    "publicArrayReturningDecodeFileNotEdited": true,
+    "operationDispatchNotEdited": true,
+    "consumerPinNotEdited": true,
+    "sourceOrOriginalNotOpenedByByteRoute": true
+  },
+  "compatibilityLimits": [
+    "Encoded compatibility input remains a complete caller-owned array; no input-memory bound is claimed.",
+    "Public file facade still reads the complete input; public Decode still returns a complete short array.",
+    "Normal GUI/CLI source SND route was already bounded and is unchanged.",
+    "Direct overwrite/partial-output and no-token byte API remain; no transactional publication or cancellation guarantee is introduced.",
+    "Concurrent caller-array mutation and incidental former large-allocation/OOM failures are not preserved snapshots or guarantees.",
+    "No executed allocation result, corpus/GUI/playback result, Windows/native acceptance, broad M6 clearance or release claim follows."
+  ],
+  "focusedExistingTests": [
+    "Thug2PcSndSourceTests.PreparedPayloadCannotOpenOriginalSource",
+    "Thug2PcSndSourceTests.SourceConversionPreservesExactSamplesAndOddCount",
+    "Thug2PcSndDecoderTests",
+    "Thug2PcSndDecoderOutputStemTests"
+  ],
+  "callables": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/Thug2PcSndDecoder.cs",
+      "callable": "Thug2PcSndDecoder.ConvertToWav(byte[], string, string)",
+      "signature": "public static AudioConvertResult ConvertToWav(byte[] data, string stem, string outputDir)",
+      "declarationRange": {
+        "startByte": 1943,
+        "endByteExclusive": 3458,
+        "startLine": 40,
+        "endLine": 79,
+        "sha256": "c9ecdc62b5ade5bb33969654102626421cf2528b09935415ffc8bc97e18e8838"
+      },
+      "bodyRange": {
+        "startByte": 2038,
+        "endByteExclusive": 3458,
+        "startLine": 41,
+        "endLine": 79,
+        "sha256": "d912ebd09099c05b8f45481df71259c8dc40ce4c6a99582182f27a4e9d33f007"
+      },
+      "status": "SOURCE REVIEW ONLY; UNBUILT / UNEXECUTED",
+      "timeBound": "O(E + S) including existing RIFF metadata traversal, bounded encoded reads and S emitted samples; filesystem latency is external.",
+      "additionalSpaceBound": "O(min(S,32768)) conversion scratch; at most 16384 encoded + 65536 decoded-sample + 65536 serialized-PCM bytes = 147456 bytes, plus constant owners/header and existing stream/runtime buffers. Caller-owned encoded array E remains.",
+      "review": [
+        "Existing leaf-stem validation, byte TryDescribe and explicit no-audio result remain in order.",
+        "ValidateOutputSampleCount retains the PCM byte Array.MaxLength cap before parent/output admission.",
+        "Directory.CreateDirectory and File.Create retain missing-parent creation, direct overwrite/truncation and partial-output policy.",
+        "Borrowed bytes are wrapped without copying and existing WriteDecodedSamples retains state across windows and Shared header serialization.",
+        "Catch-all ErrorMessage normalization, one-file SamplesWritten count and the no-token public signature remain.",
+        "The normal source converter, public file facade, public array decoder and operation dispatch are not edited."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/Thug2PcSndBytePcmTests.cs",
+      "callable": "Thug2PcSndBytePcmTests.ByteConversionMatchesPublicDecoderAndSharedWriter",
+      "signature": "public void ByteConversionMatchesPublicDecoderAndSharedWriter(int samples)",
+      "declarationRange": {
+        "startByte": 816,
+        "endByteExclusive": 1520,
+        "startLine": 22,
+        "endLine": 36,
+        "sha256": "f235fc0e47b89acc04217b47c5a0e82f8ac129138b9a1604006efa2c5bd42133"
+      },
+      "bodyRange": {
+        "startByte": 895,
+        "endByteExclusive": 1520,
+        "startLine": 23,
+        "endLine": 36,
+        "sha256": "677b589c9386d443dfa2be651ac840708efef408616780302e973424d7b8619c"
+      },
+      "status": "SOURCE REVIEW ONLY; UNBUILT / UNEXECUTED",
+      "timeBound": "O(E + S)",
+      "additionalSpaceBound": "O(E + S) intentionally small parity fixtures; maximum S=98305.",
+      "review": [
+        "Eight even/odd cases compare the complete file against unchanged public Decode plus pinned Shared WritePcm16, check input immutability and one output."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/Thug2PcSndBytePcmTests.cs",
+      "callable": "Thug2PcSndBytePcmTests.PreparedOperationKeepsPayloadAndSourceOwnership",
+      "signature": "public async Task PreparedOperationKeepsPayloadAndSourceOwnership(bool asynchronous)",
+      "declarationRange": {
+        "startByte": 1909,
+        "endByteExclusive": 3330,
+        "startLine": 44,
+        "endLine": 72,
+        "sha256": "f77ac8c80a0dd729b80789024861256a3ccaf2a6433d5c488279f63872df6fce"
+      },
+      "bodyRange": {
+        "startByte": 1998,
+        "endByteExclusive": 3330,
+        "startLine": 45,
+        "endLine": 72,
+        "sha256": "e66099af025b4953f7fb985e3e87ee110fd501b0095c04b2bc009101ed536888"
+      },
+      "status": "SOURCE REVIEW ONLY; UNBUILT / UNEXECUTED",
+      "timeBound": "O(E + S)",
+      "additionalSpaceBound": "O(E + S) for one 65537-sample parity fixture.",
+      "review": [
+        "Two actual operation routes receive TestContext cancellation tokens, a missing physical hint and a throwing original-cursor delegate; output parity, zero opens/reads, unchanged bytes and retained caller owner are asserted."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/Thug2PcSndBytePcmTests.cs",
+      "callable": "Thug2PcSndBytePcmTests.InvalidInputDoesNotCreateOutputOrStage",
+      "signature": "public void InvalidInputDoesNotCreateOutputOrStage(string variant)",
+      "declarationRange": {
+        "startByte": 3637,
+        "endByteExclusive": 4915,
+        "startLine": 80,
+        "endLine": 110,
+        "sha256": "a10d2e15b00eb1457684fd775221a896308d0f142e57c23ccf6043dce00ffe32"
+      },
+      "bodyRange": {
+        "startByte": 3708,
+        "endByteExclusive": 4915,
+        "startLine": 81,
+        "endLine": 110,
+        "sha256": "71390db32d65796e94e55e712a4153ec26b30308610ad18c372806e75b8b9eaa"
+      },
+      "status": "SOURCE REVIEW ONLY; UNBUILT / UNEXECUTED",
+      "timeBound": "O(1) for fixed seven-sample fixture and bounded directory state.",
+      "additionalSpaceBound": "O(1) fixed small fixture.",
+      "review": [
+        "Three independently malformed stem/layout/decoded-size cases assert exact prior diagnostics, zero sample count and no output directory/stage."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/Thug2PcSndBytePcmTests.cs",
+      "callable": "Thug2PcSndBytePcmTests.WarmedByteConversionUsesLessThan512KiBOfManagedAllocations",
+      "signature": "public void WarmedByteConversionUsesLessThan512KiBOfManagedAllocations()",
+      "declarationRange": {
+        "startByte": 5282,
+        "endByteExclusive": 6939,
+        "startLine": 116,
+        "endLine": 149,
+        "sha256": "daad96909fe9fd8329db057d389ff2ba47af6f7685995232c2fd5ba6a58f8bdd"
+      },
+      "bodyRange": {
+        "startByte": 5359,
+        "endByteExclusive": 6939,
+        "startLine": 117,
+        "endLine": 149,
+        "sha256": "bb9b79be881132a6bb57acc114250ea6f0c187a3c05cb5634319f62781c09494"
+      },
+      "status": "SOURCE REVIEW ONLY; UNBUILT / UNEXECUTED",
+      "timeBound": "O(E + S), S=1048577; bounded fixture warmup precedes measurement.",
+      "additionalSpaceBound": "Caller-owned roughly 0.5 MiB encoded input allocated before measurement. One synchronous thread allocation assertion is strictly below 524288 bytes. Expected output disk=2097198 bytes and is immediately deleted.",
+      "review": [
+        "Only public conversion lies between allocation counters. Warmup, fixture allocation, header/length assertions and deletion are excluded. No forced GC or asynchronous measurement; authored allocation threshold has not been executed."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/Thug2PcSndBytePcmTests.cs",
+      "callable": "Thug2PcSndBytePcmTests.SuccessfulConversionCreatesParentsAndDirectlyOverwritesTarget",
+      "signature": "public void SuccessfulConversionCreatesParentsAndDirectlyOverwritesTarget()",
+      "declarationRange": {
+        "startByte": 7077,
+        "endByteExclusive": 8134,
+        "startLine": 153,
+        "endLine": 174,
+        "sha256": "5c4c619f0abbaf3870d78eda9b50682be501bfe56fd5658663e166751392a50c"
+      },
+      "bodyRange": {
+        "startByte": 7157,
+        "endByteExclusive": 8134,
+        "startLine": 154,
+        "endLine": 174,
+        "sha256": "f048dfbad9d8ff99856ffd96d594f9984ff3b45943819a30b7883d539d008d2e"
+      },
+      "status": "SOURCE REVIEW ONLY; UNBUILT / UNEXECUTED",
+      "timeBound": "O(1) fixed seven-sample fixture and 4096-byte prior target.",
+      "additionalSpaceBound": "O(1) bounded fixtures and oracle.",
+      "review": [
+        "First conversion creates nested missing parents; second overwrites/truncates the exact larger target and leaves one correctly named output without a stage."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/Thug2PcSndBytePcmTests.cs",
+      "callable": "Thug2PcSndBytePcmTests.ValidInputRetainsDirectOutputFailure",
+      "signature": "public void ValidInputRetainsDirectOutputFailure()",
+      "declarationRange": {
+        "startByte": 8270,
+        "endByteExclusive": 9211,
+        "startLine": 178,
+        "endLine": 202,
+        "sha256": "b95a2705abb828e0745ec81792709b04e50e9a5311b6faa164f4154facaa3bd7"
+      },
+      "bodyRange": {
+        "startByte": 8325,
+        "endByteExclusive": 9211,
+        "startLine": 179,
+        "endLine": 202,
+        "sha256": "7fa9ba10d1d2368678d7ee2040667cc3bae8ef1b8c66e56c4eb4c30dda5226f0"
+      },
+      "status": "SOURCE REVIEW ONLY; UNBUILT / UNEXECUTED",
+      "timeBound": "O(1) fixed seven-sample fixture.",
+      "additionalSpaceBound": "O(1) bounded fixture.",
+      "review": [
+        "An existing directory at the destination yields the same actual File.Create error message, failure/zero count and no new output/stage."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/Thug2PcSndBytePcmTests.cs",
+      "callable": "Thug2PcSndBytePcmTests.Payload",
+      "signature": "private static byte[] Payload(int samples)",
+      "declarationRange": {
+        "startByte": 9543,
+        "endByteExclusive": 9993,
+        "startLine": 207,
+        "endLine": 217,
+        "sha256": "415b8e4e886a8c3ae3f1e294df3c511ff3c43a70eb68b8c4bd2a26f73815cfa8"
+      },
+      "bodyRange": {
+        "startByte": 9590,
+        "endByteExclusive": 9993,
+        "startLine": 208,
+        "endLine": 217,
+        "sha256": "87596ab59559193ac68ee99e555932e21c66a69089f0f2ed6b13cff547843a23"
+      },
+      "status": "SOURCE REVIEW ONLY; UNBUILT / UNEXECUTED",
+      "timeBound": "O(E)",
+      "additionalSpaceBound": "O(E) encoded fixture only, outside allocation interval.",
+      "review": [
+        "Reuses existing independent SND header fixture, then authors varying packed bytes to reveal predictor/index resets; no new decoder or production fixture seam."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/Thug2PcSndBytePcmTests.cs",
+      "callable": "Thug2PcSndBytePcmTests.OriginalWave",
+      "signature": "private static byte[] OriginalWave(byte[] payload, int samples)",
+      "declarationRange": {
+        "startByte": 10400,
+        "endByteExclusive": 10784,
+        "startLine": 223,
+        "endLine": 230,
+        "sha256": "e73467ed45c328e9cf26559be1636d35429f4bada12ec5be52abaa78450118a3"
+      },
+      "bodyRange": {
+        "startByte": 10468,
+        "endByteExclusive": 10784,
+        "startLine": 224,
+        "endLine": 230,
+        "sha256": "492aea63da6750c400af5b2326e9d36ae9d1806601de95e5b2d98269eb16d793"
+      },
+      "status": "SOURCE REVIEW ONLY; UNBUILT / UNEXECUTED",
+      "timeBound": "O(E + S)",
+      "additionalSpaceBound": "O(S) complete public decoder/oracle buffers, used only by small parity tests outside allocation measurement.",
+      "review": [
+        "Uses existing RiffWaveReader, untouched public Decode and pinned Shared exact-integer WAV writer without copying a production algorithm."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/Thug2PcSndBytePcmTests.cs",
+      "callable": "PreparedOperationKeepsPayloadAndSourceOwnership.originalOpen",
+      "kind": "expression lambda",
+      "bodyRange": {
+        "startByte": 2323,
+        "endByteExclusive": 2415,
+        "startLine": 52,
+        "endLine": 52,
+        "sha256": "51e6d551409a65895c3690b60fd47867a8c8888e70d21d3ad066bea7cc116cd2"
+      },
+      "status": "SOURCE REVIEW ONLY; UNBUILT / UNEXECUTED",
+      "timeBound": "O(1)",
+      "additionalSpaceBound": "O(1) exception only if incorrectly invoked.",
+      "review": [
+        "Always throws if the operation incorrectly opens the unrelated original source. Zero source.Opens/Reads independently assert bypass."
+      ]
+    }
+  ]
+}
