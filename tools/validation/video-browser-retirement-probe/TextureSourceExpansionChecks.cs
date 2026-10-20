@@ -508,7 +508,7 @@ internal sealed partial class VideoBrowserRetirementProbe
             && GetNullableField(_textureExpansionTab, "_source") is null, "Actual TextureTab shutdown left readers or source ownership active.");
         foreach (var fixture in _textureExpansionFixtureHashes)
         {
-            RequireTexture(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(fixture.Key))) == fixture.Value,
+            RequireTexture(Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(fixture.Key, CancellationToken.None))) == fixture.Value,
                 "An original authored image fixture changed before cleanup: " + Path.GetFileName(fixture.Key));
         }
         _textureExpansionDetails["unchangedFixtureHashesAfterTabDisposal"] = _textureExpansionFixtureHashes.Count;
@@ -569,7 +569,7 @@ internal sealed partial class VideoBrowserRetirementProbe
         _textureExpansionFiles.Add(path);
         _textureExpansionFixtureHashes.Add(path, Convert.ToHexString(SHA256.HashData(bytes)));
         var reference = new AssetReference(current.Source.Id, name);
-        var control = new TextureReadControl(current.Source, reference, current.Cancellation.Token, bytes[0]);
+        var control = new TextureReadControl(current.Source, reference, bytes[0], current.Cancellation.Token);
         _textureExpansionReleases.Add(control.Release);
         var asset = new TextureExpansionAsset(control, name);
         var parent = new PsxFileEntry { FileName = name, RelativePath = name, Source = asset, TextureCount = 0, HasTextures = true };
@@ -647,7 +647,7 @@ internal sealed partial class VideoBrowserRetirementProbe
     {
         foreach (var item in retained)
         {
-            var error = (Exception?)item!.GetType().GetField("Item2")?.GetValue(item);
+            var error = (Exception?)item.GetType().GetField("Item2")?.GetValue(item);
             if (error is not null && ContainsTextureFailure(error, original)) { return true; }
         }
         return false;
@@ -747,7 +747,7 @@ internal sealed partial class VideoBrowserRetirementProbe
     private sealed record TextureExpansionRow(PsxFileEntry Row, TextureReadControl Control);
 
     /// <summary>Controls only cursors opened with the actual expansion token; ordinary thumbnail cursors remain real.</summary>
-    private sealed class TextureReadControl(FolderAssetSource source, AssetReference reference, CancellationToken expansionToken, byte firstByte)
+    private sealed class TextureReadControl(FolderAssetSource source, AssetReference reference, byte firstByte, CancellationToken expansionToken)
     {
         private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal FolderAssetSource Source { get; } = source;
@@ -849,18 +849,18 @@ internal sealed partial class VideoBrowserRetirementProbe
         private readonly List<(SendOrPostCallback Callback, object? State)> _pending = [];
         private bool _released;
         internal TaskCompletionSource Held { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public override void Post(SendOrPostCallback callback, object? state)
+        public override void Post(SendOrPostCallback d, object? state)
         {
             lock (_gate)
             {
                 if (!_released && cacheAssigned())
                 {
-                    _pending.Add((callback, state));
+                    _pending.Add((d, state));
                     Held.TrySetResult();
                     return;
                 }
             }
-            original.Post(callback, state);
+            original.Post(d, state);
         }
         internal void Release()
         {

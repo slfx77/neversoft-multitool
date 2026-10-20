@@ -121,68 +121,68 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
             {
                 failure = failure is null ? cleanupError : new AggregateException(failure, cleanupError);
             }
-            Succeeded = failure is null && !_closing && _observations.All(observation => observation.Passed);
-            var imageSubcoveragePassed = _imageExpansion && Succeeded && _observations.Count == 10;
-            if (_imageExpansion)
-            {
-                // Measured behavior and cleanup determine the exit code; coverage is reported separately.
-                Succeeded = imageSubcoveragePassed;
-            }
-            var receiptStatus = Succeeded ? "passed" : "failed";
-            var actualPresentation = _bitmapReset ? typeof(BitmapConverterTab).FullName : PresentationType.FullName;
-            var scope = _bitmapReset
-                ? "Actual bitmap-tab empty-folder generation, controlled native reset failure, explicit cleanup retry, and held input job; not bitmap decoding, conversion output, or full window shutdown."
-                : "Native video browser retirement; not codec, playback, or outer-tab fault qualification.";
-            if (_audioReset)
-            {
-                actualPresentation = typeof(AudioConverterTab).FullName;
-                scope = "Actual configured audio-tab empty-folder scan, held real lease, synchronous nonthrowing native reset reentry, controlled failed roots, independent real fresh lifetime injection and explicit retry/temp retention; not decoding, conversion, or ordinary fresh-source admission while old cleanup fails.";
-            }
-            if (_imageExpansion)
-            {
-                actualPresentation = typeof(TextureTab).FullName;
-                scope = "Actual standard-image expansion subcoverage through TextureTab and existing decoders; "
-                    + "snapshot-failure injection remains OPEN, so full ten-item acceptance is not established.";
-            }
-            var receiptJson = JsonSerializer.Serialize(new
-            {
-                schema = 1,
-                status = receiptStatus,
-                actualPresentation,
-                applicationAssembly = PresentationType.Assembly.Location,
-                applicationAssemblySha256 = HashFile(PresentationType.Assembly.Location),
-                sharedAssemblySha256 = HashFile(typeof(ThumbnailLoader<SfdFileEntry>).Assembly.Location),
-                fixtureBytes = 4,
-                observations = _observations,
-                failure = failure?.ToString(),
-                scope
-            }, ReceiptOptions);
-            if (_imageExpansion)
-            {
-                var document = JsonNode.Parse(receiptJson)?.AsObject()
-                    ?? throw new InvalidOperationException("The standard-image coverage receipt could not be created.");
-                document["coverage"] = JsonSerializer.SerializeToNode(GetTextureExpansionCoverage(), ReceiptOptions);
-                document["subcoveragePassed"] = imageSubcoveragePassed;
-                document["coverageStatus"] = "COVERAGE_INCOMPLETE";
-                document["snapshotCleanupFailureCovered"] = false;
-                document["fullTenItemAcceptance"] = false;
-                document["overallAccepted"] = false;
-                receiptJson = document.ToJsonString(ReceiptOptions);
-            }
-            await File.WriteAllTextAsync(_receipt, receiptJson, CancellationToken.None);
-            _state.Text = Succeeded ? "Video browser retirement passed." : "Video browser retirement failed.";
-            if (_audioReset)
-            {
-                _state.Text = Succeeded ? "Audio source retirement passed." : "Audio source retirement failed.";
-            }
-            if (_imageExpansion)
-            {
-                _state.Text = imageSubcoveragePassed
-                    ? "Expansion subcoverage passed; snapshot-failure injection remains open."
-                    : "Standard-image expansion subcoverage failed.";
-            }
-            Close();
         }
+        Succeeded = failure is null && !_closing && _observations.All(observation => observation.Passed);
+        var imageSubcoveragePassed = _imageExpansion && Succeeded && _observations.Count == 10;
+        if (_imageExpansion)
+        {
+            // Measured behavior and cleanup determine the exit code; coverage is reported separately.
+            Succeeded = imageSubcoveragePassed;
+        }
+        var receiptStatus = Succeeded ? "passed" : "failed";
+        var actualPresentation = _bitmapReset ? typeof(BitmapConverterTab).FullName : PresentationType.FullName;
+        var scope = _bitmapReset
+            ? "Actual bitmap-tab empty-folder generation, controlled native reset failure, explicit cleanup retry, and held input job; not bitmap decoding, conversion output, or full window shutdown."
+            : "Native video browser retirement; not codec, playback, or outer-tab fault qualification.";
+        if (_audioReset)
+        {
+            actualPresentation = typeof(AudioConverterTab).FullName;
+            scope = "Actual configured audio-tab empty-folder scan, held real lease, synchronous nonthrowing native reset reentry, controlled failed roots, independent real fresh lifetime injection and explicit retry/temp retention; not decoding, conversion, or ordinary fresh-source admission while old cleanup fails.";
+        }
+        if (_imageExpansion)
+        {
+            actualPresentation = typeof(TextureTab).FullName;
+            scope = "Actual standard-image expansion subcoverage through TextureTab and existing decoders; "
+                + "snapshot-failure injection remains OPEN, so full ten-item acceptance is not established.";
+        }
+        var receiptJson = JsonSerializer.Serialize(new
+        {
+            schema = 1,
+            status = receiptStatus,
+            actualPresentation,
+            applicationAssembly = PresentationType.Assembly.Location,
+            applicationAssemblySha256 = HashFile(PresentationType.Assembly.Location),
+            sharedAssemblySha256 = HashFile(typeof(ThumbnailLoader<SfdFileEntry>).Assembly.Location),
+            fixtureBytes = 4,
+            observations = _observations,
+            failure = failure?.ToString(),
+            scope
+        }, ReceiptOptions);
+        if (_imageExpansion)
+        {
+            var document = JsonNode.Parse(receiptJson)?.AsObject()
+                ?? throw new InvalidOperationException("The standard-image coverage receipt could not be created.");
+            document["coverage"] = JsonSerializer.SerializeToNode(GetTextureExpansionCoverage(), ReceiptOptions);
+            document["subcoveragePassed"] = imageSubcoveragePassed;
+            document["coverageStatus"] = "COVERAGE_INCOMPLETE";
+            document["snapshotCleanupFailureCovered"] = false;
+            document["fullTenItemAcceptance"] = false;
+            document["overallAccepted"] = false;
+            receiptJson = document.ToJsonString(ReceiptOptions);
+        }
+        await File.WriteAllTextAsync(_receipt, receiptJson, CancellationToken.None);
+        _state.Text = Succeeded ? "Video browser retirement passed." : "Video browser retirement failed.";
+        if (_audioReset)
+        {
+            _state.Text = Succeeded ? "Audio source retirement passed." : "Audio source retirement failed.";
+        }
+        if (_imageExpansion)
+        {
+            _state.Text = imageSubcoveragePassed
+                ? "Expansion subcoverage passed; snapshot-failure injection remains open."
+                : "Standard-image expansion subcoverage failed.";
+        }
+        Close();
     }
 
     /// <summary>Runs real source-transfer behavior and two narrowly injected owner-failure paths.</summary>

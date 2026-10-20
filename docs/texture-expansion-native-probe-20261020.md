@@ -39,3 +39,8 @@ Raw source SHA-256 at this checkpoint:
 | ProbeApplication.xaml.cs | 4ec8d2098cd57cb55c10e9ad75d207ce04ac14c6e92be72abe5275b77ce02eea |
 | VideoBrowserRetirementProbe.cs | 445712c15d88ae48af6f8700ec3209d48a2e53011528d436bea1622d4e8d4d04 |
 | TextureSourceExpansionChecks.cs | 081482034407c918d54e71cc3a76b8c09f2ba4443c5012cfdb4e1917bc3dd624 |
+
+
+R5 probe-only Full compilation succeeded with 26 warnings, zero errors and 29.99 seconds, with retained application/dependency guards intact. Strict quality rejected four new Texture findings (CA1068, S8969, S927, S6966) and CA2219 in the main OnLoaded method. No binding or native run followed; the raw R5 result remains unchanged.
+
+The source repair puts the cancellation token last in TextureReadControl and its single call, removes one redundant null-forgiving operator, names the inherited Post parameter d, and awaits the same authored fixture bytes with CancellationToken.None after source cancellation. The peer's main-probe repair moves identical receipt/status/Close logic after the cleanup finally; release ordering and Dispose error aggregation remain intact. Ten image predicates, 13 Bitmap observations, ownership and incomplete snapshot-cleanup coverage are unchanged. All four inherited diagnostics remain explicit debt; no suppression or acceptance exception is added. These repairs are unbuilt/unexecuted. Current Texture source SHA-256: c332e987bb2f8f6d435c43fbee7366604c6232517daeda8e8d48cf137214375a; main probe: c33290fa4291b5f21dfc0b4e5cf945e4edb922fc56aa5b2fee24bcddf04d97de. Exact changed ranges/hashes appear in the dated M6 addendum; previous source reviews remain historical.
