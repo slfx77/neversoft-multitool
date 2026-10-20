@@ -127,7 +127,7 @@ public sealed class WiiDspRoutingSourceContractTests
         AssertSourceAwareDspDispatch();
         var payload = Method(ReadSource("Core/Formats/Audio/AudioConversionOperation.cs"),
             "private static AudioConvertResult ConvertPayload(");
-        Assert.Contains("\"VAG\" => VagDecoder.ConvertToWav(data, stem, output, request.SampleRate)", payload);
+        Assert.Contains("\"VAG\" => VagDecoder.ConvertToWav(data, stem, output, request.SampleRate, cancellationToken)", payload);
         var dispatch = NormalizeWhitespace(Method(ReadSource("Core/Formats/Audio/AudioConversionOperation.cs"),
             "private static AudioConvertResult Convert("));
         var completeVag = Between(dispatch, "if (request.Payload is null && request.AudioFormat == \"VAG\")",
