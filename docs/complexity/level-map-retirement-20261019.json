@@ -1,0 +1,235 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-20T01:34:22.608918+00:00",
+  "baseCommit": "de0a682a7103358bbcfafcde538a105827b1e240",
+  "scope": "Exactly one Windows-only runtime file: LevelsTab map retirement delegates failed-input bookkeeping to existing pinned Shared RetainedAsyncDisposal. Six changed/new authored bodies; no new or modified lambda, portable owner/framework, parser, renderer, test framework or Shared source/pin.",
+  "status": "SOURCE CANDIDATE ONLY: unbuilt / unexecuted. No SDK/test/native/GUI/source-PDB/performance/platform/release acceptance.",
+  "callableCount": 6,
+  "inputDefinitions": {
+    "K": "Current regional tile producers detached once; actual layer count is small but no constant count assumption.",
+    "P_T/P_L": "Captured pending first-attempt tile/source-lease handles, including handles retained across prior drain failure.",
+    "F_T/F_L": "Already-failed tile/lease owners in the two Shared registries at the caller-proven drain boundary. Coalesced clear admission prevents a newer map from changing those registries during retry.",
+    "T_drain/S_drain": "Existing LatestOnlyJob cancellation/preparation/token-callback drain and its task storage.",
+    "T_native/S_native": "Existing MapViewer.Clear, native observer/layout/cancellation work; callbacks and duration external/unbounded.",
+    "T_tile_close/T_lease_close/S_cleanup": "Actual regional producer worker drain and source-lease retirement time/storage, including existing ordered input owners; not assumed constant.",
+    "S_error": "Original exceptions, stack/aggregate graphs and observation/task retention.",
+    "T_retirement/S_retirement": "Complete core and both cleanup stages as separately estimated below; no worker/timer/implicit retry added.",
+    "T_existing_render/S_existing_render": "Unchanged region/full-surface preparation, tile adapters, native document publication, view state and status callbacks; existing decoder/payload memory remains external."
+  },
+  "methodology": {
+    "selection": "Unique lexical declarations through balanced raw UTF-8/CRLF bodies; zero-based byte offsets, inclusive lines. Brace bodies include braces; expression method body includes => and excludes terminating semicolon. Six changed/new authored callables only. Existing callbacks, constructors and map Bind/GetMapTileSource/parser bodies are not relabeled; exact preservation checks are recorded. Registry construction/field initialization is fixed Shared external setup.",
+    "qualification": "Raw hash/range checks and source-only analytical review. No SDK, test discovery/execution, native GUI, decoder, process, Git mutation or pin movement. No source-text assertions masquerade as runtime regressions; existing Video/Bitmap probes do not exercise actual LevelsTab map clear."
+  },
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "sourceSha256": "1f74f574b965be12cde3d07c75c86f7e3174c03d87814d8cd79a0b0bf6b4e831",
+      "byteLength": 85734
+    }
+  ],
+  "sharedApi": {
+    "pin": "0a2093e6128c780b231929c943c49313ffd60e4c",
+    "entries": [
+      "RetainedAsyncDisposal.Own(IAsyncDisposable?)",
+      "RetainedAsyncDisposal.RetryFailedAsync()",
+      "IAsyncDisposable.DisposeAsync on captured returned handles"
+    ],
+    "sourceFiles": [
+      {
+        "path": "src/Slfx77.Multitool.Core/Lifetime/RetainedAsyncDisposal.cs",
+        "sourceSha256": "0e5608e069c5671ffca4100914482a081a7b28d6d84876d22eacbb4ec9ea49d0",
+        "byteLength": 8126
+      },
+      {
+        "path": "src/Slfx77.Multitool.Core/Lifetime/RetainedAsyncDisposalAttempt.cs",
+        "sourceSha256": "35ac25472bf17ed99d699787f64a278ae4e9c539e2565f0385138cb8a22150c9",
+        "byteLength": 2748
+      },
+      {
+        "path": "src/Slfx77.Multitool.Core/Lifetime/RetainedAsyncDisposalLease.cs",
+        "sourceSha256": "04b7646be21ef04de663a63429453fef04a2ee9a1ab73d95a6dd011d52946c92",
+        "byteLength": 1556
+      }
+    ],
+    "boundary": "Shared owns active/in-progress/failed cleanup state, concurrent attempt joining, exact resource retention and successful forgetting. Application retains only deferred FIRST-attempt handle queues and tile-before-encompassing-source stage order. No HasPending correctness shortcut."
+  },
+  "deliberateOverlapRepair": "A TCS clear marker is published before any callback/cancellation; all overlaps join complete retirement while immediately invalidating publication generations. Bind already awaits clear then rechecks original selection/source authority. New render admission and IsMapCurrent reject an incomplete clear. This prevents an older registry retry from observing failures created by a newer map. Native clear failure still drains captured preparation before propagating; dual failures preserve both and keep all captured handles reachable.",
+  "preservation": {
+    "baseCommit": "de0a682a7103358bbcfafcde538a105827b1e240",
+    "methodBodies": [
+      {
+        "callable": "BindTwoDimensionalSourceAsync",
+        "comparison": "body equal after CRLF/LF normalization only",
+        "baseAndCurrentBodySha256Normalized": "8cfc4ba5135696568d9601b1874b86203a2932c0368417610ef439058fd4a790"
+      },
+      {
+        "callable": "GetMapTileSource",
+        "comparison": "body equal after CRLF/LF normalization only",
+        "baseAndCurrentBodySha256Normalized": "6777ad7deadafe1157e3522e1c5e68f565531a9f070c89e310a324545cb3aa20"
+      },
+      {
+        "callable": "TryCreateLevel2DSource",
+        "comparison": "body equal after CRLF/LF normalization only",
+        "baseAndCurrentBodySha256Normalized": "615fc8b295134ab1731de91d45a8ac7218e11049f46efeec08ad36219a32c7af"
+      }
+    ],
+    "renderCallbacks": "RenderTwoDimensionalAsync body equals base after removing only the new active-clear guard and normalizing CRLF/LF.",
+    "diagnostics": "Tile/source aggregate prefixes retained; original exceptions stay nested without indiscriminate flattening. Shared TCS preserves single original exception/token, but cancellation now leaves a faulted shared marker, explicitly part of coalescing rather than silently called unchanged."
+  },
+  "pendingNativeAcceptance": [
+    {
+      "observation": "ordinary-map-clear",
+      "expected": "Captured workers drain; every tile closes before encompassing source lease; selection/viewport/output policies unchanged."
+    },
+    {
+      "observation": "overlapping-native-clear",
+      "expected": "Reentrant clear gets same task; every call invalidates generations; no duplicate attempts or newer resource retirement."
+    },
+    {
+      "observation": "clear-then-later-bind",
+      "expected": "Latest original selection awaits complete clear then rechecks authority; obsolete bind cannot acquire new map lease."
+    },
+    {
+      "observation": "failed-preparation-drain",
+      "expected": "No tile/lease first attempt starts; retained first handles survive and later explicit clear can retire them."
+    },
+    {
+      "observation": "failed-tile-sibling",
+      "expected": "Other captured tile siblings attempt once, no encompassing lease is attempted, newly failed tile waits later explicit retry."
+    },
+    {
+      "observation": "tile-retry-then-source",
+      "expected": "Old failed tile retry precedes first attempts; only wholly successful tile phase permits lease retry/first attempts."
+    },
+    {
+      "observation": "failed-source-lease",
+      "expected": "Other captured lease siblings attempt, failed exact owner remains retryable with no reexecution of successful producers."
+    },
+    {
+      "observation": "native-clear-and-drain-failure",
+      "expected": "Single primary preserves identity/token; dual failures preserve both; no unsafe cleanup or silent drain fault."
+    }
+  ],
+  "limitations": [
+    "No cheaply reusable actual LevelsTab native fixture was found in the bounded existing Video/Bitmap probe inspection; no unrelated harness or mirrored source test added.",
+    "Actual cancellation/reentry/source replacement/failed drain/tile/lease cleanup and full pane/window shutdown remain unexecuted.",
+    "Existing map decoding, view policy, native pixels, codec/fidelity/performance/platform/release behavior is unchanged implementation scope, not newly qualified."
+  ],
+  "reviews": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "callable": "RenderTwoDimensionalAsync",
+      "kind": "method",
+      "componentChange": "Adds only early rejection while the shared clear marker remains incomplete, preventing native/cancellation reentry from admitting new producers into its captured drain. Existing regional tile selection, source/domain identity, prepare/apply callbacks, camera/view/localization and pixel rendering remain unchanged external work; those nested authored callbacks have no changed bytes.",
+      "line": 1196,
+      "endLine": 1257,
+      "sourceSha256": "1f74f574b965be12cde3d07c75c86f7e3174c03d87814d8cd79a0b0bf6b4e831",
+      "callableSha256": "7dce649d271113ca01c3c1e1658732b2ea420ac34b7037a90d81ddaed93e99b1",
+      "callableByteOffset": 52997,
+      "callableByteLength": 2798,
+      "bodySha256": "2ef462ccec7ea63b2e1c6a8fcc261fbd7f16ea6d0e0c5f13dde3fa984ff2710c",
+      "bodyByteOffset": 53049,
+      "bodyByteLength": 2746,
+      "time": "O(T_existing_render) when admitted; O(1) while clear is active",
+      "auxiliarySpace": "O(S_existing_render) when admitted; O(1) for rejected clear-time callback",
+      "assumptionsAndExternalCosts": "Adds only early rejection while the shared clear marker remains incomplete, preventing native/cancellation reentry from admitting new producers into its captured drain. Existing regional tile selection, source/domain identity, prepare/apply callbacks, camera/view/localization and pixel rendering remain unchanged external work; those nested authored callbacks have no changed bytes.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "callable": "IsMapCurrent",
+      "kind": "expression method",
+      "componentChange": "Adds active-clear rejection to existing exact generation/original-row/snapshot/cancellation authority. No registry-wide HasPending or path-based authority. Existing scalar/identity tests are constant-time.",
+      "line": 1311,
+      "endLine": 1315,
+      "sourceSha256": "1f74f574b965be12cde3d07c75c86f7e3174c03d87814d8cd79a0b0bf6b4e831",
+      "callableSha256": "db21af02d313fe84ee6f41a94295367c06405793c4c3f33e75b697feb8af197f",
+      "callableByteOffset": 59005,
+      "callableByteLength": 382,
+      "bodySha256": "2d3929054dab1d329d04b8da88368671aee490d566be80fa073a29d779662c05",
+      "bodyByteOffset": 59048,
+      "bodyByteLength": 338,
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Adds active-clear rejection to existing exact generation/original-row/snapshot/cancellation authority. No registry-wide HasPending or path-based authority. Existing scalar/identity tests are constant-time.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "callable": "ClearTwoDimensionalAsync",
+      "kind": "method",
+      "componentChange": "Every call increments map/render generations immediately. Publishes TaskCompletionSource before invoking asynchronous core/cancellation/native callbacks; overlapping/reentrant clears return the same complete task. Core may execute synchronously before its first incomplete await, so initial caller latency includes that prefix and external cleanup. This is a deliberate coalescing/admission repair, not unchanged overlap behavior.",
+      "line": 1321,
+      "endLine": 1333,
+      "sourceSha256": "1f74f574b965be12cde3d07c75c86f7e3174c03d87814d8cd79a0b0bf6b4e831",
+      "callableSha256": "c588f4037e31eba31936e46b072438fb295f0ac813011b9dc07d23abc90f281e",
+      "callableByteOffset": 59851,
+      "callableByteLength": 467,
+      "bodySha256": "017bd59d77e876c1d8c9d3c4826cfe253c93578906dd9bf0e76fa57d80f6bc09",
+      "bodyByteOffset": 59896,
+      "bodyByteLength": 422,
+      "time": "O(T_retirement) for the returned operation; O(1) when joining its existing marker",
+      "auxiliarySpace": "O(1) wrapper/marker plus S_retirement",
+      "assumptionsAndExternalCosts": "Every call increments map/render generations immediately. Publishes TaskCompletionSource before invoking asynchronous core/cancellation/native callbacks; overlapping/reentrant clears return the same complete task. Core may execute synchronously before its first incomplete await, so initial caller latency includes that prefix and external cleanup. This is a deliberate coalescing/admission repair, not unchanged overlap behavior.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "callable": "CompleteTwoDimensionalRetirementAsync",
+      "kind": "method",
+      "componentChange": "Passively registers current map lease/producers before disconnecting them, snapshots only pending first attempts before callbacks/awaits, and joins preparation before old-failed registry retries. A failed drain or native clear leaves first-attempt handles reachable. Captured clear/drain failures retain original single object/stack; both failures produce one explicit aggregate and block all resource release. All tile siblings settle before any encompassing lease retry/first attempt. Marker completes only after both stages; no newer map can join either registry meanwhile. No global pending observation controls correctness. Catch publishes original failure object on shared task; cancellation exception/token remain observable, with a faulted shared marker rather than compiler-generated canceled task state.",
+      "line": 1338,
+      "endLine": 1385,
+      "sourceSha256": "1f74f574b965be12cde3d07c75c86f7e3174c03d87814d8cd79a0b0bf6b4e831",
+      "callableSha256": "77b0cc87cc98efc67a23c9046619ffb8c8460aff0086010ac30661216714f77f",
+      "callableByteOffset": 60678,
+      "callableByteLength": 2056,
+      "bodySha256": "acfaf6360a661534b06e2ec97dd5d67ac81308589ae1a2f47645672ac4e6e479",
+      "bodyByteOffset": 60773,
+      "bodyByteLength": 1961,
+      "time": "Expected O(K + P_T + P_L + F_T + P_T^2 + F_L + P_L^2 + T_drain + T_native + T_tile_close + T_lease_close)",
+      "auxiliarySpace": "O(K + P_T + P_L + F_T + F_L + S_drain + S_native + S_cleanup + S_error)",
+      "assumptionsAndExternalCosts": "Passively registers current map lease/producers before disconnecting them, snapshots only pending first attempts before callbacks/awaits, and joins preparation before old-failed registry retries. A failed drain or native clear leaves first-attempt handles reachable. Captured clear/drain failures retain original single object/stack; both failures produce one explicit aggregate and block all resource release. All tile siblings settle before any encompassing lease retry/first attempt. Marker completes only after both stages; no newer map can join either registry meanwhile. No global pending observation controls correctness. Catch publishes original failure object on shared task; cancellation exception/token remain observable, with a faulted shared marker rather than compiler-generated canceled task state.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "callable": "RetireMapTileSourcesAsync",
+      "kind": "method",
+      "componentChange": "After caller-proven drain, retries only old failed Shared owners before any captured first attempt. Removes each pending handle only when its first attempt begins; new failures remain solely in Shared registry for a later explicit clear. Every captured tile sibling is attempted despite another failure. Original Level map tile retirement failed. aggregate prefix remains; Shared multiple-retry failures may appear as a nested aggregate and are not indiscriminately flattened. Pending-list Remove costs O(P_T), hence quadratic worst case; no false linear claim.",
+      "line": 1391,
+      "endLine": 1407,
+      "sourceSha256": "1f74f574b965be12cde3d07c75c86f7e3174c03d87814d8cd79a0b0bf6b4e831",
+      "callableSha256": "9a5018f76354c2c68ce6fd48dfa21bc73ef92251351b05b9d6f79deb6a4da887",
+      "callableByteOffset": 63221,
+      "callableByteLength": 757,
+      "bodySha256": "35230406fcfd45fb07d681ea320b3abff45cf9df1ae1b516560660f8e99c956a",
+      "bodyByteOffset": 63313,
+      "bodyByteLength": 665,
+      "time": "Expected O(F_T + P_T^2 + T_tile_close)",
+      "auxiliarySpace": "O(F_T + P_T + S_cleanup + S_error)",
+      "assumptionsAndExternalCosts": "After caller-proven drain, retries only old failed Shared owners before any captured first attempt. Removes each pending handle only when its first attempt begins; new failures remain solely in Shared registry for a later explicit clear. Every captured tile sibling is attempted despite another failure. Original Level map tile retirement failed. aggregate prefix remains; Shared multiple-retry failures may appear as a nested aggregate and are not indiscriminately flattened. Pending-list Remove costs O(P_T), hence quadratic worst case; no false linear claim.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "callable": "RetireMapLeasesAsync",
+      "kind": "method",
+      "componentChange": "Called only after complete successful tile stage. Old failed lease retry precedes captured first attempts, all lease siblings are visited, and each original lease remains in Shared ownership after failure. Original Level map source retirement failed. aggregate prefix remains; no same-call retry of a newly failed owner, no unrelated active map release, and no source/root lease creation or identity change.",
+      "line": 1413,
+      "endLine": 1428,
+      "sourceSha256": "1f74f574b965be12cde3d07c75c86f7e3174c03d87814d8cd79a0b0bf6b4e831",
+      "callableSha256": "5d89258ee4287e14dc3daeed95c2b1ede26843ab8e7fce44bc3f86c55af57224",
+      "callableByteOffset": 64437,
+      "callableByteLength": 635,
+      "bodySha256": "f40f9e6504aac9ce10f03f55d316e8388259885e7d434cb639d3963315c098c3",
+      "bodyByteOffset": 64524,
+      "bodyByteLength": 548,
+      "time": "Expected O(F_L + P_L^2 + T_lease_close)",
+      "auxiliarySpace": "O(F_L + P_L + S_cleanup + S_error)",
+      "assumptionsAndExternalCosts": "Called only after complete successful tile stage. Old failed lease retry precedes captured first attempts, all lease siblings are visited, and each original lease remains in Shared ownership after failure. Original Level map source retirement failed. aggregate prefix remains; no same-call retry of a newly failed owner, no unrelated active map release, and no source/root lease creation or identity change.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    }
+  ]
+}

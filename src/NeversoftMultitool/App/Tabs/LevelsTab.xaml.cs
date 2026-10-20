@@ -6,6 +6,8 @@ using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.Core.Maps;
+using Slfx77.Multitool.Core.Lifetime;
+using System.Runtime.ExceptionServices;
 using Slfx77.Multitool.WinUI.Localization;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -69,9 +71,12 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private readonly LatestOnlyJob _mapPreparation = new(1);
     private readonly Lock _mapRenderGate = new();
-    private readonly List<MediaInputLease> _retiringMapLeases = [];
+    private readonly RetainedAsyncDisposal _retiringMapLeases = new();
+    private readonly List<IAsyncDisposable> _pendingMapLeaseAttempts = [];
     private readonly Dictionary<Level2DLayer, RegionalMapRasterTileSource> _mapTileSources = [];
-    private readonly List<RegionalMapRasterTileSource> _retiringMapTileSources = [];
+    private readonly RetainedAsyncDisposal _retiringMapTileSources = new();
+    private readonly List<IAsyncDisposable> _pendingMapTileAttempts = [];
+    private Task? _mapClearTask;
     private readonly Dictionary<Level2DLayer, (MapPoint Center, double Scale)> _mapViews = [];
     private MediaInputLease? _mapLease;
     private MeshFileEntry? _mapEntry;
@@ -1190,7 +1195,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// <returns>Completion after bounded preparation and current-only shared map publication.</returns>
     private async Task RenderTwoDimensionalAsync()
     {
-        if (_level2D is not { } source || _mapDomain is not { } domain ||
+        if (_mapClearTask is { IsCompleted: false } ||
+            _level2D is not { } source || _mapDomain is not { } domain ||
             _mapSnapshot is not { } snapshot || _mapOccurrence is not { } occurrence)
         {
             return;
@@ -1303,53 +1309,95 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// <param name="generation">The map binding captured before preparation.</param>
     /// <returns>True while the same original row and uncanceled snapshot own presentation.</returns>
     private bool IsMapCurrent(long generation) => !_disposed && !_resettingBrowser &&
+        _mapClearTask is not { IsCompleted: false } &&
         generation == _mapGeneration && ReferenceEquals(_mapEntry, _browser.SelectedEntry) &&
         _mapSnapshot is { } snapshot && ReferenceEquals(snapshot, _previewSnapshot) &&
         !snapshot.CancellationToken.IsCancellationRequested;
 
-    /// <summary>Clears native references, cancels and drains preparation, then retires the exact nested-source leases.</summary>
-    /// <returns>Completion after source ownership ends; failed leases remain available for retry.</returns>
-    private async Task ClearTwoDimensionalAsync()
+    /// <summary>Invalidates map publication and shares complete retirement with overlapping native clear requests.</summary>
+    /// <returns>The marker published before callbacks, retained through preparation and both cleanup stages.</returns>
+    /// <remarks>Every request invalidates generations immediately. A new map must await this complete clear and
+    /// recheck its original selection/source authority before it acquires inputs.</remarks>
+    private Task ClearTwoDimensionalAsync()
     {
         ++_mapGeneration;
         ++_mapRenderGeneration;
-        if (_mapLease is { } lease)
+        if (_mapClearTask is { IsCompleted: false } active)
         {
-            _retiringMapLeases.Add(lease);
-            _mapLease = null;
+            return active;
         }
-        foreach (var tiles in _mapTileSources.Values)
-        {
-            _retiringMapTileSources.Add(tiles);
-        }
-        _mapTileSources.Clear();
-        var tileSources = _retiringMapTileSources.ToArray();
-        var leases = _retiringMapLeases.ToArray();
-        var drain = _mapPreparation.CancelAndDrainAsync();
-        MapViewer.Clear();
-        _level2D = null;
-        _mapEntry = null;
-        _mapSnapshot = null;
-        _mapDomain = null;
-        _mapOccurrence = null;
-        _mapViews.Clear();
-        await drain;
-        await RetireMapTileSourcesAsync(tileSources);
-        await RetireMapLeasesAsync(leases);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _mapClearTask = completion.Task;
+        _ = CompleteTwoDimensionalRetirementAsync(completion);
+        return completion.Task;
     }
 
-    /// <summary>Stops and joins retained tile producers before their original source leases can retire.</summary>
-    /// <param name="sources">Only producers captured before the current map was cleared.</param>
-    /// <returns>Completion after all captured producers and their failed-input cleanup finish.</returns>
-    /// <exception cref="AggregateException">One or more producers remain retained for explicit cleanup retry.</exception>
-    /// <remarks>Shared map clearing cancels tile requests but does not await them. Failed producers and
-    /// encompassing source leases remain referenced for the existing window retry workflow.</remarks>
-    private async Task RetireMapTileSourcesAsync(IReadOnlyList<RegionalMapRasterTileSource> sources)
+    /// <summary>Captures only the retiring map, drains its users and retires all tile siblings before source leases.</summary>
+    /// <param name="completion">The shared clear marker published before any cancellation or native callback.</param>
+    /// <returns>Completion after publishing the original or aggregated retirement outcome.</returns>
+    private async Task CompleteTwoDimensionalRetirementAsync(TaskCompletionSource completion)
+    {
+        try
+        {
+            if (_mapLease is { } lease)
+            {
+                _pendingMapLeaseAttempts.Add(_retiringMapLeases.Own(lease)!);
+                _mapLease = null;
+            }
+            foreach (var tiles in _mapTileSources.Values)
+            {
+                _pendingMapTileAttempts.Add(_retiringMapTileSources.Own(tiles)!);
+            }
+            _mapTileSources.Clear();
+            var tileAttempts = _pendingMapTileAttempts.ToArray();
+            var leaseAttempts = _pendingMapLeaseAttempts.ToArray();
+            var drain = _mapPreparation.CancelAndDrainAsync();
+            ExceptionDispatchInfo? clearFailure = null;
+            try
+            {
+                MapViewer.Clear();
+                _level2D = null;
+                _mapEntry = null;
+                _mapSnapshot = null;
+                _mapDomain = null;
+                _mapOccurrence = null;
+                _mapViews.Clear();
+            }
+            catch (Exception failure) { clearFailure = ExceptionDispatchInfo.Capture(failure); }
+            try { await drain; }
+            catch (Exception drainFailure)
+            {
+                if (clearFailure is not null)
+                {
+                    throw new AggregateException("Level map clearing and preparation retirement failed.",
+                        clearFailure.SourceException, drainFailure);
+                }
+                throw;
+            }
+            clearFailure?.Throw();
+            // Retry old failures only after the captured users drain and before any first attempt.
+            // The complete shared clear blocks a newer map from entering either retirement registry.
+            await RetireMapTileSourcesAsync(tileAttempts);
+            await RetireMapLeasesAsync(leaseAttempts);
+            completion.TrySetResult();
+        }
+        catch (Exception failure) { completion.TrySetException(failure); }
+    }
+
+    /// <summary>Visits old failed tile cleanup and every captured first attempt before allowing source release.</summary>
+    /// <param name="attempts">Only first-attempt handles captured before cancellation and native callbacks.</param>
+    /// <returns>Completion after all tile siblings settle, with failed owners retained by Shared for explicit retry.</returns>
+    /// <exception cref="AggregateException">One or more tile producers still require cleanup.</exception>
+    private async Task RetireMapTileSourcesAsync(IReadOnlyList<IAsyncDisposable> attempts)
     {
         List<Exception> failures = [];
-        foreach (var source in sources)
+        try { await _retiringMapTileSources.RetryFailedAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        foreach (var attempt in attempts)
         {
-            try { await source.DisposeAsync(); _retiringMapTileSources.Remove(source); }
+            // Remove only when the first attempt begins; a failed preparation drain leaves this queue reachable.
+            _pendingMapTileAttempts.Remove(attempt);
+            try { await attempt.DisposeAsync(); }
             catch (Exception error) { failures.Add(error); }
         }
         if (failures.Count > 0)
@@ -1358,15 +1406,19 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
     }
 
-    /// <summary>Retires each captured lease once, retaining failed final owners for explicit retries.</summary>
-    /// <param name="leases">Only the leases captured before their preparation drain began.</param>
-    /// <returns>Completion after all retained lease attempts; multiple failures are aggregated.</returns>
-    private async Task RetireMapLeasesAsync(IReadOnlyList<MediaInputLease> leases)
+    /// <summary>Visits captured source leases only after every captured tile producer retires successfully.</summary>
+    /// <param name="attempts">Only first-attempt handles captured before the preparation drain.</param>
+    /// <returns>Completion after old failed leases and all captured first attempts settle.</returns>
+    /// <exception cref="AggregateException">One or more original leases remain retained for explicit retry.</exception>
+    private async Task RetireMapLeasesAsync(IReadOnlyList<IAsyncDisposable> attempts)
     {
         List<Exception> failures = [];
-        foreach (var lease in leases)
+        try { await _retiringMapLeases.RetryFailedAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        foreach (var attempt in attempts)
         {
-            try { await lease.DisposeAsync(); _retiringMapLeases.Remove(lease); }
+            _pendingMapLeaseAttempts.Remove(attempt);
+            try { await attempt.DisposeAsync(); }
             catch (Exception error) { failures.Add(error); }
         }
         if (failures.Count > 0)
