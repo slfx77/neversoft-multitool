@@ -14,7 +14,17 @@ public sealed partial class ProbeApplication : Application
     /// <remarks>The parameterless constructor is available to generated XAML metadata; launch requires explicit probe context.</remarks>
     public ProbeApplication()
     {
+        UnhandledException += OnUnhandledException;
         InitializeComponent();
+    }
+
+    /// <summary>Retains native launch diagnostics without handling or accepting the original failure.</summary>
+    /// <param name="sender">The native application reporting its unhandled failure.</param>
+    /// <param name="args">The original exception and XAML diagnostic; Handled remains unchanged.</param>
+    private static void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs args)
+    {
+        Console.Error.WriteLine($"Native probe unhandled XAML/WinRT failure (0x{args.Exception.HResult:X8}): {args.Message}");
+        Console.Error.WriteLine(args.Exception);
     }
 
     /// <summary>Initializes actual compiled resources and retains the explicit evidence destination and window callback.</summary>

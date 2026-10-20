@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "status": "source-only; unbuilt and unexecuted diagnostic successor",
+  "source": "tools/validation/video-browser-retirement-probe/ProbeApplication.xaml.cs",
+  "fileSha256": "22c489f9449b95685c685341dfba8b1848758a2f95b94f7edba0e73d4261fb9c",
+  "recordedUtc": "2026-10-20T08:10:13.822358+00:00",
+  "trigger": "Actual R6 native process74152 exited0xC000027B before observations with empty redirected logs. Exact graph/build/source binding had passed.",
+  "scope": "Only the constructor subscription and new diagnostic handler; no repository-wide callable completeness claim.",
+  "behavior": "Retain native unhandled exception diagnostics without setting Handled, changing assertions, retrying or converting the crash into success.",
+  "callables": [
+    {
+      "callable": "ProbeApplication..ctor()",
+      "sourceStartLine": 15,
+      "sourceEndLine": 19,
+      "sourceSha256": "26105581299219a99681b2e741318c1fc396bfb663c26c9b528fd117afa77f15",
+      "inputVariables": [
+        "native launch context"
+      ],
+      "time": "O(1) own subscription plus existing InitializeComponent external work",
+      "space": "O(1) own event subscription",
+      "assumptionsAndExternalCosts": "Existing compiled XAML initialization cost and resource failures are unchanged."
+    },
+    {
+      "callable": "ProbeApplication.OnUnhandledException(object, UnhandledExceptionEventArgs)",
+      "sourceStartLine": 24,
+      "sourceEndLine": 28,
+      "sourceSha256": "0035ebbf05801c1e2a66c727cc5c8e23a921ea3c96c8ca9c1cfb174ac149380f",
+      "inputVariables": [
+        "original exception",
+        "original message",
+        "redirected stderr sink"
+      ],
+      "time": "O(1) own dispatch; exception formatting and output cost depend on diagnostic length and sink",
+      "space": "O(diagnostic text length), excluding external exception overrides and console buffering",
+      "assumptionsAndExternalCosts": "Exception.ToString and redirected Console.Error are external costs; Handled is never changed and no receipt is accepted here."
+    }
+  ],
+  "acceptance": "New source requires its own probe-only build, source binding and native run. No Audio9 observation passed at R6."
+}
