@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "scope": "NMT PSS decoder wrapper retirement: reentrant coalescing, exact failed/canceled cleanup and explicit retry",
+  "status": "PORTABLE_AND_WINDOWS_COMPONENT_QUALIFICATION_ACCEPTED",
+  "sourceBaseCommit": "e3a6901fe1e2bbdfd7e0dd52ee04443708afb786",
+  "sharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "sourceState": "Source-bound candidate changes over the recorded base; this document does not identify the base commit alone as containing the repair.",
+  "sourceSha256": {
+    "src/NeversoftMultitool/Core/Formats/Audio/PssDecodedMediaDecoder.cs": "55d785a62cff7f2a057b28572ee57baa77f93c5ab39b142a4a4573f4d0c4144c",
+    "tests/NeversoftMultitool.Tests/Core/Formats/Audio/PssDecoderRetirementTests.cs": "a106326c1e1f2aa057dfe36ad0ceb8edf4645ed5ed7140f34eab8a17dc361a41",
+    "docs/complexity/pss-decoder-retirement-20261020.json": "c9fb317d8803126e67d1bb71447239f0a81f10a0446b14d192610f5db2d372b8"
+  },
+  "portable": {
+    "accepted": true,
+    "runtime": {
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-pss-retirement-20261020/runtime-build.log.json",
+        "sha256": "4013c47f29d569d6fa641243a657bb3a596e643c97fc8161a3b839483ac291ac"
+      },
+      "warnings": 313,
+      "errors": 0,
+      "exitCode": 0,
+      "affectedDiagnostics": 0,
+      "analyzerProfile": "Full",
+      "retainedWithoutRebuild": true
+    },
+    "testsBuild": {
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-pss-retirement-20261020/qualification-r3/tests-build.log.json",
+        "sha256": "4fda3c33ef9198e6a87b7faf1601325003995ad39c017d798d4d7dd126db6a18"
+      },
+      "warnings": 643,
+      "errors": 0,
+      "exitCode": 0,
+      "affectedDiagnostics": 0,
+      "analyzerProfile": "Full"
+    },
+    "cases": {
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-pss-retirement-20261020/qualification-r3/case-result.json",
+        "sha256": "8f8ad0b31e7f71754632f95dfc6cba1181de1cd5f08f3fe59d84cb140ea4cda2"
+      },
+      "xml": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-pss-retirement-20261020/qualification-r3/cases.xml",
+        "sha256": "2b707a6edc1b20c47258737d2cc727769c9a54d550b19c1b6f455a83c3ff394c"
+      },
+      "passed": 19,
+      "failed": 0,
+      "skipped": 0,
+      "methods": 12,
+      "durationSeconds": 0.477,
+      "newRetirementCases": 3,
+      "newRetirementMethods": 2
+    },
+    "sourceBinding": {
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-pss-retirement-20261020/qualification-r3/portable-source-correspondence.json",
+        "sha256": "50194935a7e78631e6eb3aa815642221ac4e26c9201ff48952e20ed7203b3514"
+      },
+      "accepted": true,
+      "uniqueDocuments": 5,
+      "occurrences": 7
+    },
+    "process": {
+      "processId": 26584,
+      "processCreationUtc": "2026-10-20T20:43:32.4383631Z",
+      "exitCode": 0,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "timedOut": false
+    }
+  },
+  "retainedRejectedAttempts": [
+    {
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-pss-retirement-20261020/tests-build.log.json",
+        "sha256": "719735096ae8f14212a3240cf2ab5d61c30b1d03d377be407510a55e7bc04373"
+      },
+      "exitCode": 0,
+      "warnings": 645,
+      "errors": 0,
+      "accepted": false,
+      "actionableFindingCount": 2,
+      "reason": "Two S5034 findings rejected scoped quality despite successful compilation; preserved without suppression."
+    },
+    {
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-pss-retirement-20261020/qualification-r2/tests-build.log.json",
+        "sha256": "9b890cea81812ad0c25e0ea3c3429eb6a3a380933786ae282bb8ef157a23a6b2"
+      },
+      "exitCode": 0,
+      "warnings": 645,
+      "errors": 0,
+      "accepted": false,
+      "actionableFindingCount": 2,
+      "reason": "Two S5034 findings rejected scoped quality despite successful compilation; preserved without suppression."
+    }
+  ],
+  "WindowsPending": false,
+  "windows": {
+    "accepted": true,
+    "status": "TERMINAL_BUILD_AND_SOURCE_BINDING_ACCEPTED",
+    "receipt": {
+      "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-pss-retirement-20261020/qualification-r3/windows-build.log.json",
+      "sha256": "ee21c7a449508f3224d5bd341c16db281cf58998358313ede7ec7e7f8d789a65"
+    },
+    "sourceBinding": {
+      "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-pss-retirement-20261020/qualification-r3/windows-source-correspondence.json",
+      "sha256": "0a1c91b40280be8ef5645fe0b5a5f551af7a76e334c1567297d07dac2235e5bf",
+      "accepted": true,
+      "uniqueDocuments": 2,
+      "occurrences": 4
+    },
+    "logSha256": "cb27c06e8db820399b19aa6bf70b06b4a4485fb19ae639068e2ddb1e10d955d4",
+    "exitCode": 0,
+    "warnings": 293,
+    "errors": 0,
+    "affectedDiagnostics": 0,
+    "actionableFindingCount": 0,
+    "framework": "net10.0-windows10.0.19041.0",
+    "analyzerProfile": "Full",
+    "startedUtc": "2026-10-20T20:43:51.7621584+00:00",
+    "finishedUtc": "2026-10-20T20:47:11.0123725+00:00",
+    "guiVerified": false
+  },
+  "overallAccepted": true,
+  "limitations": [
+    "Synthetic consumer lifetime regression and existing focused provider cases; not actual PSS playback, codec fidelity, listening, corpus or GUI acceptance.",
+    "First-frame copying, timestamps, codec selection and seek rules are unchanged by this ownership repair.",
+    "Inherited diagnostic debt remains; zero affected findings does not establish a warning-free application.",
+    "Whole-application acceptance, platform rollout and release readiness remain separate gates; accepted Windows compilation/source binding is not GUI or actual PSS playback evidence."
+  ],
+  "guiVerified": false,
+  "releaseReady": false,
+  "acceptanceScope": "Focused PSS retirement component: portable runtime/test builds, exact 19-case consumer/provider cohort, and Windows build/source correspondence only."
+}

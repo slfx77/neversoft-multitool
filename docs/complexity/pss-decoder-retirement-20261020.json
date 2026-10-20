@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "scope": "PSS decoder retirement repair only: constructor, DisposeAsync, two bounded consumer regression methods and their Task bridge",
+  "status": "SOURCE_REVIEW_ONLY_R3_ASSERTION_CALLBACK_FIX_UNBUILT_UNEXECUTED_RUNTIME_FULL_RETAINED",
+  "requirements": [
+    "Reuse existing Shared MediaInputOwner for one owned child; close admission and clear the buffered first frame before child callbacks.",
+    "Coalesce reentrant disposal, retry exact failed or canceled child retirement, and never repeat successful retirement.",
+    "No review claim for unchanged PSS parsing, provider admission, other consumers, repository-wide complexity, GUI or corpus acceptance."
+  ],
+  "variables": {
+    "T": "Number of tracks enumerated by the existing first-frame constructor validation",
+    "P": "Logical bytes in the optional admitted RGBA first frame; P <= 67108864 (64 MiB)",
+    "K": "Maximum compared track-identity string length; treated as bounded for the ordinary O(T+P) constructor expression",
+    "C": "External child DisposeAsync work/latency for a given attempt, including its owned prerequisites",
+    "A": "Number of explicit retirement attempts; one child, completed success is not repeated"
+  },
+  "costProfiles": {
+    "constructor": {
+      "time": "Existing O(T+P) validation/copy with bounded identity comparisons; O(T*K+P) if identity string length varies. Added one-resource owner construction is O(1). Without a first frame, local construction is O(1).",
+      "space": "Existing O(P) first-frame copy, capped at 64 MiB, plus O(1) one-resource owner/reference arrays and scalar state. The child and its original buffers remain externally owned through the wrapper."
+    },
+    "retirement": {
+      "time": "O(1) local close/clear/delegation per call, plus existing Shared lock/scheduling and ordered child cost C. Across A explicit attempts O(A + sum(C)); simultaneous/reentrant calls join the active attempt.",
+      "space": "O(1) local and Shared single-owner/task state. The failed child remains retained for retry; no new media or complete-payload copy."
+    },
+    "reentrantTest": {
+      "time": "Fixed synthetic one-track/one-pixel case. One child priming read, fixed admission assertions, three parent disposal calls including the callback, one successful child close and two joined task waits. All callback and assertion thunks are included; test/scheduler latency is external.",
+      "space": "O(1) fixed four-byte frame/copy, float[1], decoder/owner/task references and authored closures/assertion state; no corpus/tool/process/input-file work."
+    },
+    "retryTest": {
+      "time": "Two fixed theory cases (IOException and original-token cancellation), each with three parent disposal calls, exactly two child attempts, fixed closed-admission/error assertions and one successful retry wait. Retire callback and all assertion/Record thunks are included.",
+      "space": "O(1) one-track fixture, one authored exception, fixed tasks/closures/assertions and scalar state; no frame/payload array or corpus enumeration."
+    },
+    "retirementTaskBridge": {
+      "time": "O(1) local call and one AsTask consumption of a fresh ValueTask, plus the existing delegated parent/Shared/child retirement costs; no Task.Run, waiting loop or additional scheduling.",
+      "space": "O(1) task reference; AsTask exposes the original Task-backed retirement attempt, preserving the coalescing assertion. Any completed ValueTask conversion is fixed-size."
+    }
+  },
+  "assumptions": [
+    "Existing caller/session serialization still governs media read/seek operations; this repair does not establish general thread safety for the wrapper.",
+    "External decoder Description/Selection access and track-ID equality do not launch unbounded work; arbitrary provider costs are excluded from local bounds.",
+    "The existing Shared owner publishes its async retirement before child callbacks, coalesces active attempts and advances its ordered index only after child success.",
+    "TestContext cancellation may terminate joined waits; test callbacks never await reentrant disposal inline and never launch SDK/native/corpus work."
+  ],
+  "externalCosts": [
+    "Actual child decoder disposal and retained input/process/resource retirement, including arbitrary failure, cancellation or stalled external I/O.",
+    "Shared MediaInputOwner lock contention, task scheduling and ordered retirement implementation; reviewed here only as the existing delegated contract.",
+    "xUnit assertions/exception recording, runtime allocation and scheduling; no measured performance or execution claim."
+  ],
+  "callableSpanRule": "Exact UTF-8 source bytes from the declaration modifier through its matching closing brace or expression-body semicolon, excluding preceding attributes/XML comments; nested callback and assertion lambdas are included in their enclosing declaration.",
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/PssDecodedMediaDecoder.cs",
+      "sha256": "55d785a62cff7f2a057b28572ee57baa77f93c5ab39b142a4a4573f4d0c4144c",
+      "bytes": 8007,
+      "changedOrNewCallables": [
+        {
+          "name": "PssDecodedMediaDecoder",
+          "kind": "constructor_declaration",
+          "line": 27,
+          "endLine": 45,
+          "byteOffset": 1528,
+          "byteLength": 1121,
+          "sha256": "fbfca257bbef7d5a7c1053decc7f9bee084503360f26a7937ffb8845053401f2",
+          "costProfile": "constructor",
+          "includedWork": "Existing track predicate, first-frame validation and copy; added single-child MediaInputOwner construction."
+        },
+        {
+          "name": "DisposeAsync",
+          "kind": "method_declaration",
+          "line": 132,
+          "endLine": 137,
+          "byteOffset": 7322,
+          "byteLength": 141,
+          "sha256": "7940f389e6e16f23562761481a9dcd45efbd37c158117f33c94dd36e934ad1c7",
+          "costProfile": "retirement",
+          "includedWork": "Admission closes and primed frame clears before delegating to the existing single-child owner."
+        }
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/PssDecoderRetirementTests.cs",
+      "sha256": "a106326c1e1f2aa057dfe36ad0ceb8edf4645ed5ed7140f34eab8a17dc361a41",
+      "bytes": 4170,
+      "changedOrNewCallables": [
+        {
+          "name": "ReentrantChildRetirementJoinsParentAttempt",
+          "kind": "method_declaration",
+          "line": 13,
+          "endLine": 44,
+          "byteOffset": 544,
+          "byteLength": 1324,
+          "sha256": "6bfd8ac838a3098ff1b05055d542c56f648f1345a67191392e5f1f312ac9307e",
+          "costProfile": "reentrantTest",
+          "includedWork": "Retire Action<int> callback, Task bridge calls, closed-read assertion lambdas and joined task checks are all included. Closed-admission assertion callbacks await each fresh ReadVideoAsync/ReadAudioAsync ValueTask once directly; no repeated AsTask projection."
+        },
+        {
+          "name": "FailedChildRetirementCanRetryWithoutRepeatingSuccess",
+          "kind": "method_declaration",
+          "line": 52,
+          "endLine": 82,
+          "byteOffset": 2283,
+          "byteLength": 1446,
+          "sha256": "8e229d0d82df5ac9beb450d838860dfbb7c206a4b009f6a2d7416fac76ae6411",
+          "costProfile": "retryTest",
+          "includedWork": "Both InlineData cases, Retire Action<int>, Task bridge calls, Record.ExceptionAsync thunk and admission assertion lambdas are all included. Closed-admission assertion callbacks await each fresh ReadVideoAsync/ReadAudioAsync ValueTask once directly; no repeated AsTask projection."
+        },
+        {
+          "name": "RetireAsync",
+          "kind": "method_declaration",
+          "line": 87,
+          "endLine": 87,
+          "byteOffset": 4068,
+          "byteLength": 99,
+          "sha256": "36960210339381e869ec19b497936869c477ca2bd3baee7a27646b52aa0c9cf6",
+          "costProfile": "retirementTaskBridge",
+          "includedWork": "Consumes one freshly returned ValueTask with AsTask once; callers may retain and join the resulting Task without re-consuming a ValueTask."
+        }
+      ]
+    }
+  ],
+  "referencedContractBindings": [
+    {
+      "repository": "canonical Shared (read-only contract reference, not a pin or qualification claim)",
+      "path": "src/Slfx77.Multitool.Core/Media/MediaInputOwner.cs",
+      "sha256": "124882d43f367b776621dd28cee08b9e81f277dd9fa1a1a35ea5895c3739c51d"
+    },
+    {
+      "repository": "canonical Shared (read-only contract reference, not a pin or qualification claim)",
+      "path": "src/Slfx77.Multitool.Media/Playback/DecodedMediaSessionLimits.cs",
+      "sha256": "760deb9b9dc6b1b900a582755adbcd2486efe169af2f5eb6dad50e272f818320"
+    }
+  ],
+  "testCohort": {
+    "cases": 3,
+    "methods": 2,
+    "executedByThisReview": false
+  },
+  "qualificationContext": {
+    "runtime": "Parent-reported Full build 313 warnings, zero errors and zero affected diagnostics is retained; runtime source binding is unchanged.",
+    "priorTestBuild": "Parent-reported Full SDK exit 0, 645 warnings and zero compile errors; scoped quality rejected two S5034 callback sites before this repair.",
+    "currentTestRepair": "Root changed the six closed-admission assertion callbacks to directly await their fresh read ValueTasks. Private retirement Task bridge and every assertion remain; exact same-task/exception identity and three cases/two test methods are preserved. This successor is unbuilt/unexecuted by this review.",
+    "r2TestBuild": "Parent-reported Full SDK exit 0, 645 warnings and zero compile errors; scoped quality still rejected two S5034 repeated closed-read assertion projections after the Task bridge repair."
+  }
+}
