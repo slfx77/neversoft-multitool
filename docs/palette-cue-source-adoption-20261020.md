@@ -74,3 +74,5 @@ localization, control or navigation design changes were introduced.
 Builds and portable tests are component evidence, not native playback, human listening,
 complete migration, platform publication or release acceptance. Historical failed
 receipts remain under canonical Shared TestOutput/nmt-palette-cue-streaming-20261020.
+
+[Source-bound qualification](validation/palette-cue-source-qualification-20261020.json) records implementation checkpoint e90c444c and the exact retained evidence.

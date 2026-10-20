@@ -1,0 +1,125 @@
+{
+  "schema": "nmt-palette-cue-qualified-component-v1",
+  "recordedUtc": "2026-10-20T19:56:20.152831+00:00",
+  "implementationCommit": "e90c444c00ca7853d443e6c55bdba976209fb2af",
+  "workingTreeBaseAtBuild": "32e1a6110d35325179af86c8afacb1029f1fadb3",
+  "sharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "committedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "qualifiedSourceRawHashes": {
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Mobile/MascotCapsuleTexture.cs": "4f9461755d1522058e91324e2d8dd936fdfb40e1fd02f943f1bb5de6621d3420",
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Mesh/Conversion/MascotCapsuleGeometryWriter.cs": "1835c8c131aa05af158ff72a1c379c3293144bdbb1e5f48def4511458bdcbedd",
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/SfxExtractor.cs": "44ee808fddb85989814d3270ad4743cdf5d89d57cab96db69b98280b73d45c50",
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/SfxSourceExtractor.cs": "b6626a1eb98a65feeeaeabc96e03fb433a874b3847dc41ccc69614b5ef30d1e3",
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/VabExtractor.cs": "bd1a1f0de17f3be7997772b5851b06d862f1bdec7019fca0862650f958b34572",
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs": "f5776ab6d51b56a0c5fe968fa54e40fec1a16092b3be53384ddfd24f4d4b38e9",
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/AudioSourceInput.cs": "5a46b6867f569760ba4b45fb2b1e3949af1b5912dc80cdb5dce997a5d505c11d",
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/App/Tabs/AudioConverterTabOperations.cs": "e6e596f6a9faccad48ec784670ab48275e88455071949e377e1fb78611da94aa",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Mobile/MascotCapsuleModelTests.cs": "203ff345c43c6085a1090260018d571d26343ce540f4ca2f9361f7a8386f7178",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxSourcePreviewTests.cs": "7b61ab3af07c8fd4012197f93937a5e52d0d9c7ac1902371d4a811f56fe75dea",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxResolutionTests.cs": "8985eccba8f27a86814de102559643464a57041aba99c072a5d42843b802f4e8",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxVabMetadataPrefixTests.cs": "d671666a6d9f4b554eef6714896045e208281975cf3433d43c3b9b4ba4f0774a",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceInputBoundedAdmissionTests.cs": "4b806ba6dc146c8dd0d74c4dc6ef986f973a9f449883b065f14459d55c01941e",
+    "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Media/Images/PixelBuffers.cs": "62f43e76985a130e4adb82d41d8e0caf33d1ae59c59c6aa7d424027cbb63bd03",
+    "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Core/Media/MediaInputOwner.cs": "124882d43f367b776621dd28cee08b9e81f277dd9fa1a1a35ea5895c3739c51d"
+  },
+  "sourceHashesUnchangedAfterCheckpoint": true,
+  "inputFreeze": {
+    "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-palette-cue-streaming-20261020\\qualification-r3\\inputs.json",
+    "sha256": "a06a95070058243954982b4eca96e66c1951d760cb32068bb0e0b98bcc093764"
+  },
+  "portableFunctional": {
+    "failed": 0,
+    "passed": 80,
+    "skipped": 0,
+    "tests": 80,
+    "durationSeconds": 0.651
+  },
+  "portableSourceDocuments": 14,
+  "portableSourceOccurrences": 23,
+  "windows": {
+    "warnings": 293,
+    "errors": 0,
+    "durationSeconds": 200.15,
+    "affectedFindings": 0,
+    "sourceDocuments": 10,
+    "sourceOccurrences": 20
+  },
+  "intentionalTestDiagnostics": {
+    "rawQualityAccepted": false,
+    "rule": "xUnit1051",
+    "count": 5,
+    "actionableWithExactPolicy": 0,
+    "policy": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-palette-cue-streaming-20261020\\qualification-r3\\intentional-test-policy.json",
+      "sha256": "62193f21315123f7f34bc4afa649c229ce566da3fb241a8ce8393bb1d85ae289"
+    }
+  },
+  "retainedBuilds": {
+    "media": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-palette-cue-streaming-20261020\\media-build.log.json",
+      "sha256": "0751c44c49b44b3269edbb858a53a456d0e2fc955a957641fe138bb37baf8de0"
+    },
+    "portableRuntime": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-palette-cue-streaming-20261020\\runtime-build.log.json",
+      "sha256": "c52a7be1a05e0116bfd50c0b4b014eba502fc1f916fe31146f6d9cc089fbae21"
+    },
+    "testsRawRejectedGuardReceipt": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-palette-cue-streaming-20261020\\qualification-r3\\tests-build.log.json",
+      "sha256": "c065d9dc9496fed394a9ab3c8da47243c59334d18275f5b524388182d8233901"
+    }
+  },
+  "acceptedEvidence": {
+    "case-result.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-palette-cue-streaming-20261020\\root-execution\\case-result.json",
+      "sha256": "290053f9af16ff66ca93ec5325f8c13d9d080f56ef0b5c91d75f795aecfc8a47"
+    },
+    "portable-source-correspondence.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-palette-cue-streaming-20261020\\root-execution\\portable-source-correspondence.json",
+      "sha256": "8c67c4ada23c33a7f86a684023622d90102899f0a38cfc525aa43641119e7f6c"
+    },
+    "windows-build.log.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-palette-cue-streaming-20261020\\root-execution\\windows-build.log.json",
+      "sha256": "c5a9383d65b76ac546a1f535b4abfba52eda1c43b7be25313030ba8c6a0ef128"
+    },
+    "windows-source-correspondence.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-palette-cue-streaming-20261020\\root-execution\\windows-source-correspondence.json",
+      "sha256": "dbdbbc202ee9f97ade89503179220da949c5619fed86f4b423cd1df30953d430"
+    }
+  },
+  "originalFailuresRetained": {
+    "firstTestQuality": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-palette-cue-streaming-20261020\\tests-build.log.json",
+      "sha256": "eaa3f5a8c9a37236bdda8cbc82b4bbb0afa1c6762762969b742e0d8e37f688cf"
+    },
+    "firstActualTests78pass2fail": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-palette-cue-streaming-20261020\\qualification-r2\\case-result.json",
+      "sha256": "b7ba1334b4db44a41feaf54db8814e8d12e596c93bb1b8a3d23b133bbae4e6d3"
+    },
+    "testBuildGuardRace": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-palette-cue-streaming-20261020\\qualification-r3\\tests-build.log.json",
+      "sha256": "c065d9dc9496fed394a9ab3c8da47243c59334d18275f5b524388182d8233901"
+    }
+  },
+  "guardRaceDisposition": "The actual test compiler exited0. Root launched while a manifest was finalized; original failed postbuild guard remains. Final source guard, exact intentional-test policy and actual PE/PDB/source binding admitted the compiled product separately, without rebuilding or fabricating an accepted build receipt.",
+  "postBuildWinUiReview": {
+    "skill": "winui-code-review",
+    "introducedIssues": [],
+    "scope": "Changed selected-cue dispatch remains on existing Task.Run with source lease, generation checks, cancellation and native-session ownership. No XAML/binding/control/localization/navigation changes."
+  },
+  "newCases": 37,
+  "callableReview": {
+    "path": "C:\\dev\\Multitool\\NeversoftMultitool\\docs\\complexity\\palette-cue-source-adoption-20261020.json",
+    "sha256": "dd14cfa8b2bde95bbbdbf1dba87ffe7723fccac5d1d7d41f5a35f66419f35309"
+  },
+  "openGates": [
+    "nativeGUI",
+    "listening",
+    "GAX whole-ROM buffering",
+    "cue-sheet batch buffering",
+    "whole-application migration",
+    "corpus/platform qualification",
+    "licensing/distribution",
+    "release readiness"
+  ],
+  "releaseReady": false
+}
