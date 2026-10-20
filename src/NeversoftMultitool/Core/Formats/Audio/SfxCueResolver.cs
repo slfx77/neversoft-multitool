@@ -43,93 +43,81 @@ internal static class SfxCueResolver
     internal static bool TryParseCues(
         byte[] data, SfxCueLayout layout, out List<SfxCue> cues, out string error)
     {
-        cues = [];
+        using var stream = new MemoryStream(data, false);
+        return TryParseCues(stream, layout, out cues, out error);
+    }
 
-        if (data.Length < SfxExtractor.EntrySize)
+    /// <summary>
+    ///     Parses a borrowed cue-table cursor with fixed record and tail buffers.
+    ///     Complete tail validation and read failures take precedence over semantic
+    ///     errors, as when the physical input was read completely before parsing.
+    /// </summary>
+    /// <param name="stream">Readable cursor at the first cue; it is neither sought nor closed.</param>
+    /// <param name="layout">Declared field offsets and byte order.</param>
+    /// <param name="cues">Ordered cue rows, or an empty list for an invalid table.</param>
+    /// <param name="error">The existing cue-table error, or an empty string on success.</param>
+    /// <returns>Whether the complete input contains a valid, nonempty cue table.</returns>
+    /// <exception cref="IOException">Reading fails or the input exceeds the byte-array input limit.</exception>
+    internal static bool TryParseCues(
+        Stream stream, SfxCueLayout layout, out List<SfxCue> cues, out string error)
+    {
+        cues = [];
+        if (stream.CanSeek && stream.Length - stream.Position > Array.MaxLength)
         {
-            error = "Invalid SFX file layout";
-            return false;
+            throw new IOException("SFX input exceeds the supported byte-array extent");
         }
 
-        var reader = new EndianSpanReader(data, layout.BigEndian);
-        var stoppedAtTerminatorOrPadding = false;
-        var stoppedTailOffset = -1;
-        string? stoppedTailError = null;
-        for (var offset = 0; offset + SfxExtractor.EntrySize <= data.Length; offset += SfxExtractor.EntrySize)
+        Span<byte> record = stackalloc byte[SfxExtractor.EntrySize];
+        long bytesRead = 0;
+        string? tableError;
+        while (true)
         {
-            // The terminator is 0xFFFFFFFF either way round, so it needs no
-            // byte order of its own.
-            if (SfxAliasResolver.ReadUInt32LittleEndian(data, offset) == SfxExtractor.CueTerminator)
+            var count = ReadCueBytes(stream, record, ref bytesRead);
+            if (count < record.Length)
             {
-                stoppedAtTerminatorOrPadding = true;
-                stoppedTailOffset = offset + sizeof(uint);
-                stoppedTailError = "SFX cue table has nonzero data after its terminator";
+                tableError = GetIncompleteCueTailError(record[..count], bytesRead);
                 break;
             }
 
-            if (SfxAliasResolver.IsZeroedEntry(data, offset))
+            // The terminator is 0xFFFFFFFF either way round, so it needs no
+            // byte order of its own.
+            var terminator = BinaryPrimitives.ReadUInt32LittleEndian(record) == SfxExtractor.CueTerminator;
+            if (terminator || !HasNonzeroByte(record))
             {
-                stoppedAtTerminatorOrPadding = true;
-                stoppedTailOffset = offset + SfxExtractor.EntrySize;
-                stoppedTailError = "SFX cue table has nonzero data after a zero-padding record";
+                tableError = ReadTerminatedCueTail(stream, record, terminator, ref bytesRead);
                 break;
             }
 
             // Every real cue record ends in zero pad; a nonzero pad byte means
             // this is not a cue table at all.
-            for (var padIndex = layout.PadOffset; padIndex < SfxExtractor.EntrySize; padIndex++)
+            if (HasNonzeroByte(record[layout.PadOffset..]))
             {
-                if (data[offset + padIndex] != 0)
-                {
-                    cues = [];
-                    error = "SFX cue record padding is nonzero (not a cue table)";
-                    return false;
-                }
+                DrainCueTail(stream, ref bytesRead);
+                tableError = "SFX cue record padding is nonzero (not a cue table)";
+                break;
             }
 
+            var reader = new EndianSpanReader(record, layout.BigEndian);
             var alias = layout.AliasWidth == 4
-                ? (int)reader.U32(offset + layout.AliasOffset)
-                : reader.U16(offset + layout.AliasOffset);
+                ? (int)reader.U32(layout.AliasOffset)
+                : reader.U16(layout.AliasOffset);
 
             cues.Add(new SfxCue(
                 cues.Count,
-                data[offset] == SfxExtractor.LoopMarker,
-                data[offset + 1],
-                data[offset + 2],
-                data[offset + 3],
-                reader.U16(offset + layout.PitchOffset),
-                reader.U16(offset + layout.VolumeOffset),
+                record[0] == SfxExtractor.LoopMarker,
+                record[1],
+                record[2],
+                record[3],
+                reader.U16(layout.PitchOffset),
+                reader.U16(layout.VolumeOffset),
                 alias));
         }
 
-        if (stoppedAtTerminatorOrPadding && HasNonzeroByte(data.AsSpan(stoppedTailOffset)))
+        if (tableError != null)
         {
             cues = [];
-            error = stoppedTailError!;
+            error = tableError;
             return false;
-        }
-
-        if (!stoppedAtTerminatorOrPadding)
-        {
-            var tailOffset = data.Length - data.Length % SfxExtractor.EntrySize;
-            var tail = data.AsSpan(tailOffset);
-            var hasCompleteTerminator = tail.Length >= sizeof(uint) &&
-                                        BinaryPrimitives.ReadUInt32LittleEndian(tail) == SfxExtractor.CueTerminator;
-            if (hasCompleteTerminator && HasNonzeroByte(tail[sizeof(uint)..]))
-            {
-                cues = [];
-                error = "SFX cue table has nonzero data after its terminator";
-                return false;
-            }
-
-            if (tail.IsEmpty || (!hasCompleteTerminator && HasNonzeroByte(tail)))
-            {
-                cues = [];
-                error = tail.IsEmpty
-                    ? "SFX cue table is missing its terminator"
-                    : "SFX cue table has a nonzero incomplete trailing record";
-                return false;
-            }
         }
 
         if (cues.Count == 0)
@@ -140,6 +128,75 @@ internal static class SfxCueResolver
 
         error = "";
         return true;
+    }
+
+    /// <summary>Checks the entire tail under the detected stop marker's existing error policy.</summary>
+    private static string? ReadTerminatedCueTail(Stream stream, ReadOnlySpan<byte> record,
+        bool terminator, ref long bytesRead)
+    {
+        var hasNonzeroTail = terminator && HasNonzeroByte(record[sizeof(uint)..]);
+        // Do not short-circuit: an unreadable later tail is still a read failure.
+        hasNonzeroTail |= DrainCueTail(stream, ref bytesRead);
+        if (!hasNonzeroTail)
+        {
+            return null;
+        }
+
+        return terminator
+            ? "SFX cue table has nonzero data after its terminator"
+            : "SFX cue table has nonzero data after a zero-padding record";
+    }
+
+    /// <summary>Accumulates short reads and retains the original maximum accepted input extent.</summary>
+    private static int ReadCueBytes(Stream stream, Span<byte> buffer, ref long bytesRead)
+    {
+        var count = stream.ReadAtLeast(buffer, buffer.Length, false);
+        bytesRead += count;
+        if (bytesRead > Array.MaxLength)
+        {
+            throw new IOException("SFX input exceeds the supported byte-array extent");
+        }
+
+        return count;
+    }
+
+    /// <summary>Consumes the complete tail, even after nonzero data, without retaining it.</summary>
+    private static bool DrainCueTail(Stream stream, ref long bytesRead)
+    {
+        Span<byte> buffer = stackalloc byte[4096];
+        var hasNonzeroByte = false;
+        int count;
+        do
+        {
+            count = ReadCueBytes(stream, buffer, ref bytesRead);
+            hasNonzeroByte |= HasNonzeroByte(buffer[..count]);
+        } while (count == buffer.Length);
+
+        return hasNonzeroByte;
+    }
+
+    /// <summary>Validates the same partial final record admitted by the byte-array entry point.</summary>
+    private static string? GetIncompleteCueTailError(ReadOnlySpan<byte> tail, long bytesRead)
+    {
+        if (bytesRead < SfxExtractor.EntrySize)
+        {
+            return "Invalid SFX file layout";
+        }
+
+        if (tail.IsEmpty)
+        {
+            return "SFX cue table is missing its terminator";
+        }
+
+        if (tail.Length >= sizeof(uint) &&
+            BinaryPrimitives.ReadUInt32LittleEndian(tail) == SfxExtractor.CueTerminator)
+        {
+            return HasNonzeroByte(tail[sizeof(uint)..])
+                ? "SFX cue table has nonzero data after its terminator"
+                : null;
+        }
+
+        return HasNonzeroByte(tail) ? "SFX cue table has a nonzero incomplete trailing record" : null;
     }
 
     private static bool HasNonzeroByte(ReadOnlySpan<byte> data)

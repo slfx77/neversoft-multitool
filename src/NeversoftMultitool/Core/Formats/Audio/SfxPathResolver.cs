@@ -123,13 +123,30 @@ internal static class SfxPathResolver
     {
         cues = [];
 
-        if (!BinaryProbeReader.TryReadAllBytes(inputPath, out var data))
+        FileStream stream;
+        try
+        {
+            stream = File.OpenRead(inputPath);
+        }
+        catch
         {
             error = "Failed to read SFX file";
             return false;
         }
 
-        return SfxCueResolver.TryParseCues(data, out cues, out error);
+        try
+        {
+            using (stream)
+            {
+                return SfxCueResolver.TryParseCues(stream, SfxCueLayout.LittleEndian, out cues, out error);
+            }
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            cues = [];
+            error = "Failed to read SFX file";
+            return false;
+        }
     }
 
     internal static List<SfxCueMapping> CreateFullBankMappings(SfxBankSource bankSource)
