@@ -1,53 +1,47 @@
 # Archive video named staging — October 19, 2026
 
-Source candidate only: this NMT change has not been built or executed. The
-intended Shared compatibility pin is `0a2093e6128c780b231929c943c49313ffd60e4c`,
-parented at the existing `9dc5490d` and containing only the separately qualified
-named-input API, its tests and scoped review from `7882515f`. Root has moved the
-working submodule deliberately; the consumer checkpoint and qualification remain
-separate. No gallery, rendering or Original-export changes are adopted here.
+The named-staging adapter now passes focused qualification with exact recorded
+and working Shared pin `0a2093e6128c780b231929c943c49313ffd60e4c`. R2 at NMT
+`68fd5753` passed all **26 cases / 12 methods** after a Full Release portable
+build (943 warnings / 0 errors, 4m57.59s). The Windows-only successor passed
+with **293 warnings / 0 errors in 6m13.19s** and passive correspondence across
+**13 PE/PDB pairs, 7 source documents and 15 occurrences**.
 
-`ArchiveVideoTempFile` now delegates copying, private-file protection and ordered
-storage cleanup to `MediaProcessInputFile.CreateWithFileNameAsync`. The existing
-archive-path-to-leaf extraction preserves spelling, case, compound `.bik.xen`
-suffixes and VID1 filename variants. Existing workflow parents, borrowed current
-position, cancellation and stream admission remain; `long.MaxValue` avoids
-introducing an encoded-array ceiling. Source cursors and leases remain caller
-owned. Synchronous cleanup keeps its best-effort I/O policy, while asynchronous
-cleanup retains observable failures for explicit retry. Context-bound synchronous
-bridges use the existing retirement helper/default scheduler so yielded cleanup
-does not depend on a blocked UI caller.
+That Windows result binds the frozen preview-controller bytes
+`e30b52ad9935a1e0466991f8da870c68cbcb4b340f17b843ba2475ca99f1c7cd`,
+which were an uncommitted identifier correction over HEAD `68fd5753` during
+qualification. The R2 portable/test receipts remain in place under freeze
+`f24b8c10`; they were not rewritten or repeated. R3 freeze `3fbfced2` verifies
+that only this Windows-only App file differs among the 17 frozen source/config
+inputs; the 25 locks, HEAD, pin and staged index match. The portable project
+excludes App source. All ten actual executed test payloads match the bound
+app/test/Core/Media/Processing artifacts. PID 51408 exited normally with code 0,
+was absent, released its lease and did not time out.
 
-Preview preparation bridges failed Shared/WindowsFirst/input retirement ahead
-of the original cursor, completed stage and source lease. An independently failed
-cursor close retains its own marked prerequisites and secondary diagnostic;
-neither close nor failed upstream cleanup is immediately retried. Ordinary
-preparation errors retain their existing presentation and cancellation policy.
-These source-last changes are ownership repairs, not new codec or fallback rules.
+`ArchiveVideoTempFile` delegates bounded copying, private-file protection and
+ordered cleanup to Shared's existing `MediaProcessInputFile.CreateWithFileNameAsync`.
+Original leaf spelling, case, compound suffixes, VID1 filename variants, current
+cursor position and borrowed source ownership remain. Preview failure projection
+keeps retained prerequisites ahead of the original cursor, stage and source
+lease; it preserves original failures/cancellation without immediately retrying
+just-failed cleanup. This adopts the named-input API from `7882515f`, without
+adopting unrelated gallery, renderer or Original-export changes.
 
-Two deliberate compatibility differences follow from the existing Shared owner:
-portable filename preflight rejects malformed Unicode and other unsafe leaves;
-exact-file/empty-directory retirement preserves unexpected children instead of
-recursively removing them. The retained read-only file handle can also expose
-incompatible decoder sharing requests; actual native codec acceptance remains
-open. Private random directory spelling changes, while the original file leaf
-and caller-owned workflow parent remain.
+The existing Shared owner deliberately rejects unsafe/malformed Unicode leaves,
+preserves unexpected children during exact-file/empty-directory cleanup and
+retains a read-only sharing handle. Those are documented compatibility boundaries;
+actual native decoder sharing is still open. Synchronous disposal keeps its
+best-effort I/O policy; asynchronous retirement remains observable and retryable.
 
-Four additive cases in the existing streamed-stage tests cover borrowed remainder
-and compound naming, synchronous/asynchronous unexpected-child cleanup with
-explicit retry, and failed upstream retirement before staged-file deletion. All
-prior staging tests are preserved, including actual VID1 filename classification.
-The first portable build completed with 1479 warnings/0 errors in 5m31.22s.
-Its 26-case staging cohort ran 24 passes and two failures: both unexpected-child
-cases reached a final fixture cleanup that attempted `File.Delete` after the
-successful retry had already removed its parent. The corrected candidate guards
-that fixture-only final deletion with `File.Exists`; every assertion remains.
-Explicit `CancellationToken.None` on scheduling preserves the original token
-inside preparation, and one scoped S6966 test pragma preserves deliberate public
-synchronous-disposal coverage. This corrected source is unbuilt/unexecuted; the
-failed receipts remain historical. Current portable regressions, actual consumer
-Windows build, payload/source correspondence, GUI replacement, native decoder
-sharing and final platform/release acceptance remain open. Earlier video receipts
-qualify only their recorded source.
+The preserved first attempt built portable with 1479 warnings / 0 errors, then
+passed 24 of 26 cases. Both failures were fixture-finally deletion after a
+successful retry had already removed the parent; the repair guards that deletion
+without changing assertions. R2 then passed all 26 cases but its Windows build
+failed with primary CS0136 and 392 XAML cascades. R3 renames only the conflicting
+catch local and its two uses; both failed attempts remain retained.
 
-[Scoped callable review](complexity/archive-video-named-staging-20261019.json).
+Native preview/source replacement, GUI interaction, decoder sharing, real-codec
+fidelity, measured performance, platform publishes and release acceptance remain
+open. Earlier video and 267-case receipts keep their original source/pin scope.
+See the [actual receipt manifest](validation/archive-video-named-staging-20261019.json)
+and [18-callable review](complexity/archive-video-named-staging-20261019.json).

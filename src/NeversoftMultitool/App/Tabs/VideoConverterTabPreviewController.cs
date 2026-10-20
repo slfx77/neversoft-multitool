@@ -172,10 +172,10 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             var cursorOwner = staged is null
                 ? new MediaInputOwner(input)
                 : new MediaInputOwner(input, staged);
-            var preparation = AssetInputRetirement.GetRetirement(cleanup,
+            var cursorPreparation = AssetInputRetirement.GetRetirement(cleanup,
                 "NeversoftMultitool.VideoPreview.CursorCleanupRetirement", PreparationRetirementStages, []);
-            failure.Data[StagingRetirementKey] = preparation is null
-                ? cursorOwner : new MediaInputOwner(preparation, cursorOwner);
+            failure.Data[StagingRetirementKey] = cursorPreparation is null
+                ? cursorOwner : new MediaInputOwner(cursorPreparation, cursorOwner);
         }
         if (failure is not null)
         {
