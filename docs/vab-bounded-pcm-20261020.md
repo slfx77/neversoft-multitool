@@ -1,13 +1,13 @@
 # Bounded selected-VAB PCM candidate
 
-**SOURCE ONLY — corrected tests UNBUILT / UNEXECUTED.** The initial candidate
+**ACTUAL R3 PORTABLE QUALIFICATION ACCEPTED.** The initial candidate
 is based on NMT `7841338166bfe1d7aa0c839ca0c16ee3e15c4f9b`, with Shared pin
 `15d3458e67a4feb407f10175684ff40049069606`. That runtime slice changes
 VabExtractor, VagDecoder and SpuAdpcm and adds VabBoundedPcmTests. The current
 follow-up forwards test cancellation and adds explicit braces in that test
 source, with this note and the scoped [callable review](complexity/vab-bounded-pcm-20261020.json).
-Historical R2 compilation and strict-gate results are recorded below. The current
-corrected test bytes have no build, test execution or source-binding result.
+Historical R2 compilation and strict-gate failures remain below; actual R3
+qualification is recorded separately at the end.
 
 VAB single and batch extraction replace the selected encoded array and decoded
 PCM array with a bounded full-extent observation, sample count and mono write.
@@ -55,7 +55,7 @@ policy is introduced. Cancellation is checked around bounded reads/writes and
 after output close; cancellation or a new reread failure during streaming can
 leave a partial current file under that direct-output policy.
 
-The new test source declares nine methods / 22 cases, all **unexecuted**:
+The new test source declares nine methods / 22 cases, now passed within R3:
 bounded request and predictor-window parity for both flows; empty/end/tail
 parity; advertised-length versus actual-short-prefix cases; original late
 failure after an end marker; cancellation identity; sparse names/rates; earlier
@@ -80,6 +80,22 @@ seven explicit `if` blocks. The linked token canceled by the fixture, original
 failure identity/precedence, every assertion/attribute/expected datum and the
 nine-method / 22-case inventory remain. The ledger refreshes exact test-source
 and declaration/body ranges while retaining all runtime source identities and
-historical raw/normalized body proofs. These corrected test bytes are
-**UNBUILT / UNEXECUTED**; this follow-up performed no SDK, evaluation, discovery,
-workload, native, admission or queue action.
+historical raw/normalized body proofs. At that source-only checkpoint these
+corrected test bytes were **UNBUILT / UNEXECUTED**; that correction itself performed
+no SDK, evaluation, discovery, workload, native, admission or queue action.
+
+R3 at NMT `2d683fa3` completed the test-only Full build: SDK exit0,632 warnings,
+zero errors,102.70s and zero changed-source findings. All154 selected cases passed
+across76 methods,zero failed/skipped,2.829s, with normal exit, process absence and
+released lease. This includes 22 new VAB cases across 9 methods. Final functional,
+source-identity,source-quality and overall acceptance are all true.
+
+Passive binding confirms13 unique source documents/17 occurrences,one new test
+PE/PDB pair,two retained NMT runtime pairs and eight retained Shared identity pairs.
+Runtime was not rebuilt: the original accepted R2 `64b76699` receipt is retained.
+The [R3 final binding receipt](../../Multitool.Shared/TestOutput/nmt-vab-kat-bounded-pcm-20261020/qualification-r3/source-correspondence.json)
+has SHA256 `6d7dc6ca185cb1fa3bb169cee9de13e0b813c535261bba386bba48aad5587fbb`;
+M6 records the seal and every receipt/log hash. Prior R1/R2 failures, source review
+hashes and compatibility limits remain historical. This selected portable result
+does not establish Windows/native/GUI,corpus,performance or application-wide memory
+acceptance.

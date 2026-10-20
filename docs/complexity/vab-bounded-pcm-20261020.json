@@ -4,7 +4,7 @@
   "createdUtc": "2026-10-20T07:39:46.481300+00:00",
   "baseCommit": "7841338166bfe1d7aa0c839ca0c16ee3e15c4f9b",
   "sharedPin": "15d3458e67a4feb407f10175684ff40049069606",
-  "status": "SOURCE ONLY diagnostic correction: current corrected test bytes UNBUILT / UNEXECUTED. Historical R2 runtime SDK/gate accepted; R2 test SDK exited0 but strict changed-source gate rejected30 findings. No154-case run or source binding.",
+  "status": "ACTUAL R3 PORTABLE SELECTED QUALIFICATION ACCEPTED:154cases/76methods, source identity/quality/overall true; runtime remains accepted R2 reuse.",
   "scope": "Three selected-VAB/mono-writer runtime sources, every new authored test callable/declaration, scoped notes and this ledger only. No global audio/M6 clearance.",
   "sourceFiles": [
     {
@@ -52,7 +52,8 @@
     "parser": "Local tree-sitter C# only; zero ERROR or missing nodes. No compiler/test discovery/execution.",
     "ranges": "Zero-based exact raw byte offsets, end exclusive; one-based inclusive lines. Declaration includes authored attributes; body includes block/arrow/expression. Overlapping nested ranges are intentional.",
     "historicalCoverage": "Prior VAB/VAG ledgers are preserved. No historical whole-file hash is relabeled as fresh review; only exact current ranges below are reviewed. Preserved body identities compare normalized baseline/current bytes with both raw ranges reported.",
-    "allocationLimits": "Drain<=65536 bytes and count4096 stack; moved writer149760 byte arrays. Conservative sum of these windows219392 bytes, excluding metadata, source capture, GC retention, stream/runtime buffers and disk. Per-selected analytical bound only; not measured application RAM/performance."
+    "allocationLimits": "Drain<=65536 bytes and count4096 stack; moved writer149760 byte arrays. Conservative sum of these windows219392 bytes, excluding metadata, source capture, GC retention, stream/runtime buffers and disk. Per-selected analytical bound only; not measured application RAM/performance.",
+    "qualificationStateNote": "Source-review row statuses and earlier correction/R1/R2 entries are historical as-authored snapshots. actualR3Qualification records the terminal qualification without changing source/range hashes or analytical costs."
   },
   "movedWriter": {
     "fromPath": "src/NeversoftMultitool/Core/Formats/Audio/VagDecoder.cs",
@@ -1617,5 +1618,114 @@
     },
     "currentQualification": "Current corrected test source is UNBUILT / UNEXECUTED; no154-case run/source binding. No SDK, evaluation, discovery, workload, native, admission or queue action performed by this correction.",
     "runtimePreservation": "All three runtime raw source identities, moved-writer raw/normalized proofs and seven preserved affected-body identities remain unchanged."
+  },
+  "actualR3Qualification": {
+    "recordedUtc": "2026-10-20T05:22:10.891408-05:00",
+    "directory": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vab-kat-bounded-pcm-20261020\\qualification-r3",
+    "sourceCommit": "2d683fa3543696d701abad77d8ded3711a5839b4",
+    "freezeSha256": "68d013ac17ef4c2da65090b647dfc89436ccc3660e7ce64e4c64ca5a7139ef74",
+    "testBuild": {
+      "framework": "net10.0",
+      "configuration": "Release",
+      "analyzerProfile": "Full",
+      "buildProjectReferences": false,
+      "sdkExitCode": 0,
+      "sdkWarnings": 632,
+      "sdkErrors": 0,
+      "sdkElapsedSeconds": 102.7,
+      "changedSourceWarningCount": 0,
+      "functionalExecutionEligible": true,
+      "sourceQualityAccepted": true
+    },
+    "functionalTests": {
+      "passed": 154,
+      "methods": 76,
+      "failed": 0,
+      "skipped": 0,
+      "runnerElapsedSeconds": 2.829,
+      "exitCode": 0,
+      "timedOut": false,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "exactPerMethodAttribution": true
+    },
+    "sourceBinding": {
+      "selectedAuthoredDocuments": 13,
+      "sourceOccurrences": 17,
+      "newTestPePdbPairs": 1,
+      "retainedNmtRuntimePePdbPairs": 2,
+      "retainedSharedPePdbIdentityPairs": 8,
+      "producerDeploymentMatched": true,
+      "executionPayloadMatched": true,
+      "testAssemblySha256": "b13d4b495dc8dca60117cb42ec473ae30245e02085f089c3abef2a5ac9dba0b4",
+      "testPdbSha256": "1660d671efca31b315059a37e42c72de0e9dda45418d6657466f7a4989e54b71"
+    },
+    "finalResults": {
+      "functionalAccepted": true,
+      "sourceIdentityAccepted": true,
+      "sourceQualityAccepted": true,
+      "overallQualificationAccepted": true,
+      "accepted": true
+    },
+    "phaseReceiptSemantics": "Build/case overall flags and case accepted remain false pending binding as designed; final source-correspondence records all acceptance dimensions true.",
+    "retainedRuntimeProof": {
+      "runtimeRebuilt": false,
+      "sourceCommit": "64b76699933288fe8dc20e66ae655f4c28391c98",
+      "freeze": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vab-kat-bounded-pcm-20261020\\qualification-r2\\qualification-freeze.json",
+        "sha256": "580f76123f82906002aac6a578a60057307b776cfd6a284e3f989bd31fbf6331"
+      },
+      "receipt": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vab-kat-bounded-pcm-20261020\\qualification-r2\\portable-runtime-build.log.json",
+        "sha256": "282feb63e587e48afab3249f86be60041fce0bc9ae1ef841284bb184cc14c34a"
+      },
+      "sdkWarnings": 315,
+      "sdkErrors": 0,
+      "sdkElapsedSeconds": 153.61,
+      "changedSourceWarningCount": 0,
+      "producerDeployedDllSha256": "15d4c2da751202916faecced2abd500a673b50e9c06ca8d8b081c073f57becb3",
+      "producerDeployedPdbSha256": "9c2ba327840f3d2e58afbd1dbd4000f6457427a2331f62501d2b1eacb86b644a"
+    },
+    "references": {
+      "qualification-freeze.json": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vab-kat-bounded-pcm-20261020\\qualification-r3\\qualification-freeze.json",
+        "sha256": "68d013ac17ef4c2da65090b647dfc89436ccc3660e7ce64e4c64ca5a7139ef74"
+      },
+      "portable-test-build.log.json": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vab-kat-bounded-pcm-20261020\\qualification-r3\\portable-test-build.log.json",
+        "sha256": "d3720b8d1e1a26332cece3bc89e690371900a6354b96cea3a4e755a52c1a59c0"
+      },
+      "portable-test-build.log": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vab-kat-bounded-pcm-20261020\\qualification-r3\\portable-test-build.log",
+        "sha256": "6312716e23563973ac1c41eb4a62a4d04a08126707a11471c48299927dbd85ac"
+      },
+      "case-result.json": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vab-kat-bounded-pcm-20261020\\qualification-r3\\case-result.json",
+        "sha256": "a3e82e24a720d46923e05d317121490a209e4e715d205999ac2b2c59b3841957"
+      },
+      "cases.json": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vab-kat-bounded-pcm-20261020\\qualification-r3\\cases.json",
+        "sha256": "154ec7d6d0a60dbf1af6d262e57f852f6cb3422baf90fe6e9fd01c7bdede93ba"
+      },
+      "cases.log": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vab-kat-bounded-pcm-20261020\\qualification-r3\\cases.log",
+        "sha256": "32a1fad593068ffc67fb46c87388ed237f98949a49292ba7b55b3082326cddf3"
+      },
+      "source-correspondence.json": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vab-kat-bounded-pcm-20261020\\qualification-r3\\source-correspondence.json",
+        "sha256": "6d7dc6ca185cb1fa3bb169cee9de13e0b813c535261bba386bba48aad5587fbb"
+      },
+      "tests-plan.json": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vab-kat-bounded-pcm-20261020\\qualification-r3\\tests-plan.json",
+        "sha256": "7b650100d12d30d80e3b97ec4c4eebe0e490d2855eb75e931c198f1b70a0d92b"
+      }
+    },
+    "limits": "Selected portable fixture/test/source identity qualification only. Historical R1/R2 failures and source review snapshots remain unchanged. No fresh runtime build, Shared source, Windows/native/GUI, corpus, benchmark or whole-application memory acceptance.",
+    "scopedNewTests": {
+      "class": "NeversoftMultitool.Tests.Core.Formats.Audio.VabBoundedPcmTests",
+      "passedCases": 22,
+      "methods": 9
+    },
+    "existingReviewSourceHashesMatchBoundDocuments": true
   }
 }
