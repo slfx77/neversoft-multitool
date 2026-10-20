@@ -74,6 +74,44 @@ public static class XboxImaAdpcm
     /// <exception cref="InvalidDataException">An initial step index or reserved byte is invalid.</exception>
     internal static short[] Decode(ReadOnlySpan<byte> data, int channels, int firstBlockIndex)
     {
+        ValidateHeaders(data, channels, firstBlockIndex);
+
+        var blockAlign = BlockAlignPerChannel * channels;
+        var blocks = data.Length / blockAlign;
+        if (blocks == 0)
+        {
+            return [];
+        }
+
+        var samples = new short[blocks * SamplesPerBlock * channels];
+
+        for (var block = 0; block < blocks; block++)
+        {
+            var blockBase = block * blockAlign;
+            var outBase = block * SamplesPerBlock * channels;
+
+            for (var channel = 0; channel < channels; channel++)
+            {
+                DecodeBlock(
+                    data.Slice(blockBase + channel * BlockAlignPerChannel, BlockAlignPerChannel),
+                    samples,
+                    outBase + channel,
+                    channels);
+            }
+        }
+
+        return samples;
+    }
+
+    /// <summary>Validates every complete block before a caller allocates PCM or opens a direct output.</summary>
+    /// <param name="data">Borrowed encoded bytes; the original trailing partial block is ignored.</param>
+    /// <param name="channels">One or two channel lanes per complete block.</param>
+    /// <param name="firstBlockIndex">The original zero-based identity of the first supplied block.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The channel count or original block index is unsupported.</exception>
+    /// <exception cref="InvalidDataException">The first invalid step-index or reserved-byte header is encountered.</exception>
+    /// <remarks>Retains the decoder's argument, block/channel and header-field error order without decoding samples.</remarks>
+    internal static void ValidateHeaders(ReadOnlySpan<byte> data, int channels, int firstBlockIndex)
+    {
         if (channels is not (1 or 2))
         {
             throw new ArgumentOutOfRangeException(nameof(channels), channels, "Xbox ADPCM supports 1 or 2 channels");
@@ -83,11 +121,6 @@ public static class XboxImaAdpcm
 
         var blockAlign = BlockAlignPerChannel * channels;
         var blocks = data.Length / blockAlign;
-        if (blocks == 0)
-        {
-            return [];
-        }
-
         for (var block = 0; block < blocks; block++)
         {
             var blockBase = block * blockAlign;
@@ -110,25 +143,6 @@ public static class XboxImaAdpcm
                 }
             }
         }
-
-        var samples = new short[blocks * SamplesPerBlock * channels];
-
-        for (var block = 0; block < blocks; block++)
-        {
-            var blockBase = block * blockAlign;
-            var outBase = block * SamplesPerBlock * channels;
-
-            for (var channel = 0; channel < channels; channel++)
-            {
-                DecodeBlock(
-                    data.Slice(blockBase + channel * BlockAlignPerChannel, BlockAlignPerChannel),
-                    samples,
-                    outBase + channel,
-                    channels);
-            }
-        }
-
-        return samples;
     }
 
     private static void DecodeBlock(ReadOnlySpan<byte> block, short[] samples, int outIndex, int stride)
