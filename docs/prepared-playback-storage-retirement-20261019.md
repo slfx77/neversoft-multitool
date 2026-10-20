@@ -1,11 +1,26 @@
 # Prepared playback storage retirement
 
-This is a source candidate only: **unbuilt / unexecuted**. The working Shared
-compatibility pin is `15d3458e67a4feb407f10175684ff40049069606`, based on the
-previous `0a2093e6128c780b231929c943c49313ffd60e4c` pin. Root deliberately
-adopted seventeen exact canonical `a4f4a914` blobs, including their required test
-fixture. No Shared source was authored inside the consumer checkout. Earlier
-NMT and canonical qualifications remain attached to their recorded sources.
+The unchanged runtime at NMT `785fd9c832103b7df19d64f5410dba1efc29e460`
+and exact Shared `15d3458e67a4feb407f10175684ff40049069606` passed scoped
+qualification: Full portable 1,484 warnings / zero errors, Windows 1,037 warnings /
+zero errors, and 112 cases across 66 methods with no failures or skips. Actual
+source/payload correspondence covers 13 PE/PDB pairs, 28 documents and 66 source
+occurrences under the retained `fc805d77` freeze. The original test-launcher
+reporter-flag rejection occurred before tests and remains separate from the
+subsequent passing run.
+
+Seven new test diagnostics from that build remain recorded open: five S5034
+ValueTask findings and two S8969 redundant null-forgiving operators. The current
+**test-only correction is unbuilt / unexecuted**. It routes ten repeated retirement
+callbacks through one fresh-Task helper and removes only those two operators.
+Assertions, tokens, counters, retry order and the 112-case inventory are unchanged.
+No runtime, Shared pin or dependency source changed; the passing test payload and
+its source proof still refer to the previous test bytes.
+
+The Shared compatibility checkpoint is based on the prior `0a2093e6` pin. Root
+deliberately adopted seventeen exact canonical `a4f4a914` blobs, including their
+required test fixture. No Shared source was authored inside the consumer checkout.
+Earlier NMT and canonical qualifications retain their recorded source limits.
 
 Ordinary encoded audio and eligible VAG preparation now retain a completed
 PreparedMediaFile failure owner before their existing cursor and returned-file
@@ -44,10 +59,17 @@ while the child exists; tests remove only their own child, then explicitly retir
 storage, retryable cursors and source owners. No global temporary-file inventory,
 new production service, payload copy or source-text assertion is introduced.
 
-The [scoped callable review](complexity/prepared-playback-storage-retirement-20261019.json)
-records exact source bytes and analytical costs. Portable and Windows builds,
-current payload/source correspondence, the selected test cohort and native
-preview/poster/playback replacement, cancellation and shutdown remain pending.
-No real-codec, rendering fidelity, performance, platform, publish or release
-acceptance follows from this source change. README, dependency locks, inherited
-work and the four staged SampleGenerator deletions remain outside this scope.
+The [initial scoped callable review](complexity/prepared-playback-storage-retirement-20261019.json)
+retains the exact first source bytes and analytical costs. The separate
+[test-diagnostics addendum](complexity/prepared-playback-test-diagnostics-r3-20261019.json)
+records only the four corrected test/fixture sources. These seven diagnostic
+findings are not declared cleared until a new test-project-only build and the same
+112-case rerun pass with protected qualified runtime/Windows payloads and updated
+test-source correspondence. No application or Windows runtime rebuild is required
+for this test-only change.
+
+Native preview/poster/playback replacement, cancellation and shutdown remain
+pending. No real-codec, rendering fidelity, performance, platform, publish or
+release acceptance follows from the scoped qualification. README, dependency
+locks, inherited work and the four staged SampleGenerator deletions remain outside
+this scope.

@@ -77,6 +77,11 @@ internal sealed class PreparedPlaybackRetirementFixture : IAsyncDisposable
         }
     }
 
+    /// <summary>Starts one fresh explicit retirement attempt and exposes its single Task to the exception recorder.</summary>
+    /// <param name="owner">The existing ordered owner; no ownership, retry policy or disposal order is changed.</param>
+    /// <returns>The Task for this one DisposeAsync call; synchronous failures still escape inside the recorder callback.</returns>
+    internal static Task RetireOnceAsync(IAsyncDisposable owner) => owner.DisposeAsync().AsTask();
+
     /// <summary>Retires only the known test child and exact prepared storage, including assertion-failure cleanup.</summary>
     /// <returns>Completion after removing only the known child and retiring the exact stored owner.</returns>
     public async ValueTask DisposeAsync()

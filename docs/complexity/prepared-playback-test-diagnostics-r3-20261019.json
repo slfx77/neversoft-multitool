@@ -1,0 +1,486 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-20T04:08:41.660311+00:00",
+  "baseCommit": "785fd9c832103b7df19d64f5410dba1efc29e460",
+  "scope": "Only guarded r3test-diagnostic proposal applied to three existing test classes and their existing shared fixture; component MD updated separately. Runtime, pin and test assertions/inventory unchanged. Prior source/evidence/review remain immutable.",
+  "status": "TEST-ONLY SOURCE CANDIDATE: UNBUILT / UNEXECUTED. Existing7observed findings remain OPEN until corrected test-only build/rerun proves clearance.",
+  "sourceFiles": [
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioPlaybackPreparationTests.cs",
+      "sourceSha256": "f9a3f7a49c403aa9d4190d00920555fb0e58489486f5ab22518559d83290d3c0",
+      "byteLength": 10563,
+      "lineEndings": "LF"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagPlaybackPreparationTests.cs",
+      "sourceSha256": "7adc196d81be5ca475a2e7d8145f3c901a68e6332e161af6cb8d3a28fb988121",
+      "byteLength": 25742,
+      "lineEndings": "LF"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceRetirementTests.cs",
+      "sourceSha256": "d0db9bc5180365be72ad4cab319ec068d23b33463a619372e3e2da215f30d447",
+      "byteLength": 39320,
+      "lineEndings": "CRLF"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/PreparedPlaybackRetirementFixture.cs",
+      "sourceSha256": "33af6d591cd25a8d47bed52fce7000cf93794b1e9359f6d93f98f99719b87126",
+      "byteLength": 4599,
+      "lineEndings": "CRLF"
+    }
+  ],
+  "reviews": [
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioPlaybackPreparationTests.cs",
+      "callable": "AudioPlaybackPreparationTests.DeclaredPreparedFailureRetainsCursorAndSourceUntilExplicitRetry",
+      "kind": "method",
+      "componentChange": "test-only diagnostic correction after actual112pass",
+      "line": 136,
+      "endLine": 192,
+      "sourceSha256": "f9a3f7a49c403aa9d4190d00920555fb0e58489486f5ab22518559d83290d3c0",
+      "callableSha256": "2d1e6ebf4c5e8791f1345ac3ac02886692da885c4ee1d31d6c79c97d8afcdba0",
+      "callableByteOffset": 7523,
+      "callableByteLength": 3036,
+      "bodySha256": "29c170b18d91ccd22594b1ed806bc498181121799d23e6f35b3610f1960f941d",
+      "bodyByteOffset": 7622,
+      "bodyByteLength": 2937,
+      "time": "O(T_fixture + T_operation + T_project + T_retry + T_assert)",
+      "auxiliarySpace": "O(S_fixture + S_operation + E + R + S_error + S_assert)",
+      "assumptionsAndExternalCosts": "Tiny authored media/actual returned-storage child blocker; original source errors are independent controlled IO/OCE. Declared marker contract, not fault injection inside Shared creation. Existing fixtures and actual source/observer/Shared owner APIs used; no codec/native/corpus execution. New assertions require no immediate current cleanup, blocked storage, explicit cursor retry and source-last completion. Test-only diagnostic repair: two recorded retirement callbacks delegate one fresh attempt to a Task bridge; no assertions, owner order/counters/token/inventory changes. Source-normalization test also drops two redundant null-forgiving operators.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioPlaybackPreparationTests.cs",
+      "callable": "DeclaredPreparedFailureRetainsCursorAndSourceUntilExplicitRetry.firstRecordedRetirementAttempt",
+      "kind": "lambda",
+      "componentChange": "new or changed authored callback",
+      "line": 174,
+      "endLine": 174,
+      "sourceSha256": "f9a3f7a49c403aa9d4190d00920555fb0e58489486f5ab22518559d83290d3c0",
+      "callableSha256": "f36e160704759c9ef5dc99cc0e3ec9a8fa5f8d3f5154442b7e3157775b0c8ebe",
+      "callableByteOffset": 9681,
+      "callableByteLength": 62,
+      "bodySha256": "3dc2457707852be8fc93bfe552e5ac7da504b571bad10502bbf67d8fb5fcc964",
+      "bodyByteOffset": 9684,
+      "bodyByteLength": 59,
+      "time": "O(T_attempt)",
+      "auxiliarySpace": "O(S_attempt)",
+      "assumptionsAndExternalCosts": "Record.ExceptionAsync still invokes the callback, catching synchronous helper/DisposeAsync failure and asynchronous Task failure; a fresh DisposeAsync value is produced for exactly this one attempt. No automatic retry or ownership transfer.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioPlaybackPreparationTests.cs",
+      "callable": "DeclaredPreparedFailureRetainsCursorAndSourceUntilExplicitRetry.secondRecordedRetirementAttempt",
+      "kind": "lambda",
+      "componentChange": "new or changed authored callback",
+      "line": 179,
+      "endLine": 179,
+      "sourceSha256": "f9a3f7a49c403aa9d4190d00920555fb0e58489486f5ab22518559d83290d3c0",
+      "callableSha256": "f36e160704759c9ef5dc99cc0e3ec9a8fa5f8d3f5154442b7e3157775b0c8ebe",
+      "callableByteOffset": 9977,
+      "callableByteLength": 62,
+      "bodySha256": "3dc2457707852be8fc93bfe552e5ac7da504b571bad10502bbf67d8fb5fcc964",
+      "bodyByteOffset": 9980,
+      "bodyByteLength": 59,
+      "time": "O(T_attempt)",
+      "auxiliarySpace": "O(S_attempt)",
+      "assumptionsAndExternalCosts": "Record.ExceptionAsync still invokes the callback, catching synchronous helper/DisposeAsync failure and asynchronous Task failure; a fresh DisposeAsync value is produced for exactly this one attempt. No automatic retry or ownership transfer.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagPlaybackPreparationTests.cs",
+      "callable": "VagPlaybackPreparationTests.DeclaredPreparedFailureRetainsCursorAndSourceUntilExplicitRetry",
+      "kind": "method",
+      "componentChange": "test-only diagnostic correction after actual112pass",
+      "line": 469,
+      "endLine": 530,
+      "sourceSha256": "7adc196d81be5ca475a2e7d8145f3c901a68e6332e161af6cb8d3a28fb988121",
+      "callableSha256": "fe731dffcc6a5d841980c3ec52d1974512d6ac8b7fde3b9b095609ab976e494f",
+      "callableByteOffset": 22566,
+      "callableByteLength": 3172,
+      "bodySha256": "57fa23895e2a71127027ca6a649458fc1faec41afcc74e4635850f076c96b0b0",
+      "bodyByteOffset": 22665,
+      "bodyByteLength": 3073,
+      "time": "O(T_fixture + T_operation + T_project + T_retry + T_assert)",
+      "auxiliarySpace": "O(S_fixture + S_operation + E + R + S_error + S_assert)",
+      "assumptionsAndExternalCosts": "Tiny authored media/actual returned-storage child blocker; original source errors are independent controlled IO/OCE. Declared marker contract, not fault injection inside Shared creation. Existing fixtures and actual source/observer/Shared owner APIs used; no codec/native/corpus execution. New assertions require no immediate current cleanup, blocked storage, explicit cursor retry and source-last completion. Test-only diagnostic repair: two recorded retirement callbacks delegate one fresh attempt to a Task bridge; no assertions, owner order/counters/token/inventory changes. Source-normalization test also drops two redundant null-forgiving operators.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagPlaybackPreparationTests.cs",
+      "callable": "DeclaredPreparedFailureRetainsCursorAndSourceUntilExplicitRetry.firstRecordedRetirementAttempt",
+      "kind": "lambda",
+      "componentChange": "new or changed authored callback",
+      "line": 512,
+      "endLine": 512,
+      "sourceSha256": "7adc196d81be5ca475a2e7d8145f3c901a68e6332e161af6cb8d3a28fb988121",
+      "callableSha256": "f36e160704759c9ef5dc99cc0e3ec9a8fa5f8d3f5154442b7e3157775b0c8ebe",
+      "callableByteOffset": 24860,
+      "callableByteLength": 62,
+      "bodySha256": "3dc2457707852be8fc93bfe552e5ac7da504b571bad10502bbf67d8fb5fcc964",
+      "bodyByteOffset": 24863,
+      "bodyByteLength": 59,
+      "time": "O(T_attempt)",
+      "auxiliarySpace": "O(S_attempt)",
+      "assumptionsAndExternalCosts": "Record.ExceptionAsync still invokes the callback, catching synchronous helper/DisposeAsync failure and asynchronous Task failure; a fresh DisposeAsync value is produced for exactly this one attempt. No automatic retry or ownership transfer.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagPlaybackPreparationTests.cs",
+      "callable": "DeclaredPreparedFailureRetainsCursorAndSourceUntilExplicitRetry.secondRecordedRetirementAttempt",
+      "kind": "lambda",
+      "componentChange": "new or changed authored callback",
+      "line": 517,
+      "endLine": 517,
+      "sourceSha256": "7adc196d81be5ca475a2e7d8145f3c901a68e6332e161af6cb8d3a28fb988121",
+      "callableSha256": "f36e160704759c9ef5dc99cc0e3ec9a8fa5f8d3f5154442b7e3157775b0c8ebe",
+      "callableByteOffset": 25156,
+      "callableByteLength": 62,
+      "bodySha256": "3dc2457707852be8fc93bfe552e5ac7da504b571bad10502bbf67d8fb5fcc964",
+      "bodyByteOffset": 25159,
+      "bodyByteLength": 59,
+      "time": "O(T_attempt)",
+      "auxiliarySpace": "O(S_attempt)",
+      "assumptionsAndExternalCosts": "Record.ExceptionAsync still invokes the callback, catching synchronous helper/DisposeAsync failure and asynchronous Task failure; a fresh DisposeAsync value is produced for exactly this one attempt. No automatic retry or ownership transfer.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceRetirementTests.cs",
+      "callable": "AudioSourceRetirementTests.PreparedStorageSurvivesOriginalFailureNormalization",
+      "kind": "method",
+      "componentChange": "test-only diagnostic correction after actual112pass",
+      "line": 501,
+      "endLine": 576,
+      "sourceSha256": "d0db9bc5180365be72ad4cab319ec068d23b33463a619372e3e2da215f30d447",
+      "callableSha256": "ecd43cf98d32555b80d23e6bc11c8c979d9d48a5b5e1cdc512d9d71acb18924d",
+      "callableByteOffset": 26643,
+      "callableByteLength": 3867,
+      "bodySha256": "fffcfa9d6418ffa54dd85fdabc53b11f4c7adf80a7d2f1883548e7a4f4768b31",
+      "bodyByteOffset": 26755,
+      "bodyByteLength": 3755,
+      "time": "O(T_fixture + T_operation + T_project + T_retry + T_assert)",
+      "auxiliarySpace": "O(S_fixture + S_operation + E + R + S_error + S_assert)",
+      "assumptionsAndExternalCosts": "Tiny authored media/actual returned-storage child blocker; original source errors are independent controlled IO/OCE. Declared marker contract, not fault injection inside Shared creation. Existing fixtures and actual source/observer/Shared owner APIs used; no codec/native/corpus execution. New assertions require no immediate current cleanup, blocked storage, explicit cursor retry and source-last completion. Test-only diagnostic repair: two recorded retirement callbacks delegate one fresh attempt to a Task bridge; no assertions, owner order/counters/token/inventory changes. Source-normalization test also drops two redundant null-forgiving operators.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceRetirementTests.cs",
+      "callable": "PreparedStorageSurvivesOriginalFailureNormalization.firstRecordedRetirementAttempt",
+      "kind": "lambda",
+      "componentChange": "new or changed authored callback",
+      "line": 558,
+      "endLine": 558,
+      "sourceSha256": "d0db9bc5180365be72ad4cab319ec068d23b33463a619372e3e2da215f30d447",
+      "callableSha256": "f36e160704759c9ef5dc99cc0e3ec9a8fa5f8d3f5154442b7e3157775b0c8ebe",
+      "callableByteOffset": 29614,
+      "callableByteLength": 62,
+      "bodySha256": "3dc2457707852be8fc93bfe552e5ac7da504b571bad10502bbf67d8fb5fcc964",
+      "bodyByteOffset": 29617,
+      "bodyByteLength": 59,
+      "time": "O(T_attempt)",
+      "auxiliarySpace": "O(S_attempt)",
+      "assumptionsAndExternalCosts": "Record.ExceptionAsync still invokes the callback, catching synchronous helper/DisposeAsync failure and asynchronous Task failure; a fresh DisposeAsync value is produced for exactly this one attempt. No automatic retry or ownership transfer.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceRetirementTests.cs",
+      "callable": "PreparedStorageSurvivesOriginalFailureNormalization.secondRecordedRetirementAttempt",
+      "kind": "lambda",
+      "componentChange": "new or changed authored callback",
+      "line": 563,
+      "endLine": 563,
+      "sourceSha256": "d0db9bc5180365be72ad4cab319ec068d23b33463a619372e3e2da215f30d447",
+      "callableSha256": "f36e160704759c9ef5dc99cc0e3ec9a8fa5f8d3f5154442b7e3157775b0c8ebe",
+      "callableByteOffset": 29915,
+      "callableByteLength": 62,
+      "bodySha256": "3dc2457707852be8fc93bfe552e5ac7da504b571bad10502bbf67d8fb5fcc964",
+      "bodyByteOffset": 29918,
+      "bodyByteLength": 59,
+      "time": "O(T_attempt)",
+      "auxiliarySpace": "O(S_attempt)",
+      "assumptionsAndExternalCosts": "Record.ExceptionAsync still invokes the callback, catching synchronous helper/DisposeAsync failure and asynchronous Task failure; a fresh DisposeAsync value is produced for exactly this one attempt. No automatic retry or ownership transfer.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceRetirementTests.cs",
+      "callable": "AudioSourceRetirementTests.ProcessPrecedesPreparedStorageAndSnapshotRetirement",
+      "kind": "method",
+      "componentChange": "test-only diagnostic correction after actual112pass",
+      "line": 636,
+      "endLine": 668,
+      "sourceSha256": "d0db9bc5180365be72ad4cab319ec068d23b33463a619372e3e2da215f30d447",
+      "callableSha256": "a4b857a120ff6a9552235ebcbaab1a4c9696d4e2cfc777b39f26b90c18202552",
+      "callableByteOffset": 33490,
+      "callableByteLength": 1939,
+      "bodySha256": "d748f0e26ace12221bba18e4a9670157bffea5fa50c99ced09ff5146de4d4f4d",
+      "bodyByteOffset": 33567,
+      "bodyByteLength": 1862,
+      "time": "O(T_fixture + T_operation + T_project + T_retry + T_assert)",
+      "auxiliarySpace": "O(S_fixture + S_operation + E + R + S_error + S_assert)",
+      "assumptionsAndExternalCosts": "Tiny authored media/actual returned-storage child blocker; original source errors are independent controlled IO/OCE. Declared marker contract, not fault injection inside Shared creation. Existing fixtures and actual source/observer/Shared owner APIs used; no codec/native/corpus execution. New assertions require no immediate current cleanup, blocked storage, explicit cursor retry and source-last completion. Test-only diagnostic repair: two recorded retirement callbacks delegate one fresh attempt to a Task bridge; no assertions, owner order/counters/token/inventory changes. Source-normalization test also drops two redundant null-forgiving operators.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceRetirementTests.cs",
+      "callable": "ProcessPrecedesPreparedStorageAndSnapshotRetirement.firstRecordedRetirementAttempt",
+      "kind": "lambda",
+      "componentChange": "new or changed authored callback",
+      "line": 653,
+      "endLine": 653,
+      "sourceSha256": "d0db9bc5180365be72ad4cab319ec068d23b33463a619372e3e2da215f30d447",
+      "callableSha256": "f36e160704759c9ef5dc99cc0e3ec9a8fa5f8d3f5154442b7e3157775b0c8ebe",
+      "callableByteOffset": 34604,
+      "callableByteLength": 62,
+      "bodySha256": "3dc2457707852be8fc93bfe552e5ac7da504b571bad10502bbf67d8fb5fcc964",
+      "bodyByteOffset": 34607,
+      "bodyByteLength": 59,
+      "time": "O(T_attempt)",
+      "auxiliarySpace": "O(S_attempt)",
+      "assumptionsAndExternalCosts": "Record.ExceptionAsync still invokes the callback, catching synchronous helper/DisposeAsync failure and asynchronous Task failure; a fresh DisposeAsync value is produced for exactly this one attempt. No automatic retry or ownership transfer.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceRetirementTests.cs",
+      "callable": "ProcessPrecedesPreparedStorageAndSnapshotRetirement.secondRecordedRetirementAttempt",
+      "kind": "lambda",
+      "componentChange": "new or changed authored callback",
+      "line": 656,
+      "endLine": 656,
+      "sourceSha256": "d0db9bc5180365be72ad4cab319ec068d23b33463a619372e3e2da215f30d447",
+      "callableSha256": "f36e160704759c9ef5dc99cc0e3ec9a8fa5f8d3f5154442b7e3157775b0c8ebe",
+      "callableByteOffset": 34835,
+      "callableByteLength": 62,
+      "bodySha256": "3dc2457707852be8fc93bfe552e5ac7da504b571bad10502bbf67d8fb5fcc964",
+      "bodyByteOffset": 34838,
+      "bodyByteLength": 59,
+      "time": "O(T_attempt)",
+      "auxiliarySpace": "O(S_attempt)",
+      "assumptionsAndExternalCosts": "Record.ExceptionAsync still invokes the callback, catching synchronous helper/DisposeAsync failure and asynchronous Task failure; a fresh DisposeAsync value is produced for exactly this one attempt. No automatic retry or ownership transfer.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceRetirementTests.cs",
+      "callable": "AudioSourceRetirementTests.AggregateProcessAndPreparedOwnersSurviveOriginalSourceRestoration",
+      "kind": "method",
+      "componentChange": "test-only diagnostic correction after actual112pass",
+      "line": 673,
+      "endLine": 733,
+      "sourceSha256": "d0db9bc5180365be72ad4cab319ec068d23b33463a619372e3e2da215f30d447",
+      "callableSha256": "e54cc29360355105cb06eef892bb31bd700f6ac87101105cacdd7e2c58aa9fd3",
+      "callableByteOffset": 35717,
+      "callableByteLength": 3596,
+      "bodySha256": "8757804f65b549951721712a1093da79a127a0884719aedaafb4c417910cc16f",
+      "bodyByteOffset": 35808,
+      "bodyByteLength": 3505,
+      "time": "O(T_fixture + T_operation + T_project + T_retry + T_assert)",
+      "auxiliarySpace": "O(S_fixture + S_operation + E + R + S_error + S_assert)",
+      "assumptionsAndExternalCosts": "Tiny authored media/actual returned-storage child blocker; original source errors are independent controlled IO/OCE. Declared marker contract, not fault injection inside Shared creation. Existing fixtures and actual source/observer/Shared owner APIs used; no codec/native/corpus execution. New assertions require no immediate current cleanup, blocked storage, explicit cursor retry and source-last completion. Test-only diagnostic repair: two recorded retirement callbacks delegate one fresh attempt to a Task bridge; no assertions, owner order/counters/token/inventory changes. Source-normalization test also drops two redundant null-forgiving operators.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceRetirementTests.cs",
+      "callable": "AggregateProcessAndPreparedOwnersSurviveOriginalSourceRestoration.firstRecordedRetirementAttempt",
+      "kind": "lambda",
+      "componentChange": "new or changed authored callback",
+      "line": 707,
+      "endLine": 707,
+      "sourceSha256": "d0db9bc5180365be72ad4cab319ec068d23b33463a619372e3e2da215f30d447",
+      "callableSha256": "f36e160704759c9ef5dc99cc0e3ec9a8fa5f8d3f5154442b7e3157775b0c8ebe",
+      "callableByteOffset": 38004,
+      "callableByteLength": 62,
+      "bodySha256": "3dc2457707852be8fc93bfe552e5ac7da504b571bad10502bbf67d8fb5fcc964",
+      "bodyByteOffset": 38007,
+      "bodyByteLength": 59,
+      "time": "O(T_attempt)",
+      "auxiliarySpace": "O(S_attempt)",
+      "assumptionsAndExternalCosts": "Record.ExceptionAsync still invokes the callback, catching synchronous helper/DisposeAsync failure and asynchronous Task failure; a fresh DisposeAsync value is produced for exactly this one attempt. No automatic retry or ownership transfer.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceRetirementTests.cs",
+      "callable": "AggregateProcessAndPreparedOwnersSurviveOriginalSourceRestoration.secondRecordedRetirementAttempt",
+      "kind": "lambda",
+      "componentChange": "new or changed authored callback",
+      "line": 712,
+      "endLine": 712,
+      "sourceSha256": "d0db9bc5180365be72ad4cab319ec068d23b33463a619372e3e2da215f30d447",
+      "callableSha256": "f36e160704759c9ef5dc99cc0e3ec9a8fa5f8d3f5154442b7e3157775b0c8ebe",
+      "callableByteOffset": 38334,
+      "callableByteLength": 62,
+      "bodySha256": "3dc2457707852be8fc93bfe552e5ac7da504b571bad10502bbf67d8fb5fcc964",
+      "bodyByteOffset": 38337,
+      "bodyByteLength": 59,
+      "time": "O(T_attempt)",
+      "auxiliarySpace": "O(S_attempt)",
+      "assumptionsAndExternalCosts": "Record.ExceptionAsync still invokes the callback, catching synchronous helper/DisposeAsync failure and asynchronous Task failure; a fresh DisposeAsync value is produced for exactly this one attempt. No automatic retry or ownership transfer.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/PreparedPlaybackRetirementFixture.cs",
+      "callable": "PreparedPlaybackRetirementFixture.RetireOnceAsync",
+      "kind": "method",
+      "componentChange": "new or changed authored body",
+      "line": 83,
+      "endLine": 83,
+      "sourceSha256": "33af6d591cd25a8d47bed52fce7000cf93794b1e9359f6d93f98f99719b87126",
+      "callableSha256": "8af66951076a3aa0aced438940ba962f891559f110f04e0bd0a3d9c2a65dfa03",
+      "callableByteOffset": 4145,
+      "callableByteLength": 94,
+      "bodySha256": "05c6878a90659eb7c15eb48191eaaaa66d2d9113ba2905c3a88666748e124b64",
+      "bodyByteOffset": 4206,
+      "bodyByteLength": 32,
+      "time": "O(T_DisposeAsync + T_AsTask)",
+      "auxiliarySpace": "O(S_DisposeAsync + S_AsTask)",
+      "assumptionsAndExternalCosts": "Invokes existing IAsyncDisposable owner once and calls AsTask on that fresh single ValueTask once. A synchronous exception escapes within caller Record.ExceptionAsync callback; no catch, suppression, lease/admission change or retry. Task allocation/backend behavior comes from existing owner, not assumed zero.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    }
+  ],
+  "historicalReview": {
+    "path": "docs/complexity/prepared-playback-storage-retirement-20261019.json",
+    "sha256": "086b460e59b7ccf5d18526275939018bcc5425b97d53e0fc5ea03b7fe8e947ee",
+    "mutation": "UNCHANGED"
+  },
+  "guardedProposal": {
+    "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-prepared-playback-retirement-20261019\\test-diagnostics-r3\\proposal.json",
+    "sha256": "577ac8d35b1a9eb49fe2c2c85c07e9f8e62abd4f27d613d31b46e9e75a425823",
+    "applyHelperSha256": "bdfcaa82c9c4c2ae0cd356fccdf5d5749ba4f28ebd36ac026a19fcd2b38d0aa1",
+    "applied": true,
+    "beforeAfterFiles": [
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioPlaybackPreparationTests.cs",
+        "beforeSha256": "3c28f2b1242b8ff31c22f4034cbed3438319bf0bfa6c4e259e2784197c7c8f0b",
+        "afterSha256": "f9a3f7a49c403aa9d4190d00920555fb0e58489486f5ab22518559d83290d3c0",
+        "edits": 2
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagPlaybackPreparationTests.cs",
+        "beforeSha256": "2f1220147e95b22bcd8b2a0f59ed525ebe9d4fb89d5b585ec8692b0ceebabfba",
+        "afterSha256": "7adc196d81be5ca475a2e7d8145f3c901a68e6332e161af6cb8d3a28fb988121",
+        "edits": 2
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceRetirementTests.cs",
+        "beforeSha256": "cd41c83a0e37cdcbc2165854ae0a0e6406289d874d16ebd0e22fac2c084c00c1",
+        "afterSha256": "d0db9bc5180365be72ad4cab319ec068d23b33463a619372e3e2da215f30d447",
+        "edits": 8
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/PreparedPlaybackRetirementFixture.cs",
+        "beforeSha256": "12ae12d338d92730917ffa2b50b7ce223ce7069c5fe1310d8363f191f2d53400",
+        "afterSha256": "33af6d591cd25a8d47bed52fce7000cf93794b1e9359f6d93f98f99719b87126",
+        "edits": 1
+      }
+    ]
+  },
+  "qualifiedParent": {
+    "sourceCommit": "785fd9c832103b7df19d64f5410dba1efc29e460",
+    "sharedPin": "15d3458e67a4feb407f10175684ff40049069606",
+    "freezePrefix": "fc805d77",
+    "portable": {
+      "warnings": 1484,
+      "errors": 0
+    },
+    "windows": {
+      "warnings": 1037,
+      "errors": 0
+    },
+    "selectedTests": {
+      "methods": 66,
+      "cases": 112,
+      "passed": 112,
+      "failed": 0,
+      "skipped": 0
+    },
+    "binding": {
+      "pePdbPairs": 13,
+      "sourceDocuments": 28,
+      "sourceOccurrences": 66
+    },
+    "limits": "Actual parent proof refers to original test bytes, not current corrected test payload. Original reporter CLI exit5 before tests preserved; passing run used corrected --report-xunit-ctrf flags. Runtime source unchanged and protected; no native/GUI/real-codec/fidelity/platform/release acceptance."
+  },
+  "observedFindings": {
+    "S5034": {
+      "count": 5,
+      "locations": [
+        "AudioPlaybackPreparationTests.cs:174",
+        "VagPlaybackPreparationTests.cs:512",
+        "AudioSourceRetirementTests.cs:558",
+        "AudioSourceRetirementTests.cs:653",
+        "AudioSourceRetirementTests.cs:707"
+      ]
+    },
+    "S8969": {
+      "count": 2,
+      "locations": [
+        "AudioSourceRetirementTests.cs:554",
+        "AudioSourceRetirementTests.cs:556"
+      ]
+    },
+    "status": "Actual first build warnings retained. Proposed source repair has not been recompiled; no claimed diagnostic clearance."
+  },
+  "preservation": {
+    "runtimeSourcesUnchanged": [
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/AudioPlaybackPreparation.cs",
+        "sourceSha256": "ccd706535bb4b684ffe0b72efebacc3eb6dcf55d84ee7404cc655756b48d0b0f",
+        "byteLength": 6334,
+        "lineEndings": "LF"
+      },
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/VagPlaybackPreparation.cs",
+        "sourceSha256": "2c75a30388be59247a2660ddc17cd3a212af7620c1e36005629ecb924c92b4e8",
+        "byteLength": 10451,
+        "lineEndings": "CRLF"
+      },
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/XaPlaybackPreparation.cs",
+        "sourceSha256": "50a4292f20b6321bf2f32d6ce1d059af39cdc9d9aa58e5dc46dff84ad9742cad",
+        "byteLength": 6682,
+        "lineEndings": "LF"
+      },
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/AudioSourceInput.cs",
+        "sourceSha256": "3d299c4ef95791703c28fa1c497a851fa2ad6fa3e1a5ca7837e55bceafb58426",
+        "byteLength": 29491,
+        "lineEndings": "CRLF"
+      }
+    ],
+    "assertions": "All expected assertions, exception identity/token checks, counters, retry sequence and cleanup conditions preserved. Ten callback expressions in five methods use Task bridge; two redundant ! removed.",
+    "literalInventory": {
+      "selectedMethods": 66,
+      "selectedCases": 112,
+      "directComponentMethods": 41,
+      "directComponentCases": 63,
+      "newBehavioralMethods": 0,
+      "newBehavioralCases": 0
+    },
+    "otherTests": "XA tests, other selected inputs and previous test/helper bodies unchanged. Fixture gains one explicit attempt bridge only.",
+    "outsideScope": "README/locks/inheritedindex/stageddeletions/source pins/SDK configuration/runtime/Windows payloads untouched."
+  },
+  "variables": {
+    "E": "Declared exception graph nodes including aggregate children and known preparation links.",
+    "R": "Unique declared disposable resources projected through existing Shared helper.",
+    "F": "Flattened operation/followup diagnostic leaves; existing identity dedup retains original objects.",
+    "P": "Owned path-character count for Path.GetDirectoryName and stored path metadata.",
+    "T_open/S_open; T_capture/S_capture; T_copy/S_copy; T_profile; T_scan/S_scan; T_input/S_input": "Existing original source open, archive internals, snapshot/staging disk IO, VAG48-byte profile and65536-byte copy buffer, XA sector scan/copy and input owner costs. No new whole-payload buffer.",
+    "T_operation/S_operation; T_retire/S_retire; T_project; T_retry; S_error": "Existing caller operation, actual resource cleanup/IO, declared marker projection, explicit retries and retained exceptions/tasks. Disk/native cleanup duration external, no bounded wall-time claim.",
+    "T_fixture/S_fixture; T_assert/S_assert; T_callback/S_callback": "Actual tiny authored fixtures/storage/cursor/decode and xUnit costs; callback bound is its explicitly described actual operation, not assumed constant external IO.",
+    "T_prepare/S_prepare; T_write; T_exists; T_delete": "Actual existing PreparedMediaFile staging, known-child write/existence/delete and nonrecursive exact-directory removal. No foreign child deletion or parent recursion.",
+    "T_attempt/S_attempt": "Existing actual ordered retirement Task and recorded exception costs for one explicitly requested attempt.",
+    "T_DisposeAsync/S_DisposeAsync; T_AsTask/S_AsTask": "Existing owner call and one ValueTask.AsTask conversion/backend allocation; no ValueTask instance reused."
+  },
+  "methodology": {
+    "ranges": "Exact raw UTF-8 declaration/body byte offsets/lengths and SHA256; brace bodies include braces, expression bodies include =>. Nested callbacks overlap parent bodies and are not additive.",
+    "inventory": "Five changed test parents +ten changed callback bodies +one new fixture helper =16callables/32declaration-body ranges. No blanket source census or old-ledger rewrite.",
+    "verification": "Proposal source hash guards, current four after-hash checks, unchanged runtime hash checks, scoped diff and raw range verification only; no SDK/build/test execution/native/eval/GUI/decoder/workload."
+  },
+  "qualificationRemaining": [
+    "ONE Full Release isolated node1 locked/no-restore test-project build with BuildProjectReferences=false; preserve and recheck already qualified runtime/test-deployed/Windows payloads.",
+    "Same affected112literalcases/66methods, zero failure/skip and owned normal child/lease cleanup.",
+    "Current corrected test/fixture PE/PDB source binding and parent payload correspondence guards.",
+    "Do not rebuild portable app or Windows runtime just for this test-only change.",
+    "No seven-warning clearance until actual corrected build result; native/GUI/platform/release gates remain open."
+  ]
+}
