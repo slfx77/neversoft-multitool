@@ -63,7 +63,7 @@ public sealed class Thug2PcSndBytePcmTests
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(1, result.SamplesWritten);
-        Assert.Equal(expected, File.ReadAllBytes(Path.Combine(directory.Path, "prepared.wav")));
+        Assert.Equal(expected, await File.ReadAllBytesAsync(Path.Combine(directory.Path, "prepared.wav"), token));
         Assert.Equal(original, payload);
         Assert.Equal(0, source.Opens);
         Assert.Equal(0, source.Reads);
