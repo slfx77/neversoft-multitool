@@ -2,6 +2,33 @@
 
 Current R11 Audio9 passes all nine controlled observations with normal exit0, process absence, lease release and zero cleanup failures. Graph, probe Full23/0 and four-document source/payload binding pass against retained R9 appcaacf744. Two existing probe reflection findings remain open; real decoding/playback and full-application acceptance remain separate. R9/R10 failed receipts stay historical.
 
+## Modes and current coverage
+
+Pass a new receipt path and at most one mode. Omitting the mode keeps the
+existing 26-observation Video cohort. `--bitmap-reset` selects its 13 authored
+Bitmap observations; they remain unexecuted. `--audio-reset` selects the nine
+controlled Audio observations qualified by R11 above. Those counts and behaviors
+are unchanged by the new mode.
+
+`--image-expansion` is a new, **unbuilt/unexecuted** source candidate. It exercises
+the real Texture tab's ten planned expansion scenarios using tiny authored image
+fixtures, actual decoders, browser generations and source leases. Marked
+read/cursor/cancellation checks cover only part of requirement8: deterministic
+snapshot-cleanup failure injection remains open. The original ten requirements
+are retained in the [source plan](../../../docs/complexity/texture-expansion-streaming-20261019.json).
+
+For this mode only, a normal exit0 means its authored observations and cleanup
+passed. The receipt separately records `coverageStatus=COVERAGE_INCOMPLETE`,
+`snapshotCleanupFailureCovered=false`, `fullTenItemAcceptance=false` and
+`overallAccepted=false`. A successful measured subset cannot establish complete
+Texture acceptance. Existing modes retain their original result schema and exit
+behavior. No new real-game image, native interaction, playback or release result
+is claimed by source preparation. The [scoped harness note](../../../docs/texture-expansion-native-probe-20261020.md)
+records the exact witness mapping and limits.
+
+The following sections preserve the earlier attempts under their actual source;
+their old candidate/next-step wording is historical rather than current status.
+
 The transitive-reference correction passed the exact app/RID-empty path/count/hash gate at R6; probe-only Full compilation reported23warnings/0errors in31.97s. The retained app and dependency payloads were not rebuilt or changed.
 The retained `gui-source-r3/windows-probe-build.log` reports WMC1006 for RID-specific
 WinUI/Direct3D12 paths; their existing library producers use non-RID paths. Local .NET SDK
