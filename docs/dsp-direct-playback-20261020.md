@@ -1,0 +1,21 @@
+# DSP direct playback — source candidate, October 20, 2026
+
+This unbuilt candidate lets NMT play the original supported Nintendo DSP-ADPCM occurrence through Shared's existing PCM decoder, media clock, track handling, transport and analysis interfaces. It adds no separate playback framework. Windows codecs and optional FFmpeg remain ahead of application providers; the existing converted-WAV fallback remains available after a clean unsupported-content decline.
+
+The exact source bindings and callable costs are in [the narrow M6 review](complexity/dsp-direct-playback-20261020.json). Its base is `026f2d50798998d18155bafd58a6a672e221903e`; the consumer now adopts exact Shared `f35c58a928549ae178ce27a8dd3570082e9e805e`, carrying only the five canonical PCM-retirement/partial-owner source and regression blobs. Those Shared prerequisites pass 65 cases / 36 methods and source binding under 11 exact intentional test exceptions. This does not qualify the NMT DSP route: its own Media/runtime/test/Windows builds, 30 new cases and affected existing DSP coverage remain unexecuted. No SDK, native/GUI or corpus work ran while authoring this candidate.
+
+## Implementation
+
+- `DspAudioSource` owns a seekable encoded handle and fixed pending-frame/history state. It reuses the sole DSP recurrence in `WiiDspAudio.Streaming.cs`; the public array conversion APIs and literal reference tests remain independent and unchanged.
+- Before exposing playback, the existing coherent header grammar, exact encoded length, every frame predictor, initial predictor/scale agreement and exact EOF are validated without PCM decoding. Arbitrary or unsupported headers decline; corruption after coherent supported recognition fails. A private marker distinguishes the adapter's clean decline from original opener/read/position/length `NotSupportedException` failures, which propagate unchanged.
+- Reads deliver normalized mono PCM into caller storage. Sample seeks replay exact history from the original header state; partial final frames retain their authored sample count. Loop-flagged streams still play one authored pass. Existing output/sample limits remain in force.
+- Playback preparation reuses existing bounded encoded staging with the actual original filename, including existing `.bin` staging for extensionless names. Original bytes remain unchanged. Independent playback and analysis handles have the same managed PCM recipe identity without sharing cursor position.
+- Source handles, failed closes and staged-file prerequisites retain existing source-last retirement order. Constructor failures can retain an unpublished `IAsyncDisposable` source under Shared's existing partial-owner key; the separately claimed Shared chain repair is therefore an execution prerequisite.
+
+## Bounds and qualification
+
+Each cursor has 164 bytes of fixed header/frame/sample/coefficient array payload, plus scalar/object/owner overhead. Existing complete encoded validation uses 18,492 bytes of fixed stack scratch. Existing staging uses a 64 KiB copy buffer and encoded temporary disk proportional to the input. No whole-input or whole-PCM managed array is introduced. Original archive `OpenRead` buffering, Shared/runtime allocations and arbitrary I/O latency remain external costs. Preflight is intentionally repeated for independent prepared playback and analysis handles.
+
+The three new focused classes declare **30 cases across 21 methods**, currently **unexecuted**. They cover independent literal PCM, wide accumulation/clamping, uneven and partial reads, exact boundary replay, authored loop policy, cancellation, analysis independence, failed-close retry/order, whole-PCM allocation regression, extensionless admission, late malformed predictors, original failure identity, encoded staging and cleanup. The allocation assertion measures warmed calling-thread allocations, not process working set.
+
+Qualification must include the existing independent `WiiDspAudioTests` and affected DSP streaming/safety/retirement coverage alongside the new cohort. Compiler/analyzer checks, focused tests, actual GUI playback, listening, real fixtures and release acceptance remain open. A syntax parse and source hash record do not close those gates.

@@ -1,0 +1,1822 @@
+{
+  "schemaVersion": 1,
+  "scope": "DSP direct native playback: bounded authored-pass application source reusing Shared PCM decoder, staging and ownership",
+  "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "baseCommit": "026f2d50798998d18155bafd58a6a672e221903e",
+  "createdUtc": "2026-10-20T17:51:40.882106+00:00",
+  "sharedPin": "f35c58a928549ae178ce27a8dd3570082e9e805e",
+  "requirements": [
+    "Preserve independent public array conversion APIs and literal DSP vectors; retain sole header/frame recurrence owner in WiiDspAudio partials.",
+    "Recognize coherent supported header from content without a filename requirement; validate full frame predictors, initial header agreement, exact length and EOF before playable.",
+    "Clean decline is private adapter-marked unrecognized content only; original open/read/position/length errors and cancellation retain identity/token.",
+    "No complete encoded or PCM allocation; fixed per-cursor state and exact sample replay seek; independent waveform cursor/recipe.",
+    "Preserve one authored pass including loop-flagged streams, existing RIFF ceiling, Windows/optional FFmpeg/app provider order, source-last retirement and converted WAV fallback.",
+    "Consumer DSP source candidate remains unbuilt/unexecuted. Canonical prerequisite qualification is separate from this consumer integration."
+  ],
+  "variables": {
+    "N": "Declared authored mono samples within existing header/RIFF limits",
+    "H": "ceil(N/14) stored eight-byte frames",
+    "E": "96+8*H complete encoded bytes",
+    "R": "Requested caller sample count",
+    "S": "Replay target clamped to [0,N]"
+  },
+  "costProfiles": {
+    "fixedMetadata": {
+      "time": "O(1) local metadata/property/marker or provider registration; nested delegated work is reviewed separately.",
+      "space": "O(1) local records/references; input and existing application services remain retained."
+    },
+    "completeAdmission": {
+      "time": "O(H) complete encoded extent/predictor/EOF admission, without PCM decoding. Original stream and close latency are external.",
+      "space": "O(1): existing ProcessFrames stack scratch is 18492 bytes; cursor arrays total 164 bytes plus scalar/object/owner overhead."
+    },
+    "encodedOrDecodedPass": {
+      "time": "O(H) when validating only, O(H+N) when existing WAV conversion requests PCM.",
+      "space": "O(1): unchanged 18492-byte ProcessFrames stack scratch; destination and input ownership remain external."
+    },
+    "fixedFrameMath": {
+      "time": "O(1), at most 16 coefficients or 14 decoded authored samples using the existing sole recurrence.",
+      "space": "O(1), caller-owned fixed frame/coefficient/sample spans."
+    },
+    "boundedRead": {
+      "time": "O(R), at most ceil(R/14)+1 fixed frame decodes; no work beyond authored N samples.",
+      "space": "O(1) cursor arrays/scalars plus borrowed caller sample buffer; no complete PCM array."
+    },
+    "replaySeek": {
+      "time": "O(S), replay from header state to clamped target S <= N.",
+      "space": "O(1), same fixed cursor frame/history/coefficients."
+    },
+    "retirement": {
+      "time": "O(1) local state/owner delegation, plus arbitrary external async close latency and retry count.",
+      "space": "O(1) local owner/task state; failed owners and prepared prerequisites remain retained until retry succeeds."
+    },
+    "providerAdmission": {
+      "time": "O(H) delegated complete validation, plus original open/Shared PCM description/retirement costs and thread scheduling.",
+      "space": "O(1) local/source state; no encoded or PCM snapshot; retained source prerequisite is external."
+    },
+    "encodedPreparation": {
+      "time": "O(E) encoded staging plus O(H) complete encoded validation and retirement; no PCM production. UI delegates all existing fallback/lease/native behavior.",
+      "space": "O(E) temporary encoded disk, fixed existing 64 KiB staging copy buffer and DSP validation/cursor storage; no complete encoded or PCM managed array."
+    },
+    "boundedSyntheticTest": {
+      "time": "Bounded synthetic cases, at most N=917504 samples; fixed-size fault/replay/retirement checks and external test/filesystem/runtime latency.",
+      "space": "Deliberate small expected PCM/encoded arrays; allocation case creates 524384-byte encoded input and float[4096] before measurement, then asserts <=64 KiB calling-thread allocations. Not a process working-set bound."
+    }
+  },
+  "assumptions": [
+    "Shared serializes each cursor read/seek/retirement; source handles are read-only and independent per playback/analysis decoder.",
+    "Prepared file immutability is supplied by existing Shared staging/protected file lifetime; original sources may buffer internally within OpenRead.",
+    "Synchronous source reads cooperate with cancellation between bounded operations; blocked arbitrary I/O cannot be interrupted.",
+    "Shared PCM retirement retries and generic partial IAsyncDisposable owner support require separate qualification/adoption before running this candidate."
+  ],
+  "externalCosts": [
+    "Existing native codecs/optional FFmpeg, Shared session/timing/analysis/native playback, scheduler and task execution.",
+    "Existing asset/archive lease acquisition and original OpenRead buffering; no whole-ROM or carrier memory bound is claimed.",
+    "Filesystem/temp staging/protected open/deletion/close latency; DSP preflight is repeated for independent prepared handles.",
+    "Existing GUI fallback conversion/preparation, event dispatch, reports and source replacement behavior."
+  ],
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.Streaming.cs",
+      "beforeGitBlobSha256": "df023b233074c7797350eb5bbf0c9240b946b584fee8125d03d96fe5f278be36",
+      "sha256": "7702e84d27819ded5dc4d0b3cd4ee23d7299785878d1752b65567e789215d0e6",
+      "bytes": 25021,
+      "parserRecoveryNodes": 0,
+      "baselineParserRecoveryNodes": 0,
+      "changedOrNewCallables": [
+        {
+          "name": "PlaybackFrameSize",
+          "kind": "property_declaration",
+          "line": 12,
+          "endLine": 12,
+          "byteOffset": 426,
+          "byteLength": 51,
+          "sha256": "b25733d09d624163a157975118b999d8cdcabc4f80e907f3cd3485a1ad621bc7",
+          "costProfile": "fixedMetadata"
+        },
+        {
+          "name": "PlaybackSamplesPerFrame",
+          "kind": "property_declaration",
+          "line": 15,
+          "endLine": 15,
+          "byteOffset": 583,
+          "byteLength": 63,
+          "sha256": "505cc500457a6a642ee203497c1fd0dea997379d366f2b55ef8a7c3df636bc15",
+          "costProfile": "fixedMetadata"
+        },
+        {
+          "name": "AdmitPlayback",
+          "kind": "method_declaration",
+          "line": 19,
+          "endLine": 53,
+          "byteOffset": 924,
+          "byteLength": 1399,
+          "sha256": "2c41cc2572ed9439fd554c96f391cba136302fb53107a2606dff000bccb4847c",
+          "costProfile": "completeAdmission"
+        },
+        {
+          "name": "InitializePlaybackState",
+          "kind": "method_declaration",
+          "line": 56,
+          "endLine": 66,
+          "byteOffset": 2453,
+          "byteLength": 588,
+          "sha256": "f8f24a5bfcb5a6cdd2ba7c79ec3ea299b51c5c67f493840accfe42485c3edaaa",
+          "costProfile": "fixedFrameMath"
+        },
+        {
+          "name": "ReadPlaybackFrame",
+          "kind": "method_declaration",
+          "line": 69,
+          "endLine": 75,
+          "byteOffset": 3182,
+          "byteLength": 426,
+          "sha256": "4008e559a446ffcd52500d44e3613b7660d35c6f1ba4fd5b5146d1e240269293",
+          "costProfile": "fixedFrameMath"
+        },
+        {
+          "name": "ProcessFrames",
+          "kind": "method_declaration",
+          "line": 336,
+          "endLine": 394,
+          "byteOffset": 17515,
+          "byteLength": 2758,
+          "sha256": "aefc016dc90d3726951d937ec12458f7905ce9ad227a99f02f1e23329f1f054f",
+          "costProfile": "encodedOrDecodedPass"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "beforeGitBlobSha256": "8c09eac0fc2d3b8212c27342494dc245c09cb1b17aa5869107502a6ea5659e63",
+      "sha256": "d0f4902b62f590bbce5f51f0e8a9d649954238e1f7c08bc5c5d7c9815abc0509",
+      "bytes": 44605,
+      "parserRecoveryNodes": 2,
+      "baselineParserRecoveryNodes": 2,
+      "changedOrNewCallables": [
+        {
+          "name": "MainWindow",
+          "kind": "constructor_declaration",
+          "line": 54,
+          "endLine": 59,
+          "byteOffset": 2855,
+          "byteLength": 419,
+          "sha256": "22dac4c2d89b7dc1a561ffdae7c110fcf84416cc32e9ae94aa5b8b0d63b29497",
+          "costProfile": "fixedMetadata"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs",
+      "beforeGitBlobSha256": "aab99719be26b92ac00560a975179fff0406721d6514b991f0fe7e786aa48cf6",
+      "sha256": "56a205ea505ac0a6f6758929dce6b0183ba333884eb4630dfc13eb0a4c9073d4",
+      "bytes": 115351,
+      "parserRecoveryNodes": 16,
+      "baselineParserRecoveryNodes": 16,
+      "changedOrNewCallables": [
+        {
+          "name": "PreparePlaybackInputAsync",
+          "kind": "method_declaration",
+          "line": 2173,
+          "endLine": 2292,
+          "byteOffset": 102356,
+          "byteLength": 6179,
+          "sha256": "615ad3ce7af0cbff4d5f647f0880b2df052720134e06702423c56cec303c7807",
+          "costProfile": "encodedPreparation"
+        },
+        {
+          "name": "lambda_expression@2202",
+          "kind": "lambda_expression",
+          "line": 2202,
+          "endLine": 2203,
+          "byteOffset": 103900,
+          "byteLength": 144,
+          "sha256": "b8c02f3788d2dea697af83e74860b469dc715670e059b64a2d4a2e2bee9c110d",
+          "costProfile": "encodedPreparation"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/DspAudioSource.cs",
+      "beforeGitBlobSha256": null,
+      "sha256": "e65c206b9f2d91a52beebb11c6b681b745456e511b35eb7f58aa48e08655d8c0",
+      "bytes": 8405,
+      "parserRecoveryNodes": 0,
+      "baselineParserRecoveryNodes": 0,
+      "changedOrNewCallables": [
+        {
+          "name": "DspAudioSource",
+          "kind": "constructor_declaration",
+          "line": 28,
+          "endLine": 55,
+          "byteOffset": 1573,
+          "byteLength": 1240,
+          "sha256": "e36dbbe1fe33c9e0676bb0a8780905fb49fc79e7d94ba00de698234a07ed4e49",
+          "costProfile": "completeAdmission"
+        },
+        {
+          "name": "IsUnrecognizedInput",
+          "kind": "method_declaration",
+          "line": 58,
+          "endLine": 58,
+          "byteOffset": 2957,
+          "byteLength": 110,
+          "sha256": "b4d178b99b4457de10e15da1e4d277fe9484e1c938ae50c73bfb54d2ad3bee57",
+          "costProfile": "fixedMetadata"
+        },
+        {
+          "name": "CreateUnrecognizedInput",
+          "kind": "method_declaration",
+          "line": 60,
+          "endLine": 65,
+          "byteOffset": 3075,
+          "byteLength": 261,
+          "sha256": "0a269bde51e219b28dcab50ebc5b51ebe31e5c2ffb43f984961b9c16a21cb7ae",
+          "costProfile": "fixedMetadata"
+        },
+        {
+          "name": "SampleRate",
+          "kind": "property_declaration",
+          "line": 68,
+          "endLine": 68,
+          "byteOffset": 3406,
+          "byteLength": 45,
+          "sha256": "da820d46c486c1f5c4df7f8ea041be883d01a8b2fce94ff6607b2292c8640ebc",
+          "costProfile": "fixedMetadata"
+        },
+        {
+          "name": "Channels",
+          "kind": "property_declaration",
+          "line": 70,
+          "endLine": 70,
+          "byteOffset": 3538,
+          "byteLength": 25,
+          "sha256": "24c6844262d363d345399f1a0c03c9406aff3afa9eff331e44b32202ac53c413",
+          "costProfile": "fixedMetadata"
+        },
+        {
+          "name": "FrameCount",
+          "kind": "property_declaration",
+          "line": 72,
+          "endLine": 72,
+          "byteOffset": 3660,
+          "byteLength": 48,
+          "sha256": "d84445ee7c362419254b0c1d6a94e463c9f45f7325d4523a20aee448c9952509",
+          "costProfile": "fixedMetadata"
+        },
+        {
+          "name": "SeekKind",
+          "kind": "property_declaration",
+          "line": 74,
+          "endLine": 74,
+          "byteOffset": 3820,
+          "byteLength": 68,
+          "sha256": "934b7ccf5937b8fec1bb2d3fae2df64fcaa8b171d1f18ac598e0dbdd6043b689",
+          "costProfile": "fixedMetadata"
+        },
+        {
+          "name": "FramePosition",
+          "kind": "property_declaration",
+          "line": 76,
+          "endLine": 76,
+          "byteOffset": 3984,
+          "byteLength": 47,
+          "sha256": "afa2015dcdc69d058ee8a26b9737ca40261a095e5cb0fb5ebd94f99b4eda5c92",
+          "costProfile": "fixedMetadata"
+        },
+        {
+          "name": "get",
+          "kind": "accessor_declaration",
+          "line": 76,
+          "endLine": 76,
+          "byteOffset": 4012,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "costProfile": "fixedMetadata"
+        },
+        {
+          "name": "set",
+          "kind": "accessor_declaration",
+          "line": 76,
+          "endLine": 76,
+          "byteOffset": 4017,
+          "byteLength": 12,
+          "sha256": "a5d0335002ef0f5c577c13b71d90fc3055f07bd631f831792440ea6b8225ec2d",
+          "costProfile": "fixedMetadata"
+        },
+        {
+          "name": "ReadAsync",
+          "kind": "method_declaration",
+          "line": 79,
+          "endLine": 105,
+          "byteOffset": 4148,
+          "byteLength": 1112,
+          "sha256": "3177199489f6ccc695575ccf8cada858b89b79dbe076e7c6872af1ec7414f844",
+          "costProfile": "boundedRead"
+        },
+        {
+          "name": "SeekAsync",
+          "kind": "method_declaration",
+          "line": 108,
+          "endLine": 128,
+          "byteOffset": 5389,
+          "byteLength": 951,
+          "sha256": "7d8687382608872b788462ce0b0f4908d1f6f1f0a1ad6d4fdff2cb37f8b91d63",
+          "costProfile": "replaySeek"
+        },
+        {
+          "name": "GetAnalysisIdentityAsync",
+          "kind": "method_declaration",
+          "line": 131,
+          "endLine": 145,
+          "byteOffset": 6446,
+          "byteLength": 615,
+          "sha256": "ff6d17f4231c8447db17684c281fb52c1b9bbd369faa64c10000a2b959128fc0",
+          "costProfile": "fixedMetadata"
+        },
+        {
+          "name": "DisposeAsync",
+          "kind": "method_declaration",
+          "line": 148,
+          "endLine": 152,
+          "byteOffset": 7183,
+          "byteLength": 144,
+          "sha256": "6aa3db91d7608ca1c51a7ce80e294b720bd80d8f0ddf54b6f3d059fa0e193a1f",
+          "costProfile": "retirement"
+        },
+        {
+          "name": "Validate",
+          "kind": "method_declaration",
+          "line": 155,
+          "endLine": 159,
+          "byteOffset": 7429,
+          "byteLength": 190,
+          "sha256": "695fcb204b881830ef0430da5a7f3ff01f429d5708194f79ab0c86cb30d7aa2d",
+          "costProfile": "fixedMetadata"
+        },
+        {
+          "name": "EnsurePending",
+          "kind": "method_declaration",
+          "line": 162,
+          "endLine": 178,
+          "byteOffset": 7750,
+          "byteLength": 650,
+          "sha256": "2fd6d9fb42db778ef7fc26a3d2ad790f00bfc7823bd484bda254cedd8d7ca433",
+          "costProfile": "fixedFrameMath"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/DspMediaDecoderProvider.cs",
+      "beforeGitBlobSha256": null,
+      "sha256": "8d41feea4b0eb5da17a883aac650e8a35616a5e1ef6fdeb041fae3645bba6ce2",
+      "bytes": 2750,
+      "parserRecoveryNodes": 0,
+      "baselineParserRecoveryNodes": 0,
+      "changedOrNewCallables": [
+        {
+          "name": "DspMediaDecoderProvider",
+          "kind": "constructor_declaration",
+          "line": 12,
+          "endLine": 13,
+          "byteOffset": 494,
+          "byteLength": 171,
+          "sha256": "beb75ea891dccc3cd083ec722065e28eeeaff6ce8ba996f010393b9c22abb42a",
+          "costProfile": "fixedMetadata"
+        },
+        {
+          "name": "lambda_expression@12",
+          "kind": "lambda_expression",
+          "line": 12,
+          "endLine": 13,
+          "byteOffset": 536,
+          "byteLength": 124,
+          "sha256": "5ffdf8d410aacef5f41a3b7e097f5d6fdfb6888f2f9638f2167b9e5a757f9a7e",
+          "costProfile": "providerAdmission"
+        },
+        {
+          "name": "DspMediaDecoderProvider",
+          "kind": "constructor_declaration",
+          "line": 16,
+          "endLine": 20,
+          "byteOffset": 794,
+          "byteLength": 146,
+          "sha256": "bf8e140cabfbc59e69525c073ed360052295df444bc761256ea14480af0684f8",
+          "costProfile": "fixedMetadata"
+        },
+        {
+          "name": "Id",
+          "kind": "property_declaration",
+          "line": 23,
+          "endLine": 23,
+          "byteOffset": 1056,
+          "byteLength": 42,
+          "sha256": "10121d0eed25e3fc19c1dea7622ffa5bbfeb1ce6077571446b78999a6d33fb28",
+          "costProfile": "fixedMetadata"
+        },
+        {
+          "name": "TryOpenAsync",
+          "kind": "method_declaration",
+          "line": 26,
+          "endLine": 60,
+          "byteOffset": 1232,
+          "byteLength": 1513,
+          "sha256": "baa9c9f535c2b1f159c0bcde3a822618ee57d35912d6ba3f20bcb98e6ba6784c",
+          "costProfile": "providerAdmission"
+        },
+        {
+          "name": "lambda_expression@34",
+          "kind": "lambda_expression",
+          "line": 34,
+          "endLine": 35,
+          "byteOffset": 1595,
+          "byteLength": 106,
+          "sha256": "47853cbc8f74e6c0a196a1446b371fb5d7871311bc335d5cbf6f2621d638f44f",
+          "costProfile": "providerAdmission"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/DspPlaybackPreparation.cs",
+      "beforeGitBlobSha256": null,
+      "sha256": "30d62fe0b4827caa9a16677a192e405899e6b9507bae2793122428765aea72f8",
+      "bytes": 3100,
+      "parserRecoveryNodes": 0,
+      "baselineParserRecoveryNodes": 0,
+      "changedOrNewCallables": [
+        {
+          "name": "TryPrepareAsync",
+          "kind": "method_declaration",
+          "line": 11,
+          "endLine": 61,
+          "byteOffset": 593,
+          "byteLength": 2502,
+          "sha256": "2bbf2b8ce4addc784e55671f890daf14750ac94c8147696ab68448d74f391c7a",
+          "costProfile": "encodedPreparation"
+        }
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspAudioSourceTests.cs",
+      "beforeGitBlobSha256": null,
+      "sha256": "481ec591d0412b328eaa04b35307ce950e2bea9f417fc29381c90a4eb9dca930",
+      "bytes": 14853,
+      "parserRecoveryNodes": 0,
+      "baselineParserRecoveryNodes": 0,
+      "changedOrNewCallables": [
+        {
+          "name": "Token",
+          "kind": "property_declaration",
+          "line": 11,
+          "endLine": 11,
+          "byteOffset": 431,
+          "byteLength": 80,
+          "sha256": "f3f194233fa3420f0b5225d504e706e9cd967d20d51b665e6a0f44b5ab4885e4",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "CompleteAdmissionAndUnevenReadsPreserveLiteralPartialFrame",
+          "kind": "method_declaration",
+          "line": 13,
+          "endLine": 37,
+          "byteOffset": 519,
+          "byteLength": 1256,
+          "sha256": "2f07cf8ede5e1f2fc5f5c6c09d1554864ab95fb9b2a6974e1f5ebf91ae0f87d7",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@31",
+          "kind": "lambda_expression",
+          "line": 31,
+          "endLine": 31,
+          "byteOffset": 1487,
+          "byteLength": 34,
+          "sha256": "77c565954c78968343e1d22047aacfa9eb5214f6fb2444bdb4f43b21ba7b7b85",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@33",
+          "kind": "lambda_expression",
+          "line": 33,
+          "endLine": 33,
+          "byteOffset": 1577,
+          "byteLength": 23,
+          "sha256": "23ea87d1353004d170142fecf8dfd3983616299a79024796e325131e080f4cf1",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "WideAccumulatorRetainsSignBeforeClamping",
+          "kind": "method_declaration",
+          "line": 39,
+          "endLine": 58,
+          "byteOffset": 1783,
+          "byteLength": 990,
+          "sha256": "17dd649b0d1278e4d55fbbffbaa687e1bea6146e8adc2b2e4c2e3f7bf52d6d68",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "ReplayReconstructsHistoryAtEveryBoundaryAndClampsAtAuthoredEnd",
+          "kind": "method_declaration",
+          "line": 60,
+          "endLine": 76,
+          "byteOffset": 2781,
+          "byteLength": 892,
+          "sha256": "d2871d6d7750c8347cc14fe544bdf948dda8bd94498a4497d3f8d9eed33dfd4f",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@72",
+          "kind": "lambda_expression",
+          "line": 72,
+          "endLine": 72,
+          "byteOffset": 3494,
+          "byteLength": 23,
+          "sha256": "23ea87d1353004d170142fecf8dfd3983616299a79024796e325131e080f4cf1",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "LoopFlagRemainsOneAuthoredPass",
+          "kind": "method_declaration",
+          "line": 78,
+          "endLine": 90,
+          "byteOffset": 3681,
+          "byteLength": 670,
+          "sha256": "8fad8dcaf67e3ebfb2afb4bbed8fc17c06d93caa156bd20d7f9a5bce4a2cee30",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@88",
+          "kind": "lambda_expression",
+          "line": 88,
+          "endLine": 88,
+          "byteOffset": 4219,
+          "byteLength": 23,
+          "sha256": "23ea87d1353004d170142fecf8dfd3983616299a79024796e325131e080f4cf1",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "InterruptedReadRequiresSuccessfulReplayAndPreservesOriginalFailure",
+          "kind": "method_declaration",
+          "line": 92,
+          "endLine": 106,
+          "byteOffset": 4359,
+          "byteLength": 866,
+          "sha256": "c22d3ddcb38a717d6a94a2e83f88b16405ab3f4fd4f6f0acc9b5545853ba726a",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@99",
+          "kind": "lambda_expression",
+          "line": 99,
+          "endLine": 99,
+          "byteOffset": 4804,
+          "byteLength": 52,
+          "sha256": "317067d7a9183a8668a8bc5c207aee29764a623166e09ae81337378eaac98282",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@100",
+          "kind": "lambda_expression",
+          "line": 100,
+          "endLine": 100,
+          "byteOffset": 4921,
+          "byteLength": 52,
+          "sha256": "317067d7a9183a8668a8bc5c207aee29764a623166e09ae81337378eaac98282",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "CanceledReplayRetainsTokenAndDoesNotPublishReadablePartialState",
+          "kind": "method_declaration",
+          "line": 108,
+          "endLine": 123,
+          "byteOffset": 5233,
+          "byteLength": 982,
+          "sha256": "0bb0ad92071ac5a91b04045baa79515c0a111faa02d907a8386e6cacc229f987",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@115",
+          "kind": "lambda_expression",
+          "line": 115,
+          "endLine": 115,
+          "byteOffset": 5717,
+          "byteLength": 55,
+          "sha256": "5b01a2f02c3dad93909c742fae52eb4558f3cd9f6f75510c0015c07f1690c1f1",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@117",
+          "kind": "lambda_expression",
+          "line": 117,
+          "endLine": 117,
+          "byteOffset": 5906,
+          "byteLength": 52,
+          "sha256": "317067d7a9183a8668a8bc5c207aee29764a623166e09ae81337378eaac98282",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "IdentityDoesNotConsumePlaybackAndOwnedCloseCanBeRetried",
+          "kind": "method_declaration",
+          "line": 125,
+          "endLine": 153,
+          "byteOffset": 6223,
+          "byteLength": 1473,
+          "sha256": "cd10d3c68e8068953d67869d10085fe7f0d5db3db90b24195066ac5b434a935f",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@144",
+          "kind": "lambda_expression",
+          "line": 144,
+          "endLine": 144,
+          "byteOffset": 7284,
+          "byteLength": 11,
+          "sha256": "07d4d1a78a4788e696d4b0cdae56d7f532571e24789e6d7cef3b36cd19f7d4e1",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@147",
+          "kind": "lambda_expression",
+          "line": 147,
+          "endLine": 147,
+          "byteOffset": 7442,
+          "byteLength": 52,
+          "sha256": "317067d7a9183a8668a8bc5c207aee29764a623166e09ae81337378eaac98282",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "FailedAdmissionRetainsItsFailedInputCloseWithoutReplacingIoFailure",
+          "kind": "method_declaration",
+          "line": 155,
+          "endLine": 175,
+          "byteOffset": 7704,
+          "byteLength": 983,
+          "sha256": "0d43aac5d85e641921c8e9f7aa66bd9775351f67e8b3744edeae3c81b0a36068",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@164",
+          "kind": "lambda_expression",
+          "line": 164,
+          "endLine": 164,
+          "byteOffset": 8131,
+          "byteLength": 57,
+          "sha256": "ffd30487110c995c9103bf0973f1bacadf3c00b7234587f7700fb282a9fbd02c",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "WarmedAdmissionAndConsumptionDoNotAllocateCompletePcm",
+          "kind": "method_declaration",
+          "line": 177,
+          "endLine": 190,
+          "byteOffset": 8695,
+          "byteLength": 494,
+          "sha256": "798dba1874f37bd749291f0ea927ed33c7dae478e3fc8b2146c72a6ffa6b27e2",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "Consume",
+          "kind": "method_declaration",
+          "line": 192,
+          "endLine": 204,
+          "byteOffset": 9197,
+          "byteLength": 497,
+          "sha256": "c9f9eec6c51e88261a226af432b7864b91a5e8f1fa0ff9e2c9b2eccdc64dc7d4",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "LiteralPcm",
+          "kind": "method_declaration",
+          "line": 206,
+          "endLine": 208,
+          "byteOffset": 9702,
+          "byteLength": 190,
+          "sha256": "5e6f4ebf3ea11fb1a6c455c07770fa80e120a3178ea0fae49859867a1d64e0c9",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@207",
+          "kind": "lambda_expression",
+          "line": 207,
+          "endLine": 207,
+          "byteOffset": 9787,
+          "byteLength": 21,
+          "sha256": "75b65b58fd82e0819d367681b01e4e8353f481146ea18bd7611b133255606394",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@208",
+          "kind": "lambda_expression",
+          "line": 208,
+          "endLine": 208,
+          "byteOffset": 9855,
+          "byteLength": 31,
+          "sha256": "77fe90454547c222fac4bca1fd7cfe2924dbd025dacf503752c14742f3357744",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "BuildData",
+          "kind": "method_declaration",
+          "line": 210,
+          "endLine": 231,
+          "byteOffset": 9900,
+          "byteLength": 891,
+          "sha256": "fc002e6ac01d4c5b33967a52e040a4d2840e2df4623377ca8d0c4fb1803fb7db",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "ObservedStream",
+          "kind": "class_declaration",
+          "line": 233,
+          "endLine": 329,
+          "byteOffset": 10799,
+          "byteLength": 4049,
+          "sha256": "ef52334b0badfb02e5c4f743edc2d7d950675ef282c4e0b1857884fde72fb75a",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "MaximumRead",
+          "kind": "property_declaration",
+          "line": 236,
+          "endLine": 236,
+          "byteOffset": 10952,
+          "byteLength": 55,
+          "sha256": "a5df009108fb6b6c9f1b7fcb882dbc0295ada4b60d832feca7150777d9d2aa22",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "get",
+          "kind": "accessor_declaration",
+          "line": 236,
+          "endLine": 236,
+          "byteOffset": 10979,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "init",
+          "kind": "accessor_declaration",
+          "line": 236,
+          "endLine": 236,
+          "byteOffset": 10984,
+          "byteLength": 5,
+          "sha256": "1fd6258000a939271eac2fbc196934e62fed001138f74022c5febe7456ee22c6",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "ExposeSeek",
+          "kind": "property_declaration",
+          "line": 237,
+          "endLine": 237,
+          "byteOffset": 11017,
+          "byteLength": 47,
+          "sha256": "29338b01edbe2972c2713668bdd2258611486a3686a231512d21fbd3bc9051e1",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "get",
+          "kind": "accessor_declaration",
+          "line": 237,
+          "endLine": 237,
+          "byteOffset": 11044,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "init",
+          "kind": "accessor_declaration",
+          "line": 237,
+          "endLine": 237,
+          "byteOffset": 11049,
+          "byteLength": 5,
+          "sha256": "1fd6258000a939271eac2fbc196934e62fed001138f74022c5febe7456ee22c6",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "AfterRead",
+          "kind": "property_declaration",
+          "line": 238,
+          "endLine": 238,
+          "byteOffset": 11074,
+          "byteLength": 40,
+          "sha256": "9513522896f4b63a2c70d68df9521d52b47b89e1e3bd774dfcdf482cde9cb0a3",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "get",
+          "kind": "accessor_declaration",
+          "line": 238,
+          "endLine": 238,
+          "byteOffset": 11103,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "set",
+          "kind": "accessor_declaration",
+          "line": 238,
+          "endLine": 238,
+          "byteOffset": 11108,
+          "byteLength": 4,
+          "sha256": "1e3ade448ad735e7ac89e5656b312f63265169becadb8a4bdc39b86b2c94de86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "ReadFailure",
+          "kind": "property_declaration",
+          "line": 239,
+          "endLine": 239,
+          "byteOffset": 11124,
+          "byteLength": 45,
+          "sha256": "ede26e19fc822bafcd5d2cd88add0e9b6241861e98de9b2bab4c4ff59a0d49da",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "get",
+          "kind": "accessor_declaration",
+          "line": 239,
+          "endLine": 239,
+          "byteOffset": 11158,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "set",
+          "kind": "accessor_declaration",
+          "line": 239,
+          "endLine": 239,
+          "byteOffset": 11163,
+          "byteLength": 4,
+          "sha256": "1e3ade448ad735e7ac89e5656b312f63265169becadb8a4bdc39b86b2c94de86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "PositionFailure",
+          "kind": "property_declaration",
+          "line": 240,
+          "endLine": 240,
+          "byteOffset": 11179,
+          "byteLength": 49,
+          "sha256": "c8e7d91a5babccde36f92ff7057586866e6ea6265e160b5104153d9e89d9ff37",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "get",
+          "kind": "accessor_declaration",
+          "line": 240,
+          "endLine": 240,
+          "byteOffset": 11217,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "set",
+          "kind": "accessor_declaration",
+          "line": 240,
+          "endLine": 240,
+          "byteOffset": 11222,
+          "byteLength": 4,
+          "sha256": "1e3ade448ad735e7ac89e5656b312f63265169becadb8a4bdc39b86b2c94de86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "LengthFailure",
+          "kind": "property_declaration",
+          "line": 241,
+          "endLine": 241,
+          "byteOffset": 11238,
+          "byteLength": 47,
+          "sha256": "59d8a52f9f0df4ee7f7b8b3e2cfbc7ecc8026306ad96333b811281b74659de74",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "get",
+          "kind": "accessor_declaration",
+          "line": 241,
+          "endLine": 241,
+          "byteOffset": 11274,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "set",
+          "kind": "accessor_declaration",
+          "line": 241,
+          "endLine": 241,
+          "byteOffset": 11279,
+          "byteLength": 4,
+          "sha256": "1e3ade448ad735e7ac89e5656b312f63265169becadb8a4bdc39b86b2c94de86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "CloseFailure",
+          "kind": "property_declaration",
+          "line": 242,
+          "endLine": 242,
+          "byteOffset": 11295,
+          "byteLength": 46,
+          "sha256": "0472a096d3618452278775d49567c0e19036d07d92ec88ff528fc0a463f03555",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "get",
+          "kind": "accessor_declaration",
+          "line": 242,
+          "endLine": 242,
+          "byteOffset": 11330,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "set",
+          "kind": "accessor_declaration",
+          "line": 242,
+          "endLine": 242,
+          "byteOffset": 11335,
+          "byteLength": 4,
+          "sha256": "1e3ade448ad735e7ac89e5656b312f63265169becadb8a4bdc39b86b2c94de86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "CloseBlocker",
+          "kind": "property_declaration",
+          "line": 243,
+          "endLine": 243,
+          "byteOffset": 11351,
+          "byteLength": 41,
+          "sha256": "1f452ddd06e5433c934bceba250cedd99ea9e89ae606bbd43851504e5925e176",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "get",
+          "kind": "accessor_declaration",
+          "line": 243,
+          "endLine": 243,
+          "byteOffset": 11381,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "set",
+          "kind": "accessor_declaration",
+          "line": 243,
+          "endLine": 243,
+          "byteOffset": 11386,
+          "byteLength": 4,
+          "sha256": "1e3ade448ad735e7ac89e5656b312f63265169becadb8a4bdc39b86b2c94de86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "BytesRead",
+          "kind": "property_declaration",
+          "line": 244,
+          "endLine": 244,
+          "byteOffset": 11402,
+          "byteLength": 45,
+          "sha256": "02c84a6858f23c884e23d8997388168f5858f54c989a59cfb7ea9e86c86fae3c",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "get",
+          "kind": "accessor_declaration",
+          "line": 244,
+          "endLine": 244,
+          "byteOffset": 11428,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "set",
+          "kind": "accessor_declaration",
+          "line": 244,
+          "endLine": 244,
+          "byteOffset": 11433,
+          "byteLength": 12,
+          "sha256": "a5d0335002ef0f5c577c13b71d90fc3055f07bd631f831792440ea6b8225ec2d",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "EofReads",
+          "kind": "property_declaration",
+          "line": 245,
+          "endLine": 245,
+          "byteOffset": 11457,
+          "byteLength": 43,
+          "sha256": "2ae86b3b7c4c2a43b10ecf7d4d8ea2115e876996c5fa9712848954a34b13ec1a",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "get",
+          "kind": "accessor_declaration",
+          "line": 245,
+          "endLine": 245,
+          "byteOffset": 11481,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "set",
+          "kind": "accessor_declaration",
+          "line": 245,
+          "endLine": 245,
+          "byteOffset": 11486,
+          "byteLength": 12,
+          "sha256": "a5d0335002ef0f5c577c13b71d90fc3055f07bd631f831792440ea6b8225ec2d",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "MaximumRequest",
+          "kind": "property_declaration",
+          "line": 246,
+          "endLine": 246,
+          "byteOffset": 11510,
+          "byteLength": 49,
+          "sha256": "758e16506c6d658996bc1c5cd1e2a6a8fc0144ef23d24fcea96875b5585cbe2b",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "get",
+          "kind": "accessor_declaration",
+          "line": 246,
+          "endLine": 246,
+          "byteOffset": 11540,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "set",
+          "kind": "accessor_declaration",
+          "line": 246,
+          "endLine": 246,
+          "byteOffset": 11545,
+          "byteLength": 12,
+          "sha256": "a5d0335002ef0f5c577c13b71d90fc3055f07bd631f831792440ea6b8225ec2d",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "CloseAttempts",
+          "kind": "property_declaration",
+          "line": 247,
+          "endLine": 247,
+          "byteOffset": 11569,
+          "byteLength": 48,
+          "sha256": "8184d15b3dedb328af5c8ce5881413a5a0ea6d2badaf1541f88462f3fb572340",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "get",
+          "kind": "accessor_declaration",
+          "line": 247,
+          "endLine": 247,
+          "byteOffset": 11598,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "set",
+          "kind": "accessor_declaration",
+          "line": 247,
+          "endLine": 247,
+          "byteOffset": 11603,
+          "byteLength": 12,
+          "sha256": "a5d0335002ef0f5c577c13b71d90fc3055f07bd631f831792440ea6b8225ec2d",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "Closed",
+          "kind": "property_declaration",
+          "line": 248,
+          "endLine": 248,
+          "byteOffset": 11627,
+          "byteLength": 42,
+          "sha256": "99e08a15274b49dc34634b1fc24f1dabda9892962d13c34e15903d4bac781cf3",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "get",
+          "kind": "accessor_declaration",
+          "line": 248,
+          "endLine": 248,
+          "byteOffset": 11650,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "set",
+          "kind": "accessor_declaration",
+          "line": 248,
+          "endLine": 248,
+          "byteOffset": 11655,
+          "byteLength": 12,
+          "sha256": "a5d0335002ef0f5c577c13b71d90fc3055f07bd631f831792440ea6b8225ec2d",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "CanRead",
+          "kind": "property_declaration",
+          "line": 249,
+          "endLine": 249,
+          "byteOffset": 11679,
+          "byteLength": 47,
+          "sha256": "c004ec452f1ebea5d60bb20d708aa4ec58f13fd3a81c7585fa13ff20d77d2dbf",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "CanWrite",
+          "kind": "property_declaration",
+          "line": 250,
+          "endLine": 250,
+          "byteOffset": 11736,
+          "byteLength": 39,
+          "sha256": "a8bcf65782be461a76ddbe1c38d538ab84fcbb651039d7245a493aef3e9795e5",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "CanSeek",
+          "kind": "property_declaration",
+          "line": 251,
+          "endLine": 251,
+          "byteOffset": 11785,
+          "byteLength": 61,
+          "sha256": "b75458e5c5dfa3d78be414b3da74ab140756bc7355383f5bdeabfbab8a437e12",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "Length",
+          "kind": "property_declaration",
+          "line": 252,
+          "endLine": 253,
+          "byteOffset": 11856,
+          "byteLength": 154,
+          "sha256": "0eaf6f2a2de9e1636fd0c2eca851db5ad975767dafa7b87c88272b3e6bc0a1ec",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "Position",
+          "kind": "property_declaration",
+          "line": 254,
+          "endLine": 270,
+          "byteOffset": 12020,
+          "byteLength": 547,
+          "sha256": "aa3ef34be1d22ace02aac7d16fd7e9af7cf0e0cec24378f6b8aaf762a3d9cb9b",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "get",
+          "kind": "accessor_declaration",
+          "line": 256,
+          "endLine": 257,
+          "byteOffset": 12074,
+          "byteLength": 138,
+          "sha256": "f8784df6a61d8c50d48343f51378e6adfbecf3264f1f552b5412d9ac8ede05e7",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "set",
+          "kind": "accessor_declaration",
+          "line": 258,
+          "endLine": 269,
+          "byteOffset": 12226,
+          "byteLength": 330,
+          "sha256": "683b89779fb16ee138c91a33f0234385b334d3236ff53e591d6b7606842f9e96",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "Read",
+          "kind": "method_declaration",
+          "line": 271,
+          "endLine": 286,
+          "byteOffset": 12577,
+          "byteLength": 507,
+          "sha256": "abef300ea5f0398db901922dd76165c258a9901d8f19aadf1fe5db8fdad68b5e",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "Read",
+          "kind": "method_declaration",
+          "line": 287,
+          "endLine": 287,
+          "byteOffset": 13094,
+          "byteLength": 101,
+          "sha256": "ee8dcd37486dfd78ee0192e5e0d9ef0c729087518122056b7992e770449c1b95",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "ReadAsync",
+          "kind": "method_declaration",
+          "line": 288,
+          "endLine": 292,
+          "byteOffset": 13205,
+          "byteLength": 254,
+          "sha256": "580026c29d9efe1c84dcbddf128bacf5955f2d2970f4610412a93c8b8faf476d",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "DisposeAsync",
+          "kind": "method_declaration",
+          "line": 293,
+          "endLine": 305,
+          "byteOffset": 13469,
+          "byteLength": 415,
+          "sha256": "772e56edc8411657746f522da581847676bc0b0df3dab03d3431fce6755c2e85",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "CloseWhenReleasedAsync",
+          "kind": "method_declaration",
+          "line": 306,
+          "endLine": 314,
+          "byteOffset": 13894,
+          "byteLength": 270,
+          "sha256": "10a3df2cc1dc9cd8526a803fb8894e7060b7bdeddfff2d8ab5935c74ad6df94f",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "Seek",
+          "kind": "method_declaration",
+          "line": 315,
+          "endLine": 316,
+          "byteOffset": 14174,
+          "byteLength": 151,
+          "sha256": "db40ba9cc841bbfd5400658abf363004ec1c1a10f25bf192c8543fdeb1ef0b37",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "Flush",
+          "kind": "method_declaration",
+          "line": 317,
+          "endLine": 317,
+          "byteOffset": 14335,
+          "byteLength": 66,
+          "sha256": "3f15818ad998dd92bc8336fe7700a1ae4f025ce098a53cd3886f8ebe1a87913e",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "SetLength",
+          "kind": "method_declaration",
+          "line": 318,
+          "endLine": 318,
+          "byteOffset": 14411,
+          "byteLength": 80,
+          "sha256": "7f143d7d8cd17e0aafd55b45f4f49abd8f002bf3f6d734f4c76ef976dafd6943",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "Write",
+          "kind": "method_declaration",
+          "line": 319,
+          "endLine": 319,
+          "byteOffset": 14501,
+          "byteLength": 102,
+          "sha256": "3a39033c6617bef6b08f91fc9b0fc20ed72751fd9caf41357cae8f8183998c35",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "Dispose",
+          "kind": "method_declaration",
+          "line": 320,
+          "endLine": 328,
+          "byteOffset": 14613,
+          "byteLength": 228,
+          "sha256": "c5dbb13ef388053b4788b69bcc6f78bc388cf892a62688a285d10690c9ac1302",
+          "costProfile": "boundedSyntheticTest"
+        }
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspMediaDecoderProviderTests.cs",
+      "beforeGitBlobSha256": null,
+      "sha256": "2c23c0eb207b42934550f7dd28da1e0bd5e8031a345fb269feec6d2dd3e141b6",
+      "bytes": 7349,
+      "parserRecoveryNodes": 0,
+      "baselineParserRecoveryNodes": 0,
+      "changedOrNewCallables": [
+        {
+          "name": "Token",
+          "kind": "property_declaration",
+          "line": 11,
+          "endLine": 11,
+          "byteOffset": 406,
+          "byteLength": 80,
+          "sha256": "f3f194233fa3420f0b5225d504e706e9cd967d20d51b665e6a0f44b5ab4885e4",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "ExtensionlessContentUsesSharedDecoderWithIndependentAnalysisCursor",
+          "kind": "method_declaration",
+          "line": 13,
+          "endLine": 41,
+          "byteOffset": 494,
+          "byteLength": 2027,
+          "sha256": "04762be195189e3fbccf80c2440882b7442d079d268733e0f7af4490513f5b98",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@30",
+          "kind": "lambda_expression",
+          "line": 30,
+          "endLine": 30,
+          "byteOffset": 1690,
+          "byteLength": 23,
+          "sha256": "23ea87d1353004d170142fecf8dfd3983616299a79024796e325131e080f4cf1",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "UnrecognizedContentDeclinesOnlyAfterClosingItsOwnHandle",
+          "kind": "method_declaration",
+          "line": 43,
+          "endLine": 55,
+          "byteOffset": 2529,
+          "byteLength": 499,
+          "sha256": "95ba954e34e2839a3c2457eb01c3bb367ebbf8be12605d022faf358d37691da5",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@49",
+          "kind": "lambda_expression",
+          "line": 49,
+          "endLine": 49,
+          "byteOffset": 2813,
+          "byteLength": 11,
+          "sha256": "a96877b97ee63b695d062f2abc61388044fe999cf254e2188d08802fb98919be",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "CoherentHeaderCorruptionCannotBecomeCleanProviderDecline",
+          "kind": "method_declaration",
+          "line": 57,
+          "endLine": 79,
+          "byteOffset": 3036,
+          "byteLength": 992,
+          "sha256": "419392c307f2fcdef2351e129f2d50d2f8ce2af9afb7dcbe728a742cf6205485",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@73",
+          "kind": "lambda_expression",
+          "line": 73,
+          "endLine": 73,
+          "byteOffset": 3775,
+          "byteLength": 11,
+          "sha256": "a96877b97ee63b695d062f2abc61388044fe999cf254e2188d08802fb98919be",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@75",
+          "kind": "lambda_expression",
+          "line": 75,
+          "endLine": 75,
+          "byteOffset": 3847,
+          "byteLength": 85,
+          "sha256": "ef1331a5396425bffc06bb3016b5255e1cb5a2057c16b5a5d93ea052275da101",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "OriginalNotSupportedInputFailuresCannotBecomeCodecDecline",
+          "kind": "method_declaration",
+          "line": 81,
+          "endLine": 104,
+          "byteOffset": 4036,
+          "byteLength": 1116,
+          "sha256": "f0c4d7a5b56a41eafe5ba6e2fd6d5572280d949e4919486e8364d703f07662f3",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@96",
+          "kind": "lambda_expression",
+          "line": 96,
+          "endLine": 96,
+          "byteOffset": 4746,
+          "byteLength": 46,
+          "sha256": "57626a0225603330468c11b1f338e3112b1a255594e90b238b0d00cbcea621c8",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@98",
+          "kind": "lambda_expression",
+          "line": 98,
+          "endLine": 99,
+          "byteOffset": 4868,
+          "byteLength": 107,
+          "sha256": "b6c33c3b2006bbe42cafc7af1b063579b8c999ebb24c89ddcd77f8819ed24533",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "FailedPartialCloseKeepsPreparedPrerequisiteBehindExactOriginalIoFailure",
+          "kind": "method_declaration",
+          "line": 106,
+          "endLine": 127,
+          "byteOffset": 5160,
+          "byteLength": 1138,
+          "sha256": "edfad1515b2f2e3948884cec000ef80ec6de53ea581005e3fb1241db161db6a4",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@114",
+          "kind": "lambda_expression",
+          "line": 114,
+          "endLine": 114,
+          "byteOffset": 5684,
+          "byteLength": 11,
+          "sha256": "a96877b97ee63b695d062f2abc61388044fe999cf254e2188d08802fb98919be",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@116",
+          "kind": "lambda_expression",
+          "line": 116,
+          "endLine": 117,
+          "byteOffset": 5763,
+          "byteLength": 115,
+          "sha256": "dfd68b86c8fb677602eb99c875981204cb619c6e14ae8b4eb3b20e9f2a9c72c0",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "CancellationDuringFullAdmissionPreservesTokenAndClosesPartialInput",
+          "kind": "method_declaration",
+          "line": 129,
+          "endLine": 146,
+          "byteOffset": 6306,
+          "byteLength": 827,
+          "sha256": "23a9ce313e97c4f331fd17859a377b22994b33c8a3b509fec18ef57657651970",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@138",
+          "kind": "lambda_expression",
+          "line": 138,
+          "endLine": 138,
+          "byteOffset": 6752,
+          "byteLength": 11,
+          "sha256": "a96877b97ee63b695d062f2abc61388044fe999cf254e2188d08802fb98919be",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@140",
+          "kind": "lambda_expression",
+          "line": 140,
+          "endLine": 141,
+          "byteOffset": 6847,
+          "byteLength": 120,
+          "sha256": "3cf7dce429ca5aa89c5452528fcdcd8cc0f31d589c9c87a23fff15753857c2c4",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "Calls",
+          "kind": "property_declaration",
+          "line": 150,
+          "endLine": 150,
+          "byteOffset": 7211,
+          "byteLength": 40,
+          "sha256": "acd6f96c83c178a75ffc8e6e4186cbf4a1470ea7d0915dea242e8139b8d3378b",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "get",
+          "kind": "accessor_declaration",
+          "line": 150,
+          "endLine": 150,
+          "byteOffset": 7232,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "set",
+          "kind": "accessor_declaration",
+          "line": 150,
+          "endLine": 150,
+          "byteOffset": 7237,
+          "byteLength": 12,
+          "sha256": "a5d0335002ef0f5c577c13b71d90fc3055f07bd631f831792440ea6b8225ec2d",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "DisposeAsync",
+          "kind": "method_declaration",
+          "line": 151,
+          "endLine": 151,
+          "byteOffset": 7261,
+          "byteLength": 76,
+          "sha256": "330675eb6fc144327a1cfd50f5891ca2c4bd7eb6193ca3b794745c2dffcbd286",
+          "costProfile": "boundedSyntheticTest"
+        }
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspPlaybackPreparationTests.cs",
+      "beforeGitBlobSha256": null,
+      "sha256": "6688b0b1f5c87c1e4d60788048953bd197fa29d8014dc837d8204c646dd76e9d",
+      "bytes": 5885,
+      "parserRecoveryNodes": 0,
+      "baselineParserRecoveryNodes": 0,
+      "changedOrNewCallables": [
+        {
+          "name": "Token",
+          "kind": "property_declaration",
+          "line": 9,
+          "endLine": 9,
+          "byteOffset": 331,
+          "byteLength": 80,
+          "sha256": "f3f194233fa3420f0b5225d504e706e9cd967d20d51b665e6a0f44b5ab4885e4",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "ForwardOnlyShortReadsKeepOriginalEncodedBytesAndBorrowSourceLifetime",
+          "kind": "method_declaration",
+          "line": 11,
+          "endLine": 33,
+          "byteOffset": 419,
+          "byteLength": 1142,
+          "sha256": "7103dcc338dee799d8c932935eef0bce5fd75c880f6828f7cd375a411bb8c94b",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@16",
+          "kind": "lambda_expression",
+          "line": 16,
+          "endLine": 16,
+          "byteOffset": 773,
+          "byteLength": 11,
+          "sha256": "72c5bfee4f55d99a9f0f73c74277ea0f46a48547f2e73a67fa19d3a73db5b94d",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "LateMalformedPredictorFailsBeforePreparedFileCanReachNativePlayback",
+          "kind": "method_declaration",
+          "line": 35,
+          "endLine": 50,
+          "byteOffset": 1569,
+          "byteLength": 786,
+          "sha256": "e9ef5b06fb257471062550ed02972a2262a8b10e3fe22fe088e130796d51ca04",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@41",
+          "kind": "lambda_expression",
+          "line": 41,
+          "endLine": 41,
+          "byteOffset": 1943,
+          "byteLength": 11,
+          "sha256": "72c5bfee4f55d99a9f0f73c74277ea0f46a48547f2e73a67fa19d3a73db5b94d",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@43",
+          "kind": "lambda_expression",
+          "line": 43,
+          "endLine": 44,
+          "byteOffset": 2029,
+          "byteLength": 109,
+          "sha256": "4c405920fdfce3804f89a5ffacff4882e7b7b777d406363a3b5adc5ad6273eb5",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "ChangedNonDspContentReturnsFallbackOnlyAfterCleanRetirement",
+          "kind": "method_declaration",
+          "line": 52,
+          "endLine": 65,
+          "byteOffset": 2363,
+          "byteLength": 593,
+          "sha256": "47144573fe1ff68b48f4d3eaec3b3214c64fa6c504f1755112778ca89a5bb4d1",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@56",
+          "kind": "lambda_expression",
+          "line": 56,
+          "endLine": 56,
+          "byteOffset": 2637,
+          "byteLength": 11,
+          "sha256": "72c5bfee4f55d99a9f0f73c74277ea0f46a48547f2e73a67fa19d3a73db5b94d",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "MidCopyCancellationRetainsOriginalTokenAndRetiresOriginalCursor",
+          "kind": "method_declaration",
+          "line": 67,
+          "endLine": 86,
+          "byteOffset": 2964,
+          "byteLength": 896,
+          "sha256": "3a9515fa294a5467f4d8ce71d85341ac7830d3b9dfed540ecbf55a37128f0dec",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@78",
+          "kind": "lambda_expression",
+          "line": 78,
+          "endLine": 78,
+          "byteOffset": 3486,
+          "byteLength": 11,
+          "sha256": "72c5bfee4f55d99a9f0f73c74277ea0f46a48547f2e73a67fa19d3a73db5b94d",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@80",
+          "kind": "lambda_expression",
+          "line": 80,
+          "endLine": 81,
+          "byteOffset": 3581,
+          "byteLength": 122,
+          "sha256": "25ce67129df8dd45533037000a3486cb6c7a4d2e62ebee3592ff4c57e1f56456",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "FailedOriginalCloseRetainsPreparedFileUntilExplicitRetry",
+          "kind": "method_declaration",
+          "line": 88,
+          "endLine": 111,
+          "byteOffset": 3868,
+          "byteLength": 1270,
+          "sha256": "dbf55090df1d74d67cf6437a988e6255bdfb74d9a2d0a9d27671a2dd77af6c77",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@94",
+          "kind": "lambda_expression",
+          "line": 94,
+          "endLine": 94,
+          "byteOffset": 4286,
+          "byteLength": 11,
+          "sha256": "72c5bfee4f55d99a9f0f73c74277ea0f46a48547f2e73a67fa19d3a73db5b94d",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@96",
+          "kind": "lambda_expression",
+          "line": 96,
+          "endLine": 97,
+          "byteOffset": 4363,
+          "byteLength": 109,
+          "sha256": "4c405920fdfce3804f89a5ffacff4882e7b7b777d406363a3b5adc5ad6273eb5",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "PreCanceledPreparationDoesNotOpenOriginalSource",
+          "kind": "method_declaration",
+          "line": 113,
+          "endLine": 127,
+          "byteOffset": 5146,
+          "byteLength": 734,
+          "sha256": "9f0d85d125c64bd8b688a7a85863d875a03db6d7f9d9fc44055fa799ee2b0ae9",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@118",
+          "kind": "lambda_expression",
+          "line": 118,
+          "endLine": 118,
+          "byteOffset": 5426,
+          "byteLength": 60,
+          "sha256": "fb7d28ffd5551b558b1b17001f0f16b3a1078595cb22e2f03a20a919c06c1a32",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "lambda_expression@120",
+          "kind": "lambda_expression",
+          "line": 120,
+          "endLine": 121,
+          "byteOffset": 5570,
+          "byteLength": 109,
+          "sha256": "98dab5bc4f5d0c459c12063be53c51c9f22821544965ce1bdde9b7fbe7d42bce",
+          "costProfile": "boundedSyntheticTest"
+        }
+      ]
+    }
+  ],
+  "authoredFocusedTests": {
+    "methodCount": 21,
+    "caseCount": 30,
+    "executed": false,
+    "methods": [
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspAudioSourceTests.cs",
+        "method": "CompleteAdmissionAndUnevenReadsPreserveLiteralPartialFrame",
+        "cases": 1
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspAudioSourceTests.cs",
+        "method": "WideAccumulatorRetainsSignBeforeClamping",
+        "cases": 2
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspAudioSourceTests.cs",
+        "method": "ReplayReconstructsHistoryAtEveryBoundaryAndClampsAtAuthoredEnd",
+        "cases": 1
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspAudioSourceTests.cs",
+        "method": "LoopFlagRemainsOneAuthoredPass",
+        "cases": 2
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspAudioSourceTests.cs",
+        "method": "InterruptedReadRequiresSuccessfulReplayAndPreservesOriginalFailure",
+        "cases": 1
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspAudioSourceTests.cs",
+        "method": "CanceledReplayRetainsTokenAndDoesNotPublishReadablePartialState",
+        "cases": 1
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspAudioSourceTests.cs",
+        "method": "IdentityDoesNotConsumePlaybackAndOwnedCloseCanBeRetried",
+        "cases": 1
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspAudioSourceTests.cs",
+        "method": "FailedAdmissionRetainsItsFailedInputCloseWithoutReplacingIoFailure",
+        "cases": 1
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspAudioSourceTests.cs",
+        "method": "WarmedAdmissionAndConsumptionDoNotAllocateCompletePcm",
+        "cases": 1
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspMediaDecoderProviderTests.cs",
+        "method": "ExtensionlessContentUsesSharedDecoderWithIndependentAnalysisCursor",
+        "cases": 1
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspMediaDecoderProviderTests.cs",
+        "method": "UnrecognizedContentDeclinesOnlyAfterClosingItsOwnHandle",
+        "cases": 2
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspMediaDecoderProviderTests.cs",
+        "method": "CoherentHeaderCorruptionCannotBecomeCleanProviderDecline",
+        "cases": 4
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspMediaDecoderProviderTests.cs",
+        "method": "OriginalNotSupportedInputFailuresCannotBecomeCodecDecline",
+        "cases": 4
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspMediaDecoderProviderTests.cs",
+        "method": "FailedPartialCloseKeepsPreparedPrerequisiteBehindExactOriginalIoFailure",
+        "cases": 1
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspMediaDecoderProviderTests.cs",
+        "method": "CancellationDuringFullAdmissionPreservesTokenAndClosesPartialInput",
+        "cases": 1
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspPlaybackPreparationTests.cs",
+        "method": "ForwardOnlyShortReadsKeepOriginalEncodedBytesAndBorrowSourceLifetime",
+        "cases": 1
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspPlaybackPreparationTests.cs",
+        "method": "LateMalformedPredictorFailsBeforePreparedFileCanReachNativePlayback",
+        "cases": 1
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspPlaybackPreparationTests.cs",
+        "method": "ChangedNonDspContentReturnsFallbackOnlyAfterCleanRetirement",
+        "cases": 1
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspPlaybackPreparationTests.cs",
+        "method": "MidCopyCancellationRetainsOriginalTokenAndRetiresOriginalCursor",
+        "cases": 1
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspPlaybackPreparationTests.cs",
+        "method": "FailedOriginalCloseRetainsPreparedFileUntilExplicitRetry",
+        "cases": 1
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspPlaybackPreparationTests.cs",
+        "method": "PreCanceledPreparationDoesNotOpenOriginalSource",
+        "cases": 1
+      }
+    ]
+  },
+  "acceptance": {
+    "compiler": false,
+    "focusedTests": false,
+    "existingIndependentDspOracles": false,
+    "SharedCompatibilityAdopted": false,
+    "nativeGuiPlayback": false,
+    "listening": false,
+    "realFixtures": false,
+    "releaseReadiness": false
+  },
+  "parserLimit": "Syntax parser is not the C# compiler or analyzer; UI grammar recovery is inherited and compared with the exact base."
+}
