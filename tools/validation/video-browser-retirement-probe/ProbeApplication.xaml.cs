@@ -55,7 +55,7 @@ public sealed partial class ProbeApplication : Application
         {
             Resources.MergedDictionaries.Add(new ResourceDictionary
             {
-                Source = new Uri("ms-appx:///NeversoftMultitool/App/Styles/TabStyles.xaml")
+                Source = new Uri("ms-appx:///App/Styles/TabStyles.xaml")
             });
         }
         var window = new VideoBrowserRetirementProbe(_receipt, _bitmapReset, _audioReset);

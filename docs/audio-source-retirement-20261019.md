@@ -51,3 +51,21 @@ normal deadline/cleanup handling, process absent and lease released. Audio9 is
 not accepted. The diagnostic-only successor reports native unhandled exceptions
 without handling them; it is unbuilt/unexecuted. Playback, lifecycle and broader
 acceptance remain open. Preserve all earlier failures and original source scopes.
+
+R7 also passes the exact graph gate, probe-only Full build (23 warnings/0 errors,
+28.86s) and source/deployed binding at NMT 5b0f04dd/exact15d against retained
+Windows935. Native PID 71536 exited 0xC000027B before producing any Audio9 observations.
+Its new diagnostic stderr reports HRESULT 0x80004005 and the missing
+`ms-appx:///NeversoftMultitool/App/Styles/TabStyles.xaml` resource, OnLaunched line 56.
+The process is absent, lease released, no timeout/forced termination and no cleanup failures.
+All R7 receipts remain in canonical Shared
+`TestOutput/nmt-native-audio-retirement-20261020/probe-r7`.
+
+The following source-only correction removes just the app-name URI path prefix,
+using `ms-appx:///App/Styles/TabStyles.xaml` as production App.xaml:12 already does.
+The existing SDK PRI dump identifies an embedded `Files/App/Styles/TabStyles.xbf`;
+the exact retained TabStyles and AudioConverterTab XBF bytes are already embedded
+in R7's final probe PRI. No resources are copied and no project/default/assertion,
+handler or Handled policy changes. This successor remains **UNBUILT/UNEXECUTED**;
+future probe-only build/binding and native observations remain required. The scoped
+source/range evidence is [native-probe-launch-diagnostics-20261020.json](complexity/native-probe-launch-diagnostics-20261020.json).

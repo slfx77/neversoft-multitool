@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "status": "source-only; unbuilt and unexecuted diagnostic successor",
+  "status": "source-only; UNBUILT / UNEXECUTED one-URI correction after actual R7 diagnostic failure",
   "source": "tools/validation/video-browser-retirement-probe/ProbeApplication.xaml.cs",
-  "fileSha256": "22c489f9449b95685c685341dfba8b1848758a2f95b94f7edba0e73d4261fb9c",
+  "fileSha256": "25373ef181214066c5107b922332a3267880190bc83427919cd97ff6095c98d8",
   "recordedUtc": "2026-10-20T08:10:13.822358+00:00",
   "trigger": "Actual R6 native process74152 exited0xC000027B before observations with empty redirected logs. Exact graph/build/source binding had passed.",
-  "scope": "Only the constructor subscription and new diagnostic handler; no repository-wide callable completeness claim.",
+  "scope": "Existing constructor diagnostic subscription/handler plus only the TabStyles URI literal in OnLaunched; no project/default/resource-copy/assertion/Handled change and no broader callable completeness claim.",
   "behavior": "Retain native unhandled exception diagnostics without setting Handled, changing assertions, retrying or converting the crash into success.",
   "callables": [
     {
@@ -18,7 +18,14 @@
       ],
       "time": "O(1) own subscription plus existing InitializeComponent external work",
       "space": "O(1) own event subscription",
-      "assumptionsAndExternalCosts": "Existing compiled XAML initialization cost and resource failures are unchanged."
+      "assumptionsAndExternalCosts": "Existing compiled XAML initialization cost and resource failures are unchanged.",
+      "sourceStartByte": 738,
+      "sourceEndByteExclusive": 868,
+      "bodyRange": {
+        "startByte": 773,
+        "endByteExclusive": 866,
+        "sha256": "951732b69cdcfef287b160def52493eb25d9949031fca2896c771c65b8069f91"
+      }
     },
     {
       "callable": "ProbeApplication.OnUnhandledException(object, UnhandledExceptionEventArgs)",
@@ -32,8 +39,142 @@
       ],
       "time": "O(1) own dispatch; exception formatting and output cost depend on diagnostic length and sink",
       "space": "O(diagnostic text length), excluding external exception overrides and console buffering",
-      "assumptionsAndExternalCosts": "Exception.ToString and redirected Console.Error are external costs; Handled is never changed and no receipt is accepted here."
+      "assumptionsAndExternalCosts": "Exception.ToString and redirected Console.Error are external costs; Handled is never changed and no receipt is accepted here.",
+      "sourceStartByte": 1185,
+      "sourceEndByteExclusive": 1490,
+      "bodyRange": {
+        "startByte": 1302,
+        "endByteExclusive": 1488,
+        "sha256": "6fde21b9cd8e4633f3bbd9945791a98ff9a40e73ff32382eaa04f313f3900ac2"
+      }
+    },
+    {
+      "callable": "ProbeApplication.OnLaunched(LaunchActivatedEventArgs)",
+      "inputVariables": [
+        "configured probe context",
+        "bitmap/audio mode flag",
+        "compiled resource URI and existing window callback"
+      ],
+      "time": "O(1) authored branching and URI dispatch; resource lookup, XAML loading, window construction/callback/activation are external costs.",
+      "space": "O(1) authored URI/dictionary/window references; compiled resource and native control allocations are external.",
+      "assumptionsAndExternalCosts": "Only the TabStyles URI literal changes to the existing root resource path. Existing context validation, mode gate, merged-dictionary order, callbacks and activation remain unchanged. Resource lookup can still fail; no actual launch success is inferred.",
+      "sourceStartLine": 48,
+      "sourceEndLine": 64,
+      "sourceStartByte": 2742,
+      "sourceEndByteExclusive": 3419,
+      "sourceSha256": "eab095230207b901d7d2fc78f5f573d1763ce5c0c299571526bebdb50dc9b869",
+      "bodyRange": {
+        "startByte": 2817,
+        "endByteExclusive": 3417,
+        "sha256": "6945bc4ad38608b36e978eaafc12578060c85d5edfb8b0eb45895839503c4e87"
+      }
     }
   ],
-  "acceptance": "New source requires its own probe-only build, source binding and native run. No Audio9 observation passed at R6."
+  "acceptance": "R7 graph/build/source-deployment binding passed, then native launch failed before all Audio9 observations. The corrected URI remains UNBUILT/UNEXECUTED and requires future probe-only build/binding/native qualification; no playback, lifecycle or broader acceptance follows.",
+  "previousFileSha256": "22c489f9449b95685c685341dfba8b1848758a2f95b94f7edba0e73d4261fb9c",
+  "uriCorrectionRecordedUtc": "2026-10-20T09:29:42.694300+00:00",
+  "rangeMethodology": "sourceSha256 covers the exact inclusive source line slice, including indentation and line endings. Byte ranges are zero-based/end-exclusive; bodyRange covers the exact block. Prior R6 trigger/recordedUtc remain historical.",
+  "uriCorrection": {
+    "before": "ms-appx:///NeversoftMultitool/App/Styles/TabStyles.xaml",
+    "after": "ms-appx:///App/Styles/TabStyles.xaml",
+    "allOtherSourceBytesIdentical": true,
+    "constructorsAndUnhandledHandlerBodiesUnchanged": true,
+    "previousOnLaunchedBodySha256": "6e013ecbbf0bb953ea4fb018421854b3f3b094443b360f330999ee562583be13",
+    "currentOnLaunchedBodySha256": "6945bc4ad38608b36e978eaafc12578060c85d5edfb8b0eb45895839503c4e87",
+    "qualification": "New source has not been built, bound or executed; the prior R7 receipts cover the former URI only."
+  },
+  "r7Actual": {
+    "head": "5b0f04ddc04bf8e0f0c2128d983469e36e263f62",
+    "sharedPin": "15d3458e67a4feb407f10175684ff40049069606",
+    "qualifiedWindowsAppSource": "935bf2f7ce4744db80f985a1fe56593ca6b4590d",
+    "graphPassed": true,
+    "probeBuild": {
+      "warnings": 23,
+      "errors": 0,
+      "elapsedSeconds": 28.86,
+      "accepted": true,
+      "buildProjectReferences": false
+    },
+    "sourceAndDeployedBindingPassed": true,
+    "native": {
+      "pid": 71536,
+      "exitCodeSigned": -1073741189,
+      "exitCodeHex": "0xC000027B",
+      "accepted": false,
+      "observationsProduced": false,
+      "stderrHResult": "0x80004005",
+      "stderrMessage": "Cannot locate resource from 'ms-appx:///NeversoftMultitool/App/Styles/TabStyles.xaml'.",
+      "stderrSourceLine": 56,
+      "timedOut": false,
+      "forcedTermination": false,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "cleanupFailures": []
+    },
+    "receipts": [
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r7\\evaluated-reference-check.json",
+        "sha256": "cee0b192c9083b54f6969f1c8732bbdd8e2cb3860b9cb58f7acbfd5fb64ddd6c"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r7\\windows-probe-build.log.json",
+        "sha256": "0ca9d76a7f9701a0b1426897e5053c719f60c5a861f2bc90f451fe0f6ad55d2f"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r7\\windows-probe-build.log",
+        "sha256": "a4458ec4f60d41c865274b635e7da2b49a57b9538facc127e88d53e859864c6d"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r7\\windows-probe-source-correspondence.json",
+        "sha256": "194bd51ef70a6c3ab32c0ccaed7eb54cf026c757de03bf079a7240291fb24309"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r7\\audio-reset-native-1-exit.json",
+        "sha256": "0eb6b40ffc01d2698ada588ce5fd0659f1271284550c480007aec7bde251a4e1"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r7\\audio-reset-native-1-stderr.log",
+        "sha256": "781cc0ed5074a7c4bb8bf1de95a60b54a9050e0cfe1f2bf882d2ceeb856a53db"
+      }
+    ]
+  },
+  "localResourceEvidence": {
+    "appXaml": {
+      "path": "src/NeversoftMultitool/App.xaml",
+      "line": 12,
+      "sha256": "6b63a937125f3d0538b572f8595d1efd7bbcd7d0e350d817dc05b455d1ec6438",
+      "uri": "ms-appx:///App/Styles/TabStyles.xaml"
+    },
+    "existingSdkPriDump": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\tools\\validation\\video-browser-retirement-probe\\obj\\x64\\Release\\net10.0-windows10.0.19041.0\\win-x64\\NeversoftMultitool.pri.xml",
+      "line": 36,
+      "sha256": "7958aec302fa2fe489b60c5b4dd3a533bd2ca8a25d0ba8e7b15bac0d96faa30f",
+      "resourceUri": "ms-resource://NeversoftMultitool/Files/App/Styles/TabStyles.xbf",
+      "candidateType": "EmbeddedData"
+    },
+    "sdkRule": {
+      "path": "C:/Users/mmc99/.nuget/packages/microsoft.windows.sdk.buildtools.msix/1.7.251221100/build/Microsoft.Windows.SDK.BuildTools.MSIX.MrtCore.PriGen.targets",
+      "lines": "78-99",
+      "meaning": "Application projects merge referenced PRIs; unpackaged WinExe uses empty PriIndexName/initial path, placing its resources at the application root."
+    },
+    "finalProbePri": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\tools\\validation\\video-browser-retirement-probe\\bin\\x64\\Release\\net10.0-windows10.0.19041.0\\win-x64\\VideoBrowserRetirementProbe.pri",
+      "sha256": "e02aeaab74bf11f5de94281062631b9a515e50e75e3b19150a7d4553b832c7ed",
+      "retainedXbfWitnesses": [
+        {
+          "retainedRelativePath": "App/Styles/TabStyles.xbf",
+          "byteLength": 3786,
+          "sha256": "7b5b00db3072edefd24dedf4c23cca168cd5666bbd9d7ac2e8e9689af9e38741",
+          "exactEmbeddedOffsetInFinalProbePri": 200756
+        },
+        {
+          "retainedRelativePath": "App/Tabs/AudioConverterTab.xbf",
+          "byteLength": 10638,
+          "sha256": "a5057e466ce3a7739458bd59ef716e0aae16b7f46ca70c0d6d5c3a88c7186357",
+          "exactEmbeddedOffsetInFinalProbePri": 210628
+        }
+      ]
+    },
+    "limit": "Read-only inspection of existing dump, project/generated layout and payload bytes. No new resource copy, dump artifact, SDK/build/evaluation or native retry."
+  }
 }
