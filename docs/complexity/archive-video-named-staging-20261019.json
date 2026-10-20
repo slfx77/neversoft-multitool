@@ -23,8 +23,8 @@
   "sourceFiles": [
     {
       "path": "src/NeversoftMultitool/Core/Formats/Video/ArchiveVideoTempFile.cs",
-      "sourceSha256": "19f791af643947b1a99252118b55600311ff62d8bc70ec7edccb3ebb9bde5331",
-      "byteLength": 9263,
+      "sourceSha256": "30d45496266a1ffe2bbc136921c5f5392d42fe2c3fafbdbaf50eb1cbf06610c3",
+      "byteLength": 9301,
       "lineEnding": "CRLF"
     },
     {
@@ -35,8 +35,8 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoStreamStageTests.cs",
-      "sourceSha256": "49c2e0a69d68819b5c79bb867ea435d5531b4a5a61a347b4d9d353b523910987",
-      "byteLength": 11463,
+      "sourceSha256": "aae442c539b02b826017efdc0749aaff9a0b76254703a161586d309fcb313636",
+      "byteLength": 11689,
       "lineEnding": "CRLF"
     }
   ],
@@ -112,38 +112,38 @@
       "callable": "ArchiveVideoTempFile.Write(Stream)",
       "declaration": {
         "offset": 3599,
-        "length": 511,
-        "sha256": "80b487cf1f3af2c024fb9ea49416ad5a9ed2635cc6cc7142c893d2ea59dbc0a3",
+        "length": 549,
+        "sha256": "e66f8f7517e0a8d0b1b310ad41653418557a756e3521b3c8b87ecdddb8dedf60",
         "lineStart": 63,
-        "lineEnd": 71
+        "lineEnd": 72
       },
       "body": {
         "offset": 3755,
-        "length": 355,
-        "sha256": "c14bc1da85974d21a9bb90a82812ad73251367c2b15a479e25dcd681cd964f7f",
+        "length": 393,
+        "sha256": "f8b5bb00847847ad78f1591d037906954cfe8071eabc5d21c4286dd86f959981",
         "lineStart": 65,
-        "lineEnd": 71
+        "lineEnd": 72
       },
       "time": "T_stage+E_scheduler",
       "auxiliarySpace": "S_stage+O(1) scheduling",
-      "contract": "Existing synchronous borrowed-source facade; only a nondefault synchronization context/scheduler requires default-scheduler preparation to avoid yielded-cleanup deadlock."
+      "contract": "Existing synchronous borrowed-source facade; only a nondefault synchronization context/scheduler requires default-scheduler preparation to avoid yielded-cleanup deadlock. Scheduling explicitly uses CancellationToken.None; the original caller token still reaches WriteAsync inside the queued work."
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Video/ArchiveVideoTempFile.cs",
       "callable": "ArchiveVideoTempFile.WriteAsync",
       "declaration": {
-        "offset": 5371,
+        "offset": 5409,
         "length": 778,
         "sha256": "61879a2e175d08423018f4effb7cc0fccb4d3cfb5d62e3906e043748e5f4696a",
-        "lineStart": 84,
-        "lineEnd": 98
+        "lineStart": 85,
+        "lineEnd": 99
       },
       "body": {
-        "offset": 5544,
+        "offset": 5582,
         "length": 605,
         "sha256": "df7a791ad4403d2a28eedbee95e88988a5104d34c7c7b3a2fd9026cd77020ada",
-        "lineStart": 86,
-        "lineEnd": 98
+        "lineStart": 87,
+        "lineEnd": 99
       },
       "time": "O(P)+T_stage+E_fs",
       "auxiliarySpace": "O(P)+S_stage",
@@ -153,18 +153,18 @@
       "path": "src/NeversoftMultitool/Core/Formats/Video/ArchiveVideoTempFile.cs",
       "callable": "ArchiveVideoTempFile.GetStageLocation",
       "declaration": {
-        "offset": 6655,
+        "offset": 6693,
         "length": 1338,
         "sha256": "0cf93ab0064bf375138dc5b3533d39031e853c778ba4d2397bd25b8707010559",
-        "lineStart": 105,
-        "lineEnd": 135
+        "lineStart": 106,
+        "lineEnd": 136
       },
       "body": {
-        "offset": 6765,
+        "offset": 6803,
         "length": 1228,
         "sha256": "4d12d0713ef8fa1bbd2478baa14886a6a7a5c4542797b7aa294eddb8dcf9830c",
-        "lineStart": 106,
-        "lineEnd": 135
+        "lineStart": 107,
+        "lineEnd": 136
       },
       "time": "O(P)",
       "auxiliarySpace": "O(P)",
@@ -259,38 +259,38 @@
       "callable": "UnexpectedStageChildSurvivesFailedRetirement",
       "declaration": {
         "offset": 7197,
-        "length": 1468,
-        "sha256": "b05e9942bc0027879e6ca54df9b469e8b61acd70a5e1f7f6683282f28ab564c7",
+        "length": 1694,
+        "sha256": "9c82f85081557dde5ff0a5019db4d0b90b70e3a625048471bd3312f1124d755f",
         "lineStart": 137,
-        "lineEnd": 171
+        "lineEnd": 176
       },
       "body": {
         "offset": 7287,
-        "length": 1378,
-        "sha256": "c9ad3adfa72a2366a9e4289a662bec4b48e283da1c245c3ab5e9b14809de599c",
+        "length": 1604,
+        "sha256": "8cc8df0a639f30c59608ffc62f7580331433ea2f6a2a6146dba2e156229257af",
         "lineStart": 138,
-        "lineEnd": 171
+        "lineEnd": 176
       },
       "time": "O(F)+T_stage+T_retire+E_fixture_io",
       "auxiliarySpace": "O(F)+S_stage+S_retire",
-      "contract": "Unexecuted bounded fixture. Three literal input bytes and one independent marker file; sync/async disposal preserve unexpected child, release own file and remain explicitly retryable."
+      "contract": "Unexecuted bounded fixture. Three literal input bytes and one independent marker file; sync/async disposal preserve unexpected child, release own file and remain explicitly retryable. One-call S6966 pragma intentionally exercises synchronous Dispose. Final cleanup guards an already-deleted path only; acceptance assertions are unchanged."
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoStreamStageTests.cs",
       "callable": "MarkedReadFailureRetainsStageUntilExplicitRetry",
       "declaration": {
-        "offset": 8818,
+        "offset": 9044,
         "length": 2640,
         "sha256": "ff2fd4a30e35646e066475ecb7375010bac3319b55a3de74e9fe3256972f327c",
-        "lineStart": 175,
-        "lineEnd": 231
+        "lineStart": 180,
+        "lineEnd": 236
       },
       "body": {
-        "offset": 8895,
+        "offset": 9121,
         "length": 2563,
         "sha256": "465b2b98f66fbe57433ccf283046d042b661ccf968e041591a0f5b4f8bcca4bb",
-        "lineStart": 176,
-        "lineEnd": 231
+        "lineStart": 181,
+        "lineEnd": 236
       },
       "time": "O(F)+T_stage+T_retire+E_fixture_io",
       "auxiliarySpace": "O(F)+S_stage+S_retire",
@@ -307,11 +307,11 @@
         "lineEnd": 70
       },
       "body": {
-        "offset": 4018,
+        "offset": 3891,
         "length": 58,
         "sha256": "f7fd89a39807e4bf2f16b78cc9365ef3b823459c52bb3af2abe63d240d50f631",
-        "lineStart": 70,
-        "lineEnd": 70
+        "lineStart": 68,
+        "lineEnd": 68
       },
       "time": "Delegated parent/action cost; no independent bound on external I/O/retirement.",
       "auxiliarySpace": "O(1) capture references plus delegated parent/action space.",
@@ -342,18 +342,18 @@
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoStreamStageTests.cs",
       "callable": "Unexpected-child disposal observation",
       "declaration": {
-        "offset": 8036,
+        "offset": 8186,
         "length": 35,
         "sha256": "a0d8f9ba4aaa8ae9c6b790e8304db2272bf13d8b55d2520b2b3205bf11708311",
-        "lineStart": 154,
-        "lineEnd": 154
+        "lineStart": 156,
+        "lineEnd": 156
       },
       "body": {
-        "offset": 8042,
+        "offset": 8192,
         "length": 29,
         "sha256": "0df5d3e6702185e9e52f6cb5cbd9fca3d0d022c7830a3296d035b40c652c6032",
-        "lineStart": 154,
-        "lineEnd": 154
+        "lineStart": 156,
+        "lineEnd": 156
       },
       "time": "Delegated parent/action cost; no independent bound on external I/O/retirement.",
       "auxiliarySpace": "O(1) capture references plus delegated parent/action space.",
@@ -363,18 +363,18 @@
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoStreamStageTests.cs",
       "callable": "Marked-read after-first-chunk observation",
       "declaration": {
-        "offset": 9477,
+        "offset": 9703,
         "length": 154,
         "sha256": "510f6cfaa1ef308f29fd0b96a60693c1d89699e090d6f10f6bc9dc9bb2005ee6",
-        "lineStart": 184,
-        "lineEnd": 188
+        "lineStart": 189,
+        "lineEnd": 193
       },
       "body": {
-        "offset": 9492,
+        "offset": 9718,
         "length": 139,
         "sha256": "d24ed6ab5293e3c8d79857f034648f4509f57def1299b6b8297a56e845215f3a",
-        "lineStart": 185,
-        "lineEnd": 188
+        "lineStart": 190,
+        "lineEnd": 193
       },
       "time": "O(entries in the unique fixture parent)+E_directory",
       "auxiliarySpace": "O(entries in the unique fixture parent)",
@@ -384,18 +384,18 @@
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoStreamStageTests.cs",
       "callable": "Marked-read staging observation",
       "declaration": {
-        "offset": 9732,
+        "offset": 9958,
         "length": 103,
         "sha256": "54ce3df15bf27d7bfa99b9904cf9404082fe4c2662434899361fd971f92252fa",
-        "lineStart": 191,
-        "lineEnd": 192
+        "lineStart": 196,
+        "lineEnd": 197
       },
       "body": {
-        "offset": 9755,
+        "offset": 9981,
         "length": 80,
         "sha256": "f0ff4f4c453b8745bcd6317fc73d9a9ee2e826cc53b0f4da0ebd3ffad8296196",
-        "lineStart": 192,
-        "lineEnd": 192
+        "lineStart": 197,
+        "lineEnd": 197
       },
       "time": "Delegated parent/action cost; no independent bound on external I/O/retirement.",
       "auxiliarySpace": "O(1) capture references plus delegated parent/action space.",
@@ -405,18 +405,18 @@
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoStreamStageTests.cs",
       "callable": "Marked-read initial explicit retry observation",
       "declaration": {
-        "offset": 10445,
+        "offset": 10671,
         "length": 40,
         "sha256": "f8cc2aa716e2e3168a31f4e7cf9a3cf097ff9558e483557cabc54f9a222e8ebe",
-        "lineStart": 203,
-        "lineEnd": 203
+        "lineStart": 208,
+        "lineEnd": 208
       },
       "body": {
-        "offset": 10451,
+        "offset": 10677,
         "length": 34,
         "sha256": "c222ec4e7d9af4253288b6695f13b45f86f981664d21321ce3ef6a59314edfd8",
-        "lineStart": 203,
-        "lineEnd": 203
+        "lineStart": 208,
+        "lineEnd": 208
       },
       "time": "Delegated parent/action cost; no independent bound on external I/O/retirement.",
       "auxiliarySpace": "O(1) capture references plus delegated parent/action space.",
@@ -480,5 +480,28 @@
     "Current NMT portable/Windows builds and affected tests, actual producer/deployed PE/PDB source binding.",
     "Native preview source replacement/cleanup/codec sharing and GUI acceptance.",
     "Actual codecs, corpus, allocation/performance, platform/published-binary and release acceptance."
-  ]
+  ],
+  "diagnosticCorrection": {
+    "failedSourceHead": "7e2164e000ebfd952a78f2a0417a6ef6746b30a3",
+    "priorSourceHashes": {
+      "src/NeversoftMultitool/Core/Formats/Video/ArchiveVideoTempFile.cs": "19f791af643947b1a99252118b55600311ff62d8bc70ec7edccb3ebb9bde5331",
+      "src/NeversoftMultitool/App/Tabs/VideoConverterTabPreviewController.cs": "ac6953065e2d993217accac22eae8e6a85847f6124a210ef5b15500b00de6227",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoStreamStageTests.cs": "49c2e0a69d68819b5c79bb867ea435d5531b4a5a61a347b4d9d353b523910987"
+    },
+    "historicalFirstAttempt": {
+      "portableWarnings": 1479,
+      "portableErrors": 0,
+      "portableMsbuildElapsed": "00:05:31.22",
+      "cases": 26,
+      "passed": 24,
+      "failed": 2,
+      "reason": "Both unexpected-child cases reached a fixture finally File.Delete after successful retry had already removed the parent directory. Failed receipts remain retained by root."
+    },
+    "changes": [
+      "Guard only fixture-finally File.Delete with File.Exists; all acceptance predicates and26case counts remain.",
+      "Explicit CancellationToken.None on Task.Run scheduling; original caller token remains captured by WriteAsync.",
+      "One-call S6966 pragma preserves deliberate public synchronous Dispose coverage."
+    ],
+    "currentQualification": "Corrected source is unbuilt/unexecuted. No SDK, native, process, index, pin or commit changes by author."
+  }
 }
