@@ -1,9 +1,11 @@
 using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Images;
+using Slfx77.Multitool.WinUI.Localization;
 
 namespace NeversoftMultitool.Validation.VideoBrowserRetirement;
 
@@ -12,6 +14,7 @@ internal sealed partial class VideoBrowserRetirementProbe
 {
     private readonly TaskCompletionSource _bitmapJobRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private BitmapConverterTab? _bitmapTab;
+    private LocalizationController? _bitmapLocalization;
     private RetainedWorkflowOperation? _bitmapJob;
     private Task? _bitmapJobTask;
 
@@ -25,6 +28,8 @@ internal sealed partial class VideoBrowserRetirementProbe
     /// </remarks>
     private async Task CheckBitmapSourceRetirementAsync(string input)
     {
+        _bitmapLocalization = new LocalizationController(new DisplayLanguage(ExploreStrings.Create));
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(_root, _bitmapLocalization);
         _bitmapTab = new BitmapConverterTab();
         _host.Content = _bitmapTab;
         await DrainDispatcherAsync();
@@ -117,7 +122,8 @@ internal sealed partial class VideoBrowserRetirementProbe
         _bitmapJobTask = job.RunTrackedAsync(() => (MediaInputLease)(Invoke(lifetime, "AcquireLease")
             ?? throw new InvalidOperationException("The actual source did not return its input lease.")), async () =>
         {
-            await _bitmapJobRelease.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            // The independent job must survive cancellation of the browsing snapshot.
+            await _bitmapJobRelease.Task.WaitAsync(TimeSpan.FromSeconds(15), CancellationToken.None);
             Check("bitmap-active-job-reads-original-after-reset", await CanOpenAsync(source, reference));
         });
         Check("bitmap-independent-input-job-admitted", job.IsBusy && !_bitmapJobTask.IsCompleted);
@@ -130,7 +136,7 @@ internal sealed partial class VideoBrowserRetirementProbe
         await LoadBitmapAsync(snapshot);
         Check("bitmap-cancelled-generation-is-not-readmitted", GetNullableField(_bitmapTab!, "_source") is null);
         _bitmapJobRelease.TrySetResult();
-        await _bitmapJobTask.WaitAsync(TimeSpan.FromSeconds(10));
+        await _bitmapJobTask.WaitAsync(TimeSpan.FromSeconds(10), CancellationToken.None);
         await ResetBitmapAsync();
         Check("bitmap-idle-job-release-retires-final-source",
             !job.IsBusy && GetNullableField(_bitmapTab!, "_conversionInputs") is null
@@ -155,6 +161,7 @@ internal sealed partial class VideoBrowserRetirementProbe
     {
         _bitmapJobRelease.TrySetResult();
         List<Exception> failures = [];
+        var tabRetired = _bitmapTab is null;
         try
         {
             if (_bitmapJobTask is not null)
@@ -176,9 +183,20 @@ internal sealed partial class VideoBrowserRetirementProbe
             if (_bitmapTab is not null)
             {
                 await _bitmapTab.DisposeAsync();
+                tabRetired = true;
             }
         }
         catch (Exception error) { failures.Add(error); }
+        if (tabRetired && _bitmapLocalization is { } localization)
+        {
+            try
+            {
+                Slfx77.Multitool.WinUI.Localization.Localization.SetContext(_root, null);
+                localization.Dispose();
+                _bitmapLocalization = null;
+            }
+            catch (Exception error) { failures.Add(error); }
+        }
         if (failures.Count > 0)
         {
             throw new AggregateException("Bitmap probe cleanup failed.", failures);

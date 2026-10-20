@@ -505,5 +505,131 @@
       "assumptionsAndExternalCosts": "Fixed app-owned validation inputs and actual production/Shared implementations; source review only, no Windows execution result.",
       "status": "source-reviewed analytical estimate only; optional Bitmap mode not built or executed"
     }
-  ]
+  ],
+  "localizationSetupRepair20261020": {
+    "recordedUtc": "2026-10-20T14:33:31.976667+00:00",
+    "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED_AFTER_ACTUAL_R3_FAILURE",
+    "scope": "Only BitmapSourceRetirementChecks.cs setup/cleanup and explicit cancellation opt-outs; original 13 assertions, common three, Audio/Video/Texture and production sources unchanged.",
+    "originalReviewMeaning": "All earlier source hashes, callable ranges, estimates and unexecuted-review status above remain the original historical review; this addendum describes only the current repair.",
+    "previousLedgerSha256": "1ac48ee2a2711332e99b24d69c84d9e83df9440de9cb524d8e55fe4e818ad5a9",
+    "previousSourceSha256": "96291ab22043da3a27f474b5679e881d6d6d72e21069c1aa9eb8b5cfbc8d449b",
+    "sourceSha256": "e1990b2448e45582543b836aa0f0b3857233b4a7e6d5f5ccc33a207fd36facf7",
+    "actualR3": {
+      "status": "FAILED_BEFORE_FIRST_OBSERVATION",
+      "observations": 0,
+      "pid": 20672,
+      "exitCode": 1,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "forcedTermination": false,
+      "wrapperCleanupFailures": 0,
+      "cause": "The Bitmap harness omitted a root LocalizationController. LoadSourceAsync/ResetSourceAsync and tab cleanup reached LiveText.Owner line 60 and threw NullReferenceException.",
+      "references": {
+        "qualification-freeze.json": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-bitmap-retirement-20261020\\qualification-r3\\qualification-freeze.json",
+          "sha256": "6eae90fe0c50d08cefcf10bdcbc1ad95bf414fe4e926571b15e8e661b68aaa32"
+        },
+        "bitmap-source-correspondence.json": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-bitmap-retirement-20261020\\qualification-r3\\bitmap-source-correspondence.json",
+          "sha256": "e4a3eddcbb203c86d7e97b0ed4d562e77c77595f49b9093ce8a0091163847e9f"
+        },
+        "bitmap-reset-native-1.json": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-bitmap-retirement-20261020\\qualification-r3\\bitmap-reset-native-1.json",
+          "sha256": "cef0b24372b8fa34b83f3144c2c888eff83d4241fab5da06f47e5661b12abcbc"
+        },
+        "bitmap-reset-native-1-exit.json": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-bitmap-retirement-20261020\\qualification-r3\\bitmap-reset-native-1-exit.json",
+          "sha256": "68a705743fab2134348af10554ae8b70ce663f59d7c81d8e96b033364d1f2276"
+        }
+      },
+      "immutableFailurePreserved": true
+    },
+    "inputDefinitions": {
+      "B": "Bindings held by the existing LocalizationController; no new catalog/controller implementation.",
+      "A": "Exactly 12 byte-identical Bitmap Check invocations plus the unchanged common fixture-unchanged observation; 13 total.",
+      "F": "Existing fixed job/tab cleanup errors; failed tab retirement retains its controller for explicit retry."
+    },
+    "reviews": [
+      {
+        "path": "tools/validation/video-browser-retirement-probe/BitmapSourceRetirementChecks.cs",
+        "callable": "CheckBitmapSourceRetirementAsync",
+        "line": 29,
+        "endLine": 74,
+        "sourceSha256": "e1990b2448e45582543b836aa0f0b3857233b4a7e6d5f5ccc33a207fd36facf7",
+        "callableSha256": "01f659eacb135b40dfc4fcee9b4464fe44dd97c41d1b2cfeaca9b858d412250e",
+        "callableByteOffset": 1605,
+        "callableByteLength": 3145,
+        "bodySha256": "b48a19415ed084a8fdb737c1459db3e63c7c28ac6dcd530e876e30509d0f3150",
+        "bodyByteOffset": 1675,
+        "bodyByteLength": 3075,
+        "time": "O(1) added controller construction/attachment; actual localization catalog construction, native loading, reflection and existing scenario IO remain external.",
+        "auxiliarySpace": "O(1) additional owned controller reference; its existing catalog, bindings and native graph remain external."
+      },
+      {
+        "path": "tools/validation/video-browser-retirement-probe/BitmapSourceRetirementChecks.cs",
+        "callable": "CheckBitmapActiveJobAsync",
+        "line": 111,
+        "endLine": 144,
+        "sourceSha256": "e1990b2448e45582543b836aa0f0b3857233b4a7e6d5f5ccc33a207fd36facf7",
+        "callableSha256": "b2860dab0baa2eedef216e7f43a7e5dbd781f72d86d2375b02bd2f6d570bf047",
+        "callableByteOffset": 6926,
+        "callableByteLength": 2363,
+        "bodySha256": "a90dd974601ef259eba30d8e714b1ddebfdb2e7007eadad34f6324d06b7c8b0f",
+        "bodyByteOffset": 7078,
+        "bodyByteLength": 2211,
+        "time": "Unchanged work and 15 s / 10 s timed waits; explicit CancellationToken.None preserves independent-job behavior after snapshot cancellation.",
+        "auxiliarySpace": "Unchanged; O(1) token value and no new payload buffer."
+      },
+      {
+        "path": "tools/validation/video-browser-retirement-probe/BitmapSourceRetirementChecks.cs",
+        "callable": "CleanupBitmapAsync",
+        "line": 160,
+        "endLine": 204,
+        "sourceSha256": "e1990b2448e45582543b836aa0f0b3857233b4a7e6d5f5ccc33a207fd36facf7",
+        "callableSha256": "7fec385db19cf72202b11ebe61a1342b87bbf3d3f1744b0ec4256b1ca27ffe6b",
+        "callableByteOffset": 10420,
+        "callableByteLength": 1325,
+        "bodySha256": "1fa9d6a0b6f47c6a12701a4db1c63dcab59ef10baed7444b405522d43ce69569",
+        "bodyByteOffset": 10464,
+        "bodyByteLength": 1281,
+        "time": "O(1) added retirement-state bookkeeping and context detachment, plus existing controller binding disposal O(B); real job/tab drain, native callbacks and faults remain external.",
+        "auxiliarySpace": "O(1) added state; existing fixed cleanup failure list and controller bindings remain retained until actual tab retirement succeeds."
+      },
+      {
+        "path": "tools/validation/video-browser-retirement-probe/BitmapSourceRetirementChecks.cs",
+        "callable": "CheckBitmapActiveJobAsync.heldAction",
+        "kind": "lambda",
+        "line": 123,
+        "endLine": 128,
+        "sourceSha256": "e1990b2448e45582543b836aa0f0b3857233b4a7e6d5f5ccc33a207fd36facf7",
+        "callableSha256": "66931217b9a2e0f1a67eb4946faa27e14229c5c96e2e416457e23859845902ef",
+        "callableByteOffset": 7862,
+        "callableByteLength": 326,
+        "bodySha256": "705672f1fa2e5aa4d778878497552a0eca31205c4fbb801c9d2214e9f794c034",
+        "bodyByteOffset": 7882,
+        "bodyByteLength": 306,
+        "time": "Unchanged 15 s timed wait and real retained-source open/read; explicit CancellationToken.None preserves the original wait after browsing cancellation.",
+        "auxiliarySpace": "Unchanged O(1) local state; existing source, filesystem and asynchronous continuation costs remain external."
+      }
+    ],
+    "retainedSourceChecks": {
+      "parser": "tree-sitter-c-sharp; raw callable byte ranges taken from original source nodes",
+      "inheritedRawParserRecovery": "The unchanged List<Exception> failures = []; expression produces an empty identifier recovery in both baseline and current source.",
+      "normalizedSourceViewErrors": 0,
+      "normalization": "Only that pre-existing expression becomes List<Exception> failures = new(); in memory for syntax checking; source is unchanged.",
+      "bitmapCheckInvocationCount": 12,
+      "allBitmapCheckInvocationsByteIdentical": true,
+      "unchangedMethods": [
+        "CheckBitmapEarlyFailureAsync",
+        "LoadBitmapAsync",
+        "ResetBitmapAsync"
+      ],
+      "timedWaitCancellation": "CancellationToken.None is explicit because the original captured browsing generation is deliberately canceled while the independent job must remain usable."
+    },
+    "limits": [
+      "No SDK/build/analyzer/native run of this repair; explicit cancellation opt-outs have not been verified by a new analyzer run.",
+      "No source-quality or overall qualification promotion; existing app IDE0011, Audio S3011 and other retained diagnostics remain recorded.",
+      "No production LiveText/BitmapConverterTab behavior, public API, app/Shared pin, payload, assertions, screenshot infrastructure or native acceptance change."
+    ]
+  }
 }
