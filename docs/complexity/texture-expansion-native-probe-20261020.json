@@ -1,0 +1,951 @@
+{
+  "schemaVersion": 1,
+  "scope": "Authored StandardImage native expansion probe only",
+  "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "baseCommit": "a0a88e4c6fd05c5d62d6882e4f60c16e8fbe35c2",
+  "mode": "--image-expansion",
+  "declaredObservationCount": 10,
+  "originalPlan": {
+    "path": "docs/complexity/texture-expansion-streaming-20261019.json",
+    "sha256": "b1aade10d95000756910f4ed6f71573396035e765e08fd9497325f725d656360",
+    "preservedUnchanged": true
+  },
+  "acceptance": {
+    "measuredObservationsControlExistingStatusAndExit": true,
+    "expectedMeasuredSuccessExitCode": 0,
+    "coverageStatus": "COVERAGE_INCOMPLETE",
+    "snapshotCleanupFailureCovered": false,
+    "fullTenItemAcceptance": false,
+    "overallAccepted": false,
+    "reason": "No deterministic actual snapshot-cleanup failure injection seam is available; real cursor failure is not substituted for snapshot coverage."
+  },
+  "inputBounds": {
+    "maximumAuthoredSourceFileBytes": 128,
+    "maximumDecodedFixturePixels": 4,
+    "commonLegacyCarrierBytes": 4,
+    "standardFormats": [
+      "PNG",
+      "BMP",
+      "static GIF"
+    ],
+    "otherFormat": "RGB565 rectangular PVRT",
+    "sourceRows": "Probe-authored original rows attached after a real empty-folder scan; actual TextureTab and source/decoder/lease implementations execute.",
+    "readGateSeconds": 5,
+    "selectedPreviewWaitSeconds": 5,
+    "inheritedRunWaitSeconds": 40,
+    "inheritedCleanupWaitSeconds": 10,
+    "externalProcessDeadlineRequired": true
+  },
+  "variables": {
+    "R": "rows/checks in the current tiny case",
+    "F": "authored source files retained until cleanup",
+    "B": "encoded source bytes, each <=128",
+    "P": "decoded pixels, each fixture <=4; codec/native allocations remain external",
+    "G": "probe release gates/actions",
+    "K": "queued continuation callbacks held by the one real pending image operation",
+    "V_E_D": "visited exception objects, inner/aggregate edges and inspected Data values",
+    "J": "receipt text and serialized detail/observation data",
+    "U": "external native dispatcher/control, filesystem, BrowserSession/owner, codec and snapshot costs; cancellation does not bound a blocked native dispatcher"
+  },
+  "costProfiles": {
+    "orchestration": {
+      "time": "O(10 + J) local control/receipt work plus delegated scenarios and U. Existing assembly hashing remains proportional to assembly bytes.",
+      "space": "O(F + G + R + J) retained probe metadata plus external owner/codec/native state.",
+      "external": "Existing 40s run /10s cleanup awaits do not guarantee termination of a stuck UI thread; the external process deadline remains necessary."
+    },
+    "scenario": {
+      "time": "Fixed authored format/failure loops (at most three subcases each), O(R + B) local comparisons/fixture work plus U and bounded gate/preview waits.",
+      "space": "O(R + F + G) references/hashes and <=128-byte fixture arrays plus external pixels/codec/snapshot/native state.",
+      "external": "No algorithm is copied from production. Actual loader, click handlers, selected preview, leases, resets and disposal retain their native/codec/I/O costs."
+    },
+    "rowsAndFiles": {
+      "time": "O(R + B) reference checks/list snapshots, writing or hashing one tiny source; delegated browser work U.",
+      "space": "O(R) reference arrays/list projections and O(B) fixture arrays; original hashes O(F), no copied corpus/payload.",
+      "external": "Original rows are injected only after an actual empty-folder scan. No whole-game scan, extraction output or pointer/UIA coverage is claimed."
+    },
+    "cursor": {
+      "time": "O(requested bytes) delegated reads/legacy tiny byte copy; read gate <=5s before returning or throwing; disposal/open costs U.",
+      "space": "O(B) only on the existing non-StandardImage ReadBytes adapter; actual cursor/decoder/snapshot buffers are external.",
+      "external": "Control applies only to the captured expansion token. Thumbnail/preview cursors continue borrowing actual original folder bytes. Real codec code produces retirement markers."
+    },
+    "exceptionGraph": {
+      "time": "O(V + E + D) for one graph; retained-input scan sums visited graphs until exact identity matches.",
+      "space": "O(V + E) queue/set worst case for inspected actual exception graph.",
+      "external": "Only the fixed retained-input tuple failure and exception links/Data exception values are read; no retirement is performed by graph inspection."
+    },
+    "retirement": {
+      "time": "O(G + K + F + directory count) local unblock/hash-independent cleanup bookkeeping plus actual ordered owner retirement U.",
+      "space": "O(K + failures) temporary queued callback/error snapshots; tracked source/hash/release metadata O(F + G).",
+      "external": "Every gate is released on close/finally. Settings and exact known fixture deletion follow successful actual retirement; cleanup failures retain diagnostics/files/settings. Deletions are nonrecursive."
+    },
+    "fixture": {
+      "time": "O(B) byte construction/CRC and delegated fixed tiny zlib compression; B<=128.",
+      "space": "O(B) temporary encoded fixture arrays/streams; at most four decoded pixels per authored image.",
+      "external": "These authored fixture limits do not establish bounds or fidelity for arbitrary images or codecs."
+    },
+    "fixedWrapper": {
+      "time": "O(1) local field/reflection/wrapper work plus the delegated operation U; coverage serialization is accounted in orchestration.",
+      "space": "O(1) local references plus returned/delegated state.",
+      "external": "Fixed app-owned member names/types only; exact overloaded loader resolution preserves original synchronous exception identity."
+    }
+  },
+  "requirements": [
+    {
+      "requirement": 1,
+      "originalRequirement": "Uncached StandardImage chevron: real stream decode runs off UI thread; flatten/insertion preserves original indexes, checks and preview focus.",
+      "observation": "image-01-strict-png-bmp-gif-worker-flatten-check-focus",
+      "callable": "CheckTextureDecoderPathsAsync",
+      "line": 117,
+      "endLine": 144,
+      "authoredMeasurement": "Real PNG/BMP/static-GIF uncached worker decoding, original Index0 single-child flattening, checked containers and independent native preview focus. Forward-only GIF uses the real successful snapshot route.",
+      "execution": "UNBUILT_UNEXECUTED",
+      "snapshotSubsetOnly": false
+    },
+    {
+      "requirement": 2,
+      "originalRequirement": "Expand then collapse before decode completes: final row stays collapsed; cached discovery may be reused on a later request.",
+      "observation": "image-02-collapse-before-read-completion-keeps-cached-result-collapsed",
+      "callable": "CheckTextureCollapseAsync",
+      "line": 147,
+      "endLine": 162,
+      "authoredMeasurement": "Hold the original read, collapse before completion, retain the genuine decoded cache and reuse it on later explicit expansion.",
+      "execution": "UNBUILT_UNEXECUTED",
+      "snapshotSubsetOnly": false
+    },
+    {
+      "requirement": 3,
+      "originalRequirement": "Expand-collapse-expand while the same job is pending, both before and after worker CachedChildren assignment: latest expand intent wins exactly once, without another source opening/lease or duplicate child rows.",
+      "observation": "image-03-expand-collapse-expand-before-and-after-real-cache-assignment",
+      "callable": "CheckTextureRenewedIntentAsync",
+      "line": 165,
+      "endLine": 198,
+      "authoredMeasurement": "Collapse-expand before real cache assignment and again after assignment but before the native continuation; one expansion cursor, no duplicate publication.",
+      "execution": "UNBUILT_UNEXECUTED",
+      "snapshotSubsetOnly": false
+    },
+    {
+      "requirement": 4,
+      "originalRequirement": "StandardImage early busy/rejected/failed source admission: no unrelated row intent changes; current pending markers/unset-cache intent clear, preserving original and secondary native errors.",
+      "observation": "image-04-busy-failed-admission-and-secondary-notification-errors",
+      "callable": "CheckTextureAdmissionAsync",
+      "line": 201,
+      "endLine": 286,
+      "authoredMeasurement": "Early busy rejection, operation rejection reentered after real pending markers, failed original-source acquisition, and original plus secondary managed row-notification exceptions; observe historical reset failure then explicit successful retry.",
+      "execution": "UNBUILT_UNEXECUTED",
+      "snapshotSubsetOnly": false
+    },
+    {
+      "requirement": 5,
+      "originalRequirement": "Expand-all then Collapse All or an actual individual collapse while worker is pending: late batch keeps the later collapsed view; subsequent explicit expand remains usable.",
+      "observation": "image-05-expand-all-respects-collapse-all-and-individual-collapse",
+      "callable": "CheckTextureBatchCollapseAsync",
+      "line": 289,
+      "endLine": 325,
+      "authoredMeasurement": "Pending expand-all followed by Collapse All and actual CollapseEntry; late completion does not rebuild/reopen, and later explicit expansion remains usable.",
+      "execution": "UNBUILT_UNEXECUTED",
+      "snapshotSubsetOnly": false
+    },
+    {
+      "requirement": 6,
+      "originalRequirement": "Expand-all rejected or reported-failed admission: worker completion witness remains false and no visible list clear/rebuild occurs.",
+      "observation": "image-06-expand-all-rejected-or-reported-failed-admission-does-not-rebuild",
+      "callable": "CheckTextureBatchAdmissionAsync",
+      "line": 328,
+      "endLine": 359,
+      "authoredMeasurement": "Actual busy/reported-failed admission through ExpandAllAsync: zero expansion opens, no collection Reset, identical original row references/order.",
+      "execution": "UNBUILT_UNEXECUTED",
+      "snapshotSubsetOnly": false
+    },
+    {
+      "requirement": 7,
+      "originalRequirement": "Source replacement/cancellation during worker: no stale rows publish; original source remains usable through active reads and failed prerequisite cleanup.",
+      "observation": "image-07-replacement-drains-held-read-and-retains-failed-source-cleanup",
+      "callable": "CheckTextureReplacementAsync",
+      "line": 362,
+      "endLine": 410,
+      "authoredMeasurement": "Actual BrowserSession.ReplaceAsync during a held old read; failed old cleanup blocks fresh tab loading, original source remains readable, explicit reset retries source-last, then fresh source loads and both generations retire.",
+      "execution": "UNBUILT_UNEXECUTED",
+      "snapshotSubsetOnly": false
+    },
+    {
+      "requirement": 8,
+      "originalRequirement": "Marked read/cursor/snapshot failure or marked cancellation: original failure captured before task normalization; explicit reset/shutdown retry visits dependencies before original source.",
+      "observation": "image-08-marked-read-cursor-cancellation-SUBSET-retries-source-last",
+      "callable": "CheckTextureMarkedInputsAsync",
+      "line": 413,
+      "endLine": 459,
+      "authoredMeasurement": "Only genuine marked read/cursor/cancellation failures: preserve original exception/token before normalization and explicitly retry the cursor dependency before the original source. Snapshot-cleanup failure injection is OPEN.",
+      "execution": "UNBUILT_UNEXECUTED",
+      "snapshotSubsetOnly": true
+    },
+    {
+      "requirement": 9,
+      "originalRequirement": "Ordinary malformed input without pending cleanup: existing empty-child behavior, successful pane retirement, no historical tile-error replay.",
+      "observation": "image-09-malformed-empty-children-retire-without-error-replay",
+      "callable": "CheckTextureMalformedAsync",
+      "line": 462,
+      "endLine": 482,
+      "authoredMeasurement": "Four-byte malformed PNG and BMP yield genuine empty children, no retained cleanup owner, and successful repeated reset without historical error replay.",
+      "execution": "UNBUILT_UNEXECUTED",
+      "snapshotSubsetOnly": false
+    },
+    {
+      "requirement": 10,
+      "originalRequirement": "Non-StandardImage ordinary expansion, selected PVR path, checked export state/focus, and shutdown remain behavior-compatible; actual native interaction/lease evidence required.",
+      "observation": "image-10-ordinary-pvr-selected-preview-check-focus-and-shutdown",
+      "callable": "CheckTexturePvrAndShutdownAsync",
+      "line": 485,
+      "endLine": 516,
+      "authoredMeasurement": "Ordinary PVR byte path, actual selected native preview with literal RGBA pixels, original checked-export membership/focus, real tab disposal, and hashes of every authored fixture unchanged before deletion.",
+      "execution": "UNBUILT_UNEXECUTED",
+      "snapshotSubsetOnly": false
+    }
+  ],
+  "sources": [
+    {
+      "path": "tools/validation/video-browser-retirement-probe/Program.cs",
+      "sha256": "5fa09d21da293bba0e8ad81136b66a08239f6772401599d25ac8bcee9e42de5a",
+      "bytes": 2317,
+      "lines": 53,
+      "parseErrors": 0,
+      "changedCallables": [
+        {
+          "name": "Program.Main",
+          "kind": "method_declaration",
+          "line": 13,
+          "endLine": 51,
+          "byteOffset": 656,
+          "byteLength": 1657,
+          "sha256": "0bd05291355d01aa83aa42d76a5b86979e01b8fad7d9c31b368d77f443a3c8e7",
+          "costProfile": "orchestration"
+        }
+      ]
+    },
+    {
+      "path": "tools/validation/video-browser-retirement-probe/ProbeApplication.xaml.cs",
+      "sha256": "4ec8d2098cd57cb55c10e9ad75d207ce04ac14c6e92be72abe5275b77ce02eea",
+      "bytes": 3698,
+      "lines": 68,
+      "parseErrors": 0,
+      "changedCallables": [
+        {
+          "name": "ProbeApplication.ProbeApplication",
+          "kind": "constructor_declaration",
+          "line": 37,
+          "endLine": 47,
+          "byteOffset": 2224,
+          "byteLength": 509,
+          "sha256": "4d8c265a22f2fb42b172e012c76db90efd4710ab0f562334defb5300cb1bafb4",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "ProbeApplication.OnLaunched",
+          "kind": "method_declaration",
+          "line": 51,
+          "endLine": 67,
+          "byteOffset": 2986,
+          "byteLength": 707,
+          "sha256": "880fe3bd7b123111614203430f554e0e5910d9a3196979d83b910d4977b28002",
+          "costProfile": "orchestration"
+        }
+      ]
+    },
+    {
+      "path": "tools/validation/video-browser-retirement-probe/VideoBrowserRetirementProbe.cs",
+      "sha256": "445712c15d88ae48af6f8700ec3209d48a2e53011528d436bea1622d4e8d4d04",
+      "bytes": 37914,
+      "lines": 674,
+      "parseErrors": 0,
+      "changedCallables": [
+        {
+          "name": "VideoBrowserRetirementProbe.VideoBrowserRetirementProbe",
+          "kind": "constructor_declaration",
+          "line": 52,
+          "endLine": 88,
+          "byteOffset": 2703,
+          "byteLength": 1732,
+          "sha256": "a539aab95170ace3a67f54434e43205532a98eaae08acd2254103bd4f445a980",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.OnLoaded",
+          "kind": "method_declaration",
+          "line": 96,
+          "endLine": 186,
+          "byteOffset": 4845,
+          "byteLength": 4685,
+          "sha256": "35670fe6e28a0540e64f4dc284ccc819913772955c6a60e7c8db59e9a8297c5d",
+          "costProfile": "orchestration"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.RunAsync",
+          "kind": "method_declaration",
+          "line": 190,
+          "endLine": 221,
+          "byteOffset": 9744,
+          "byteLength": 1134,
+          "sha256": "c41b523c28c41fb0b222e8f7736c623b63f011edfd6efa23e11655f4b2a536e6",
+          "costProfile": "orchestration"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.CleanupAsync",
+          "kind": "method_declaration",
+          "line": 533,
+          "endLine": 566,
+          "byteOffset": 30651,
+          "byteLength": 1135,
+          "sha256": "77ef3b9b5877e6326b1f6a4539b6fc38e5a0b3771bc6c7707feefa4307f15319",
+          "costProfile": "retirement"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.OnClosed",
+          "kind": "method_declaration",
+          "line": 571,
+          "endLine": 580,
+          "byteOffset": 32038,
+          "byteLength": 263,
+          "sha256": "7c7f49ca68e7680756e7eafea5f3f85bed0f7d946807993fed2fa11db1ade3e7",
+          "costProfile": "retirement"
+        }
+      ]
+    },
+    {
+      "path": "tools/validation/video-browser-retirement-probe/TextureSourceExpansionChecks.cs",
+      "sha256": "081482034407c918d54e71cc3a76b8c09f2ba4443c5012cfdb4e1917bc3dd624",
+      "bytes": 56899,
+      "lines": 944,
+      "parseErrors": 0,
+      "changedCallables": [
+        {
+          "name": "VideoBrowserRetirementProbe.CheckTextureSourceExpansionAsync",
+          "kind": "method_declaration",
+          "line": 40,
+          "endLine": 80,
+          "byteOffset": 1780,
+          "byteLength": 3060,
+          "sha256": "0db6faadbd706a8520eac7980deccdb39aa77ff3a626257cd5210a54834bac77",
+          "costProfile": "scenario"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.ObserveTextureExpansionAsync",
+          "kind": "method_declaration",
+          "line": 83,
+          "endLine": 96,
+          "byteOffset": 4950,
+          "byteLength": 391,
+          "sha256": "f82b39a1511c5692ee3ee6bf3f1b7934361275e1e246cd22c3e72f2fe0bf7b71",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.GetTextureExpansionCoverage",
+          "kind": "method_declaration",
+          "line": 99,
+          "endLine": 114,
+          "byteOffset": 5459,
+          "byteLength": 863,
+          "sha256": "563b09a31f0d3fcbfd9d7a8342f3f7831871b04fbce8ba4ccb146cf1a65b63a7",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.CheckTextureDecoderPathsAsync",
+          "kind": "method_declaration",
+          "line": 117,
+          "endLine": 144,
+          "byteOffset": 6453,
+          "byteLength": 2034,
+          "sha256": "1e418314af8fef0c0f515f3dd3561288f29ea2a250ee7e8c682fee78182da0a1",
+          "costProfile": "scenario"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.CheckTextureCollapseAsync",
+          "kind": "method_declaration",
+          "line": 147,
+          "endLine": 162,
+          "byteOffset": 8593,
+          "byteLength": 923,
+          "sha256": "11c38465e1455346315e7d4cc1dab6e022f34cc8ecfbc4917cdbf4c8430a9954",
+          "costProfile": "scenario"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.CheckTextureRenewedIntentAsync",
+          "kind": "method_declaration",
+          "line": 165,
+          "endLine": 198,
+          "byteOffset": 9640,
+          "byteLength": 2144,
+          "sha256": "e776e852bcc2bf976401861ad4756ecc5c5ba2620e600523c8178a465cf4c6e4",
+          "costProfile": "scenario"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.CheckTextureAdmissionAsync",
+          "kind": "method_declaration",
+          "line": 201,
+          "endLine": 286,
+          "byteOffset": 11925,
+          "byteLength": 5270,
+          "sha256": "80370dfa7ebae8edb0a6eab7c3b1986deea22ddff90d801a1735e9d2b5c648e1",
+          "costProfile": "scenario"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.CheckTextureBatchCollapseAsync",
+          "kind": "method_declaration",
+          "line": 289,
+          "endLine": 325,
+          "byteOffset": 17322,
+          "byteLength": 2252,
+          "sha256": "643156706be53977b4082fbb233855445ba24c68fc0f64628101b02ba3ff7f9f",
+          "costProfile": "scenario"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.CheckTextureBatchAdmissionAsync",
+          "kind": "method_declaration",
+          "line": 328,
+          "endLine": 359,
+          "byteOffset": 19698,
+          "byteLength": 2104,
+          "sha256": "9abb3f4336a52068ee540677422f8810c4df5280a70ab83368ef0ac6f5f8b167",
+          "costProfile": "scenario"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.CheckTextureReplacementAsync",
+          "kind": "method_declaration",
+          "line": 362,
+          "endLine": 410,
+          "byteOffset": 21936,
+          "byteLength": 3919,
+          "sha256": "e7213b8e40bccab29966179114e8e04255a3be630ed528398bb4f4e11f1d5dbb",
+          "costProfile": "scenario"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.CheckTextureMarkedInputsAsync",
+          "kind": "method_declaration",
+          "line": 413,
+          "endLine": 459,
+          "byteOffset": 25996,
+          "byteLength": 3341,
+          "sha256": "277897fddcb5def6ec5401b77e7a9aa6e64f12fd585def0fb500d3e1ee002644",
+          "costProfile": "scenario"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.CheckTextureMalformedAsync",
+          "kind": "method_declaration",
+          "line": 462,
+          "endLine": 482,
+          "byteOffset": 29466,
+          "byteLength": 1282,
+          "sha256": "2981e190c4027cfa9137727f13be8a715d1c069755cd5201d7824aead34caee3",
+          "costProfile": "scenario"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.CheckTexturePvrAndShutdownAsync",
+          "kind": "method_declaration",
+          "line": 485,
+          "endLine": 516,
+          "byteOffset": 30879,
+          "byteLength": 2546,
+          "sha256": "351f4a8fc791fcd91d771acade3f36fd7573f6c7455f7c5efab893df50de2b15",
+          "costProfile": "scenario"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.PrepareTextureExpansionCaseAsync",
+          "kind": "method_declaration",
+          "line": 519,
+          "endLine": 540,
+          "byteOffset": 33545,
+          "byteLength": 1508,
+          "sha256": "85a7550e51143d60d847cd8cbda65df77abf171615b1e96924d1e69b75275dca",
+          "costProfile": "scenario"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.LoadTextureExpansionFolderAsync",
+          "kind": "method_declaration",
+          "line": 543,
+          "endLine": 559,
+          "byteOffset": 35175,
+          "byteLength": 985,
+          "sha256": "daa920e682dce0e55396b66c65f95ae9104d7b9cec952e8d84f7261120d43991",
+          "costProfile": "scenario"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.AddTextureExpansionRow",
+          "kind": "method_declaration",
+          "line": 562,
+          "endLine": 584,
+          "byteOffset": 36284,
+          "byteLength": 1738,
+          "sha256": "7c5ee783f15decd46321403d4826c08550eede70f9061045197c95db565d47f4",
+          "costProfile": "rowsAndFiles"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.PublishTextureExpansionRowsAsync",
+          "kind": "method_declaration",
+          "line": 586,
+          "endLine": 588,
+          "byteOffset": 38028,
+          "byteLength": 251,
+          "sha256": "164e0e008332f500053ccdc70ee10f59f7078c4fdf07ab967b7f6fa802bb27b6",
+          "costProfile": "rowsAndFiles"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.ResetTextureExpansionAsync",
+          "kind": "method_declaration",
+          "line": 590,
+          "endLine": 590,
+          "byteOffset": 38285,
+          "byteLength": 103,
+          "sha256": "dc51719a1728ae5a0995d8ada96f7dfae515a3ac1e4af6e45c004d419650aba8",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionTask",
+          "kind": "method_declaration",
+          "line": 591,
+          "endLine": 591,
+          "byteOffset": 38393,
+          "byteLength": 92,
+          "sha256": "1378a09c15cf33041e01b66e27e5e069b42b08c1bb0174d8a65c2f497bb876b9",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureItems",
+          "kind": "method_declaration",
+          "line": 592,
+          "endLine": 592,
+          "byteOffset": 38490,
+          "byteLength": 81,
+          "sha256": "fc118df6d8300a95f3aeda767ebf34ee549588151dbac772b2dd073678c1a542",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureChanges",
+          "kind": "method_declaration",
+          "line": 593,
+          "endLine": 593,
+          "byteOffset": 38576,
+          "byteLength": 94,
+          "sha256": "3a98ff0fbe0aa58b8df3a0cf5bebccba5645db20996406397cb67cc134527df0",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.ExpandTextureRow",
+          "kind": "method_declaration",
+          "line": 594,
+          "endLine": 594,
+          "byteOffset": 38675,
+          "byteLength": 154,
+          "sha256": "dda722cbc2de9bc6a1195f3b4dad3ef3a2da4ddfb55a9fc806c7e8490ae28986",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.CollapseTextureRow",
+          "kind": "method_declaration",
+          "line": 595,
+          "endLine": 595,
+          "byteOffset": 38834,
+          "byteLength": 105,
+          "sha256": "ecd3993ef71cd166d7eaa5192fa52549aea962f82865b74071fc70e8838d885a",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.CaptureTextureChecks",
+          "kind": "method_declaration",
+          "line": 596,
+          "endLine": 596,
+          "byteOffset": 38944,
+          "byteLength": 162,
+          "sha256": "0aa109e1dd5cfe914ce38da7baa38688aad3ae750a5d70ba1da5f7e0126241e1",
+          "costProfile": "rowsAndFiles"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.CacheTextureChildren",
+          "kind": "method_declaration",
+          "line": 598,
+          "endLine": 601,
+          "byteOffset": 39112,
+          "byteLength": 432,
+          "sha256": "791d3698d228f57c96ba00188e0a3f3dd36b6710348a1604eb3a30864ac4e73d",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.FocusTextureExpansionRowAsync",
+          "kind": "method_declaration",
+          "line": 604,
+          "endLine": 622,
+          "byteOffset": 39658,
+          "byteLength": 926,
+          "sha256": "edac8eb2fc5a56042566253e3e7093bcac01a8222af915bf3a1175bf4510f4cb",
+          "costProfile": "scenario"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.SameTextureReferences",
+          "kind": "method_declaration",
+          "line": 624,
+          "endLine": 625,
+          "byteOffset": 40590,
+          "byteLength": 185,
+          "sha256": "f42f34d0c70bb75b92cc67480df0d54ea8622eace3970d5ab24d644d0e87788a",
+          "costProfile": "rowsAndFiles"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.RequireTexture",
+          "kind": "method_declaration",
+          "line": 627,
+          "endLine": 630,
+          "byteOffset": 40781,
+          "byteLength": 144,
+          "sha256": "2a929d3408b9d28ce8f881bfb98cd978a081e76b99e04231a1424e6281ac37a8",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.CanReadTextureFixtureAsync",
+          "kind": "method_declaration",
+          "line": 633,
+          "endLine": 641,
+          "byteOffset": 41041,
+          "byteLength": 396,
+          "sha256": "0e19040dc4f5f717867bd59f7b99c80d4ca5637ffc37c30d6714186e6343db8b",
+          "costProfile": "cursor"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.RetainedTextureFailureContains",
+          "kind": "method_declaration",
+          "line": 644,
+          "endLine": 654,
+          "byteOffset": 41570,
+          "byteLength": 562,
+          "sha256": "95ea524bfac0bd3178d7da585a02b21356212a4aaef4c45683501c52bea12922",
+          "costProfile": "exceptionGraph"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.ContainsTextureFailure",
+          "kind": "method_declaration",
+          "line": 656,
+          "endLine": 676,
+          "byteOffset": 42138,
+          "byteLength": 893,
+          "sha256": "7f60fc49a40ece04f73d9520e069cb2e4c0b2108f2645f35ae400a4d8f05bbbc",
+          "costProfile": "exceptionGraph"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.ReleaseTextureExpansionReads",
+          "kind": "method_declaration",
+          "line": 679,
+          "endLine": 686,
+          "byteOffset": 43155,
+          "byteLength": 250,
+          "sha256": "fc5e522251f438c65602179141acd39ba3f34ae43dcf4cb201a2087932df1010",
+          "costProfile": "retirement"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.CleanupTextureExpansionAsync",
+          "kind": "method_declaration",
+          "line": 689,
+          "endLine": 734,
+          "byteOffset": 43531,
+          "byteLength": 2180,
+          "sha256": "6dfd6d3766fd5de2efb86833bae39cce46a9ea57dfbddae23181bb28a634c044",
+          "costProfile": "retirement"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureReadControl.Release",
+          "kind": "method_declaration",
+          "line": 769,
+          "endLine": 769,
+          "byteOffset": 47737,
+          "byteLength": 51,
+          "sha256": "00c93473b6b9503326b030e35d24b9ed3d32aa2708b2f7638e1ce94444ba1d66",
+          "costProfile": "retirement"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureReadControl.BeforeRead",
+          "kind": "method_declaration",
+          "line": 770,
+          "endLine": 779,
+          "byteOffset": 47797,
+          "byteLength": 525,
+          "sha256": "d953e9424d6e8811e9f23c0ed3419467ab4d9acc3bfd23fec79203319886c8c4",
+          "costProfile": "cursor"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionAsset.OpenRead",
+          "kind": "method_declaration",
+          "line": 787,
+          "endLine": 794,
+          "byteOffset": 48677,
+          "byteLength": 521,
+          "sha256": "f22351fb77f4161e28d48a54bf633ba673c698e3ad1cb173a6bbd3b58ab5c8e2",
+          "costProfile": "cursor"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionAsset.ReadBytes",
+          "kind": "method_declaration",
+          "line": 795,
+          "endLine": 802,
+          "byteOffset": 49207,
+          "byteLength": 377,
+          "sha256": "ae2146a8199af3e0e8f5216d942bdee83c4b42c44a76b22bdd0f0810bb815dcf",
+          "costProfile": "cursor"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionAsset.CompanionExists",
+          "kind": "method_declaration",
+          "line": 803,
+          "endLine": 803,
+          "byteOffset": 49593,
+          "byteLength": 72,
+          "sha256": "43ccc28bd722a7b56efb54a45453b8e78247c05d37a88a5e90e03c0baa5978ff",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionAsset.TryReadCompanion",
+          "kind": "method_declaration",
+          "line": 804,
+          "endLine": 804,
+          "byteOffset": 49674,
+          "byteLength": 75,
+          "sha256": "e7fa8e710c471e7526729c1ff178a75da4effdace3baf54b0ef97a5a37271f73",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionAsset.TryReadCompanion",
+          "kind": "method_declaration",
+          "line": 805,
+          "endLine": 805,
+          "byteOffset": 49758,
+          "byteLength": 135,
+          "sha256": "dc3631e4f97e63d343e1e2c14567d1b3532ef032f3566616101a71c28a524eb5",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionCursor.Read",
+          "kind": "method_declaration",
+          "line": 816,
+          "endLine": 816,
+          "byteOffset": 50661,
+          "byteLength": 101,
+          "sha256": "ee8dcd37486dfd78ee0192e5e0d9ef0c729087518122056b7992e770449c1b95",
+          "costProfile": "cursor"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionCursor.Read",
+          "kind": "method_declaration",
+          "line": 817,
+          "endLine": 821,
+          "byteOffset": 50771,
+          "byteLength": 158,
+          "sha256": "252a1fe00bba4e519ead847de699a8f1308e748311a9929ae4e9f5e69cb48fab",
+          "costProfile": "cursor"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionCursor.ReadByte",
+          "kind": "method_declaration",
+          "line": 822,
+          "endLine": 822,
+          "byteOffset": 50938,
+          "byteLength": 114,
+          "sha256": "3014e459b7fac93953f72220674403ee186e92881b6b929efb21785539a56a7c",
+          "costProfile": "cursor"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionCursor.Seek",
+          "kind": "method_declaration",
+          "line": 823,
+          "endLine": 823,
+          "byteOffset": 51061,
+          "byteLength": 137,
+          "sha256": "8158e823562036a43ee46f48c1fa9d122bc295edd21347cb06d1aaf6189aec80",
+          "costProfile": "cursor"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionCursor.SetLength",
+          "kind": "method_declaration",
+          "line": 824,
+          "endLine": 824,
+          "byteOffset": 51207,
+          "byteLength": 80,
+          "sha256": "7f143d7d8cd17e0aafd55b45f4f49abd8f002bf3f6d734f4c76ef976dafd6943",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionCursor.Write",
+          "kind": "method_declaration",
+          "line": 825,
+          "endLine": 825,
+          "byteOffset": 51296,
+          "byteLength": 102,
+          "sha256": "3a39033c6617bef6b08f91fc9b0fc20ed72751fd9caf41357cae8f8183998c35",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionCursor.Flush",
+          "kind": "method_declaration",
+          "line": 826,
+          "endLine": 826,
+          "byteOffset": 51407,
+          "byteLength": 32,
+          "sha256": "42878aac5023292ecfbf1070cd7670c2d4a9916868af6d70d77ad24e5d069a1e",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionCursor.Dispose",
+          "kind": "method_declaration",
+          "line": 827,
+          "endLine": 842,
+          "byteOffset": 51448,
+          "byteLength": 769,
+          "sha256": "655158a1abeb8f563ecee5876e89b3d917509aaa91a2a046f1bccbaa2df63546",
+          "costProfile": "cursor"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureCacheContinuationGate.Post",
+          "kind": "method_declaration",
+          "line": 852,
+          "endLine": 864,
+          "byteOffset": 52785,
+          "byteLength": 395,
+          "sha256": "be82e56afd65875a53a170add97d04d7b887cf21dc168de3634c0828fbe30338",
+          "costProfile": "fixedWrapper"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureCacheContinuationGate.Release",
+          "kind": "method_declaration",
+          "line": 865,
+          "endLine": 876,
+          "byteOffset": 53189,
+          "byteLength": 587,
+          "sha256": "d479f246aec960e4148a8e7cf40654a1fdc62143dc0b3c264c358373ed1cf648",
+          "costProfile": "retirement"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TexturePng",
+          "kind": "method_declaration",
+          "line": 880,
+          "endLine": 909,
+          "byteOffset": 53902,
+          "byteLength": 1311,
+          "sha256": "f589ca5ae8e598122d94fcdd22e16a4a0d1c3dfa0346299d91afc56ac5bfbdd1",
+          "costProfile": "fixture"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TexturePng.Chunk",
+          "kind": "local_function_statement",
+          "line": 893,
+          "endLine": 908,
+          "byteOffset": 54484,
+          "byteLength": 723,
+          "sha256": "699224caa7746a55f4f8b703000da599b6446c457768572794586007d47f0556",
+          "costProfile": "fixture"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TexturePng.Chunk.Update",
+          "kind": "local_function_statement",
+          "line": 903,
+          "endLine": 907,
+          "byteOffset": 55009,
+          "byteLength": 188,
+          "sha256": "49d60d86b5cd46d5fb2ea2e9f65b951b8428798fa500688b48e88f9d3989c3c9",
+          "costProfile": "fixture"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureBmp",
+          "kind": "method_declaration",
+          "line": 911,
+          "endLine": 926,
+          "byteOffset": 55219,
+          "byteLength": 851,
+          "sha256": "28667c4a3819b0b2b6eeec65e5bbe93a2f92a1337d22d0d4c0e5456b6eb9da67",
+          "costProfile": "fixture"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureGif",
+          "kind": "method_declaration",
+          "line": 928,
+          "endLine": 928,
+          "byteOffset": 56076,
+          "byteLength": 139,
+          "sha256": "e1179fc7715e79a178de385028cefec53459fcaf6ea2e7e8ee5a1c73015fd4e5",
+          "costProfile": "fixture"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TexturePvr",
+          "kind": "method_declaration",
+          "line": 930,
+          "endLine": 943,
+          "byteOffset": 56221,
+          "byteLength": 675,
+          "sha256": "6374e13665703986c5791b6658001e844fe65c68d1cce82bb66132708ecaeccd",
+          "costProfile": "fixture"
+        }
+      ],
+      "newHelperTypes": [
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionCase",
+          "line": 737,
+          "endLine": 745,
+          "byteOffset": 45819,
+          "byteLength": 494,
+          "sha256": "6c99afa9e3fc97e57665ae1794c3a3580abafc76361d5e609efa22c9e3e36b01"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionRow",
+          "line": 747,
+          "endLine": 747,
+          "byteOffset": 46319,
+          "byteLength": 88,
+          "sha256": "a2836250214a0a7b24668f82822b0d1f657e5538f30e095a4d5e026105f32163"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureReadControl",
+          "line": 750,
+          "endLine": 780,
+          "byteOffset": 46542,
+          "byteLength": 1786,
+          "sha256": "8f81ff2b45d5d79b91e4ed32909652ef10d736cfddfa7d43b532a1ef713f1d22"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionAsset",
+          "line": 783,
+          "endLine": 806,
+          "byteOffset": 48463,
+          "byteLength": 1436,
+          "sha256": "16473f3ca0d4909a8fa81c6d427467e5335c7adc7152a13885604188e0675e28"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureExpansionCursor",
+          "line": 809,
+          "endLine": 843,
+          "byteOffset": 50026,
+          "byteLength": 2197,
+          "sha256": "0a00df6dc0cca24be98a7604bdf607ad8f1bdf047380f2226a7a84f6a39ead7f"
+        },
+        {
+          "name": "VideoBrowserRetirementProbe.TextureCacheContinuationGate",
+          "line": 846,
+          "endLine": 877,
+          "byteOffset": 52356,
+          "byteLength": 1426,
+          "sha256": "6464522d21be06b7d503a227ed7c0ae8c8c36fce07528b0e6aab3dc49e3392fe"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "csharpTreeSitter": "4 source files, 0 ERROR/missing nodes; syntax-only",
+    "sdkBuild": "NOT_RUN",
+    "tests": "NOT_RUN",
+    "nativeGui": "NOT_RUN",
+    "sourcePayloadBinding": "NOT_RUN",
+    "overallQualification": false
+  },
+  "compatibilityAndLimits": [
+    "Default Video26, --bitmap-reset Bitmap13 and --audio-reset Audio9 scenario helpers are unchanged. Existing strict status/exit semantics remain; only new mode gets separate coverage metadata.",
+    "No production/app/runtime/public API, package pin, lock, README, historical qualification receipt or payload changes are part of this slice.",
+    "StandardImage fixtures genuinely flatten to one child (Index0), not an invented multi-image insertion path. Ordinary selected PVR decoding uses actual four-color expected RGBA.",
+    "Marked read, cursor close and requested cancellation subcases preserve actual original exception/token and retain dependency before source; successful forward-only GIF snapshot use is not snapshot cleanup-failure coverage.",
+    "Notification failure injection uses managed PropertyChanged from the production setter, not an exception thrown through a WinRT callback ABI.",
+    "Actual production click methods are invoked with a probe Button carrying the original row; selected preview uses the actual native GridView selection. This is not pointer/UIA automation.",
+    "Checked-export membership/focus is observed; no image export file, corpus, arbitrary-image resource bound, consumer adoption or full native acceptance is established.",
+    "Every authored image fixture is hash-compared after tab disposal and before exact cleanup. The unchanged four-byte held.vid carrier is only an additional legacy guard.",
+    "Future build/source binding/native execution and root review remain required; source parser success does not establish C# compilation or behavioral success."
+  ]
+}
