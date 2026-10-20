@@ -1,0 +1,64 @@
+# Bounded selected-VAB PCM candidate
+
+**SOURCE ONLY — UNBUILT / UNEXECUTED.** This candidate is based on NMT
+`7841338166bfe1d7aa0c839ca0c16ee3e15c4f9b`, with the unchanged Shared pin
+`15d3458e67a4feb407f10175684ff40049069606`. It changes only VabExtractor,
+VagDecoder and SpuAdpcm, adds VabBoundedPcmTests, and records this scoped
+[callable review](complexity/vab-bounded-pcm-20261020.json). Existing fixtures,
+probe inputs/metadata, runtime payloads, index, pins and historical receipts are
+outside this change. There is no SDK, build, test, native or benchmark result.
+
+VAB single and batch extraction replace the selected encoded array and decoded
+PCM array with a bounded full-extent observation, sample count and mono write.
+The existing VagDecoder.WriteMonoSamples implementation moves to internal
+SpuAdpcm.WriteMonoSamples without changing its body. VAG changes only its call
+target; no parallel decoder or writer is added. The existing scalar SPU decode
+math, predictor continuity and little-endian serialization remain shared.
+
+Observation reads at most 64 KiB per request and continues through the complete
+selected extent, including bytes after an end marker. A late input failure is
+therefore observed before counting, decoding or opening that sample's output,
+as with the former BinaryReader.ReadBytes(size). A zero read stops observation;
+only that actual prefix is subsequently counted and decoded. Ordinary positive
+short reads continue until size or EOF. Complete sixteen-byte blocks count;
+the first end-marked block is included, later padding and partial tails are not.
+The original single-range and complete batch-range preflight remain unchanged.
+
+The borrowed seekable cursor is then reread, following the existing complete-VAG
+policy. This is stable-input parity, **not a frozen snapshot of mutable input**.
+Bytes can change, an earlier EOF can become a later read failure, or a failure
+can arise during count/write after the initial observation succeeded. Rereads
+never deliberately expand beyond the first observed prefix. File/byte-array
+entry points keep their existing owners. AssetSource entry points retain their
+already-existing complete-bank Shared snapshot and source-close ordering; this
+candidate adds no selected-payload snapshot, disk copy or retirement owner.
+
+The drain uses at most 65,536 encoded bytes; counting uses its existing 4,096-byte
+stack window. The reused writer holds at most 18,720 encoded bytes, 32,760
+shorts (65,520 bytes), and 65,520 serialized PCM bytes: 149,760 bytes of writer
+scratch. These are per-selected-waveform windows, excluding existing layout,
+source capture, stream/runtime buffers, output storage and garbage-collector
+retention. This is an analytical allocation bound, not a measured application
+RAM or performance improvement. Time remains proportional to bytes observed
+plus frames emitted; selected-byte observation and up to two rereads add I/O.
+Each VAB extent is still bounded by the existing ushort size entry times eight
+(maximum 524,280 encoded bytes / 917,476 mono frames).
+
+Public APIs, sparse indices, packed offsets, flat stem_index.wav previews,
+bank/index.wav batch names, Auto tone rates, default 11025-Hz batch rate and
+positive overrides remain. Empty decodes produce no file. The existing public
+null/ErrorMessage normalization and batch failure count conventions remain;
+completed earlier files survive a later failure. Outputs still use direct
+File.Create overwrite and truncation. No transactional or atomic-publication
+policy is introduced. Cancellation is checked around bounded reads/writes and
+after output close; cancellation or a new reread failure during streaming can
+leave a partial current file under that direct-output policy.
+
+The new test source declares nine methods / 22 cases, all **unexecuted**:
+bounded request and predictor-window parity for both flows; empty/end/tail
+parity; advertised-length versus actual-short-prefix cases; original late
+failure after an end marker; cancellation identity; sparse names/rates; earlier
+output retention; direct overwrite/truncation; and standalone VAGp parity.
+The real stream flows are internal test seams; their public wrappers and
+existing assertions are unchanged. No current Audio9 or retained935 Windows
+app qualification is attributed to these new source bytes.

@@ -237,7 +237,7 @@ public static class VagDecoder
                     }
                     else
                     {
-                        WriteMonoSamples(input, offset, frames, output, cancellationToken);
+                        SpuAdpcm.WriteMonoSamples(input, offset, frames, output, cancellationToken);
                     }
                 }, cleanupFailureDataKey: "VagDecoder.OutputCleanupFailure", cancellationToken: cancellationToken),
                 ".wav", cancellationToken);
@@ -264,49 +264,6 @@ public static class VagDecoder
         {
             throw new ArgumentException(
                 $"PCM16 payload requires {dataSize} bytes, exceeding the runtime byte-array limit.", nameof(samples));
-        }
-    }
-
-    /// <summary>Writes complete mono SPU blocks with retained predictors and exact little-endian sample bits.</summary>
-    /// <param name="input">The borrowed token-bound prepared input.</param>
-    /// <param name="offset">The raw or VAGp payload's original zero-based offset.</param>
-    /// <param name="frames">The existing count through the first end-marked block, excluding a partial trailing block.</param>
-    /// <param name="output">The Shared-owned stage receiving sample bytes after its existing WAV header.</param>
-    /// <param name="cancellationToken">Checked around every bounded input, decoding and output window.</param>
-    /// <exception cref="IOException">Original input or output access fails.</exception>
-    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
-    private static void WriteMonoSamples(Stream input, long offset, long frames, Stream output,
-        CancellationToken cancellationToken)
-    {
-        const int blocksPerWindow = 64 * 1024 / (SpuAdpcm.SamplesPerBlock * sizeof(short));
-        var windowBlocks = (int)Math.Min(frames / SpuAdpcm.SamplesPerBlock, blocksPerWindow);
-        var encoded = new byte[windowBlocks * SpuAdpcm.BlockSize];
-        var samples = new short[windowBlocks * SpuAdpcm.SamplesPerBlock];
-        var pcmBytes = new byte[samples.Length * sizeof(short)];
-        input.Position = offset;
-        var remainingBlocks = frames / SpuAdpcm.SamplesPerBlock;
-        var prev1 = 0;
-        var prev2 = 0;
-        while (remainingBlocks > 0)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var blocks = (int)Math.Min(remainingBlocks, windowBlocks);
-            input.ReadExactly(encoded.AsSpan(0, blocks * SpuAdpcm.BlockSize));
-            cancellationToken.ThrowIfCancellationRequested();
-            for (var block = 0; block < blocks; block++)
-            {
-                SpuAdpcm.DecodeBlock(encoded.AsSpan(block * SpuAdpcm.BlockSize, SpuAdpcm.BlockSize),
-                    ref prev1, ref prev2, samples.AsSpan(block * SpuAdpcm.SamplesPerBlock, SpuAdpcm.SamplesPerBlock));
-            }
-            var count = blocks * SpuAdpcm.SamplesPerBlock;
-            for (var sample = 0; sample < count; sample++)
-            {
-                BinaryPrimitives.WriteInt16LittleEndian(pcmBytes.AsSpan(sample * sizeof(short), sizeof(short)), samples[sample]);
-            }
-            cancellationToken.ThrowIfCancellationRequested();
-            output.Write(pcmBytes.AsSpan(0, count * sizeof(short)));
-            cancellationToken.ThrowIfCancellationRequested();
-            remainingBlocks -= blocks;
         }
     }
 

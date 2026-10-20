@@ -152,7 +152,7 @@ public static class VabExtractor
     /// <exception cref="ArgumentNullException">The source is null.</exception>
     /// <exception cref="OperationCanceledException">The caller's request is canceled.</exception>
     /// <exception cref="IOException">Source capture or owned-input retirement fails before or after decoding.</exception>
-    /// <remarks>The existing complete selected-VAG and PCM allocations remain; only whole-bank buffering is removed.</remarks>
+    /// <remarks>The existing whole-bank capture remains; selected extents and PCM use bounded rereads without another snapshot.</remarks>
     public static string? ExtractSingleSourceToWav(AssetSource source, string stem, int sampleIndex,
         string outputDir, int sampleRate = 0, CancellationToken cancellationToken = default) =>
         ReadCapturedSource(source, stream =>
@@ -175,11 +175,11 @@ public static class VabExtractor
     /// <param name="sampleIndex">The original one-based VAG index.</param>
     /// <param name="outputDir">The caller's output destination.</param>
     /// <param name="sampleRate">A positive override, or zero for tone-table interpretation.</param>
-    /// <param name="cancellationToken">Cancels metadata and boundaries around complete waveform decoding and writing.</param>
+    /// <param name="cancellationToken">Cancels metadata, selected reads and bounded waveform decoding/writing.</param>
     /// <returns>The WAV path, or null for an invalid index, range or empty waveform.</returns>
     /// <exception cref="IOException">Existing metadata reads or WAV writing fail.</exception>
     /// <exception cref="OperationCanceledException">The request is canceled.</exception>
-    private static string? ExtractSingleToWavFromStream(
+    internal static string? ExtractSingleToWavFromStream(
         Stream stream, string stem, int sampleIndex, string outputDir, int sampleRate,
         CancellationToken cancellationToken = default)
     {
@@ -211,20 +211,15 @@ public static class VabExtractor
             return null;
         }
 
-        stream.Position = currentOffset;
-        var vagData = reader.ReadBytes(size);
-        cancellationToken.ThrowIfCancellationRequested();
-        var pcm = SpuAdpcm.Decode(vagData);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (pcm.Length == 0)
+        var frames = CountSelectedWaveform(stream, currentOffset, size, cancellationToken);
+        if (frames == 0)
         {
             return null;
         }
 
         var wavPath = Path.Combine(outputDir, $"{stem}_{sampleIndex:D3}.wav");
         var resolvedSampleRate = sampleRate > 0 ? sampleRate : GetSuggestedSampleRate(layout, sampleIndex);
-        WavWriter.WritePcm16(wavPath, resolvedSampleRate, 1, pcm);
-        cancellationToken.ThrowIfCancellationRequested();
+        WritePreparedWaveform(stream, currentOffset, frames, wavPath, resolvedSampleRate, cancellationToken);
         return wavPath;
     }
 
@@ -267,7 +262,7 @@ public static class VabExtractor
     /// <exception cref="ArgumentNullException">The source is null.</exception>
     /// <exception cref="OperationCanceledException">The caller's request is canceled; successful prior outputs remain.</exception>
     /// <exception cref="IOException">Source capture or owned-input retirement fails outside decoder normalization.</exception>
-    /// <remarks>Capture completes and its source cursor closes before any output is opened. Per-VAG and PCM arrays remain.</remarks>
+    /// <remarks>Whole-bank capture and source closure precede output. Selected extents are observed completely, then reread with bounded PCM windows.</remarks>
     public static AudioConvertResult ExtractSourceToWav(AssetSource source, string stem, string outputDir,
         int sampleRate = DefaultSampleRate, CancellationToken cancellationToken = default) =>
         ReadCapturedSource(source, stream =>
@@ -332,7 +327,7 @@ public static class VabExtractor
     /// <returns>The original validation error or successful waveform count.</returns>
     /// <exception cref="IOException">Existing metadata reads or WAV writing fail.</exception>
     /// <exception cref="OperationCanceledException">The request is canceled; successful prior outputs remain.</exception>
-    private static AudioConvertResult ExtractToWavFromStream(
+    internal static AudioConvertResult ExtractToWavFromStream(
         Stream stream, string stem, string outputDir, int sampleRate, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -382,18 +377,12 @@ public static class VabExtractor
 
             if (v > 0 && v <= layout.Header.VagCount)
             {
-                stream.Position = currentOffset;
-                var vagData = reader.ReadBytes(size);
-                cancellationToken.ThrowIfCancellationRequested();
-                var pcm = SpuAdpcm.Decode(vagData);
-                cancellationToken.ThrowIfCancellationRequested();
-
-                if (pcm.Length > 0)
+                var frames = CountSelectedWaveform(stream, currentOffset, size, cancellationToken);
+                if (frames > 0)
                 {
                     var wavPath = Path.Combine(outDir, $"{v:D3}.wav");
                     var resolvedSampleRate = sampleRate > 0 ? sampleRate : GetSuggestedSampleRate(layout, v);
-                    WavWriter.WritePcm16(wavPath, resolvedSampleRate, 1, pcm);
-                    cancellationToken.ThrowIfCancellationRequested();
+                    WritePreparedWaveform(stream, currentOffset, frames, wavPath, resolvedSampleRate, cancellationToken);
                     filesWritten++;
                 }
             }
@@ -402,6 +391,67 @@ public static class VabExtractor
         }
 
         return new AudioConvertResult { Success = true, SamplesWritten = filesWritten };
+    }
+
+    /// <summary>Observes all selected bytes before counting only the actual prefix returned before EOF.</summary>
+    /// <param name="stream">The borrowed seekable bank cursor, left open and reused for counting and writing.</param>
+    /// <param name="offset">The original selected waveform offset.</param>
+    /// <param name="size">The original eight-byte-unit extent, bounded by the VAB size table.</param>
+    /// <param name="cancellationToken">Cancels between bounded reads and around the count pass.</param>
+    /// <returns>Complete decoded frames through the first end marker, excluding a partial trailing block.</returns>
+    /// <exception cref="IOException">Reading or repositioning the original cursor fails.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    /// <remarks>Full selected-extent I/O precedes end-marker interpretation, as with BinaryReader.ReadBytes.
+    /// Actual EOF limits the count/decode extent rather than becoming a new truncation error. The cursor is
+    /// reread, not frozen: mutable inputs can change or fail between passes. Source entry points already use
+    /// their existing complete-bank snapshot; no second payload snapshot or ownership layer is created.</remarks>
+    private static long CountSelectedWaveform(Stream stream, long offset, int size,
+        CancellationToken cancellationToken)
+    {
+        stream.Position = offset;
+        var buffer = new byte[Math.Min(size, 64 * 1024)];
+        var remaining = size;
+        while (remaining > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = stream.Read(buffer.AsSpan(0, Math.Min(remaining, buffer.Length)));
+            cancellationToken.ThrowIfCancellationRequested();
+            if (count == 0)
+            {
+                break;
+            }
+            remaining -= count;
+        }
+
+        stream.Position = offset;
+        var frames = SpuAdpcm.CountDecodedSamples(stream, size - remaining);
+        cancellationToken.ThrowIfCancellationRequested();
+        return frames;
+    }
+
+    /// <summary>Writes one counted mono waveform with the existing direct overwrite and partial-output policy.</summary>
+    /// <param name="input">The borrowed selected waveform cursor.</param>
+    /// <param name="offset">The original selected waveform offset, reused after full-extent observation.</param>
+    /// <param name="frames">Complete decoded frames through the first end marker, always positive here.</param>
+    /// <param name="path">The unchanged flat or bank-relative WAV path.</param>
+    /// <param name="sampleRate">The existing positive override or tone-table rate.</param>
+    /// <param name="cancellationToken">Checked by the shared mono writer and after completion.</param>
+    /// <exception cref="IOException">Directory creation, output creation, writing or closing fails.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled; direct output can remain partial.</exception>
+    private static void WritePreparedWaveform(Stream input, long offset, long frames, string path, int sampleRate,
+        CancellationToken cancellationToken)
+    {
+        var directory = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+        using (var output = File.Create(path))
+        {
+            WavWriter.WritePcm16Header(output, sampleRate, 1, frames);
+            SpuAdpcm.WriteMonoSamples(input, offset, frames, output, cancellationToken);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     private static bool IsDataRangeWithinStream(long offset, int size, long streamLength)
