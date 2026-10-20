@@ -631,5 +631,87 @@
       "No source-quality or overall qualification promotion; existing app IDE0011, Audio S3011 and other retained diagnostics remain recorded.",
       "No production LiveText/BitmapConverterTab behavior, public API, app/Shared pin, payload, assertions, screenshot infrastructure or native acceptance change."
     ]
+  },
+  "settingsNamespaceImport20261020": {
+    "recordedUtc": "2026-10-20T15:34:04.796490+00:00",
+    "status": "MISSING_IMPORT_REPAIR_SOURCE_ONLY_UNBUILT_UNEXECUTED",
+    "previousLedgerSha256": "f354b3b15f02efc6aa4f0930a0e4f1259dc15a09d5f38b69541b6a97896ca9b8",
+    "previousSourceSha256": "e1990b2448e45582543b836aa0f0b3857233b4a7e6d5f5ccc33a207fd36facf7",
+    "sourceSha256": "3dbb4ee9ce426d7c6714ae0c835ada01aca25e53d87b85a15c684fb2404bd1d6",
+    "scope": "One sorted using NeversoftMultitool.Core.Settings; import only. No callable/body/ownership/assertion changes.",
+    "actualR4": "Reference evaluation passed; original app/dependency guards passed. Probe-only Full compilation failed CS0103 at BitmapSourceRetirementChecks.cs(31,78): ExploreStrings did not resolve. No binding or native run followed. Raw R4 and earlier R3 failure evidence remain unchanged.",
+    "importBytesAdded": 40,
+    "sourceLineShift": 1,
+    "allOtherRawSourceBytesUnchanged": true,
+    "bitmapAssertionsUnchanged": 12,
+    "totalNativeObservationsUnchanged": 13,
+    "currentRanges": [
+      {
+        "path": "tools/validation/video-browser-retirement-probe/BitmapSourceRetirementChecks.cs",
+        "callable": "CheckBitmapSourceRetirementAsync",
+        "line": 30,
+        "endLine": 75,
+        "sourceSha256": "3dbb4ee9ce426d7c6714ae0c835ada01aca25e53d87b85a15c684fb2404bd1d6",
+        "callableSha256": "01f659eacb135b40dfc4fcee9b4464fe44dd97c41d1b2cfeaca9b858d412250e",
+        "callableByteOffset": 1645,
+        "callableByteLength": 3145,
+        "bodySha256": "b48a19415ed084a8fdb737c1459db3e63c7c28ac6dcd530e876e30509d0f3150",
+        "bodyByteOffset": 1715,
+        "bodyByteLength": 3075,
+        "time": "O(1) added controller construction/attachment; actual localization catalog construction, native loading, reflection and existing scenario IO remain external.",
+        "auxiliarySpace": "O(1) additional owned controller reference; its existing catalog, bindings and native graph remain external."
+      },
+      {
+        "path": "tools/validation/video-browser-retirement-probe/BitmapSourceRetirementChecks.cs",
+        "callable": "CheckBitmapActiveJobAsync",
+        "line": 112,
+        "endLine": 145,
+        "sourceSha256": "3dbb4ee9ce426d7c6714ae0c835ada01aca25e53d87b85a15c684fb2404bd1d6",
+        "callableSha256": "b2860dab0baa2eedef216e7f43a7e5dbd781f72d86d2375b02bd2f6d570bf047",
+        "callableByteOffset": 6966,
+        "callableByteLength": 2363,
+        "bodySha256": "a90dd974601ef259eba30d8e714b1ddebfdb2e7007eadad34f6324d06b7c8b0f",
+        "bodyByteOffset": 7118,
+        "bodyByteLength": 2211,
+        "time": "Unchanged work and 15 s / 10 s timed waits; explicit CancellationToken.None preserves independent-job behavior after snapshot cancellation.",
+        "auxiliarySpace": "Unchanged; O(1) token value and no new payload buffer."
+      },
+      {
+        "path": "tools/validation/video-browser-retirement-probe/BitmapSourceRetirementChecks.cs",
+        "callable": "CleanupBitmapAsync",
+        "line": 161,
+        "endLine": 205,
+        "sourceSha256": "3dbb4ee9ce426d7c6714ae0c835ada01aca25e53d87b85a15c684fb2404bd1d6",
+        "callableSha256": "7fec385db19cf72202b11ebe61a1342b87bbf3d3f1744b0ec4256b1ca27ffe6b",
+        "callableByteOffset": 10460,
+        "callableByteLength": 1325,
+        "bodySha256": "1fa9d6a0b6f47c6a12701a4db1c63dcab59ef10baed7444b405522d43ce69569",
+        "bodyByteOffset": 10504,
+        "bodyByteLength": 1281,
+        "time": "O(1) added retirement-state bookkeeping and context detachment, plus existing controller binding disposal O(B); real job/tab drain, native callbacks and faults remain external.",
+        "auxiliarySpace": "O(1) added state; existing fixed cleanup failure list and controller bindings remain retained until actual tab retirement succeeds."
+      },
+      {
+        "path": "tools/validation/video-browser-retirement-probe/BitmapSourceRetirementChecks.cs",
+        "callable": "CheckBitmapActiveJobAsync.heldAction",
+        "kind": "lambda",
+        "line": 124,
+        "endLine": 129,
+        "sourceSha256": "3dbb4ee9ce426d7c6714ae0c835ada01aca25e53d87b85a15c684fb2404bd1d6",
+        "callableSha256": "66931217b9a2e0f1a67eb4946faa27e14229c5c96e2e416457e23859845902ef",
+        "callableByteOffset": 7902,
+        "callableByteLength": 326,
+        "bodySha256": "705672f1fa2e5aa4d778878497552a0eca31205c4fbb801c9d2214e9f794c034",
+        "bodyByteOffset": 7922,
+        "bodyByteLength": 306,
+        "time": "Unchanged 15 s timed wait and real retained-source open/read; explicit CancellationToken.None preserves the original wait after browsing cancellation.",
+        "auxiliarySpace": "Unchanged O(1) local state; existing source, filesystem and asynchronous continuation costs remain external."
+      }
+    ],
+    "costChange": "None at runtime: import resolves the existing ExploreStrings reference, adds no authored callable and changes no existing callable/body byte hash.",
+    "limits": [
+      "Current import repair is unbuilt and unexecuted.",
+      "No application/Shared behavior, project/adapter/pin/index, controller lifetime, prior native assertions or source-quality/overall acceptance claim changes."
+    ]
   }
 }
