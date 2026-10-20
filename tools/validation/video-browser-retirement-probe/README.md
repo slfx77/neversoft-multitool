@@ -1,8 +1,8 @@
 # Native retirement probe
 
-Source-only audio extension: **unbuilt and unexecuted**. Earlier video/bitmap evidence does not qualify it.
+Actual R6 probe-only graph, build and source/payload binding pass. Native Audio9 is **not accepted**: its process exited before writing observations. Earlier video/bitmap evidence does not qualify audio.
 
-The probe-local transitive-reference correction is **UNBUILT / UNEVALUATED**.
+The transitive-reference correction passed the exact app/RID-empty path/count/hash gate at R6; probe-only Full compilation reported23warnings/0errors in31.97s. The retained app and dependency payloads were not rebuilt or changed.
 The retained `gui-source-r3/windows-probe-build.log` reports WMC1006 for RID-specific
 WinUI/Direct3D12 paths; their existing library producers use non-RID paths. Local .NET SDK
 10.0.401 `Microsoft.PackageDependencyResolution.targets:489-494` adds transitive project
@@ -23,11 +23,18 @@ WinUI supplies the controls/resources; Direct3D12 satisfies NMT's metadata/XAML 
 claiming direct renderer coverage. No binary paths, payload copies or transitive-reference
 disable switch replace the normal project graph. The exact path/count/hash guard remains required.
 
-The next coordinated check is only the corrected probe graph evaluation and probe-project build
-with `BuildProjectReferences=false`, followed by source/deployment binding and optional audio's
-nine observations. Existing application builds and portable tests are retained; protected
-dependencies must remain unchanged. The failed receipts remain historical and no audio run is
-qualified by this source correction.
+The R6 Audio process74152 exited with signed code-1073741189 (0xC000027B) before
+writing its result JSON. It was not timed out or forcibly terminated; its process is absent,
+its workload lease was released, and cleanupFailures is empty. Both redirected logs are empty.
+No Audio observation, listening or lifecycle pass follows from the build. R6 receipts remain in
+canonical Shared `TestOutput/nmt-native-audio-retirement-20261020/probe-r6`.
+
+The follow-up registers a native UnhandledException diagnostic before XAML initialization.
+It writes the original exception/HRESULT to the existing redirected stderr without setting
+Handled, suppressing the crash, changing assertions, or accepting a failed run. This diagnostic
+successor is UNBUILT/UNEXECUTED; its next coordinated probe-only build/binding and native run
+will identify the failure before a production change is chosen. Existing application builds
+and portable tests are retained; protected dependencies and exact graph gates stay unchanged.
 
 The existing executable accepts a new JSON receipt path followed by at most one optional mode:
 

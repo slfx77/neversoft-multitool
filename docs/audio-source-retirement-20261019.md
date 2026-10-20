@@ -39,3 +39,15 @@ report no warnings. The probe build failed WMC1006; native Audio9 did not run,
 and other native lifecycle gates remain open. Earlier unbuilt and historical
 results above retain their original source scope.
 [Exact results and limits](../../Multitool.Shared/docs/foundation-source-qualification-20261020.md).
+
+
+## Actual native probe attempt — October 20, 2026
+
+R6 fixes the transitive project graph and passes its exact path/count/hash gate,
+probe-only Full build23warnings/0errors31.97s and source/deployed binding against
+retained Windows935. No application or Shared dependency rebuild was needed.
+The native process exited0xC000027B before writing observations, with empty logs,
+normal deadline/cleanup handling, process absent and lease released. Audio9 is
+not accepted. The diagnostic-only successor reports native unhandled exceptions
+without handling them; it is unbuilt/unexecuted. Playback, lifecycle and broader
+acceptance remain open. Preserve all earlier failures and original source scopes.
