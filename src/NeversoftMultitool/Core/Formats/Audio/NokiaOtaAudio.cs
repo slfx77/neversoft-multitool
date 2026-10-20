@@ -1,5 +1,5 @@
 using System.Numerics;
-using NeversoftMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Media.Audio;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
@@ -227,46 +227,116 @@ public static class NokiaOtaAudio
     }
 
     /// <summary>Generic sine-wave PCM16 at 22,050 Hz, with short attack/release ramps.</summary>
+    /// <remarks>Notes apply in supplied order. Later audible writes replace earlier samples; silent tails do not.</remarks>
     public static short[] Synthesize(Timeline timeline)
     {
-        if (timeline.FrameCount is < 1 or > MaxSeconds * SampleRate)
-        {
-            throw new ArgumentException("OTA timeline exceeds the output limit.", nameof(timeline));
-        }
-
+        ValidateFrameCount(timeline);
         var pcm = new short[timeline.FrameCount];
         foreach (var note in timeline.Notes)
         {
-            if (note.StartFrame < 0 || note.FrameCount < 0 || note.StartFrame > pcm.Length - note.FrameCount
-                || note.AudibleFrames < 0 || note.AudibleFrames > note.FrameCount
-                || note.Pitch is < 0 or > 12 || note.Scale is < 0 or > 3 || note.Volume is < 0 or > 15)
-            {
-                throw new ArgumentException("Invalid OTA timeline note.", nameof(timeline));
-            }
-
-            var ramp = Math.Min(SampleRate / 500, note.AudibleFrames / 2);
-            var phaseStep = 2 * Math.PI * note.FrequencyHz / SampleRate;
-            var gain = 12000 * note.Volume / 15.0;
-            for (var i = 0; i < note.AudibleFrames; i++)
-            {
-                var envelope = ramp == 0 ? 1 : Math.Min(1.0, Math.Min(i, note.AudibleFrames - 1 - i) / (double)ramp);
-                pcm[note.StartFrame + i] = (short)Math.Round(gain * envelope * Math.Sin(i * phaseStep));
-            }
+            ValidateNote(timeline, note);
+            RenderNote(pcm.AsSpan(note.StartFrame, note.AudibleFrames), note, 0);
         }
 
         return pcm;
     }
 
+    /// <summary>Retains the original complete-output extent admission before either rendering route.</summary>
+    /// <param name="timeline">The caller's timeline with its original public argument identity.</param>
+    private static void ValidateFrameCount(Timeline timeline)
+    {
+        if (timeline.FrameCount is < 1 or > MaxSeconds * SampleRate)
+        {
+            throw new ArgumentException("OTA timeline exceeds the output limit.", nameof(timeline));
+        }
+    }
+
+    /// <summary>Retains the original note bounds and field diagnostics without requiring sorted notes.</summary>
+    /// <param name="timeline">The complete output extent named in the original diagnostic.</param>
+    /// <param name="note">The exact note about to render or pass conversion preflight.</param>
+    private static void ValidateNote(Timeline timeline, Note note)
+    {
+        if (note.StartFrame < 0 || note.FrameCount < 0 || note.StartFrame > timeline.FrameCount - note.FrameCount
+            || note.AudibleFrames < 0 || note.AudibleFrames > note.FrameCount
+            || note.Pitch is < 0 or > 12 || note.Scale is < 0 or > 3 || note.Volume is < 0 or > 15)
+        {
+            throw new ArgumentException("Invalid OTA timeline note.", nameof(timeline));
+        }
+    }
+
+    /// <summary>Renders a borrowed note range with the original phase, ramp and rounding calculation.</summary>
+    /// <param name="destination">The audible sample range to overwrite, retained by its caller.</param>
+    /// <param name="note">The admitted original note, including its full articulation extent.</param>
+    /// <param name="firstNoteFrame">The original note-relative index of the first destination sample.</param>
+    private static void RenderNote(Span<short> destination, Note note, int firstNoteFrame)
+    {
+        var ramp = Math.Min(SampleRate / 500, note.AudibleFrames / 2);
+        var phaseStep = 2 * Math.PI * note.FrequencyHz / SampleRate;
+        var gain = 12000 * note.Volume / 15.0;
+        for (var offset = 0; offset < destination.Length; offset++)
+        {
+            var i = firstNoteFrame + offset;
+            var envelope = ramp == 0 ? 1 : Math.Min(1.0, Math.Min(i, note.AudibleFrames - 1 - i) / (double)ramp);
+            destination[offset] = (short)Math.Round(gain * envelope * Math.Sin(i * phaseStep));
+        }
+    }
+
+    /// <summary>Enumerates a validated parser-produced timeline with one reusable PCM buffer.</summary>
+    /// <param name="timeline">Only the ordered, contiguous notes returned by ReadTimeline.</param>
+    /// <returns>Borrowed exact PCM blocks, valid until the next enumeration request.</returns>
+    /// <remarks>Conversion validates every note before output admission. Arbitrary public note order stays in Synthesize.</remarks>
+    private static IEnumerable<ReadOnlyMemory<short>> SynthesizeBlocks(Timeline timeline)
+    {
+        var buffer = new short[Math.Min(timeline.FrameCount, 32768)];
+        var noteIndex = 0;
+        for (var start = 0; start < timeline.FrameCount; start += buffer.Length)
+        {
+            var count = Math.Min(buffer.Length, timeline.FrameCount - start);
+            var end = start + count;
+            buffer.AsSpan(0, count).Clear();
+            while (noteIndex < timeline.Notes.Length)
+            {
+                var note = timeline.Notes[noteIndex];
+                if (note.StartFrame >= end)
+                {
+                    break;
+                }
+                var first = Math.Max(start, note.StartFrame);
+                var last = Math.Min(end, note.StartFrame + note.AudibleFrames);
+                if (first < last)
+                {
+                    RenderNote(buffer.AsSpan(first - start, last - first), note,
+                        first - note.StartFrame);
+                }
+                if (note.StartFrame + note.FrameCount > end)
+                {
+                    break;
+                }
+                noteIndex++;
+            }
+            yield return buffer.AsMemory(0, count);
+        }
+    }
+
+    /// <summary>Preflights the complete tone, then writes bounded exact PCM blocks through the existing private stage.</summary>
     public static AudioConvertResult ConvertToWav(byte[] data, string stem, string outputDirectory)
     {
         string? staging = null;
         try
         {
             var timeline = ReadTimeline(data);
-            var pcm = Synthesize(timeline);
+            ValidateFrameCount(timeline);
+            foreach (var note in timeline.Notes)
+            {
+                ValidateNote(timeline, note);
+            }
             var output = MobileAudioFormatSupport.PrepareOutputPath(stem, outputDirectory);
             staging = Path.Combine(outputDirectory, $".{Guid.NewGuid():N}.wav");
-            WavWriter.WritePcm16(staging, SampleRate, 1, pcm);
+            using (var destination = File.Create(staging))
+            {
+                WaveExporter.WritePcm16Blocks(destination, SampleRate, 1,
+                    SynthesizeBlocks(timeline));
+            }
             File.Move(staging, output, true);
             return new AudioConvertResult { Success = true, SamplesWritten = 1, Notice = SynthesisNotice };
         }

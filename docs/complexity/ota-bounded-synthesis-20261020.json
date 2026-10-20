@@ -1,0 +1,370 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-20T13:46:57.710646+00:00",
+  "baseCommit": "794157b6cb685a4b4288dad8cbd114a5c9d49dc3",
+  "sharedPin": "15d3458e67a4feb407f10175684ff40049069606",
+  "status": "SOURCE ONLY: UNBUILT / UNEXECUTED; exact four-path candidate for root review.",
+  "scope": "Only two changed public OTA methods, four new private helpers, four new test methods and two nested callbacks. No unchanged-codebase ledger, Shared API/framework, source ownership or package/pin change.",
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/NokiaOtaAudio.cs",
+      "sourceSha256": "6906bd2c1bd0a40f0255ec7bd0d18b171e0266749b972fbe049a0127b0cf4b18",
+      "byteLength": 16323,
+      "baselineGitSourceSha256": "488fca9f93fe207964baf3b9fc966f111e59d1c5235fb8975cb1e209f94ce5fd",
+      "baselineWorkingSourceSha256": "204b3038256a7dbec4e07604b11b99e6e17b9a4b779e72d12b8869229984fcb3"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/NokiaOtaAudioTests.cs",
+      "sourceSha256": "c2ef2dc23bb0bb1c68e4d0a9f518810d47d6f9c6ba930fd029bb5479e3a283b4",
+      "byteLength": 18753,
+      "baselineGitSourceSha256": "8c891a3fbc7657fb7d1bda43db09fcc04d10ddcd6bc8c61a10fd76310a65e75c",
+      "baselineWorkingSourceSha256": "e623133f3b9cdd187e61e261af6dfd6c9969a970ca1b9b87b0635b6e12042864"
+    }
+  ],
+  "counts": {
+    "changedRuntimeBodies": 2,
+    "newRuntimeBodies": 4,
+    "newTestMethods": 4,
+    "newDeclaredCases": 7,
+    "existingSyntheticCases": 18,
+    "existingSyntheticMethods": 13,
+    "totalSyntheticCases": 25,
+    "totalSyntheticMethods": 17,
+    "nestedTestCallbacks": 2,
+    "reviewedCallables": 12
+  },
+  "inputDefinitions": {
+    "N": "Supplied note count; conversion ReadTimeline caps65536. Public manually authored notes remain unordered/overlapping and retain their existing contract.",
+    "S": "Positive mono frame count, capped at600*22050=13230000.",
+    "A": "Sum of public audible note lengths, allowing repeated overlap writes.",
+    "K": "One borrowed audible range length.",
+    "external": "Unchanged encoded input/materialization, timeline parsing, Shared/runtime/filesystem state, allocation/GC behavior and external I/O latency are outside a measured-memory/performance claim."
+  },
+  "methodology": {
+    "ranges": "Zero-based raw byte offsets, end exclusive; one-based inclusive lines. Declarations exclude XML/attributes. Nested callback ranges overlap their owner.",
+    "review": "Scoped manual diff/control-flow review, lexical callable-brace/range checks, source attribute counts and mechanical baseline reconstruction/formula comparison only.",
+    "syntaxLimit": "Lexical structure checks are not C# compilation or executed behavior. No SDK/analyzer/discovery/tests/native/GUI/resource/queue/corpus/payload actions.",
+    "execution": "UNBUILT / UNEXECUTED; no acceptance result or allocation measurement."
+  },
+  "preservation": {
+    "productionOutsideDeclaredMethodsHelpersXmlUsingUnchangedAfterLineEndingNormalization": true,
+    "originalTestDeclarationsBodiesHelpersUnchangedAfterLineEndingNormalization": true,
+    "testFinalNewlineAdded": true,
+    "waveformSetupUnchanged": true,
+    "singleSampleExpressionUnchanged": "(short)Math.Round(gain * envelope * Math.Sin(i * phaseStep))",
+    "waveformSetupNormalizedSha256": "1beb37cbd6c149bacbff0681d16adf0c4a903ed1373b1dd0a15ffbf360c0dacc",
+    "publicAllocationThenPerNoteValidationAndWriteOrderPreserved": true,
+    "conversionAdmissionOrder": [
+      "ReadTimeline(data)",
+      "ValidateFrameCount(timeline)",
+      "ValidateNote(timeline, note)",
+      "PrepareOutputPath(stem, outputDirectory)",
+      "staging = Path.Combine",
+      "File.Create(staging)",
+      "WaveExporter.WritePcm16Blocks",
+      "File.Move(staging, output, true)"
+    ],
+    "originalStageMoveCatchResultFinallyPolicyPreserved": true,
+    "ReadTimelineAndRecordBodiesNotEdited": true,
+    "publicSignaturesSourceOwnershipCancellationUnchanged": true
+  },
+  "acceptancePlan": {
+    "class": "NeversoftMultitool.Tests.Core.Formats.Audio.NokiaOtaAudioTests",
+    "declaredCases": 25,
+    "methods": 17,
+    "newCases": {
+      "ConversionPreservesSamplesAcrossBlocksAndNoteBoundaries": 3,
+      "PreparedOperationsBorrowSourceAndCleanFailedPublication": 2,
+      "WarmedLongConversionAvoidsCompletePcmAllocation": 1,
+      "PublicSynthesisPreservesSuppliedOrderAndOverlappingWrites": 1
+    },
+    "future": "Own portable Full runtime/test builds, exact focused execution and source binding required; earlier Xbox acceptance retains its actual compiler inputs only."
+  },
+  "limits": [
+    "Private advancing producer only accepts ordered contiguous parser output; public array loop retains arbitrary supplied order/overlap.",
+    "Conversion producer has one at-most65536-byte sample buffer; existing encoded input, O(N) timeline and Shared/runtime/filesystem state remain. No whole-operation constant-memory claim.",
+    "Complete validation precedes output admission; waveform evaluation now occurs inside the private stage. Publication still follows successful writing and stream closure.",
+    "Authored allocation assertion and independent PCM words are unexecuted; no corpus/native/listening, process-memory/performance, whole-application or release qualification."
+  ],
+  "callables": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/NokiaOtaAudio.cs",
+      "signature": "public static short[] Synthesize(Timeline timeline)",
+      "declarationRange": {
+        "startByte": 8771,
+        "endByteExclusive": 9143,
+        "startLine": 231,
+        "endLine": 242,
+        "sha256": "7856465641ff89d82707db072a1f25b62fb733e7e7f833675e77b2a61eeb5c65"
+      },
+      "bodyRange": {
+        "startByte": 8828,
+        "endByteExclusive": 9143,
+        "startLine": 232,
+        "endLine": 242,
+        "sha256": "e4a5f11411df5f99edd68583159a9e449970093092b7c1fe23b74ac7f95a7032"
+      },
+      "timeBound": "O(S + N + A)",
+      "additionalSpaceBound": "O(S) original returned array",
+      "review": "Frame gate precedes allocation; each supplied note validates then overwrites only its audible range in original order. Shared waveform helper; arbitrary overlaps retained.",
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED",
+      "baselineDeclarationRange": {
+        "startByte": 8420,
+        "endByteExclusive": 9734,
+        "startLine": 230,
+        "endLine": 258,
+        "sha256": "59fd45b0f0955c27d46d396757c44d0dc1f31ec54506b88dc7cf0db9c7ffaa6b"
+      },
+      "baselineBodyRange": {
+        "startByte": 8476,
+        "endByteExclusive": 9734,
+        "startLine": 231,
+        "endLine": 258,
+        "sha256": "affaa259f65f766ebfb7cb7975024beac6bf7dea7a200dabf50de61589f1a694"
+      }
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/NokiaOtaAudio.cs",
+      "signature": "private static void ValidateFrameCount(Timeline timeline)",
+      "declarationRange": {
+        "startByte": 9370,
+        "endByteExclusive": 9635,
+        "startLine": 246,
+        "endLine": 252,
+        "sha256": "551cdc87cd125e1e914d565f2346f2618585212484d828107c9acce14ecc6647"
+      },
+      "bodyRange": {
+        "startByte": 9433,
+        "endByteExclusive": 9635,
+        "startLine": 247,
+        "endLine": 252,
+        "sha256": "edcb455dd49e48995a8b987cf04fdd9462abcdfff40c3c9b5fc0320dc2a9b108"
+      },
+      "timeBound": "O(1)",
+      "additionalSpaceBound": "O(1)",
+      "review": "Original extent, message, exception and timeline parameter name.",
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/NokiaOtaAudio.cs",
+      "signature": "private static void ValidateNote(Timeline timeline, Note note)",
+      "declarationRange": {
+        "startByte": 9956,
+        "endByteExclusive": 10439,
+        "startLine": 257,
+        "endLine": 265,
+        "sha256": "ce1f65997208998a02757c1327844ab5acc401dcabee4c8fad4a7d107a22565b"
+      },
+      "bodyRange": {
+        "startByte": 10024,
+        "endByteExclusive": 10439,
+        "startLine": 258,
+        "endLine": 265,
+        "sha256": "9a6409f5fc39daf564963e59e3ada70df4833f99b76c4507b09763ee2e283550"
+      },
+      "timeBound": "O(1)",
+      "additionalSpaceBound": "O(1)",
+      "review": "Original field/bounds order and diagnostics; timeline.FrameCount equals former PCM array length. No sorted-note restriction.",
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/NokiaOtaAudio.cs",
+      "signature": "private static void RenderNote(Span<short> destination, Note note, int firstNoteFrame)",
+      "declarationRange": {
+        "startByte": 10883,
+        "endByteExclusive": 11522,
+        "startLine": 271,
+        "endLine": 282,
+        "sha256": "88f42d04f5f9d75d1f9367f490c8396f99cec534b0a0bc0d2661a2fe435edf10"
+      },
+      "bodyRange": {
+        "startByte": 10975,
+        "endByteExclusive": 11522,
+        "startLine": 272,
+        "endLine": 282,
+        "sha256": "fd7b7ea4fe55b33855cabf89b256e79f5df3cd133ee8ffed1e233b946057703e"
+      },
+      "timeBound": "O(K)",
+      "additionalSpaceBound": "O(1)",
+      "review": "One waveform implementation; same ramp/phase/gain/envelope/Math.Round, with original note-relative index firstNoteFrame+offset.",
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/NokiaOtaAudio.cs",
+      "signature": "private static IEnumerable<ReadOnlyMemory<short>> SynthesizeBlocks(Timeline timeline)",
+      "declarationRange": {
+        "startByte": 11968,
+        "endByteExclusive": 13245,
+        "startLine": 288,
+        "endLine": 319,
+        "sha256": "b22baa8cc75ed38509617131fabe37d84a85e3853c5499982ba4422498eec061"
+      },
+      "bodyRange": {
+        "startByte": 12059,
+        "endByteExclusive": 13245,
+        "startLine": 289,
+        "endLine": 319,
+        "sha256": "a9cc7bbc2bed20da78411df10a51ab2616100495cbda05e2ffa842238d380705"
+      },
+      "timeBound": "O(N + S) for parser-produced ordered contiguous notes",
+      "additionalSpaceBound": "One short[min(S,32768)] buffer, at most65536 sample bytes, plus constant iterator state",
+      "review": "Note index only advances. Clear each output range, fill audible intersections with original note-relative indices, and yield reusable exact blocks including final tail.",
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/NokiaOtaAudio.cs",
+      "signature": "public static AudioConvertResult ConvertToWav(byte[] data, string stem, string outputDirectory)",
+      "declarationRange": {
+        "startByte": 13384,
+        "endByteExclusive": 14689,
+        "startLine": 322,
+        "endLine": 352,
+        "sha256": "fe3a49d15d45ae9bdc1e449906c8f24a988dc1b68b1f3bc7bc40febb51a791dd"
+      },
+      "bodyRange": {
+        "startByte": 13485,
+        "endByteExclusive": 14689,
+        "startLine": 323,
+        "endLine": 352,
+        "sha256": "9e3ac79d98d86650d8a243c399d83de186d60736427d87329c13348acced6081"
+      },
+      "timeBound": "Unchanged ReadTimeline cost plus O(N + S); external I/O latency excluded",
+      "additionalSpaceBound": "O(N) existing timeline plus O(min(S,32768)) producer samples; encoded input/Shared/runtime/filesystem state separate",
+      "review": "Complete validation precedes output admission. Existing private stage uses pinned Shared exact block writer, closes before overwrite move, and retains catch/result/notice/final cleanup. No new source or cancellation API.",
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED",
+      "baselineDeclarationRange": {
+        "startByte": 9740,
+        "endByteExclusive": 10747,
+        "startLine": 260,
+        "endLine": 282,
+        "sha256": "2447f9c878c6194c87cd28fe3685da605ebe64cf49b39351156d212ee54ff8be"
+      },
+      "baselineBodyRange": {
+        "startByte": 9840,
+        "endByteExclusive": 10747,
+        "startLine": 261,
+        "endLine": 282,
+        "sha256": "62080a2f8e2f40636f5f2f1c7d646e80040ba27bc9439657833a1c9126cba47b"
+      }
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/NokiaOtaAudioTests.cs",
+      "signature": "public void ConversionPreservesSamplesAcrossBlocksAndNoteBoundaries(int style)",
+      "declarationRange": {
+        "startByte": 10988,
+        "endByteExclusive": 13342,
+        "startLine": 246,
+        "endLine": 290,
+        "sha256": "33c8e39fa1d1dd3a5b10ca3fa0c6f59d4fd82d02300162166f943c50339bd7fd"
+      },
+      "bodyRange": {
+        "startByte": 11072,
+        "endByteExclusive": 13342,
+        "startLine": 247,
+        "endLine": 290,
+        "sha256": "3e9129b9d147456daf7ef218b7289f4a62404514aeb441a53dad773e449751d6"
+      },
+      "timeBound": "O(S), fixed105840-frame fixtures",
+      "additionalSpaceBound": "O(S) small complete-file oracle/output",
+      "review": "Three styles; complete WAV parity plus independent boundary/ramp/reset words, silent tail, overwrite/truncation and input identity.",
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/NokiaOtaAudioTests.cs",
+      "signature": "public async Task PreparedOperationsBorrowSourceAndCleanFailedPublication(bool asynchronous)",
+      "declarationRange": {
+        "startByte": 13413,
+        "endByteExclusive": 15672,
+        "startLine": 295,
+        "endLine": 336,
+        "sha256": "a8e8268620d117b3a53eb29636782fb3a87fb2a03f80075cc8fbe5d072a2917e"
+      },
+      "bodyRange": {
+        "startByte": 13511,
+        "endByteExclusive": 15672,
+        "startLine": 296,
+        "endLine": 336,
+        "sha256": "4e3fd68784ab80e66c6844515250f5f84fb9f564de05fdb42d6f94e7a26da1cb"
+      },
+      "timeBound": "O(S), small quarter-note fixtures",
+      "additionalSpaceBound": "O(S) small fixture/output",
+      "review": "Both operation entry points preserve prepared source ownership/bypass, ordinary publication failure and no stage leak. Async file reads forward TestContext token.",
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/NokiaOtaAudioTests.cs",
+      "signature": "public void WarmedLongConversionAvoidsCompletePcmAllocation()",
+      "declarationRange": {
+        "startByte": 15692,
+        "endByteExclusive": 16795,
+        "startLine": 339,
+        "endLine": 364,
+        "sha256": "a662280b4808b63ccbbc6d1dba2ec4f5cf39c588fe7aa6cbbf7c5c752563b1bb"
+      },
+      "bodyRange": {
+        "startByte": 15759,
+        "endByteExclusive": 16795,
+        "startLine": 340,
+        "endLine": 364,
+        "sha256": "ce77bde6765d655cfc0a2abb33c137c5ab0aedeccce849877739bc2e27186e8f"
+      },
+      "timeBound": "O(N + S), fixed30-note/1270080-frame fixture",
+      "additionalSpaceBound": "Authored below512KiB calling-thread allocation assertion; not executed",
+      "review": "Input allocated before measurement, small warmup and immediate2540204-byte WAV deletion. Old complete PCM array exceeds cap; no process-memory claim.",
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/NokiaOtaAudioTests.cs",
+      "signature": "public void PublicSynthesisPreservesSuppliedOrderAndOverlappingWrites()",
+      "declarationRange": {
+        "startByte": 16815,
+        "endByteExclusive": 17589,
+        "startLine": 367,
+        "endLine": 386,
+        "sha256": "512d9e87f00fb6922d42e4b678c2fed756c5bc829da22dd82c832f6a04b5a45a"
+      },
+      "bodyRange": {
+        "startByte": 16892,
+        "endByteExclusive": 17589,
+        "startLine": 368,
+        "endLine": 386,
+        "sha256": "6ec38bc1766f7b638ad2cc4c2c206341e120309c61906ef3d360853a3053654a"
+      },
+      "timeBound": "O(1), fixed16-frame/3-note fixture",
+      "additionalSpaceBound": "O(1)",
+      "review": "Independent signed sample vector preserves unsorted/overlap write order, non-clearing silent tails and input notes.",
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/NokiaOtaAudioTests.cs",
+      "callable": "Conversion.zeroTail",
+      "kind": "nested test expression lambda",
+      "range": {
+        "startByte": 13289,
+        "endByteExclusive": 13333,
+        "startLine": 289,
+        "endLine": 289,
+        "sha256": "023798d7b61c79c97dae6343682d6ad80343c6190cecaa2908e7af7ee185d26a"
+      },
+      "timeBound": "O(1) per byte; owner includes full tail traversal.",
+      "additionalSpaceBound": "O(1)",
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/NokiaOtaAudioTests.cs",
+      "callable": "Prepared.originalOpen",
+      "kind": "nested test expression lambda",
+      "range": {
+        "startByte": 13815,
+        "endByteExclusive": 13898,
+        "startLine": 302,
+        "endLine": 302,
+        "sha256": "fe253974c5ce2d3ec8c8803fd2975239184deb1ab3fd1aa71f52758e4025ecaf"
+      },
+      "timeBound": "O(1); must never execute.",
+      "additionalSpaceBound": "O(1)",
+      "status": "SOURCE ONLY: UNBUILT / UNEXECUTED"
+    }
+  ]
+}

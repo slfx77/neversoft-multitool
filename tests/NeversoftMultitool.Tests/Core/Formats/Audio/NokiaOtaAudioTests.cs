@@ -4,6 +4,7 @@ using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
+using Slfx77.Multitool.Media.Audio;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
@@ -236,6 +237,152 @@ public sealed class NokiaOtaAudioTests
         Assert.Equal(FormatProbe.FormatSupport.Unsupported, FormatProbe.ProbeAudio(source).Support);
         Assert.Equal(1, AudioCommand.Execute(input, output, false, 0, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(Path.Combine(output, "bad.wav")));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void ConversionPreservesSamplesAcrossBlocksAndNoteBoundaries(int style)
+    {
+        using var temp = new MobileAudioTempDirectory();
+        var data = Tone(Value(4, 14, 5), Value(2, 0, 2), Value(5, 15, 4),
+            Value(3, style, 2), Note(10, 0), Note(7, 0), Note(0, 2),
+            Value(5, 0, 4), Note(10, 2));
+        var original = data.ToArray();
+        var timeline = NokiaOtaAudio.ReadTimeline(data);
+        Assert.Equal(105840, timeline.FrameCount);
+        Assert.Equal(style switch { 0 => 37044, 1 => 42336, _ => 21168 },
+            timeline.Notes[0].AudibleFrames);
+        using var expected = new MemoryStream();
+        WaveExporter.WritePcm16(expected, NokiaOtaAudio.SampleRate, 1,
+            NokiaOtaAudio.Synthesize(timeline));
+        var path = Path.Combine(temp.Path, "tone.wav");
+        File.WriteAllBytes(path, new byte[211740]);
+
+        var result = NokiaOtaAudio.ConvertToWav(data, "tone", temp.Path);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(1, result.SamplesWritten);
+        Assert.Equal(NokiaOtaAudio.SynthesisNotice, result.Notice);
+        var wav = File.ReadAllBytes(path);
+        Assert.Equal(expected.ToArray(), wav);
+        Assert.Equal(original, data);
+        Assert.Equal(path, Assert.Single(Directory.EnumerateFiles(temp.Path)));
+
+        // Independent 440 Hz PCM words at the first 32768-frame boundary.
+        short[] expectedBoundary = style == 2 ? [0, 0, 0] : [-9529, -8543, -7422];
+        var boundary = new short[3];
+        for (var i = 0; i < boundary.Length; i++)
+        {
+            boundary[i] = BinaryPrimitives.ReadInt16LittleEndian(
+                wav.AsSpan(44 + (32767 + i) * 2));
+        }
+        Assert.Equal(expectedBoundary, boundary);
+        Assert.Equal((short)0, BinaryPrimitives.ReadInt16LittleEndian(
+            wav.AsSpan(44 + (timeline.Notes[0].AudibleFrames - 1) * 2)));
+        // The next note restarts phase at its own origin, not a block origin.
+        Assert.Equal((short)0, BinaryPrimitives.ReadInt16LittleEndian(
+            wav.AsSpan(44 + 42336 * 2)));
+        Assert.Equal((short)29, BinaryPrimitives.ReadInt16LittleEndian(
+            wav.AsSpan(44 + 42337 * 2)));
+        Assert.All(wav.Skip(44 + 84672 * 2), static value => Assert.Equal((byte)0, value));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PreparedOperationsBorrowSourceAndCleanFailedPublication(bool asynchronous)
+    {
+        using var temp = new MobileAudioTempDirectory();
+        var data = Tone(Value(4, 14, 5), Value(2, 0, 2), Value(5, 15, 4),
+            Value(3, 1, 2), Note(7, 2));
+        var original = data.ToArray();
+        using var source = new WavePassThroughTestSource("original.ott",
+            () => throw new InvalidOperationException("Prepared OTA must not open its source."),
+            Path.Combine(temp.Path, "absent", "original.ott"));
+        var request = new AudioConversionRequest(source, source.EntryName, "OTA",
+            temp.Path, "prepared") { Payload = data };
+        var token = TestContext.Current.CancellationToken;
+
+        var result = asynchronous
+            ? await new AudioConversionOperation().ExecuteAsync(request, token)
+            : AudioConversionOperations.Execute(request, token);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(NokiaOtaAudio.SynthesisNotice, result.Notice);
+        var output = Path.Combine(temp.Path, "prepared.wav");
+        var wav = await File.ReadAllBytesAsync(output, token);
+        Assert.Equal(44 + 10584 * 2, wav.Length);
+        Assert.Equal((short)29, BinaryPrimitives.ReadInt16LittleEndian(wav.AsSpan(46)));
+
+        var blocked = Path.Combine(temp.Path, "blocked.wav");
+        Directory.CreateDirectory(blocked);
+        var failedRequest = request with { OutputStem = "blocked" };
+        var failed = asynchronous
+            ? await new AudioConversionOperation().ExecuteAsync(failedRequest, token)
+            : AudioConversionOperations.Execute(failedRequest, token);
+
+        Assert.False(failed.Success);
+        Assert.Equal(0, failed.SamplesWritten);
+        Assert.False(string.IsNullOrWhiteSpace(failed.ErrorMessage));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(blocked));
+        Assert.Equal(output, Assert.Single(Directory.EnumerateFiles(temp.Path)));
+        Assert.Equal(wav, await File.ReadAllBytesAsync(output, token));
+        Assert.Equal(original, data);
+        Assert.Equal(0, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+    }
+
+    [Fact]
+    public void WarmedLongConversionAvoidsCompletePcmAllocation()
+    {
+        using var temp = new MobileAudioTempDirectory();
+        var data = Patterns((0, 14,
+            [Value(4, 14, 5), Note(10, 0), Note(10, 0)]));
+        var warm = NokiaOtaAudio.ConvertToWav(
+            Tone(Value(4, 14, 5), Note(10, 2)), "warm", temp.Path);
+        Assert.True(warm.Success, warm.ErrorMessage);
+        File.Delete(Path.Combine(temp.Path, "warm.wav"));
+        var path = Path.Combine(temp.Path, "bounded.wav");
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var result = NokiaOtaAudio.ConvertToWav(data, "bounded", temp.Path);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        try
+        {
+            Assert.True(result.Success, result.ErrorMessage);
+            Assert.InRange(allocated, 0L, 512L * 1024 - 1);
+            // Thirty whole notes at 125 BPM: 1,270,080 mono frames.
+            Assert.Equal(2_540_204L, new FileInfo(path).Length);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void PublicSynthesisPreservesSuppliedOrderAndOverlappingWrites()
+    {
+        NokiaOtaAudio.Note[] notes =
+        [
+            new(10, 1, 63, 15, 1, 6, 8, 8),
+            new(10, 0, 63, 15, 1, 0, 8, 8),
+            new(0, 0, 63, 15, 1, 3, 6, 4)
+        ];
+        var original = notes.ToArray();
+        var timeline = new NokiaOtaAudio.Timeline(
+            new NokiaOtaAudio.Song("manual", []), notes, 16);
+
+        var actual = NokiaOtaAudio.Synthesize(timeline);
+
+        // Last supplied audible writes win; silent tails do not erase prior notes.
+        short[] expected = [0, 375, 1489, 0, 0, 0, 0, 0,
+            2885, 6150, 7588, 5701, 2993, 0, 0, 0];
+        Assert.Equal(expected, actual);
+        Assert.Equal(original, notes);
     }
 
     private static string Value(int op, int value, int width)
