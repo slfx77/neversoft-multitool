@@ -1,0 +1,72 @@
+# Bounded selected-KAT PCM candidate
+
+**SOURCE ONLY — UNBUILT / UNEXECUTED.** Base NMT checkpoint:
+`dfcfeb40529acec7edae83a7afb95da893cdc3bc`; Shared pin:
+`15d3458e67a4feb407f10175684ff40049069606`. Scope is KatExtractor.cs,
+new KatBoundedPcmTests.cs, this note and the
+[scoped callable ledger](complexity/kat-bounded-pcm-20261020.json).
+No SDK, build, test discovery/execution, native, admission, queue, benchmark,
+pin or probe change is part of this candidate. An ordinary source checkpoint
+does not qualify its implementation or tests.
+
+Single and batch export replace complete selected-entry encoded/decoded arrays
+with one bounded observation pass and one bounded PCM pass over the existing
+seekable cursor. Observation requests at most 65,536 bytes and continues until
+the declared selected end or first actual zero read. Positive short reads
+accumulate. The entire observed prefix contributes to the all-zero decision,
+including a discarded final PCM16 byte. A late read failure therefore precedes
+all-zero, unsupported-encoding and output decisions. Empty/all-zero prefixes
+still skip. Zero declared size or zero rate still skips before payload reads;
+batch preflight still validates every nonempty range, including unsupported and
+zero-rate entries. Single selection retains its existing selected-range policy.
+
+The subsequent PCM pass rereads only the actual observed prefix. It does not
+freeze mutable file or caller-array contents: data or failures may differ
+between passes, and a later reread failure may occur after output creation.
+AssetSource routes keep their existing complete-bank capture, original-cursor
+close order and retirement behavior. No second snapshot, payload copy or owner
+is introduced. Existing entry-table storage and base OpenRead/ReadBytes fallback
+allocations are outside this per-selected-entry bound.
+
+The PCM writer uses at most 16,384 encoded bytes plus 65,536 output bytes,
+independent of selected-entry length. AICA starts step127/history0 per entry,
+retains both across windows and calls the unchanged DecodeAdpcmNibble routine
+low nibble then high nibble. Its magnitude cap, history saturation and step
+limits remain. PCM8 retains signed-byte shifting. PCM16 drops its odd tail and
+preserves the previous native-short Buffer.BlockCopy interpretation before
+little-endian WAV serialization, including the corresponding big-endian branch.
+The three original byte-array decoder bodies remain unchanged; their internal
+accessibility permits direct parity fixtures. Public signatures are unchanged.
+
+Observation and PCM windows are sequential: 65,536 bytes of observation scratch
+and at most 81,920 bytes of PCM-pass scratch. A conservative sum is 147,456
+bytes, excluding stream/runtime buffers, metadata, existing source capture,
+garbage-collector retention and output disk. This is an analytical allocation
+bound, not a measured application-RAM or speed result. Time remains O(observed
+bytes + emitted samples), with up to one selected-prefix reread. Removing the
+large allocations does not preserve incidental allocation/OOM failure modes.
+
+The original uint-to-int encoded-size rejection remains; this is not new
+multi-gigabyte uint-size admission. The signed sample-rate check and the exact
+WAV writer's Array.MaxLength PCM-byte cap occur after skip decisions and before
+directory/File.Create admission. They do not inherit the header writer's wider
+RIFF-only limit. Original zero-based flat stem_index.wav and bank/index.wav
+names, rates, mono output and sample counts remain.
+
+Outputs retain direct overwrite/truncation and existing partial-success rules;
+there is no new atomic publication or transactional output policy. Completed
+earlier files survive later errors/cancellation. Public single null and batch
+ErrorMessage/zero-count normalization remain. The single caller retains its
+post-close cancellation check; batch retains its existing next-entry/outer
+checks. New bounded read/decode checks can observe cancellation while writing,
+leaving a partial current file under the existing direct-output policy.
+
+The new source declares eleven test methods / 38 cases, all **unexecuted**:
+four encoding tags across both real flows and multiple windows; golden AICA
+ordering/clamp samples; actual short-prefix/EOF handling; zero and odd-tail
+rules; late errors despite skip candidates; negative size casts; rate-validation
+ordering; cancellation identity; earlier-file retention; original batch versus
+single preflight; sparse names/rates and direct overwrite/truncation. Virtual
+oversize coverage reads only a tiny table, not a multi-gigabyte body. Existing
+fixtures/assertions are unchanged. No GUI, playback, corpus, performance or
+native Audio9 acceptance is established by this source review.
