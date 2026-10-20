@@ -2,15 +2,26 @@
 
 Source-only audio extension: **unbuilt and unexecuted**. Earlier video/bitmap evidence does not qualify it.
 
-The explicit Shared library-reference correction is **UNBUILT / UNEVALUATED**.
+The probe-local transitive-reference correction is **UNBUILT / UNEVALUATED**.
 The retained `gui-source-r3/windows-probe-build.log` reports WMC1006 for RID-specific
 WinUI/Direct3D12 paths; their existing library producers use non-RID paths. Local .NET SDK
 10.0.401 `Microsoft.PackageDependencyResolution.targets:489-494` adds transitive project
 references without the application's clear-RID edge metadata; `Microsoft.Common.CurrentVersion.targets:2133-2140`
-then queries their target paths even with `BuildProjectReferences=false`. The probe now declares
-both edges using the application's exact clear-RID library contract. WinUI is directly used by
-the controls/resources; Direct3D12 satisfies NMT's metadata/XAML dependency, without claiming
-direct renderer coverage. The RID-specific application reference remains unchanged.
+then queries their target paths even with `BuildProjectReferences=false`. The first explicit-edge
+correction did not cover those fresh items: preserved `probe-r5/project-reference-paths.json`
+contains duplicate slash/backslash item identities with the same normalized project path, one
+with correct non-RID output and one with absent RID-qualified output. The graph guard rejected
+that evaluation before compilation. R4 separately failed because its evaluator omitted
+`AnalyzerProfile=Full` and selected absent development assets; its corrected R5 evaluator
+successfully exposed the graph failure. Neither attempt built or ran this probe.
+
+The project now annotates only the two SDK-created WinUI/Direct3D12 items by normalized `FullPath`,
+before `AssignProjectConfiguration` copies their metadata. Its target explicitly depends on
+`IncludeTransitiveProjectReferences`; it does not add duplicate explicit edges. The application’s
+clear-RID library contract is retained, and its RID-specific application reference is unchanged.
+WinUI supplies the controls/resources; Direct3D12 satisfies NMT's metadata/XAML dependency without
+claiming direct renderer coverage. No binary paths, payload copies or transitive-reference
+disable switch replace the normal project graph. The exact path/count/hash guard remains required.
 
 The next coordinated check is only the corrected probe graph evaluation and probe-project build
 with `BuildProjectReferences=false`, followed by source/deployment binding and optional audio's
