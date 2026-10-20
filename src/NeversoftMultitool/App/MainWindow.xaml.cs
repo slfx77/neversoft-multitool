@@ -54,7 +54,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     public MainWindow() : this([new Core.Formats.Video.StrMediaDecoderProvider(),
         new Core.Formats.Vid1.Vid1MediaDecoderProvider(), new Core.Formats.Audio.XaMediaDecoderProvider(),
         new Core.Formats.Audio.PssMediaDecoderProvider(), new Core.Formats.Audio.PsmfMediaDecoderProvider(),
-        new Core.Formats.Audio.VagMediaDecoderProvider()])
+        new Core.Formats.Audio.VagMediaDecoderProvider(), new Core.Formats.Audio.DspMediaDecoderProvider()])
     {
     }
 

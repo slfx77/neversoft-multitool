@@ -2198,7 +2198,14 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 preparedPath = preparedFile.FilePath;
                 originalName = EntryLeaf(xaParent.FileName);
             }
-            // A clean unsupported VAG profile falls through to the original cached-WAV adapter below.
+            else if (item is AudioFileEntry { AudioFormat: "DSP", AudioNotice: null } dspParent &&
+                     (preparedFile = await Task.Run(() => DspPlaybackPreparation.TryPrepareAsync(
+                         dspParent.Source, dspParent.FileName, dspParent.Size, cancellationToken), cancellationToken)) is not null)
+            {
+                preparedPath = preparedFile.FilePath;
+                originalName = EntryLeaf(dspParent.FileName);
+            }
+            // A clean unsupported game profile falls through to the original cached-WAV adapter below.
             else if (item is AudioFileEntry { AudioFormat: "VAG", AudioNotice: null } vagParent &&
                      (preparedFile = await Task.Run(() => VagPlaybackPreparation.TryPrepareAsync(
                          vagParent.Source, vagParent.FileName, vagParent.Size, cancellationToken), cancellationToken)) is not null)

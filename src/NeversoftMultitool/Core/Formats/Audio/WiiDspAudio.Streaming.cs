@@ -8,6 +8,72 @@ public static partial class WiiDspAudio
     private const int FramesPerBlock = 512;
     private const string InvalidStreamMessage = "Not a complete Nintendo DSP-ADPCM stream";
 
+    /// <summary>The existing encoded frame extent used by independently positioned playback cursors.</summary>
+    internal static int PlaybackFrameSize => FrameSize;
+
+    /// <summary>The existing maximum number of authored samples in one decoded frame.</summary>
+    internal static int PlaybackSamplesPerFrame => SamplesPerFrame;
+
+    /// <summary>Recognizes a coherent header, validates every predictor and exact EOF, then restores frame-zero admission.</summary>
+    /// <remarks>Arbitrary bytes decline; corruption after coherent header recognition and original I/O failures propagate.</remarks>
+    internal static WiiDspAudioProbeResult? AdmitPlayback(Stream input, Span<byte> rawHeader,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        input.Position = 0;
+        var read = 0;
+        while (read < HeaderSize)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = input.Read(rawHeader.Slice(read, HeaderSize - read));
+            cancellationToken.ThrowIfCancellationRequested();
+            if (count == 0)
+            {
+                return null;
+            }
+            read += count;
+        }
+        if (!TryReadStreamHeader(rawHeader, null, out var header))
+        {
+            return null;
+        }
+        var encodedLength = ((long)header.SampleCount + SamplesPerFrame - 1) / SamplesPerFrame * FrameSize;
+        if (input.Length != HeaderSize + encodedLength)
+        {
+            throw new InvalidDataException(InvalidStreamMessage);
+        }
+        if (header.SampleCount > (uint.MaxValue - 36L) / sizeof(short))
+        {
+            throw new InvalidDataException("DSP PCM exceeds the WAV RIFF size limit.");
+        }
+        ProcessFrames(input, null, rawHeader, header, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        input.Position = HeaderSize;
+        return ToProbe(header);
+    }
+
+    /// <summary>Initializes the exact predictor coefficients and signed histories already used by conversion.</summary>
+    internal static void InitializePlaybackState(ReadOnlySpan<byte> rawHeader, Span<short> coefficients,
+        out int history1, out int history2)
+    {
+        for (var index = 0; index < coefficients.Length; index++)
+        {
+            coefficients[index] =
+                BinaryPrimitives.ReadInt16BigEndian(rawHeader.Slice(CoefficientOffset + index * 2, 2));
+        }
+        history1 = BinaryPrimitives.ReadInt16BigEndian(rawHeader.Slice(InitialHistory1Offset, 2));
+        history2 = BinaryPrimitives.ReadInt16BigEndian(rawHeader.Slice(InitialHistory2Offset, 2));
+    }
+
+    /// <summary>Reads one original frame and invokes the sole DSP recurrence, preserving a partial authored final frame.</summary>
+    internal static void ReadPlaybackFrame(Stream input, Span<byte> frame, ReadOnlySpan<short> coefficients,
+        ref int history1, ref int history2, Span<short> samples, CancellationToken cancellationToken)
+    {
+        ReadExactlyCancellable(input, frame, cancellationToken);
+        DecodeFrame(frame, coefficients, ref history1, ref history2, samples);
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
     /// <summary>Validates an original DSP occurrence through one owned readable cursor without a payload snapshot.</summary>
     /// <param name="source">The borrowed asset; its archive and source lease remain retained by the caller.</param>
     /// <param name="cancellationToken">Cancels opening and every bounded header, frame and exact-EOF read.</param>
@@ -274,14 +340,7 @@ public static partial class WiiDspAudio
         Span<byte> pcm = stackalloc byte[FramesPerBlock * SamplesPerFrame * sizeof(short)];
         Span<short> frameSamples = stackalloc short[SamplesPerFrame];
         Span<short> coefficients = stackalloc short[16];
-        for (var index = 0; index < coefficients.Length; index++)
-        {
-            coefficients[index] =
-                BinaryPrimitives.ReadInt16BigEndian(rawHeader.Slice(CoefficientOffset + index * 2, 2));
-        }
-
-        var history1 = (int)BinaryPrimitives.ReadInt16BigEndian(rawHeader.Slice(InitialHistory1Offset, 2));
-        var history2 = (int)BinaryPrimitives.ReadInt16BigEndian(rawHeader.Slice(InitialHistory2Offset, 2));
+        InitializePlaybackState(rawHeader, coefficients, out var history1, out var history2);
         var remainingFrames = (header.SampleCount + 13L) / SamplesPerFrame;
         var remainingSamples = header.SampleCount;
         var firstFrame = true;
