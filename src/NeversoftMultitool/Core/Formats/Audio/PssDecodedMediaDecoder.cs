@@ -14,10 +14,10 @@ internal sealed class PssDecodedMediaDecoder : IDecodedMediaDecoder, IAudioAnaly
 {
     private readonly string? _audioRecipe;
     private readonly IDecodedMediaDecoder _decoder;
+    private readonly MediaInputOwner _decoderOwner;
     private VideoFrame? _firstFrame;
     private bool _closing;
     private bool _ready = true;
-    private Task? _retirement;
 
     /// <summary>Copies the first borrowed frame before taking ownership of the completed decoder.</summary>
     /// <param name="decoder">The video or Shared combined decoder already owning all retained prerequisites.</param>
@@ -41,6 +41,7 @@ internal sealed class PssDecodedMediaDecoder : IDecodedMediaDecoder, IAudioAnaly
         }
         _audioRecipe = audioRecipe;
         _decoder = decoder;
+        _decoderOwner = new MediaInputOwner(decoder);
     }
 
     /// <summary>The original selected source identities and Shared presentation timeline.</summary>
@@ -132,11 +133,7 @@ internal sealed class PssDecodedMediaDecoder : IDecodedMediaDecoder, IAudioAnaly
     {
         _closing = true;
         _firstFrame = null;
-        if (_retirement is null || _retirement.IsFaulted || _retirement.IsCanceled)
-        {
-            _retirement = _decoder.DisposeAsync().AsTask();
-        }
-        return new ValueTask(_retirement);
+        return _decoderOwner.DisposeAsync();
     }
 
     /// <summary>Rejects cancellation, closed admission and interrupted repositioning before child access.</summary>
