@@ -1,0 +1,57 @@
+{
+  "recordedUtc": "2026-10-20T17:28:35.561481+00:00",
+  "qualifiedSource": "17e13a0f5f2ce02f31b53e012a5ae83f09e2e310",
+  "sharedPin": "9368ca9e633284a1d1e484c6f47abd07bfba95e2",
+  "canonicalClassifierBlob": "39491613f5ddb055a4f40e4f0882c48f26339fca",
+  "scope": "Own consumer WinUI and Windows compilation and deployed source correspondence. Windows-first provider order and existing ownership are preserved.",
+  "builds": {
+    "winui": {
+      "warnings": 108,
+      "errors": 0,
+      "seconds": 54.36,
+      "affectedFindings": 0
+    },
+    "windows": {
+      "warnings": 293,
+      "errors": 0,
+      "seconds": 213.16,
+      "affectedFindings": 0
+    }
+  },
+  "sourceDocuments": 13,
+  "sourceOccurrences": 16,
+  "windowsCompilationAccepted": true,
+  "sourceIdentityAccepted": true,
+  "classifierSourceQualityAccepted": true,
+  "overallScopedAdoptionAccepted": true,
+  "nativeFallbackVerified": false,
+  "guiVerified": false,
+  "wholeApplicationAccepted": false,
+  "portableTestsRepeated": false,
+  "retainedEvidence": "Canonical 33 linked cases at original logical source; NMT mono 103 cases/66 methods at 6b4410ed and exact7acd. Neither was rerun or relabeled.",
+  "retainedRenderingProvenanceLimit": "Producer hashes retained, no fresh rendering-source/PDB/fidelity qualification",
+  "evidence": {
+    "inputs.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-fallback-adoption-20261020\\inputs.json",
+      "sha256": "6355ab9c254333572448a9c08e92c18313939cef44b3f18d44e30f81ad219eac"
+    },
+    "winui-build.log.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-fallback-adoption-20261020\\winui-build.log.json",
+      "sha256": "5cd30a745553d62cc4497d99855befcbc8216b72d80cbba68505d3c5aeebe456"
+    },
+    "windows-build.log.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-fallback-adoption-20261020\\windows-build.log.json",
+      "sha256": "8eaf7af3f791d01d6d1201fb4b11559601be1c1eae09242a5d48a764dc401d4e"
+    },
+    "source-correspondence.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-fallback-adoption-20261020\\source-correspondence.json",
+      "sha256": "f45061dc3a54448807a5d06f5df632b7407350fc252b1cd99a3690d459fe0953"
+    }
+  },
+  "limits": [
+    "No actual native missing-codec fallback incident, listening, malformed-file/native failure, or GUI interaction was exercised.",
+    "Core/Media/rendering producers and all25locks were retained; there was no dependency rebuild or restore.",
+    "Existing 108/293 build warnings remain diagnostic debt; zero classifier findings is a scoped result.",
+    "No corpus, cross-platform, publish, release or complete application acceptance."
+  ]
+}
