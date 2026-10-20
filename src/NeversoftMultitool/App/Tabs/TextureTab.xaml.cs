@@ -16,6 +16,7 @@ using NeversoftMultitool.Core.Formats.Texture.Pvr;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Workflows;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Assets;
@@ -47,7 +48,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private bool _previewShutdownObserved;
     private CancellationTokenSource? _scanCts;
     private ExploreSourceLifetime? _source;
-    private readonly List<ExploreSourceLifetime> _retiredSources = [];
+    private readonly RetainedAsyncDisposal _retiredSources = new();
+    private readonly List<ExploreSourceLifetime> _pendingSourceRetirements = [];
     private static readonly RetainedWorkflowOperationMessages ExportInputMessages = new(
         "No texture extraction action owns input retirement.",
         "The texture extraction action has already drained.",
@@ -241,8 +243,24 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         {
             return _resetTask;
         }
-        _resetTask = ResetSourceAsync();
-        return _resetTask;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _resetTask = completion.Task;
+        _ = CompleteResetAsync(completion);
+        return completion.Task;
+    }
+
+    /// <summary>Completes the reset marker installed before any cleanup or native callback can reenter.</summary>
+    /// <param name="completion">The task completion already shared by overlapping source changes.</param>
+    /// <returns>Completion after the existing reset and its independent cleanup attempts settle.</returns>
+    private async Task CompleteResetAsync(TaskCompletionSource completion)
+    {
+        try
+        {
+            await ResetSourceAsync();
+            completion.TrySetResult();
+        }
+        catch (OperationCanceledException error) { completion.TrySetCanceled(error.CancellationToken); }
+        catch (Exception error) { completion.TrySetException(error); }
     }
 
     /// <summary>Cancels obsolete presentation and drains readers before releasing their archive owners.</summary>
@@ -259,7 +277,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         _expandingImageParent = null;
         if (source is not null)
         {
-            _retiredSources.Add(source);
+            _pendingSourceRetirements.Add(source);
         }
         List<Exception> failures = [];
         try { ClearExportPresentation(); }
@@ -300,17 +318,30 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             cancellation?.Dispose();
             _scanTask = _countTask = _expandTask = Task.CompletedTask;
         }
-        foreach (var retired in _retiredSources.ToArray())
+        // Scans can still attach failed child inputs to their lifetime until the readers above drain.
+        // Transfer only those completed roots, retaining the raw queue across earlier callback failures.
+        var pending = _pendingSourceRetirements.ToArray();
+        var firstAttempts = new IAsyncDisposable?[pending.Length];
+        for (var index = 0; index < pending.Length; index++)
         {
             try
             {
-                await retired.DisposeAsync();
-                _retiredSources.Remove(retired);
+                firstAttempts[index] = _retiredSources.Own(pending[index]);
+                _pendingSourceRetirements.Remove(pending[index]);
             }
-            catch (Exception error)
+            catch (Exception error) { failures.Add(error); }
+        }
+        // Capture older failures before any fresh attempt can fail; no same-reset retry of new failures.
+        try { await _retiredSources.RetryFailedAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        foreach (var attempt in firstAttempts)
+        {
+            if (attempt is null)
             {
-                failures.Add(error);
+                continue;
             }
+            try { await attempt.DisposeAsync(); }
+            catch (Exception error) { failures.Add(error); }
         }
         try
         {

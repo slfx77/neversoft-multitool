@@ -1,0 +1,44 @@
+# Native retirement probe
+
+Source-only audio extension: **unbuilt and unexecuted**. Earlier video/bitmap evidence does not qualify it.
+
+The existing executable accepts a new JSON receipt path followed by at most one optional mode:
+
+- No flag: unchanged video scenarios.
+- `--bitmap-reset`: existing bitmap scenarios.
+- `--audio-reset`: five bounded audio scenarios below. Both flags together are rejected before application launch.
+
+Audio uses the actual `AudioConverterTab`, real configured window/status/localization services,
+production provider order, actual browser snapshots and `ExploreSourceLifetime`. The actual folder
+scan runs on an empty directory; a four-byte borrowed-read witness is created only after discovery.
+No codec, user corpus, output conversion or application singleton is invoked.
+Before constructing the real tab, the existing `UserSettings.OverrideStorageForTesting` seam redirects
+its volume/settings reads and any writes to a new `audio-settings.json` inside the owned fixture,
+with legacy migration disabled. Ordinary storage is restored only after actual tab disposal succeeds;
+only that exact owned settings file is then removed. Toolbar initialization still reads its existing
+workflow view-mode setting directly; this probe neither changes that mode nor intentionally writes it.
+
+1. Actual empty-folder load publishes the captured source generation through the configured native browser.
+2. An actual acquired input lease keeps the source readable after browser/root release. A nonthrowing
+   native `IsEnabled` callback reenters reset before its outer call returns and must receive the exact
+   prepublished task. Assertions run outside the native ABI. Missing synchronous notification fails.
+3. The first controlled root close fails once, without an immediate retry or temporary-file deletion.
+4. An older failed root and fresh real lifetime both receive one independent attempt. Normal loading
+   correctly waits for old cleanup; this scenario therefore injects a real constructed/frozen fresh
+   lifetime into the existing source field, rather than claiming ordinary admission succeeded.
+5. Explicit reset retries finish prerequisites once, release the original sources last and permit
+   the tab's own temporary-directory removal.
+
+All modes retain the existing 40-second scenario deadline, 10-second final cleanup deadline, normal
+window closure and immutable original-fixture check. A future owner launcher must also enforce its
+process deadline and lease cleanup. Audio finalization explicitly retries at most three tab-disposal
+attempts to release controlled once-failing prerequisites after an already failed scenario; it never
+turns a failed assertion into a pass or deletes fixture paths while source ownership remains pending.
+Held-lease, browser, tab and localization cleanup are attempted independently; every cleanup error
+remains a failed receipt even if a later explicit attempt releases the resource. Pending roots or an
+unrestored settings override prevent fixture deletion.
+Unexpected cache files prevent nonrecursive fixture cleanup.
+
+Native TabStyles loading, status/control initialization, reflection signatures and callback timing
+remain actual execution gates. This source does not establish playback, conversion fidelity, full
+application shutdown or replacement admission during a persistent prior cleanup failure.
