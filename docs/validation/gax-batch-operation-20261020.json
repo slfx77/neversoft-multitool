@@ -1,0 +1,119 @@
+{
+  "component": "nmt-gax-batch-operation-20261020",
+  "status": "focused-component-qualified",
+  "overallAccepted": true,
+  "baseHead": "99943854cec3853a9992bd269083763ddc13d828",
+  "sharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "sourceCommit": "7ab151ad51c0bea86a24287388ad159101ae912e",
+  "sourceFiles": {
+    "src/NeversoftMultitool/Core/Formats/Audio/Gba/GbaGaxConversion.cs": "b4665c056d69aa253a51faa7cca3a5427f47f5eed0f35bc2f59afb10793f2b75",
+    "src/NeversoftMultitool/Core/Formats/Audio/Gba/GbaGaxBatchOperation.cs": "714603ab47bc85b7472d3f8379e32cbeb16dfd8f196c2ad8a0570627490f5d14",
+    "src/NeversoftMultitool/CLI/GbaGaxCommand.cs": "74375cfdd00ab00ec1d55c074f80cfe2d0c1324d6556cccfd1c881e14f9f11cf",
+    "src/NeversoftMultitool/CLI/GbaMusicCommand.cs": "a44ec3bd9553f072a7be1b86b57288e724186281f449ff31830a54ba094223c4",
+    "tests/NeversoftMultitool.Tests/Core/Formats/Audio/Gba/GaxConversionOperationTests.cs": "005a8647b25752a34c74f014ce5c965bdfbf7d2c581bd1a9668f7281f3eafb1b"
+  },
+  "sourceAttribution": "Four pre-existing owned files matched HEAD after LF normalization; new adapter was absent.",
+  "m6": {
+    "path": "docs/complexity/gax-batch-operation-20261020.json",
+    "sha256": "7d39bd6043478c4af8b355d610b479ce611d06636b23f4624bcb60625f7610a2"
+  },
+  "qualification": {
+    "directory": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-gax-batch-20261020",
+    "inputsSha256": "11d5b3f242dfd16ee2fa24cbfa19acd5e22b9e3bcdaaf6cba8606f60dc924930",
+    "expectedCases": 19,
+    "expectedMethods": 12,
+    "newCases": 7,
+    "newMethods": 5,
+    "runtime": {
+      "path": "runtime-build.log.json",
+      "sha256": "49c39af80f51f9c2b30944c45911988d86b645cdb0bc74858c9db6c576bf3903",
+      "accepted": true,
+      "analyzerProfile": "Full",
+      "buildProjectReferences": false,
+      "exitCode": 0,
+      "warnings": 313,
+      "errors": 0,
+      "affectedFindings": 0,
+      "actionableFindings": 0,
+      "logSha256": "7f1866693ad2fc86700afbe4c7822c3f9a97d94d4c3ad06386e8f43c3c5b1d62"
+    },
+    "testsBuild": {
+      "path": "tests-build.log.json",
+      "sha256": "ffc10bd64c95c120c178754fafe7fbaeed5c7f78e1723c0d0caee5348f5d823c",
+      "accepted": true,
+      "analyzerProfile": "Full",
+      "buildProjectReferences": false,
+      "exitCode": 0,
+      "warnings": 643,
+      "errors": 0,
+      "affectedFindings": 0,
+      "actionableFindings": 0,
+      "logSha256": "902f6540dd620264ece5782530919a3246788504940731616209f27ce56f1f95"
+    },
+    "focusedTests": {
+      "path": "case-result.json",
+      "sha256": "83258d69d05c5795a673c51f62ba2591b511d7d1c14e4f06eb3f1183c32c654c",
+      "passed": 19,
+      "tests": 19,
+      "skipped": 0,
+      "durationSeconds": 2.528,
+      "failed": 0,
+      "methods": 12,
+      "exitCode": 0,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "timedOut": false,
+      "xml": {
+        "sha256": "4a5c59c8e2edf3bc1d2bc3afa6c3bc7630f1e8d6e129320c5e6a2ef68471b4b2",
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-gax-batch-20261020\\cases.xml"
+      }
+    },
+    "portableBinding": {
+      "path": "portable-source-correspondence.json",
+      "sha256": "8d2af6ed6f9fdd95dcdf3d3558159c6c3776b610da6c4d6a7b668ef8e959c2ad",
+      "sourceIdentityAccepted": true,
+      "sourceDocuments": 7,
+      "sourceOccurrences": 13
+    },
+    "windows": {
+      "path": "windows-build.log.json",
+      "sha256": "e01a7f989786da3c93dbca55e6c9b03eec4eec36beea7a6252cca2ea7da07b91",
+      "accepted": true,
+      "analyzerProfile": "Full",
+      "buildProjectReferences": false,
+      "exitCode": 0,
+      "warnings": 293,
+      "errors": 0,
+      "affectedFindings": 0,
+      "actionableFindings": 0,
+      "logSha256": "069e30c486c7e43bfd653adea0aca79e3c885f9d8d5768fc03a985564ace87d7"
+    },
+    "windowsBinding": {
+      "path": "windows-source-correspondence.json",
+      "sha256": "d79b0c49ce1ba8d66fb63e044b09810011334c3004d42a5f6ad44fed4c159ff9",
+      "sourceIdentityAccepted": true,
+      "sourceDocuments": 6,
+      "sourceOccurrences": 12
+    },
+    "history": "The six linked terminal receipts preserve the actual first qualification chain; all three builds, focused execution and both bindings accepted. Full-build warning totals remain recorded; no broader debt clearance."
+  },
+  "behavior": {
+    "reuse": "Pinned Shared SequentialOperation with original synchronous conversion/accounting.",
+    "ownership": "Borrowed ROM/catalog/source; existing publication and leases unchanged.",
+    "cancellation": "Actual token before/inside cues; final normal return counted; next cue observes cancellation; empty selection inert.",
+    "failures": "Original thrown errors propagate; returned failures retain policy; earlier publications remain.",
+    "cost": "O(cue-count) plan/result metadata; no added PCM copies; whole-ROM/per-cue costs retained.",
+    "threading": "CLI/background synchronous bridge; existing GUI Task.Run boundary."
+  },
+  "limits": [
+    "Whole-ROM buffering and per-cue catalog/render work unchanged",
+    "Game-engine/audio fidelity unchanged",
+    "No GUI/listening evidence",
+    "No broader platform, corpus or release qualification"
+  ],
+  "acceptanceScope": "Only this five-source GAX sequencing component and its exact focused qualification chain.",
+  "guiVerified": false,
+  "platformQualified": false,
+  "publishedBinaryQualified": false,
+  "releaseReady": false
+}
