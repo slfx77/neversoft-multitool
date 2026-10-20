@@ -8,15 +8,16 @@ namespace NeversoftMultitool.Validation.VideoBrowserRetirement;
 internal static class Program
 {
     /// <summary>Runs one native probe and returns a failure code unless its assertions and cleanup both finish.</summary>
-    /// <param name="args">One new JSON receipt path, optionally followed by --bitmap-reset for the real bitmap-tab checks.</param>
+    /// <param name="args">One new JSON receipt path, optionally followed by --bitmap-reset or --audio-reset.</param>
     /// <returns>Zero only after all behavioral checks and ordinary window closure succeed.</returns>
     [STAThread]
     private static int Main(string[] args)
     {
         var bitmapReset = args.Length == 2 && args[1] == "--bitmap-reset";
-        if (args.Length != 1 && !bitmapReset)
+        var audioReset = args.Length == 2 && args[1] == "--audio-reset";
+        if (args.Length != 1 && !bitmapReset && !audioReset)
         {
-            Console.Error.WriteLine("Expected one new JSON receipt path and optional --bitmap-reset.");
+            Console.Error.WriteLine("Expected one new JSON receipt path and one optional mode: --bitmap-reset or --audio-reset.");
             return 2;
         }
 
@@ -37,7 +38,7 @@ internal static class Program
                 _ = parameters;
                 SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(
                     DispatcherQueue.GetForCurrentThread()));
-                _ = new ProbeApplication(receipt, created => window = created, bitmapReset);
+                _ = new ProbeApplication(receipt, created => window = created, bitmapReset, audioReset);
             });
             return window?.Succeeded == true ? 0 : 1;
         }

@@ -31,6 +31,7 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
         "NeversoftMultitool.VideoBrowserPresentation", throwOnError: true)!;
     private readonly string _receipt;
     private readonly bool _bitmapReset;
+    private readonly bool _audioReset;
     private readonly string _fixtureDirectory;
     private readonly Grid _root = new() { Padding = new Thickness(24), RowSpacing = 12 };
     private readonly TextBlock _state = new() { Text = "Checking video browser retirement." };
@@ -44,10 +45,16 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
     /// <summary>Reserves new bounded evidence and mounts the shared native controls without loading user settings.</summary>
     /// <param name="receipt">A new JSON file in an existing evidence directory.</param>
     /// <param name="bitmapReset">Selects only the bounded bitmap-tab checks; the default video assertions are unchanged.</param>
-    internal VideoBrowserRetirementProbe(string receipt, bool bitmapReset = false)
+    /// <param name="audioReset">Selects the optional real audio-tab source-retirement checks.</param>
+    internal VideoBrowserRetirementProbe(string receipt, bool bitmapReset = false, bool audioReset = false)
     {
+        if (bitmapReset && audioReset)
+        {
+            throw new ArgumentException("Only one optional probe mode may be selected.");
+        }
         _receipt = receipt;
         _bitmapReset = bitmapReset;
+        _audioReset = audioReset;
         _fixtureDirectory = receipt + ".fixture";
         using var reservation = File.Open(receipt, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
         _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -57,6 +64,11 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
         _root.Children.Add(_host);
         Content = _root;
         Title = bitmapReset ? "NMT bitmap source retirement probe" : "NMT video browser retirement probe";
+        if (audioReset)
+        {
+            Title = "NMT audio source retirement probe";
+            _state.Text = "Checking audio source retirement.";
+        }
         AutomationProperties.SetAutomationId(_state, "VideoRetirement.State");
         AutomationProperties.SetAutomationId(_host, "VideoRetirement.Presentation");
         AppWindow.Resize(new SizeInt32(720, 480));
@@ -95,22 +107,33 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
                 failure = failure is null ? cleanupError : new AggregateException(failure, cleanupError);
             }
             Succeeded = failure is null && !_closing && _observations.All(observation => observation.Passed);
+            var actualPresentation = _bitmapReset ? typeof(BitmapConverterTab).FullName : PresentationType.FullName;
+            var scope = _bitmapReset
+                ? "Actual bitmap-tab empty-folder generation, controlled native reset failure, explicit cleanup retry, and held input job; not bitmap decoding, conversion output, or full window shutdown."
+                : "Native video browser retirement; not codec, playback, or outer-tab fault qualification.";
+            if (_audioReset)
+            {
+                actualPresentation = typeof(AudioConverterTab).FullName;
+                scope = "Actual configured audio-tab empty-folder scan, held real lease, synchronous nonthrowing native reset reentry, controlled failed roots, independent real fresh lifetime injection and explicit retry/temp retention; not decoding, conversion, or ordinary fresh-source admission while old cleanup fails.";
+            }
             await File.WriteAllTextAsync(_receipt, JsonSerializer.Serialize(new
             {
                 schema = 1,
                 status = Succeeded ? "passed" : "failed",
-                actualPresentation = _bitmapReset ? typeof(BitmapConverterTab).FullName : PresentationType.FullName,
+                actualPresentation,
                 applicationAssembly = PresentationType.Assembly.Location,
                 applicationAssemblySha256 = HashFile(PresentationType.Assembly.Location),
                 sharedAssemblySha256 = HashFile(typeof(ThumbnailLoader<SfdFileEntry>).Assembly.Location),
                 fixtureBytes = 4,
                 observations = _observations,
                 failure = failure?.ToString(),
-                scope = _bitmapReset
-                    ? "Actual bitmap-tab empty-folder generation, controlled native reset failure, explicit cleanup retry, and held input job; not bitmap decoding, conversion output, or full window shutdown."
-                    : "Native video browser retirement; not codec, playback, or outer-tab fault qualification."
+                scope
             }, ReceiptOptions), CancellationToken.None);
             _state.Text = Succeeded ? "Video browser retirement passed." : "Video browser retirement failed.";
+            if (_audioReset)
+            {
+                _state.Text = Succeeded ? "Audio source retirement passed." : "Audio source retirement failed.";
+            }
             Close();
         }
     }
@@ -123,7 +146,11 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
         var input = Path.Combine(_fixtureDirectory, "held.vid");
         await File.WriteAllBytesAsync(input, new byte[] { 0x56, 0x49, 0x44, 0x31 }, CancellationToken.None);
         var expectedHash = HashFile(input);
-        if (_bitmapReset)
+        if (_audioReset)
+        {
+            await CheckAudioSourceRetirementAsync();
+        }
+        else if (_bitmapReset)
         {
             await CheckBitmapSourceRetirementAsync(input);
         }
@@ -286,6 +313,14 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
             ?? throw new MissingMethodException(PresentationType.FullName, ".ctor");
         var fixture = new PresentationFixture(constructor.Invoke([gallery, toolbar, table]));
         _presentations.Add(fixture);
+        Invoke(fixture.Presentation, "ConfigureMediaDecoders", CreateProductionDecoders());
+        return fixture;
+    }
+
+    /// <summary>Creates the unchanged production provider order for the actual video and audio presentations.</summary>
+    /// <returns>The application codec chain; providers are not invoked by the empty audio scan.</returns>
+    private static DecodedMediaProviderChain CreateProductionDecoders()
+    {
         // Match MainWindow's fallback order; Windows-native admission remains ahead of this chain.
         var providers = new List<IMediaDecoderProvider> { new FfmpegDecoderProvider() };
         (string Name, object?[] Arguments)[] applicationProviders =
@@ -306,8 +341,7 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
                 binder: null, args: provider.Arguments, culture: null)
                 ?? throw new InvalidOperationException("The production codec provider was not constructed.")));
         }
-        Invoke(fixture.Presentation, "ConfigureMediaDecoders", new DecodedMediaProviderChain(providers));
-        return fixture;
+        return new DecodedMediaProviderChain(providers);
     }
 
     /// <summary>Invokes one real presentation method, preserving its exact synchronous failure rather than reflection wrapping.</summary>
@@ -443,6 +477,10 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
     private async Task CleanupAsync()
     {
         _heldDecoder?.Release();
+        if (_audioReset)
+        {
+            await CleanupAudioAsync();
+        }
         await CleanupBitmapAsync();
         foreach (var fixture in _presentations)
         {

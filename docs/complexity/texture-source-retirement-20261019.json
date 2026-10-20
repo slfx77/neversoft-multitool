@@ -1,0 +1,163 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-20T04:53:11.799548+00:00",
+  "baseCommit": "485f53895e9a319987f3e4629f5410661ad0fdd9",
+  "scope": "Exactly one Windows-only runtime file: three changed/new reset methods and two ownership declarations. No scanner/preview/decoder/portable framework/test/Shared API or pin change.",
+  "status": "SOURCE CANDIDATE: UNBUILT / UNEXECUTED. No Windows compilation/source-PDB/native/performance/platform/release acceptance.",
+  "callableCount": 3,
+  "declarationCount": 2,
+  "rangeCount": 8,
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureTab.xaml.cs",
+      "sourceSha256": "4f58e4d89a018f3663834639ccbd7fd1c8869f8e341e1058bcb369c2f2e75697",
+      "byteLength": 88799,
+      "lineEndings": "CRLF"
+    }
+  ],
+  "sharedApi": {
+    "pin": "15d3458e67a4feb407f10175684ff40049069606",
+    "entries": [
+      "RetainedAsyncDisposal.Own(IAsyncDisposable?)",
+      "RetainedAsyncDisposal.RetryFailedAsync()",
+      "IAsyncDisposable.DisposeAsync on locally captured handles"
+    ],
+    "boundary": "Shared owns failed/running cleanup state, exact identity and successful forgetting. Application owns only raw roots pending the existing drain and explicit first-attempt handles. No new RetainFailed API, wrapper, parallel source owner or automatic retry."
+  },
+  "inputDefinitions": {
+    "P": "Raw pending roots captured after reader drain; repeated List.Remove contributes O(P^2) worst-case metadata work.",
+    "R": "Retained registry roots scanned for older failed entries; hash dictionary admission/removal usual expected O(1).",
+    "W": "Existing scan/count/preview/expansion/thumbnail task set and combined completion state.",
+    "T_drain/S_drain": "Actual existing scan/count/preview/expansion/thumbnail cancellation/reader drain; duration external.",
+    "T_native": "Native gallery/property/export presentation and user callback costs; external and reentrant.",
+    "T_cleanup/S_cleanup": "Actual source/failed child cleanup and retained lease/resource graphs; no constant assumption.",
+    "T_export_retry": "Unchanged post-root export retained-input retry.",
+    "T_reset/S_reset": "Complete reset estimate below.",
+    "S_error": "Original exception/aggregate/stack graphs and completion state."
+  },
+  "deliberateOverlapRepair": "The old assignment _resetTask = ResetSourceAsync() could reenter before publishing its task. The replacement installs a TCS first and coalesces overlaps before any callback. Loader awaits and post-await source/disposal guards remain unchanged.",
+  "errorSemantics": "Existing captured worker/cleanup/cancellation faults aggregate exactly as before. Only genuinely escaping OCE mirrors canceled task/token; TCS await may emit TaskCanceledException. No fresh failed root receives a same-reset retry.",
+  "preservation": {
+    "methodBodies": [
+      {
+        "callable": "RunScan",
+        "comparison": "body equal after CRLF/LF normalization only",
+        "baseAndCurrentBodySha256Normalized": "93f80f7aaeb3a79e501c99317566029c19308502e8037311bc486559bd64dae5"
+      },
+      {
+        "callable": "LoadExploreFolderAsync",
+        "comparison": "body equal after CRLF/LF normalization only",
+        "baseAndCurrentBodySha256Normalized": "c9c9ce039d2dea43895702128c714d5977dcb0869d1f5810c257a2e0271a0613"
+      },
+      {
+        "callable": "LoadExploreArchiveAsync",
+        "comparison": "body equal after CRLF/LF normalization only",
+        "baseAndCurrentBodySha256Normalized": "3eddd46b6d4240cf55887c2f56e3f87f377f83103bf1426047969a80413d757c"
+      }
+    ],
+    "scanBoundary": "Texture differs from Audio: RunScan retains marked failure inside source.RetainFailedInput and leaves the root attached until reset. No scan source-transfer/finally-retirement route was invented. That complete body and its existing callbacks are byte-equivalent after EOL normalization.",
+    "unchangedScopes": [
+      "Real scan/count/preview/expansion/thumbnail drains",
+      "Marked failed child-before-root/source lease ownership",
+      "Export retry order and original aggregate diagnostics",
+      "Source identity, metadata, checks/focus/selection and decoder behavior"
+    ],
+    "nativeProbe": "Audio native probe is a separate source candidate and does not qualify Texture. No source-text assertions substituted for runtime acceptance."
+  },
+  "methodology": {
+    "ranges": "Zero-based raw UTF-8 offsets/inclusive lines; exact balanced declaration/body ranges and field ranges. Only three changed/new methods; no whole-tab or repository census.",
+    "qualification": "Source-only diff/hash/range inspection. No SDK/test/discovery/native/GUI/decoder/process/Git/pin operations."
+  },
+  "reviews": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureTab.xaml.cs",
+      "callable": "TextureTab.ResetExploreAsync",
+      "kind": "method",
+      "componentChange": "new or changed authored body",
+      "line": 240,
+      "endLine": 250,
+      "sourceSha256": "4f58e4d89a018f3663834639ccbd7fd1c8869f8e341e1058bcb369c2f2e75697",
+      "callableSha256": "d64cf4f712b657c7357f8dcfd3bbb2b7e3b8be5cd39d74f93ac2295202588aa5",
+      "callableByteOffset": 12120,
+      "callableByteLength": 373,
+      "bodySha256": "c59fbf7a38bbe200ef76ff89e0ebca41dbc230b98b144f7ec572321eae26ef80",
+      "bodyByteOffset": 12159,
+      "bodyByteLength": 334,
+      "time": "O(1) setup plus synchronous prefix of T_reset until first yield",
+      "auxiliarySpace": "O(1) marker plus S_reset",
+      "assumptionsAndExternalCosts": "Publishes shared completion BEFORE reset can invoke native/property/user callbacks. Overlapping and synchronous reentrant reset calls join the same full retirement. No new scheduling, owner/lease, cancellation source, generation or automatic retry.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureTab.xaml.cs",
+      "callable": "TextureTab.CompleteResetAsync",
+      "kind": "method",
+      "componentChange": "new or changed authored body",
+      "line": 255,
+      "endLine": 264,
+      "sourceSha256": "4f58e4d89a018f3663834639ccbd7fd1c8869f8e341e1058bcb369c2f2e75697",
+      "callableSha256": "912efe2933ef4d6341509b5c7ad8481c66f1dafd5eddcacec0387b5ab76443f6",
+      "callableByteOffset": 12834,
+      "callableByteLength": 376,
+      "bodySha256": "68d427c1aa52d3bb91f74f7ae2d05607529c52fa2186e1d41bdd6ea2e20316b4",
+      "bodyByteOffset": 12910,
+      "bodyByteLength": 300,
+      "time": "O(T_reset)",
+      "auxiliarySpace": "O(S_reset + S_error)",
+      "assumptionsAndExternalCosts": "Preserves success/original non-cancellation failure and mirrors genuinely escaping OCE as canceled with its token. Caught cleanup/cancellation remains the existing reset AggregateException. Awaiting TCS cancellation does not promise the original OCE object/type.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureTab.xaml.cs",
+      "callable": "TextureTab.ResetSourceAsync",
+      "kind": "method",
+      "componentChange": "new or changed authored body",
+      "line": 268,
+      "endLine": 358,
+      "sourceSha256": "4f58e4d89a018f3663834639ccbd7fd1c8869f8e341e1058bcb369c2f2e75697",
+      "callableSha256": "7cd584823c5a5b58002d71efbfb6bb56567d7075d5fe827730ab833e0f983380",
+      "callableByteOffset": 13451,
+      "callableByteLength": 3600,
+      "bodySha256": "ffe415f278ad69ef0c3a36f50a9906868480e75900e05ba27ea1b1d26ffa295d",
+      "bodyByteOffset": 13494,
+      "bodyByteLength": 3557,
+      "time": "O(P^2 + R + W + T_drain + T_native + T_cleanup + T_export_retry)",
+      "auxiliarySpace": "O(P + R + W + S_drain + S_cleanup + S_error)",
+      "assumptionsAndExternalCosts": "Raw root is queued before native work/cancellation callbacks. Existing scan, count, preview, expansion and thumbnail drains finish before Own, allowing RunScan to attach marked child cleanup via the unchanged ExploreSourceLifetime.RetainFailedInput path. All remaining first handles register before old-failed RetryFailedAsync. Registry snapshots exclude active fresh handles; each captured fresh root then receives one attempt. New failures wait for later explicit reset. Queue List.Remove is linear; Shared dictionary admission usual expected O(1). Preserves current failure aggregation, count cancellation observation, failed child-before-root/lease order, and export retained-input retry AFTER root visit. Actual reader drain/held leases/callbacks/filesystem cleanup are external costs. No temp directory exists in this tab.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    }
+  ],
+  "declarations": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureTab.xaml.cs",
+      "declaration": "TextureTab._retiredSources",
+      "line": 51,
+      "endLine": 51,
+      "sourceSha256": "4f58e4d89a018f3663834639ccbd7fd1c8869f8e341e1058bcb369c2f2e75697",
+      "declarationSha256": "a90517b03f2383ee7c3a1def693211d688d435a5689bf33b59220da5cc881a43",
+      "declarationByteOffset": 2030,
+      "declarationByteLength": 63,
+      "review": "Pinned Shared failed-owner registry retains exact roots/running/failed attempts and forgets successful cleanup. Own is passive and does not invoke source callback."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureTab.xaml.cs",
+      "declaration": "TextureTab._pendingSourceRetirements",
+      "line": 52,
+      "endLine": 52,
+      "sourceSha256": "4f58e4d89a018f3663834639ccbd7fd1c8869f8e341e1058bcb369c2f2e75697",
+      "declarationSha256": "1b64f45319381c587d67ea409f2f06e5cb8a5b99eb1422c88be04b0e2beacd3b",
+      "declarationByteOffset": 2099,
+      "declarationByteLength": 76,
+      "review": "Raw pending roots survive prefix/native failures until existing readers drain. This queue is first-admission state, not a second manual failed-cleanup registry."
+    }
+  ],
+  "acceptancePending": [
+    "Windows compile and source/PDB correspondence at final consumer checkpoint.",
+    "Actual Texture held-reader lease drains before root retirement.",
+    "Old failures and fresh root are attempted independently once; fresh failure waits for explicit retry.",
+    "Synchronous reset callback joins published task without duplicate root cleanup.",
+    "Marked scan input remains before source/nested archive cleanup across canceled scan/reset.",
+    "Native source replacement, checks/focus, full-tab shutdown, codec/performance/platform/release."
+  ]
+}
