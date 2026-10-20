@@ -1,6 +1,6 @@
 # Native retirement probe
 
-Actual R6/R7/R8 probe-only graph, build and source/payload binding pass. Native Audio9 is **not accepted**: R8 reaches the probe window but fails constructing the actual tab before any observations. Earlier video/bitmap evidence does not qualify audio.
+Actual R9 application/probe builds, exact graph and source/payload binding pass. Native Audio9 is **not accepted**: the actual tab constructs and two observations pass, but synchronous-reset reentry observation3 fails and six remain unreached. A failure-only diagnostic successor is unbuilt/unexecuted. Earlier video/bitmap evidence does not qualify audio.
 
 The transitive-reference correction passed the exact app/RID-empty path/count/hash gate at R6; probe-only Full compilation reported23warnings/0errors in31.97s. The retained app and dependency payloads were not rebuilt or changed.
 The retained `gui-source-r3/windows-probe-build.log` reports WMC1006 for RID-specific
@@ -81,6 +81,35 @@ existing ancestor-load and explicitly owned unopened-menu fixtures are reusable
 mechanism coverage, not NMT acceptance. Full tab context does not automatically
 adopt detached menu targets without visual ancestry. Scoped raw-source/body
 evidence: [audio-localization-construction-20261020.json](../../../docs/complexity/audio-localization-construction-20261020.json).
+
+## R9 actual lifecycle result and diagnostic successor - October 20, 2026
+
+R9 builds/binds the localization repair at NMT `caacf744` (implementation
+`2d683fa3`), exact Shared `15d3458e`. Its purposeful application Full build passes
+293 warnings/0 errors in208.46s, with zero changed-driver warnings and actual
+LiveText/AudioConverterTab source/PE/PDB binding. The exact graph gate passes;
+the matching probe Full build passes23warnings/0errors in27.31s and four-document
+source/deployed binding. Two existing S3011 reflection findings remain separate
+source-quality debt; successful compilation does not clear them.
+
+Native PID53276 reaches the configured actual Audio tab. Empty-folder generation
+publication and the armed native reentry witness pass; observation3,
+`audio-synchronous-native-reset-reentry-joins-published-marker`, fails and six
+later observations are unreached. Exit1 is normal: no timeout/forced termination,
+empty stderr, process absent, lease released and no cleanup failures. Audio9
+is not accepted. The receipt omits the individual callback-count, timing,
+callback-exception and task-identity values, so which conjunct failed is unknown.
+No production reset defect or behavioral cause is established.
+
+The probe-only successor adds those four values only when the original combined
+Check fails. Its exact name/boolean, nonthrowing callback, nine-observation
+inventory, deadlines, cleanup and JSON schema remain unchanged. The original
+Check exception remains the inner exception in the existing managed failure
+receipt; no console/stderr write or native-ABI exception is added. This diagnostic
+source is **UNBUILT/UNEXECUTED** and does not repair or accept the failing behavior.
+
+Actual R9 references/hashes and the single-callable source review are in
+[audio-reset-reentry-diagnostics-20261020.json](../../../docs/complexity/audio-reset-reentry-diagnostics-20261020.json).
 
 The existing executable accepts a new JSON receipt path followed by at most one optional mode:
 
