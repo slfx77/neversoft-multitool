@@ -194,12 +194,26 @@ public sealed class DspAudioSourceTests
         using var input = new MemoryStream(bytes, writable: false);
         var source = new DspAudioSource(input, leaveOpen: true, cancellationToken: Token);
         long frames = 0;
-        int read;
-        while ((read = source.ReadAsync(buffer, Token).GetAwaiter().GetResult()) != 0)
+        while (true)
         {
+            var pending = source.ReadAsync(buffer, Token);
+            if (!pending.IsCompleted)
+            {
+                throw new InvalidOperationException("DSP allocation witness requires synchronous read completion.");
+            }
+            var read = pending.GetAwaiter().GetResult();
+            if (read == 0)
+            {
+                break;
+            }
             frames += read;
         }
-        source.DisposeAsync().GetAwaiter().GetResult();
+        var retirement = source.DisposeAsync();
+        if (!retirement.IsCompleted)
+        {
+            throw new InvalidOperationException("Borrowed DSP allocation witness requires synchronous retirement.");
+        }
+        retirement.GetAwaiter().GetResult();
         return frames;
     }
 
@@ -249,12 +263,35 @@ public sealed class DspAudioSourceTests
         public override bool CanRead => _inner.CanRead;
         public override bool CanWrite => false;
         public override bool CanSeek => ExposeSeek && _inner.CanSeek;
-        public override long Length => LengthFailure is { } failure ? throw failure :
-            ExposeSeek ? _inner.Length : throw new NotSupportedException();
+        public override long Length
+        {
+            get
+            {
+                if (LengthFailure is { } failure)
+                {
+                    throw failure;
+                }
+                if (!ExposeSeek)
+                {
+                    throw new NotSupportedException();
+                }
+                return _inner.Length;
+            }
+        }
         public override long Position
         {
-            get => PositionFailure is { } failure ? throw failure :
-                ExposeSeek ? _inner.Position : throw new NotSupportedException();
+            get
+            {
+                if (PositionFailure is { } failure)
+                {
+                    throw failure;
+                }
+                if (!ExposeSeek)
+                {
+                    throw new NotSupportedException();
+                }
+                return _inner.Position;
+            }
             set
             {
                 if (PositionFailure is { } failure)

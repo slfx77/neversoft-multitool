@@ -114,6 +114,7 @@ public sealed class DspPlaybackPreparationTests
     public async Task PreCanceledPreparationDoesNotOpenOriginalSource()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        // Pre-cancel synchronously so admission observes cancellation before any source open.
         cancellation.Cancel();
         using var source = new WavePassThroughTestSource("fallwater", () => throw new InvalidOperationException("unexpected open"));
 

@@ -13,10 +13,10 @@ public sealed class DspMediaDecoderProviderTests
     [Fact]
     public async Task ExtensionlessContentUsesSharedDecoderWithIndependentAnalysisCursor()
     {
-        using var scratch = new TempDirectory();
+        using var scratch = new CompressedAudioCancellationDirectory();
         var path = Path.Combine(scratch.Path, "fallwater");
         var bytes = DspAudioSourceTests.BuildData();
-        File.WriteAllBytes(path, bytes);
+        await File.WriteAllBytesAsync(path, bytes, Token);
         var provider = new DspMediaDecoderProvider();
         var input = new MediaDecoderInput(path, "archive/path/duplicate.anything");
         await using var playback = Assert.IsType<PcmDecodedMediaDecoder>(await provider.TryOpenAsync(input, Token));
@@ -37,7 +37,7 @@ public sealed class DspMediaDecoderProviderTests
         Assert.Equal(new DecodedMediaPosition(end, playback.Selection),
             await playback.SeekAsync(new DecodedMediaSeekRequest(end, playback.Selection), Token));
         Assert.Equal(0, (await playback.ReadAudioAsync(first, Token)).FrameCount);
-        Assert.Equal(bytes, File.ReadAllBytes(path));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(path, Token));
     }
 
     [Theory]
