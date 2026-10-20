@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scope": "DSP direct native playback: bounded authored-pass application source reusing Shared PCM decoder, staging and ownership",
-  "status": "R7_JOINED_TEST_ONLY_REPAIRS_UNBUILT_UNEXECUTED_RUNTIME_R2_RETAINED",
+  "status": "R8_ONE_LITERAL_TEST_REPAIR_UNBUILT_UNEXECUTED_RUNTIME_R2_RETAINED",
   "baseCommit": "026f2d50798998d18155bafd58a6a672e221903e",
   "createdUtc": "2026-10-20T17:51:40.882106+00:00",
   "sharedPin": "f35c58a928549ae178ce27a8dd3570082e9e805e",
@@ -1715,8 +1715,8 @@
       "beforeGitBlobSha256": null,
       "baselineSourceSha256": "2f72d311e9c4d747b058399f646a29bc5128a707afd01ce12d0444914b29e54c",
       "baselineEvidence": "Immutable qualification-r6/inputs.json raw source hash; no Git read performed",
-      "sha256": "8b01030fcf02c314ea773ef7974df9b2d7d41fa7ec8b3368b2858805f55ddf8f",
-      "bytes": 30255,
+      "sha256": "017a314025d14c86ed6cdad821551365506a97be17538c499782d6d49531fcca",
+      "bytes": 30274,
       "parserRecoveryNodes": 0,
       "baselineParserRecoveryNodes": 0,
       "changedOrNewCallables": [
@@ -1736,8 +1736,8 @@
           "line": 95,
           "endLine": 142,
           "byteOffset": 6401,
-          "byteLength": 3962,
-          "sha256": "fee3fe2d1f935da5f4047f70cec46c2b3758a04a11dfa0bc96f11d27ce7eae13",
+          "byteLength": 3981,
+          "sha256": "501fb77cab385c65cc445b2bac136b0137e2bbc3834d8c73e10198a6f0597e23",
           "costProfile": "sourceTextContract"
         },
         {
@@ -1745,7 +1745,7 @@
           "kind": "method_declaration",
           "line": 144,
           "endLine": 173,
-          "byteOffset": 10371,
+          "byteOffset": 10390,
           "byteLength": 1855,
           "sha256": "d3951ab771df756e6dedd5b6ec0ea71de5d2834fae1d29a142e7f29ecda5c851",
           "costProfile": "sourceTextContract"
@@ -1755,7 +1755,7 @@
           "kind": "method_declaration",
           "line": 176,
           "endLine": 223,
-          "byteOffset": 12359,
+          "byteOffset": 12378,
           "byteLength": 3936,
           "sha256": "f7d9d35f068c58e436a955de7eac946c14f679f6887df7468b12d85a45c7cc15",
           "costProfile": "sourceTextContract"
@@ -1765,7 +1765,7 @@
           "kind": "method_declaration",
           "line": 226,
           "endLine": 265,
-          "byteOffset": 16442,
+          "byteOffset": 16461,
           "byteLength": 3212,
           "sha256": "24013172ff3af95a7157a858100f32b672589f2595e0161344bcf9cb42494138",
           "costProfile": "sourceTextContract"
@@ -1775,7 +1775,7 @@
           "kind": "method_declaration",
           "line": 268,
           "endLine": 310,
-          "byteOffset": 19793,
+          "byteOffset": 19812,
           "byteLength": 3648,
           "sha256": "93ae02be235567c5647961e6bf2f2388e49778e8971abc5abcbd71bdb0048a7f",
           "costProfile": "sourceTextContract"
@@ -1785,7 +1785,7 @@
           "kind": "method_declaration",
           "line": 314,
           "endLine": 324,
-          "byteOffset": 23660,
+          "byteOffset": 23679,
           "byteLength": 871,
           "sha256": "3d46045f9201e8a0150aa7f214a48c92ce9ddc47fd8a01c9b5e095dec7bb4516",
           "costProfile": "sourceTextContract"
@@ -1795,7 +1795,7 @@
           "kind": "method_declaration",
           "line": 370,
           "endLine": 371,
-          "byteOffset": 28291,
+          "byteOffset": 28310,
           "byteLength": 154,
           "sha256": "abd478546cde0ea29c1febdbcd277d84e38d6ee603bc298519b6796cc0794cea",
           "costProfile": "sourceTextContract"
@@ -1933,7 +1933,11 @@
     "testCompilerR4Retained": true,
     "rawSourceQualityR4": false,
     "sourceQualityWithExceptionsR4": true,
-    "windowsBuild": false
+    "windowsBuild": false,
+    "testCompilerR7Retained": true,
+    "sourceIdentity": false,
+    "rawSourceQualityR7": false,
+    "sourceQualityWithExceptionsR7": true
   },
   "parserLimit": "Syntax parser is not the C# compiler or analyzer; UI grammar recovery is inherited and compared with the exact base.",
   "qualificationAttempts": [
@@ -2036,9 +2040,44 @@
         "staleRoutingSourceContracts": 6
       },
       "evidence": "qualification-r6/case-result.json"
+    },
+    {
+      "sourceCommit": "0caad404354d2f370b9dd74e5f0a7b5dcc25e609",
+      "stage": "portable test build R7",
+      "warnings": 636,
+      "errors": 0,
+      "elapsedSeconds": 119.05,
+      "result": "ACCEPTED_WITH_FOUR_EXACT_TEST_EXCEPTIONS",
+      "rawQualityAccepted": false,
+      "exceptionCount": 4,
+      "actionableFindingCount": 0,
+      "qualityWithExceptionsAccepted": true,
+      "reportedBy": "root"
+    },
+    {
+      "sourceCommit": "0caad404354d2f370b9dd74e5f0a7b5dcc25e609",
+      "stage": "portable tests R7",
+      "result": "FAILED_166_PASS_1_FAIL",
+      "expectedCases": 167,
+      "actualMethods": 81,
+      "tests": 167,
+      "passed": 166,
+      "failed": 1,
+      "skipped": 0,
+      "elapsedSeconds": 1.798,
+      "exitCode": 2,
+      "processId": 68556,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "all30NewCasesPassed": true,
+      "soleFailure": "Existing CLI payload source-contract assertion omitted caller cancellationToken already forwarded by production.",
+      "sourceBindingDocuments": 19,
+      "sourceBindingOccurrences": 29,
+      "sourceBindingExecuted": false,
+      "evidence": "qualification-r7/case-result.json"
     }
   ],
-  "currentRepair": "R7 provider fixtures use absolute prepared paths and a basename original filename; six stale routing-contract facts and their forwarding/whitespace helpers now assert current direct DSP/source-last ownership and retained conversion routing. Preserve all30newcases/21methods and167cases/81methods, literal assertions, original errors/tokens and four exact intentional diagnostics. Production runtime is unchanged.",
+  "currentRepair": "R8 changes one existing CLI payload expectation to include the caller cancellationToken already forwarded by production. This strengthens the unchanged routing assertion; no production edit, skipped case, new exception or other test action/value change. Same 167 cases / 81 methods and 30 new cases / 21 methods.",
   "affectedPortableCohort": {
     "expectedCases": 167,
     "expectedMethods": 81,
@@ -2050,7 +2089,7 @@
     "path": "docs/validation/dsp-direct-playback-test-exceptions-20261020.json",
     "sha256": "e0559b9cf14f8c4cab2ee6a7aa8c0197888332a2d2fc1694ccf5e02e652ce6e6",
     "count": 4,
-    "status": "FOUR_R4_MATCHED_SITES_RETAINED_R7_UNBUILT"
+    "status": "FOUR_R7_MATCHED_SITES_RETAINED_R8_UNBUILT"
   },
   "rawSourceTextDependencies": [
     {
@@ -2116,5 +2155,19 @@
     },
     "overallAccepted": false,
     "currentR7Executed": false
+  },
+  "historicalR7Execution": {
+    "all30NewCasesPassed": true,
+    "wholeCohort": {
+      "tests": 167,
+      "passed": 166,
+      "failed": 1,
+      "skipped": 0,
+      "durationSeconds": 1.798
+    },
+    "actualMethods": 81,
+    "overallAccepted": false,
+    "sourceBindingExecuted": false,
+    "currentR8Executed": false
   }
 }
