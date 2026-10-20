@@ -1,6 +1,6 @@
 # Native retirement probe
 
-Actual R9 application/probe builds, exact graph and source/payload binding pass. Native Audio9 is **not accepted**: the actual tab constructs and two observations pass, but synchronous-reset reentry observation3 fails and six remain unreached. A failure-only diagnostic successor is unbuilt/unexecuted. Earlier video/bitmap evidence does not qualify audio.
+Actual R9 application/probe builds, exact graph and source/payload binding pass. Native Audio9 is **not accepted**: R9 and the actual R10 diagnostic run both record two observations passed, synchronous-reset reentry observation3 failed and six unreached. The current callback witness correction is unbuilt/unexecuted. Earlier video/bitmap evidence does not qualify audio.
 
 The transitive-reference correction passed the exact app/RID-empty path/count/hash gate at R6; probe-only Full compilation reported23warnings/0errors in31.97s. The retained app and dependency payloads were not rebuilt or changed.
 The retained `gui-source-r3/windows-probe-build.log` reports WMC1006 for RID-specific
@@ -106,10 +106,38 @@ Check fails. Its exact name/boolean, nonthrowing callback, nine-observation
 inventory, deadlines, cleanup and JSON schema remain unchanged. The original
 Check exception remains the inner exception in the existing managed failure
 receipt; no console/stderr write or native-ABI exception is added. This diagnostic
-source is **UNBUILT/UNEXECUTED** and does not repair or accept the failing behavior.
+source was **UNBUILT/UNEXECUTED** at checkpoint `1c01c7af`; its actual R10 result
+below retains the original failed assertion and does not repair or accept the behavior.
 
 Actual R9 references/hashes and the single-callable source review are in
 [audio-reset-reentry-diagnostics-20261020.json](../../../docs/complexity/audio-reset-reentry-diagnostics-20261020.json).
+
+## R10 diagnostic result and callback witness correction - October 20, 2026
+
+Actual R10 preserves the failed observation and records `callbacks=3`,
+`callbackBeforeReturn=True`, `callbackFailure=none` and `sameTask=True`.
+The exact-one count was the observed failing conjunct. Timing and task-identity
+fields were overwritten by later callbacks, so those final values do not prove
+that every earlier callback joined correctly. No callback exception was recorded.
+R10 remains2pass/1fail/
+6unreached, normal exit1, process absent and lease released. Its original result
+and exit receipts remain in canonical Shared
+`TestOutput/nmt-native-audio-retirement-20261020/probe-r10-reset-diagnostics/`.
+
+The source-only fixture correction requires at least one notification and checks
+every observed callback: all must enter before the outer call returns, none may
+throw, and every returned task must reference the first retained task. That first
+task must also reference the outer reset task. AND accumulators, a count, the
+first task and first exception keep O(1) witness storage; the native callback
+still neither throws nor awaits. Native notification multiplicity is incidental;
+the synchronous published-task contract remains strict for every callback.
+
+All nine observation names, witness arming, held-lease/failure/retry scenarios,
+deadlines and cleanup remain unchanged. This is a probe-fixture correction,
+**UNBUILT/UNEXECUTED**, with no production lifecycle repair or new acceptance.
+Every-callback behavior requires the corrected native probe to run. Scoped
+source/range evidence is in
+[audio-native-reentry-witness-20261020.json](../../../docs/complexity/audio-native-reentry-witness-20261020.json).
 
 The existing executable accepts a new JSON receipt path followed by at most one optional mode:
 

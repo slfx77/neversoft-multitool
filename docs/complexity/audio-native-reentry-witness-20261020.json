@@ -1,0 +1,138 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-20T11:46:45.343622+00:00",
+  "baseCommit": "a4f3884c9ed9e5dfa649c0c84a7da73bd23162e9",
+  "status": "SOURCE ONLY: probe-fixture correction UNBUILT / UNEXECUTED; no production lifecycle fix or native acceptance.",
+  "sharedPin": "15d3458e67a4feb407f10175684ff40049069606",
+  "scope": "Exactly CheckAudioSynchronousResetAsync and its existing nested native callback, plus probe README/audio note. No production code, new tests, scenario/deadline/cleanup changes.",
+  "rangeMethodology": "Zero-based raw UTF-8 offsets, end exclusive; one-based inclusive lines. Exact source-range/hash/delta checks only; no SDK, compilation or execution.",
+  "sourceFile": {
+    "path": "tools/validation/video-browser-retirement-probe/AudioSourceRetirementChecks.cs",
+    "beforeSha256": "cbb13e9d6d19a5a3f40a5e2ce15f3432f729d400c41f924dfca88ca29aba96a9",
+    "sourceSha256": "18214124ad7df283552a23049edb9482b29372f228a4db06905c835320077029",
+    "beforeByteLength": 15843,
+    "byteLength": 16275
+  },
+  "callableCount": 2,
+  "reviews": [
+    {
+      "callable": "CheckAudioSynchronousResetAsync",
+      "before": {
+        "declaration": {
+          "startByte": 8056,
+          "endByteExclusive": 9839,
+          "startLine": 134,
+          "endLine": 174,
+          "sha256": "18c2e4e64af2c9f9144f5bda60a8bcaea0aedb3ebbb843cbcb823c503aa40e6d"
+        },
+        "body": {
+          "startByte": 8117,
+          "endByteExclusive": 9839,
+          "startLine": 135,
+          "endLine": 174,
+          "sha256": "e4edff1fabb5bd8d84fd0f4566a65a80ace365ec9d0ca49d092982eda3000c6f"
+        }
+      },
+      "current": {
+        "declaration": {
+          "startByte": 8067,
+          "endByteExclusive": 10271,
+          "startLine": 134,
+          "endLine": 191,
+          "sha256": "8ab705c1a0f024d067ba4a3b1146696ae094f487d113fcab861a90ece94d231f"
+        },
+        "body": {
+          "startByte": 8128,
+          "endByteExclusive": 10271,
+          "startLine": 135,
+          "endLine": 191,
+          "sha256": "32b11e2d4a4eaa4ac55df751be0875284903bd833988bd065da9c07b8bda5d76"
+        }
+      },
+      "timeBound": "O(C)+D, C native callback count and D existing reset/drain/dispatch costs. Failure-only managed diagnostic formatting adds O(E) for first-exception text.",
+      "additionalSpaceBound": "O(1) witness state: count, booleans, first task and first exception. Failure diagnostic text O(E); no unbounded event list.",
+      "contract": "At least one callback; every callback begins before outer return, every returned task references the first retained task, no callback exception, retained task references outer.",
+      "reviewStatus": "Source reviewed; corrected every-callback behavior requires a new native run."
+    },
+    {
+      "callable": "CheckAudioSynchronousResetAsync.IsEnabledCallback",
+      "kind": "existing nested lambda",
+      "before": {
+        "startByte": 8654,
+        "endByteExclusive": 8871,
+        "startLine": 145,
+        "endLine": 151,
+        "sha256": "a7fc52a8eca11d676c8aa70350b84722cbc774a0a98c48ad3eb1283bbd8cd6c5"
+      },
+      "current": {
+        "startByte": 8691,
+        "endByteExclusive": 9230,
+        "startLine": 146,
+        "endLine": 166,
+        "sha256": "5128e1b0aaa1b76f22b049452ce001a51d63ae0ea5ef8fc5f04292a2f5f837a3"
+      },
+      "timeBound": "O(1)+R per callback; R existing production reset-call cost, with no await.",
+      "additionalSpaceBound": "O(1): first successful task, first exception and AND accumulators only.",
+      "contract": "AND timing at entry; call actual ResetAudioAsync once; retain first task and AND each later reference; retain first exception without throwing across native ABI.",
+      "reviewStatus": "Source reviewed; no callback/native/process invocation performed."
+    }
+  ],
+  "preservation": {
+    "allNineModeObservationNamesAndOrderUnchanged": true,
+    "eightAudioCheckLiteralsInThisFileUnchanged": [
+      "audio-actual-empty-folder-generation-published",
+      "audio-real-held-lease-keeps-original-readable-after-reset",
+      "audio-held-lease-release-retires-original",
+      "audio-first-failed-root-not-retried-or-temp-deleted",
+      "audio-old-failed-and-fresh-roots-attempted-independently-once",
+      "audio-explicit-retry-closes-roots-once-before-temp-deletion",
+      "audio-native-reentry-witness-armed",
+      "audio-synchronous-native-reset-reentry-joins-published-marker"
+    ],
+    "allBytesOutsideChangedMethodAndItsXmlUnchanged": true,
+    "witnessArmingStatementsUnchanged": true,
+    "tenSecondWaitUnchanged": true,
+    "unregisterFinallyUnchanged": true,
+    "sourceHeldLeaseFailureRetryAndCleanupBodiesRawByteIdentical": true,
+    "productionCodeNotEdited": true,
+    "publicApiNotEdited": true,
+    "noNewTests": true,
+    "liveSndHeadPreserved": "a4f3884c9ed9e5dfa649c0c84a7da73bd23162e9"
+  },
+  "actualR10": {
+    "diagnosticSourceCommit": "1c01c7af7207db5f34b41b7a15d5611384bd7735",
+    "retainedApplicationCommit": "caacf744dcae55925bceca82bfe34f846742b269",
+    "passed": 2,
+    "failed": 1,
+    "unreached": 6,
+    "callbacks": 3,
+    "recordedFinalCallbackBeforeReturn": true,
+    "recordedCallbackFailure": "none",
+    "recordedFinalSameTask": true,
+    "interpretation": "Exact count1 was the observed failing conjunct. Timing/task identity were overwritten by later callbacks; those final values do not prove every earlier callback joined. No callback exception was recorded. Corrected every-callback contract remains unqualified.",
+    "exitCode": 1,
+    "processAbsent": true,
+    "leaseReleased": true,
+    "originalReceiptsPreserved": {
+      "audio-reset-native-1.json": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r10-reset-diagnostics\\audio-reset-native-1.json",
+        "sha256": "ec7dd92f87a5e7b1f605829bf6c12c40b543e55cf7e32b1f93b8e2dc35e9e3a6"
+      },
+      "audio-reset-native-1-exit.json": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r10-reset-diagnostics\\audio-reset-native-1-exit.json",
+        "sha256": "4fd2db09078068d6df61d307987007f859e917c5afb460c5faa9ebc02c99efaf"
+      }
+    }
+  },
+  "historicalReview": {
+    "path": "docs/complexity/audio-reset-reentry-diagnostics-20261020.json",
+    "sha256": "1cff1050851c481522beccd002c4656c0b0d7baef9be282ce18ac9ee078a497c",
+    "meaning": "Original diagnostic-only source ranges/status and R9 evidence remain historical, not rewritten or relabeled."
+  },
+  "limits": [
+    "Authored fixture correction of incidental native notification multiplicity, with the synchronous published-task contract retained for every callback.",
+    "Original R9/R10 failures remain historical; no production reset defect or lifecycle repair is established.",
+    "No SDK/test/native/GUI/process/slot/queue/seal/index/commit/mailbox action. Live portable SND inputs and HEAD remain unchanged."
+  ]
+}
