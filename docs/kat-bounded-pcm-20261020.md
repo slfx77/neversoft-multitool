@@ -1,14 +1,13 @@
 # Bounded selected-KAT PCM candidate
 
-**CURRENT TEST CORRECTION SOURCE ONLY - UNBUILT / UNEXECUTED.** Base NMT checkpoint:
+**ACTUAL R3 PORTABLE QUALIFICATION ACCEPTED.** Base NMT checkpoint:
 `dfcfeb40529acec7edae83a7afb95da893cdc3bc`; Shared pin:
 `15d3458e67a4feb407f10175684ff40049069606`. Scope is KatExtractor.cs,
 new KatBoundedPcmTests.cs, this note and the
 [scoped callable ledger](complexity/kat-bounded-pcm-20261020.json).
-No SDK, build, test discovery/execution, native, admission, queue, benchmark,
-pin or probe change is part of the current correction. The actual R1/R2
-compilations and gate outcomes are recorded below; a source checkpoint alone
-does not qualify its implementation or tests.
+This documentation update performs no SDK, tests, native, admission, queue,
+benchmark, pin or probe change. Actual R1/R2 failures remain below; terminal R3
+qualification is recorded separately at the end.
 
 Single and batch export replace complete selected-entry encoded/decoded arrays
 with one bounded observation pass and one bounded PCM pass over the existing
@@ -62,7 +61,7 @@ post-close cancellation check; batch retains its existing next-entry/outer
 checks. New bounded read/decode checks can observe cancellation while writing,
 leaving a partial current file under the existing direct-output policy.
 
-The new source declares eleven test methods / 38 cases, all **unexecuted**:
+The new source declares eleven test methods / 38 cases, now passed within R3:
 four encoding tags across both real flows and multiple windows; golden AICA
 ordering/clamp samples; actual short-prefix/EOF handling; zero and odd-tail
 rules; late errors despite skip candidates; negative size casts; rate-validation
@@ -97,7 +96,7 @@ their order/sizes; all input, decode, output and cancellation statements remain.
 The exact three-edit raw-source roundtrip, unchanged other bodies/public headers
 and refreshed ranges/hashes are recorded in M6. No tests or API were added. This runtime correction subsequently passed the R2
 portable-runtime SDK/owned-warning gate described below. R1 receipts/freeze remain
-unchanged; the current test-only correction has no new SDK acceptance.
+unchanged; the test-only correction had no SDK acceptance at that checkpoint.
 
 The preserved R2 receipts at `qualification-r2`, NMT `64b76699`, record runtime
 SDK exit0,315 warnings,zero errors,2m33.61s and zero owned findings: its runtime
@@ -110,7 +109,22 @@ The current KAT test correction forwards `TestContext.Current.CancellationToken`
 at nine ordinary default-token calls and braces eight statements. Deliberately
 injected `cancellation.Token`, every assertion/attribute/expected value and failure
 order remain. Eleven methods/38 declared cases are unchanged; no suppression,
-runtime or public API change is made. The test correction is **UNBUILT /
-UNEXECUTED**. Current exact hashes/ranges and unchanged analytical costs are in M6;
-R2 receipts, freeze and qualified runtime bytes are preserved without rerunning SDK
-or workloads.
+runtime or public API change is made. At that source-only checkpoint the test
+correction was **UNBUILT / UNEXECUTED**. Exact source review hashes/ranges and
+analytical costs remain in M6; R2 receipts, freeze and runtime bytes are preserved.
+
+R3 at NMT `2d683fa3` completed the test-only Full build: SDK exit0,632 warnings,
+zero errors,102.70s and zero changed-source findings. All154 selected cases passed
+across76 methods,zero failed/skipped,2.829s, with normal exit, process absence and
+released lease. This includes 38 new KAT cases across 11 methods. Final functional,
+source-identity,source-quality and overall acceptance are all true.
+
+Passive binding confirms13 unique source documents/17 occurrences,one new test
+PE/PDB pair,two retained NMT runtime pairs and eight retained Shared identity pairs.
+Runtime was not rebuilt: the original accepted R2 `64b76699` receipt is retained.
+The [R3 final binding receipt](../../Multitool.Shared/TestOutput/nmt-vab-kat-bounded-pcm-20261020/qualification-r3/source-correspondence.json)
+has SHA256 `6d7dc6ca185cb1fa3bb169cee9de13e0b813c535261bba386bba48aad5587fbb`;
+M6 records the seal and every receipt/log hash. Prior R1/R2 failures, source review
+hashes and compatibility limits remain historical. This selected portable result
+does not establish Windows/native/GUI,corpus,performance or application-wide memory
+acceptance.
