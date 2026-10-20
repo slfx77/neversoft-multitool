@@ -22,7 +22,7 @@ public sealed class VabBoundedPcmTests
         using var cursor = new GuardedBankStream(bank, bank.Length, start, 37);
         var destination = Path.Combine(output.Path, "actual");
 
-        var actual = Extract(cursor, batch, destination, 32000);
+        var actual = Extract(cursor, batch, destination, 32000, cancellationToken: TestContext.Current.CancellationToken);
 
         var expected = WriteExpected(bank.AsSpan(start), output.Path, 32000);
         Assert.Equal(batch ? Path.Combine(destination, "bank", "001.wav") : Path.Combine(destination, "bank_001.wav"), actual);
@@ -87,8 +87,10 @@ public sealed class VabBoundedPcmTests
             using var cursor = new GuardedBankStream(actual, complete.Length, start, 3);
             var destination = Path.Combine(output.Path, batch ? "batch" : "single");
             var path = batch
-                ? Extract(cursor, true, destination, 0, allowEmpty: actualBytes < SpuAdpcm.BlockSize)
-                : VabExtractor.ExtractSingleToWavFromStream(cursor, "bank", 1, destination, 0);
+                ? Extract(cursor, true, destination, 0, allowEmpty: actualBytes < SpuAdpcm.BlockSize,
+                    cancellationToken: TestContext.Current.CancellationToken)
+                : VabExtractor.ExtractSingleToWavFromStream(cursor, "bank", 1, destination, 0,
+                    TestContext.Current.CancellationToken);
 
             Assert.Equal(1, cursor.EofReads);
             Assert.True(cursor.CanRead);
@@ -122,7 +124,8 @@ public sealed class VabBoundedPcmTests
         };
         var destination = Path.Combine(output.Path, "unopened");
 
-        var failure = Assert.Throws<IOException>(() => Extract(cursor, batch, destination, 0));
+        var failure = Assert.Throws<IOException>(() =>
+            Extract(cursor, batch, destination, 0, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Same(original, failure);
         Assert.True(cursor.PayloadBytesRead > SpuAdpcm.BlockSize);
@@ -145,7 +148,10 @@ public sealed class VabBoundedPcmTests
         {
             AfterRead = position =>
             {
-                if (position > start + SpuAdpcm.BlockSize) cancellation.Cancel();
+                if (position > start + SpuAdpcm.BlockSize)
+                {
+                    cancellation.Cancel();
+                }
             }
         };
         var destination = Path.Combine(output.Path, "unopened");
@@ -198,7 +204,7 @@ public sealed class VabBoundedPcmTests
         };
 
         var failure = Assert.Throws<IOException>(() =>
-            VabExtractor.ExtractToWavFromStream(cursor, "bank", output.Path, 0));
+            VabExtractor.ExtractToWavFromStream(cursor, "bank", output.Path, 0, TestContext.Current.CancellationToken));
 
         Assert.Same(original, failure);
         Assert.Equal(File.ReadAllBytes(WriteExpected(bank.AsSpan(start, 16), output.Path, 44100)),
@@ -235,7 +241,7 @@ public sealed class VabBoundedPcmTests
         BinaryPrimitives.WriteInt32BigEndian(vag.AsSpan(16), 28000);
         encoded.CopyTo(vag.AsSpan(48));
 
-        var result = VagDecoder.ConvertToWav(vag, "standalone", output.Path);
+        var result = VagDecoder.ConvertToWav(vag, "standalone", output.Path, 0, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(File.ReadAllBytes(WriteExpected(encoded, output.Path, 28000)),
@@ -326,16 +332,34 @@ public sealed class VabBoundedPcmTests
             ObjectDisposedException.ThrowIf(!CanRead, this);
             MaximumRequestedBytes = Math.Max(MaximumRequestedBytes, buffer.Length);
             Assert.InRange(buffer.Length, 0, 64 * 1024);
-            if (buffer.IsEmpty) return 0;
+            if (buffer.IsEmpty)
+            {
+                return 0;
+            }
             var before = Position;
-            if (before >= FailureOffset) throw Failure ?? new IOException("Unexpected fixture failure boundary.");
+            if (before >= FailureOffset)
+            {
+                throw Failure ?? new IOException("Unexpected fixture failure boundary.");
+            }
             var count = (int)Math.Min(Math.Min(buffer.Length, _maximumRead), FailureOffset - before);
             var read = (int)Math.Min(count, Math.Max(0, _bytes.LongLength - before));
-            if (read > 0) _bytes.AsSpan((int)before, read).CopyTo(buffer);
+            if (read > 0)
+            {
+                _bytes.AsSpan((int)before, read).CopyTo(buffer);
+            }
             Position = before + read;
-            if (read == 0) EofReads++;
-            if (before >= _payloadStart) PayloadBytesRead += read;
-            if (read > 0) AfterRead?.Invoke(Position);
+            if (read == 0)
+            {
+                EofReads++;
+            }
+            if (before >= _payloadStart)
+            {
+                PayloadBytesRead += read;
+            }
+            if (read > 0)
+            {
+                AfterRead?.Invoke(Position);
+            }
             return read;
         }
 

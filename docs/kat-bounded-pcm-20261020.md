@@ -1,13 +1,13 @@
 # Bounded selected-KAT PCM candidate
 
-**SOURCE ONLY - UNBUILT / UNEXECUTED.** Base NMT checkpoint:
+**CURRENT TEST CORRECTION SOURCE ONLY - UNBUILT / UNEXECUTED.** Base NMT checkpoint:
 `dfcfeb40529acec7edae83a7afb95da893cdc3bc`; Shared pin:
 `15d3458e67a4feb407f10175684ff40049069606`. Scope is KatExtractor.cs,
 new KatBoundedPcmTests.cs, this note and the
 [scoped callable ledger](complexity/kat-bounded-pcm-20261020.json).
 No SDK, build, test discovery/execution, native, admission, queue, benchmark,
-pin or probe change is part of the current correction. The actual prior R1
-compilation and rejected gate are recorded below; a source checkpoint alone
+pin or probe change is part of the current correction. The actual R1/R2
+compilations and gate outcomes are recorded below; a source checkpoint alone
 does not qualify its implementation or tests.
 
 Single and batch export replace complete selected-entry encoded/decoded arrays
@@ -95,6 +95,22 @@ parameter name, validation order and body. The PCM multiplier becomes simple
 if/else statements:4 for AICA,2 for PCM8,1 otherwise. Both array allocations keep
 their order/sizes; all input, decode, output and cancellation statements remain.
 The exact three-edit raw-source roundtrip, unchanged other bodies/public headers
-and refreshed ranges/hashes are recorded in M6. No tests or API were added. This
-correction remains **UNBUILT / UNEXECUTED**; R1 receipts/freeze are unchanged, and
-no retry or SDK work was performed.
+and refreshed ranges/hashes are recorded in M6. No tests or API were added. This runtime correction subsequently passed the R2
+portable-runtime SDK/owned-warning gate described below. R1 receipts/freeze remain
+unchanged; the current test-only correction has no new SDK acceptance.
+
+The preserved R2 receipts at `qualification-r2`, NMT `64b76699`, record runtime
+SDK exit0,315 warnings,zero errors,2m33.61s and zero owned findings: its runtime
+gate accepted. The test-project SDK also exited0,662 warnings,zero errors,1m56.64s,
+but the strict gate rejected30 findings in the two new test files (17 KAT,13 VAB):
+xUnit1051 default-token calls and IDE0011 statement braces. No154-case run or
+source binding followed. These actual compile outcomes do not qualify the tests.
+
+The current KAT test correction forwards `TestContext.Current.CancellationToken`
+at nine ordinary default-token calls and braces eight statements. Deliberately
+injected `cancellation.Token`, every assertion/attribute/expected value and failure
+order remain. Eleven methods/38 declared cases are unchanged; no suppression,
+runtime or public API change is made. The test correction is **UNBUILT /
+UNEXECUTED**. Current exact hashes/ranges and unchanged analytical costs are in M6;
+R2 receipts, freeze and qualified runtime bytes are preserved without rerunning SDK
+or workloads.

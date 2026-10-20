@@ -31,7 +31,7 @@ public sealed class KatBoundedPcmTests
         using var cursor = new GuardedKatStream(bank, bank.Length, start, 31);
         var destination = Path.Combine(output.Path, "actual");
 
-        var actual = Extract(cursor, batch, destination, expectedFiles: 1);
+        var actual = Extract(cursor, batch, destination, expectedFiles: 1, TestContext.Current.CancellationToken);
 
         Assert.NotNull(actual);
         Assert.Equal(batch ? Path.Combine(destination, "bank", "000.wav") : Path.Combine(destination, "bank_000.wav"), actual);
@@ -54,7 +54,7 @@ public sealed class KatBoundedPcmTests
         var actual = KatExtractor.ExtractSingleToWav(Bank([encoded], [4]), "bank", 0, output.Path);
 
         Assert.NotNull(actual);
-        Assert.Equal(samples, KatExtractor.DecodeAicaAdpcm(encoded));
+        Assert.Equal(samples, KatExtractor.DecodeAicaAdpcm(encoded, TestContext.Current.CancellationToken));
         Assert.Equal(File.ReadAllBytes(Expected(samples, output.Path)), File.ReadAllBytes(actual));
     }
 
@@ -79,7 +79,7 @@ public sealed class KatBoundedPcmTests
             using var cursor = new GuardedKatStream(truncated, complete.Length, start, 3);
             var destination = Path.Combine(output.Path, batch ? "batch" : "single");
 
-            var actual = Extract(cursor, batch, destination, samples.Length == 0 ? 0 : 1);
+            var actual = Extract(cursor, batch, destination, samples.Length == 0 ? 0 : 1, TestContext.Current.CancellationToken);
 
             Assert.Equal(1, cursor.EofReads);
             Assert.True(cursor.CanRead);
@@ -115,7 +115,7 @@ public sealed class KatBoundedPcmTests
         var bank = Bank([encoded], [bits]);
         using var cursor = new GuardedKatStream(bank, bank.Length, bank.Length - encoded.Length);
 
-        var actual = Extract(cursor, true, output.Path, kind == "odd-nonzero-tail" ? 1 : 0);
+        var actual = Extract(cursor, true, output.Path, kind == "odd-nonzero-tail" ? 1 : 0, TestContext.Current.CancellationToken);
 
         Assert.Equal(encoded.Length + (kind == "odd-nonzero-tail" ? 2 : 0), cursor.PayloadBytesRead);
         if (kind == "odd-nonzero-tail")
@@ -193,7 +193,7 @@ public sealed class KatBoundedPcmTests
         else
         {
             var failure = Assert.Throws<ArgumentOutOfRangeException>(() =>
-                KatExtractor.ExtractSingleFromStream(cursor, "bank", 0, destination));
+                KatExtractor.ExtractSingleFromStream(cursor, "bank", 0, destination, TestContext.Current.CancellationToken));
             Assert.Equal("count", failure.ParamName);
         }
         Assert.Equal(0, cursor.PayloadBytesRead);
@@ -219,12 +219,12 @@ public sealed class KatBoundedPcmTests
         if (kind == "nonempty")
         {
             var failure = Assert.Throws<ArgumentOutOfRangeException>(() =>
-                KatExtractor.ExtractSingleFromStream(cursor, "bank", 0, output.Path));
+                KatExtractor.ExtractSingleFromStream(cursor, "bank", 0, output.Path, TestContext.Current.CancellationToken));
             Assert.Equal("sampleRate", failure.ParamName);
         }
         else
         {
-            Assert.Null(KatExtractor.ExtractSingleFromStream(cursor, "bank", 0, output.Path));
+            Assert.Null(KatExtractor.ExtractSingleFromStream(cursor, "bank", 0, output.Path, TestContext.Current.CancellationToken));
         }
         Assert.Equal(encoded.Length, cursor.PayloadBytesRead);
         Assert.Equal(sentinel, File.ReadAllBytes(target));
@@ -245,7 +245,10 @@ public sealed class KatBoundedPcmTests
         {
             AfterRead = position =>
             {
-                if (position > start + 16) cancellation.Cancel();
+                if (position > start + 16)
+                {
+                    cancellation.Cancel();
+                }
             }
         };
         var destination = Path.Combine(output.Path, "unopened");
@@ -279,7 +282,7 @@ public sealed class KatBoundedPcmTests
         Assert.False(result.Success);
         Assert.Equal(0, result.SamplesWritten);
         Assert.Equal(original.Message, result.ErrorMessage);
-        Assert.Equal(File.ReadAllBytes(Expected(KatExtractor.DecodePcm16(first), output.Path)),
+        Assert.Equal(File.ReadAllBytes(Expected(KatExtractor.DecodePcm16(first, TestContext.Current.CancellationToken), output.Path)),
             File.ReadAllBytes(Path.Combine(output.Path, "bank", "000.wav")));
         Assert.False(File.Exists(Path.Combine(output.Path, "bank", "001.wav")));
         Assert.True(cursor.CanRead);
@@ -302,7 +305,8 @@ public sealed class KatBoundedPcmTests
         Assert.Equal(0, batch.PayloadBytesRead);
         Assert.False(Directory.Exists(Path.Combine(output.Path, "batch")));
         using var single = new GuardedKatStream(truncated, truncated.Length, 92);
-        Assert.NotNull(KatExtractor.ExtractSingleFromStream(single, "bank", 0, Path.Combine(output.Path, "single")));
+        Assert.NotNull(KatExtractor.ExtractSingleFromStream(single, "bank", 0, Path.Combine(output.Path, "single"),
+            TestContext.Current.CancellationToken));
     }
 
     /// <summary>Sparse names/rates, zero-size/rate skips and direct overwrite/truncation remain unchanged.</summary>
@@ -335,7 +339,10 @@ public sealed class KatBoundedPcmTests
     private static string? Extract(Stream stream, bool batch, string destination, int expectedFiles,
         CancellationToken cancellationToken = default)
     {
-        if (!batch) return KatExtractor.ExtractSingleFromStream(stream, "bank", 0, destination, cancellationToken);
+        if (!batch)
+        {
+            return KatExtractor.ExtractSingleFromStream(stream, "bank", 0, destination, cancellationToken);
+        }
         var result = KatExtractor.ExtractPreparedToWav(stream, "bank", destination, cancellationToken);
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(expectedFiles, result.SamplesWritten);
@@ -354,7 +361,10 @@ public sealed class KatBoundedPcmTests
     private static byte[] Pattern(int count)
     {
         var bytes = new byte[count];
-        for (var index = 0; index < bytes.Length; index++) bytes[index] = (byte)((index * 73 + 19) & 0xFF);
+        for (var index = 0; index < bytes.Length; index++)
+        {
+            bytes[index] = (byte)((index * 73 + 19) & 0xFF);
+        }
         return bytes;
     }
 
@@ -418,7 +428,10 @@ public sealed class KatBoundedPcmTests
             ObjectDisposedException.ThrowIf(!CanRead, this);
             MaximumRequestedBytes = Math.Max(MaximumRequestedBytes, buffer.Length);
             Assert.InRange(buffer.Length, 0, 64 * 1024);
-            if (buffer.IsEmpty) return 0;
+            if (buffer.IsEmpty)
+            {
+                return 0;
+            }
             var before = Position;
             if (before >= FailureOffset)
             {
@@ -427,11 +440,23 @@ public sealed class KatBoundedPcmTests
             }
             var count = (int)Math.Min(Math.Min(buffer.Length, _maximumRead), FailureOffset - before);
             var read = (int)Math.Min(count, Math.Max(0, _bytes.LongLength - before));
-            if (read > 0) _bytes.AsSpan((int)before, read).CopyTo(buffer);
+            if (read > 0)
+            {
+                _bytes.AsSpan((int)before, read).CopyTo(buffer);
+            }
             Position = before + read;
-            if (read == 0) EofReads++;
-            if (before >= _payloadStart) PayloadBytesRead += read;
-            if (read > 0) AfterRead?.Invoke(Position);
+            if (read == 0)
+            {
+                EofReads++;
+            }
+            if (before >= _payloadStart)
+            {
+                PayloadBytesRead += read;
+            }
+            if (read > 0)
+            {
+                AfterRead?.Invoke(Position);
+            }
             return read;
         }
 
