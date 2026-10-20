@@ -94,6 +94,99 @@ public sealed class MascotCapsuleModelTests
         Assert.Equal(new Vector2(1, 1), quad.Vertices[3].TexCoord); // No half-texel vertex offset.
     }
 
+    /// <summary>Shared expansion preserves straight alpha, duplicate colors and hidden RGB without mutating its inputs.</summary>
+    /// <param name="colorKey">Whether the original index-zero color-key rule is requested.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void IndexedExpansionPreservesStraightRgbaAndBorrowedInputs(bool colorKey)
+    {
+        byte[] indices = [0, 1, 0];
+        byte[] palette = [37, 81, 123, 201, 37, 81, 123, 255];
+        var originalIndices = indices.ToArray();
+        var originalPalette = palette.ToArray();
+        byte[] expected = [37, 81, 123, colorKey ? (byte)0 : (byte)201,
+            37, 81, 123, 255, 37, 81, 123, colorKey ? (byte)0 : (byte)201];
+        var texture = new MascotCapsuleTexture(3, 1, indices, palette);
+
+        Assert.Equal(expected, texture.DecodeRgba(colorKey, TestContext.Current.CancellationToken));
+        Assert.Equal(expected, texture.DecodeRgba(colorKey));
+        Assert.Equal(originalPalette, palette);
+        Assert.Equal(originalIndices, indices);
+        Assert.Equal(originalPalette[..4], texture.DecodeRgba(false)[..4]);
+    }
+
+    /// <summary>Unused partial palette tails remain accepted instead of becoming a new Shared-shape rejection.</summary>
+    /// <param name="tailLength">The number of unused bytes following the sole complete palette entry.</param>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void UnreferencedPartialPaletteTailRemainsCompatible(int tailLength)
+    {
+        byte[] indices = [0];
+        byte[] color = [17, 29, 43, 211];
+        byte[] keyed = [17, 29, 43, 0];
+        var palette = color.Concat(Enumerable.Repeat((byte)97, tailLength)).ToArray();
+        var originalPalette = palette.ToArray();
+        var texture = new MascotCapsuleTexture(1, 1, indices, palette);
+
+        Assert.Equal(color, texture.DecodeRgba(false, TestContext.Current.CancellationToken));
+        Assert.Equal(keyed, texture.DecodeRgba(true, TestContext.Current.CancellationToken));
+        Assert.Equal(originalPalette, palette);
+    }
+
+    /// <summary>Manually constructed invalid records retain their old missing-entry exception in both overloads.</summary>
+    /// <param name="paletteLength">Zero, incomplete, or insufficient complete palette storage.</param>
+    /// <param name="index">The missing original byte-index identity.</param>
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(3, 0)]
+    [InlineData(5, 1)]
+    [InlineData(4, 255)]
+    public void MissingReferencedPaletteEntryRetainsLegacyException(int paletteLength, byte index)
+    {
+        byte[] indices = [index];
+        var palette = Enumerable.Repeat((byte)173, paletteLength).ToArray();
+        var originalPalette = palette.ToArray();
+        var texture = new MascotCapsuleTexture(1, 1, indices, palette);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => texture.DecodeRgba(false));
+        Assert.Throws<ArgumentOutOfRangeException>(() => texture.DecodeRgba(true, TestContext.Current.CancellationToken));
+        Assert.Equal(originalPalette, palette);
+        Assert.Equal(index, Assert.Single(indices));
+    }
+
+    /// <summary>Empty manual records continue ignoring unused palette shape and dimensions.</summary>
+    [Fact]
+    public void EmptyManualTextureRetainsLegacyConversionBehavior()
+    {
+        byte[] indices = [];
+        byte[] palette = [17, 29, 43];
+        var texture = new MascotCapsuleTexture(-1, 0, indices, palette);
+        Assert.Empty(texture.DecodeRgba(false));
+        Assert.Empty(texture.DecodeRgba(true, TestContext.Current.CancellationToken));
+        Assert.Empty(new MascotCapsuleTexture(0, -1, indices, null!).DecodeRgba(true));
+    }
+
+    /// <summary>Explicit cancellation rejects expansion without publishing or mutating borrowed source buffers.</summary>
+    [Fact]
+    public void CanceledIndexedExpansionRetainsBorrowedBuffers()
+    {
+        byte[] palette = [17, 29, 43, 255, 71, 89, 107, 255];
+        var indices = Enumerable.Repeat((byte)1, 2048).ToArray();
+        var originalPalette = palette.ToArray();
+        var originalIndices = indices.ToArray();
+        var texture = new MascotCapsuleTexture(2048, 1, indices, palette);
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+
+        var failure = Assert.Throws<OperationCanceledException>(() => texture.DecodeRgba(true, canceled.Token));
+        Assert.Equal(canceled.Token, failure.CancellationToken);
+        Assert.Equal(originalPalette, palette);
+        Assert.Equal(originalIndices, indices);
+    }
+
     [Fact]
     public void PatternIndexMapsToItsOwnBitAndCancellationPrecedesParsing()
     {

@@ -238,16 +238,32 @@ internal static class AudioSourceInput
     /// remains available under Data["AudioSourceInput.InputRetirement"]; snapshot cleanup retains the primary.
     /// Declared failed prepared storage defers original-input and completed-snapshot retirement without another attempt.</remarks>
     internal static SeekableInputSnapshot PrepareSnapshot(AssetSource source,
+        CancellationToken cancellationToken = default) =>
+        PrepareSnapshot(source, long.MaxValue, cancellationToken);
+
+    /// <summary>Captures a complete encoded input under the caller's existing byte limit.</summary>
+    /// <param name="source">The borrowed asset whose lease remains owned by the caller.</param>
+    /// <param name="maximumInputBytes">The nonnegative maximum captured extent; overflow probes at most one additional byte.</param>
+    /// <param name="cancellationToken">Cancels opening and every bounded capture boundary.</param>
+    /// <returns>One owning, completed snapshot positioned at zero after original-cursor retirement.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The input limit is negative.</exception>
+    /// <exception cref="NotSupportedException">The complete input exceeds the requested byte limit.</exception>
+    /// <exception cref="OperationCanceledException">Input preparation is canceled.</exception>
+    /// <exception cref="IOException">Original input, temporary storage or cursor retirement fails.</exception>
+    /// <remarks>Preserves the uncapped overload's original failure identity, close priority and retryable retirement markers.</remarks>
+    internal static SeekableInputSnapshot PrepareSnapshot(AssetSource source, long maximumInputBytes,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumInputBytes);
         cancellationToken.ThrowIfCancellationRequested();
         var input = source.OpenRead(cancellationToken);
         SeekableInputSnapshot? snapshot = null;
         Exception? failure = null;
         try
         {
-            snapshot = SeekableInputSnapshot.Create(input, long.MaxValue, cancellationToken);
+            snapshot = SeekableInputSnapshot.Create(input, maximumInputBytes, cancellationToken);
         }
         catch (Exception preparationFailure)
         {
