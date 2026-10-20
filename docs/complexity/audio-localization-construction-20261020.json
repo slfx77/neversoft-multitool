@@ -1,0 +1,782 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-20T10:04:36.721168+00:00",
+  "baseCommit": "64b76699933288fe8dc20e66ae655f4c28391c98",
+  "sharedPin": "15d3458e67a4feb407f10175684ff40049069606",
+  "scope": "Exactly three changed Windows callable bodies: attached declaration callback, initial audio-pane context attachment, and existing native audio probe setup. No public API, Shared source/API, portable runtime, decoder, source owner, options/assertions/helper/cleanup policy change.",
+  "status": "SOURCE ONLY: UNBUILT / UNEXECUTED. No SDK/evaluation/build/test/native/GUI, new preparation or admission.",
+  "rangeMethodology": "Zero-based raw UTF-8 byte offsets, end exclusive, one-based inclusive lines; tree-sitter node declaration and body ranges exclude surrounding XML docs/indentation. Hashes cover exact original line endings, including LiveText mixed CRLF/LF. Existing ledger whole-file hashes remain historical and are not relabeled as current reviews.",
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/App/Localization/LiveText.cs",
+      "beforeSha256": "afca757682ceeb45a5d833b884219206a68c43aadaab7c1463b05e46bec1ad9c",
+      "sourceSha256": "40abba6906b5acb645bd4f4474bcc72d2beac01d1fba670fa11ecd779c013412",
+      "beforeByteLength": 4214,
+      "byteLength": 4554
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs",
+      "beforeSha256": "bc43d4ca8976c3c150bf134d082bcd05fbdb421d684ccc8e15f17bb222fe1155",
+      "sourceSha256": "d3e296045b283fd3d17e3c2d45500407bf33e219fdc0a17c7f03b81a742b1e08",
+      "beforeByteLength": 114769,
+      "byteLength": 114870
+    },
+    {
+      "path": "tools/validation/video-browser-retirement-probe/AudioSourceRetirementChecks.cs",
+      "beforeSha256": "1f4455a2e53d6ab7d32aed6b987f94419335a6c63bade9bdde645aeee28158bd",
+      "sourceSha256": "402c42cfa48d9bf6724cf36793ad1e379c9810a76a6a4151cf4cded2cd9d623e",
+      "beforeByteLength": 15401,
+      "byteLength": 15384
+    }
+  ],
+  "callableCount": 3,
+  "retainedNestedLambdaCount": 11,
+  "reviews": [
+    {
+      "path": "src/NeversoftMultitool/App/Localization/LiveText.cs",
+      "callable": "OnKeysChanged",
+      "kind": "changed method",
+      "before": {
+        "declaration": {
+          "startByte": 2425,
+          "endByteExclusive": 2650,
+          "startLine": 31,
+          "endLine": 37,
+          "sha256": "b7c33df204d32e6fc4d1ae1465aecac008ae541382734e730d6c01e9ff3e1609"
+        },
+        "body": {
+          "startByte": 2529,
+          "endByteExclusive": 2650,
+          "startLine": 32,
+          "endLine": 37,
+          "sha256": "26094fc68f745d399b692ebc8b7b41ff9166c3886d3185361e94abbf6fd7c3cf"
+        }
+      },
+      "current": {
+        "declaration": {
+          "startByte": 2425,
+          "endByteExclusive": 2990,
+          "startLine": 31,
+          "endLine": 46,
+          "sha256": "a8614c95f38c1dec71c31c39a172ddea57c56128a35617125149aee10900c6b3"
+        },
+        "body": {
+          "startByte": 2529,
+          "endByteExclusive": 2990,
+          "startLine": 32,
+          "endLine": 46,
+          "sha256": "112f5abc5d92721a83fdbdd4617300e00f64cdfca6ea6f696c8b42e0ddf0bc19"
+        }
+      },
+      "inputVariables": [
+        "H = visual ancestor depth",
+        "D = declaration text length",
+        "P = declared property count",
+        "L = total formatted caption length"
+      ],
+      "time": "O(H + D + L) when an owner is available; otherwise O(H + D + P*H) to parse and register deferred targets before later external rendering.",
+      "auxiliarySpace": "O(1) authored owner reference; existing Shared parsing/declaration storage is O(D + P), plus formatted text O(L) when rendered.",
+      "assumptionsAndExternalCosts": "Uses existing target context first, then an already available real MainWindow controller. Does not create a window/controller. Only the ownerless branch uses target-local Shared deferred BindKeys. Dependency property notifications, catalog formatting and callbacks may be synchronous/reentrant; exceptions are not normalized. No file or network I/O is authored."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs",
+      "callable": "ConfigureStatus",
+      "kind": "changed method",
+      "before": {
+        "declaration": {
+          "startByte": 5312,
+          "endByteExclusive": 5763,
+          "startLine": 109,
+          "endLine": 119,
+          "sha256": "b7a78930f5958e074fc79c5f2315ca048fd49b7f0bf1a030282da1bf83866e26"
+        },
+        "body": {
+          "startByte": 5384,
+          "endByteExclusive": 5763,
+          "startLine": 110,
+          "endLine": 119,
+          "sha256": "a63885508589f1c07f5952a7ba32b4294dc32d4abf171b3ce030b6b56b9213db"
+        }
+      },
+      "current": {
+        "declaration": {
+          "startByte": 5312,
+          "endByteExclusive": 5864,
+          "startLine": 109,
+          "endLine": 120,
+          "sha256": "f56315a2d1f98b0fb4d04841d316ab60b10a9907fc23a3e922dc8354a7059c60"
+        },
+        "body": {
+          "startByte": 5384,
+          "endByteExclusive": 5864,
+          "startLine": 110,
+          "endLine": 120,
+          "sha256": "2f7135983f9b08168fb283c75b2d78fa90803407ec24234ff1eecebb28a5c54b"
+        }
+      },
+      "inputVariables": [
+        "K = pending declarations on this root target",
+        "L = formatted text produced by existing root/output-folder bindings",
+        "initial retained window scope or later source scope"
+      ],
+      "time": "O(1) authored branching plus existing SetContext O(K + rendering) and output-folder initialization on the first call; subsequent source-scope changes retain the prior O(1) branch.",
+      "auxiliarySpace": "O(1) attached controller/retained pane-scope references plus existing output-folder and pending-binding allocations.",
+      "assumptionsAndExternalCosts": "Context is set only inside the existing initial-pane branch before AudioOutputFolder.Initialize. It adopts this target without traversing descendants; descendants adopt on Loaded. Later status scopes do not replace the initial owner. Existing null/disposed validation, status authority closure, exception and source lifetime behavior remain unchanged. No new I/O or controller ownership."
+    },
+    {
+      "path": "tools/validation/video-browser-retirement-probe/AudioSourceRetirementChecks.cs",
+      "callable": "CheckAudioSourceRetirementAsync",
+      "kind": "changed method",
+      "before": {
+        "declaration": {
+          "startByte": 1121,
+          "endByteExclusive": 7826,
+          "startLine": 26,
+          "endLine": 130,
+          "sha256": "99d6a685f7dbd95e5ba2de0ecfd70d294e6116139796c7350af73cd86ce22de6"
+        },
+        "body": {
+          "startByte": 1178,
+          "endByteExclusive": 7826,
+          "startLine": 27,
+          "endLine": 130,
+          "sha256": "98d86495f9ff7d102d432a9fc7c46bf439fce375a012f851ed014d4adaa2be49"
+        }
+      },
+      "current": {
+        "declaration": {
+          "startByte": 1161,
+          "endByteExclusive": 7809,
+          "startLine": 27,
+          "endLine": 130,
+          "sha256": "bd820e1b21ed3011225bbe682d77f68e4f7e4c26be79dfab4df018fae29f812b"
+        },
+        "body": {
+          "startByte": 1218,
+          "endByteExclusive": 7809,
+          "startLine": 28,
+          "endLine": 130,
+          "sha256": "1dee2315f6964b114f82061b77629ae4dfdc28bcda055fe0dc0cbada87784686"
+        }
+      },
+      "inputVariables": [
+        "C = existing NMT catalog resource bytes",
+        "B = owned fixture bytes (existing four-byte witnesses)",
+        "existing five native lifecycle scenarios and nine strict observation inventory",
+        "T_native/T_lifecycle = existing native initialization, dispatch, lease, reset and cleanup work"
+      ],
+      "time": "O(C + B) catalog/fixture work plus T_native/T_lifecycle and unchanged filesystem operations/awaits; fixed authored scenario count does not bound native or I/O duration.",
+      "auxiliarySpace": "O(C) existing catalog plus existing window/tab/browser/lease/fixture/observation state; no new snapshots, payload copies or source owners.",
+      "assumptionsAndExternalCosts": "Reuses public ExploreStrings.Create as production MainWindow does. Creates and retains the real controller before tab construction; status/root ownership is configured before mounting and dispatcher drain. Remaining service/browser setup, helpers, deadlines, assertions and cleanup are unchanged. Embedded resource loading, XAML/native controls, settings, owned fixture I/O, source leases and existing reflection dispatch remain external costs; all failures still escape to the unchanged receipt/finalization path. No codec or conversion is added."
+    }
+  ],
+  "retainedNestedLambdas": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs",
+      "parent": "ConfigureStatus",
+      "callables": [
+        {
+          "ordinal": 1,
+          "identity": "() => !_disposed",
+          "before": {
+            "declaration": {
+              "startByte": 5676,
+              "endByteExclusive": 5692,
+              "startLine": 116,
+              "endLine": 116,
+              "sha256": "e5574737074b081209974e3fe5ca395b1e6514ace0c3c3bf022af929028e76c8"
+            },
+            "body": {
+              "startByte": 5682,
+              "endByteExclusive": 5692,
+              "startLine": 116,
+              "endLine": 116,
+              "sha256": "b07b9a7ed41ea2efb7d011711273ddba3c4cc6522030756676ba7ef5131fea6c"
+            }
+          },
+          "current": {
+            "declaration": {
+              "startByte": 5777,
+              "endByteExclusive": 5793,
+              "startLine": 117,
+              "endLine": 117,
+              "sha256": "e5574737074b081209974e3fe5ca395b1e6514ace0c3c3bf022af929028e76c8"
+            },
+            "body": {
+              "startByte": 5783,
+              "endByteExclusive": 5793,
+              "startLine": 117,
+              "endLine": 117,
+              "sha256": "b07b9a7ed41ea2efb7d011711273ddba3c4cc6522030756676ba7ef5131fea6c"
+            }
+          },
+          "bodyBytesIdentical": true,
+          "time": "O(1) field read, no-op or raw-message construction",
+          "auxiliarySpace": "O(1) own closure/call state; external callback work excluded",
+          "externalCosts": "Existing captured owner/closing field or original error.Message reference; no I/O or localization rendering."
+        }
+      ]
+    },
+    {
+      "path": "tools/validation/video-browser-retirement-probe/AudioSourceRetirementChecks.cs",
+      "parent": "CheckAudioSourceRetirementAsync",
+      "callables": [
+        {
+          "ordinal": 1,
+          "identity": "action =>",
+          "before": {
+            "declaration": {
+              "startByte": 1771,
+              "endByteExclusive": 2104,
+              "startLine": 37,
+              "endLine": 47,
+              "sha256": "45c07606772afd801e57ca0d0dfee8b6a3c266b456c722b62813b54bf0a37462"
+            },
+            "body": {
+              "startByte": 1789,
+              "endByteExclusive": 2104,
+              "startLine": 38,
+              "endLine": 47,
+              "sha256": "788c06e58e2daa634871275570e4b6ded5a6a8af5c285c703775409b57135c6a"
+            }
+          },
+          "current": {
+            "declaration": {
+              "startByte": 1681,
+              "endByteExclusive": 2014,
+              "startLine": 35,
+              "endLine": 45,
+              "sha256": "45c07606772afd801e57ca0d0dfee8b6a3c266b456c722b62813b54bf0a37462"
+            },
+            "body": {
+              "startByte": 1699,
+              "endByteExclusive": 2014,
+              "startLine": 36,
+              "endLine": 45,
+              "sha256": "788c06e58e2daa634871275570e4b6ded5a6a8af5c285c703775409b57135c6a"
+            }
+          },
+          "bodyBytesIdentical": true,
+          "time": "O(1) own dispatch plus external supplied action and dispatcher cost",
+          "auxiliarySpace": "O(1) own closure/call state; external callback work excluded",
+          "externalCosts": "Existing UI-thread/enqueue policy and exception behavior unchanged; callback may reenter or throw."
+        },
+        {
+          "ordinal": 2,
+          "identity": "() => action()",
+          "before": {
+            "declaration": {
+              "startByte": 1943,
+              "endByteExclusive": 1957,
+              "startLine": 43,
+              "endLine": 43,
+              "sha256": "fcfd717899377431b64dbde144104155a7ae7d6c7993c5b53e0df23255493bfd"
+            },
+            "body": {
+              "startByte": 1949,
+              "endByteExclusive": 1957,
+              "startLine": 43,
+              "endLine": 43,
+              "sha256": "40169243fc3c4dc8f4b38516dc72cd53f460e0170c7ffce616f81fe43ef9255a"
+            }
+          },
+          "current": {
+            "declaration": {
+              "startByte": 1853,
+              "endByteExclusive": 1867,
+              "startLine": 41,
+              "endLine": 41,
+              "sha256": "fcfd717899377431b64dbde144104155a7ae7d6c7993c5b53e0df23255493bfd"
+            },
+            "body": {
+              "startByte": 1859,
+              "endByteExclusive": 1867,
+              "startLine": 41,
+              "endLine": 41,
+              "sha256": "40169243fc3c4dc8f4b38516dc72cd53f460e0170c7ffce616f81fe43ef9255a"
+            }
+          },
+          "bodyBytesIdentical": true,
+          "time": "O(1) own dispatch plus external supplied action and dispatcher cost",
+          "auxiliarySpace": "O(1) own closure/call state; external callback work excluded",
+          "externalCosts": "Existing UI-thread/enqueue policy and exception behavior unchanged; callback may reenter or throw."
+        },
+        {
+          "ordinal": 3,
+          "identity": "static _ => { }",
+          "before": {
+            "declaration": {
+              "startByte": 2106,
+              "endByteExclusive": 2121,
+              "startLine": 47,
+              "endLine": 47,
+              "sha256": "4a898ba5fef7bf7f0a0382e7fe1cdafec6ed0265d73a53c8b31689a2fa14d031"
+            },
+            "body": {
+              "startByte": 2118,
+              "endByteExclusive": 2121,
+              "startLine": 47,
+              "endLine": 47,
+              "sha256": "257c1be96ae69f4b01c2c69bdb6d78605f59175819fb007d0bf245bf48444c4a"
+            }
+          },
+          "current": {
+            "declaration": {
+              "startByte": 2016,
+              "endByteExclusive": 2031,
+              "startLine": 45,
+              "endLine": 45,
+              "sha256": "4a898ba5fef7bf7f0a0382e7fe1cdafec6ed0265d73a53c8b31689a2fa14d031"
+            },
+            "body": {
+              "startByte": 2028,
+              "endByteExclusive": 2031,
+              "startLine": 45,
+              "endLine": 45,
+              "sha256": "257c1be96ae69f4b01c2c69bdb6d78605f59175819fb007d0bf245bf48444c4a"
+            }
+          },
+          "bodyBytesIdentical": true,
+          "time": "O(1) field read, no-op or raw-message construction",
+          "auxiliarySpace": "O(1) own closure/call state; external callback work excluded",
+          "externalCosts": "Existing captured owner/closing field or original error.Message reference; no I/O or localization rendering."
+        },
+        {
+          "ordinal": 4,
+          "identity": "() => _closing",
+          "before": {
+            "declaration": {
+              "startByte": 2123,
+              "endByteExclusive": 2137,
+              "startLine": 47,
+              "endLine": 47,
+              "sha256": "f256eddec456761057c1a0cf49399b7c26482ede8f4247d20e1148375d3d70f5"
+            },
+            "body": {
+              "startByte": 2129,
+              "endByteExclusive": 2137,
+              "startLine": 47,
+              "endLine": 47,
+              "sha256": "154563d30d970791a63c39db1253dfa8329a9548684e3a4080450ac347123fed"
+            }
+          },
+          "current": {
+            "declaration": {
+              "startByte": 2033,
+              "endByteExclusive": 2047,
+              "startLine": 45,
+              "endLine": 45,
+              "sha256": "f256eddec456761057c1a0cf49399b7c26482ede8f4247d20e1148375d3d70f5"
+            },
+            "body": {
+              "startByte": 2039,
+              "endByteExclusive": 2047,
+              "startLine": 45,
+              "endLine": 45,
+              "sha256": "154563d30d970791a63c39db1253dfa8329a9548684e3a4080450ac347123fed"
+            }
+          },
+          "bodyBytesIdentical": true,
+          "time": "O(1) field read, no-op or raw-message construction",
+          "auxiliarySpace": "O(1) own closure/call state; external callback work excluded",
+          "externalCosts": "Existing captured owner/closing field or original error.Message reference; no I/O or localization rendering."
+        },
+        {
+          "ordinal": 5,
+          "identity": "static _ => { }",
+          "before": {
+            "declaration": {
+              "startByte": 2228,
+              "endByteExclusive": 2243,
+              "startLine": 49,
+              "endLine": 49,
+              "sha256": "4a898ba5fef7bf7f0a0382e7fe1cdafec6ed0265d73a53c8b31689a2fa14d031"
+            },
+            "body": {
+              "startByte": 2240,
+              "endByteExclusive": 2243,
+              "startLine": 49,
+              "endLine": 49,
+              "sha256": "257c1be96ae69f4b01c2c69bdb6d78605f59175819fb007d0bf245bf48444c4a"
+            }
+          },
+          "current": {
+            "declaration": {
+              "startByte": 2138,
+              "endByteExclusive": 2153,
+              "startLine": 47,
+              "endLine": 47,
+              "sha256": "4a898ba5fef7bf7f0a0382e7fe1cdafec6ed0265d73a53c8b31689a2fa14d031"
+            },
+            "body": {
+              "startByte": 2150,
+              "endByteExclusive": 2153,
+              "startLine": 47,
+              "endLine": 47,
+              "sha256": "257c1be96ae69f4b01c2c69bdb6d78605f59175819fb007d0bf245bf48444c4a"
+            }
+          },
+          "bodyBytesIdentical": true,
+          "time": "O(1) field read, no-op or raw-message construction",
+          "auxiliarySpace": "O(1) own closure/call state; external callback work excluded",
+          "externalCosts": "Existing captured owner/closing field or original error.Message reference; no I/O or localization rendering."
+        },
+        {
+          "ordinal": 6,
+          "identity": "static (_, _) => { }",
+          "before": {
+            "declaration": {
+              "startByte": 2245,
+              "endByteExclusive": 2265,
+              "startLine": 49,
+              "endLine": 49,
+              "sha256": "80b9343e98eb6f454dfe36b861bc8c67eeb21268efb0a9cf84b40af8b394a3be"
+            },
+            "body": {
+              "startByte": 2262,
+              "endByteExclusive": 2265,
+              "startLine": 49,
+              "endLine": 49,
+              "sha256": "257c1be96ae69f4b01c2c69bdb6d78605f59175819fb007d0bf245bf48444c4a"
+            }
+          },
+          "current": {
+            "declaration": {
+              "startByte": 2155,
+              "endByteExclusive": 2175,
+              "startLine": 47,
+              "endLine": 47,
+              "sha256": "80b9343e98eb6f454dfe36b861bc8c67eeb21268efb0a9cf84b40af8b394a3be"
+            },
+            "body": {
+              "startByte": 2172,
+              "endByteExclusive": 2175,
+              "startLine": 47,
+              "endLine": 47,
+              "sha256": "257c1be96ae69f4b01c2c69bdb6d78605f59175819fb007d0bf245bf48444c4a"
+            }
+          },
+          "bodyBytesIdentical": true,
+          "time": "O(1) field read, no-op or raw-message construction",
+          "auxiliarySpace": "O(1) own closure/call state; external callback work excluded",
+          "externalCosts": "Existing captured owner/closing field or original error.Message reference; no I/O or localization rendering."
+        },
+        {
+          "ordinal": 7,
+          "identity": "static (_, _) => { }",
+          "before": {
+            "declaration": {
+              "startByte": 2267,
+              "endByteExclusive": 2287,
+              "startLine": 49,
+              "endLine": 49,
+              "sha256": "80b9343e98eb6f454dfe36b861bc8c67eeb21268efb0a9cf84b40af8b394a3be"
+            },
+            "body": {
+              "startByte": 2284,
+              "endByteExclusive": 2287,
+              "startLine": 49,
+              "endLine": 49,
+              "sha256": "257c1be96ae69f4b01c2c69bdb6d78605f59175819fb007d0bf245bf48444c4a"
+            }
+          },
+          "current": {
+            "declaration": {
+              "startByte": 2177,
+              "endByteExclusive": 2197,
+              "startLine": 47,
+              "endLine": 47,
+              "sha256": "80b9343e98eb6f454dfe36b861bc8c67eeb21268efb0a9cf84b40af8b394a3be"
+            },
+            "body": {
+              "startByte": 2194,
+              "endByteExclusive": 2197,
+              "startLine": 47,
+              "endLine": 47,
+              "sha256": "257c1be96ae69f4b01c2c69bdb6d78605f59175819fb007d0bf245bf48444c4a"
+            }
+          },
+          "bodyBytesIdentical": true,
+          "time": "O(1) field read, no-op or raw-message construction",
+          "auxiliarySpace": "O(1) own closure/call state; external callback work excluded",
+          "externalCosts": "Existing captured owner/closing field or original error.Message reference; no I/O or localization rendering."
+        },
+        {
+          "ordinal": 8,
+          "identity": "() => !_closing",
+          "before": {
+            "declaration": {
+              "startByte": 2426,
+              "endByteExclusive": 2441,
+              "startLine": 51,
+              "endLine": 51,
+              "sha256": "b5d8bd1d6d7483709d9e86d4d68b095e8421192fbeecc0f0fc6538287b8bab18"
+            },
+            "body": {
+              "startByte": 2432,
+              "endByteExclusive": 2441,
+              "startLine": 51,
+              "endLine": 51,
+              "sha256": "a259cbaf0099d28b3c2236575c7eae395ad46068fecc6cef35a0397c54ae8f7c"
+            }
+          },
+          "current": {
+            "declaration": {
+              "startByte": 2336,
+              "endByteExclusive": 2351,
+              "startLine": 49,
+              "endLine": 49,
+              "sha256": "b5d8bd1d6d7483709d9e86d4d68b095e8421192fbeecc0f0fc6538287b8bab18"
+            },
+            "body": {
+              "startByte": 2342,
+              "endByteExclusive": 2351,
+              "startLine": 49,
+              "endLine": 49,
+              "sha256": "a259cbaf0099d28b3c2236575c7eae395ad46068fecc6cef35a0397c54ae8f7c"
+            }
+          },
+          "bodyBytesIdentical": true,
+          "time": "O(1) field read, no-op or raw-message construction",
+          "auxiliarySpace": "O(1) own closure/call state; external callback work excluded",
+          "externalCosts": "Existing captured owner/closing field or original error.Message reference; no I/O or localization rendering."
+        },
+        {
+          "ordinal": 9,
+          "identity": "static (_, _) => { }",
+          "before": {
+            "declaration": {
+              "startByte": 2444,
+              "endByteExclusive": 2464,
+              "startLine": 51,
+              "endLine": 51,
+              "sha256": "80b9343e98eb6f454dfe36b861bc8c67eeb21268efb0a9cf84b40af8b394a3be"
+            },
+            "body": {
+              "startByte": 2461,
+              "endByteExclusive": 2464,
+              "startLine": 51,
+              "endLine": 51,
+              "sha256": "257c1be96ae69f4b01c2c69bdb6d78605f59175819fb007d0bf245bf48444c4a"
+            }
+          },
+          "current": {
+            "declaration": {
+              "startByte": 2354,
+              "endByteExclusive": 2374,
+              "startLine": 49,
+              "endLine": 49,
+              "sha256": "80b9343e98eb6f454dfe36b861bc8c67eeb21268efb0a9cf84b40af8b394a3be"
+            },
+            "body": {
+              "startByte": 2371,
+              "endByteExclusive": 2374,
+              "startLine": 49,
+              "endLine": 49,
+              "sha256": "257c1be96ae69f4b01c2c69bdb6d78605f59175819fb007d0bf245bf48444c4a"
+            }
+          },
+          "bodyBytesIdentical": true,
+          "time": "O(1) field read, no-op or raw-message construction",
+          "auxiliarySpace": "O(1) own closure/call state; external callback work excluded",
+          "externalCosts": "Existing captured owner/closing field or original error.Message reference; no I/O or localization rendering."
+        },
+        {
+          "ordinal": 10,
+          "identity": "static error => WorkflowStatusMessage.Raw(error.Message)",
+          "before": {
+            "declaration": {
+              "startByte": 2478,
+              "endByteExclusive": 2534,
+              "startLine": 52,
+              "endLine": 52,
+              "sha256": "fea79946ec57ebf8cef10bb3918a5e2bc173682e78a29654e23b8e70a05fc0ba"
+            },
+            "body": {
+              "startByte": 2494,
+              "endByteExclusive": 2534,
+              "startLine": 52,
+              "endLine": 52,
+              "sha256": "80159c1727b619e3ad6daed846f672343e278bbe644a4ab962147695fe58163d"
+            }
+          },
+          "current": {
+            "declaration": {
+              "startByte": 2388,
+              "endByteExclusive": 2444,
+              "startLine": 50,
+              "endLine": 50,
+              "sha256": "fea79946ec57ebf8cef10bb3918a5e2bc173682e78a29654e23b8e70a05fc0ba"
+            },
+            "body": {
+              "startByte": 2404,
+              "endByteExclusive": 2444,
+              "startLine": 50,
+              "endLine": 50,
+              "sha256": "80159c1727b619e3ad6daed846f672343e278bbe644a4ab962147695fe58163d"
+            }
+          },
+          "bodyBytesIdentical": true,
+          "time": "O(1) field read, no-op or raw-message construction",
+          "auxiliarySpace": "O(1) own closure/call state; external callback work excluded",
+          "externalCosts": "Existing captured owner/closing field or original error.Message reference; no I/O or localization rendering."
+        }
+      ]
+    }
+  ],
+  "unchangedSourceProof": [
+    {
+      "path": "src/NeversoftMultitool/App/Localization/LiveText.cs",
+      "identicalAuthoredCallableAndPropertyNodes": 8,
+      "beforeAggregateSha256": "198d806146583e34fd3648352735a0a58fd0d2c1ce55b8dc05dba6974788d0aa",
+      "afterAggregateSha256": "198d806146583e34fd3648352735a0a58fd0d2c1ce55b8dc05dba6974788d0aa",
+      "rangeMethod": "Exact tree-sitter declaration bytes, including nested lambdas, excluding only this changed method and the removed SharedStrings factory lambda; duplicate declarations retain multiplicity.",
+      "inverseApprovedEditsRestoreExactOriginalFile": true,
+      "publicAndPrivateSignaturesUnchanged": true
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs",
+      "identicalAuthoredCallableAndPropertyNodes": 131,
+      "beforeAggregateSha256": "fb96291d83489a28f3095eb05410bb767b00ab28fa1491f598493c5c67fb6237",
+      "afterAggregateSha256": "fb96291d83489a28f3095eb05410bb767b00ab28fa1491f598493c5c67fb6237",
+      "rangeMethod": "Exact tree-sitter declaration bytes, including nested lambdas, excluding only this changed method and the removed SharedStrings factory lambda; duplicate declarations retain multiplicity.",
+      "inverseApprovedEditsRestoreExactOriginalFile": true,
+      "publicAndPrivateSignaturesUnchanged": true
+    },
+    {
+      "path": "tools/validation/video-browser-retirement-probe/AudioSourceRetirementChecks.cs",
+      "identicalAuthoredCallableAndPropertyNodes": 18,
+      "beforeAggregateSha256": "58b92d3e534e56e90c1d16c9394c50b7693631a5cc448ff2bdf7890ed090fe6d",
+      "afterAggregateSha256": "58b92d3e534e56e90c1d16c9394c50b7693631a5cc448ff2bdf7890ed090fe6d",
+      "rangeMethod": "Exact tree-sitter declaration bytes, including nested lambdas, excluding only this changed method and the removed SharedStrings factory lambda; duplicate declarations retain multiplicity.",
+      "inverseApprovedEditsRestoreExactOriginalFile": true,
+      "publicAndPrivateSignaturesUnchanged": true
+    }
+  ],
+  "removedCallable": {
+    "path": "tools/validation/video-browser-retirement-probe/AudioSourceRetirementChecks.cs",
+    "callable": "SharedStrings factory lambda",
+    "beforeRange": {
+      "startByte": 1636,
+      "endByteExclusive": 1701,
+      "startLine": 36,
+      "endLine": 36,
+      "sha256": "3e2b86e936942174196af8be937a0c0625ee363436f2d53f1a9b15db4e0d3e2e"
+    },
+    "replacement": "Existing public ExploreStrings.Create method group; no new authored lambda or catalog implementation."
+  },
+  "assertionAndLifecyclePreservation": {
+    "audioCheckInvocationCount": 8,
+    "beforeInvocationSha256": [
+      "d55f07a4ad890cbfcf422920eb313b90a495e84b49168e5a13e491c095fc9b87",
+      "783f776ee99eaa38a72efd6692d3a1e65eea86ccafa655a6995322d87948c9fb",
+      "54ff9069c47f08c53e589eb3fd6d3aaa3dbe8e78c423232fa10bcfdb758e6ce7",
+      "5f766e10904abba4d80aac3859681ea3cab9f379b39269ee72225c85961cfe36",
+      "72fd10c595fe1802680a1ceda686f24519fc0071ceb2c786761ef0ac8be9760b",
+      "61d5240ce211a93d02f0eb0e7235b19288a192a4fe95b27af8c167120a7e4a7e",
+      "5ea7aafea2b89fc326681f3ed9b3cedf5daf5fa5b5458a82b191c710c83cbedd",
+      "ec40eae019d1771eeb7348ac5eac476ed98e11616f8863efd5d038f8dabb351c"
+    ],
+    "currentInvocationSha256": [
+      "d55f07a4ad890cbfcf422920eb313b90a495e84b49168e5a13e491c095fc9b87",
+      "783f776ee99eaa38a72efd6692d3a1e65eea86ccafa655a6995322d87948c9fb",
+      "54ff9069c47f08c53e589eb3fd6d3aaa3dbe8e78c423232fa10bcfdb758e6ce7",
+      "5f766e10904abba4d80aac3859681ea3cab9f379b39269ee72225c85961cfe36",
+      "72fd10c595fe1802680a1ceda686f24519fc0071ceb2c786761ef0ac8be9760b",
+      "61d5240ce211a93d02f0eb0e7235b19288a192a4fe95b27af8c167120a7e4a7e",
+      "5ea7aafea2b89fc326681f3ed9b3cedf5daf5fa5b5458a82b191c710c83cbedd",
+      "ec40eae019d1771eeb7348ac5eac476ed98e11616f8863efd5d038f8dabb351c"
+    ],
+    "commonFixtureObservation": "fixture-unchanged",
+    "strictTotal": 9,
+    "commonProbeSource": {
+      "path": "tools/validation/video-browser-retirement-probe/VideoBrowserRetirementProbe.cs",
+      "sourceSha256": "77a2f77142ea0baace20f8f71b7f11fff2387f0ea49054dcd8a4661856cacbdd",
+      "unchanged": true
+    },
+    "entireAudioScenarioAndHelperSuffixAfterBrowserCreationIdentical": true,
+    "unchangedAudioSuffixSha256": "458c2e0a72a4988ea62e04de871180f775b613fbfa8bc44ecc89c6143c203f42",
+    "optionsDeadlinesCleanupAndHelperBodies": "Unchanged, as exact unaffected declaration identity and unchanged common probe source prove. No assertions/tolerances/inventory weakened."
+  },
+  "ownershipAndTiming": {
+    "availableOwner": "Target context first, otherwise an already present real MainWindow; eager controller BindKeys preserves normal detached/unopened target timing.",
+    "unownedTarget": "Existing static Shared Localization.BindKeys stores only target-local pending declarations until context/Loaded adoption. No controller creation or global registry.",
+    "initialPane": "SetContext(this,status.Localization) only in the original first-pane branch, before AudioOutputFolder.Initialize; later source scopes retain initial localization/pane authority.",
+    "probe": "Real public NMT ExploreStrings catalog/controller and initial status/root ownership before _host.Content and dispatcher drain. No dummy MainWindow/reflection ownership override/construction flag.",
+    "limit": "SetContext does not traverse the subtree. Descendants adopt on Loaded; standalone detached targets require explicit ownership. Other direct LiveText.Bind/SetValue/Resolve owner contracts are unchanged and are not audited here."
+  },
+  "reusedEvidence": {
+    "sourceFixtures": {
+      "path": "../Multitool.Shared/tools/Slfx77.Multitool.ControlGallery/DeferredLocalizationProbeWindow.cs",
+      "methods": [
+        "CheckAncestorLoaded",
+        "CheckDetachedMenu"
+      ],
+      "qualification": "Source coverage only in this review; none executed. Detached-menu fixture explicitly owns the individual unopened targets."
+    },
+    "historicalNativeRecord": {
+      "path": "../Multitool.Shared/docs/validation/awt-window-localization-20260914.json",
+      "sourceCommit": "448d82259b6570e501c8f890ccb73325b4c3ce64",
+      "recordedCases": 10,
+      "recordedAssertions": 43,
+      "qualification": "Historical Shared mechanism proof, not current NMT/native acceptance. No fresh execution or acceptance-file hash verification claimed."
+    },
+    "priorAudioLedger": {
+      "path": "docs/complexity/audio-source-retirement-20261019.json",
+      "qualification": "Historical retirement-callable review unchanged; exact source/body identity is established above, not from stale whole-file hashes."
+    }
+  },
+  "r8Actual": {
+    "nativePid": 53212,
+    "exitCode": 1,
+    "observations": [],
+    "failure": "XamlParseException assigning NeversoftMultitool.LiveText.Keys in AudioConverterTab.InitializeComponent before all nine checks",
+    "nativeResourceLaunchSucceeded": true,
+    "lifecycleAccepted": false,
+    "processAbsent": true,
+    "leaseReleased": true,
+    "cleanupFailures": [],
+    "stderrEmpty": true,
+    "receipts": [
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r8\\audio-reset-native-1.json",
+        "sha256": "ac300d73dffc753ac64bb006696bc5a5129a892e83e33fe6b9c96550789fff86",
+        "byteLength": 2733
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r8\\audio-reset-native-1-exit.json",
+        "sha256": "6de42645b757971fb8b95993fcdb37f6532af3790dd1be7739b518a2543a4f21",
+        "byteLength": 946
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-audio-retirement-20261020\\probe-r8\\audio-reset-native-1-stderr.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteLength": 0
+      }
+    ]
+  },
+  "qualificationRequired": "Retained Windows935 remains unchanged and contains the old callback. Purposeful Windows application build with strict changed-source diagnostics and actual source/PDB/deployed binding, then new probe build/binding against that produced app, before native Audio9. Portable tests or a refs=false probe build against retained935 cannot qualify this repair. No broader application/playback/conversion acceptance.",
+  "documentationFiles": [
+    {
+      "path": "docs/audio-source-retirement-20261019.md",
+      "sha256": "1a96a7eb3a091fef763e8dd8b25ddf804d7ee3a7a6f1bee0b3fa75649fae074d"
+    },
+    {
+      "path": "tools/validation/video-browser-retirement-probe/README.md",
+      "sha256": "41e0b765cbe6f2134da3ec655b25715e364c83d1d99cf618cd9eaf6d634f5ce6"
+    }
+  ],
+  "reusedSharedSource": [
+    {
+      "path": "shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Localization/Localization.cs",
+      "sourceSha256": "abda3401f6ff0af01352fbb2f59b8ba496abb3701223c5868ca14324e4840386",
+      "authoredOrChanged": false
+    },
+    {
+      "path": "shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Localization/PendingLocalizationBindings.cs",
+      "sourceSha256": "ea65c6d19b0027e6b7ef8748c00e28837a2513fa7676ab66cc6c335326560e7b",
+      "authoredOrChanged": false
+    }
+  ]
+}
