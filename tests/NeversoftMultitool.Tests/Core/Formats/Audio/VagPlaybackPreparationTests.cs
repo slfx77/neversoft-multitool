@@ -509,12 +509,12 @@ public sealed class VagPlaybackPreparationTests
         Assert.False(source.Disposed);
         var retirement = Assert.IsAssignableFrom<IAsyncDisposable>(actual.Data[AudioPlaybackPreparation.RetirementDataKey]);
         await using var owner = new MediaInputOwner(retirement, new ExploreArchiveOwner(source));
-        Assert.IsAssignableFrom<IOException>(await Record.ExceptionAsync(() => owner.DisposeAsync().AsTask()));
+        Assert.IsAssignableFrom<IOException>(await Record.ExceptionAsync(() => PreparedPlaybackRetirementFixture.RetireOnceAsync(owner)));
         Assert.Equal(0, input.DisposeAttempts);
         Assert.True(File.Exists(storage.ChildPath));
         Assert.False(source.Disposed);
         storage.Unblock();
-        Assert.IsType<IOException>(await Record.ExceptionAsync(() => owner.DisposeAsync().AsTask()));
+        Assert.IsType<IOException>(await Record.ExceptionAsync(() => PreparedPlaybackRetirementFixture.RetireOnceAsync(owner)));
         Assert.False(Directory.Exists(storage.DirectoryPath));
         Assert.Equal(1, input.DisposeAttempts);
         Assert.False(source.Disposed);

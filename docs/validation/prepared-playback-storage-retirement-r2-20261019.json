@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-20T04:11:06.290009+00:00",
+  "status": "FOCUSED_QUALIFICATION_PASSED_WITH_OPEN_DIAGNOSTICS_AND_ACCEPTANCE",
+  "testedSource": {
+    "applicationCommit": "785fd9c832103b7df19d64f5410dba1efc29e460",
+    "sharedPin": "15d3458e67a4feb407f10175684ff40049069606",
+    "freeze": {
+      "path": "TestOutput/nmt-prepared-playback-retirement-20261019/qualification-freeze.json",
+      "sha256": "fc805d77ef73e04290c5b6897d3672a72feef8419dfc8286791e3d0b94e8a919"
+    },
+    "sourceHashAuthority": "Frozen raw source hashes and accepted portable-PDB correspondence; current working-tree successors are excluded."
+  },
+  "scope": "NMT generic audio, VAG and XA prepared storage retirement plus selected existing input/stream/archive staging regressions.",
+  "portableBuild": {
+    "project": "tests/NeversoftMultitool.Tests/NeversoftMultitool.Tests.csproj",
+    "framework": "net10.0",
+    "configuration": "Release",
+    "analyzerProfile": "Full",
+    "isolated": true,
+    "maximumNodes": 1,
+    "lockedRestoreInputs": true,
+    "noRestore": true,
+    "warnings": 1484,
+    "errors": 0,
+    "buildElapsed": "00:05:19.41",
+    "startedUtc": "2026-10-20T03:46:47.5491367+00:00",
+    "finishedUtc": "2026-10-20T03:52:11.0772883+00:00",
+    "receiptWallSeconds": 323.528152,
+    "receipt": {
+      "path": "TestOutput/nmt-prepared-playback-retirement-20261019/portable-build.log.json",
+      "sha256": "b2152d2eae9eea4edd255c97f7e627d834507ef6496bf90e1d147c5feffdfa2b"
+    },
+    "log": {
+      "path": "TestOutput/nmt-prepared-playback-retirement-20261019/portable-build.log",
+      "sha256": "4e4d50f2fd760280e976491fab3ffc774a0f6b662c2a525175c03b24912edfab"
+    }
+  },
+  "windowsBuild": {
+    "project": "src/NeversoftMultitool/NeversoftMultitool.csproj",
+    "framework": "net10.0-windows10.0.19041.0",
+    "configuration": "Release",
+    "analyzerProfile": "Full",
+    "isolated": true,
+    "maximumNodes": 1,
+    "lockedRestoreInputs": true,
+    "noRestore": true,
+    "warnings": 1037,
+    "errors": 0,
+    "buildElapsed": "00:05:51.39",
+    "startedUtc": "2026-10-20T03:54:38.9869329+00:00",
+    "finishedUtc": "2026-10-20T04:00:33.6445530+00:00",
+    "receiptWallSeconds": 354.657621,
+    "receipt": {
+      "path": "TestOutput/nmt-prepared-playback-retirement-20261019/windows-build.log.json",
+      "sha256": "672bfee60707a4b15e7cfcd2db34823c45eb0281bf73aa86cb39924be835922d"
+    },
+    "log": {
+      "path": "TestOutput/nmt-prepared-playback-retirement-20261019/windows-build.log",
+      "sha256": "26bd362476b6a13eed936842d455cc01ea2971fd6f5b5fd6131b17df8333cb38"
+    },
+    "platform": "x64"
+  },
+  "tests": {
+    "cases": 112,
+    "passed": 112,
+    "failed": 0,
+    "skipped": 0,
+    "methods": 66,
+    "groups": {
+      "NeversoftMultitool.Tests.Core.Formats.Audio.AudioPlaybackPreparationTests": {
+        "cases": 9,
+        "methods": 7
+      },
+      "NeversoftMultitool.Tests.Core.Formats.Audio.AudioSourceInputBoundedAdmissionTests": {
+        "cases": 8,
+        "methods": 4
+      },
+      "NeversoftMultitool.Tests.Core.Formats.Audio.AudioSourceReadStreamTests": {
+        "cases": 15,
+        "methods": 9
+      },
+      "NeversoftMultitool.Tests.Core.Formats.Audio.AudioSourceRetirementTests": {
+        "cases": 24,
+        "methods": 16
+      },
+      "NeversoftMultitool.Tests.Core.Formats.Audio.VagPlaybackPreparationTests": {
+        "cases": 17,
+        "methods": 12
+      },
+      "NeversoftMultitool.Tests.Core.Formats.Audio.XaPlaybackPreparationTests": {
+        "cases": 13,
+        "methods": 6
+      },
+      "NeversoftMultitool.Tests.Core.Formats.Video.ArchiveVideoStreamStageTests": {
+        "cases": 10,
+        "methods": 8
+      },
+      "NeversoftMultitool.Tests.Core.Formats.Video.ArchiveVideoTempFileTests": {
+        "cases": 16,
+        "methods": 4
+      }
+    },
+    "startedUtc": "2026-10-20T03:54:12.0016792+00:00",
+    "finishedUtc": "2026-10-20T03:54:20.6829032+00:00",
+    "runnerWallSeconds": 8.681224,
+    "ctrfDurationMilliseconds": 814,
+    "result": {
+      "path": "TestOutput/nmt-prepared-playback-retirement-20261019/case-result-r2.json",
+      "sha256": "e3717074d507913a22442792b3449a49e0a974502cbc0a5d751c2ea5170ce14c"
+    },
+    "casesReceipt": {
+      "path": "TestOutput/nmt-prepared-playback-retirement-20261019/cases-r2.json",
+      "sha256": "7ca9ab95ca8af305fbee683a09f0a54a15632936ef444ef955b3aab3246b2fd4"
+    },
+    "ownership": {
+      "processId": 9856,
+      "processCreationUtcTicks": 639280652538488244,
+      "exitCode": 0,
+      "timedOut": false,
+      "processAbsent": true,
+      "leaseReleased": true
+    }
+  },
+  "sourceCorrespondence": {
+    "accepted": true,
+    "pePdbPairs": 13,
+    "uniqueAuthoredDocuments": 28,
+    "sourceOccurrences": 66,
+    "executedPayloadFilesCompared": 10,
+    "assembliesLoaded": false,
+    "receipt": {
+      "path": "TestOutput/nmt-prepared-playback-retirement-20261019/source-correspondence-r2.json",
+      "sha256": "a77b477397070543f5ccebe6192f46de5cb120a86a1da90d8039ad7e08f99b59"
+    },
+    "sourceSha256": {
+      "src/NeversoftMultitool/Core/Formats/Archives/ExploreArchiveOwner.cs": "26b201a625f8e961c4e2725fe9dbeae31cb90e29ecd5db13b7a472cb6854d0f4",
+      "src/NeversoftMultitool/Core/Formats/AssetInputRetirement.cs": "b0b5fc51d6505bf15dfecfb3c29486c1818fc6b99826bb1f10d0f6ebb6739c68",
+      "src/NeversoftMultitool/Core/Formats/Audio/AudioPlaybackPreparation.cs": "ccd706535bb4b684ffe0b72efebacc3eb6dcf55d84ee7404cc655756b48d0b0f",
+      "src/NeversoftMultitool/Core/Formats/Audio/AudioSourceInput.cs": "3d299c4ef95791703c28fa1c497a851fa2ad6fa3e1a5ca7837e55bceafb58426",
+      "src/NeversoftMultitool/Core/Formats/Audio/AudioSourceReadStream.cs": "d25898bdc579776b5d26075d5e21225964f568d3fb1e7a9fa1c62c944b7d9b5c",
+      "src/NeversoftMultitool/Core/Formats/Audio/VagPlaybackPreparation.cs": "2c75a30388be59247a2660ddc17cd3a212af7620c1e36005629ecb924c92b4e8",
+      "src/NeversoftMultitool/Core/Formats/Audio/XaPlaybackPreparation.cs": "50a4292f20b6321bf2f32d6ce1d059af39cdc9d9aa58e5dc46dff84ad9742cad",
+      "src/NeversoftMultitool/Core/Formats/Video/ArchiveVideoTempFile.cs": "30d45496266a1ffe2bbc136921c5f5392d42fe2c3fafbdbaf50eb1cbf06610c3",
+      "src/Slfx77.Multitool.Core/IO/BorrowedReadOnlyRangeStream.cs": "f10643e57d60711d9e8e830c361748b6aa62149931ded955f59ead34ca5e70d6",
+      "src/Slfx77.Multitool.Core/IO/SeekableInputSnapshot.cs": "9ccdc976ad0867bb544a7ef7065aa55fd66ef91295dee959717b27c42f8bfaec",
+      "src/Slfx77.Multitool.Core/Media/MediaInputOwner.cs": "124882d43f367b776621dd28cee08b9e81f277dd9fa1a1a35ea5895c3739c51d",
+      "src/Slfx77.Multitool.Core/Media/MediaInputRetirement.cs": "a41c38a5425c0fe5e8c55b84ee056b6d8a5569023550b505eccfc65dbdae8acb",
+      "src/Slfx77.Multitool.Core/Operations/OriginalAssetExportOperation.cs": "41b5261c6f1668aa57fd581255310b416f232907fa9d60d4c319cc625d7bab1f",
+      "src/Slfx77.Multitool.Core/Operations/StagedExportTemporaryFile.cs": "cc53e68c36b71370a535334bfee18e8d6beebd4abace1fc92ed33d508987482a",
+      "src/Slfx77.Multitool.Core/Operations/StagedStreamExport.cs": "877e2ff18059469ad9d3d83d4e51c05765e8d7041507e975fa411b192d573c9b",
+      "src/Slfx77.Multitool.Core/Playback/PreparedMediaFile.cs": "ae145ad4bb684eb8d66d6ce8633db8f30b1984bfeb68698271bdbd6664ff17df",
+      "src/Slfx77.Multitool.Media.Processing/Processes/MediaProcessInputFile.cs": "82ab20ba1c6eb66784d2b9c194601c19f081c92c4b59b0de8e097a75709e9e53",
+      "src/Slfx77.Multitool.Media.Processing/Processes/MediaProcessInputFileStorage.cs": "5a51d906d724f77fa61e3417a226d2841c0a91ba478bda3020ac42fdbb33c3af",
+      "src/Slfx77.Multitool.Media.Processing/Processes/StreamingMediaProcess.cs": "ba1ef4951dec2122b6a2502d4d9c7de0c36aca51d7cef1d2e12a0853d43f45e9",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioPlaybackPreparationTests.cs": "3c28f2b1242b8ff31c22f4034cbed3438319bf0bfa6c4e259e2784197c7c8f0b",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceInputBoundedAdmissionTests.cs": "4b806ba6dc146c8dd0d74c4dc6ef986f973a9f449883b065f14459d55c01941e",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceReadStreamTests.cs": "f5a90a70a965c68c8057cdb5f703423019cd1c0ba55d6d51a7f052611bd78f41",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceRetirementTests.cs": "cd41c83a0e37cdcbc2165854ae0a0e6406289d874d16ebd0e22fac2c084c00c1",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Audio/PreparedPlaybackRetirementFixture.cs": "12ae12d338d92730917ffa2b50b7ce223ce7069c5fe1310d8363f191f2d53400",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagPlaybackPreparationTests.cs": "2f1220147e95b22bcd8b2a0f59ed525ebe9d4fb89d5b585ec8692b0ceebabfba",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XaPlaybackPreparationTests.cs": "95d061008060eaa34fc5226909c910cb226c90f9369bc387ad6fde8e17e7de2f",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoStreamStageTests.cs": "aae442c539b02b826017efdc0749aaff9a0b76254703a161586d309fcb313636",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoTempFileTests.cs": "bcaca2651ca40f539b47145218576d23b37166d7c8fb3446d4c51fb16382797d"
+    }
+  },
+  "firstLaunch": {
+    "status": "REJECTED_REPORT_CLI_NO_TESTS_EXECUTED",
+    "exitCode": 5,
+    "accepted": false,
+    "processId": 67004,
+    "processAbsent": true,
+    "leaseReleased": true,
+    "result": {
+      "path": "TestOutput/nmt-prepared-playback-retirement-20261019/case-result.json",
+      "sha256": "d3af0fd443a843cb6637e1c1c840664d06dde64efd66cab4177a8b691debf0e8"
+    },
+    "correction": {
+      "path": "TestOutput/nmt-prepared-playback-retirement-20261019/report-cli-correction-r2.json",
+      "sha256": "e5d63e99327966a8b3cf8ac521dcfedbd34ecbe6e326b6b28feda881444d57a5"
+    },
+    "changes": "Corrected report-ctrf to the actual runner report-xunit-ctrf CLI and distinct R2 receipt names, with explicit adapter hash guards. No SDK rebuild, production source, test assertions, selectors or executed payload changes between the rejected launch and R2.",
+    "allTenPayloadHashesUnchanged": true,
+    "reportAdapterSha256": "54e02cef3be6ad3f0bd2a9b1986cc6752660006240b9c9187258eddf9f234658",
+    "bindingAdapterSha256": "8ea46459b9dd668b346833e25853a268a28800eb559c3447611fb7ffd3c671be"
+  },
+  "diagnostics": {
+    "newProductionFourFilesAndPreparedFixtureFindings": 0,
+    "newTestFindingsAtTestedSource": 7,
+    "newTestFindingCodes": {
+      "S5034": 5,
+      "S8969": 2
+    },
+    "status": "OPEN_AT_TESTED_SOURCE; test-only successor requires a fresh focused build and execution.",
+    "existingWarningDebt": "The 1484 portable and 1037 Windows warning totals are retained, not waived or relabeled as clean."
+  },
+  "batchTerminal": {
+    "path": "TestOutput/foundation-batch-20261019-terminal.json",
+    "sha256": "e973e9740126c7ec189faade6b343066b11ca215564056fa3e4f39d637ff6a8e"
+  },
+  "limits": [
+    "Selected source-correspondence and focused portable regression scope only; no full transitive source/package census.",
+    "No native playback, GUI interaction, first-frame/A-V synchronization, source-lease GUI replacement, or platform publish acceptance.",
+    "No repository-wide analyzer clearance, inventory/graph refresh, performance or complete application migration claim.",
+    "The ten deferred Core fixture cases were not built or executed in this batch.",
+    "Test-only diagnostic successors under development after the tested snapshot are unbuilt and unexecuted; this receipt does not qualify their changed source."
+  ]
+}
