@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 using NeversoftMultitool.Core.BinaryIO;
 
@@ -145,7 +146,7 @@ public static class KatExtractor
     /// <exception cref="ArgumentNullException">The source is null.</exception>
     /// <exception cref="OperationCanceledException">The caller's request is canceled.</exception>
     /// <exception cref="IOException">Source capture or owned-input retirement fails outside decoder normalization.</exception>
-    /// <remarks>The complete selected-entry and PCM arrays remain; only whole-bank buffering is removed.</remarks>
+    /// <remarks>Selected entries now use bounded observation and PCM windows over the existing bank capture.</remarks>
     public static string? ExtractSingleSourceToWav(AssetSource source, string stem, int sampleIndex,
         string outputDir, CancellationToken cancellationToken = default) =>
         ReadCapturedSource(source, stream =>
@@ -210,7 +211,7 @@ public static class KatExtractor
     /// <returns>The original WAV path, or null for an invalid range, zero data, unsupported encoding or empty PCM.</returns>
     /// <exception cref="IOException">Metadata access or WAV output fails.</exception>
     /// <exception cref="OperationCanceledException">The request is canceled.</exception>
-    private static string? ExtractSingleFromStream(Stream stream, string stem, int sampleIndex, string outputDir,
+    internal static string? ExtractSingleFromStream(Stream stream, string stem, int sampleIndex, string outputDir,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -246,30 +247,21 @@ public static class KatExtractor
             return null;
         }
 
-        stream.Position = entry.Offset;
-        var rawData = reader.ReadBytes((int)entry.Size);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (IsAllZeros(rawData))
+        var observed = ObserveSelectedEntry(stream, entry.Offset, (int)entry.Size, cancellationToken);
+        if (observed.AllZeros)
         {
             return null;
         }
 
-        var pcm = entry.Bits switch
-        {
-            4 => DecodeAicaAdpcm(rawData, cancellationToken),
-            8 => DecodePcm8(rawData, cancellationToken),
-            0 or 16 => DecodePcm16(rawData, cancellationToken),
-            _ => []
-        };
-
-        if (pcm.Length == 0)
+        var frames = GetDecodedFrameCount((uint)observed.Bytes, entry.Bits).GetValueOrDefault();
+        if (frames == 0)
         {
             return null;
         }
 
         var wavPath = Path.Combine(outputDir, $"{stem}_{sampleIndex:D3}.wav");
         cancellationToken.ThrowIfCancellationRequested();
-        WavWriter.WritePcm16(wavPath, (int)entry.SampleRate, 1, pcm);
+        WriteEntryWav(stream, entry, observed.Bytes, frames, wavPath, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return wavPath;
     }
@@ -310,7 +302,7 @@ public static class KatExtractor
     /// <exception cref="OperationCanceledException">The original job token cancels capture or extraction.</exception>
     /// <exception cref="IOException">Original input access or owned-input retirement fails.</exception>
     /// <remarks>Source errors propagate outside codec normalization. The original cursor closes before
-    /// any WAV is created. Existing per-entry encoded and decoded arrays remain; base OpenRead fallbacks
+    /// any WAV is created. Per-entry decoding uses fixed windows; base OpenRead fallbacks
     /// may still materialize ReadBytes. Completed sample files survive later failure or cancellation.</remarks>
     internal static AudioConvertResult ExtractSourceToWav(AssetSource source, string stem, string outputDir,
         CancellationToken cancellationToken)
@@ -404,42 +396,172 @@ public static class KatExtractor
                 continue;
             }
 
-            stream.Position = entry.Offset;
-            var rawData = reader.ReadBytes((int)entry.Size);
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (IsAllZeros(rawData))
+            var observed = ObserveSelectedEntry(stream, entry.Offset, (int)entry.Size, cancellationToken);
+            if (observed.AllZeros)
             {
                 continue;
             }
 
-            short[] pcm;
-            switch (entry.Bits)
-            {
-                case 4:
-                    pcm = DecodeAicaAdpcm(rawData, cancellationToken);
-                    break;
-                case 8:
-                    pcm = DecodePcm8(rawData, cancellationToken);
-                    break;
-                case 0:
-                case 16:
-                    pcm = DecodePcm16(rawData, cancellationToken);
-                    break;
-                default:
-                    continue;
-            }
-
-            if (pcm.Length > 0)
+            var frames = GetDecodedFrameCount((uint)observed.Bytes, entry.Bits).GetValueOrDefault();
+            if (frames > 0)
             {
                 var wavPath = Path.Combine(outDir, $"{i:D3}.wav");
                 cancellationToken.ThrowIfCancellationRequested();
-                WavWriter.WritePcm16(wavPath, (int)entry.SampleRate, 1, pcm);
+                WriteEntryWav(stream, entry, observed.Bytes, frames, wavPath, cancellationToken);
                 filesWritten++;
             }
         }
 
         return new AudioConvertResult { Success = true, SamplesWritten = filesWritten };
+    }
+
+    /// <summary>Observes the complete selected prefix before zero-data, encoding or output decisions.</summary>
+    /// <param name="stream">The borrowed seekable bank, retained by the caller.</param>
+    /// <param name="offset">The selected entry's original offset.</param>
+    /// <param name="count">The original uint-to-int ReadBytes count, retaining negative-count rejection.</param>
+    /// <param name="cancellationToken">Checked around each bounded original read.</param>
+    /// <returns>The actual bytes before the first EOF and whether that entire prefix is zero-filled.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The original ReadBytes count is negative.</exception>
+    /// <exception cref="IOException">Original input access fails, including after zero or unsupported data.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <remarks>Positive short reads accumulate; no read passes the declared selected end. Later decoding
+    /// rereads only the observed prefix, not a frozen payload. Mutable cursor content/failures can change
+    /// between passes. Source entry points retain their existing complete-bank snapshot and ownership.</remarks>
+    private static (int Bytes, bool AllZeros) ObserveSelectedEntry(Stream stream, uint offset, int count,
+        CancellationToken cancellationToken)
+    {
+        stream.Position = offset;
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        var buffer = new byte[Math.Min(count, 64 * 1024)];
+        var remaining = count;
+        var allZeros = true;
+        while (remaining > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var read = stream.Read(buffer.AsSpan(0, Math.Min(remaining, buffer.Length)));
+            cancellationToken.ThrowIfCancellationRequested();
+            if (read == 0)
+            {
+                break;
+            }
+            allZeros &= IsAllZeros(buffer.AsSpan(0, read));
+            remaining -= read;
+        }
+        return (count - remaining, allZeros);
+    }
+
+    /// <summary>Retains the exact writer's admission cap and direct overwrite policy before streaming samples.</summary>
+    /// <param name="input">The borrowed selected bank cursor.</param>
+    /// <param name="entry">The original mono encoding, offset and unsigned sample rate.</param>
+    /// <param name="bytes">The actual observed prefix length.</param>
+    /// <param name="frames">Its supported, nonempty decoded frame count.</param>
+    /// <param name="path">The unchanged index-based WAV destination.</param>
+    /// <param name="cancellationToken">Used by the bounded decoder; caller retains its existing final checks.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The original signed sample rate is not positive.</exception>
+    /// <exception cref="ArgumentException">PCM exceeds the existing exact writer's runtime byte-array limit.</exception>
+    /// <exception cref="IOException">Input, directory creation, direct output or output closure fails.</exception>
+    /// <exception cref="OperationCanceledException">Decoding is canceled; the direct current output may remain partial.</exception>
+    private static void WriteEntryWav(Stream input, KatEntry entry, int bytes, long frames, string path,
+        CancellationToken cancellationToken)
+    {
+        var sampleRate = (int)entry.SampleRate;
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
+        var dataSize = frames * sizeof(short);
+        if (dataSize > Array.MaxLength)
+        {
+            throw new ArgumentException(
+                $"PCM16 payload requires {dataSize} bytes, exceeding the runtime byte-array limit.", "samples");
+        }
+        var directory = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+        using var output = File.Create(path);
+        WavWriter.WritePcm16Header(output, sampleRate, 1, frames);
+        WriteDecodedWindows(input, entry.Offset, bytes, entry.Bits, output, cancellationToken);
+    }
+
+    /// <summary>Streams the original mono AICA/PCM interpretation with fixed windows and persistent per-entry history.</summary>
+    /// <param name="input">The borrowed seekable original or already captured whole-bank input.</param>
+    /// <param name="offset">The original selected offset, revisited after complete observation.</param>
+    /// <param name="bytes">The actual observed extent; PCM16 ignores its final odd byte.</param>
+    /// <param name="bits">The already admitted4,8,0 or16 encoding.</param>
+    /// <param name="output">The caller-owned direct WAV after its existing header.</param>
+    /// <param name="cancellationToken">Checked around reads, per original decoded byte and before output writes.</param>
+    /// <exception cref="IOException">A reread or output write fails.</exception>
+    /// <exception cref="OperationCanceledException">Decoding is canceled.</exception>
+    private static void WriteDecodedWindows(Stream input, uint offset, int bytes, uint bits, Stream output,
+        CancellationToken cancellationToken)
+    {
+        var remaining = bits is 0 or 16 ? bytes / 2 * 2 : bytes;
+        var encoded = new byte[Math.Min(remaining, 16 * 1024)];
+        var pcm = new byte[encoded.Length * (bits == 4 ? 4 : bits == 8 ? 2 : 1)];
+        input.Position = offset;
+        var stepSize = 127;
+        var history = 0;
+        while (remaining > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = Math.Min(remaining, encoded.Length);
+            input.ReadExactly(encoded.AsSpan(0, count));
+            cancellationToken.ThrowIfCancellationRequested();
+            var written = DecodeWindow(encoded.AsSpan(0, count), bits, pcm, ref stepSize, ref history,
+                cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            output.Write(pcm.AsSpan(0, written));
+            remaining -= count;
+        }
+    }
+
+    /// <summary>Uses the unchanged AICA nibble transition and legacy PCM integer interpretation within one output window.</summary>
+    /// <param name="encoded">Only complete observed source bytes; PCM16 windows contain complete pairs.</param>
+    /// <param name="bits">The existing supported encoding.</param>
+    /// <param name="pcm">The bounded destination sized for the encoding's exact expansion.</param>
+    /// <param name="stepSize">The original step state, retained across windows.</param>
+    /// <param name="history">The original clamped history, retained across windows.</param>
+    /// <param name="cancellationToken">Retains the original per-byte AICA/PCM8 cancellation checks.</param>
+    /// <returns>The exact little-endian PCM16 byte count written.</returns>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    private static int DecodeWindow(ReadOnlySpan<byte> encoded, uint bits, Span<byte> pcm,
+        ref int stepSize, ref int history, CancellationToken cancellationToken)
+    {
+        var written = 0;
+        if (bits == 4)
+        {
+            foreach (var value in encoded)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                DecodeAdpcmNibble(value & 0x0F, ref stepSize, ref history);
+                BinaryPrimitives.WriteInt16LittleEndian(pcm.Slice(written, sizeof(short)), (short)history);
+                written += sizeof(short);
+                DecodeAdpcmNibble((value >> 4) & 0x0F, ref stepSize, ref history);
+                BinaryPrimitives.WriteInt16LittleEndian(pcm.Slice(written, sizeof(short)), (short)history);
+                written += sizeof(short);
+            }
+        }
+        else if (bits == 8)
+        {
+            foreach (var value in encoded)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                BinaryPrimitives.WriteInt16LittleEndian(pcm.Slice(written, sizeof(short)), (short)((sbyte)value << 8));
+                written += sizeof(short);
+            }
+        }
+        else
+        {
+            for (var index = 0; index < encoded.Length; index += sizeof(short))
+            {
+                // Buffer.BlockCopy formerly interpreted each pair in native short order before WAV serialization.
+                var sample = BitConverter.IsLittleEndian
+                    ? BinaryPrimitives.ReadInt16LittleEndian(encoded[index..])
+                    : BinaryPrimitives.ReadInt16BigEndian(encoded[index..]);
+                BinaryPrimitives.WriteInt16LittleEndian(pcm.Slice(written, sizeof(short)), sample);
+                written += sizeof(short);
+            }
+        }
+        return written;
     }
 
     /// <summary>Reads the full authored table and validates every nonempty range before output admission.</summary>
@@ -533,7 +655,7 @@ public static class KatExtractor
     /// <param name="cancellationToken">Cancels nibble decoding while preserving its history algorithm.</param>
     /// <returns>The unchanged decoded PCM16 samples.</returns>
     /// <exception cref="OperationCanceledException">Sample decoding is canceled.</exception>
-    private static short[] DecodeAicaAdpcm(byte[] data, CancellationToken cancellationToken = default)
+    internal static short[] DecodeAicaAdpcm(byte[] data, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var samples = new short[data.Length * 2];
@@ -583,7 +705,7 @@ public static class KatExtractor
     /// <param name="cancellationToken">Cancels sample expansion.</param>
     /// <returns>The unchanged left-shifted PCM16 samples.</returns>
     /// <exception cref="OperationCanceledException">Sample expansion is canceled.</exception>
-    private static short[] DecodePcm8(byte[] data, CancellationToken cancellationToken = default)
+    internal static short[] DecodePcm8(byte[] data, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var samples = new short[data.Length];
@@ -604,7 +726,7 @@ public static class KatExtractor
     /// <param name="cancellationToken">Cancels before allocation and after the existing block copy.</param>
     /// <returns>The unchanged complete PCM16 samples.</returns>
     /// <exception cref="OperationCanceledException">Sample copying is canceled.</exception>
-    private static short[] DecodePcm16(byte[] data, CancellationToken cancellationToken = default)
+    internal static short[] DecodePcm16(byte[] data, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var sampleCount = data.Length / 2;
@@ -614,9 +736,9 @@ public static class KatExtractor
         return samples;
     }
 
-    private static bool IsAllZeros(byte[] data)
+    private static bool IsAllZeros(ReadOnlySpan<byte> data)
     {
-        return data.AsSpan().IndexOfAnyExcept((byte)0) < 0;
+        return data.IndexOfAnyExcept((byte)0) < 0;
     }
 
     private static long? GetDecodedFrameCount(uint dataSize, uint bits)
