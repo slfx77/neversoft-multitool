@@ -32,7 +32,16 @@ public static class LiveText
     {
         if (args.NewValue is string value)
         {
-            Owner(target).BindKeys(target, value);
+            var owner = Slfx77.Multitool.WinUI.Localization.Localization.GetContext(target)
+                ?? MainWindow.Instance?.Localization;
+            if (owner is not null)
+            {
+                owner.BindKeys(target, value);
+            }
+            else
+            {
+                Slfx77.Multitool.WinUI.Localization.Localization.BindKeys(target, value);
+            }
         }
     }
     /// <summary>Resolves a caption independently of temporary sorting decorations.</summary>

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Reflection;
 using Microsoft.UI.Xaml.Controls;
+using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
@@ -29,11 +30,8 @@ internal sealed partial class VideoBrowserRetirementProbe
         Directory.CreateDirectory(directory);
         SetAudioSettingsStorage(Path.Combine(_fixtureDirectory, "audio-settings.json"));
         _audioSettingsRedirected = true;
+        _audioLocalization = new LocalizationController(new DisplayLanguage(ExploreStrings.Create));
         _audioTab = new AudioConverterTab();
-        _host.Content = _audioTab;
-        await DrainDispatcherAsync();
-        _audioLocalization = new LocalizationController(new DisplayLanguage(
-            static (culture, pseudo) => SharedStrings.Create(culture, pseudo)));
         var status = new WorkflowStatusController(["AudioProbe"], action =>
         {
             if (DispatcherQueue.HasThreadAccess)
@@ -50,6 +48,8 @@ internal sealed partial class VideoBrowserRetirementProbe
         Invoke(_audioTab, "ConfigureStatus", new ScopedWindowWorkflowServices(services,
             status.CreateReporter("AudioProbe", () => !_closing), static (_, _) => { },
             static error => WorkflowStatusMessage.Raw(error.Message)));
+        _host.Content = _audioTab;
+        await DrainDispatcherAsync();
         Invoke(_audioTab, "ConfigureMediaDecoders", CreateProductionDecoders());
         Invoke(_audioTab, "ConfigureThumbnailCache", new ApplicationThumbnailCache(
             "NmtAudioRetirementProbe", Path.Combine(_fixtureDirectory, "audio-cache")));

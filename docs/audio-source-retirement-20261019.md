@@ -1,8 +1,8 @@
 # Audio source retirement
 
-This source candidate at NMT e9a023cfe93cdc7ab8bf26a4532ca68caf5de9ac uses unchanged recorded and working
+The initial source candidate at NMT e9a023cfe93cdc7ab8bf26a4532ca68caf5de9ac uses unchanged recorded and working
 Shared 15d3458e67a4feb407f10175684ff40049069606. It is **unbuilt / unexecuted**.
-The separately authored native probe is also unexecuted. Earlier qualification
+The separately authored native probe was also unexecuted at that checkpoint. Earlier qualification
 retains its recorded source limits and does not qualify this Windows-only change.
 
 Audio delegates failed root cleanup retention and explicit retry to existing
@@ -69,3 +69,45 @@ in R7's final probe PRI. No resources are copied and no project/default/assertio
 handler or Handled policy changes. This successor remains **UNBUILT/UNEXECUTED**;
 future probe-only build/binding and native observations remain required. The scoped
 source/range evidence is [native-probe-launch-diagnostics-20261020.json](complexity/native-probe-launch-diagnostics-20261020.json).
+
+
+## R8 construction failure and localization successor - October 20, 2026
+
+R8 passes graph/build/source-deployed binding and the URI correction reaches the
+probe window and writes its observation JSON. Native PID 53212 exits 1, with empty
+stderr, process absent, lease released and no cleanup failures. The result is
+failed with `observations: []`: `XamlParseException` reports failure assigning
+`NeversoftMultitool.LiveText.Keys` during `AudioConverterTab.InitializeComponent`,
+before any of the nine observations. Native launch/resource admission succeeded;
+no lifecycle assertion or lifecycle acceptance was reached. Preserve the actual
+[result](../../Multitool.Shared/TestOutput/nmt-native-audio-retirement-20261020/probe-r8/audio-reset-native-1.json)
+and [exit receipt](../../Multitool.Shared/TestOutput/nmt-native-audio-retirement-20261020/probe-r8/audio-reset-native-1-exit.json).
+
+Detached XAML currently calls `LiveText.Owner(target).BindKeys`; with neither an
+attached context nor a real MainWindow, that fallback assumes an unavailable
+window. The narrow source repair retains eager binding through an available
+target/window controller and otherwise registers declarations through existing
+Shared `Localization.BindKeys`. It creates no controller or global registry.
+`ConfigureStatus` attaches the complete tab's initial window context before the
+output-folder initialization, within the existing first-pane branch; later source
+scopes cannot replace that retained pane owner. The probe uses the real NMT
+`ExploreStrings.Create` catalog and configures status/root context before mounting
+and draining the tab. All nine assertions, lifecycle helpers, options, deadlines
+and cleanup bodies retain their exact source bytes.
+
+Shared's context assignment adopts only its target; descendant declarations adopt
+on Loaded. Existing normal-window eager behavior, including unopened detached
+menu captions, remains available. This does not audit standalone detached menus
+or remove the existing direct-binding owner contract. Existing Shared native
+`CheckAncestorLoaded`/`CheckDetachedMenu` source and the recorded historical
+10-case/43-assertion localization gate support the reused mechanism, not this
+NMT successor.
+
+This Windows-only source is **UNBUILT/UNEXECUTED**. Retained Windows935 remains
+unchanged and contains the old LiveText callback. A purposeful Windows application
+build with changed-source diagnostics and actual source/PDB/deployment binding,
+then a new probe build/binding against that application, are required before
+another native Audio9 run. A portable test cohort or probe-only refs=false build
+against retained935 cannot qualify this repair. No playback, conversion or wider
+application acceptance is claimed. Exact raw ranges/body identity and analytical
+costs are in [audio-localization-construction-20261020.json](complexity/audio-localization-construction-20261020.json).

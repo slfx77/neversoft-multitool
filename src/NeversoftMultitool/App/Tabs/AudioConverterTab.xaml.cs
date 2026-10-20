@@ -112,6 +112,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_paneStatus is null)
         {
+            Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, status.Localization);
             AudioOutputFolder.Initialize(status.Localization, "Audio.Output");
             _paneStatus = status.WithStatusAuthority(() => !_disposed, CancellationToken.None);
         }

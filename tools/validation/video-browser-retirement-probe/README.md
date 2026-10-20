@@ -1,6 +1,6 @@
 # Native retirement probe
 
-Actual R6/R7 probe-only graph, build and source/payload binding pass. Native Audio9 is **not accepted**: its process exited before writing observations. Earlier video/bitmap evidence does not qualify audio.
+Actual R6/R7/R8 probe-only graph, build and source/payload binding pass. Native Audio9 is **not accepted**: R8 reaches the probe window but fails constructing the actual tab before any observations. Earlier video/bitmap evidence does not qualify audio.
 
 The transitive-reference correction passed the exact app/RID-empty path/count/hash gate at R6; probe-only Full compilation reported23warnings/0errors in31.97s. The retained app and dependency payloads were not rebuilt or changed.
 The retained `gui-source-r3/windows-probe-build.log` reports WMC1006 for RID-specific
@@ -46,11 +46,41 @@ probe PRI already contains the exact retained TabStyles and AudioConverterTab XB
 at zero-based offsets 200756 and 210628, respectively; no resource copy or project change
 is needed. Existing application and dependency payloads remain retained.
 
-This one-URI successor is **UNBUILT/UNEXECUTED**. Constructors, diagnostic handler,
-mode/context checks, dictionary order, assertions and Handled behavior are unchanged.
-The handler still writes the original failure to redirected stderr without suppressing
-or accepting it. A future probe-only build/binding/native run must qualify the correction;
-no Audio observation, playback or lifecycle acceptance is inferred.
+That one-URI successor was subsequently built/bound and launched at R8. Constructors,
+diagnostic handler, mode/context checks, dictionary order, assertions and Handled behavior
+were unchanged. The handler still writes native unhandled failures to redirected stderr
+without suppressing or accepting them; handled scenario failures remain in the result JSON.
+No Audio observation, playback or lifecycle acceptance follows from successful resource loading.
+
+## R8 detached-XAML localization failure and current source candidate
+
+R8 native PID 53212 exits 1 with empty stderr, process absent, lease released and
+no cleanup failures. Its result JSON records `observations: []` and an
+`XamlParseException` assigning `NeversoftMultitool.LiveText.Keys` during actual
+`AudioConverterTab.InitializeComponent`. The URI/native launch gate was passed;
+all nine lifecycle observations remained unreached. Preserve the canonical Shared
+`TestOutput/nmt-native-audio-retirement-20261020/probe-r8/audio-reset-native-1.json`
+and `audio-reset-native-1-exit.json`; no prior failure is replaced.
+
+The narrow Windows source successor preserves eager declarations through an
+available target or real-window controller and defers only unowned declarations
+through existing Shared `Localization.BindKeys`. Initial `ConfigureStatus` assigns
+the whole tab its retained window context before initializing the output folder.
+Later source scopes retain that owner. This probe creates its real controller with
+NMT `ExploreStrings.Create` and configures status/root ownership before mounting
+and draining the tab. No dummy MainWindow, Shared API, construction flag or
+reflection owner override is introduced. All nine assertion expressions, helpers,
+mode/options, deadlines and cleanup bodies are unchanged.
+
+This successor is **UNBUILT/UNEXECUTED**. Retained Windows935 is unchanged and
+still contains the old callback. Before another run, purposefully build/bind the
+Windows application from the new source, then build/bind a successor probe against
+that actual application and dependencies. A probe-only refs=false build against
+retained935 or a portable test cohort does not qualify this change. Shared's
+existing ancestor-load and explicitly owned unopened-menu fixtures are reusable
+mechanism coverage, not NMT acceptance. Full tab context does not automatically
+adopt detached menu targets without visual ancestry. Scoped raw-source/body
+evidence: [audio-localization-construction-20261020.json](../../../docs/complexity/audio-localization-construction-20261020.json).
 
 The existing executable accepts a new JSON receipt path followed by at most one optional mode:
 
