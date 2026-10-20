@@ -30,3 +30,9 @@ Raw authored source SHA-256:
 | src/NeversoftMultitool/CLI/N64AudioDecodeCommand.cs | b91e1387672ab950a75907640a6b4c8df265e0f2553cb4f402f79559c1e893e6 |
 | src/NeversoftMultitool/App/Tabs/AudioConverterTabN64Operations.cs | 4e5b0d1dc2127e6f1be311d02cc3ec3c2fc503bf076a62ba14eafd1872b7165e |
 | tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64BoundedStereoExportTests.cs | fc177e7f437139680cff4125d38428f43c814faffab63ca5349f8ac6785af8cf |
+
+## Portable qualification — R3
+
+At source b5f3830fc86d273e367ccce7642fc5185e44d38a, exact Shared 15d3458e67a4feb407f10175684ff40049069606, the test-only R3 build passed Full analyzers: 632 warnings, zero errors, 103.16 seconds and zero owned findings. All 37 focused cases across 24 methods passed with zero failures/skips, reported 2.201 seconds. Actual executed-source binding passed for nine documents/16 occurrences. R3 reused the accepted 040ab011 runtime (313 warnings, zero errors, 151.02 seconds); no runtime rebuild occurred. The [compact receipt](../../Multitool.Shared/docs/validation/nmt-n64-pcm-qualification-20261020.json) records exact hashes and preserves the R1 quality rejection and R2 four-test failure history.
+
+This qualifies the focused portable component only. The current Windows callsite remains unbuilt. Decoded mono and encoded/catalog state remain retained, and sampler-loop output still uses the original full stereo array. The producer-only reuse/allocation assertion passed; no exact allocation amount or whole-process memory bound is reported. Native playback/listening, complete N64 fidelity, migration and release readiness remain open.
