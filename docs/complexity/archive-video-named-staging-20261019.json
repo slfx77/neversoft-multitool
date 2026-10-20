@@ -2,7 +2,7 @@
   "schema": "callable-review-v1",
   "repository": "NeversoftMultitool",
   "date": "2026-10-19",
-  "status": "SOURCE CANDIDATE, UNBUILT/UNEXECUTED; no consumer SDK/native/GUI/decoder qualification.",
+  "status": "SCOPED SOURCE REVIEW; R2 portable26/26 and R3 Windows/source correspondence qualified. Native/GUI/decoder/performance/platform/release acceptance remains open.",
   "baselineHead": "be7ceb2c775264f8576ecc0a59995970b04b4262",
   "scope": "Exactly two existing runtime files and one existing additive streamed-stage test file. Existing Shared named input API is reused; no codec, source/session owner framework, process or pin mutation by this author.",
   "compatibility": {
@@ -10,7 +10,7 @@
     "parent": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
     "canonicalNamedApiCheckpoint": "7882515fcbb32915a591745eceefebdb2d180b04",
     "namedApiSourceSha256": "82ab20ba1c6eb66784d2b9c194601c19f081c92c4b59b0de8e097a75709e9e53",
-    "note": "Root deliberately moved working submodule after separate Shared qualification; this review does not qualify or record the consumer pin."
+    "note": "Exact recorded/working compatibility0a2093e6 is now qualified for this26-case named-staging component. No other consumer cohort or GUI/native acceptance is implied."
   },
   "inputDefinitions": {
     "N": "Actual borrowed input remainder bytes; streaming cap remains long.MaxValue, not Array.MaxLength.",
@@ -29,8 +29,8 @@
     },
     {
       "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTabPreviewController.cs",
-      "sourceSha256": "ac6953065e2d993217accac22eae8e6a85847f6124a210ef5b15500b00de6227",
-      "byteLength": 76313,
+      "sourceSha256": "e30b52ad9935a1e0466991f8da870c68cbcb4b340f17b843ba2475ca99f1c7cd",
+      "byteLength": 76331,
       "lineEnding": "CRLF"
     },
     {
@@ -175,15 +175,15 @@
       "callable": "VideoPreview.PreparePreviewPathAsync",
       "declaration": {
         "offset": 5954,
-        "length": 2436,
-        "sha256": "c70c59103a0748750e259ef7b273772ec4fed796058a2f9c9ff5a3d12f5368f4",
+        "length": 2454,
+        "sha256": "33660535f4c6ae2c034147365ecaf517f7362fdb44490bdf67f208f3f4c46bce",
         "lineStart": 127,
         "lineEnd": 185
       },
       "body": {
         "offset": 6081,
-        "length": 2309,
-        "sha256": "1021ca604073f7c05cf9d58e725195e2c1bb5c28d9c005f3549a07a8e3224b0f",
+        "length": 2327,
+        "sha256": "5fc3019fb73d6e1283511a5b4ef9b57858246017d8d6327b9cdbbf01422d02aa",
         "lineStart": 128,
         "lineEnd": 185
       },
@@ -195,14 +195,14 @@
       "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTabPreviewController.cs",
       "callable": "VideoPreview.PreparePreviewAsync",
       "declaration": {
-        "offset": 15049,
+        "offset": 15067,
         "length": 5182,
         "sha256": "60e6655e7961e4d1f0921e57bbfc41f5af812e28cbfd5dd018737f5bb0760fd6",
         "lineStart": 292,
         "lineEnd": 417
       },
       "body": {
-        "offset": 15278,
+        "offset": 15296,
         "length": 4953,
         "sha256": "fa74e609f6fd1d94946fdf0237f708a4f0c2026d3dff37392520be11b684905c",
         "lineStart": 295,
@@ -216,14 +216,14 @@
       "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTabPreviewController.cs",
       "callable": "VideoPreview.ReplaceSharedCodecInputAsync",
       "declaration": {
-        "offset": 39610,
+        "offset": 39628,
         "length": 6207,
         "sha256": "89075d89447cb564627dad0508f6e0869ab2f9956e616c372c3f52ed50a9c7a6",
         "lineStart": 774,
         "lineEnd": 876
       },
       "body": {
-        "offset": 39963,
+        "offset": 39981,
         "length": 5854,
         "sha256": "5b9fdde596a25d39cb202e2230bc27fdff6a105a1a93f9acb4e4d7a7f8709239",
         "lineStart": 778,
@@ -321,14 +321,14 @@
       "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTabPreviewController.cs",
       "callable": "ReplaceSharedCodecInputAsync session factory",
       "declaration": {
-        "offset": 40235,
+        "offset": 40253,
         "length": 5013,
         "sha256": "a444b062edeb5d31629c75f881fad68c5bb1c78fc4b19c6e1eb88ae6b73d5835",
         "lineStart": 783,
         "lineEnd": 863
       },
       "body": {
-        "offset": 40274,
+        "offset": 40292,
         "length": 4974,
         "sha256": "61bba9da0f102c1b45de53cb703af205293fee5ab0c5d5a517113d2c9b3bbaae",
         "lineStart": 784,
@@ -452,7 +452,7 @@
   "tests": {
     "newMethods": 3,
     "newLiteralCases": 4,
-    "executed": false,
+    "executed": true,
     "preservedExistingStreamMethods": [
       "ShortReadsAreBoundedAndInputRemainsOpen",
       "StreamedOriginalLeafPreservesVid1Variant",
@@ -462,7 +462,8 @@
     ],
     "preservedExistingStreamLiteralCases": 6,
     "existingArchiveVideoTempFileTestsUnchanged": true,
-    "nativePreviewAcceptance": "Open; portable stage tests do not qualify GUI catches, source replacement or native codec sharing."
+    "nativePreviewAcceptance": "Open; portable stage tests do not qualify GUI catches, source replacement or native codec sharing.",
+    "executedQualification": "Actual R2 f24b8c10:12methods/26cases passed, including3addedmethods/4cases. R3 reused those exact portable/test receipts without rerunning them."
   },
   "preserved": [
     "Original filename leaf extraction/case/fullcompound suffix/VID1 routing and existing workflow parent.",
@@ -477,7 +478,6 @@
     "Shared exact-file/empty-directory cleanup preserves unexpected children; portable unsafe-name rejection/read-only sharing follow the existing named API."
   ],
   "acceptanceStillOpen": [
-    "Current NMT portable/Windows builds and affected tests, actual producer/deployed PE/PDB source binding.",
     "Native preview source replacement/cleanup/codec sharing and GUI acceptance.",
     "Actual codecs, corpus, allocation/performance, platform/published-binary and release acceptance."
   ],
@@ -502,6 +502,26 @@
       "Explicit CancellationToken.None on Task.Run scheduling; original caller token remains captured by WriteAsync.",
       "One-call S6966 pragma preserves deliberate public synchronous Dispose coverage."
     ],
-    "currentQualification": "Corrected source is unbuilt/unexecuted. No SDK, native, process, index, pin or commit changes by author."
+    "currentQualification": "Corrected runtime/tests passed the actual R2 portable build and26-case cohort; original R1 failures remain retained. See component validation manifest for exact source/freeze attribution."
+  },
+  "windowsLocalCorrection": {
+    "failedSourceHead": "68fd5753addee9fb91179975884a5dbdad49a846",
+    "priorPreviewSourceSha256": "ac6953065e2d993217accac22eae8e6a85847f6124a210ef5b15500b00de6227",
+    "portableR2": {
+      "warnings": 943,
+      "errors": 0,
+      "msbuildElapsed": "00:04:57.59",
+      "testsPassed": 26,
+      "scope": "Executed portable/runtime/test bytes unchanged; retained R2 receipts remain tied to their actual source."
+    },
+    "windowsAttempt": {
+      "warnings": 752,
+      "errors": 393,
+      "msbuildElapsed": "00:03:57.23",
+      "primary": "CS0136 PreparePreviewPathAsync catch-local preparation conflicts with enclosing pattern variable.",
+      "cascades": 392
+    },
+    "change": "Rename only catch local to cursorPreparation and its two uses; exact inverse reconstructs previous preview source. No behavior, portable/runtime/test, assertion or case changes.",
+    "currentAcceptance": "Actual R3 Windows293warnings/0errors6m13.19s and13PE/PDBpairs/7documents/15occurrences passed at frozen dirty Windows source e30b52ad over HEAD68fd5753. R2 portable/tests remain at f24b8c10 in place; no repetition or reassignment. Native/GUI acceptance remains open."
   }
 }

@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "component": "NMT archive-video named staging and preview source-last retirement",
+  "date": "2026-10-19",
+  "recordedUtc": "2026-10-20T00:53:22.806605+00:00",
+  "sourceCommitAtQualification": "68fd5753addee9fb91179975884a5dbdad49a846",
+  "sharedRecordedAndWorkingPin": "0a2093e6128c780b231929c943c49313ffd60e4c",
+  "sourceState": "HEAD68fd5753 with one frozen, uncommitted Windows-only identifier correction; qualification is tied to these raw bytes, not a later Git commit.",
+  "windowsOnlySource": {
+    "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTabPreviewController.cs",
+    "sha256": "e30b52ad9935a1e0466991f8da870c68cbcb4b340f17b843ba2475ca99f1c7cd",
+    "dirtyAtQualification": true
+  },
+  "implementationState": "Source reviewed; focused portable tests, Windows compilation and passive source correspondence qualified. Native preview acceptance remains open.",
+  "sourceSha256": {
+    "src/NeversoftMultitool/Core/Formats/Video/ArchiveVideoTempFile.cs": "30d45496266a1ffe2bbc136921c5f5392d42fe2c3fafbdbaf50eb1cbf06610c3",
+    "src/NeversoftMultitool/App/Tabs/VideoConverterTabPreviewController.cs": "e30b52ad9935a1e0466991f8da870c68cbcb4b340f17b843ba2475ca99f1c7cd",
+    "tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoStreamStageTests.cs": "aae442c539b02b826017efdc0749aaff9a0b76254703a161586d309fcb313636",
+    "tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoTempFileTests.cs": "bcaca2651ca40f539b47145218576d23b37166d7c8fb3446d4c51fb16382797d",
+    "src/Slfx77.Multitool.Core/Media/MediaInputOwner.cs": "124882d43f367b776621dd28cee08b9e81f277dd9fa1a1a35ea5895c3739c51d",
+    "src/Slfx77.Multitool.Media.Processing/Processes/MediaProcessInputFileStorage.cs": "5a51d906d724f77fa61e3417a226d2841c0a91ba478bda3020ac42fdbb33c3af",
+    "src/Slfx77.Multitool.Media.Processing/Processes/MediaProcessInputFile.cs": "82ab20ba1c6eb66784d2b9c194601c19f081c92c4b59b0de8e097a75709e9e53"
+  },
+  "portableQualification": {
+    "executedFreezeSha256": "f24b8c10f79fe7d1bea4b8f9b2201dd65836215347e70676498138953d86183b",
+    "warnings": 943,
+    "errors": 0,
+    "compilerElapsed": "00:04:57.59",
+    "methods": 12,
+    "cases": 26,
+    "passed": 26,
+    "failed": 0,
+    "skipped": 0,
+    "processId": 51408,
+    "exitCode": 0,
+    "processAbsent": true,
+    "leaseReleased": true,
+    "timedOut": false,
+    "receiptsRetainedInPlace": true,
+    "repeatedForWindowsCorrection": false
+  },
+  "windowsQualification": {
+    "freezeSha256": "3fbfced22bcde71fe26e7a094cd54c7214a7cb97aa204d5e1387e7e5d92a641c",
+    "warnings": 293,
+    "errors": 0,
+    "compilerElapsed": "00:06:13.19",
+    "scope": "Actual Windows preview controller and unchanged runtime compiled under the new raw-source freeze; Windows-only correction remains dirty until root checkpoint."
+  },
+  "reuseProof": {
+    "verified": true,
+    "frozenSourceConfigInputs": 17,
+    "onlyChangedInput": "src/NeversoftMultitool/App/Tabs/VideoConverterTabPreviewController.cs",
+    "unchangedLocks": 25,
+    "headPinAndStagedIndexUnchanged": true,
+    "portableAppSourceExcludedByFrozenProject": true,
+    "actualExecutedPayloadFilesMatched": 10,
+    "portableBuildReused": true,
+    "testsRepeated": false
+  },
+  "correspondence": {
+    "pePdbPairs": 13,
+    "sourceDocuments": 7,
+    "sourceOccurrences": 15,
+    "actualTestPayloadMatched": true,
+    "processingProducerAndTestDeploymentIncluded": true,
+    "scope": "Actual portable/test payloads retain R2 attribution; actual Windows controller binds its corrected e30b52ad bytes. Media pairs are PE/PDB identity-only, not extra source-document coverage."
+  },
+  "preservedFailureHistory": {
+    "r1": {
+      "sourceCommit": "7e2164e000ebfd952a78f2a0417a6ef6746b30a3",
+      "portableWarnings": 1479,
+      "portableErrors": 0,
+      "portableCompilerElapsed": "00:05:31.22",
+      "cases": 26,
+      "passed": 24,
+      "failed": 2,
+      "reason": "Both unexpected-child tests reached fixture-finally deletion after successful retry removed the directory. Only that cleanup guard was repaired; assertions remain unchanged."
+    },
+    "r2Windows": {
+      "sourceCommit": "68fd5753addee9fb91179975884a5dbdad49a846",
+      "warnings": 752,
+      "errors": 393,
+      "compilerElapsed": "00:03:57.23",
+      "primary": "CS0136 at preview-controller catch local preparation;392XAML cascades.",
+      "repair": "Rename only the catch-local identifier to cursorPreparation and its two uses."
+    }
+  },
+  "callableReview": {
+    "path": "docs/complexity/archive-video-named-staging-20261019.json",
+    "callables": 18,
+    "rawRanges": 36,
+    "sourceHashesAndCallableRangesUnchanged": true
+  },
+  "notEstablished": [
+    "Native preview/source replacement, decoder sharing and GUI interaction.",
+    "Real-codec/playback fidelity, measured allocation/performance, platform publish and release readiness.",
+    "No earlier267-case result is transferred to this Shared compatibility pin; this acceptance is exactly the recorded26-case cohort.",
+    "Compiler warning counts remain debt; no global zero-warning or release-complete claim."
+  ],
+  "receipts": {
+    "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-archive-video-named-staging-20261019\\portable-build.log.json": {
+      "sha256": "d56443d4770b707c0a0aa2aff0b1c7a83d0c159c3129d91a8b4204e6cedfe5d8",
+      "bytes": 409
+    },
+    "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-archive-video-named-staging-20261019\\case-result.json": {
+      "sha256": "b8624b900ac0b48c1b196fe8e877c6687f7d6d74585bfd72705bc0ed7f131624",
+      "bytes": 3520
+    },
+    "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-archive-video-named-staging-20261019\\qualification-r2\\qualification-freeze.json": {
+      "sha256": "f24b8c10f79fe7d1bea4b8f9b2201dd65836215347e70676498138953d86183b",
+      "bytes": 8692
+    },
+    "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-archive-video-named-staging-20261019\\qualification-r2\\portable-build.log.json": {
+      "sha256": "881001c1dc5f502b49ac45f1d9c8c3bb1ea2200ca97e9fdec4af084d6b22e765",
+      "bytes": 488
+    },
+    "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-archive-video-named-staging-20261019\\qualification-r2\\case-result.json": {
+      "sha256": "cf77c5b1f788e7de6f7871037a35febf04bac629d112688ebf228831fdb7de94",
+      "bytes": 4936
+    },
+    "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-archive-video-named-staging-20261019\\qualification-r2\\cases.json": {
+      "sha256": "32b0436ce4fbaf0100bdaad1620d8a560674daff5c7e05735fd37e555953abb8",
+      "bytes": 26175
+    },
+    "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-archive-video-named-staging-20261019\\qualification-r2\\windows-build.log.json": {
+      "sha256": "8efc7fad60b859319b84b170503182d4e83ce5f74b2a707fb8b0445d5e145505",
+      "bytes": 492
+    },
+    "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-archive-video-named-staging-20261019\\qualification-r3\\qualification-freeze.json": {
+      "sha256": "3fbfced22bcde71fe26e7a094cd54c7214a7cb97aa204d5e1387e7e5d92a641c",
+      "bytes": 9975
+    },
+    "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-archive-video-named-staging-20261019\\qualification-r3\\windows-build.log.json": {
+      "sha256": "41a9e1d965a7e123c53815993ab28cdb91a5a5bc68397a3f872c78fdccc5dcb9",
+      "bytes": 492
+    },
+    "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-archive-video-named-staging-20261019\\qualification-r3\\source-correspondence.json": {
+      "sha256": "24ce0d5e9a0c923d547e83affadc8f702ec08c2a43e0a00b53636d4b1373a8a2",
+      "bytes": 14560
+    }
+  }
+}
