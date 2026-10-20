@@ -29,3 +29,13 @@ reentry and temp-retention observations remain required. Marked scan failure,
 source replacement and full-tab shutdown are not closed by this source review.
 No performance, codec, GUI fidelity, platform or release acceptance is claimed.
 The scoped review is docs/complexity/audio-source-retirement-20261019.json.
+
+
+## Qualification — October 20, 2026
+
+Committed source935/exact15d now passes the scoped112-case test successor and
+Windows293/0 build with actual source binding. The four changed Windows drivers
+report no warnings. The probe build failed WMC1006; native Audio9 did not run,
+and other native lifecycle gates remain open. Earlier unbuilt and historical
+results above retain their original source scope.
+[Exact results and limits](../../Multitool.Shared/docs/foundation-source-qualification-20261020.md).

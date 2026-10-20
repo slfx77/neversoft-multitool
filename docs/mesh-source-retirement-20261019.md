@@ -27,3 +27,13 @@ preparation, held-job lease, replacement, reentrant callback and shutdown checks
 remain open. The scoped callable record covers four changed/new methods, one eligibility-filter lambda and four
 declarations; broader quality and tool audits remain separate. No geometry,
 material, animation, conversion or performance acceptance is claimed.
+
+
+## Qualification — October 20, 2026
+
+Committed source935/exact15d now passes the scoped112-case test successor and
+Windows293/0 build with actual source binding. The four changed Windows drivers
+report no warnings. The probe build failed WMC1006; native Audio9 did not run,
+and other native lifecycle gates remain open. Earlier unbuilt and historical
+results above retain their original source scope.
+[Exact results and limits](../../Multitool.Shared/docs/foundation-source-qualification-20261020.md).
