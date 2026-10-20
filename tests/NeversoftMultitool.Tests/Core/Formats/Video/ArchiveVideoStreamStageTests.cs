@@ -147,7 +147,9 @@ public sealed class ArchiveVideoStreamStageTests
         {
             if (synchronous)
             {
+#pragma warning disable S6966 // This case deliberately exercises the public synchronous best-effort disposal facade.
                 stage.Dispose();
+#pragma warning restore S6966
             }
             else
             {
@@ -165,7 +167,10 @@ public sealed class ArchiveVideoStreamStageTests
         }
         finally
         {
-            File.Delete(unexpected);
+            if (File.Exists(unexpected))
+            {
+                File.Delete(unexpected);
+            }
             await stage.DisposeAsync();
         }
     }

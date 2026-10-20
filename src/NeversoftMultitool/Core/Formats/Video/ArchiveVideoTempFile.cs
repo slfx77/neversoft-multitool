@@ -67,7 +67,8 @@ internal sealed class ArchiveVideoTempFile : IDisposable, IAsyncDisposable
         {
             return WriteAsync(scope, entryFileName, input, cancellationToken).GetAwaiter().GetResult();
         }
-        return Task.Run(() => WriteAsync(scope, entryFileName, input, cancellationToken)).GetAwaiter().GetResult();
+        return Task.Run(() => WriteAsync(scope, entryFileName, input, cancellationToken), CancellationToken.None)
+            .GetAwaiter().GetResult();
     }
 
     /// <summary>Copies borrowed input through one 64 KiB buffer, retaining its original leaf name in a private stage.</summary>

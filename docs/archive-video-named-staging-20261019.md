@@ -37,9 +37,17 @@ Four additive cases in the existing streamed-stage tests cover borrowed remainde
 and compound naming, synchronous/asynchronous unexpected-child cleanup with
 explicit retry, and failed upstream retirement before staged-file deletion. All
 prior staging tests are preserved, including actual VID1 filename classification.
-These cases are unexecuted. Portable regressions, actual consumer Windows build,
-payload/source correspondence, GUI replacement, native decoder sharing and final
-platform/release acceptance remain open. Earlier video receipts qualify only
-their recorded source.
+The first portable build completed with 1479 warnings/0 errors in 5m31.22s.
+Its 26-case staging cohort ran 24 passes and two failures: both unexpected-child
+cases reached a final fixture cleanup that attempted `File.Delete` after the
+successful retry had already removed its parent. The corrected candidate guards
+that fixture-only final deletion with `File.Exists`; every assertion remains.
+Explicit `CancellationToken.None` on scheduling preserves the original token
+inside preparation, and one scoped S6966 test pragma preserves deliberate public
+synchronous-disposal coverage. This corrected source is unbuilt/unexecuted; the
+failed receipts remain historical. Current portable regressions, actual consumer
+Windows build, payload/source correspondence, GUI replacement, native decoder
+sharing and final platform/release acceptance remain open. Earlier video receipts
+qualify only their recorded source.
 
 [Scoped callable review](complexity/archive-video-named-staging-20261019.json).
