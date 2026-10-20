@@ -1,0 +1,198 @@
+{
+  "schemaVersion": 1,
+  "scope": "Trim-safe N64 batch catalog JSON only",
+  "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "sourceBaseCommit": "d16ea7d2cc199b7cbfab9b996c8521936c30b55b",
+  "sharedPinUnchanged": "15d3458e67a4feb407f10175684ff40049069606",
+  "cause": "Two inherited IL2026 warnings from anonymous-root JsonSerializer.Serialize(value, options) in N64AudioOutput caused the preceding strict runtime quality rejection; compilation itself had 315 warnings, zero errors and 145.51 seconds. Tests were not built or run.",
+  "implementation": [
+    "Separate pending/completed/failure records retain exact legacy root property sequence; pending has no samplesWritten/failures and completed always has both.",
+    "STJ generated metadata covers the complete closed records graph. Metadata-only report declarations remain raw guards, not artificial executable PDB document claims.",
+    "Exactly two closed generic JsonStringEnumConverter<TEnum> instances retain the previous camelCase naming and default integer fallback without reflection-based enum-factory selection.",
+    "The two production serialization calls use the generated JsonTypeInfo overload. Source-safe staging, cancellation, failure filter, output/notice/exit behavior and all other N64AudioOutput method declaration bytes remain unchanged after line-ending normalization."
+  ],
+  "variables": {
+    "N": "catalog entries already enumerated by the existing batch",
+    "F": "failed playable entries, at most N",
+    "J": "serialized JSON characters/escaped scalar content",
+    "T": "fixed generated metadata graph and its scalar/entry collection members",
+    "U": "unchanged ROM validation, rendering, filesystem staging/publication and source checks"
+  },
+  "costs": {
+    "ExportAll": "Existing O(N + F + J) managed/report work plus U; existing entry/destination storage O(N), typed failures O(F), materialized pending/final strings O(J). No media/PCM allocation algorithm changes.",
+    "CamelCase": "One cached fixed-size context/options initialization; generated metadata lazy initialization has O(T) metadata work/storage. Closed enum types are fixed. JSON serialization stays O(J) plus enumerated N/F members.",
+    "Tests": "13 fixed declared cases across three methods with one tiny scalar identity/entry and independently authored complete JSON literals. Comparisons and JsonDocument parsing use O(J) time/storage for bounded fixture strings; no ROM/corpus/filesystem/native access."
+  },
+  "sources": [
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioOutput.cs",
+      "sha256": "0f48d1a9f1ee04cc222accb4466c6dcb1b4b56f9ea2d4e5ca9f9dd0ecf4d3247",
+      "bytes": 8518,
+      "lines": 164,
+      "role": "authored executable source",
+      "pdbDocumentExpected": true
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioPendingReport.cs",
+      "sha256": "97c6a94c33c489c9e0d3d598339e3630ea252d21caa9c997babd9f30082e4c84",
+      "bytes": 470,
+      "lines": 14,
+      "role": "metadata-only raw guard",
+      "pdbDocumentExpected": false
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioCompletedReport.cs",
+      "sha256": "1b90bf97915cf8a161d5d03ff6cbaec9515aa1132349ea49d92907d4d14cdd4a",
+      "bytes": 549,
+      "lines": 16,
+      "role": "metadata-only raw guard",
+      "pdbDocumentExpected": false
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioReportFailure.cs",
+      "sha256": "17b47be3db3711d4eaf5800de40e2fd3baaaa9d66e2d22c33db3ea112c61e832",
+      "bytes": 265,
+      "lines": 6,
+      "role": "metadata-only raw guard",
+      "pdbDocumentExpected": false
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioReportJsonContext.cs",
+      "sha256": "c1c42d377288f6ddaf4bffa5f7e5a4e00ff156a4b4bead35568894109a3c88ad",
+      "bytes": 1147,
+      "lines": 25,
+      "role": "authored executable source",
+      "pdbDocumentExpected": true
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/N64AudioReportJsonTests.cs",
+      "sha256": "ffef90f4ce09e421959f5bb208cd5b09a6eee4360d529c0713a0d14245f0b607",
+      "bytes": 10094,
+      "lines": 223,
+      "role": "authored executable source",
+      "pdbDocumentExpected": true
+    }
+  ],
+  "reviews": [
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioOutput.cs",
+      "callable": "ExportAll",
+      "kind": "method_declaration",
+      "line": 64,
+      "endLine": 140,
+      "byteOffset": 3258,
+      "byteLength": 4095,
+      "callableSha256": "456a937565899cd4ab0c08d0190950aaef881c43b3b552c9f3932e240f9c8cc5",
+      "sourceSha256": "0f48d1a9f1ee04cc222accb4466c6dcb1b4b56f9ea2d4e5ca9f9dd0ecf4d3247"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioReportJsonContext.cs",
+      "callable": "CamelCase",
+      "kind": "property_declaration",
+      "line": 15,
+      "endLine": 24,
+      "byteOffset": 725,
+      "byteLength": 419,
+      "callableSha256": "9760e253d195566391e2cb7fd7a34a38be9adfe838472efb0c1f4f39279a7503",
+      "sourceSha256": "c1c42d377288f6ddaf4bffa5f7e5a4e00ff156a4b4bead35568894109a3c88ad"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/N64AudioReportJsonTests.cs",
+      "callable": "PendingReportMatchesCompleteLegacyJson",
+      "kind": "method_declaration",
+      "line": 12,
+      "endLine": 82,
+      "byteOffset": 478,
+      "byteLength": 2595,
+      "callableSha256": "c4a9721922d670d879c32169f4ab4bc29613e9d3315eff89f6c7c78da392025e",
+      "sourceSha256": "ffef90f4ce09e421959f5bb208cd5b09a6eee4360d529c0713a0d14245f0b607"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/N64AudioReportJsonTests.cs",
+      "callable": "CompletedReportMatchesCompleteLegacyJson",
+      "kind": "method_declaration",
+      "line": 86,
+      "endLine": 184,
+      "byteOffset": 3284,
+      "byteLength": 3754,
+      "callableSha256": "8dab5fb6d855155afb6d0d6db18259b3d9bcaec9c6b0a34cd043eb69264f761a",
+      "sourceSha256": "ffef90f4ce09e421959f5bb208cd5b09a6eee4360d529c0713a0d14245f0b607"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/N64AudioReportJsonTests.cs",
+      "callable": "NamedEnumsRetainLegacyCamelCase",
+      "kind": "method_declaration",
+      "line": 189,
+      "endLine": 211,
+      "byteOffset": 7395,
+      "byteLength": 1916,
+      "callableSha256": "fdb0dbca183647d694f5ae1c23ab5cb694893d81ff2d426adf76143353819f3d",
+      "sourceSha256": "ffef90f4ce09e421959f5bb208cd5b09a6eee4360d529c0713a0d14245f0b607"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/N64AudioReportJsonTests.cs",
+      "callable": "Identity",
+      "kind": "method_declaration",
+      "line": 214,
+      "endLine": 217,
+      "byteOffset": 9432,
+      "byteLength": 272,
+      "callableSha256": "4e9d96753c89a06aae56b57bfa1b67d5cd44dd0c2f238a54c47d30a9893de344",
+      "sourceSha256": "ffef90f4ce09e421959f5bb208cd5b09a6eee4360d529c0713a0d14245f0b607"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/N64AudioReportJsonTests.cs",
+      "callable": "Entry",
+      "kind": "method_declaration",
+      "line": 220,
+      "endLine": 222,
+      "byteOffset": 9829,
+      "byteLength": 262,
+      "callableSha256": "eac3244be145df32453d703b05eff18e285bf668ea89ecbc0384150130ad629d",
+      "sourceSha256": "ffef90f4ce09e421959f5bb208cd5b09a6eee4360d529c0713a0d14245f0b607"
+    }
+  ],
+  "metadataOnlyDeclarations": [
+    "src/NeversoftMultitool/CLI/N64AudioPendingReport.cs",
+    "src/NeversoftMultitool/CLI/N64AudioCompletedReport.cs",
+    "src/NeversoftMultitool/CLI/N64AudioReportFailure.cs"
+  ],
+  "tests": {
+    "source": "tests/NeversoftMultitool.Tests/CLI/N64AudioReportJsonTests.cs",
+    "declaredCases": 13,
+    "declaredMethods": 3,
+    "groups": [
+      {
+        "method": "PendingReportMatchesCompleteLegacyJson",
+        "cases": 2,
+        "coverage": "Entire JSON string; map present/absent, root/nested property order, null presence, absent completed-only fields, numeric computed duration."
+      },
+      {
+        "method": "CompletedReportMatchesCompleteLegacyJson",
+        "cases": 2,
+        "coverage": "Entire JSON string for completed/completedWithFailures, empty/nonempty failures with ID-before-error order, non-null cue metadata and null computed duration."
+      },
+      {
+        "method": "NamedEnumsRetainLegacyCamelCase",
+        "cases": 9,
+        "coverage": "Every current status name and both current ID-kind names through the actual generated context."
+      }
+    ],
+    "oracle": "Hand-authored complete legacy JSON literals and explicit expected enum strings. No reflective serializer or two matching conversions as the oracle.",
+    "existingTests": "Original N64AudioOutputTests and all prior focused kernel tests are unchanged.",
+    "execution": "NOT_RUN"
+  },
+  "verification": {
+    "csharpSyntax": "Six source files parse with tree-sitter C#: zero ERROR/missing nodes. Syntax-only, not compilation.",
+    "unchangedMethods": "All four non-ExportAll N64AudioOutput method declarations match sourceBaseCommit byte-for-byte after CRLF/LF normalization.",
+    "sdkBuild": "NOT_RUN",
+    "tests": "NOT_RUN",
+    "sourcePayloadBinding": "NOT_RUN",
+    "qualified": false
+  },
+  "limits": [
+    "No new dependency, feature flag, Core-to-CLI reference, media clock, renderer, payload copy, pin/index/README change or publication operation.",
+    "The source-generated context is a justified non-GUI partial declaration required by STJ code generation.",
+    "No historical build/test or source/PDB receipt is relabeled as evidence for this source-only candidate. Runtime/test builds, 13 new cases and affected existing tests remain pending root qualification."
+  ]
+}
