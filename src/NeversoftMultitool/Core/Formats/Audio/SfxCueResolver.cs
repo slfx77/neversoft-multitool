@@ -22,6 +22,7 @@ internal static class SfxCueResolver
     private const int VabToneShiftOffset = 0x05;
     private const int VabToneVagOffset = 0x16;
     private const int MaxToneCategory = 15; // tone mask is 16 bits (1 << category)
+    private const int VabCueMetadataPrefixLength = VabToneTablesStart + 128 * VabToneTableStride;
 
     /// <summary>
     ///     Parses the flat cue-record table. Records are 16 bytes starting at offset 0;
@@ -172,6 +173,33 @@ internal static class SfxCueResolver
         }
     }
 
+    /// <summary>Reads only the prefix addressable by the masked VAB program and tone category.</summary>
+    /// <param name="stream">The borrowed readable cursor, positioned at the bank header; it is not closed or sought.</param>
+    /// <returns>At most 0x10820 bytes, shortened to the actual input extent when EOF arrives first.</returns>
+    /// <exception cref="IOException">Reading the required prefix fails; unneeded waveform-tail I/O is not observed.</exception>
+    internal static byte[] ReadVabCueMetadataPrefix(Stream stream)
+    {
+        var prefix = new byte[VabCueMetadataPrefixLength];
+        var bytesRead = 0;
+        while (bytesRead < prefix.Length)
+        {
+            var read = stream.Read(prefix, bytesRead, prefix.Length - bytesRead);
+            if (read == 0)
+            {
+                break;
+            }
+
+            bytesRead += read;
+        }
+
+        if (bytesRead < prefix.Length)
+        {
+            Array.Resize(ref prefix, bytesRead);
+        }
+
+        return prefix;
+    }
+
     /// <summary>
     ///     Exact cue→VAG resolution per playSFX: tone attrs at
     ///     vab + program*0x200 + 0x820 + category*0x20, VAG index at tone +0x16.
@@ -188,7 +216,8 @@ internal static class SfxCueResolver
         {
             try
             {
-                vab = File.ReadAllBytes(bankSource.BankPath);
+                using var stream = File.OpenRead(bankSource.BankPath);
+                vab = ReadVabCueMetadataPrefix(stream);
             }
             catch (IOException)
             {
