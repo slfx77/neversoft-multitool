@@ -1,0 +1,340 @@
+{
+  "schemaVersion": 1,
+  "scope": "GAX ordered batch adoption only: three adapter callables, three modified caller methods and their callbacks, five new synthetic test methods",
+  "status": "FROZEN_SOURCE_REVIEW_ONLY_UNBUILT_UNEXECUTED",
+  "wholeProgramReviewComplete": false,
+  "requirements": [
+    "Retain original cue order, sample/song naming, normally returned no-content results, completed-output accounting and earlier outputs on later failure.",
+    "Check the original job token before each cue and forward it unchanged. Shared receives None only to avoid introducing post-return/empty-plan cancellation beyond the original loops.",
+    "Borrow existing ROM, discovered metadata, source and leases until the synchronous batch ends; introduce no codec, PCM copy, generic resource owner or UI scheduling.",
+    "Whole-program/callable coverage outside these changed spans, diagnostics, builds, performance measurements and application/release acceptance remain open."
+  ],
+  "variables": {
+    "R": "Existing ROM byte count, loaded once by each CLI; Convert borrows request.Payload or performs its unchanged source.ReadBytes.",
+    "W": "Discovered sample wave-set count.",
+    "S": "Total populated stored samples across sample-CLI wave sets; n_w is the count in one wave set.",
+    "H": "Discovered song-header count; M <= H is the selected song count.",
+    "E": "Whole-catalog entry count from existing discovery.",
+    "N": "One finite batch count; index plan copies exactly N ordinals and retains up to N normally returned occurrence records.",
+    "C_i": "Existing per-cue conversion cost, including original metadata resolution, synthesis, source protection and WAV publication.",
+    "A_i": "Caller completion cost, including original result accounting and optional formatted console output.",
+    "G_i": "Existing per-cue converter working storage; original rendering and output buffers are not made constant by the batch adapter.",
+    "D_wave, D_song, D_catalog": "Existing ROM discovery costs; not re-reviewed or replaced in this slice."
+  },
+  "costProfiles": {
+    "fixedCapture": {
+      "time": "O(1) borrowed delegate/token capture.",
+      "space": "O(1) references and token; no source/ROM/PCM copy."
+    },
+    "orderedBatch": {
+      "time": "O(N) ordinal snapshot and per-occurrence dispatch/accounting overhead, plus sum(C_i+A_i) until completion/failure. Empty selection creates fixed empty metadata without checking the captured job token.",
+      "space": "O(N) copied ordinal plan plus retained result list/occurrence records, even where callers ignore the returned list; O(1) adapter/closures, plus max(G_i) delegated working storage. No complete PCM or second ROM array."
+    },
+    "oneCue": {
+      "time": "O(1) token check and completed-Task wrapping plus the synchronous converter cost C_i.",
+      "space": "O(1) wrapper/task reference plus existing converter result/storage; no queued parallel work."
+    },
+    "sampleCli": {
+      "time": "Existing O(R)+D_wave discovery/read, O(W+S) iteration/batch metadata, plus sum(C_i+A_i). Original success-only counting and verbose detail remain ordered.",
+      "space": "Existing O(R) ROM and wave metadata; added per-wave ordinal/results O(n_w), with at most one batch retained by the execution stack, plus max(G_i). Aggregate allocations may scale with S and collection timing is not a working-set guarantee."
+    },
+    "musicCli": {
+      "time": "Existing O(R)+D_song read/discovery; O(H) selected-index filtering, O(M) batch metadata, plus sum(C_i+A_i).",
+      "space": "Existing ROM/header storage plus O(M) selected int array and O(M) ordinal/results metadata, plus max(G_i). Out-of-range selection still creates no conversion or captured-token check."
+    },
+    "catalogConversion": {
+      "time": "Existing optional O(R) source read plus D_catalog; O(E) batch metadata and sum(C_i+A_i). Selected-entry branch still delegates one C_i without the batch.",
+      "space": "Existing borrowed ROM or source.ReadBytes array and catalog metadata; added O(E) ordinal/results metadata plus max(G_i). Selected-entry branch adds only fixed local metadata."
+    },
+    "convertCallback": {
+      "time": "O(1) ordinal/entry selection and request creation plus original C_i; sample rate validation and output name construction remain in original order.",
+      "space": "O(1) local entry/request references and original per-cue strings, plus delegated G_i; ROM/header arrays are borrowed."
+    },
+    "completionCallback": {
+      "time": "O(1) result interpretation/counting plus original optional filename/console formatting A_i. Error callbacks preserve their original stopping behavior.",
+      "space": "O(1) local result/ordinal references and original optional formatted strings; no independent result collection beyond Shared metadata."
+    },
+    "completionBridge": {
+      "time": "O(1) forwarding from Shared occurrence to original ordinal/result callback, plus A_i.",
+      "space": "O(1) borrowed callback/occurrence references."
+    },
+    "boundedSyntheticTest": {
+      "time": "Five new methods/seven cases use fixed 160/192-byte ROM fixtures and at most eight four-sample conversions; fixed fault/cancellation/assertion work plus test/filesystem/runtime cost. All nested callbacks, Record/Assert thunks, result traversals and directory assertions are included.",
+      "space": "Fixed authored arrays/metadata: eight literal PCM bytes, two expected ordinals, eight expected names; at most eight 52-byte WAV files and fixed small prior output. Deliberate expected-byte reads/copies are test-only. No corpus/tool/process enumeration."
+    }
+  },
+  "assumptions": [
+    "The adapter remains restricted to existing CLI/background-worker boundaries. Each handler and observer completes synchronously, so its Shared await receives completed tasks; this is not a general async-to-sync UI bridge.",
+    "Original ROM/header metadata and source leases remain valid and unmodified until Execute returns or throws; the adapter borrows rather than retires them.",
+    "Callbacks run once per normal converter return in order; returned unsuccessful/no-content results remain occurrences and do not automatically throw or roll back.",
+    "Original completed-output/cancellation rules remain authoritative: cancellation requested after a final normal cue return is accounted normally; the next cue, if any, observes cancellation.",
+    "New synthetic tests use only literal fixtures. The class previously contained twelve cases/seven methods including a real-ROM reference; those unchanged methods are not newly reviewed or relabeled as executed."
+  ],
+  "externalCosts": [
+    "Original ROM/file reading, archive or source buffering, metadata discovery, GAX parsing/renderer loops, transactional WAV serialization/publication and protected-source alias checks.",
+    "Filesystem/console I/O latency, scheduler/runtime/task implementation, garbage collection, caller-held result lists and original GUI/background-worker orchestration.",
+    "xUnit assertions, synchronous deliberately injected cancellation/fault callbacks and test fixture/helper allocation. No measured performance, source-quality or execution result is asserted."
+  ],
+  "callableSpanRule": "Exact UTF-8 source bytes from declaration modifier through matching closing brace, excluding preceding attributes/XML comments. Callback spans include their parameter/arrow/body. Expression callbacks use their exact expression bytes. Nested callbacks/assertions are included in enclosing costs; separate production callback spans are cost annotations, not additional top-level methods.",
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/Gba/GbaGaxBatchOperation.cs",
+      "sha256": "714603ab47bc85b7472d3f8379e32cbeb16dfd8f196c2ad8a0570627490f5d14",
+      "bytes": 4748,
+      "changedOrNewCallables": [
+        {
+          "name": "GbaGaxBatchOperation",
+          "kind": "constructor_declaration",
+          "line": 19,
+          "endLine": 24,
+          "byteOffset": 1242,
+          "byteLength": 197,
+          "sha256": "c9b273a000c452e4de80e657b2cbfb9404b2bf8e9e6678fec9ba408e594c201d",
+          "costProfile": "fixedCapture",
+          "includedWork": "Captures the synchronous convert delegate and original cancellation token."
+        },
+        {
+          "name": "Execute",
+          "kind": "method_declaration",
+          "line": 40,
+          "endLine": 52,
+          "byteOffset": 3070,
+          "byteLength": 859,
+          "sha256": "0d2d4aacf437a4698d109c1691498f70baddb46bd4d90ce479620192236e3df6",
+          "costProfile": "orderedBatch",
+          "includedWork": "Includes Enumerable.Range snapshot, single Shared operation, completion bridge lambda and synchronous wait."
+        },
+        {
+          "name": "ExecuteAsync",
+          "kind": "method_declaration",
+          "line": 59,
+          "endLine": 63,
+          "byteOffset": 4511,
+          "byteLength": 232,
+          "sha256": "d64f5f64d49401d46a3cb5ac501a0a3b9e87a0c8fb8aa4be709a5eadfe82121d",
+          "costProfile": "oneCue",
+          "includedWork": "Includes original token check and synchronous conversion delegate."
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "Execute.completed",
+          "kind": "lambda_expression",
+          "line": 50,
+          "endLine": 50,
+          "byteOffset": 3780,
+          "byteLength": 42,
+          "sha256": "db4f8b90d3acc24ec507d9c1eaa4bfcd5282031785f432d7c259727a233fce8e",
+          "costProfile": "completionBridge"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/Gba/GbaGaxConversion.cs",
+      "sha256": "b4665c056d69aa253a51faa7cca3a5427f47f5eed0f35bc2f59afb10793f2b75",
+      "bytes": 6914,
+      "changedOrNewCallables": [
+        {
+          "name": "Convert",
+          "kind": "method_declaration",
+          "line": 15,
+          "endLine": 50,
+          "byteOffset": 1124,
+          "byteLength": 1660,
+          "sha256": "c09d43f17b53474d5ed0b064af06b198eedfd081bce271d14a754c6b58432c48",
+          "costProfile": "catalogConversion",
+          "includedWork": "Original discovery/source handling, ordered conversion and completion lambdas are included; unmodified deeper helpers are delegated costs."
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "Convert.convert",
+          "kind": "lambda_expression",
+          "line": 37,
+          "endLine": 42,
+          "byteOffset": 2251,
+          "byteLength": 242,
+          "sha256": "5937e4ede957a6c127e430d2dfd92a1e0248faa1bd5718418c3b6b5a84b5afac",
+          "costProfile": "convertCallback"
+        },
+        {
+          "name": "Convert.completed",
+          "kind": "lambda_expression",
+          "line": 42,
+          "endLine": 42,
+          "byteOffset": 2495,
+          "byteLength": 47,
+          "sha256": "eef0f8af441c85251ac01483bf29827f0dae90c0702207f82496c135828e09db",
+          "costProfile": "completionCallback"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbaGaxCommand.cs",
+      "sha256": "74375cfdd00ab00ec1d55c074f80cfe2d0c1324d6556cccfd1c881e14f9f11cf",
+      "bytes": 7305,
+      "changedOrNewCallables": [
+        {
+          "name": "Execute",
+          "kind": "method_declaration",
+          "line": 64,
+          "endLine": 150,
+          "byteOffset": 3373,
+          "byteLength": 3492,
+          "sha256": "d635dbc89fa66dfaf676502a3c05cc4f4df47364b8eb7b4758fa0eca100bb7e5",
+          "costProfile": "sampleCli",
+          "includedWork": "Original discovery/source handling, ordered conversion and completion lambdas are included; unmodified deeper helpers are delegated costs."
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "Execute.convert",
+          "kind": "lambda_expression",
+          "line": 116,
+          "endLine": 131,
+          "byteOffset": 5341,
+          "byteLength": 808,
+          "sha256": "6bfaf4ebef6e26a2584a397aa5724c84c05ce566361814d75dbce6bec073e314",
+          "costProfile": "convertCallback"
+        },
+        {
+          "name": "Execute.completed",
+          "kind": "lambda_expression",
+          "line": 131,
+          "endLine": 145,
+          "byteOffset": 6151,
+          "byteLength": 541,
+          "sha256": "1226719b16be8b23fc8ab75abeb2cc7a8a954700109b6bd692ea444044404ba6",
+          "costProfile": "completionCallback"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbaMusicCommand.cs",
+      "sha256": "a44ec3bd9553f072a7be1b86b57288e724186281f449ff31830a54ba094223c4",
+      "bytes": 6596,
+      "changedOrNewCallables": [
+        {
+          "name": "Execute",
+          "kind": "method_declaration",
+          "line": 62,
+          "endLine": 145,
+          "byteOffset": 3090,
+          "byteLength": 3501,
+          "sha256": "0ddf49c4a03eca37f5c7b0d97447158246938e9ff8756db016cc194b7b78dd8e",
+          "costProfile": "musicCli",
+          "includedWork": "Original discovery/source handling, ordered conversion and completion lambdas are included; unmodified deeper helpers are delegated costs."
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "Execute.convert",
+          "kind": "lambda_expression",
+          "line": 105,
+          "endLine": 117,
+          "byteOffset": 4698,
+          "byteLength": 549,
+          "sha256": "62f6c798bdca4782b57a3f250d50baf14f5aba794d0cf080356fde6bf9bca406",
+          "costProfile": "convertCallback"
+        },
+        {
+          "name": "Execute.completed",
+          "kind": "lambda_expression",
+          "line": 117,
+          "endLine": 137,
+          "byteOffset": 5249,
+          "byteLength": 883,
+          "sha256": "3ead79424dd0beeaa2a197f4728ec780655f6d4da3acdfdaeea233140dec1e25",
+          "costProfile": "completionCallback"
+        }
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/Gba/GaxConversionOperationTests.cs",
+      "sha256": "005a8647b25752a34c74f014ce5c965bdfbf7d2c581bd1a9668f7281f3eafb1b",
+      "bytes": 31195,
+      "changedOrNewCallables": [
+        {
+          "name": "WholeCatalogPreservesLiteralSamplesDefaultRateAndOriginalInput",
+          "kind": "method_declaration",
+          "line": 311,
+          "endLine": 344,
+          "byteOffset": 18232,
+          "byteLength": 1789,
+          "sha256": "8cb03fcbceed13fb61ccb000bfd9bbc6d0795cc1aaed940186f60f0899099f66",
+          "costProfile": "boundedSyntheticTest",
+          "includedWork": "All conversion/completion lambdas, exception/assertion thunks and fixed fixture/I/O checks are included; no unchanged test/helper is claimed as newly reviewed."
+        },
+        {
+          "name": "BatchReturnedFailureRetainsOrderAndAllowsNextPublication",
+          "kind": "method_declaration",
+          "line": 349,
+          "endLine": 384,
+          "byteOffset": 20295,
+          "byteLength": 1930,
+          "sha256": "552a76ac987399401e76b7370a641e06e05881dd5730afeb86c75c5bf6159cb9",
+          "costProfile": "boundedSyntheticTest",
+          "includedWork": "All conversion/completion lambdas, exception/assertion thunks and fixed fixture/I/O checks are included; no unchanged test/helper is claimed as newly reviewed."
+        },
+        {
+          "name": "BatchLaterFailurePreservesEarlierPublicationAndOriginalError",
+          "kind": "method_declaration",
+          "line": 389,
+          "endLine": 429,
+          "byteOffset": 22506,
+          "byteLength": 2080,
+          "sha256": "7c4c4818c3e98109bac51d40701587e5eb4272192034738994baf4f545ab8ce3",
+          "costProfile": "boundedSyntheticTest",
+          "includedWork": "All conversion/completion lambdas, exception/assertion thunks and fixed fixture/I/O checks are included; no unchanged test/helper is claimed as newly reviewed."
+        },
+        {
+          "name": "BatchCancellationAfterPublicationPreservesFinalCueAccounting",
+          "kind": "method_declaration",
+          "line": 436,
+          "endLine": 478,
+          "byteOffset": 24904,
+          "byteLength": 2095,
+          "sha256": "3a21eb7403b0c3842b7be700d77fe5abe1132d906b86790874c3b66090e15913",
+          "costProfile": "boundedSyntheticTest",
+          "includedWork": "All conversion/completion lambdas, exception/assertion thunks and fixed fixture/I/O checks are included; no unchanged test/helper is claimed as newly reviewed."
+        },
+        {
+          "name": "BatchPreCancellationPreservesEmptySelectionAndPreventsSourceAccess",
+          "kind": "method_declaration",
+          "line": 486,
+          "endLine": 511,
+          "byteOffset": 27439,
+          "byteLength": 1287,
+          "sha256": "857db559aa423be573920caca1d887adc42ec0d0118eb388fafaff9ceceadb79",
+          "costProfile": "boundedSyntheticTest",
+          "includedWork": "All conversion/completion lambdas, exception/assertion thunks and fixed fixture/I/O checks are included; no unchanged test/helper is claimed as newly reviewed."
+        }
+      ],
+      "additionalInitialization": "New readonly literal PCM/ordinal/name fixture arrays have fixed authored sizes (8 bytes, 2 ints, 8 names). Existing PreparedSample helper is an unchanged external fixed fixture dependency."
+    }
+  ],
+  "referencedContractBindings": [
+    {
+      "path": "shared/Multitool.Shared/src/Slfx77.Multitool.Core/Operations/SequentialOperation.cs",
+      "sha256": "11abacd5267da86f6e5454f34e4739984a7ef594b45da21a27ab53da7cea0c4c",
+      "scope": "Read-only existing consumer contract reference; not a new Shared review or pin/adoption qualification."
+    },
+    {
+      "path": "shared/Multitool.Shared/src/Slfx77.Multitool.Core/Operations/SequentialOperationRequest.cs",
+      "sha256": "ec21f3f44a777fa6db5917fa368e3264937b6f386fc6a60ba2f620d548bd16b1",
+      "scope": "Read-only existing consumer contract reference; not a new Shared review or pin/adoption qualification."
+    },
+    {
+      "path": "shared/Multitool.Shared/src/Slfx77.Multitool.Core/Operations/SequentialOperationItemResult.cs",
+      "sha256": "6ec6e20ec1512fd60486980c7d25c37fe938130ea2f931d47c801eb0e82d98e7",
+      "scope": "Read-only existing consumer contract reference; not a new Shared review or pin/adoption qualification."
+    }
+  ],
+  "newTests": {
+    "cases": 7,
+    "methods": 5,
+    "wholeClassCases": 19,
+    "wholeClassMethods": 12,
+    "executedByThisReview": false
+  }
+}
