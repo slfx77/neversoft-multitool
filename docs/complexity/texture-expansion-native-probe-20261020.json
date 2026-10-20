@@ -947,5 +947,98 @@
     "Checked-export membership/focus is observed; no image export file, corpus, arbitrary-image resource bound, consumer adoption or full native acceptance is established.",
     "Every authored image fixture is hash-compared after tab disposal and before exact cleanup. The unchanged four-byte held.vid carrier is only an additional legacy guard.",
     "Future build/source binding/native execution and root review remain required; source parser success does not establish C# compilation or behavioral success."
-  ]
+  ],
+  "analyzerRepair20261020": {
+    "recordedUtc": "2026-10-20T15:41:43.934630+00:00",
+    "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED_AFTER_ACTUAL_R5_QUALITY_REJECTION",
+    "previousLedgerSha256": "f168046496b458609ef84b314ff8960df4013e9e3a4044c456251fa95a44d8ec",
+    "previousTextureSourceSha256": "081482034407c918d54e71cc3a76b8c09f2ba4443c5012cfdb4e1917bc3dd624",
+    "textureSourceSha256": "c332e987bb2f8f6d435c43fbee7366604c6232517daeda8e8d48cf137214375a",
+    "mainProbeSourceSha256": "c33290fa4291b5f21dfc0b4e5cf945e4edb922fc56aa5b2fee24bcddf04d97de",
+    "actualR5": "Probe-only Full compilation succeeded: 26 warnings, zero errors, 29.99 seconds; retained application/dependency guards passed. Strict quality rejected five new findings (CA1068, S8969, S927, S6966 in Texture; CA2219 in main OnLoaded). No source binding or native execution followed.",
+    "reviews": [
+      {
+        "path": "tools/validation/video-browser-retirement-probe/TextureSourceExpansionChecks.cs",
+        "callable": "CheckTexturePvrAndShutdownAsync",
+        "line": 485,
+        "endLine": 516,
+        "byteOffset": 30879,
+        "byteLength": 2581,
+        "callableSha256": "15a39cfde2c3a0d9fd9fa95dbed3b2d5e12b343e5b47d1cc9e8c01ee44af2409",
+        "sourceSha256": "c332e987bb2f8f6d435c43fbee7366604c6232517daeda8e8d48cf137214375a",
+        "change": "Use awaited fixture bytes with CancellationToken.None after source cancellation; exact byte/hash predicate retained."
+      },
+      {
+        "path": "tools/validation/video-browser-retirement-probe/TextureSourceExpansionChecks.cs",
+        "callable": "AddTextureExpansionRow",
+        "line": 562,
+        "endLine": 584,
+        "byteOffset": 36319,
+        "byteLength": 1738,
+        "callableSha256": "5f672db3c8fe8c44222cf5a2ef302c4009ee79c9a3cc56e61c2ce46879815bf7",
+        "sourceSha256": "c332e987bb2f8f6d435c43fbee7366604c6232517daeda8e8d48cf137214375a",
+        "change": "Move the byte argument before the cancellation token; preserve every supplied value."
+      },
+      {
+        "path": "tools/validation/video-browser-retirement-probe/TextureSourceExpansionChecks.cs",
+        "callable": "RetainedTextureFailureContains",
+        "line": 644,
+        "endLine": 654,
+        "byteOffset": 41605,
+        "byteLength": 561,
+        "callableSha256": "d81389f9b18f7c1690c88c2ca5e9dc6b43e3eb7779ce14d31e2a34539e39d58f",
+        "sourceSha256": "c332e987bb2f8f6d435c43fbee7366604c6232517daeda8e8d48cf137214375a",
+        "change": "Remove unnecessary null-forgiving operator only."
+      },
+      {
+        "path": "tools/validation/video-browser-retirement-probe/TextureSourceExpansionChecks.cs",
+        "callable": "Post",
+        "line": 852,
+        "endLine": 864,
+        "byteOffset": 52819,
+        "byteLength": 374,
+        "callableSha256": "2f3ce85555e6389bf0135c23e8e93ea2d3c70a6404de01649135de51703876cd",
+        "sourceSha256": "c332e987bb2f8f6d435c43fbee7366604c6232517daeda8e8d48cf137214375a",
+        "change": "Match inherited parameter name d; pending tuple, native forwarding and release order unchanged."
+      },
+      {
+        "path": "tools/validation/video-browser-retirement-probe/TextureSourceExpansionChecks.cs",
+        "callable": "TextureReadControl primary-constructor declaration",
+        "line": 750,
+        "endLine": 750,
+        "byteOffset": 46572,
+        "byteLength": 145,
+        "callableSha256": "e0370d7499232b9b2efcc11c39ccd31fff876bca0be1c46bbf2ad251a2832f25",
+        "sourceSha256": "c332e987bb2f8f6d435c43fbee7366604c6232517daeda8e8d48cf137214375a",
+        "change": "CancellationToken is the final parameter; captured fields, body and ownership unchanged."
+      },
+      {
+        "path": "tools/validation/video-browser-retirement-probe/VideoBrowserRetirementProbe.cs",
+        "callable": "OnLoaded",
+        "line": 96,
+        "endLine": 186,
+        "byteOffset": 4841,
+        "byteLength": 4445,
+        "callableSha256": "b96b9ccb13d03ae8907c905892d670bbafa95f2c1e299c1718353c7516ef5652",
+        "bodyByteOffset": 4914,
+        "bodyByteLength": 4372,
+        "bodySha256": "c4e0310c4663d1563b92fc79f47a410e58bd9468a5e16e84815f3093fbdb59bf",
+        "sourceSha256": "c33290fa4291b5f21dfc0b4e5cf945e4edb922fc56aa5b2fee24bcddf04d97de",
+        "change": "Peer-authored CA2219 repair: identical receipt/status/Close block moved after cleanup finally. Existing release order, Dispose catch/aggregate and error policy preserved. No new callable."
+      }
+    ],
+    "coverageUnchanged": {
+      "bitmapObservations": 13,
+      "imageMeasuredPredicates": 10,
+      "snapshotCleanupFailureCovered": false,
+      "fullTenItemAcceptance": false,
+      "overallAccepted": false
+    },
+    "inheritedDiagnosticDebt": "All four inherited diagnostics remain debt at their exact current sites; no new warning exception, suppression or zero-quality claim.",
+    "costs": "Texture constructor/nullability/name changes add no runtime work. The existing fixture hash verification now awaits the same bounded authored bytes with CancellationToken.None; original O(F) byte hashing/storage and filesystem scheduling remain external. OnLoaded keeps existing O(observations + receipt serialization + hashing/I/O/native cleanup) work and receipt/string storage. No new payload/owner/framework.",
+    "limits": [
+      "These repairs are source-only, unbuilt and unexecuted; R5 raw receipts and earlier native failures remain unchanged.",
+      "No predicate/count weakening, snapshot-cleanup coverage promotion, production/hook/API/pin change or new acceptance adapter."
+    ]
+  }
 }
