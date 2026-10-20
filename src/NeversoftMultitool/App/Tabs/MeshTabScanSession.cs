@@ -4,6 +4,7 @@ using Slfx77.Multitool.Core.Concurrency;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Lifetime;
 
 namespace NeversoftMultitool;
 
@@ -26,7 +27,10 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
     private readonly Func<MeshScanSummary, CancellationToken, Task<bool>> _confirm;
     private BrowserSnapshot? _snapshot;
     private ExploreSourceLifetime? _source;
-    private readonly List<ExploreSourceLifetime> _retiredSources = [];
+    private readonly RetainedAsyncDisposal _retiredSources = new();
+    private readonly List<ExploreSourceLifetime> _pendingSourceRetirements = [];
+    private readonly HashSet<ExploreSourceLifetime> _preparingSources = new(ReferenceEqualityComparer.Instance);
+    private Task? _sourceRetirement;
     private bool _disposed;
 
     /// <summary>Creates the catalog and scan owner injected into this window's two mesh panes.</summary>
@@ -152,7 +156,7 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
         }
         token.ThrowIfCancellationRequested();
         var source = new ExploreSourceLifetime(snapshot);
-        _retiredSources.Add(source);
+        _pendingSourceRetirements.Add(source);
         var preparing = true;
         var progress = new Progress<int>(count =>
         {
@@ -164,6 +168,7 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
         });
         try
         {
+            _preparingSources.Add(source);
             source.ValidateScanSource(path, directory: !archive);
             var entries = await Task.Run(() => archive
                 ? MeshConverterTabFileScanner.ScanOwnedArchive(path, source, progress, token)
@@ -175,11 +180,13 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
                 entry.SourceLifetime = source;
             }
             _source = source;
-            _retiredSources.Remove(source);
+            _pendingSourceRetirements.Remove(source);
             return entries;
         }
         catch (Exception preparationFailure)
         {
+            // This worker has settled. Newer scans admitted during cancellation may still be preparing.
+            _preparingSources.Remove(source);
             try { await RetireSourcesAsync(); }
             catch (Exception cleanupFailure)
             {
@@ -188,23 +195,67 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
             }
             throw;
         }
-        finally { preparing = false; }
+        finally
+        {
+            preparing = false;
+            _preparingSources.Remove(source);
+        }
     }
 
-    /// <summary>Retires detached catalogs while retaining any failed cleanup handle for a later retry.</summary>
-    /// <returns>Completion after roots close admission; existing preview and job leases retain their prerequisites.</returns>
-    private async Task RetireSourcesAsync()
+    /// <summary>Joins retirement already running, or publishes its marker before invoking source callbacks.</summary>
+    /// <returns>Completion after detached roots close admission; preview and job leases retain their prerequisites.</returns>
+    private Task RetireSourcesAsync()
     {
-        List<Exception> failures = [];
-        foreach (var source in _retiredSources.ToArray())
+        if (_sourceRetirement is { IsCompleted: false })
         {
-            try { await source.DisposeAsync(); _retiredSources.Remove(source); }
+            return _sourceRetirement;
+        }
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _sourceRetirement = completion.Task;
+        _ = CompleteSourceRetirementAsync(completion);
+        return completion.Task;
+    }
+
+    /// <summary>Transfers drained roots, retries older failures, then attempts each fresh handle once.</summary>
+    /// <param name="completion">The task marker already shared by overlapping and reentrant retirement callers.</param>
+    /// <returns>Completion after every independent captured cleanup attempt settles.</returns>
+    private async Task CompleteSourceRetirementAsync(TaskCompletionSource completion)
+    {
+        try
+        {
+            List<Exception> failures = [];
+            // Cancellation drains its captured jobs, not newer scans admitted through Changed callbacks.
+            var pending = _pendingSourceRetirements.Where(source => !_preparingSources.Contains(source)).ToArray();
+            var firstAttempts = new IAsyncDisposable?[pending.Length];
+            for (var index = 0; index < pending.Length; index++)
+            {
+                try
+                {
+                    firstAttempts[index] = _retiredSources.Own(pending[index]);
+                    _pendingSourceRetirements.Remove(pending[index]);
+                }
+                catch (Exception error) { failures.Add(error); }
+            }
+            // Unattempted handles cannot enter this failed-only snapshot. Fresh failures wait for explicit retry.
+            try { await _retiredSources.RetryFailedAsync(); }
             catch (Exception error) { failures.Add(error); }
+            foreach (var attempt in firstAttempts)
+            {
+                if (attempt is null)
+                {
+                    continue;
+                }
+                try { await attempt.DisposeAsync(); }
+                catch (Exception error) { failures.Add(error); }
+            }
+            if (failures.Count > 0)
+            {
+                throw new AggregateException("Mesh source retirement failed.", failures);
+            }
+            completion.TrySetResult();
         }
-        if (failures.Count > 0)
-        {
-            throw new AggregateException("Mesh source retirement failed.", failures);
-        }
+        catch (OperationCanceledException error) { completion.TrySetCanceled(error.CancellationToken); }
+        catch (Exception error) { completion.TrySetException(error); }
     }
 
     /// <summary>Rejects late status and row publication from a replaced or retired source.</summary>
@@ -238,7 +289,7 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
     {
         if (_source is { } source)
         {
-            _retiredSources.Add(source);
+            _pendingSourceRetirements.Add(source);
             _source = null;
         }
         SourcePath = "";

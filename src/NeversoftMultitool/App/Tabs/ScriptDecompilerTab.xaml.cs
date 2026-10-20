@@ -9,6 +9,7 @@ using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Inspection;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Localization;
@@ -31,7 +32,8 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private readonly ScriptDecompilerTabExporter _exporter;
     private NativeExportJobStatus? _exportPresentation;
     private ExploreSourceLifetime? _exportPresentationSource;
-    private readonly List<ExploreSourceLifetime> _retiredSources = [];
+    private readonly RetainedAsyncDisposal _retiredSources = new();
+    private readonly List<ExploreSourceLifetime> _pendingSourceRetirements = [];
     private ExploreSourceLifetime? _source;
     private LatestOnlyJob? _details;
     private Task _scanTask = Task.CompletedTask;
@@ -524,11 +526,28 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     /// <summary>Shares one retirement across overlapping source replacement requests.</summary>
     internal Task ResetExploreAsync()
     {
-        if (_resetTask is not { IsCompleted: false })
+        if (_resetTask is { IsCompleted: false })
         {
-            _resetTask = ResetSourceAsync();
+            return _resetTask;
         }
-        return _resetTask;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _resetTask = completion.Task;
+        _ = CompleteResetAsync(completion);
+        return completion.Task;
+    }
+
+    /// <summary>Completes the reset marker published before any browsing or native callback can reenter.</summary>
+    /// <param name="completion">The task completion already shared by overlapping source changes.</param>
+    /// <returns>Completion after reset and its independent cleanup attempts settle.</returns>
+    private async Task CompleteResetAsync(TaskCompletionSource completion)
+    {
+        try
+        {
+            await ResetSourceAsync();
+            completion.TrySetResult();
+        }
+        catch (OperationCanceledException error) { completion.TrySetCanceled(error.CancellationToken); }
+        catch (Exception error) { completion.TrySetException(error); }
     }
 
     /// <summary>Drains browsing work before retiring original archive tables; admitted exports keep independent leases.</summary>
@@ -541,7 +560,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         _details = null;
         if (_source is { } source)
         {
-            _retiredSources.Add(source);
+            _pendingSourceRetirements.Add(source);
         }
         _source = null;
         _sourceReady = false;
@@ -626,9 +645,29 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         if (contentsCleared && (_fileFilterDisposed || _fileFilter.SourceCount == 0) &&
             (_nodeFilterDisposed || _nodeFilter.SourceCount == 0))
         {
-            foreach (var owner in _retiredSources.ToArray())
+            // Transfer only after the existing reader and native projection barriers have cleared.
+            // A failed earlier callback leaves each original root reachable in the raw queue.
+            var pending = _pendingSourceRetirements.ToArray();
+            var firstAttempts = new IAsyncDisposable?[pending.Length];
+            for (var index = 0; index < pending.Length; index++)
             {
-                try { await owner.DisposeAsync(); _retiredSources.Remove(owner); }
+                try
+                {
+                    firstAttempts[index] = _retiredSources.Own(pending[index]);
+                    _pendingSourceRetirements.Remove(pending[index]);
+                }
+                catch (Exception error) { failures.Add(error); }
+            }
+            // Capture older failures before fresh cleanup; new failures wait for a later explicit reset.
+            try { await _retiredSources.RetryFailedAsync(); }
+            catch (Exception error) { failures.Add(error); }
+            foreach (var attempt in firstAttempts)
+            {
+                if (attempt is null)
+                {
+                    continue;
+                }
+                try { await attempt.DisposeAsync(); }
                 catch (Exception error) { failures.Add(error); }
             }
         }
