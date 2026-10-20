@@ -1,12 +1,13 @@
 # Bounded selected-VAB PCM candidate
 
-**SOURCE ONLY — UNBUILT / UNEXECUTED.** This candidate is based on NMT
-`7841338166bfe1d7aa0c839ca0c16ee3e15c4f9b`, with the unchanged Shared pin
-`15d3458e67a4feb407f10175684ff40049069606`. It changes only VabExtractor,
-VagDecoder and SpuAdpcm, adds VabBoundedPcmTests, and records this scoped
-[callable review](complexity/vab-bounded-pcm-20261020.json). Existing fixtures,
-probe inputs/metadata, runtime payloads, index, pins and historical receipts are
-outside this change. There is no SDK, build, test, native or benchmark result.
+**SOURCE ONLY — corrected tests UNBUILT / UNEXECUTED.** The initial candidate
+is based on NMT `7841338166bfe1d7aa0c839ca0c16ee3e15c4f9b`, with Shared pin
+`15d3458e67a4feb407f10175684ff40049069606`. That runtime slice changes
+VabExtractor, VagDecoder and SpuAdpcm and adds VabBoundedPcmTests. The current
+follow-up forwards test cancellation and adds explicit braces in that test
+source, with this note and the scoped [callable review](complexity/vab-bounded-pcm-20261020.json).
+Historical R2 compilation and strict-gate results are recorded below. The current
+corrected test bytes have no build, test execution or source-binding result.
 
 VAB single and batch extraction replace the selected encoded array and decoded
 PCM array with a bounded full-extent observation, sample count and mono write.
@@ -62,3 +63,23 @@ output retention; direct overwrite/truncation; and standalone VAGp parity.
 The real stream flows are internal test seams; their public wrappers and
 existing assertions are unchanged. No current Audio9 or retained935 Windows
 app qualification is attributed to these new source bytes.
+
+The R2 checkpoint at `64b76699933288fe8dc20e66ae655f4c28391c98` completed the
+portable runtime build with SDK exit 0, 315 warnings / 0 errors in 00:02:33.61;
+its strict changed-source gate accepted zero owned findings. The test-project
+build also exited 0, with 662 warnings / 0 errors in 00:01:56.64, but its strict
+gate rejected 30 findings: 13 in VabBoundedPcmTests and 17 in KatBoundedPcmTests.
+The actual receipts remain under Shared
+`TestOutput/nmt-vab-kat-bounded-pcm-20261020/qualification-r2/` as
+`portable-runtime-build.log.json` and `portable-test-build.log.json`.
+No 154-case run or source binding followed that rejected test gate.
+
+This source-only VAB correction forwards `TestContext.Current.CancellationToken`
+at six ordinary calls, including the existing zero VAG rate override, and adds
+seven explicit `if` blocks. The linked token canceled by the fixture, original
+failure identity/precedence, every assertion/attribute/expected datum and the
+nine-method / 22-case inventory remain. The ledger refreshes exact test-source
+and declaration/body ranges while retaining all runtime source identities and
+historical raw/normalized body proofs. These corrected test bytes are
+**UNBUILT / UNEXECUTED**; this follow-up performed no SDK, evaluation, discovery,
+workload, native, admission or queue action.

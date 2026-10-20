@@ -1,10 +1,10 @@
 {
   "schema": "callable-review-v1",
   "repository": "NeversoftMultitool",
-  "createdUtc": "2026-10-20T09:33:19.344458+00:00",
+  "createdUtc": "2026-10-20T04:59:45.899819-05:00",
   "baseCommit": "dfcfeb40529acec7edae83a7afb95da893cdc3bc",
   "sharedPin": "15d3458e67a4feb407f10175684ff40049069606",
-  "status": "CURRENT ANALYZER CORRECTION SOURCE ONLY: UNBUILT / UNEXECUTED. Prior R1 portable-runtime SDK succeeded but strict three-finding gate rejected.",
+  "status": "CURRENT TEST ANALYZER CORRECTION SOURCE ONLY: UNBUILT / UNEXECUTED. R2 runtime SDK/owned-warning gate accepted; test SDK succeeded but strict30-finding gate rejected.",
   "scope": "Only selected-KAT export in KatExtractor, new KatBoundedPcmTests, scoped note and this exact-range analytical review. No broad audio/M6 clearance.",
   "sourceFiles": [
     {
@@ -16,9 +16,10 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "byteLength": 20394,
-      "lineEndings": "LF"
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "byteLength": 21097,
+      "lineEndings": "LF",
+      "testAnalyzerCorrectionBaseSourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d"
     }
   ],
   "callableCount": 37,
@@ -42,7 +43,8 @@
     "parser": "Current C# source has zero ERROR/missing nodes. The root error flag has four inherited zero-length collection-expression identifier flags at the same constructs in R1 and current source. Static source/range checking is not SDK/analyzer acceptance or test execution.",
     "ranges": "Zero-based raw byte offsets, end exclusive; one-based inclusive lines. Methods include authored attributes; body includes block/arrow/expression. Nested ranges overlap.",
     "historical": "Prior ledgers stay historical. Current raw ranges/source hashes are authoritative; preserved baseline/current identities do not relabel stale file hashes as fresh review.",
-    "publicSignatures": "All public static method header bytes compare equal after CRLF/LF normalization. Three retained byte decoders and selected stream helper only gain internal accessibility."
+    "publicSignatures": "All public static method header bytes compare equal after CRLF/LF normalization. Three retained byte decoders and selected stream helper only gain internal accessibility.",
+    "currentTestSyntax": "Current and R2 test source have zero ERROR/missing nodes and the same two inherited zero-length collection-expression identifier flags; this static check is not SDK/analyzer acceptance or test execution."
   },
   "preservation": {
     "baselineGitSourceSha256": "fa0db7c018dc995a21bedca24eb7f1fbfab7a902f9ad941c3509481fea5e91fb",
@@ -319,7 +321,7 @@
       "timeBound": "O(1) selected table/range admission + O(A+F) conversion and filesystem work.",
       "additionalSpaceBound": "O(D+W) conservative sequential-window bound; no selected-size/PCM arrays in export.",
       "externalCostsAndLimits": "Original complete-table/selected-range checks, unsupported/zero skip order, flat name/rate and borrowed ownership preserved; two-pass mutable-input limit applies.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "source reviewed; R2 portable-runtime SDK/owned-warning gate accepted; selected tests/source binding UNEXECUTED"
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
@@ -345,7 +347,7 @@
       "timeBound": "O(E + sum(A_i+F_i)) plus input/output I/O; all entries are read/range-preflighted before any output.",
       "additionalSpaceBound": "O(E) existing KatEntry table + O(D+W) sequential fixed scratch, excluding output disk.",
       "externalCostsAndLimits": "Zero-rate/unsupported entries retain complete preflight; nonzero-rate selected entries are fully observed before dispatch. Existing wrappers retain ErrorMessage/zero-count normalization and earlier files.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "source reviewed; R2 portable-runtime SDK/owned-warning gate accepted; selected tests/source binding UNEXECUTED"
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
@@ -371,7 +373,7 @@
       "timeBound": "O(A) zero scan and source reads; conforming1-byte reads can require O(A) calls.",
       "additionalSpaceBound": "At most min(S,65536) heap bytes and O(1) tuple/counters.",
       "externalCostsAndLimits": "Seeks original offset, retains negative original int count rejection, reads no farther than S, stops first actual zero read; borrowed cursor stays open. No snapshot/copy/retirement owner.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "source reviewed; R2 portable-runtime SDK/owned-warning gate accepted; selected tests/source binding UNEXECUTED"
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
@@ -397,7 +399,7 @@
       "timeBound": "O(1) signed-rate/payload admission + O(F) streaming + filesystem create/flush/close.",
       "additionalSpaceBound": "O(W) codec windows + fixed writer/header state; direct output disk44+P.",
       "externalCostsAndLimits": "Positive signed rate then existing PCM Array.MaxLength cap before directory/File.Create. Header writer uses same mono rate/frame fields. Direct overwrite and caller final cancellation policy retained. Method-scoped S3928/CA2208 suppressions preserve the legacy ArgumentException samples parameter/message and exact prior body.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "source reviewed; R2 portable-runtime SDK/owned-warning gate accepted; selected tests/source binding UNEXECUTED"
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
@@ -423,7 +425,7 @@
       "timeBound": "O(A+F) read/expand/serialize + selected reread/output costs, at most one observed-prefix reread.",
       "additionalSpaceBound": "encoded<=16384 bytes; PCM<=65536 bytes; sum W<=81920, independent of A.",
       "externalCostsAndLimits": "Reads exactly observed complete input units through borrowed cursor; PCM16 ignores odd byte. State127/0 initialized per entry and retained across windows; cancellation around reads/decoding/pre-write. Allocation multiplier is if/else:4 for bits4,2 for bits8,1 otherwise; allocation sizes/order and read/decode/write/cancellation statements are unchanged.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "source reviewed; R2 portable-runtime SDK/owned-warning gate accepted; selected tests/source binding UNEXECUTED"
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
@@ -449,7 +451,7 @@
       "timeBound": "O(r) for r encoded window bytes; AICA emits2r/PCM8 r/PCM16 floor(r/2) samples.",
       "additionalSpaceBound": "O(1) scalar/Span state; caller supplies encoded/PCM windows.",
       "externalCostsAndLimits": "Only admitted4/8/0/16 branches. Unchanged nibble transition low-first; signed PCM8 shift; native short-pair interpretation before little-endian serialization. No I/O/allocation.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "source reviewed; R2 portable-runtime SDK/owned-warning gate accepted; selected tests/source binding UNEXECUTED"
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
@@ -475,7 +477,7 @@
       "timeBound": "Unchanged O(A) and2A nibble transitions; original per-byte cancellation.",
       "additionalSpaceBound": "Unchanged short[2A], i.e.4A sample bytes. This retained internal byte API is outside the bounded export scratch claim.",
       "externalCostsAndLimits": "Original allocation/overflow/OOM behavior remains for direct callers; no I/O. Body unchanged; accessibility only becomes internal for parity tests.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "source reviewed; R2 portable-runtime SDK/owned-warning gate accepted; selected tests/source binding UNEXECUTED"
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
@@ -501,7 +503,7 @@
       "timeBound": "Unchanged O(A) per-byte signed expansion/cancellation.",
       "additionalSpaceBound": "Unchanged short[A], i.e.2A bytes; direct byte API outside bounded export claim.",
       "externalCostsAndLimits": "No I/O; body unchanged, internal parity seam only.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "source reviewed; R2 portable-runtime SDK/owned-warning gate accepted; selected tests/source binding UNEXECUTED"
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
@@ -527,7 +529,7 @@
       "timeBound": "Unchanged O(A) native block copy, with original pre/post cancellation.",
       "additionalSpaceBound": "Unchanged short[floor(A/2)] retaining complete pairs only; direct byte API outside bounded export claim.",
       "externalCostsAndLimits": "No I/O; native interpretation retained by streamed path; body unchanged, internal parity seam only.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "source reviewed; R2 portable-runtime SDK/owned-warning gate accepted; selected tests/source binding UNEXECUTED"
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
@@ -553,11 +555,11 @@
       "timeBound": "O(r) worst-case bounded-window intrinsic scan.",
       "additionalSpaceBound": "O(1), borrowing the exact filled prefix.",
       "externalCostsAndLimits": "No I/O or allocation. Span adaptation retains old zero criterion, including encoded PCM16 odd-tail bytes.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "source reviewed; R2 portable-runtime SDK/owned-warning gate accepted; selected tests/source binding UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "AllFormatsMatchRetainedDecodersAcrossWindows",
       "syntaxKind": "method_declaration",
       "line": 16,
@@ -566,24 +568,24 @@
         {
           "kind": "declaration",
           "startByte": 748,
-          "endByteExclusive": 1947,
-          "sha256": "379ec88018427f1a41247b8da94a4f6d6437a841516f3546bfdfc7346781b8a3"
+          "endByteExclusive": 1986,
+          "sha256": "25c086398aa774cbe81bf15f932a37c2424d0698f56483d721b014bf8a8d6ac9"
         },
         {
           "kind": "body",
           "startByte": 1067,
-          "endByteExclusive": 1947,
-          "sha256": "f9effb9a6e00f4bccafa4f945bf2842d21f72970504e658d31ec9fef00e419e2"
+          "endByteExclusive": 1986,
+          "sha256": "bf87f50cacaff6cba1692d97ceb6d6f66a50a58d19d16d427cde1ee1d8451960"
         }
       ],
       "timeBound": "O(A+F+P) plus isolated file I/O/assertions for65539-byte selected fixture.",
       "additionalSpaceBound": "O(A+F+P) test-only encoded/original-decoder/output arrays plus bounded real flow.",
       "externalCostsAndLimits": "Both real routes,4/8/16/0 tags,31-byte actual reads and64KiB request ceiling; AICA crosses multiple16KiB windows.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "AicaOrderingAndClampsMatchGoldenSamples",
       "syntaxKind": "method_declaration",
       "line": 45,
@@ -591,25 +593,25 @@
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 2067,
-          "endByteExclusive": 2720,
-          "sha256": "8d8128938fe77134fedcafed4cc4d94e04027d992edf4050005ec65969d4f47c"
+          "startByte": 2106,
+          "endByteExclusive": 2798,
+          "sha256": "ed77ffa811b960d1d33da4d740040558fe2659b757aca9ca5b85e0ed700ff8ab"
         },
         {
           "kind": "body",
-          "startByte": 2196,
-          "endByteExclusive": 2720,
-          "sha256": "e198ae832784c9c4e9a697ecd67f1f51ba77c88b0dba99487b00136e8ed6ad35"
+          "startByte": 2235,
+          "endByteExclusive": 2798,
+          "sha256": "292b0a90a7bd602134bfcface7a93b1010c9bcaba20cc3f68fed7b29f5f2a860"
         }
       ],
       "timeBound": "O(A+F+P), with A<=6; isolated tiny WAV I/O/assertions.",
       "additionalSpaceBound": "O(1) fixed ordering/clamp golden arrays and tiny fixture/output storage.",
       "externalCostsAndLimits": "Manual ordering vector[15,62,47,0]; clamp vector pins magnitude cap before sign, history saturation and step growth. Also calls unchanged byte decoder.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "ActualShortPrefixRetainsOldReadBytesSemantics",
       "syntaxKind": "method_declaration",
       "line": 62,
@@ -617,25 +619,25 @@
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 2841,
-          "endByteExclusive": 4182,
-          "sha256": "4614dfdde3722bb1eb9e9898b4e110329a5340bc9d530480df72484caae5603e"
+          "startByte": 2919,
+          "endByteExclusive": 4299,
+          "sha256": "af67edc22e0be4846ada8a9cf92f9196690659f7332542d4ae125931cac09a17"
         },
         {
           "kind": "body",
-          "startByte": 3090,
-          "endByteExclusive": 4182,
-          "sha256": "bc26587b95582140387a8ca48d7216edfbff3ed2082ed5d9f8d3e79da185a8a2"
+          "startByte": 3168,
+          "endByteExclusive": 4299,
+          "sha256": "b6c6265cc874552150b2b6bd1bfd7de4a3afe631d05500291674148f8d971784"
         }
       ],
       "timeBound": "O(A+F+P) across both routes, declared64/actual0..7 bytes.",
       "additionalSpaceBound": "O(64+F+P) tiny fixture/oracle/file arrays.",
       "externalCostsAndLimits": "Advertised-length/actualEOF mismatch with3-byte reads; exactly one initialEOF, zero/odd-only samples skip and other outputs match old byte decoder.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "OriginalSkipRulesAndOddTailRemain",
       "syntaxKind": "method_declaration",
       "line": 98,
@@ -643,25 +645,25 @@
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 4308,
-          "endByteExclusive": 5595,
-          "sha256": "35535ce985f20ba6e781ebee49e993f7fc43fe0bbb1053cb209a3a0311c37673"
+          "startByte": 4425,
+          "endByteExclusive": 5751,
+          "sha256": "cabd9e108b896a4f01f505bb0e065aa2b1e880c6bdb425a0492bb79beb4d7046"
         },
         {
           "kind": "body",
-          "startByte": 4542,
-          "endByteExclusive": 5595,
-          "sha256": "184bc9a7e3ff02a56dc20496bf587da2c267e2719af08ef20919aae6247043f2"
+          "startByte": 4659,
+          "endByteExclusive": 5751,
+          "sha256": "62e7d62b597b0aa7e4e4a6e9c3aebe351fb834d190ac4f339d1b05b59c2cae8f"
         }
       ],
       "timeBound": "O(A+P), A<=17, plus tiny file I/O/assertions.",
       "additionalSpaceBound": "O(1) bounded fixture/oracle state.",
       "externalCostsAndLimits": "[0,0,1] exports one zero frame;[1] has no frames. All-zero AICA/PCM8 and unsupported encoding skip only after complete observation.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "LateOriginalReadFailurePrecedesSkipAndOutput",
       "syntaxKind": "method_declaration",
       "line": 134,
@@ -669,25 +671,25 @@
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 5715,
-          "endByteExclusive": 7386,
+          "startByte": 5871,
+          "endByteExclusive": 7542,
           "sha256": "4a376d78a0a4c2ecdbe213897d654676f61faef0a7586680a0e80f4877fabd08"
         },
         {
           "kind": "body",
-          "startByte": 6033,
-          "endByteExclusive": 7386,
+          "startByte": 6189,
+          "endByteExclusive": 7542,
           "sha256": "fd472ab589891814d6157ac61804bd8f1c6cd50ae6fb3a3374e190354fdaf6e5"
         }
       ],
       "timeBound": "O(A) until original tail failure after65537 selected bytes.",
       "additionalSpaceBound": "O(A) small fixture plus bounded observation; no output payload.",
       "externalCostsAndLimits": "Zero-filled and unsupported skip candidates still read to exact failure; single retains IOException identity, batch retains original message/count normalization.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "LateOriginalReadFailurePrecedesSkipAndOutput:lambda@164",
       "syntaxKind": "lambda_expression",
       "line": 164,
@@ -695,25 +697,25 @@
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 7000,
-          "endByteExclusive": 7129,
+          "startByte": 7156,
+          "endByteExclusive": 7285,
           "sha256": "e00d952fe7d15573a1500fa6115b3c87a55005df3ec7238ca8dad5927f5f504b"
         },
         {
           "kind": "body",
-          "startByte": 7006,
-          "endByteExclusive": 7129,
+          "startByte": 7162,
+          "endByteExclusive": 7285,
           "sha256": "6ed65d2b115b2c6d7adc224ba8684785e0febede35d5bf33fc7f54c9fcb779e4"
         }
       ],
       "timeBound": "Delegated O(E+A+F) actual extraction plus source/file/assertion costs.",
       "additionalSpaceBound": "O(1) captures plus existing parser/codec scratch.",
       "externalCostsAndLimits": "Only invoked by xUnit failure assertion; no execution performed during authoring.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "NegativeCastSizeStillRejectsBeforePayloadReads",
       "syntaxKind": "method_declaration",
       "line": 175,
@@ -721,25 +723,25 @@
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 7514,
-          "endByteExclusive": 8651,
-          "sha256": "60e55379ce7dc11fcbe466e309bcc5c2d014d485e693401c43a21107a7072bfa"
+          "startByte": 7670,
+          "endByteExclusive": 8846,
+          "sha256": "49b3588ba49bab293d3f46b58088d29bf257f328dbbd719581b21275318db8e2"
         },
         {
           "kind": "body",
-          "startByte": 7649,
-          "endByteExclusive": 8651,
-          "sha256": "a12faab1e79810a24c5639f8388ef6079faae35c8ebdf57f86f62de19e19fe72"
+          "startByte": 7805,
+          "endByteExclusive": 8846,
+          "sha256": "8d715a568c5c729877c909c88267a5fa73a190e43670c4522ce9bb61ba692a30"
         }
       ],
       "timeBound": "O(1) tiny table/preflight and count rejection plus assertions.",
       "additionalSpaceBound": "49-byte physical fixture and constant stream/scalar state; no virtual2GiB payload is generated/read.",
       "externalCostsAndLimits": "Advertised size0x80000000/range fits virtual Length, but original int-count cast rejection still occurs before payload reads/output.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "NegativeCastSizeStillRejectsBeforePayloadReads:lambda@195",
       "syntaxKind": "lambda_expression",
       "line": 195,
@@ -747,25 +749,25 @@
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 8386,
-          "endByteExclusive": 8476,
-          "sha256": "9aac13dc966f2ed4506b4e3943b8158edb11ac515e813be4b48020a71a8587e1"
+          "startByte": 8542,
+          "endByteExclusive": 8671,
+          "sha256": "03db4af1a90c6296677505af69159d5e4eb9d9d4181e3750c3205a9b7c5604d6"
         },
         {
           "kind": "body",
-          "startByte": 8408,
-          "endByteExclusive": 8476,
-          "sha256": "2d108e96897728cb0589e87f0dd2f9cc7b45dd42d89eb0a874049f063ab411ca"
+          "startByte": 8564,
+          "endByteExclusive": 8671,
+          "sha256": "f19b004f5a8c2719fa4c75966ccab8e7db8555f2cae340787fdee0926d9c4078"
         }
       ],
       "timeBound": "Delegated O(E+A+F) actual extraction plus source/file/assertion costs.",
       "additionalSpaceBound": "O(1) captures plus existing parser/codec scratch.",
       "externalCostsAndLimits": "Only invoked by xUnit failure assertion; no execution performed during authoring.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "InvalidRateIsCheckedOnlyForNonemptySupportedSamples",
       "syntaxKind": "method_declaration",
       "line": 204,
@@ -773,25 +775,25 @@
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 8778,
-          "endByteExclusive": 10006,
-          "sha256": "539e08809fa91fb50bfce5ad1cb14df775b508ba62ca780578e678ace7dee629"
+          "startByte": 8973,
+          "endByteExclusive": 10279,
+          "sha256": "e71942fb45281f1f8afd0ce3b004cac080d7f0b7e2043fd3b477b5bf1757a518"
         },
         {
           "kind": "body",
-          "startByte": 8988,
-          "endByteExclusive": 10006,
-          "sha256": "b9dd83704ca0a3b7e1ee2d1f612dd7899dd593120bdb590269edf18c7f2b1199"
+          "startByte": 9183,
+          "endByteExclusive": 10279,
+          "sha256": "6b2475d258a8c935b44c5951b1239c2b18b9ef25b2222c806bf9a70e30ed88bb"
         }
       ],
       "timeBound": "O(A) tiny selected read plus validation/assertions, A<=2.",
       "additionalSpaceBound": "O(1) tiny fixture/sentinel arrays.",
       "externalCostsAndLimits": "Unsigned0x80000000 rate rejects as signed negative only for supported nonempty decode; skip candidates leave sentinel untouched and never reach validation.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "InvalidRateIsCheckedOnlyForNonemptySupportedSamples:lambda@221",
       "syntaxKind": "lambda_expression",
       "line": 221,
@@ -799,485 +801,485 @@
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 9589,
-          "endByteExclusive": 9679,
-          "sha256": "7b6d26e817a3932cf93d52327c11089b589934aea0f3681a6ea5ed5c2db0b622"
+          "startByte": 9784,
+          "endByteExclusive": 9913,
+          "sha256": "a87b526437e57b924fefe44c9c2448356775973b0b6c33c508fbba805b3804f5"
         },
         {
           "kind": "body",
-          "startByte": 9611,
-          "endByteExclusive": 9679,
-          "sha256": "df771c84de02cd5a2eee145ddb7141c37c5a43ec7f6761d5edc57669f638d412"
+          "startByte": 9806,
+          "endByteExclusive": 9913,
+          "sha256": "4830e42fa2d88fd4fe19fa9c5dec93d416d78fb04d45fe294699131fefa7fe22"
         }
       ],
       "timeBound": "Delegated O(E+A+F) actual extraction plus source/file/assertion costs.",
       "additionalSpaceBound": "O(1) captures plus existing parser/codec scratch.",
       "externalCostsAndLimits": "Only invoked by xUnit failure assertion; no execution performed during authoring.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "CancellationDuringObservationKeepsTokenAndNoOutput",
       "syntaxKind": "method_declaration",
       "line": 234,
-      "endLine": 259,
+      "endLine": 262,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 10136,
-          "endByteExclusive": 11186,
-          "sha256": "a221d5a3725b5cb8b8b419f96f060af3d4cb8fbc40e6e744bca3ee2dc8a502bb"
+          "startByte": 10409,
+          "endByteExclusive": 11515,
+          "sha256": "e79a9fe25d0935abfd320820029a96271f34db26328cce9349dc699c35ae868c"
         },
         {
           "kind": "body",
-          "startByte": 10275,
-          "endByteExclusive": 11186,
-          "sha256": "d9ac1da17b4220aa4492dcb1033f6b350b344983c9a62a797fee02559f719179"
+          "startByte": 10548,
+          "endByteExclusive": 11515,
+          "sha256": "3ba7fd88931cecf9f12ad585e44f79b2f927fd1c655fe4b9e44d0e0401219b33"
         }
       ],
       "timeBound": "O(A) until controlled cancellation, A<=64.",
       "additionalSpaceBound": "O(1) linked token/observer and tiny fixture plus bounded read window.",
       "externalCostsAndLimits": "Actual internal/prepared route checks original linked token, no output, borrowed cursor remains open.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "CancellationDuringObservationKeepsTokenAndNoOutput:lambda@246",
       "syntaxKind": "lambda_expression",
       "line": 246,
-      "endLine": 249,
+      "endLine": 252,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 10695,
-          "endByteExclusive": 10800,
-          "sha256": "9125fee479d533240c010093d337af8e65ee25f7860b70a69ef7d3da233e1ffa"
+          "startByte": 10968,
+          "endByteExclusive": 11129,
+          "sha256": "4ec8e1ff9fab9b31991d8e291652f27abcc5e3946ba699179773263979ac0c51"
         },
         {
           "kind": "body",
-          "startByte": 10719,
-          "endByteExclusive": 10800,
-          "sha256": "75a963e5172a78f8e12edc2a7ec0ea06d80184f1a3833bc7797e48405f30dd5a"
+          "startByte": 10992,
+          "endByteExclusive": 11129,
+          "sha256": "5fd251477b98c565d094d19a98f7134091f2c52dd6954e024207114cae805a35"
         }
       ],
       "timeBound": "O(1) observer per source read.",
       "additionalSpaceBound": "O(1) captured linked-token/boundary references.",
       "externalCostsAndLimits": "Cancels original test token only beyond selected-position threshold; no I/O.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "CancellationDuringObservationKeepsTokenAndNoOutput:lambda@253",
       "syntaxKind": "lambda_expression",
-      "line": 253,
-      "endLine": 254,
+      "line": 256,
+      "endLine": 257,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 10942,
-          "endByteExclusive": 11018,
+          "startByte": 11271,
+          "endByteExclusive": 11347,
           "sha256": "7dc26ab45056d4742881f07a9cd975f12366222decc339aaf69105e228518fdf"
         },
         {
           "kind": "body",
-          "startByte": 10960,
-          "endByteExclusive": 11018,
+          "startByte": 11289,
+          "endByteExclusive": 11347,
           "sha256": "ba29818b1a089be1ff3bea841ab2d5c8ffd7de449c8448d482e96945ae0f282c"
         }
       ],
       "timeBound": "Delegated O(E+A+F) actual extraction plus source/file/assertion costs.",
       "additionalSpaceBound": "O(1) captures plus existing parser/codec scratch.",
       "externalCostsAndLimits": "Only invoked by xUnit failure assertion; no execution performed during authoring.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "LaterEntryFailureRetainsEarlierOutputAndErrorCount",
       "syntaxKind": "method_declaration",
-      "line": 262,
-      "endLine": 286,
+      "line": 265,
+      "endLine": 289,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 11328,
-          "endByteExclusive": 12481,
-          "sha256": "66d4d6299ec54ea749e877c2c001dce4f8c49b59e3762739140eed8f3741c4af"
+          "startByte": 11657,
+          "endByteExclusive": 12849,
+          "sha256": "04352e85de06ce6bf7f6cfe4fab54633eaad462455d52d4dc9b79d6943a4f2e6"
         },
         {
           "kind": "body",
-          "startByte": 11408,
-          "endByteExclusive": 12481,
-          "sha256": "8ea990a8cba46092860a8f05e0c47801ca58aba4e2026217b35428c5cd3879d5"
+          "startByte": 11737,
+          "endByteExclusive": 12849,
+          "sha256": "0102bae8e57662c0f88f79ff4ee23f59d920d6056c328354f2c7e5b48cc35a41"
         }
       ],
       "timeBound": "O(A+F+P) for two tiny entries and previous-output parity.",
       "additionalSpaceBound": "O(A+F+P) tiny fixture/oracle/file arrays.",
       "externalCostsAndLimits": "Prepared batch normalizes second failure to original ErrorMessage/count0 while first completed file remains exact.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "LaterBadRangeStillBlocksBatchButNotValidSingleSelection",
       "syntaxKind": "method_declaration",
-      "line": 289,
-      "endLine": 306,
+      "line": 292,
+      "endLine": 310,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 12628,
-          "endByteExclusive": 13567,
-          "sha256": "b2e15c88d5d1d94042792391a26bb1305a69f40027d9acc7cf995232b721884d"
+          "startByte": 12996,
+          "endByteExclusive": 13986,
+          "sha256": "de71cf6cdbe7ccda49ca18373597e6fc63c111a0893e0291a2053602a0db759a"
         },
         {
           "kind": "body",
-          "startByte": 12713,
-          "endByteExclusive": 13567,
-          "sha256": "1314c8669a15b36c3acf178b5d5a3b07a190a7416405084281bb1218929b7a59"
+          "startByte": 13081,
+          "endByteExclusive": 13986,
+          "sha256": "bcb2166f45e8c244a31a08be3ea0fe54621866e8336a0a3d0df21d06fb20daf6"
         }
       ],
       "timeBound": "O(E) preflight plus tiny valid single selected read/write.",
       "additionalSpaceBound": "O(E) existing parser table plus tiny fixture/output.",
       "externalCostsAndLimits": "Batch validates later invalid range before payload/output; single selection retains original complete-table and selected-range-only admission.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "SparseNamesRatesAndDirectOverwriteRemain",
       "syntaxKind": "method_declaration",
-      "line": 309,
-      "endLine": 332,
+      "line": 313,
+      "endLine": 336,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 13691,
-          "endByteExclusive": 15072,
+          "startByte": 14110,
+          "endByteExclusive": 15491,
           "sha256": "85351fc6b69cb5ac51fa74355b5d0bc417ec82a37c5b113fbdefde4a97d956d5"
         },
         {
           "kind": "body",
-          "startByte": 13761,
-          "endByteExclusive": 15072,
+          "startByte": 14180,
+          "endByteExclusive": 15491,
           "sha256": "53596d03c39a969a0de9085c77459659cb6ae359cb1c6a7d4ff18a27406f523f"
         }
       ],
       "timeBound": "O(E+sum(A_i+F_i)+4096) plus tiny outputs/assertions.",
       "additionalSpaceBound": "O(E+4096+P) test-only sentinel, tiny fixture and file comparison arrays.",
       "externalCostsAndLimits": "Six rows pin zero-size, allzero, unsupported and zero-rate skips;001/003 names,11025/44100 rates and exact direct truncation to48bytes.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "Extract",
       "syntaxKind": "method_declaration",
-      "line": 335,
-      "endLine": 343,
+      "line": 339,
+      "endLine": 350,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 15179,
-          "endByteExclusive": 15769,
-          "sha256": "e89a78c095f69d32066711a4a99e4f13ecdb6d39f0e39191e5af8e3475869ce1"
+          "startByte": 15598,
+          "endByteExclusive": 16220,
+          "sha256": "35921d7ff9323ab723f9191863367a7f78308ae38d1c4b6f6cb1ea883b55940e"
         },
         {
           "kind": "body",
-          "startByte": 15335,
-          "endByteExclusive": 15769,
-          "sha256": "67aedd6bce7eb2fc21b8b34803cd5ba41f0c7a116fa3bc1695c68b16b4ca7cfb"
+          "startByte": 15754,
+          "endByteExclusive": 16220,
+          "sha256": "c341566e3bec903937724e47207493ee255ab6386ef9ec02b22ada32868301c7"
         }
       ],
       "timeBound": "Delegated O(E+A+F) actual extraction plus assertions; wrapper O(1).",
       "additionalSpaceBound": "Existing parser/codec scratch; O(1) wrapper references.",
       "externalCostsAndLimits": "Calls real internal single or prepared normalized batch; expected-file count assertion does not replace decoder behavior.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "OriginalDecode",
       "syntaxKind": "method_declaration",
-      "line": 346,
-      "endLine": 351,
+      "line": 353,
+      "endLine": 358,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 15892,
-          "endByteExclusive": 16130,
+          "startByte": 16343,
+          "endByteExclusive": 16581,
           "sha256": "f2ca39b2a5032735236ef18d6148aefad0036a561986f16b02ce8d8008046d5c"
         },
         {
           "kind": "body",
-          "startByte": 15957,
-          "endByteExclusive": 16129,
+          "startByte": 16408,
+          "endByteExclusive": 16580,
           "sha256": "019e99352d6fe02ca27c06d06d4f31e14a189415c13316e8259e2633b20a5008"
         }
       ],
       "timeBound": "Delegated unchanged O(A) retained byte-array decode.",
       "additionalSpaceBound": "Unchanged O(F) original short array, intentionally test-only oracle allocation.",
       "externalCostsAndLimits": "No I/O; branches on known fixture encoding. Does not duplicate AICA nibble algorithm.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "Pattern",
       "syntaxKind": "method_declaration",
-      "line": 354,
-      "endLine": 359,
+      "line": 361,
+      "endLine": 369,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 16236,
-          "endByteExclusive": 16455,
-          "sha256": "90b394de55f14ba3e942b6e801a975e86154039afc5d2c4d1d2c693f330dcc0d"
+          "startByte": 16687,
+          "endByteExclusive": 16938,
+          "sha256": "c5caf90aafa906f7449397f5405ba8477e3a7a96ece4cb307a9e0608d1223670"
         },
         {
           "kind": "body",
-          "startByte": 16281,
-          "endByteExclusive": 16455,
-          "sha256": "0ed135bad2d742ebf045bbf324723f1d6cf578e54bf012c254b695ca70d6feef"
+          "startByte": 16732,
+          "endByteExclusive": 16938,
+          "sha256": "40c46a43566eafdc61fe36302e076a26d3953d08128616930ca9012f1c8a0f9f"
         }
       ],
       "timeBound": "O(A) initialization with explicit byte wrapping.",
       "additionalSpaceBound": "byte[A] small fixture array.",
       "externalCostsAndLimits": "No external I/O; generated pattern includes signed, zero and clamp-driving values.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "Bank",
       "syntaxKind": "method_declaration",
-      "line": 362,
-      "endLine": 379,
+      "line": 372,
+      "endLine": 389,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 16573,
-          "endByteExclusive": 17542,
+          "startByte": 17056,
+          "endByteExclusive": 18025,
           "sha256": "33764f0a5da132dc4d15921ca5c0c407d9f3f44fe4ae89efc9d150e12c2c045b"
         },
         {
           "kind": "body",
-          "startByte": 16658,
-          "endByteExclusive": 17542,
+          "startByte": 17141,
+          "endByteExclusive": 18025,
           "sha256": "3c492aecdb3ca3ac88291cb5944ca98676e4dae04c84f7c3bde78dbb5b92e7af"
         }
       ],
       "timeBound": "O(E+sum(payload lengths)) to author fixed44-byte table and synthetic payload copies.",
       "additionalSpaceBound": "O(E+sum(payload lengths)) encoded fixture array; caller payload references borrowed.",
       "externalCostsAndLimits": "No original assets or I/O. Authored offsets/rates/bits match retained KAT table layout.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "Bank:lambda@365",
       "syntaxKind": "lambda_expression",
-      "line": 365,
-      "endLine": 365,
+      "line": 375,
+      "endLine": 375,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 16758,
-          "endByteExclusive": 16783,
+          "startByte": 17241,
+          "endByteExclusive": 17266,
           "sha256": "c886041b3c0d77eea61e2f377cc3cb64f5936cfbac780230186c609741dfae51"
         },
         {
           "kind": "body",
-          "startByte": 16769,
-          "endByteExclusive": 16783,
+          "startByte": 17252,
+          "endByteExclusive": 17266,
           "sha256": "8fa30c4f80a88d1aecad83cf43b1c7e19e569e3d32f6f39696c97d2820557c97"
         }
       ],
       "timeBound": "O(1) per payload reference; total O(E) Sum traversal.",
       "additionalSpaceBound": "O(1) projection state.",
       "externalCostsAndLimits": "Returns existing fixture-array length, no copying or I/O.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "Expected",
       "syntaxKind": "method_declaration",
-      "line": 382,
-      "endLine": 387,
+      "line": 392,
+      "endLine": 397,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 17652,
-          "endByteExclusive": 17865,
+          "startByte": 18135,
+          "endByteExclusive": 18348,
           "sha256": "dca31aec8ef7df04ced7457430e22ba2f1a87b2189ae99f64a6fead76ee09699"
         },
         {
           "kind": "body",
-          "startByte": 17722,
-          "endByteExclusive": 17865,
+          "startByte": 18205,
+          "endByteExclusive": 18348,
           "sha256": "a6e362bf724fcb3873f9fba7c43176f8bbdd84b6829b51db03b609d56e151002"
         }
       ],
       "timeBound": "O(F+P) exact writer serialization plus isolated file create/write/close.",
       "additionalSpaceBound": "Borrowed original short[] plus existing exact WAV fixed serialization window; output44+P.",
       "externalCostsAndLimits": "Uses retained WavWriter solely for small parity oracle files.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "GuardedKatStream",
       "syntaxKind": "constructor_declaration",
-      "line": 397,
-      "endLine": 404,
+      "line": 407,
+      "endLine": 414,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18252,
-          "endByteExclusive": 18560,
+          "startByte": 18735,
+          "endByteExclusive": 19043,
           "sha256": "02f884968c7e14c9a29dc8bba4d04f52a999ad2cf177a8e68796c4be49d18f5b"
         },
         {
           "kind": "body",
-          "startByte": 18393,
-          "endByteExclusive": 18560,
+          "startByte": 18876,
+          "endByteExclusive": 19043,
           "sha256": "914846426e7ec59b807492a8c45ab4b9917bc1bf2f98b3d52c109bdb780cfaa4"
         }
       ],
       "timeBound": "O(1) constructor borrowing fixture array and recording scalar limits.",
       "additionalSpaceBound": "O(1) aliases/fields; no backing payload copy.",
       "externalCostsAndLimits": "MemoryStream supplies seek/liveness; test Read implements bytes directly to avoid derived Span/array recursion.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "Length:getter",
       "syntaxKind": "accessor_declaration",
-      "line": 413,
-      "endLine": 413,
+      "line": 423,
+      "endLine": 423,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 19017,
-          "endByteExclusive": 19065,
+          "startByte": 19500,
+          "endByteExclusive": 19548,
           "sha256": "f721c608c4c9d8fe373b13c8488252a356b258f15dd98521f6515da7d1bfa909"
         },
         {
           "kind": "body",
-          "startByte": 19021,
-          "endByteExclusive": 19065,
+          "startByte": 19504,
+          "endByteExclusive": 19548,
           "sha256": "b8adff010ddfd29ff3f9922b07cc0128ae79110b2e85a2e8524515b75c3040a0"
         }
       ],
       "timeBound": "O(1).",
       "additionalSpaceBound": "O(1).",
       "externalCostsAndLimits": "Checks base MemoryStream liveness then returns fixed advertised test Length; no payload access.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "Read",
       "syntaxKind": "method_declaration",
-      "line": 414,
-      "endLine": 414,
+      "line": 424,
+      "endLine": 424,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 19076,
-          "endByteExclusive": 19177,
+          "startByte": 19559,
+          "endByteExclusive": 19660,
           "sha256": "ee8dcd37486dfd78ee0192e5e0d9ef0c729087518122056b7992e770449c1b95"
         },
         {
           "kind": "body",
-          "startByte": 19139,
-          "endByteExclusive": 19176,
+          "startByte": 19622,
+          "endByteExclusive": 19659,
           "sha256": "caf3d6829f399240a02f7910f62ba2b4618295f9c3297e26b80ad8fa4d495303"
         }
       ],
       "timeBound": "Delegated O(k) span read, k actual returned bytes.",
       "additionalSpaceBound": "O(1) slice/validation.",
       "externalCostsAndLimits": "Array reads enter same bounded/failure-observed fixture path.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "Read",
       "syntaxKind": "method_declaration",
-      "line": 416,
-      "endLine": 436,
+      "line": 426,
+      "endLine": 461,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 19187,
-          "endByteExclusive": 20221,
-          "sha256": "4f8570d41f475503b063498f143a04abdebd4051b0a5d2eccbabfa08c6a77903"
+          "startByte": 19670,
+          "endByteExclusive": 20924,
+          "sha256": "971572a7c6a2ddf8bd4d086429475447c930215229eaac69c507f1b23dfbdf47"
         },
         {
           "kind": "body",
-          "startByte": 19239,
-          "endByteExclusive": 20221,
-          "sha256": "ede787416ec9a916c5f8b7789d46dea4055a614f6d00b16ebb9d782da6de484b"
+          "startByte": 19722,
+          "endByteExclusive": 20924,
+          "sha256": "65faf6aa054cee59dca96985dea7cd2fa68068ddb6d14248dc5e6349015e813a"
         }
       ],
       "timeBound": "O(k) actual borrowed-byte copy plus assertion and constant observer.",
       "additionalSpaceBound": "O(1) extra beyond fixture array and caller destination.",
       "externalCostsAndLimits": "Enforces64KiB requests; injects exact late error, reports actualEOF, records selected bytes, leaves cursor ownership to test.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "callable": "ReadByte",
       "syntaxKind": "method_declaration",
-      "line": 438,
-      "endLine": 442,
+      "line": 463,
+      "endLine": 467,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 20231,
-          "endByteExclusive": 20385,
+          "startByte": 20934,
+          "endByteExclusive": 21088,
           "sha256": "2b388604952215dae1d7321d50d229536a10d6bb24e97d21d28078621917bcd3"
         },
         {
           "kind": "body",
-          "startByte": 20270,
-          "endByteExclusive": 20385,
+          "startByte": 20973,
+          "endByteExclusive": 21088,
           "sha256": "57535ec93b925b4b223817e1ae9520a7b4f9d1c14edeb8f566e0dea6f3349da8"
         }
       ],
       "timeBound": "O(1) delegated one-byte fixture read.",
       "additionalSpaceBound": "One-byte stack span and O(1) locals.",
       "externalCostsAndLimits": "Metadata reads share failure/observation behavior; no external I/O.",
-      "status": "source reviewed; UNBUILT / UNEXECUTED"
+      "status": "current test-token/brace correction source reviewed; UNBUILT / UNEXECUTED"
     }
   ],
   "declarations": [
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "declaration": "KatBoundedPcmTests:class_declaration@8",
       "line": 8,
-      "endLine": 444,
+      "endLine": 469,
       "ranges": [
         {
           "kind": "declaration",
           "startByte": 298,
-          "endByteExclusive": 20393,
-          "sha256": "cab29fcf26b0f10c1ea2d3410f14924b93e9e6f3915d85d319d5c6f2a0f3fe06"
+          "endByteExclusive": 21096,
+          "sha256": "375f8b9272738d700c9de411c2fbfafd34f80a069f2f50536b531cb7aeda1a2c"
         }
       ],
       "analyticalCost": "O(1) field/accessor/class metadata; fixed golden arrays have4/12 shorts and SparseNames2 references once. Explicit constructor/getter/initializer ranges are included; compiler-generated members are not claimed authored review."
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "declaration": "KatBoundedPcmTests:field_declaration@10",
       "line": 10,
       "endLine": 10,
@@ -1293,7 +1295,7 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "declaration": "KatBoundedPcmTests:field_declaration@11",
       "line": 11,
       "endLine": 12,
@@ -1309,7 +1311,7 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
       "declaration": "KatBoundedPcmTests:field_declaration@13",
       "line": 13,
       "endLine": 13,
@@ -1325,31 +1327,31 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "GuardedKatStream:class_declaration@390",
-      "line": 390,
-      "endLine": 443,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "GuardedKatStream:class_declaration@400",
+      "line": 400,
+      "endLine": 468,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18010,
-          "endByteExclusive": 20391,
-          "sha256": "7a4fb1afd220cdc916e7bcf56f039ca369fa084c5b15c6d11281860fee634769"
+          "startByte": 18493,
+          "endByteExclusive": 21094,
+          "sha256": "d9d3c885699fe8129911cbb954c46529b7402b5c799edd75beaf91324a1f1c3a"
         }
       ],
       "analyticalCost": "O(1) field/accessor/class metadata; fixed golden arrays have4/12 shorts and SparseNames2 references once. Explicit constructor/getter/initializer ranges are included; compiler-generated members are not claimed authored review."
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "GuardedKatStream:field_declaration@392",
-      "line": 392,
-      "endLine": 392,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "GuardedKatStream:field_declaration@402",
+      "line": 402,
+      "endLine": 402,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18077,
-          "endByteExclusive": 18108,
+          "startByte": 18560,
+          "endByteExclusive": 18591,
           "sha256": "20d40c92f07e68e0e7cb40ec845735351bfd76eb20807b2e22f931185218eff5"
         }
       ],
@@ -1357,15 +1359,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "GuardedKatStream:field_declaration@393",
-      "line": 393,
-      "endLine": 393,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "GuardedKatStream:field_declaration@403",
+      "line": 403,
+      "endLine": 403,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18117,
-          "endByteExclusive": 18155,
+          "startByte": 18600,
+          "endByteExclusive": 18638,
           "sha256": "21c9ae57d55019649b737b29c55f364cd1b9220837ba7b7246cb7c4029641640"
         }
       ],
@@ -1373,15 +1375,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "GuardedKatStream:field_declaration@394",
-      "line": 394,
-      "endLine": 394,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "GuardedKatStream:field_declaration@404",
+      "line": 404,
+      "endLine": 404,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18164,
-          "endByteExclusive": 18199,
+          "startByte": 18647,
+          "endByteExclusive": 18682,
           "sha256": "c119cd54418c7311b47dc5f32d9d422d1a407519af946df3f5e93e459578dbfb"
         }
       ],
@@ -1389,15 +1391,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "GuardedKatStream:field_declaration@395",
-      "line": 395,
-      "endLine": 395,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "GuardedKatStream:field_declaration@405",
+      "line": 405,
+      "endLine": 405,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18208,
-          "endByteExclusive": 18242,
+          "startByte": 18691,
+          "endByteExclusive": 18725,
           "sha256": "ec0cb5f803e5b85f4efd9060e08d87fdc4395ca3cf99c39e387c995dac7d8b2a"
         }
       ],
@@ -1405,15 +1407,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "MaximumRequestedBytes:property_declaration@406",
-      "line": 406,
-      "endLine": 406,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "MaximumRequestedBytes:property_declaration@416",
+      "line": 416,
+      "endLine": 416,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18570,
-          "endByteExclusive": 18626,
+          "startByte": 19053,
+          "endByteExclusive": 19109,
           "sha256": "91c456d264ff1c25e297e98d8b353a103802a9d94a7b59aa18362a2ff915adaf"
         }
       ],
@@ -1421,15 +1423,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "MaximumRequestedBytes:accessor_declaration@406",
-      "line": 406,
-      "endLine": 406,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "MaximumRequestedBytes:accessor_declaration@416",
+      "line": 416,
+      "endLine": 416,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18607,
-          "endByteExclusive": 18611,
+          "startByte": 19090,
+          "endByteExclusive": 19094,
           "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86"
         }
       ],
@@ -1437,15 +1439,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "MaximumRequestedBytes:accessor_declaration@406",
-      "line": 406,
-      "endLine": 406,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "MaximumRequestedBytes:accessor_declaration@416",
+      "line": 416,
+      "endLine": 416,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18612,
-          "endByteExclusive": 18624,
+          "startByte": 19095,
+          "endByteExclusive": 19107,
           "sha256": "a5d0335002ef0f5c577c13b71d90fc3055f07bd631f831792440ea6b8225ec2d"
         }
       ],
@@ -1453,15 +1455,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "PayloadBytesRead:property_declaration@407",
-      "line": 407,
-      "endLine": 407,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "PayloadBytesRead:property_declaration@417",
+      "line": 417,
+      "endLine": 417,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18635,
-          "endByteExclusive": 18687,
+          "startByte": 19118,
+          "endByteExclusive": 19170,
           "sha256": "20773676533b8d1427e03b4603dc8be012d04bde68db8291be4574017f80f20f"
         }
       ],
@@ -1469,15 +1471,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "PayloadBytesRead:accessor_declaration@407",
-      "line": 407,
-      "endLine": 407,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "PayloadBytesRead:accessor_declaration@417",
+      "line": 417,
+      "endLine": 417,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18668,
-          "endByteExclusive": 18672,
+          "startByte": 19151,
+          "endByteExclusive": 19155,
           "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86"
         }
       ],
@@ -1485,15 +1487,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "PayloadBytesRead:accessor_declaration@407",
-      "line": 407,
-      "endLine": 407,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "PayloadBytesRead:accessor_declaration@417",
+      "line": 417,
+      "endLine": 417,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18673,
-          "endByteExclusive": 18685,
+          "startByte": 19156,
+          "endByteExclusive": 19168,
           "sha256": "a5d0335002ef0f5c577c13b71d90fc3055f07bd631f831792440ea6b8225ec2d"
         }
       ],
@@ -1501,15 +1503,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "EofReads:property_declaration@408",
-      "line": 408,
-      "endLine": 408,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "EofReads:property_declaration@418",
+      "line": 418,
+      "endLine": 418,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18696,
-          "endByteExclusive": 18739,
+          "startByte": 19179,
+          "endByteExclusive": 19222,
           "sha256": "2ae86b3b7c4c2a43b10ecf7d4d8ea2115e876996c5fa9712848954a34b13ec1a"
         }
       ],
@@ -1517,15 +1519,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "EofReads:accessor_declaration@408",
-      "line": 408,
-      "endLine": 408,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "EofReads:accessor_declaration@418",
+      "line": 418,
+      "endLine": 418,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18720,
-          "endByteExclusive": 18724,
+          "startByte": 19203,
+          "endByteExclusive": 19207,
           "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86"
         }
       ],
@@ -1533,15 +1535,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "EofReads:accessor_declaration@408",
-      "line": 408,
-      "endLine": 408,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "EofReads:accessor_declaration@418",
+      "line": 418,
+      "endLine": 418,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18725,
-          "endByteExclusive": 18737,
+          "startByte": 19208,
+          "endByteExclusive": 19220,
           "sha256": "a5d0335002ef0f5c577c13b71d90fc3055f07bd631f831792440ea6b8225ec2d"
         }
       ],
@@ -1549,15 +1551,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "FailureOffset:property_declaration@409",
-      "line": 409,
-      "endLine": 409,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "FailureOffset:property_declaration@419",
+      "line": 419,
+      "endLine": 419,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18748,
-          "endByteExclusive": 18807,
+          "startByte": 19231,
+          "endByteExclusive": 19290,
           "sha256": "50d07ab9faa21eb7fe84bde88ac6178869888d1c2e826df511126403032f7616"
         }
       ],
@@ -1565,15 +1567,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "FailureOffset:accessor_declaration@409",
-      "line": 409,
-      "endLine": 409,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "FailureOffset:accessor_declaration@419",
+      "line": 419,
+      "endLine": 419,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18778,
-          "endByteExclusive": 18782,
+          "startByte": 19261,
+          "endByteExclusive": 19265,
           "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86"
         }
       ],
@@ -1581,15 +1583,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "FailureOffset:accessor_declaration@409",
-      "line": 409,
-      "endLine": 409,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "FailureOffset:accessor_declaration@419",
+      "line": 419,
+      "endLine": 419,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18783,
-          "endByteExclusive": 18788,
+          "startByte": 19266,
+          "endByteExclusive": 19271,
           "sha256": "1fd6258000a939271eac2fbc196934e62fed001138f74022c5febe7456ee22c6"
         }
       ],
@@ -1597,15 +1599,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "Failure:property_declaration@410",
-      "line": 410,
-      "endLine": 410,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "Failure:property_declaration@420",
+      "line": 420,
+      "endLine": 420,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18816,
-          "endByteExclusive": 18860,
+          "startByte": 19299,
+          "endByteExclusive": 19343,
           "sha256": "95a7eedce374585f00cbc0797a5b77a008240b999234c3475537e8b4e67d8a7b"
         }
       ],
@@ -1613,15 +1615,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "Failure:accessor_declaration@410",
-      "line": 410,
-      "endLine": 410,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "Failure:accessor_declaration@420",
+      "line": 420,
+      "endLine": 420,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18848,
-          "endByteExclusive": 18852,
+          "startByte": 19331,
+          "endByteExclusive": 19335,
           "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86"
         }
       ],
@@ -1629,15 +1631,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "Failure:accessor_declaration@410",
-      "line": 410,
-      "endLine": 410,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "Failure:accessor_declaration@420",
+      "line": 420,
+      "endLine": 420,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18853,
-          "endByteExclusive": 18858,
+          "startByte": 19336,
+          "endByteExclusive": 19341,
           "sha256": "1fd6258000a939271eac2fbc196934e62fed001138f74022c5febe7456ee22c6"
         }
       ],
@@ -1645,15 +1647,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "ReadFailureRaised:property_declaration@411",
-      "line": 411,
-      "endLine": 411,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "ReadFailureRaised:property_declaration@421",
+      "line": 421,
+      "endLine": 421,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18869,
-          "endByteExclusive": 18922,
+          "startByte": 19352,
+          "endByteExclusive": 19405,
           "sha256": "e07fb272329332b514c06b348d726ed8556de9f2b1f1cbda9e95403f7cefc7a4"
         }
       ],
@@ -1661,15 +1663,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "ReadFailureRaised:accessor_declaration@411",
-      "line": 411,
-      "endLine": 411,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "ReadFailureRaised:accessor_declaration@421",
+      "line": 421,
+      "endLine": 421,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18903,
-          "endByteExclusive": 18907,
+          "startByte": 19386,
+          "endByteExclusive": 19390,
           "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86"
         }
       ],
@@ -1677,15 +1679,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "ReadFailureRaised:accessor_declaration@411",
-      "line": 411,
-      "endLine": 411,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "ReadFailureRaised:accessor_declaration@421",
+      "line": 421,
+      "endLine": 421,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18908,
-          "endByteExclusive": 18920,
+          "startByte": 19391,
+          "endByteExclusive": 19403,
           "sha256": "a5d0335002ef0f5c577c13b71d90fc3055f07bd631f831792440ea6b8225ec2d"
         }
       ],
@@ -1693,15 +1695,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "AfterRead:property_declaration@412",
-      "line": 412,
-      "endLine": 412,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "AfterRead:property_declaration@422",
+      "line": 422,
+      "endLine": 422,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18931,
-          "endByteExclusive": 18978,
+          "startByte": 19414,
+          "endByteExclusive": 19461,
           "sha256": "f2ae3482418126f9df32460d1c8ba955a60dfd4ee55f9bc8f46ed4f0c95370a0"
         }
       ],
@@ -1709,15 +1711,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "AfterRead:accessor_declaration@412",
-      "line": 412,
-      "endLine": 412,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "AfterRead:accessor_declaration@422",
+      "line": 422,
+      "endLine": 422,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18966,
-          "endByteExclusive": 18970,
+          "startByte": 19449,
+          "endByteExclusive": 19453,
           "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86"
         }
       ],
@@ -1725,15 +1727,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "AfterRead:accessor_declaration@412",
-      "line": 412,
-      "endLine": 412,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "AfterRead:accessor_declaration@422",
+      "line": 422,
+      "endLine": 422,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18971,
-          "endByteExclusive": 18976,
+          "startByte": 19454,
+          "endByteExclusive": 19459,
           "sha256": "1fd6258000a939271eac2fbc196934e62fed001138f74022c5febe7456ee22c6"
         }
       ],
@@ -1741,15 +1743,15 @@
     },
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/KatBoundedPcmTests.cs",
-      "sourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
-      "declaration": "Length:property_declaration@413",
-      "line": 413,
-      "endLine": 413,
+      "sourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+      "declaration": "Length:property_declaration@423",
+      "line": 423,
+      "endLine": 423,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 18987,
-          "endByteExclusive": 19067,
+          "startByte": 19470,
+          "endByteExclusive": 19550,
           "sha256": "c599163766da0e90bfefc7272ad02baf8d063e018f2f0b5b43eb26bb51508573"
         }
       ],
@@ -1777,7 +1779,7 @@
     }
   ],
   "qualification": {
-    "currentCorrectionState": "UNBUILT / UNEXECUTED",
+    "currentCorrectionState": "TEST SOURCE ONLY: UNBUILT / UNEXECUTED",
     "currentCorrectionCompiled": false,
     "testCasesDeclared": 38,
     "testMethodsDeclared": 11,
@@ -1806,6 +1808,56 @@
         "S3358": 1
       },
       "meaning": "Actual portable runtime compilation only; strict gate rejected before test-project qualification, tests or source binding. Current correction has no SDK acceptance."
+    },
+    "currentCorrectionKind": "Test-only forwarding of ordinary framework cancellation tokens and statement braces; runtime source fixed.",
+    "currentRuntimeSourceSdkAcceptedAtR2": true,
+    "priorR2": {
+      "directory": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-vab-kat-bounded-pcm-20261020\\qualification-r2",
+      "sourceCommit": "64b76699933288fe8dc20e66ae655f4c28391c98",
+      "receiptHashes": {
+        "qualification-freeze.json": "580f76123f82906002aac6a578a60057307b776cfd6a284e3f989bd31fbf6331",
+        "portable-runtime-build.log.json": "282feb63e587e48afab3249f86be60041fce0bc9ae1ef841284bb184cc14c34a",
+        "portable-runtime-build.log": "c8bc0b0650772ad89ec47d7d14e68189fc2c97c9cb8a447cdb9396d1753f4542",
+        "portable-test-build.log.json": "0d472fa97c3fb6e73fe3e024bcc3583136c6d7366f9a0d5e038af7eee57f29d5",
+        "portable-test-build.log": "9f09f545e9dbdf0c7b7ee26dcd1da2d7ce6717d9a0bed8f0f9b712da823afdee"
+      },
+      "portableRuntime": {
+        "sdkExitCode": 0,
+        "sdkWarnings": 315,
+        "sdkErrors": 0,
+        "sdkElapsedSeconds": 153.61,
+        "strictAccepted": true,
+        "strictChangedSourceFindings": 0
+      },
+      "portableTest": {
+        "sdkExitCode": 0,
+        "sdkWarnings": 662,
+        "sdkErrors": 0,
+        "sdkElapsedSeconds": 116.64,
+        "strictAccepted": false,
+        "strictChangedSourceFindings": 30,
+        "findingRules": {
+          "xUnit1051": 15,
+          "IDE0011": 15
+        },
+        "katOwnedFindings": 17,
+        "vabOwnedFindings": 13
+      },
+      "selected154TestsExecuted": false,
+      "sourceBindingExecuted": false,
+      "meaning": "R2 runtime compile and owned-warning gate accepted. Test project compiled but its strict test-source gate rejected; no selected154 execution or source binding. Current edited tests have not been rebuilt or executed."
     }
+  },
+  "testAnalyzerCorrection": {
+    "beforeSourceSha256": "e2db797d6ad52035c0c927ac73c8670983c92791e87f89f9856e1f4bd0a45d4d",
+    "afterSourceSha256": "28487e583be37cac895dd862c1659d2295fd88163330f7819458309b7eda6c77",
+    "ordinaryDefaultTokenCallsForwarded": 9,
+    "statementBracesAdded": 8,
+    "runtimeSourceUnchanged": true,
+    "testMethodsUnchanged": 11,
+    "declaredCasesUnchanged": 38,
+    "attributesRawSha256": "9d37c5bf321ac25f86c0e949792fda06118ca6f257cda27827404a03bc1ce371",
+    "preservationProof": "After ignoring the eight added statement brace pairs, the entire lexical token stream differs only by nine comma+TestContext.Current.CancellationToken argument insertions. All original assertions, attributes, expected data, failure-order statements and injected cancellation.Token remain. No suppression or runtime/API edit.",
+    "analyticalCostsUnchanged": "Framework token lookup/forwarding is O(1) per call; braces add no work or storage. Existing per-method time/space/external costs stay unchanged."
   }
 }
