@@ -1,0 +1,710 @@
+{
+  "recordedUtc": "2026-10-20T18:59:40.549161+00:00",
+  "scope": "Direct DSP playback: application cursor/admission/staging, owning Shared PCM decoder, portable integration, Windows compilation and actual producer/deployment correspondence. Native GUI playback remains unexecuted.",
+  "qualifiedSource": "c30ef2c7022debc0411affd54b4e427e21cbb07f",
+  "sharedPin": "f35c58a928549ae178ce27a8dd3570082e9e805e",
+  "sourceRoles": {
+    "portableRuntimeProducerSource": "c852a6acf0628ee3f49f40da3fafd827be1dcabf",
+    "testAndWindowsSource": "c30ef2c7022debc0411affd54b4e427e21cbb07f",
+    "retainedMediaProducerSource": "afd5fd33643d1ab37c29af1a81e061c7f14f4012",
+    "retainedWinUIProducerSource": "17e13a0f5f2ce02f31b53e012a5ae83f09e2e310",
+    "explanation": "The R2 portable runtime and R1 Media products were retained unchanged; later test/source-contract repairs do not relabel those producers as c30. Current Windows app/UI sources compile at c30."
+  },
+  "builds": {
+    "retainedMedia": {
+      "warnings": 203,
+      "errors": 0,
+      "seconds": 19.22,
+      "source": "afd5fd33643d1ab37c29af1a81e061c7f14f4012",
+      "accepted": true,
+      "affectedFindings": 0,
+      "rebuiltForSuccessor": false
+    },
+    "retainedRuntime": {
+      "warnings": 313,
+      "errors": 0,
+      "seconds": 154.25,
+      "source": "c852a6acf0628ee3f49f40da3fafd827be1dcabf",
+      "accepted": true,
+      "affectedFindings": 0,
+      "rebuiltForSuccessor": false
+    },
+    "testsR8": {
+      "warnings": 636,
+      "errors": 0,
+      "seconds": 114.61,
+      "source": "c30ef2c7022debc0411affd54b4e427e21cbb07f",
+      "acceptedWithExceptions": true,
+      "rawQualityAccepted": false,
+      "intentionalDiagnosticCount": 4,
+      "actionableFindingCount": 0,
+      "qualityWithExceptionsAccepted": true
+    },
+    "windows": {
+      "warnings": 293,
+      "errors": 0,
+      "seconds": 222.27,
+      "source": "c30ef2c7022debc0411affd54b4e427e21cbb07f",
+      "accepted": true,
+      "affectedFindings": 0,
+      "framework": "net10.0-windows10.0.19041.0",
+      "buildProjectReferences": false
+    },
+    "retainedWinUI": {
+      "source": "17e13a0f5f2ce02f31b53e012a5ae83f09e2e310",
+      "accepted": true,
+      "warnings": 108,
+      "errors": 0,
+      "rebuiltForDsp": false,
+      "receipt": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-native-fallback-adoption-20261020\\winui-build.log.json",
+        "sha256": "5cd30a745553d62cc4497d99855befcbc8216b72d80cbba68505d3c5aeebe456"
+      }
+    }
+  },
+  "portableTests": {
+    "source": "c30ef2c7022debc0411affd54b4e427e21cbb07f",
+    "cases": 167,
+    "methods": 81,
+    "classes": 9,
+    "passed": 167,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 1.524,
+    "newFocusedCases": 30,
+    "newFocusedMethods": 21,
+    "allNewFocusedCasesPassed": true,
+    "classCounts": {
+      "NeversoftMultitool.Tests.Core.Formats.Audio.DspMediaDecoderProviderTests": 13,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.WiiDspAudioTests": 20,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.WiiDspConversionSafetyTests": 48,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.WiiDspRoutingSourceContractTests": 8,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.WiiDspSourceProbeTests": 27,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.WiiDspStreamingTests": 27,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.WiiDspSourceStreamingTests": 7,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.DspAudioSourceTests": 11,
+      "NeversoftMultitool.Tests.Core.Formats.Audio.DspPlaybackPreparationTests": 6
+    },
+    "functionalAccepted": true,
+    "sourceIdentityAccepted": true,
+    "executedPayloadMatched": true,
+    "corpusSelected": false
+  },
+  "processClosure": {
+    "testWorker": {
+      "processId": 38820,
+      "exitCode": 0,
+      "timedOut": false,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "startedUtc": "2026-10-20T18:50:31.8578081+00:00",
+      "finishedUtc": "2026-10-20T18:50:42.4683595+00:00"
+    },
+    "guiApplication": {
+      "launched": false,
+      "executed": false
+    }
+  },
+  "sourceCorrespondence": {
+    "portable": {
+      "uniqueDocuments": 19,
+      "occurrences": 29,
+      "executedPayloadMatched": true,
+      "retainedProducerDeploymentMatched": true,
+      "uiSourcesRawGuardedOnly": true,
+      "bindings": {
+        "runtime": {
+          "pdbSha256": "24fe7264d446fc6ee58da3caad4d34b646658ec037dcbe9849b70a251c6d34ba",
+          "assemblySha256": "816eb29d9a180af60be78ae14a290a6bf52d1f9737de576ce83bb188e1f3e14f",
+          "pdb": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/Release/net10.0/NeversoftMultitool.pdb",
+          "sources": {
+            "src/NeversoftMultitool/Core/Formats/Audio/DspMediaDecoderProvider.cs": {
+              "sha256": "0e53593173352bf3a88a5e4b5e5d2e042e911a2372e1d3dabc553258db52559a",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/DspMediaDecoderProvider.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/ManagedAudioAnalysisIdentity.cs": {
+              "sha256": "def1bcc6996d05cf85362a20def54eb0d50690139a786e6fb87eca50e918335d",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/ManagedAudioAnalysisIdentity.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.cs": {
+              "sha256": "3860b9a8d0b3cc4914e0f53b82661423afc66b428d01c7674dce331b995dd42f",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/DspPlaybackPreparation.cs": {
+              "sha256": "30d62fe0b4827caa9a16677a192e405899e6b9507bae2793122428765aea72f8",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/DspPlaybackPreparation.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.Streaming.cs": {
+              "sha256": "7702e84d27819ded5dc4d0b3cd4ee23d7299785878d1752b65567e789215d0e6",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.Streaming.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/AudioPlaybackPreparation.cs": {
+              "sha256": "ccd706535bb4b684ffe0b72efebacc3eb6dcf55d84ee7404cc655756b48d0b0f",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/AudioPlaybackPreparation.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/DspAudioSource.cs": {
+              "sha256": "e65c206b9f2d91a52beebb11c6b681b745456e511b35eb7f58aa48e08655d8c0",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/DspAudioSource.cs"
+            }
+          },
+          "assembly": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/Release/net10.0/NeversoftMultitool.dll",
+          "pdbGuid": "dc4727fc-807a-4bdf-9d12-388c6a4d2ddb"
+        },
+        "deployed": {
+          "pdbSha256": "24fe7264d446fc6ee58da3caad4d34b646658ec037dcbe9849b70a251c6d34ba",
+          "assemblySha256": "816eb29d9a180af60be78ae14a290a6bf52d1f9737de576ce83bb188e1f3e14f",
+          "pdb": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/bin/Release/net10.0/NeversoftMultitool.pdb",
+          "sources": {
+            "src/NeversoftMultitool/Core/Formats/Audio/DspMediaDecoderProvider.cs": {
+              "sha256": "0e53593173352bf3a88a5e4b5e5d2e042e911a2372e1d3dabc553258db52559a",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/DspMediaDecoderProvider.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/ManagedAudioAnalysisIdentity.cs": {
+              "sha256": "def1bcc6996d05cf85362a20def54eb0d50690139a786e6fb87eca50e918335d",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/ManagedAudioAnalysisIdentity.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.cs": {
+              "sha256": "3860b9a8d0b3cc4914e0f53b82661423afc66b428d01c7674dce331b995dd42f",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/DspPlaybackPreparation.cs": {
+              "sha256": "30d62fe0b4827caa9a16677a192e405899e6b9507bae2793122428765aea72f8",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/DspPlaybackPreparation.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.Streaming.cs": {
+              "sha256": "7702e84d27819ded5dc4d0b3cd4ee23d7299785878d1752b65567e789215d0e6",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.Streaming.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/AudioPlaybackPreparation.cs": {
+              "sha256": "ccd706535bb4b684ffe0b72efebacc3eb6dcf55d84ee7404cc655756b48d0b0f",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/AudioPlaybackPreparation.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/DspAudioSource.cs": {
+              "sha256": "e65c206b9f2d91a52beebb11c6b681b745456e511b35eb7f58aa48e08655d8c0",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/DspAudioSource.cs"
+            }
+          },
+          "assembly": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/bin/Release/net10.0/NeversoftMultitool.dll",
+          "pdbGuid": "dc4727fc-807a-4bdf-9d12-388c6a4d2ddb"
+        },
+        "media": {
+          "pdbSha256": "3b3b8eb5864e5a22bbda50e84fadf7fa0628153bada6ee9fe6916f4800bc4ba6",
+          "assemblySha256": "ba985256489b9012cb532a245f89f89d2c5f4cf036c881edeae76abe77ee6c3d",
+          "pdb": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Media/bin/Release/net10.0/Slfx77.Multitool.Media.pdb",
+          "sources": {
+            "shared/Multitool.Shared/src/Slfx77.Multitool.Media/Playback/DecodedMediaProviderChain.cs": {
+              "sha256": "74f5465adf218258e8eaa2ecdc180addbbdb39a191920d9eb21ae5c423c07de4",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Media/Playback/DecodedMediaProviderChain.cs"
+            },
+            "shared/Multitool.Shared/src/Slfx77.Multitool.Media/Audio/PcmDecodedMediaDecoder.cs": {
+              "sha256": "117518d895783982ad6f376502c3c481eb62b7b732ce6833b333c50a6b340e7b",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Media/Audio/PcmDecodedMediaDecoder.cs"
+            }
+          },
+          "assembly": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Media/bin/Release/net10.0/Slfx77.Multitool.Media.dll",
+          "pdbGuid": "3f9039ba-72f0-4d6d-aed5-b55600de35d4"
+        },
+        "mediaDeployed": {
+          "pdbSha256": "3b3b8eb5864e5a22bbda50e84fadf7fa0628153bada6ee9fe6916f4800bc4ba6",
+          "assemblySha256": "ba985256489b9012cb532a245f89f89d2c5f4cf036c881edeae76abe77ee6c3d",
+          "pdb": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/bin/Release/net10.0/Slfx77.Multitool.Media.pdb",
+          "sources": {
+            "shared/Multitool.Shared/src/Slfx77.Multitool.Media/Playback/DecodedMediaProviderChain.cs": {
+              "sha256": "74f5465adf218258e8eaa2ecdc180addbbdb39a191920d9eb21ae5c423c07de4",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Media/Playback/DecodedMediaProviderChain.cs"
+            },
+            "shared/Multitool.Shared/src/Slfx77.Multitool.Media/Audio/PcmDecodedMediaDecoder.cs": {
+              "sha256": "117518d895783982ad6f376502c3c481eb62b7b732ce6833b333c50a6b340e7b",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Media/Audio/PcmDecodedMediaDecoder.cs"
+            }
+          },
+          "assembly": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/bin/Release/net10.0/Slfx77.Multitool.Media.dll",
+          "pdbGuid": "3f9039ba-72f0-4d6d-aed5-b55600de35d4"
+        },
+        "core": {
+          "pdbSha256": "d5c4a77f958e69900632aff50ff180070923c7d3071eb1c76c0d19ad3070511d",
+          "assemblySha256": "63138a7471283a272fbc5c14459f44707dd8aa6b6e58061bc2339e968a91325d",
+          "pdb": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Core/bin/Release/net10.0/Slfx77.Multitool.Core.pdb",
+          "sources": {
+            "shared/Multitool.Shared/src/Slfx77.Multitool.Core/Media/MediaInputOwner.cs": {
+              "sha256": "124882d43f367b776621dd28cee08b9e81f277dd9fa1a1a35ea5895c3739c51d",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Core/Media/MediaInputOwner.cs"
+            }
+          },
+          "assembly": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Core/bin/Release/net10.0/Slfx77.Multitool.Core.dll",
+          "pdbGuid": "3e41ff97-ee90-41f0-b205-9f01c16bc8a3"
+        },
+        "coreDeployed": {
+          "pdbSha256": "d5c4a77f958e69900632aff50ff180070923c7d3071eb1c76c0d19ad3070511d",
+          "assemblySha256": "63138a7471283a272fbc5c14459f44707dd8aa6b6e58061bc2339e968a91325d",
+          "pdb": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/bin/Release/net10.0/Slfx77.Multitool.Core.pdb",
+          "sources": {
+            "shared/Multitool.Shared/src/Slfx77.Multitool.Core/Media/MediaInputOwner.cs": {
+              "sha256": "124882d43f367b776621dd28cee08b9e81f277dd9fa1a1a35ea5895c3739c51d",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Core/Media/MediaInputOwner.cs"
+            }
+          },
+          "assembly": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/bin/Release/net10.0/Slfx77.Multitool.Core.dll",
+          "pdbGuid": "3e41ff97-ee90-41f0-b205-9f01c16bc8a3"
+        },
+        "tests": {
+          "pdbSha256": "bed72fe8bb9ea5f293dfd9caac0f861cb13318ba0ac8a4e317158fac7498bb0a",
+          "assemblySha256": "5d44397263c9d019cfa4700fefeeedfa9ce00951348acf87483dd2fb63730f09",
+          "pdb": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/bin/Release/net10.0/NeversoftMultitool.Tests.pdb",
+          "sources": {
+            "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspMediaDecoderProviderTests.cs": {
+              "sha256": "e2ca09e8ac5d122d866359c71cfc282db19e2b6b2e3507dfe17a038d2d1e084f",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspMediaDecoderProviderTests.cs"
+            },
+            "tests/NeversoftMultitool.Tests/Core/Formats/Audio/WiiDspSourceProbeTests.cs": {
+              "sha256": "c37548f4a86cac70260a3531ab40f3296e4eb394726b6d6b8295175e36756b15",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/WiiDspSourceProbeTests.cs"
+            },
+            "tests/NeversoftMultitool.Tests/Core/Formats/Audio/WiiDspAudioTests.cs": {
+              "sha256": "d021a8e3e8208c6a694d8072bd131b86d1167698636c05a235912234802cf7ec",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/WiiDspAudioTests.cs"
+            },
+            "tests/NeversoftMultitool.Tests/Core/Formats/Audio/WiiDspRoutingSourceContractTests.cs": {
+              "sha256": "017a314025d14c86ed6cdad821551365506a97be17538c499782d6d49531fcca",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/WiiDspRoutingSourceContractTests.cs"
+            },
+            "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspPlaybackPreparationTests.cs": {
+              "sha256": "4224885b03248907f703fcdedf7b5c165c4a919f6285428c401e48bc0c99dcb8",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspPlaybackPreparationTests.cs"
+            },
+            "tests/NeversoftMultitool.Tests/Core/Formats/Audio/WiiDspSourceStreamingTests.cs": {
+              "sha256": "4dcace0d89785c1e0956387289193cb070e8d70545e752ba68fbac20dee8d116",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/WiiDspSourceStreamingTests.cs"
+            },
+            "tests/NeversoftMultitool.Tests/Core/Formats/Audio/WiiDspStreamingTests.cs": {
+              "sha256": "fecb0f66500d5ef3f200a71a2063d3916ffeeae5134085c3e271424e325c4362",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/WiiDspStreamingTests.cs"
+            },
+            "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspAudioSourceTests.cs": {
+              "sha256": "1593ca086fd7b884e4622040d68e2ad8f0b9038f3b61571c7d81cb4d6b5f49bf",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspAudioSourceTests.cs"
+            },
+            "tests/NeversoftMultitool.Tests/Core/Formats/Audio/WiiDspConversionSafetyTests.cs": {
+              "sha256": "8e0e8783fd974f3ff93f153d3dc7639c6cfaefd6cab9c5766fd76921b0dd402a",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/WiiDspConversionSafetyTests.cs"
+            }
+          },
+          "assembly": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/bin/Release/net10.0/NeversoftMultitool.Tests.dll",
+          "pdbGuid": "b094624d-cabf-48a9-a633-59542ce40a61"
+        }
+      }
+    },
+    "windows": {
+      "uniqueDocuments": 15,
+      "occurrences": 30,
+      "ownProducerDeploymentMatched": true,
+      "bindings": {
+        "appProducer": {
+          "sources": {
+            "src/NeversoftMultitool/Core/Formats/Audio/DspPlaybackPreparation.cs": {
+              "sha256": "30d62fe0b4827caa9a16677a192e405899e6b9507bae2793122428765aea72f8",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/DspPlaybackPreparation.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.cs": {
+              "sha256": "3860b9a8d0b3cc4914e0f53b82661423afc66b428d01c7674dce331b995dd42f",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.cs"
+            },
+            "src/NeversoftMultitool/App/MainWindow.xaml.cs": {
+              "sha256": "d0f4902b62f590bbce5f51f0e8a9d649954238e1f7c08bc5c5d7c9815abc0509",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/App/MainWindow.xaml.cs"
+            },
+            "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs": {
+              "sha256": "56a205ea505ac0a6f6758929dce6b0183ba333884eb4630dfc13eb0a4c9073d4",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/DspMediaDecoderProvider.cs": {
+              "sha256": "0e53593173352bf3a88a5e4b5e5d2e042e911a2372e1d3dabc553258db52559a",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/DspMediaDecoderProvider.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/AudioPlaybackPreparation.cs": {
+              "sha256": "ccd706535bb4b684ffe0b72efebacc3eb6dcf55d84ee7404cc655756b48d0b0f",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/AudioPlaybackPreparation.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.Streaming.cs": {
+              "sha256": "7702e84d27819ded5dc4d0b3cd4ee23d7299785878d1752b65567e789215d0e6",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.Streaming.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/DspAudioSource.cs": {
+              "sha256": "e65c206b9f2d91a52beebb11c6b681b745456e511b35eb7f58aa48e08655d8c0",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/DspAudioSource.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/ManagedAudioAnalysisIdentity.cs": {
+              "sha256": "def1bcc6996d05cf85362a20def54eb0d50690139a786e6fb87eca50e918335d",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/ManagedAudioAnalysisIdentity.cs"
+            }
+          },
+          "pdb": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\obj\\Release\\net10.0-windows10.0.19041.0\\win-x64\\NeversoftMultitool.pdb",
+          "assemblySha256": "2305b8db72a41559cef1cc2606e5ba6d1284e1e94e2100884f03c21d336ff864",
+          "pdbSha256": "987a1585b866df93ccdec252a175b78efa166a30d21ac0143c6f2247698d5769",
+          "pdbGuid": "7c5c531a-d0d1-4711-8706-279d382fe86f",
+          "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\obj\\Release\\net10.0-windows10.0.19041.0\\win-x64\\NeversoftMultitool.dll"
+        },
+        "appDeployed": {
+          "sources": {
+            "src/NeversoftMultitool/Core/Formats/Audio/DspPlaybackPreparation.cs": {
+              "sha256": "30d62fe0b4827caa9a16677a192e405899e6b9507bae2793122428765aea72f8",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/DspPlaybackPreparation.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.cs": {
+              "sha256": "3860b9a8d0b3cc4914e0f53b82661423afc66b428d01c7674dce331b995dd42f",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.cs"
+            },
+            "src/NeversoftMultitool/App/MainWindow.xaml.cs": {
+              "sha256": "d0f4902b62f590bbce5f51f0e8a9d649954238e1f7c08bc5c5d7c9815abc0509",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/App/MainWindow.xaml.cs"
+            },
+            "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs": {
+              "sha256": "56a205ea505ac0a6f6758929dce6b0183ba333884eb4630dfc13eb0a4c9073d4",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/DspMediaDecoderProvider.cs": {
+              "sha256": "0e53593173352bf3a88a5e4b5e5d2e042e911a2372e1d3dabc553258db52559a",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/DspMediaDecoderProvider.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/AudioPlaybackPreparation.cs": {
+              "sha256": "ccd706535bb4b684ffe0b72efebacc3eb6dcf55d84ee7404cc655756b48d0b0f",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/AudioPlaybackPreparation.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.Streaming.cs": {
+              "sha256": "7702e84d27819ded5dc4d0b3cd4ee23d7299785878d1752b65567e789215d0e6",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.Streaming.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/DspAudioSource.cs": {
+              "sha256": "e65c206b9f2d91a52beebb11c6b681b745456e511b35eb7f58aa48e08655d8c0",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/DspAudioSource.cs"
+            },
+            "src/NeversoftMultitool/Core/Formats/Audio/ManagedAudioAnalysisIdentity.cs": {
+              "sha256": "def1bcc6996d05cf85362a20def54eb0d50690139a786e6fb87eca50e918335d",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/ManagedAudioAnalysisIdentity.cs"
+            }
+          },
+          "pdb": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\NeversoftMultitool.pdb",
+          "assemblySha256": "2305b8db72a41559cef1cc2606e5ba6d1284e1e94e2100884f03c21d336ff864",
+          "pdbSha256": "987a1585b866df93ccdec252a175b78efa166a30d21ac0143c6f2247698d5769",
+          "pdbGuid": "7c5c531a-d0d1-4711-8706-279d382fe86f",
+          "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\NeversoftMultitool.dll"
+        },
+        "mediaProducer": {
+          "sources": {
+            "shared/Multitool.Shared/src/Slfx77.Multitool.Media/Playback/DecodedMediaProviderChain.cs": {
+              "sha256": "74f5465adf218258e8eaa2ecdc180addbbdb39a191920d9eb21ae5c423c07de4",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Media/Playback/DecodedMediaProviderChain.cs"
+            },
+            "shared/Multitool.Shared/src/Slfx77.Multitool.Media/Audio/PcmDecodedMediaDecoder.cs": {
+              "sha256": "117518d895783982ad6f376502c3c481eb62b7b732ce6833b333c50a6b340e7b",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Media/Audio/PcmDecodedMediaDecoder.cs"
+            }
+          },
+          "pdb": "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Media\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.pdb",
+          "assemblySha256": "ba985256489b9012cb532a245f89f89d2c5f4cf036c881edeae76abe77ee6c3d",
+          "pdbSha256": "3b3b8eb5864e5a22bbda50e84fadf7fa0628153bada6ee9fe6916f4800bc4ba6",
+          "pdbGuid": "3f9039ba-72f0-4d6d-aed5-b55600de35d4",
+          "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Media\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll"
+        },
+        "mediaDeployed": {
+          "sources": {
+            "shared/Multitool.Shared/src/Slfx77.Multitool.Media/Playback/DecodedMediaProviderChain.cs": {
+              "sha256": "74f5465adf218258e8eaa2ecdc180addbbdb39a191920d9eb21ae5c423c07de4",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Media/Playback/DecodedMediaProviderChain.cs"
+            },
+            "shared/Multitool.Shared/src/Slfx77.Multitool.Media/Audio/PcmDecodedMediaDecoder.cs": {
+              "sha256": "117518d895783982ad6f376502c3c481eb62b7b732ce6833b333c50a6b340e7b",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Media/Audio/PcmDecodedMediaDecoder.cs"
+            }
+          },
+          "pdb": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\Slfx77.Multitool.Media.pdb",
+          "assemblySha256": "ba985256489b9012cb532a245f89f89d2c5f4cf036c881edeae76abe77ee6c3d",
+          "pdbSha256": "3b3b8eb5864e5a22bbda50e84fadf7fa0628153bada6ee9fe6916f4800bc4ba6",
+          "pdbGuid": "3f9039ba-72f0-4d6d-aed5-b55600de35d4",
+          "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\Slfx77.Multitool.Media.dll"
+        },
+        "coreProducer": {
+          "sources": {
+            "shared/Multitool.Shared/src/Slfx77.Multitool.Core/Media/MediaInputOwner.cs": {
+              "sha256": "124882d43f367b776621dd28cee08b9e81f277dd9fa1a1a35ea5895c3739c51d",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Core/Media/MediaInputOwner.cs"
+            }
+          },
+          "pdb": "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.pdb",
+          "assemblySha256": "63138a7471283a272fbc5c14459f44707dd8aa6b6e58061bc2339e968a91325d",
+          "pdbSha256": "d5c4a77f958e69900632aff50ff180070923c7d3071eb1c76c0d19ad3070511d",
+          "pdbGuid": "3e41ff97-ee90-41f0-b205-9f01c16bc8a3",
+          "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll"
+        },
+        "coreDeployed": {
+          "sources": {
+            "shared/Multitool.Shared/src/Slfx77.Multitool.Core/Media/MediaInputOwner.cs": {
+              "sha256": "124882d43f367b776621dd28cee08b9e81f277dd9fa1a1a35ea5895c3739c51d",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Core/Media/MediaInputOwner.cs"
+            }
+          },
+          "pdb": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\Slfx77.Multitool.Core.pdb",
+          "assemblySha256": "63138a7471283a272fbc5c14459f44707dd8aa6b6e58061bc2339e968a91325d",
+          "pdbSha256": "d5c4a77f958e69900632aff50ff180070923c7d3071eb1c76c0d19ad3070511d",
+          "pdbGuid": "3e41ff97-ee90-41f0-b205-9f01c16bc8a3",
+          "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\Slfx77.Multitool.Core.dll"
+        },
+        "winuiProducer": {
+          "sources": {
+            "shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Playback/NativeMediaUnsupportedException.cs": {
+              "sha256": "291e0a69b0fd9ed3bc93e5e6b97cc14f9680788aab936b6e94497672864b2d16",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Playback/NativeMediaUnsupportedException.cs"
+            },
+            "shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Playback/WindowsFirstMediaInput.cs": {
+              "sha256": "7332a5376376f3ef9e7f960e57dfd0235a263f90305346cd8615ded084c0c042",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Playback/WindowsFirstMediaInput.cs"
+            },
+            "shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Playback/NativeWaveformDecoderFallback.cs": {
+              "sha256": "4245a52801017fbe3979eaa73b6b18cb367e1e822d0a186201276b9597dda5aa",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Playback/NativeWaveformDecoderFallback.cs"
+            }
+          },
+          "pdb": "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.WinUI\\bin\\Release\\net10.0-windows10.0.19041.0\\Slfx77.Multitool.WinUI.pdb",
+          "assemblySha256": "5f4e8f6904a132dab6b49619311bad78f196979b67d1073a64aa0dd17a2c7270",
+          "pdbSha256": "544589227501f559f46a91784a16a96d700b12a4d07571d9c85db126c9163c78",
+          "pdbGuid": "da40e157-5c62-4089-a799-599e29b0f607",
+          "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.WinUI\\bin\\Release\\net10.0-windows10.0.19041.0\\Slfx77.Multitool.WinUI.dll"
+        },
+        "winuiDeployed": {
+          "sources": {
+            "shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Playback/NativeMediaUnsupportedException.cs": {
+              "sha256": "291e0a69b0fd9ed3bc93e5e6b97cc14f9680788aab936b6e94497672864b2d16",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Playback/NativeMediaUnsupportedException.cs"
+            },
+            "shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Playback/WindowsFirstMediaInput.cs": {
+              "sha256": "7332a5376376f3ef9e7f960e57dfd0235a263f90305346cd8615ded084c0c042",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Playback/WindowsFirstMediaInput.cs"
+            },
+            "shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Playback/NativeWaveformDecoderFallback.cs": {
+              "sha256": "4245a52801017fbe3979eaa73b6b18cb367e1e822d0a186201276b9597dda5aa",
+              "pdbDocument": "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Playback/NativeWaveformDecoderFallback.cs"
+            }
+          },
+          "pdb": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\Slfx77.Multitool.WinUI.pdb",
+          "assemblySha256": "5f4e8f6904a132dab6b49619311bad78f196979b67d1073a64aa0dd17a2c7270",
+          "pdbSha256": "544589227501f559f46a91784a16a96d700b12a4d07571d9c85db126c9163c78",
+          "pdbGuid": "da40e157-5c62-4089-a799-599e29b0f607",
+          "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\Slfx77.Multitool.WinUI.dll"
+        }
+      }
+    }
+  },
+  "quality": {
+    "runtimeAffectedFindings": 0,
+    "windowsAffectedFindings": 0,
+    "testRawQualityAccepted": false,
+    "testIntentionalDiagnosticCount": 4,
+    "testActionableFindingCount": 0,
+    "testQualityWithExceptionsAccepted": true,
+    "policy": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\docs\\validation\\dsp-direct-playback-test-exceptions-20261020.json",
+      "sha256": "e0559b9cf14f8c4cab2ee6a7aa8c0197888332a2d2fc1694ccf5e02e652ce6e6"
+    },
+    "limit": "Existing 636 test / 293 Windows / 313 runtime / 203 Media warnings remain diagnostic debt; scoped affected findings and exact exceptions do not clear repository-wide quality."
+  },
+  "acceptance": {
+    "portableFunctional": true,
+    "portableSourceIdentity": true,
+    "windowsCompilation": true,
+    "windowsSourceIdentity": true,
+    "qualityWithExactTestExceptions": true,
+    "overallScopedBuildAndPortableQualification": true,
+    "nativeGuiPlayback": false,
+    "actualMissingCodecFallback": false,
+    "listening": false,
+    "realCorpusExecution": false,
+    "wholeApplication": false,
+    "releaseReady": false
+  },
+  "gui": {
+    "executed": false,
+    "applicationLaunched": false,
+    "reason": "ComputerUse native pipe remained unavailable after initialization, reset and retry; no application launch occurred.",
+    "observationSource": "Root session direct tool observation; this report does not invent a GUI worker receipt or native result.",
+    "preparationOnly": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\gui\\acceptance-spec.md"
+  },
+  "evidence": {
+    "qualification-r8/inputs.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\qualification-r8\\inputs.json",
+      "sha256": "87b25dca608655c9054b20fd71bcd023bafaba1a37ceca491cc9a05beafdfb2b"
+    },
+    "qualification-r8/tests-build.log.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\qualification-r8\\tests-build.log.json",
+      "sha256": "8718dfc03fb58bb233806c40ef3c70b3681846398defa01ab1f74bbf307776ce"
+    },
+    "qualification-r8/tests-build.log": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\qualification-r8\\tests-build.log",
+      "sha256": "fa0c96bcc5d709d98c01dbf60d32dd005469d81b8d528ba67ab0a2614a297035"
+    },
+    "qualification-r8/case-result.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\qualification-r8\\case-result.json",
+      "sha256": "60cee8462a72086b79c5eebdd61be74ce9bc3b425a3fbe0ccc2e40a490d5af2b"
+    },
+    "qualification-r8/cases.xml": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\qualification-r8\\cases.xml",
+      "sha256": "69cfd1db6b28c2ac3748c4f76cf5d68d877d8cef707b0e06de2b26ecefa8e813"
+    },
+    "qualification-r8/source-correspondence.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\qualification-r8\\source-correspondence.json",
+      "sha256": "5b4cb5fff6906b86c6607d3e5fb30789730ba37e7d6aa8c45cd0f36674915c38"
+    },
+    "windows-qualification/inputs.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\windows-qualification\\inputs.json",
+      "sha256": "e97b9209e4084e49b93b518be84d7945b686f4f22eede65912a9742465bbec70"
+    },
+    "windows-qualification/windows-build.log.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\windows-qualification\\windows-build.log.json",
+      "sha256": "6f8ba5f183cd75e92315b1b4410c0c498afa3612c13d8e16453ef7171d0d2087"
+    },
+    "windows-qualification/windows-build.log": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\windows-qualification\\windows-build.log",
+      "sha256": "8d66bccd37c30e19f0ef8894b18ce3ff51c67fce9f3168396bd79b35ec573b74"
+    },
+    "windows-qualification/source-correspondence.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\windows-qualification\\source-correspondence.json",
+      "sha256": "0a87527c6d350ac64dc9ebd9a477a2a1b9970a7755273ca7ec73b55d87024100"
+    },
+    "qualification-r2/inputs.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\qualification-r2\\inputs.json",
+      "sha256": "efd01bb6dad21a80f67d4e83b1bedb8cdaffb63ba7b445c1dfeec435f96745da"
+    },
+    "qualification-r2/runtime-build.log.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\qualification-r2\\runtime-build.log.json",
+      "sha256": "eebc347a86ad8325a4831b39673c4a8096781b5e3bb8d63fd02a87b12d4c127c"
+    },
+    "qualification-r2/runtime-build.log": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\qualification-r2\\runtime-build.log",
+      "sha256": "e844a0c46663dd5e7ff9c4916d30a5866dfcdd2e8302a28d235e8af8d2f09e86"
+    },
+    "inputs.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\inputs.json",
+      "sha256": "e138c1e043e38aa2d8f9b03a0ebef46bb0e7f1af8989b3065124a4508195f5e0"
+    },
+    "media-build.log.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\media-build.log.json",
+      "sha256": "9e6bb083f331af9c454e1f7fdfc2dab5e6bd4b2c2d85c8a51c0a3261e563d1da"
+    },
+    "media-build.log": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\media-build.log",
+      "sha256": "4bbc8989621cb3914ae91fe4f65cfc55d79143444098fe57fd46801ede675dcf"
+    },
+    "audio-api-sample.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\audio-api-sample.json",
+      "sha256": "10184b6278395dcd07d897ae5feec8454eb3c7dee8015bec50f656815a95bef7"
+    }
+  },
+  "historicalFailuresPreserved": [
+    {
+      "evidence": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\runtime-build.log.json",
+        "sha256": "6b8b87fa93a09e76a6c20533b083939050ba98403e31d5ff541c1737a90df4fa"
+      },
+      "disposition": "R1 runtime compiled314/0, then S1854 quality rejection; preserved."
+    },
+    {
+      "evidence": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\qualification-r2\\tests-build.log.json",
+        "sha256": "afb403fd514fb6e3f28fa6346ef80dcf2b344f60cee6b968ec4b828c68fc1275"
+      },
+      "disposition": "R2 test build637/1 rejected unavailable fixture helper and affected diagnostics; no test execution."
+    },
+    {
+      "evidence": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\qualification-r3\\tests-build.log.json",
+        "sha256": "2382ca53e5fdfee6c73a4a2b1df2baf33ee7e086bde35eb51446b14ecf335a18"
+      },
+      "disposition": "R3 test build638/0 rejected two actionable successful-completion findings in addition to four approved sites; no test execution."
+    },
+    {
+      "evidence": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\qualification-r4\\case-result.json",
+        "sha256": "4ee283a07bfd68ad7a9aea5d1b8cf92fd962717e873cb7b8e1ec00e64fae3306"
+      },
+      "disposition": "R4 runner argument failure, exit5 and no cases.xml; not validation."
+    },
+    {
+      "evidence": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\qualification-r5\\case-result.json",
+        "sha256": "994c7e6b34ba12534828921bc369221b3310725ca77ecbb0510da1374a77289e"
+      },
+      "disposition": "R5 zero-match runner, exit8 and zero tests; not validation."
+    },
+    {
+      "evidence": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\qualification-r6\\case-result.json",
+        "sha256": "2e385c450bd7d0e6e3e19b8dce7ebbe62241357df3830baf45c88d98b87c4aa8"
+      },
+      "disposition": "R6 matched167/81:148passed/19failed/0skipped; thirteen invalid provider fixtures and six stale source contracts."
+    },
+    {
+      "evidence": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\qualification-r7\\case-result.json",
+        "sha256": "5534b0457b1ce196e967fe504f9379b01b786849dcf388ef6dd2156e20fa9508"
+      },
+      "disposition": "R7 matched167/81:166passed/1failed/0skipped; one old source-contract literal omitted caller cancellationToken. All30newcases passed."
+    }
+  ],
+  "limits": [
+    "This qualifies compiler/portable behavior and source identity for the scoped DSP change, not complete NMT migration or release readiness.",
+    "The authored DSP loop flag remains one stored pass; no engine mixer/authored loop repetition fidelity is established.",
+    "Source-contract tests inspect routing text; they do not execute WinUI or establish native source-retirement behavior.",
+    "The calling-thread allocation assertion is bounded synthetic evidence, not an exact logged allocation value or a whole-process memory bound.",
+    "Native readiness/Play/pause/seek/replay/waveform rendering, real missing-codec fallback and human listening remain open.",
+    "No new corpus, cross-platform/publish/license or whole-application acceptance is claimed.",
+    "The retained production API sample independently matches the historical PCM oracle, but its helper exited1 after an incorrect SamplesWritten postcondition. The actual API result object was not retained; sample byte acceptance does not turn that wrapper into a successful run or establish CLI/native/listening evidence."
+  ],
+  "reviewSamples": [
+    {
+      "kind": "Production API WAV sample; not CLI/native playback evidence",
+      "output": {
+        "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\dsp-direct-playback-20261020\\fallwater.wav",
+        "bytes": 85388,
+        "sha256": "e012b9b4bbd84c6024ccfd1df14f634f97ca3d53bd724ab0eeb443a584156366"
+      },
+      "format": {
+        "channels": 1,
+        "sampleRate": 22050,
+        "bitsPerSample": 16,
+        "pcmFrames": 42672,
+        "seconds": 1.9352380952380952,
+        "pcmBytes": 85344
+      },
+      "input": {
+        "path": "C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk's Downhill Jam (2006-11-19, Wii - Final)\\streams\\streamsn\\streams\\fx\\fallwater",
+        "bytes": 24480,
+        "sha256": "8ad77e65065a1a056c4031810b61cbd9997c1a86b15a2a732a910c5d9f583213"
+      },
+      "inputUnchanged": true,
+      "productionApiInvocation": "WiiDspAudio.ConvertToWav(string,string,string,CancellationToken), reflection into qualified portable production assembly from PowerShell on .NET10",
+      "compiledRuntimeSource": "c852a6acf0628ee3f49f40da3fafd827be1dcabf",
+      "qualifiedRuntimeHashMatched": true,
+      "independentPcmOracle": {
+        "expectedSha256": "df46421fce2d259bf3c864eaadf57ee479ce05db0f50ac2487938fb3728f4475",
+        "actualSha256": "df46421fce2d259bf3c864eaadf57ee479ce05db0f50ac2487938fb3728f4475",
+        "matched": true,
+        "source": "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\Core\\Formats\\Audio\\WiiDspRealFixtureTests.cs",
+        "provenance": "Existing official vgmstream r2117 PCM pin; vgmstream was not rerun for this sample."
+      },
+      "publishedWaveAndPcmAccepted": true,
+      "wrapper": {
+        "exitCode": 1,
+        "failure": "Post-conversion helper incorrectly expected SamplesWritten=42672; production API uses SamplesWritten=1 for one exported stream. Published WAV was retained and independently inspected without repeating conversion.",
+        "apiResultObjectRetained": false
+      },
+      "listeningVerified": false,
+      "guiVerified": false,
+      "nativePlaybackVerified": false,
+      "cliEndToEndVerified": false,
+      "conversionRepeated": false,
+      "evidence": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-dsp-playback-20261020\\audio-api-sample.json",
+        "sha256": "10184b6278395dcd07d897ae5feec8454eb3c7dee8015bec50f656815a95bef7"
+      }
+    }
+  ]
+}
