@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-10-19",
+  "status": "portable-regressions-and-windows-compilation-qualified; native-and-release-acceptance-open",
+  "source": {
+    "head": "f59cdfbb69d7322a8c7c8bffc00bf02b867fe054",
+    "runtimeCheckpoint": "d4dd1f83ee18845416d68b4a35a0e15091a5a221",
+    "sharedPin": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+    "freezeSha256": "ada47c30a56ee548e1f9ef521473a83a9c5600edc677ba7b2c6cc0280a1d3384",
+    "thumbnailAdoptionCheckpoint": "34d1f7b3",
+    "ordinaryStandardImageExpansionCheckpoint": "2a27be75"
+  },
+  "scope": [
+    "Borrowed StandardImage PNG/BMP/static-GIF parsing and bounded forward-only capture",
+    "CLI image export and portable texture count/extraction/scan source lifetime",
+    "Texture thumbnail streaming, unchanged v1 cache framing, cache hits, mutation rekeying and retained cleanup",
+    "Windows composition of selected preview, source scanning and ordinary StandardImage expansion/expand-all",
+    "Prepared VAG/raw/stereo and KVAG conversion, operation cancellation, and public VAG file-source facade"
+  ],
+  "qualification": {
+    "recordedPolicy": "One Full Release isolated/node1 locked/no-restore portable build;152methods/267literalcases via existing leased runner; one Windows Full build; passive13pair/36document/68occurrence source-PDB binding. Manually invoked phases, not a queued chain. Normal1GiBphysical/4GiBcurrentcommit; noGUI/native/corpus phase.",
+    "portableBuild": {
+      "framework": "net10.0",
+      "project": "tests/NeversoftMultitool.Tests/NeversoftMultitool.Tests.csproj",
+      "exitCode": 0,
+      "startedUtc": "2026-10-19T23:45:05.2574483Z",
+      "finishedUtc": "2026-10-19T23:49:04.0383843Z",
+      "warnings": 943,
+      "errors": 0,
+      "msbuildElapsed": "00:03:55.27",
+      "receipt": "portable-build.log.json",
+      "log": "portable-build.log"
+    },
+    "portableCases": {
+      "expected": 267,
+      "newCases": 79,
+      "selectedMethods": 152,
+      "tests": 267,
+      "passed": 267,
+      "failed": 0,
+      "pending": 0,
+      "skipped": 0,
+      "other": 0,
+      "suites": 1,
+      "start": 1792453762684,
+      "stop": 1792453766057,
+      "accepted": true,
+      "exitCode": 0,
+      "processId": 72980,
+      "processCreationUtcTicks": 639280505605017656,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "timedOut": false,
+      "startedUtc": "2026-10-19T23:49:15.5673334+00:00",
+      "finishedUtc": "2026-10-19T23:49:29.6490739+00:00",
+      "newThumbnailCasesPassed": 8,
+      "excludedCorpusCase": "StandardImageFileTests.ImportedJ2me_AllStandardImagesDecodeThroughNestedFilesystem (corpus-walking Fact); no corpus sweep run"
+    },
+    "windowsBuild": {
+      "framework": "net10.0-windows10.0.19041.0",
+      "project": "src/NeversoftMultitool/NeversoftMultitool.csproj",
+      "exitCode": 0,
+      "startedUtc": "2026-10-19T23:49:55.0039476Z",
+      "finishedUtc": "2026-10-19T23:54:07.4592682Z",
+      "warnings": 292,
+      "errors": 0,
+      "msbuildElapsed": "00:04:10.41",
+      "receipt": "windows-build.log.json",
+      "log": "windows-build.log"
+    },
+    "sourceCorrespondence": {
+      "pePdbPairs": 13,
+      "distinctSourceDocuments": 36,
+      "documentOccurrences": 68,
+      "boundDocumentsByPair": {
+        "portable": 13,
+        "windows": 18,
+        "tests": 15,
+        "testDeployed": 13,
+        "portableCore": 1,
+        "testDeployedCore": 1,
+        "windowsCore": 1,
+        "portableMedia": 1,
+        "testDeployedMedia": 1,
+        "windowsMedia": 1,
+        "portableProcessing": 1,
+        "testDeployedProcessing": 1,
+        "windowsProcessing": 1
+      },
+      "actualTestPayloadMatched": true,
+      "actualTestPayloadFiles": 10,
+      "payloadHashesAtRun": {
+        "NeversoftMultitool.Tests.dll": "d0fe494ce640045786046fed64daaeb02d4a159780fcc9dedd70cb0f561e98e7",
+        "NeversoftMultitool.Tests.pdb": "154b8460c1fbaf24aadb1aeaa74c1c87acdda22ed1985fe7157378a9740ca5a2",
+        "NeversoftMultitool.dll": "da613e685ba236a6c4c035fa18823aa917205c0276dd9a7164c56da98df60ef7",
+        "NeversoftMultitool.pdb": "b7a52f7b7e5a995af0e64fa1865176325a0c631274f91097345f902bdf0dc82b",
+        "Slfx77.Multitool.Core.dll": "979f883310096ca977728a07b422be4a7aad014593b9143513bb1d4700199ed0",
+        "Slfx77.Multitool.Core.pdb": "55bf3646e494813898b65603913e3df1194ba3f759bf8b918bb9302f50086e7c",
+        "Slfx77.Multitool.Media.dll": "07de32e49e3a3cb650ca86acf1d8d411309b58cc12a0ea14c10ee85e6f698bf1",
+        "Slfx77.Multitool.Media.pdb": "02a7f270ebd6b48a00a3abae42d48a5eeb516627f670d25e33e23add65629592",
+        "Slfx77.Multitool.Media.Processing.dll": "669d2087b0a3b896953f8c75a56c691709817b4211bedd7e9a21d1c026cb0828",
+        "Slfx77.Multitool.Media.Processing.pdb": "859a46cf81558948d3bf926f9e31163e7495a561aa0aff15880d0ecdf97e7039"
+      },
+      "bindingPlanSha256": "e8d09b5086000bc5ad422bab970020bdfa2d3f1b3c22a2471a7e3d1f98e08b43"
+    }
+  },
+  "artifactsRepository": "../Multitool.Shared",
+  "artifacts": {
+    "qualification-freeze.json": {
+      "path": "TestOutput/nmt-standard-image-streaming-20261019/qualification-r2/qualification-freeze.json",
+      "sha256": "ada47c30a56ee548e1f9ef521473a83a9c5600edc677ba7b2c6cc0280a1d3384"
+    },
+    "portable-build.log.json": {
+      "path": "TestOutput/nmt-standard-image-streaming-20261019/qualification-r2/portable-build.log.json",
+      "sha256": "c9937c9dcb90a4d19a610cf7b85e6565a35ff1199bb49f980f30887d3cd03971"
+    },
+    "portable-build.log": {
+      "path": "TestOutput/nmt-standard-image-streaming-20261019/qualification-r2/portable-build.log",
+      "sha256": "77ecebbde13c9265b15b8f326779dd0964c3915ffa37e80f58481053c9d5ef27"
+    },
+    "case-result.json": {
+      "path": "TestOutput/nmt-standard-image-streaming-20261019/qualification-r2/case-result.json",
+      "sha256": "f25f7a542df3713191d41224973b77d88383dcb50da83d3fe3441edd6a6621e8"
+    },
+    "cases.json": {
+      "path": "TestOutput/nmt-standard-image-streaming-20261019/qualification-r2/cases.json",
+      "sha256": "bcaf634f5e180eef05158314adbf61b05f5b0f3b14986954285acc9a018bb5ac"
+    },
+    "windows-build.log.json": {
+      "path": "TestOutput/nmt-standard-image-streaming-20261019/qualification-r2/windows-build.log.json",
+      "sha256": "bdbb589456473258492627360e8686c78485babf714532efcf8144ba2fa97571"
+    },
+    "windows-build.log": {
+      "path": "TestOutput/nmt-standard-image-streaming-20261019/qualification-r2/windows-build.log",
+      "sha256": "a50c9b8d2a6cd802e9a6eaa5633e017c3d2129557406f212daa61dc9f1ec38a1"
+    },
+    "source-correspondence.json": {
+      "path": "TestOutput/nmt-standard-image-streaming-20261019/qualification-r2/source-correspondence.json",
+      "sha256": "da7e0980d31a191a385ccfd2cef3a2a86cc78e2abbc01032e0a4f31068f26aba"
+    }
+  },
+  "historicalR1": {
+    "freezeSha256": "c4afd9dd9df94a3841f307e9c182f8f871dca81d723ad353fba3af720264a994",
+    "portableBuildReceiptSha256": "b96547ff37badc0f8274a7e6a20f10dbdac13be404603ddd7dae4be6ad990ce7",
+    "caseResultSha256": "8f6bc05e701816ba0096c055790d9a2b6bc1e9e30e4a16e9f4395e38b07ece61",
+    "actualPassedCases": 266,
+    "fullWarningCount": 985,
+    "source": "d67d3678598fc74f6fbaf7e52ff7b2700edbeab3",
+    "windowsStarted": false,
+    "qualification": "Historical portable build and 266 passing cases only; no Windows build. Not relabeled as R2."
+  },
+  "diagnostics": {
+    "r1PortableComponentFindings": 42,
+    "remainingR2PortableComponentFindings": 0,
+    "scopeNote": "The same component paths named by owned-diagnostics-r1.json emit no portable warnings in R2. This does not clear repository-wide diagnostic debt or qualify every current Windows finding.",
+    "r1DiagnosticInventory": {
+      "path": "TestOutput/nmt-standard-image-streaming-20261019/owned-diagnostics-r1.json",
+      "sha256": "c24c0ecb090e943fbe0b1d02601535ee57ff926d41d9b1fa5ccf8181fd3f3eaf"
+    },
+    "openCurrentWindowsComponentFinding": {
+      "path": "src/NeversoftMultitool/App/Tabs/BitmapConverterTab.xaml.cs",
+      "line": 262,
+      "code": "IDE0011",
+      "message": "Add braces to 'if' statement.",
+      "status": "open-current-actionable; not classified as inherited"
+    },
+    "purposefulCompatibilityExceptions": {
+      "count": 13,
+      "code": "xUnit1051",
+      "reason": "Per-call test pragmas preserve the existing public four-argument VAG/KVAG wrappers and their CancellationToken.None defaults; changing calls to internal token-aware overloads would stop testing those public contracts.",
+      "review": "docs/complexity/streaming-test-diagnostic-fixes-20261019.json"
+    }
+  },
+  "preservedInputs": {
+    "receipt": "TestOutput/standard-image-streaming-20261019/preserved-inputs.json",
+    "receiptSha256": "c1edc1d8eaaa60199c6bae4672d1bfa3eb7cf146663344b7fc2116f28477406c",
+    "verifiedBeforeDocumentationDelta": true,
+    "lockFilesMatched": 25,
+    "readmeSha256": "7084c3610e3e5e9498cf3fe6a68535008b54b7bd13d2c4fdd9403b1efd1b425d",
+    "fourStagedSampleGeneratorDeletionsUnchanged": true,
+    "recordedAndWorkingSharedPinMatched": "9dc5490df1f82923ed7563bda6a2322c495c5a4c",
+    "note": "Read-only comparison against the original preserved-input receipt; no index, lock, README or consumer-pin changes."
+  },
+  "componentRecords": [
+    "docs/prepared-spu-conversion-20261019.md",
+    "docs/kvag-prepared-bounded-conversion-20261019.md",
+    "docs/vag-file-streaming-20261019.md",
+    "docs/texture-thumbnail-streaming-20261019.md"
+  ],
+  "limits": [
+    "Bitmap thirteen-observation native batch has not run; historical Video26 does not qualify it.",
+    "Ten StandardImage expansion native observations have not run; Windows source compilation is not interaction acceptance.",
+    "Actual Windows thumbnail/source replacement, GUI reset/selection and native source-retirement checks remain open.",
+    "Real-game codec fidelity and actual listening/playback are not established by the bounded portable fixtures.",
+    "No allocation/performance benchmark; RGBA/codec allocations and legacy archive internal buffering remain.",
+    "No Linux/macOS, published-binary, package, publish or release acceptance is claimed.",
+    "Strict size/format policy, source-safe publication, occurrence identity, partial-success and public CLI/default behavior remain subject to the selected regression coverage, not whole-application acceptance."
+  ],
+  "documentationDelta": "Only this receipt and its existing Markdown companion are updated after terminal R2. Completed artifacts remain untouched; no completed source freeze/guard is rerun or extended by this documentation change."
+}
