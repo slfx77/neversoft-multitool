@@ -70,3 +70,13 @@ single preflight; sparse names/rates and direct overwrite/truncation. Virtual
 oversize coverage reads only a tiny table, not a multi-gigabyte body. Existing
 fixtures/assertions are unchanged. No GUI, playback, corpus, performance or
 native Audio9 acceptance is established by this source review.
+
+Public file and byte-array export overloads now document their existing range,
+normalization and output contracts: single selection checks only its selected
+range; batch preflights every nonempty range before output. Single caught failures
+return null; batch caught failures return an error and zero count even when earlier
+files remain. The docs describe first-EOF observation/reread, direct overwrite and
+partial files, original indices/rates and the absence of cancellation-token
+parameters on those four overloads. Only XML documentation changed in runtime
+source: every other raw byte, including bodies and public signatures, is identical.
+The ledger refreshes current source hashes/ranges without new execution claims.

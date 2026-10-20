@@ -9,8 +9,8 @@
   "sourceFiles": [
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "c2ce9890d010cfa6b0f9367c597f4f1541a2020752b81e64721a353e0aded03d",
-      "byteLength": 36365,
+      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
+      "byteLength": 40919,
       "lineEndings": "CRLF"
     },
     {
@@ -45,15 +45,15 @@
   },
   "preservation": {
     "baselineGitSourceSha256": "fa0db7c018dc995a21bedca24eb7f1fbfab7a902f9ad941c3509481fea5e91fb",
-    "currentSourceSha256": "c2ce9890d010cfa6b0f9367c597f4f1541a2020752b81e64721a353e0aded03d",
+    "currentSourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
     "publicSignaturesUnchanged": true,
     "bodies": [
       {
         "callable": "DecodeAicaAdpcm",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 32396,
-          "endByteExclusive": 33063,
+          "startByte": 36950,
+          "endByteExclusive": 37617,
           "sha256": "4769b243f1c712cd5d2b40eb1f46a827aca6bd4294249ae37f71b5f05bafee1c"
         },
         "baselineGitBodyRange": {
@@ -69,8 +69,8 @@
         "callable": "DecodeAdpcmNibble",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 33161,
-          "endByteExclusive": 33679,
+          "startByte": 37715,
+          "endByteExclusive": 38233,
           "sha256": "a9a55a2ed1e84bc2fea0c776c71e93dee6f5d3e7a08755a1ce49b8bc3fcc5fe4"
         },
         "baselineGitBodyRange": {
@@ -86,8 +86,8 @@
         "callable": "DecodePcm8",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 34213,
-          "endByteExclusive": 34606,
+          "startByte": 38767,
+          "endByteExclusive": 39160,
           "sha256": "a5aba893666e193f27a828886baafee13d663c2986b6165bf41f7601b0135489"
         },
         "baselineGitBodyRange": {
@@ -103,8 +103,8 @@
         "callable": "DecodePcm16",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 35205,
-          "endByteExclusive": 35512,
+          "startByte": 39759,
+          "endByteExclusive": 40066,
           "sha256": "095787f0f8170a076abf8ba3754f99ddb9050160fcd5c3c94d1604ab126eeacf"
         },
         "baselineGitBodyRange": {
@@ -120,8 +120,8 @@
         "callable": "GetDecodedFrameCount",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 35722,
-          "endByteExclusive": 35908,
+          "startByte": 40276,
+          "endByteExclusive": 40462,
           "sha256": "2a2dc54d21b309f5d6945efddeb0aa22fdc057ee69184fead2335a162e5dbba5"
         },
         "baselineGitBodyRange": {
@@ -137,8 +137,8 @@
         "callable": "ReadCapturedSource",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 8723,
-          "endByteExclusive": 9661,
+          "startByte": 10819,
+          "endByteExclusive": 11757,
           "sha256": "8a2de20094d7e7ab361766096a8d7060655f3b4978ab419829148dccb18f51bd"
         },
         "baselineGitBodyRange": {
@@ -154,8 +154,8 @@
         "callable": "TryReadEntries",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 29576,
-          "endByteExclusive": 30864,
+          "startByte": 34130,
+          "endByteExclusive": 35418,
           "sha256": "0241146f13adf07e429bcdf0fe6e03ad5f728c7a8f923d850611001e73f622e4"
         },
         "baselineGitBodyRange": {
@@ -171,8 +171,8 @@
         "callable": "HasCompleteTable",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 30946,
-          "endByteExclusive": 31056,
+          "startByte": 35500,
+          "endByteExclusive": 35610,
           "sha256": "dac457d5d9ecdfa732b5176efae8d3c5e17b750f60b9b5e91db9405b1de51316"
         },
         "baselineGitBodyRange": {
@@ -188,8 +188,8 @@
         "callable": "ReadEntry",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 31124,
-          "endByteExclusive": 31755,
+          "startByte": 35678,
+          "endByteExclusive": 36309,
           "sha256": "5d0a11595b984cf8383de2d2e8e3c9445d4f09a8f49d191ef70c30857a4c3301"
         },
         "baselineGitBodyRange": {
@@ -205,8 +205,8 @@
         "callable": "ExtractSingleSourceToWav",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 6917,
-          "endByteExclusive": 7414,
+          "startByte": 9013,
+          "endByteExclusive": 9510,
           "sha256": "2c8fb64266b72d49d6885a830eef9bcc0ec91406ce9dc351654d17caed00f781"
         },
         "baselineGitBodyRange": {
@@ -222,8 +222,8 @@
         "callable": "ExtractPreparedToWav",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 16372,
-          "endByteExclusive": 16721,
+          "startByte": 20926,
+          "endByteExclusive": 21275,
           "sha256": "7dce4df8b0a10a1dce440aa3a9acbbad6bb51159d519f9a5d95293d8728b8097"
         },
         "baselineGitBodyRange": {
@@ -239,8 +239,8 @@
         "callable": "ExtractSourceToWav",
         "currentBodyRange": {
           "kind": "body",
-          "startByte": 14519,
-          "endByteExclusive": 15480,
+          "startByte": 19073,
+          "endByteExclusive": 20034,
           "sha256": "23d59048e96e47df52b5e2070c247c08fb3f1cbf9955800bc396c9b7bb1c07f6"
         },
         "baselineGitBodyRange": {
@@ -252,7 +252,20 @@
         "normalizedBodySha256": "ce254be94830204906255b17c5aebb8a612040fb75d113609ec89957c70ec4c7",
         "claim": "Exact unchanged implementation body after CRLF/LF normalization; neither stale whole-file review nor new execution qualification."
       }
-    ]
+    ],
+    "documentationOnlyRefresh": {
+      "fromSourceSha256": "c2ce9890d010cfa6b0f9367c597f4f1541a2020752b81e64721a353e0aded03d",
+      "toSourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
+      "xmlDocumentationBlocksChanged": 4,
+      "allOtherRawBytesIdentical": true,
+      "nonXmlDocumentationBytesSha256": "08b0d026bdbf1d8c35c94ef64b5c9017837964642322fa60424f4fd6672cab3e",
+      "methodPropertyConstructorBodiesCompared": 32,
+      "propertyDeclarationsCompared": 5,
+      "authoredConstructorsCompared": 0,
+      "publicMethodPropertyHeadersCompared": 13,
+      "rawBodyAndHeaderBytesIdentical": true,
+      "qualification": "Documentation-only source/range refresh; existing review costs and historical baseline ranges are unchanged. No SDK/build/test execution or new runtime review scope."
+    }
   },
   "behaviorLimits": [
     "Full read observes late failures before allzero/unsupported/output decisions; initialEOF fixes subsequent byte ceiling.",
@@ -265,22 +278,22 @@
   "reviews": [
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "c2ce9890d010cfa6b0f9367c597f4f1541a2020752b81e64721a353e0aded03d",
+      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
       "callable": "ExtractSingleFromStream",
       "syntaxKind": "method_declaration",
-      "line": 214,
-      "endLine": 267,
+      "line": 230,
+      "endLine": 283,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 10521,
-          "endByteExclusive": 12352,
+          "startByte": 12617,
+          "endByteExclusive": 14448,
           "sha256": "aae547788ccef1c78b0bad6d17f2e003d93d86b66d907d2cf9fe4c456df3bb7f"
         },
         {
           "kind": "body",
-          "startByte": 10693,
-          "endByteExclusive": 12352,
+          "startByte": 12789,
+          "endByteExclusive": 14448,
           "sha256": "3ba750fdfbd6d6ba5caa5cf789b6c4303387cd10f9a73e0892d9ee0bff36326f"
         }
       ],
@@ -291,22 +304,22 @@
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "c2ce9890d010cfa6b0f9367c597f4f1541a2020752b81e64721a353e0aded03d",
+      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
       "callable": "ExtractToWavFromStream",
       "syntaxKind": "method_declaration",
-      "line": 369,
-      "endLine": 416,
+      "line": 405,
+      "endLine": 452,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 17536,
-          "endByteExclusive": 19403,
+          "startByte": 22090,
+          "endByteExclusive": 23957,
           "sha256": "f56800fb2fa4a58f60b158a4b3e54c9dc9c1ed0c0bd893ab966bcf7043d73c72"
         },
         {
           "kind": "body",
-          "startByte": 17700,
-          "endByteExclusive": 19403,
+          "startByte": 22254,
+          "endByteExclusive": 23957,
           "sha256": "a3b9c57c6cf083d3a7c02bbb122027ca7ca72842ef540b9edb2db5931d94b90a"
         }
       ],
@@ -317,22 +330,22 @@
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "c2ce9890d010cfa6b0f9367c597f4f1541a2020752b81e64721a353e0aded03d",
+      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
       "callable": "ObserveSelectedEntry",
       "syntaxKind": "method_declaration",
-      "line": 430,
-      "endLine": 451,
+      "line": 466,
+      "endLine": 487,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 20673,
-          "endByteExclusive": 21544,
+          "startByte": 25227,
+          "endByteExclusive": 26098,
           "sha256": "68c5f5b881ceed07bfbb101bf38f3811deb853e7e439768e13f1c7c6c9bcda6b"
         },
         {
           "kind": "body",
-          "startByte": 20826,
-          "endByteExclusive": 21544,
+          "startByte": 25380,
+          "endByteExclusive": 26098,
           "sha256": "2379ac0c75bb8ca3608b976f2bb9e29d2ab73d6b75cc75dc5ad274630a5ef8d5"
         }
       ],
@@ -343,22 +356,22 @@
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "c2ce9890d010cfa6b0f9367c597f4f1541a2020752b81e64721a353e0aded03d",
+      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
       "callable": "WriteEntryWav",
       "syntaxKind": "method_declaration",
-      "line": 464,
-      "endLine": 483,
+      "line": 500,
+      "endLine": 519,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 22689,
-          "endByteExclusive": 23623,
+          "startByte": 27243,
+          "endByteExclusive": 28177,
           "sha256": "2a6fc5d1e57a341c11f53ccfe6ba08b45b0060799462b65fa668bfbe94bc9b5e"
         },
         {
           "kind": "body",
-          "startByte": 22841,
-          "endByteExclusive": 23623,
+          "startByte": 27395,
+          "endByteExclusive": 28177,
           "sha256": "4ee61f76aa0ec725bc5c17ccda26aee78a070aad7ea0d892e84b503c6b3e4843"
         }
       ],
@@ -369,22 +382,22 @@
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "c2ce9890d010cfa6b0f9367c597f4f1541a2020752b81e64721a353e0aded03d",
+      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
       "callable": "WriteDecodedWindows",
       "syntaxKind": "method_declaration",
-      "line": 494,
-      "endLine": 515,
+      "line": 530,
+      "endLine": 551,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 24537,
-          "endByteExclusive": 25590,
+          "startByte": 29091,
+          "endByteExclusive": 30144,
           "sha256": "38ccce0b10c6b6fec9262d4825b5412e1cd9495cef3d74c45f8485bdb58cb381"
         },
         {
           "kind": "body",
-          "startByte": 24692,
-          "endByteExclusive": 25590,
+          "startByte": 29246,
+          "endByteExclusive": 30144,
           "sha256": "44f1aeb2b1347cf793484d2401a3352d2785b62436134fb6d94674b5a35da8bf"
         }
       ],
@@ -395,22 +408,22 @@
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "c2ce9890d010cfa6b0f9367c597f4f1541a2020752b81e64721a353e0aded03d",
+      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
       "callable": "DecodeWindow",
       "syntaxKind": "method_declaration",
-      "line": 526,
-      "endLine": 565,
+      "line": 562,
+      "endLine": 601,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 26488,
-          "endByteExclusive": 28351,
+          "startByte": 31042,
+          "endByteExclusive": 32905,
           "sha256": "9c83aa0f83b6f650734ce78c145abe88b3ef02d7d170142573f32cb1aa3523dc"
         },
         {
           "kind": "body",
-          "startByte": 26661,
-          "endByteExclusive": 28351,
+          "startByte": 31215,
+          "endByteExclusive": 32905,
           "sha256": "446f61b12b0549616e1aee65d019ffd3672f745a78cbb3f298ae3849d29048f0"
         }
       ],
@@ -421,22 +434,22 @@
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "c2ce9890d010cfa6b0f9367c597f4f1541a2020752b81e64721a353e0aded03d",
+      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
       "callable": "DecodeAicaAdpcm",
       "syntaxKind": "method_declaration",
-      "line": 658,
-      "endLine": 679,
+      "line": 694,
+      "endLine": 715,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 32291,
-          "endByteExclusive": 33063,
+          "startByte": 36845,
+          "endByteExclusive": 37617,
           "sha256": "c8dd14c26a86c0457270914f4a3b916de37ca28b7c5eefe784f4ee72dfcc05a3"
         },
         {
           "kind": "body",
-          "startByte": 32396,
-          "endByteExclusive": 33063,
+          "startByte": 36950,
+          "endByteExclusive": 37617,
           "sha256": "4769b243f1c712cd5d2b40eb1f46a827aca6bd4294249ae37f71b5f05bafee1c"
         }
       ],
@@ -447,22 +460,22 @@
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "c2ce9890d010cfa6b0f9367c597f4f1541a2020752b81e64721a353e0aded03d",
+      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
       "callable": "DecodePcm8",
       "syntaxKind": "method_declaration",
-      "line": 708,
-      "endLine": 720,
+      "line": 744,
+      "endLine": 756,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 34113,
-          "endByteExclusive": 34606,
+          "startByte": 38667,
+          "endByteExclusive": 39160,
           "sha256": "63b180207b06fcd63561d495114e73ec2750008b07d0c5701face1a31615819f"
         },
         {
           "kind": "body",
-          "startByte": 34213,
-          "endByteExclusive": 34606,
+          "startByte": 38767,
+          "endByteExclusive": 39160,
           "sha256": "a5aba893666e193f27a828886baafee13d663c2986b6165bf41f7601b0135489"
         }
       ],
@@ -473,22 +486,22 @@
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "c2ce9890d010cfa6b0f9367c597f4f1541a2020752b81e64721a353e0aded03d",
+      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
       "callable": "DecodePcm16",
       "syntaxKind": "method_declaration",
-      "line": 729,
-      "endLine": 737,
+      "line": 765,
+      "endLine": 773,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 35104,
-          "endByteExclusive": 35512,
+          "startByte": 39658,
+          "endByteExclusive": 40066,
           "sha256": "045b943b64a99dc9b1fa24270d205ef8258efa3edf8a691b353b4e07e8cce3f9"
         },
         {
           "kind": "body",
-          "startByte": 35205,
-          "endByteExclusive": 35512,
+          "startByte": 39759,
+          "endByteExclusive": 40066,
           "sha256": "095787f0f8170a076abf8ba3754f99ddb9050160fcd5c3c94d1604ab126eeacf"
         }
       ],
@@ -499,22 +512,22 @@
     },
     {
       "path": "src/NeversoftMultitool/Core/Formats/Audio/KatExtractor.cs",
-      "sourceSha256": "c2ce9890d010cfa6b0f9367c597f4f1541a2020752b81e64721a353e0aded03d",
+      "sourceSha256": "5d3559952922ae13da2fc6a03e1e7aca22afc0ac56399378a049afced0ef5486",
       "callable": "IsAllZeros",
       "syntaxKind": "method_declaration",
-      "line": 739,
-      "endLine": 742,
+      "line": 775,
+      "endLine": 778,
       "ranges": [
         {
           "kind": "declaration",
-          "startByte": 35520,
-          "endByteExclusive": 35641,
+          "startByte": 40074,
+          "endByteExclusive": 40195,
           "sha256": "da4f3e69c2668321622b9f36a64426f2032b9cada658370cbb31e47b1b7f1280"
         },
         {
           "kind": "body",
-          "startByte": 35581,
-          "endByteExclusive": 35641,
+          "startByte": 40135,
+          "endByteExclusive": 40195,
           "sha256": "c4fc2a1bcf070489a1a2013554c6b2ac8a0e5dd2f0f99ec833a188c1ddf09d28"
         }
       ],
