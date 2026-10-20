@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scope": "DSP direct native playback: bounded authored-pass application source reusing Shared PCM decoder, staging and ownership",
-  "status": "TEST_ONLY_SUCCESSFUL_COMPLETION_REPAIR_UNBUILT_RUNTIME_R2_RETAINED",
+  "status": "R7_JOINED_TEST_ONLY_REPAIRS_UNBUILT_UNEXECUTED_RUNTIME_R2_RETAINED",
   "baseCommit": "026f2d50798998d18155bafd58a6a672e221903e",
   "createdUtc": "2026-10-20T17:51:40.882106+00:00",
   "sharedPin": "f35c58a928549ae178ce27a8dd3570082e9e805e",
@@ -18,7 +18,8 @@
     "H": "ceil(N/14) stored eight-byte frames",
     "E": "96+8*H complete encoded bytes",
     "R": "Requested caller sample count",
-    "S": "Replay target clamped to [0,N]"
+    "S": "Replay target clamped to [0,N]",
+    "B": "Aggregate bytes of current source text read/normalized by one routing-contract method; authored number of source reads/assertions is fixed."
   },
   "costProfiles": {
     "fixedMetadata": {
@@ -60,6 +61,10 @@
     "boundedSyntheticTest": {
       "time": "Bounded synthetic cases, at most N=917504 samples; fixed-size fault/replay/retirement checks and external test/filesystem/runtime latency.",
       "space": "Deliberate small expected PCM/encoded arrays; allocation case creates 524384-byte encoded input and float[4096] before measurement, then asserts <=64 KiB calling-thread allocations. Not a process working-set bound."
+    },
+    "sourceTextContract": {
+      "time": "O(B) source I/O, brace/substring scans and whitespace normalization for each fixed authored assertion/reader occurrence; filesystem and test framework latency are external.",
+      "space": "O(B) retained/normalized strings and split/join arrays; no native runtime/media execution or payload conversion."
     }
   },
   "assumptions": [
@@ -1308,8 +1313,8 @@
     {
       "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/DspMediaDecoderProviderTests.cs",
       "beforeGitBlobSha256": null,
-      "sha256": "02f2fdd243cc7ffc9296911cc10c30e421d34d53ea7ea8ceea06682f5332248c",
-      "bytes": 7408,
+      "sha256": "e2ca09e8ac5d122d866359c71cfc282db19e2b6b2e3507dfe17a038d2d1e084f",
+      "bytes": 7485,
       "parserRecoveryNodes": 0,
       "baselineParserRecoveryNodes": 0,
       "changedOrNewCallables": [
@@ -1329,8 +1334,8 @@
           "line": 13,
           "endLine": 41,
           "byteOffset": 494,
-          "byteLength": 2086,
-          "sha256": "1cb1af67d86e9575aac1fbf6b8dc9586254f9188cae3db6408c6cb1aedd88384",
+          "byteLength": 2073,
+          "sha256": "3574cf5fe653af4982d828b266dad13ede63cc00678b303ce8aa4b74efa23031",
           "costProfile": "boundedSyntheticTest"
         },
         {
@@ -1338,7 +1343,7 @@
           "kind": "lambda_expression",
           "line": 30,
           "endLine": 30,
-          "byteOffset": 1731,
+          "byteOffset": 1718,
           "byteLength": 23,
           "sha256": "23ea87d1353004d170142fecf8dfd3983616299a79024796e325131e080f4cf1",
           "costProfile": "boundedSyntheticTest"
@@ -1348,9 +1353,9 @@
           "kind": "method_declaration",
           "line": 43,
           "endLine": 55,
-          "byteOffset": 2588,
-          "byteLength": 499,
-          "sha256": "95ba954e34e2839a3c2457eb01c3bb367ebbf8be12605d022faf358d37691da5",
+          "byteOffset": 2575,
+          "byteLength": 517,
+          "sha256": "f6f96cf85ae88d2c3b3cfc5c5c3840c067d65f392647e388ba6a866bf832f3fd",
           "costProfile": "boundedSyntheticTest"
         },
         {
@@ -1358,7 +1363,7 @@
           "kind": "lambda_expression",
           "line": 49,
           "endLine": 49,
-          "byteOffset": 2872,
+          "byteOffset": 2859,
           "byteLength": 11,
           "sha256": "a96877b97ee63b695d062f2abc61388044fe999cf254e2188d08802fb98919be",
           "costProfile": "boundedSyntheticTest"
@@ -1368,9 +1373,9 @@
           "kind": "method_declaration",
           "line": 57,
           "endLine": 79,
-          "byteOffset": 3095,
-          "byteLength": 992,
-          "sha256": "419392c307f2fcdef2351e129f2d50d2f8ce2af9afb7dcbe728a742cf6205485",
+          "byteOffset": 3100,
+          "byteLength": 1010,
+          "sha256": "3d265296c40ec12c054125f813b5f84d9284a44d788db58ab8de58e65730b1d1",
           "costProfile": "boundedSyntheticTest"
         },
         {
@@ -1378,7 +1383,7 @@
           "kind": "lambda_expression",
           "line": 73,
           "endLine": 73,
-          "byteOffset": 3834,
+          "byteOffset": 3839,
           "byteLength": 11,
           "sha256": "a96877b97ee63b695d062f2abc61388044fe999cf254e2188d08802fb98919be",
           "costProfile": "boundedSyntheticTest"
@@ -1388,9 +1393,9 @@
           "kind": "lambda_expression",
           "line": 75,
           "endLine": 75,
-          "byteOffset": 3906,
-          "byteLength": 85,
-          "sha256": "ef1331a5396425bffc06bb3016b5255e1cb5a2057c16b5a5d93ea052275da101",
+          "byteOffset": 3911,
+          "byteLength": 103,
+          "sha256": "e8cbf97ed07cca002e3e79e3d9aeed3f87d3c1933a2b052e9dc261423fc3f62a",
           "costProfile": "boundedSyntheticTest"
         },
         {
@@ -1398,9 +1403,9 @@
           "kind": "method_declaration",
           "line": 81,
           "endLine": 104,
-          "byteOffset": 4095,
-          "byteLength": 1116,
-          "sha256": "f0c4d7a5b56a41eafe5ba6e2fd6d5572280d949e4919486e8364d703f07662f3",
+          "byteOffset": 4118,
+          "byteLength": 1134,
+          "sha256": "677f4647a40b3cb65e8a53800c4c93f749e0e8e6bfb739910d5a7eb5db3083b8",
           "costProfile": "boundedSyntheticTest"
         },
         {
@@ -1408,7 +1413,7 @@
           "kind": "lambda_expression",
           "line": 96,
           "endLine": 96,
-          "byteOffset": 4805,
+          "byteOffset": 4828,
           "byteLength": 46,
           "sha256": "57626a0225603330468c11b1f338e3112b1a255594e90b238b0d00cbcea621c8",
           "costProfile": "boundedSyntheticTest"
@@ -1418,9 +1423,9 @@
           "kind": "lambda_expression",
           "line": 98,
           "endLine": 99,
-          "byteOffset": 4927,
-          "byteLength": 107,
-          "sha256": "b6c33c3b2006bbe42cafc7af1b063579b8c999ebb24c89ddcd77f8819ed24533",
+          "byteOffset": 4950,
+          "byteLength": 125,
+          "sha256": "a832d78d68bce0a262c34a100294b0468532b24d6dee6f239cf293fe44eeae10",
           "costProfile": "boundedSyntheticTest"
         },
         {
@@ -1428,9 +1433,9 @@
           "kind": "method_declaration",
           "line": 106,
           "endLine": 127,
-          "byteOffset": 5219,
-          "byteLength": 1138,
-          "sha256": "edfad1515b2f2e3948884cec000ef80ec6de53ea581005e3fb1241db161db6a4",
+          "byteOffset": 5260,
+          "byteLength": 1156,
+          "sha256": "f5a203420e812c936722f829348366843ddd10304b73886e9be3790aba09261c",
           "costProfile": "boundedSyntheticTest"
         },
         {
@@ -1438,7 +1443,7 @@
           "kind": "lambda_expression",
           "line": 114,
           "endLine": 114,
-          "byteOffset": 5743,
+          "byteOffset": 5784,
           "byteLength": 11,
           "sha256": "a96877b97ee63b695d062f2abc61388044fe999cf254e2188d08802fb98919be",
           "costProfile": "boundedSyntheticTest"
@@ -1448,9 +1453,9 @@
           "kind": "lambda_expression",
           "line": 116,
           "endLine": 117,
-          "byteOffset": 5822,
-          "byteLength": 115,
-          "sha256": "dfd68b86c8fb677602eb99c875981204cb619c6e14ae8b4eb3b20e9f2a9c72c0",
+          "byteOffset": 5863,
+          "byteLength": 133,
+          "sha256": "7bf7acf012b5f6e0503f7c541fc6ecc0e3a393d6632cc495f9ea5485abeb8adf",
           "costProfile": "boundedSyntheticTest"
         },
         {
@@ -1458,9 +1463,9 @@
           "kind": "method_declaration",
           "line": 129,
           "endLine": 146,
-          "byteOffset": 6365,
-          "byteLength": 827,
-          "sha256": "23a9ce313e97c4f331fd17859a377b22994b33c8a3b509fec18ef57657651970",
+          "byteOffset": 6424,
+          "byteLength": 845,
+          "sha256": "4ddb392bbab6239979eac1189f98c95a47ec36f155c24218118e16371b4a423d",
           "costProfile": "boundedSyntheticTest"
         },
         {
@@ -1468,7 +1473,7 @@
           "kind": "lambda_expression",
           "line": 138,
           "endLine": 138,
-          "byteOffset": 6811,
+          "byteOffset": 6870,
           "byteLength": 11,
           "sha256": "a96877b97ee63b695d062f2abc61388044fe999cf254e2188d08802fb98919be",
           "costProfile": "boundedSyntheticTest"
@@ -1478,9 +1483,9 @@
           "kind": "lambda_expression",
           "line": 140,
           "endLine": 141,
-          "byteOffset": 6906,
-          "byteLength": 120,
-          "sha256": "3cf7dce429ca5aa89c5452528fcdcd8cc0f31d589c9c87a23fff15753857c2c4",
+          "byteOffset": 6965,
+          "byteLength": 138,
+          "sha256": "110000afd6961a9b30eda1fe7f60ffd15a9866695eea3c595001ec3bc50fcd16",
           "costProfile": "boundedSyntheticTest"
         },
         {
@@ -1488,7 +1493,7 @@
           "kind": "property_declaration",
           "line": 150,
           "endLine": 150,
-          "byteOffset": 7270,
+          "byteOffset": 7347,
           "byteLength": 40,
           "sha256": "acd6f96c83c178a75ffc8e6e4186cbf4a1470ea7d0915dea242e8139b8d3378b",
           "costProfile": "boundedSyntheticTest"
@@ -1498,7 +1503,7 @@
           "kind": "accessor_declaration",
           "line": 150,
           "endLine": 150,
-          "byteOffset": 7291,
+          "byteOffset": 7368,
           "byteLength": 4,
           "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
           "costProfile": "boundedSyntheticTest"
@@ -1508,7 +1513,7 @@
           "kind": "accessor_declaration",
           "line": 150,
           "endLine": 150,
-          "byteOffset": 7296,
+          "byteOffset": 7373,
           "byteLength": 12,
           "sha256": "a5d0335002ef0f5c577c13b71d90fc3055f07bd631f831792440ea6b8225ec2d",
           "costProfile": "boundedSyntheticTest"
@@ -1518,7 +1523,7 @@
           "kind": "method_declaration",
           "line": 151,
           "endLine": 151,
-          "byteOffset": 7320,
+          "byteOffset": 7397,
           "byteLength": 76,
           "sha256": "330675eb6fc144327a1cfd50f5891ca2c4bd7eb6193ca3b794745c2dffcbd286",
           "costProfile": "boundedSyntheticTest"
@@ -1704,6 +1709,101 @@
           "costProfile": "boundedSyntheticTest"
         }
       ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/WiiDspRoutingSourceContractTests.cs",
+      "beforeGitBlobSha256": null,
+      "baselineSourceSha256": "2f72d311e9c4d747b058399f646a29bc5128a707afd01ce12d0444914b29e54c",
+      "baselineEvidence": "Immutable qualification-r6/inputs.json raw source hash; no Git read performed",
+      "sha256": "8b01030fcf02c314ea773ef7974df9b2d7d41fa7ec8b3368b2858805f55ddf8f",
+      "bytes": 30255,
+      "parserRecoveryNodes": 0,
+      "baselineParserRecoveryNodes": 0,
+      "changedOrNewCallables": [
+        {
+          "name": "GuiPreview_KeepsSourceIdentityCancellationAndFailureBeforePublishedWavLookup",
+          "kind": "method_declaration",
+          "line": 43,
+          "endLine": 92,
+          "byteOffset": 2480,
+          "byteLength": 3787,
+          "sha256": "f6d30c37f2c7b2a2ee8b732e574860e9e458c884cf8c0dd434a431f7a94a29e2",
+          "costProfile": "sourceTextContract"
+        },
+        {
+          "name": "Cli_UsesOneTokenAwarePhysicalRouteForOrdinaryAndDisambiguatedStems",
+          "kind": "method_declaration",
+          "line": 95,
+          "endLine": 142,
+          "byteOffset": 6401,
+          "byteLength": 3962,
+          "sha256": "fee3fe2d1f935da5f4047f70cec46c2b3758a04a11dfa0bc96f11d27ce7eae13",
+          "costProfile": "sourceTextContract"
+        },
+        {
+          "name": "GuiAndCliDiscovery_KeepDspBeforeTheCommonVagSourceGate",
+          "kind": "method_declaration",
+          "line": 144,
+          "endLine": 173,
+          "byteOffset": 10371,
+          "byteLength": 1855,
+          "sha256": "d3951ab771df756e6dedd5b6ec0ea71de5d2834fae1d29a142e7f29ecda5c851",
+          "costProfile": "sourceTextContract"
+        },
+        {
+          "name": "GuiRowsAndDuration_AvoidPhysicalDspByteReadsAndRetainStalePublicationGuard",
+          "kind": "method_declaration",
+          "line": 176,
+          "endLine": 223,
+          "byteOffset": 12359,
+          "byteLength": 3936,
+          "sha256": "f7d9d35f068c58e436a955de7eac946c14f679f6887df7468b12d85a45c7cc15",
+          "costProfile": "sourceTextContract"
+        },
+        {
+          "name": "CanceledDspScans_DoNotEscapeAsyncVoidHandlersOrLeakPartialRomSessions",
+          "kind": "method_declaration",
+          "line": 226,
+          "endLine": 265,
+          "byteOffset": 16442,
+          "byteLength": 3212,
+          "sha256": "24013172ff3af95a7157a858100f32b672589f2595e0161344bcf9cb42494138",
+          "costProfile": "sourceTextContract"
+        },
+        {
+          "name": "ArchiveScan_TracksUnpublishedBackendsAndClaimsOwnershipBeforePublishingRows",
+          "kind": "method_declaration",
+          "line": 268,
+          "endLine": 310,
+          "byteOffset": 19793,
+          "byteLength": 3648,
+          "sha256": "93ae02be235567c5647961e6bf2f2388e49778e8971abc5abcbd71bdb0048a7f",
+          "costProfile": "sourceTextContract"
+        },
+        {
+          "name": "AssertGuiSourceForwarding",
+          "kind": "method_declaration",
+          "line": 314,
+          "endLine": 324,
+          "byteOffset": 23660,
+          "byteLength": 871,
+          "sha256": "3d46045f9201e8a0150aa7f214a48c92ce9ddc47fd8a01c9b5e095dec7bb4516",
+          "costProfile": "sourceTextContract"
+        },
+        {
+          "name": "NormalizeWhitespace",
+          "kind": "method_declaration",
+          "line": 370,
+          "endLine": 371,
+          "byteOffset": 28291,
+          "byteLength": 154,
+          "sha256": "abd478546cde0ea29c1febdbcd277d84e38d6ee603bc298519b6796cc0794cea",
+          "costProfile": "sourceTextContract"
+        }
+      ],
+      "documentationOnlyChanges": [
+        "GuiBatch_RoutesTheOriginalSourceBeforeMaterializingBytes: XML summary changed; body is unchanged and not claimed as a new callable implementation."
+      ]
     }
   ],
   "authoredFocusedTests": {
@@ -1829,7 +1929,11 @@
     "releaseReadiness": false,
     "sourceQuality": false,
     "runtimeCompilerR2Retained": true,
-    "testCompiler": false
+    "testCompiler": false,
+    "testCompilerR4Retained": true,
+    "rawSourceQualityR4": false,
+    "sourceQualityWithExceptionsR4": true,
+    "windowsBuild": false
   },
   "parserLimit": "Syntax parser is not the C# compiler or analyzer; UI grammar recovery is inherited and compared with the exact base.",
   "qualificationAttempts": [
@@ -1879,9 +1983,62 @@
       "result": "QUALITY_REJECTED_TESTS_UNEXECUTED",
       "finding": "Six affected diagnostics: four approved exact intentional sites matched; two new S5034 sites require IsCompletedSuccessfully before allocation-witness GetResult.",
       "reportedBy": "root"
+    },
+    {
+      "sourceCommit": "f5af6d3b",
+      "stage": "portable test build R4",
+      "warnings": 636,
+      "errors": 0,
+      "result": "ACCEPTED_WITH_FOUR_EXACT_TEST_EXCEPTIONS",
+      "rawQualityAccepted": false,
+      "actionableFindingCount": 0,
+      "exceptionCount": 4,
+      "qualityWithExceptionsAccepted": true,
+      "reportedBy": "root"
+    },
+    {
+      "sourceCommit": "f5af6d3b",
+      "stage": "portable test invocation R4",
+      "result": "ARGUMENT_FAILURE_NO_TEST_RESULT",
+      "exitCode": 5,
+      "caseXmlPresent": false,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "evidence": "qualification-r4/case-result.json"
+    },
+    {
+      "sourceCommit": "f5af6d3b",
+      "stage": "portable test invocation R5",
+      "result": "ZERO_MATCH_NOT_VALIDATION",
+      "exitCode": 8,
+      "tests": 0,
+      "passed": 0,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "evidence": "qualification-r5/case-result.json"
+    },
+    {
+      "sourceCommit": "f5af6d3ba318fce30d36daf8044776a77f0954ba",
+      "stage": "portable tests R6",
+      "result": "FAILED_148_PASS_19_FAIL",
+      "expectedCases": 167,
+      "actualMethods": 81,
+      "tests": 167,
+      "passed": 148,
+      "failed": 19,
+      "skipped": 0,
+      "elapsedSeconds": 1.35,
+      "exitCode": 2,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "failureBreakdown": {
+        "providerFixtureContractFailures": 13,
+        "staleRoutingSourceContracts": 6
+      },
+      "evidence": "qualification-r6/case-result.json"
     }
   ],
-  "currentRepair": "Test-only successor: use IsCompletedSuccessfully for both allocation-witness guards and explicit successful-completion messages. All prior test assertions, values, actions,30cases/21methods and four exact intentional policy sites remain; no runtime/Media rebuild or extra exception.",
+  "currentRepair": "R7 provider fixtures use absolute prepared paths and a basename original filename; six stale routing-contract facts and their forwarding/whitespace helpers now assert current direct DSP/source-last ownership and retained conversion routing. Preserve all30newcases/21methods and167cases/81methods, literal assertions, original errors/tokens and four exact intentional diagnostics. Production runtime is unchanged.",
   "affectedPortableCohort": {
     "expectedCases": 167,
     "expectedMethods": 81,
@@ -1891,8 +2048,73 @@
   },
   "intentionalTestExceptionPolicy": {
     "path": "docs/validation/dsp-direct-playback-test-exceptions-20261020.json",
-    "sha256": "09a672da92fac29352243c0ab649ac67bbd9ae4daa6274e9851c8a186a3990cd",
+    "sha256": "e0559b9cf14f8c4cab2ee6a7aa8c0197888332a2d2fc1694ccf5e02e652ce6e6",
     "count": 4,
-    "status": "SOURCE_POLICY_ONLY_SUCCESSOR_UNBUILT"
+    "status": "FOUR_R4_MATCHED_SITES_RETAINED_R7_UNBUILT"
+  },
+  "rawSourceTextDependencies": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs",
+      "sha256": "56a205ea505ac0a6f6758929dce6b0183ba333884eb4630dfc13eb0a4c9073d4",
+      "role": "Source-text test input only; not an additional executable/PDB document claim."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTabOperations.cs",
+      "sha256": "9bc20904e6d9ef4368753eedf407c84adf00c77245f1be9749940ce9272d73a9",
+      "role": "Source-text test input only; not an additional executable/PDB document claim."
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/AudioCommand.cs",
+      "sha256": "4355c5d104907eed3ee86a2444e42beed132575b6b04ede117bc0d12f392afd9",
+      "role": "Source-text test input only; not an additional executable/PDB document claim."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/FormatProbeAudio.cs",
+      "sha256": "b95a6ef36f52eeed8a736a4e4ab9c11095465b1e47010185d449117015526693",
+      "role": "Source-text test input only; not an additional executable/PDB document claim."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/ExploreSourceLifetime.cs",
+      "sha256": "c493e32a410be783149c660440ffe956fe94d4c599dd2d409769043e2b493e17",
+      "role": "Source-text test input only; not an additional executable/PDB document claim."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/AudioConversionOperation.cs",
+      "sha256": "55728d3cc7d51c969bdd7bab38f5d23f4fa798b8fd945f93811f83a0109a343c",
+      "role": "Source-text test input only; not an additional executable/PDB document claim."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/AudioConversionOperations.cs",
+      "sha256": "2e382c8bae540abe12381b9051f505bb61ec49a7237127a3f08f1efc39349164",
+      "role": "Source-text test input only; not an additional executable/PDB document claim."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/AudioFormatConversionOperation.cs",
+      "sha256": "eee15a5e71cc7eea6cf5414b4c3cd42ab8e828d412a21af5a6da9e4b3cfa6336",
+      "role": "Source-text test input only; not an additional executable/PDB document claim."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/HandheldAudioFormatSupport.cs",
+      "sha256": "25ef2a6eeaf938042eada093ffa3d1e35793ce6fe226b6ebcfc74d6ca844f457",
+      "role": "Source-text test input only; not an additional executable/PDB document claim."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/WiiDspAudio.Streaming.cs",
+      "sha256": "7702e84d27819ded5dc4d0b3cd4ee23d7299785878d1752b65567e789215d0e6",
+      "role": "Source-text test input only; not an additional executable/PDB document claim."
+    }
+  ],
+  "historicalR6Execution": {
+    "newSourceAndPreparationCasesPassed": 17,
+    "newProviderCasesFailedBeforeProviderAdmission": 13,
+    "wholeCohort": {
+      "failed": 19,
+      "tests": 167,
+      "skipped": 0,
+      "durationSeconds": 1.35,
+      "passed": 148
+    },
+    "overallAccepted": false,
+    "currentR7Executed": false
   }
 }
