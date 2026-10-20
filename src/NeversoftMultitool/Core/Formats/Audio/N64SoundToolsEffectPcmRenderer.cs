@@ -24,6 +24,14 @@ public static class N64SoundToolsEffectPcmRenderer
         N64SoundToolsEffectPlayback playback,
         CancellationToken cancellationToken = default)
     {
+        var plan = Prepare(decodedMono, playback, cancellationToken);
+        return RenderPrepared(decodedMono, playback, plan, cancellationToken);
+    }
+
+    /// <summary>Preserves complete array-render admission before either output representation is allocated.</summary>
+    internal static N64SoundToolsEffectRenderPlan Prepare(short[] decodedMono,
+        N64SoundToolsEffectPlayback playback, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(decodedMono);
         ArgumentNullException.ThrowIfNull(playback);
         cancellationToken.ThrowIfCancellationRequested();
@@ -37,7 +45,6 @@ public static class N64SoundToolsEffectPcmRenderer
                 $"decoded PTR wave has {decodedMono.Length} samples; expected {expectedDecodedFrames}");
         }
 
-        var timeline = playback.ControlTimeline;
         var storedLoop = playback.PointerWave.Loop;
         if (storedLoop is { CountRaw: not uint.MaxValue })
         {
@@ -54,11 +61,59 @@ public static class N64SoundToolsEffectPcmRenderer
             throw new InvalidDataException("rendered N64 effect exceeds the runtime PCM array limit");
         }
 
-        var interleaved = new short[(int)interleavedLength];
-        var updates = timeline.ControlUpdates;
+        return plan;
+    }
+
+    /// <summary>Materializes the original public result after the unchanged complete render admission.</summary>
+    internal static N64SoundToolsRenderedEffect RenderPrepared(short[] decodedMono,
+        N64SoundToolsEffectPlayback playback, N64SoundToolsEffectRenderPlan plan,
+        CancellationToken cancellationToken)
+    {
+        var interleaved = new short[checked(plan.OutputSampleFrameCount * 2)];
         var updateIndex = 0;
-        for (var outputFrame = 0; outputFrame < plan.OutputSampleFrameCount; outputFrame++)
+        RenderFrames(decodedMono, playback, 0, interleaved, ref updateIndex, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return new N64SoundToolsRenderedEffect(
+            RenderBasis,
+            Fidelity,
+            playback.NearestWavRateHz,
+            2,
+            interleaved,
+            plan,
+            playback.ControlTimeline);
+    }
+
+    /// <summary>Produces already admitted stereo frames in one reusable buffer of at most 4096 frames.</summary>
+    /// <remarks>The original decoded mono wave and control timeline remain retained; consume each block before advancing.</remarks>
+    internal static IEnumerable<ReadOnlyMemory<short>> RenderPreparedBlocks(short[] decodedMono,
+        N64SoundToolsEffectPlayback playback, N64SoundToolsEffectRenderPlan plan,
+        CancellationToken cancellationToken)
+    {
+        var buffer = new short[Math.Min(plan.OutputSampleFrameCount, 4096) * 2];
+        var updateIndex = 0;
+        for (var firstFrame = 0; firstFrame < plan.OutputSampleFrameCount;)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            var frames = Math.Min(4096, plan.OutputSampleFrameCount - firstFrame);
+            RenderFrames(decodedMono, playback, firstFrame, buffer.AsSpan(0, frames * 2),
+                ref updateIndex, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return buffer.AsMemory(0, frames * 2);
+            firstFrame += frames;
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>Applies the original sample math using global frame time and a monotonically advancing control cursor.</summary>
+    private static void RenderFrames(short[] decodedMono, N64SoundToolsEffectPlayback playback,
+        int firstFrame, Span<short> interleaved, ref int updateIndex, CancellationToken cancellationToken)
+    {
+        var timeline = playback.ControlTimeline;
+        var storedLoop = playback.PointerWave.Loop;
+        var updates = timeline.ControlUpdates;
+        for (var frame = 0; frame < interleaved.Length / 2; frame++)
+        {
+            var outputFrame = firstFrame + frame;
             if ((outputFrame & 0xFFF) == 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -85,19 +140,9 @@ public static class N64SoundToolsEffectPcmRenderer
                 update.TargetRightGain,
                 (long)Math.Floor(nativeMixerTime - update.MixerSampleOffset),
                 timeline.MixerRampSampleCount);
-            interleaved[outputFrame * 2] = ScalePcm16(source, leftGain);
-            interleaved[outputFrame * 2 + 1] = ScalePcm16(source, rightGain);
+            interleaved[frame * 2] = ScalePcm16(source, leftGain);
+            interleaved[frame * 2 + 1] = ScalePcm16(source, rightGain);
         }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        return new N64SoundToolsRenderedEffect(
-            RenderBasis,
-            Fidelity,
-            playback.NearestWavRateHz,
-            2,
-            interleaved,
-            plan,
-            timeline);
     }
 
     internal static N64SoundToolsEffectRenderPlan CreatePlan(

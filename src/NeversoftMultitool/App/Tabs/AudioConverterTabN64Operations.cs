@@ -42,11 +42,13 @@ internal static partial class AudioConverterTabOperations
             return null;
         }
 
-        var result = RequireN64Session(sample.Parent).Render(entry.Id, cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-        var directory = Path.Combine(tempDirectory, Guid.NewGuid().ToString("N"));
-        var output = N64AudioOutput.ResolveOutputPath(directory, entry.OutputRelativePath);
-        N64AudioOutput.WriteRender(result, output, ProtectedN64Sources(sample.Parent.Source), cancellationToken);
+        string? output = null;
+        RequireN64Session(sample.Parent).ConsumePreparedRender(entry.Id, (prepared, token) =>
+        {
+            var directory = Path.Combine(tempDirectory, Guid.NewGuid().ToString("N"));
+            output = N64AudioOutput.ResolveOutputPath(directory, entry.OutputRelativePath);
+            N64AudioOutput.WritePreparedRender(prepared, output, ProtectedN64Sources(sample.Parent.Source), token);
+        }, cancellationToken);
         return output;
     }
 

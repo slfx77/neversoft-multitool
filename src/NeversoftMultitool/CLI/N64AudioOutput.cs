@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Audio;
+using Slfx77.Multitool.Media.Audio;
 
 namespace NeversoftMultitool.CLI;
 
@@ -32,6 +33,40 @@ internal static class N64AudioOutput
             temporaryPath => WavWriter.WritePcm16(temporaryPath,
                 result.Rendered.SampleRateHz, result.Rendered.ChannelCount,
                 result.Rendered.InterleavedPcm16, result.WavLoop), cancellationToken);
+    }
+
+    /// <summary>Streams loop-free prepared stereo while preserving the original materialized sampler-loop writer.</summary>
+    internal static void WritePreparedRender(N64RomAudioPreparedRender prepared, string outputPath,
+        IReadOnlyList<string?> sourcePaths, CancellationToken cancellationToken = default)
+    {
+        WritePreparedRender(prepared, write =>
+            SourceSafeOutputFile.WriteTransactionally(outputPath, sourcePaths, write, cancellationToken),
+            cancellationToken);
+    }
+
+    /// <summary>Uses the existing single-output or captured-batch transaction without rebuilding protected-source state.</summary>
+    private static void WritePreparedRender(N64RomAudioPreparedRender prepared,
+        Action<Action<string>> writeTransaction, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(prepared);
+        if (prepared.WavLoop is not null)
+        {
+            var rendered = N64SoundToolsEffectPcmRenderer.RenderPrepared(prepared.DecodedMono, prepared.Playback,
+                prepared.Plan, cancellationToken);
+            writeTransaction(stage => WavWriter.WritePcm16(stage, rendered.SampleRateHz,
+                rendered.ChannelCount, rendered.InterleavedPcm16, prepared.WavLoop));
+            return;
+        }
+
+        N64RomAudioCatalog.ValidateRenderedWavBounds(prepared.Plan.OutputSampleFrameCount,
+            prepared.Playback.NearestWavRateHz, 2, false);
+        writeTransaction(stage =>
+        {
+            using var output = File.Create(stage);
+            WaveExporter.WritePcm16Blocks(output, prepared.Playback.NearestWavRateHz, 2,
+                N64SoundToolsEffectPcmRenderer.RenderPreparedBlocks(prepared.DecodedMono, prepared.Playback,
+                    prepared.Plan, cancellationToken), cancellationToken);
+        });
     }
 
     internal static AudioConvertResult ExportAll(N64RomAudioSession session, string outputDirectory,
@@ -87,11 +122,10 @@ internal static class N64AudioOutput
 
             try
             {
-                var result = session.Render(entry.Id, cancellationToken);
-                SourceSafeOutputFile.WriteTransactionally(destinations[index], sources,
-                    temporaryPath => WavWriter.WritePcm16(temporaryPath,
-                        result.Rendered.SampleRateHz, result.Rendered.ChannelCount,
-                        result.Rendered.InterleavedPcm16, result.WavLoop), cancellationToken);
+                session.ConsumePreparedRender(entry.Id, (prepared, token) =>
+                    WritePreparedRender(prepared, write =>
+                        SourceSafeOutputFile.WriteTransactionally(destinations[index], sources, write, token), token),
+                    cancellationToken);
                 written++;
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException
