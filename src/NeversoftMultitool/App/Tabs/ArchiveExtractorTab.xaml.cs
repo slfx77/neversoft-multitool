@@ -234,6 +234,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         RetainedArchiveInput? preparedInput = null;
         List<RetainedArchiveInput> preparedInputs = [];
         var dtrzListingAccepted = false;
+        var jamdatListingAccepted = false;
         try
         {
             await _listing.RunAsync(token =>
@@ -251,6 +252,8 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                     ".bon" => ArchiveExtractionFormat.Bon,
                     ".ddx" => ArchiveExtractionFormat.Ddx,
                     ".dz" => ArchiveExtractionFormat.Dtrz,
+                    ".raw" when J2MeResourceArchive.IsResourceFileName(path) => ArchiveExtractionFormat.J2meResource,
+                    ".0" when JamdatArchive.IsFirstChunk(path) => ArchiveExtractionFormat.Jamdat,
                     ".wad" => ArchiveExtractionFormat.Wad,
                     ".cut" or ".ps2" or ".xbx" when CutArchive.IsCut(path) => ArchiveExtractionFormat.Cut,
                     ".nds" when NdsRomArchive.IsNdsRom(path) => ArchiveExtractionFormat.Nds,
@@ -268,6 +271,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                     return preparedInput;
                 }, token);
                 dtrzListingAccepted = result.Format == ArchiveExtractionFormat.Dtrz;
+                jamdatListingAccepted = result.Format == ArchiveExtractionFormat.Jamdat;
                 return result;
             }, result =>
             {
@@ -334,6 +338,12 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 {
                     // The former IsArchive(path) gate rejected these failures before publishing a listing.
                     // Keep its diagnostic boundary without reopening a different pathname generation.
+                    status.SetStatus(FormatProbeArchive.UnvalidatedMobileArchiveReason);
+                }
+                else if (!jamdatListingAccepted && ArchiveExtractorRoute.ResolveExtension(path) == ".0" &&
+                    error is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    // JAMDAT's former IsArchive(path) gate rejected these failures before an accepted listing.
                     status.SetStatus(FormatProbeArchive.UnvalidatedMobileArchiveReason);
                 }
                 else if (error is NotSupportedException or FileNotFoundException)
@@ -419,18 +429,16 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 archiveType = "JAR";
                 entries = JarArchive.GetFileList(path);
                 break;
-            case ".raw" when J2MeResourceArchive.IsArchive(path):
-                archiveType = "J2ME Resources";
-                entries = J2MeResourceArchive.GetFileList(path);
-                break;
+            case ".raw":
+                // Eligible J2ME resources were probed and listed through their retained cursor above.
+                return (null, "", [], WorkflowStatusMessage.Raw(FormatProbeArchive.UnvalidatedMobileArchiveReason));
             case ".dat" when ZodiacArchive.IsArchive(path):
                 archiveType = "Zodiac DAT";
                 entries = ZodiacArchive.GetFileList(path);
                 break;
-            case ".0" when JamdatArchive.IsArchive(path):
-                archiveType = "JAMDAT";
-                entries = JamdatArchive.GetFileList(path);
-                break;
+            case ".0":
+                // A supported game.0 was listed from its original primary and captured numeric companions above.
+                return (null, "", [], WorkflowStatusMessage.Raw(FormatProbeArchive.UnvalidatedMobileArchiveReason));
             case ".dz":
                 // Supported DTRZ inputs were listed through their retained cursor above.
                 return (null, "", [], WorkflowStatusMessage.Raw(FormatProbeArchive.UnvalidatedMobileArchiveReason));

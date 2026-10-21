@@ -271,6 +271,26 @@ public static class JamdatArchive
     {
         token.ThrowIfCancellationRequested();
         var data = ReadData(path);
+        ExtractFilesCore(data, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Extracts the existing joined representation without reopening any physical chunk path.</summary>
+    /// <param name="data">The original fully joined and bounded JAMDAT stream, borrowed until return.</param>
+    /// <param name="outputDir">The unchanged extraction destination.</param>
+    /// <param name="onFileExtracted">The existing callback after each completed member.</param>
+    /// <param name="token">Cancels before parsing and at the existing member boundaries.</param>
+    internal static void ExtractFiles(byte[] data, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(data);
+        ExtractFilesCore(data, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Preserves the path and captured routes' original parser, names, preflight and member-write loop.</summary>
+    private static void ExtractFilesCore(byte[] data, string outputDir,
+        Action<int, int>? onFileExtracted, CancellationToken token)
+    {
         var entries = Parse(data);
         var root = ArchiveExtractionPath.GetContainedPath(Path.GetFullPath(outputDir), "game", "JAMDAT bundle");
         var destinations = entries.Select(entry =>
@@ -385,7 +405,7 @@ public static class JamdatArchive
         throw new InvalidDataException("JAMDAT member count exceeds its signed-short encoding.");
     }
 
-    private static bool IsFirstChunk(string path)
+    internal static bool IsFirstChunk(string path)
     {
         return string.Equals(Path.GetFileName(path), "game.0", StringComparison.OrdinalIgnoreCase);
     }

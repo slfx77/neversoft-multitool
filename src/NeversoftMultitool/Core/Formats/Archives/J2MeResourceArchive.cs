@@ -31,6 +31,17 @@ public static class J2MeResourceArchive
         return TryValidateIndex(data, data.Length);
     }
 
+    /// <summary>Probes the existing directory through a borrowed original cursor.</summary>
+    /// <param name="stream">Readable, seekable source retained and exclusively accessed by the caller until return.</param>
+    /// <returns>Whether the original header, directory and payload bounds satisfy the existing grammar.</returns>
+    /// <remarks>Preserves the source position and lifetime. Invalid data returns false; source failures still propagate.</remarks>
+    internal static bool IsArchive(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        using var input = new BorrowedReadOnlyRangeStream(stream, 0, stream.Length);
+        return TryReadIndex(input, out _);
+    }
+
     /// <summary>The generic .raw suffix alone is not evidence of a mobile resource bundle.</summary>
     public static bool IsResourceFileName(string path)
     {
@@ -82,6 +93,34 @@ public static class J2MeResourceArchive
     {
         token.ThrowIfCancellationRequested();
         using var stream = File.OpenRead(filePath);
+        ExtractFilesCore(stream, filePath, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Extracts through the original borrowed cursor without reopening its naming path.</summary>
+    /// <param name="stream">Readable, seekable source retained and exclusively accessed by the caller until return.</param>
+    /// <param name="filePath">Original naming path used only for the existing output stem.</param>
+    /// <param name="outputDir">The existing extraction destination.</param>
+    /// <param name="onFileExtracted">The original callback after each complete member.</param>
+    /// <param name="token">Cancels before capture and at the existing copy boundaries; completed or partial files remain.</param>
+    /// <remarks>Preserves source position and lifetime, including on malformed input, cancellation or I/O failure.</remarks>
+    internal static void ExtractFiles(Stream stream, string filePath, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(stream);
+        using var input = new BorrowedReadOnlyRangeStream(stream, 0, stream.Length);
+        ExtractFilesCore(input, filePath, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Preserves the shared path and borrowed routes' existing directory, output and copy policy.</summary>
+    /// <param name="stream">The exclusively borrowed cursor, beginning its existing grammar at offset zero.</param>
+    /// <param name="filePath">The original naming path, independent of source ownership.</param>
+    /// <param name="outputDir">The destination whose complete member paths are validated before creation.</param>
+    /// <param name="onFileExtracted">The original completed-member callback.</param>
+    /// <param name="token">The caller's cancellation token at the existing entry and copy boundaries.</param>
+    private static void ExtractFilesCore(Stream stream, string filePath, string outputDir,
+        Action<int, int>? onFileExtracted, CancellationToken token)
+    {
         var entries = ReadFileList(stream);
         var extractionRoot = ArchiveExtractionPath.GetContainedPath(
             Path.GetFullPath(outputDir), ArchiveNaming.GetExtractionStem(filePath), "J2ME archive");

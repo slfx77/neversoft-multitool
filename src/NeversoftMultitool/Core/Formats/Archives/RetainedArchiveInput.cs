@@ -25,6 +25,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     private readonly SemaphoreSlim _cursor = new(1, 1);
     private readonly RetainedArchiveCompanion[] _companions;
     private readonly PakArchivePreparation? _pakPreparation;
+    private readonly JamdatArchivePreparation? _jamdatPreparation;
     private readonly ArchiveSnapshotPreparation? _snapshotPreparation;
     private readonly HashSet<IAsyncDisposable> _pendingOwners = new(ReferenceEqualityComparer.Instance);
     private MediaInputOwner? _pendingRetirement;
@@ -37,11 +38,12 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     /// <summary>Takes the readable, seekable stream after validating its naming path and capabilities.</summary>
     /// <param name="source">Owned only when construction succeeds; never reopened by path.</param>
     /// <param name="inputPath">Original naming and diagnostic path, independent of cursor ownership.</param>
-    /// <param name="format">One of the supported ZIP, JAR, plain/compressed PRE, PKR, BON, DDX, DTRZ, CUT, NDS, WAD or PAK readers.</param>
+    /// <param name="format">One of the supported ZIP, JAR, plain/compressed PRE, PKR, BON, DDX, DTRZ, J2ME, JAMDAT, CUT, NDS, WAD or PAK readers.</param>
     /// <param name="companions">Required ordered WAD indexes or the optional selected PAK companion.</param>
+    /// <param name="openJamdatCompanion">Optional original JAMDAT companion opener; captured holders never reopen a successful acquisition.</param>
     internal RetainedArchiveInput(Stream source, string inputPath, ArchiveExtractionFormat format,
-        IReadOnlyList<RetainedArchiveCompanion>? companions = null)
-        : this(source, inputPath, format, companions, false)
+        IReadOnlyList<RetainedArchiveCompanion>? companions = null, Func<string, Stream>? openJamdatCompanion = null)
+        : this(source, inputPath, format, companions, false, openJamdatCompanion)
     {
     }
 
@@ -51,8 +53,9 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     /// <param name="format">The selected supported archive reader.</param>
     /// <param name="companions">The exact selected companions, or the factory's unopened PAK candidate.</param>
     /// <param name="discoverPakCompanion">Whether listing must first apply the existing physical PAB length policy.</param>
+    /// <param name="openJamdatCompanion">The optional opener used only for original JAMDAT companion acquisition.</param>
     private RetainedArchiveInput(Stream source, string inputPath, ArchiveExtractionFormat format,
-        IReadOnlyList<RetainedArchiveCompanion>? companions, bool discoverPakCompanion)
+        IReadOnlyList<RetainedArchiveCompanion>? companions, bool discoverPakCompanion, Func<string, Stream>? openJamdatCompanion)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(inputPath);
@@ -63,9 +66,13 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Jar or ArchiveExtractionFormat.Pre or ArchiveExtractionFormat.CompressedPre or
             ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Wad or
             ArchiveExtractionFormat.Pak or ArchiveExtractionFormat.Ddx or ArchiveExtractionFormat.Dtrz or
-            ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds))
+            ArchiveExtractionFormat.J2meResource or ArchiveExtractionFormat.Jamdat or ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds))
         {
             throw new ArgumentOutOfRangeException(nameof(format), format, "This archive reader requires a different input adapter.");
+        }
+        if (openJamdatCompanion is not null && format != ArchiveExtractionFormat.Jamdat)
+        {
+            throw new ArgumentException("Only retained JAMDAT inputs accept a numeric companion opener.", nameof(openJamdatCompanion));
         }
         if (format == ArchiveExtractionFormat.Wad)
         {
@@ -88,7 +95,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         _companions = companions is null ? [] : [.. companions];
         var holders = new HashSet<RetainedArchiveCompanion>(ReferenceEqualityComparer.Instance);
         var sources = new HashSet<Stream>(ReferenceEqualityComparer.Instance) { source };
-        var preparationCount = format == ArchiveExtractionFormat.Pak ? 1 : 0;
+        var preparationCount = format is ArchiveExtractionFormat.Pak or ArchiveExtractionFormat.Jamdat ? 1 : 0;
         var resources = new IAsyncDisposable[_companions.Length + preparationCount + 1];
         for (var index = 0; index < _companions.Length; index++)
         {
@@ -106,6 +113,12 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             // Construct without I/O so every resource is owned before wrapper decoding can fail.
             _pakPreparation = new PakArchivePreparation(source, inputPath);
             resources[0] = _pakPreparation;
+        }
+        if (format == ArchiveExtractionFormat.Jamdat)
+        {
+            // Own the future companion holder before its first directory discovery or stream open.
+            _jamdatPreparation = new JamdatArchivePreparation(source, inputPath, openJamdatCompanion);
+            resources[0] = _jamdatPreparation;
         }
         if (format is ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds)
         {
@@ -147,7 +160,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Jar or ArchiveExtractionFormat.Pre or ArchiveExtractionFormat.CompressedPre or
             ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Wad or
             ArchiveExtractionFormat.Pak or ArchiveExtractionFormat.Ddx or ArchiveExtractionFormat.Dtrz or
-            ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds))
+            ArchiveExtractionFormat.J2meResource or ArchiveExtractionFormat.Jamdat or ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds))
         {
             throw new ArgumentOutOfRangeException(nameof(format), format, "This archive reader requires a different input adapter.");
         }
@@ -165,7 +178,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         var source = File.OpenRead(path);
         try
         {
-            return new RetainedArchiveInput(source, path, format, companions, format == ArchiveExtractionFormat.Pak);
+            return new RetainedArchiveInput(source, path, format, companions, format == ArchiveExtractionFormat.Pak, null);
         }
         catch (Exception constructionFailure)
         {
@@ -203,6 +216,8 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         ArchiveExtractionFormat.Pak => "PAK",
         ArchiveExtractionFormat.Ddx => "DDX",
         ArchiveExtractionFormat.Dtrz => "DTRZ",
+        ArchiveExtractionFormat.J2meResource => "J2ME Resources",
+        ArchiveExtractionFormat.Jamdat => "JAMDAT",
         ArchiveExtractionFormat.Cut => "CUT",
         ArchiveExtractionFormat.Nds => "NDS",
         _ => throw new InvalidOperationException("Unsupported retained archive reader.")
@@ -264,6 +279,15 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 }
                 CapturePakCompanion();
             }
+            if (Format == ArchiveExtractionFormat.J2meResource &&
+                (!J2MeResourceArchive.IsResourceFileName(InputPath) || !J2MeResourceArchive.IsArchive(_source)))
+            {
+                return false;
+            }
+            if (Format == ArchiveExtractionFormat.Jamdat && !JamdatArchive.IsFirstChunk(InputPath))
+            {
+                return false;
+            }
             var entries = Format switch
             {
                 ArchiveExtractionFormat.Zip => QZipArchive.GetFileList(_source),
@@ -274,6 +298,8 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 ArchiveExtractionFormat.Bon => BonArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Ddx => DdxArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Dtrz => DtrzArchive.GetFileList(_source),
+                ArchiveExtractionFormat.J2meResource => J2MeResourceArchive.GetFileList(_source),
+                ArchiveExtractionFormat.Jamdat => JamdatArchive.GetFileList(PrepareJamdat(token)),
                 ArchiveExtractionFormat.Cut => CutArchive.GetFileList(PrepareSnapshot(token), InputPath),
                 ArchiveExtractionFormat.Nds => NdsRomArchive.GetFileList(PrepareSnapshot(token)),
                 ArchiveExtractionFormat.Wad => WadArchive.GetFileList(_source, InputPath, OpenCompanions(token), token),
@@ -285,7 +311,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             return true;
         }
         catch (Exception failure) when (Format is ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds or
-            ArchiveExtractionFormat.Jar or ArchiveExtractionFormat.Dtrz)
+            ArchiveExtractionFormat.Jar or ArchiveExtractionFormat.Dtrz or ArchiveExtractionFormat.J2meResource or ArchiveExtractionFormat.Jamdat)
         {
             RetainSnapshotPrerequisites(failure);
             throw;
@@ -345,6 +371,8 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 case ArchiveExtractionFormat.Bon: BonArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Ddx: DdxArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Dtrz: DtrzArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
+                case ArchiveExtractionFormat.J2meResource: J2MeResourceArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
+                case ArchiveExtractionFormat.Jamdat: JamdatArchive.ExtractFiles(PrepareJamdat(token), outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Cut: CutArchive.ExtractFiles(PrepareSnapshot(token), InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Nds: NdsRomArchive.ExtractFiles(PrepareSnapshot(token), outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Wad: WadArchive.ExtractFiles(_source, InputPath, OpenCompanions(token), outputDirectory, progress, token); break;
@@ -360,7 +388,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             }
         }
         catch (Exception failure) when (Format is ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds or
-            ArchiveExtractionFormat.Jar or ArchiveExtractionFormat.Dtrz)
+            ArchiveExtractionFormat.Jar or ArchiveExtractionFormat.Dtrz or ArchiveExtractionFormat.J2meResource or ArchiveExtractionFormat.Jamdat)
         {
             RetainSnapshotPrerequisites(failure);
             throw;
@@ -368,7 +396,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         finally { _cursor.Release(); }
     }
 
-    /// <summary>Retains marked CUT/NDS admission and JAR/DTRZ member prerequisites ahead of the source and every lease release.</summary>
+    /// <summary>Retains marked CUT/NDS admission and JAR/DTRZ/J2ME/JAMDAT reader prerequisites ahead of the source and every lease release.</summary>
     /// <param name="failure">The unchanged completed failure carrying existing Shared retirement markers.</param>
     /// <remarks>Called only under cursor exclusion. Lookup does not dispose or retry any resource; the same cached
     /// projection is admitted once and existing Shared owners retain all retry and completed-stage state.
@@ -382,6 +410,8 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             ArchiveExtractionFormat.Nds => "RetainedArchiveInput.NdsRetirement",
             ArchiveExtractionFormat.Jar => "RetainedArchiveInput.JarRetirement",
             ArchiveExtractionFormat.Dtrz => "RetainedArchiveInput.DtrzRetirement",
+            ArchiveExtractionFormat.J2meResource => "RetainedArchiveInput.J2meResourceRetirement",
+            ArchiveExtractionFormat.Jamdat => "RetainedArchiveInput.JamdatRetirement",
             _ => throw new InvalidOperationException("This retained reader has no snapshot retirement route.")
         };
         if (Format == ArchiveExtractionFormat.Jar && failure is InvalidDataException { InnerException: { } sourceFailure })
@@ -452,6 +482,17 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         _hasPakCompanion = selected;
         CompanionPaths = paths;
         _pakCompanionDiscoveryPending = false;
+    }
+
+    /// <summary>Reuses the original numeric chunk selection and bounded joined representation under cursor exclusion.</summary>
+    /// <param name="token">Cancels companion acquisition and joined-data publication at the existing ownership boundaries.</param>
+    /// <returns>The unchanged joined coordinate array; whole-stream buffering remains bounded by JAMDAT's existing 64 MiB limit.</returns>
+    private byte[] PrepareJamdat(CancellationToken token)
+    {
+        var preparation = _jamdatPreparation ?? throw new InvalidOperationException("No JAMDAT preparation was admitted.");
+        var data = preparation.GetData(token);
+        CompanionPaths = preparation.CompanionPaths;
+        return data;
     }
 
     /// <summary>Opens each original companion under cursor exclusion and reuses that exact set for extraction.</summary>

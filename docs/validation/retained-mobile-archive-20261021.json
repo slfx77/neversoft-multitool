@@ -1,0 +1,261 @@
+{
+  "schema": "retained-mobile-archive-qualification-v1",
+  "recordedUtc": "2026-10-21T09:09:19.946478+00:00",
+  "scope": "J2ME and JAMDAT retained source ownership in the existing Archives tool and executable operation; scoped working-checkout evidence, not a clean whole-application/release build.",
+  "sourceHeadBeforeCommit": "746c121177ef14fbcf1fa6e54b71342912afb4e5",
+  "exactSharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "sourceFreeze": {
+    "path": "TestOutput\\retained-mobile-archive-20261021\\source-r2.json",
+    "sha256": "46230bb6f169f98299ec8417d999ed2f1e7e755636c41e3dd21fc71fb42629d6",
+    "predecessorSha256": "50d0498287022b00e9ca8c78f06d00d4bf7a3db06cd411cd033c819a676e82be",
+    "sources": {
+      "src/NeversoftMultitool/Core/Formats/Archives/J2MeResourceArchive.cs": "32a522fb47d04c44483b359f8fb2c6a61ccabc6e970f3a71436e73e9bfded3e4",
+      "src/NeversoftMultitool/Core/Formats/Archives/JamdatArchive.cs": "81034c6748e0fc84ffc456828a05d08604c27c20266755ba1658917557bce434",
+      "src/NeversoftMultitool/Core/Formats/Archives/JamdatArchivePreparation.cs": "d19fae9392259a5a2453083bd80b63ca0a2f69531c9f5547e75252b26d5a345e",
+      "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs": "03fedc872f6417b691b55ab044ff036afcd0893d85b2429bdbee287ddccb2af9",
+      "src/NeversoftMultitool/App/Tabs/ArchiveExtractorTab.xaml.cs": "6490c2331e7edd02dd79cfca2b087016d1a1b47012c0339ab8ef2b79efea0583",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJ2meResourceInputTests.cs": "1a94e4bade3952e954dd879c3118ffd82728ba1e64ffca48887f28608a250278",
+      "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJamdatInputTests.cs": "cfb64edd21851561e696f2678be6ed47507e24297f1977ffc84b7e94a2763231"
+    }
+  },
+  "builds": {
+    "runtime": {
+      "phase": "runtime",
+      "log": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\retained-mobile-archive-20261021\\runtime-build.log",
+      "sourceFreezeSha256": "50d0498287022b00e9ca8c78f06d00d4bf7a3db06cd411cd033c819a676e82be",
+      "finishedUtc": "2026-10-21T08:41:03.5048466Z",
+      "startedUtc": "2026-10-21T08:34:43.1041661Z",
+      "exitCode": 0,
+      "warnings": 313,
+      "errors": 0,
+      "logSha256": "bb95395d7c65cfca295d5afba319160a5124f1fd7ffe75b0dad4898504fe4e3b",
+      "elapsedBuildSummary": "00:06:14.38",
+      "ownedFindings": []
+    },
+    "tests": {
+      "phase": "tests-r2",
+      "sourceFreezeSha256": "46230bb6f169f98299ec8417d999ed2f1e7e755636c41e3dd21fc71fb42629d6",
+      "startedUtc": "2026-10-21T08:59:54.7953239Z",
+      "finishedUtc": "2026-10-21T09:04:55.5954533Z",
+      "exitCode": 0,
+      "log": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\retained-mobile-archive-20261021\\tests-build-r2.log",
+      "warnings": 644,
+      "errors": 0,
+      "logSha256": "13f27be174abd470e6d39ac3f94a3aee75a82d7a77147e0abc5ad08b96ccda47",
+      "elapsedBuildSummary": "00:04:56.27",
+      "ownedFindings": [
+        "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\Core\\Formats\\Archives\\RetainedJamdatInputTests.cs(199,12): warning S1215: Refactor the code to remove this use of 'GC.Collect'. [C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\NeversoftMultitool.Tests.csproj]"
+      ]
+    },
+    "windows": {
+      "phase": "windows",
+      "runtimeSourceFreezeSha256": "50d0498287022b00e9ca8c78f06d00d4bf7a3db06cd411cd033c819a676e82be",
+      "testOnlySourceSuccessor": "source-r2.json",
+      "startedUtc": "2026-10-21T08:50:02.6246578Z",
+      "finishedUtc": "2026-10-21T08:59:11.7200142Z",
+      "exitCode": 0,
+      "log": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\retained-mobile-archive-20261021\\windows-build.log",
+      "warnings": 293,
+      "errors": 0,
+      "logSha256": "55b5344b25b87d329e3d32a2537365399baa9d2aa8f9d662c6b45676f3192dbd",
+      "elapsedBuildSummary": "00:09:02.92",
+      "ownedFindings": []
+    }
+  },
+  "bindings": {
+    "portable": {
+      "receipt": "TestOutput\\retained-mobile-archive-20261021\\runtime-binding.json",
+      "receiptSha256": "8b7297aeb07473cd25d0a9a5c5f01fed2588a535279da3f30bd383d3f476a99b",
+      "assemblySha256": "a038d74bc0958b554ad6113a6926cd8276f1519bda61e6343f91cdf1537569e4",
+      "pdbSha256": "0926446597eea158c68d61ca779ea68fa9e37f1a315ede4bf908730a315b75b9",
+      "physicalSourceDocuments": 1975,
+      "virtualGeneratedDocuments": 2040,
+      "matchedOwnedSources": [
+        "src/NeversoftMultitool/Core/Formats/Archives/J2MeResourceArchive.cs",
+        "src/NeversoftMultitool/Core/Formats/Archives/JamdatArchive.cs",
+        "src/NeversoftMultitool/Core/Formats/Archives/JamdatArchivePreparation.cs",
+        "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs"
+      ]
+    },
+    "tests": {
+      "receipt": "TestOutput\\retained-mobile-archive-20261021\\tests-binding-r2.json",
+      "receiptSha256": "c179130c6d4f53ffafa25c7ef28bf69c78cd6f523061d4499f4a4e637fe86e72",
+      "assemblySha256": "87552510e7a7793f3446a909e865a6027c84da5d34322c4cac6b393507e4273e",
+      "pdbSha256": "d372b46c8a83ef13a0e52dd732306b7a6174b2560b42a8ce2c8aea554e0d9e4c",
+      "physicalSourceDocuments": 1417,
+      "virtualGeneratedDocuments": 1,
+      "matchedOwnedSources": [
+        "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJ2meResourceInputTests.cs",
+        "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJamdatInputTests.cs"
+      ]
+    },
+    "windows": {
+      "receipt": "TestOutput\\retained-mobile-archive-20261021\\windows-binding.json",
+      "receiptSha256": "96354a61eceba26b4ac29eb5b513391a291fb1ce8dc370770c90b959de947f8e",
+      "assemblySha256": "85a5c380f5de81eb22774959b68f2abb981cb1e31e93847442d1bc0c7233f13a",
+      "pdbSha256": "6fe66f8983a1a7d484328a6edd4db4930902c64e570ccbdbb97b93df0bc13403",
+      "physicalSourceDocuments": 2120,
+      "virtualGeneratedDocuments": 2076,
+      "matchedOwnedSources": [
+        "src/NeversoftMultitool/App/Tabs/ArchiveExtractorTab.xaml.cs",
+        "src/NeversoftMultitool/Core/Formats/Archives/J2MeResourceArchive.cs",
+        "src/NeversoftMultitool/Core/Formats/Archives/JamdatArchive.cs",
+        "src/NeversoftMultitool/Core/Formats/Archives/JamdatArchivePreparation.cs",
+        "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs"
+      ]
+    }
+  },
+  "ownedSourceCoverage": {
+    "files": 7,
+    "occurrences": 11,
+    "byFile": {
+      "src/NeversoftMultitool/Core/Formats/Archives/J2MeResourceArchive.cs": [
+        "portable",
+        "windows"
+      ],
+      "src/NeversoftMultitool/Core/Formats/Archives/JamdatArchive.cs": [
+        "portable",
+        "windows"
+      ],
+      "src/NeversoftMultitool/Core/Formats/Archives/JamdatArchivePreparation.cs": [
+        "portable",
+        "windows"
+      ],
+      "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs": [
+        "portable",
+        "windows"
+      ],
+      "src/NeversoftMultitool/App/Tabs/ArchiveExtractorTab.xaml.cs": [
+        "windows"
+      ],
+      "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJ2meResourceInputTests.cs": [
+        "tests"
+      ],
+      "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJamdatInputTests.cs": [
+        "tests"
+      ]
+    }
+  },
+  "focusedTests": {
+    "receipt": "TestOutput\\retained-mobile-archive-20261021\\actual-r1\\result.json",
+    "receiptSha256": "4897419feff989b3aa515e2a56bb723ccf1348a98f6d986032e15d3cc2ebfa06",
+    "xmlSha256": "AE464B4224F61B4BD552D86D9E355B4B90430C6ED7370E1E4767903C4769D26A",
+    "startedUtc": "2026-10-21T09:06:11.5427628Z",
+    "executable": "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\bin\\Release\\net10.0\\NeversoftMultitool.Tests.exe",
+    "argv": [
+      "--filter-class",
+      "NeversoftMultitool.Tests.Core.Formats.Archives.J2MeResourceArchiveTests",
+      "NeversoftMultitool.Tests.Core.Formats.Archives.JamdatArchiveTests",
+      "NeversoftMultitool.Tests.Core.Formats.ArchiveFs.JamdatCapturedFileSourceTests",
+      "NeversoftMultitool.Tests.Core.Formats.Archives.RetainedJ2meResourceInputTests",
+      "NeversoftMultitool.Tests.Core.Formats.Archives.RetainedJamdatInputTests",
+      "NeversoftMultitool.Tests.Core.Formats.Archives.RetainedDtrzInputTests",
+      "NeversoftMultitool.Tests.Core.Formats.Archives.ArchiveExtractionOperationTests",
+      "NeversoftMultitool.Tests.Core.Formats.Archives.ArchiveExtractorRouteTests",
+      "--parallel",
+      "none",
+      "--max-threads",
+      "1",
+      "--explicit",
+      "off",
+      "--minimum-expected-tests",
+      "94",
+      "--report-xunit-xml",
+      "--report-xunit-xml-filename",
+      "cases.xml",
+      "--results-directory",
+      "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\retained-mobile-archive-20261021\\actual-r1"
+    ],
+    "sourceFreezeSha256": "46230BB6F169F98299EC8417D999ED2F1E7E755636C41E3DD21FC71FB42629D6",
+    "testDllSha256": "87552510E7A7793F3446A909E865A6027C84DA5D34322C4CAC6B393507E4273E",
+    "runtimeSha256": "A038D74BC0958B554AD6113A6926CD8276F1519BDA61E6343F91CDF1537569E4",
+    "watchdogSeconds": 180,
+    "pid": 51424,
+    "processStarted": true,
+    "terminal": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "requestedPriority": "BelowNormal",
+    "actualPriority": "BelowNormal",
+    "outputDrained": true,
+    "leaseReleased": true,
+    "errors": [],
+    "actual": {
+      "total": 95,
+      "notRun": 1,
+      "otherResults": 0,
+      "newPassed": 24,
+      "newMethods": 14,
+      "passedMethods": 53,
+      "passed": 94
+    },
+    "passed": true,
+    "admission": {
+      "freeGB": 3.23193359375,
+      "commitHeadroomGB": 37.02757263183594
+    },
+    "processStartUtc": "2026-10-21T09:06:18.6510415Z",
+    "finishedUtc": "2026-10-21T09:07:30.1033837Z",
+    "ordinaryMethods": 53,
+    "explicitExclusion": "NeversoftMultitool.Tests.Core.Formats.Archives.JamdatArchiveTests.ImportedThawCorpus_ContainsTwoValidatedBundleFamilies"
+  },
+  "quality": {
+    "actionableOwnedFindings": 0,
+    "rawOwnedWarningCount": 1,
+    "rawOwnedWarningFree": false,
+    "sourceBoundAnalyzerExceptions": [
+      {
+        "code": "S1215",
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJamdatInputTests.cs",
+        "sourceSha256": "cfb64edd21851561e696f2678be6ed47507e24297f1977ffc84b7e94a2763231",
+        "line": 199,
+        "column": 12,
+        "method": "RetainedJamdatInputTests.WeakJoinedReloadDoesNotRediscoverOrReopenChunkPaths",
+        "diagnosticMessage": "Refactor the code to remove this use of 'GC.Collect'.",
+        "sourceLine": "GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);",
+        "disposition": "Root-authorized narrow source-bound test exception; retain raw diagnostic",
+        "reason": "The test must genuinely collect the weakly cached joined array before removing-name reload can prove it uses original captured streams. The no-inline helper returns only a WeakReference and does not retain joined bytes strongly. Without collection the same assertions could pass by reading the still-live cache and never exercising reload.",
+        "limits": "Applies only to this exact method, line and source hash; not a general allowance for forced collection in runtime code or other tests.",
+        "rawWarningRetained": true,
+        "suppressionAdded": false,
+        "testWeakened": false,
+        "r1Log": {
+          "path": "TestOutput/retained-mobile-archive-20261021/tests-build.log",
+          "sha256": "8489d3b73872d0fcdaf0b6b1a78c1ac0c5961e4e88006781aa3b2b7c692d0e72"
+        },
+        "r1LogLines": [
+          76,
+          725
+        ],
+        "r2ExecutionQualification": "pending"
+      }
+    ],
+    "inheritedDiagnosticDebt": "Remains open; 313/644/293 total build warnings are not zero-warning or repository-wide M6 clearance.",
+    "uiReview": "Scoped changed adapter reviewed against WinUI code-review skill; no actionable finding. No new XAML/control or native acceptance claim."
+  },
+  "preservation": {
+    "inheritedStatusRows": 312,
+    "inheritedStagingSha256": "c523fba7798c1ed37018f0483ef729ca6712a0f9daa051f9b3d2435709fb5bf4",
+    "readmeSha256": "7084c3610e3e5e9498cf3fe6a68535008b54b7bd13d2c4fdd9403b1efd1b425d",
+    "pinsChanged": false
+  },
+  "gates": {
+    "scopedImplementationQualified": true,
+    "portableAndWindowsBuilds": true,
+    "focusedCasesPassed": true,
+    "sourceCorrespondence": true,
+    "guiWorkflowAcceptance": false,
+    "physicalFileSharingAcceptance": false,
+    "jamdatStreamingComplete": false,
+    "explicitCorpusAcceptance": false,
+    "otherPlatformValidation": false,
+    "wholeApplicationMigrationComplete": false,
+    "releaseReady": false
+  },
+  "limits": [
+    "JAMDAT retains its existing bounded 64 MiB joined representation; no streaming/parser rewrite.",
+    "Fixtures use original memory-backed cursors and actual output paths; they do not establish production Windows sharing behavior.",
+    "Metadata/discovery/join/parser and external I/O callbacks retain their existing cancellation granularity and unbounded external elapsed costs.",
+    "Historical Tests R1 645/0 included S6966, repaired only in the test fixture; runtime and Windows products were not rebuilt for that fix."
+  ]
+}
