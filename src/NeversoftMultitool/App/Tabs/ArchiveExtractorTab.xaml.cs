@@ -233,6 +233,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         // reachable until the worker drains and its root has successfully retired.
         RetainedArchiveInput? preparedInput = null;
         List<RetainedArchiveInput> preparedInputs = [];
+        var dtrzListingAccepted = false;
         try
         {
             await _listing.RunAsync(token =>
@@ -249,6 +250,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                     ".pkr" => ArchiveExtractionFormat.Pkr,
                     ".bon" => ArchiveExtractionFormat.Bon,
                     ".ddx" => ArchiveExtractionFormat.Ddx,
+                    ".dz" => ArchiveExtractionFormat.Dtrz,
                     ".wad" => ArchiveExtractionFormat.Wad,
                     ".cut" or ".ps2" or ".xbx" when CutArchive.IsCut(path) => ArchiveExtractionFormat.Cut,
                     ".nds" when NdsRomArchive.IsNdsRom(path) => ArchiveExtractionFormat.Nds,
@@ -259,12 +261,14 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                     preparedInput = RetainedArchiveInput.Open(path, format, token);
                     preparedInputs.Add(preparedInput);
                 }
-                return ReadArchive(path, preparedInput, () =>
+                var result = ReadArchive(path, preparedInput, () =>
                 {
                     preparedInput = RetainedArchiveInput.Open(path, ArchiveExtractionFormat.Pak, CancellationToken.None);
                     preparedInputs.Add(preparedInput);
                     return preparedInput;
                 }, token);
+                dtrzListingAccepted = result.Format == ArchiveExtractionFormat.Dtrz;
+                return result;
             }, result =>
             {
                 if (!IsCurrentSource(revision))
@@ -325,7 +329,14 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         {
             if (IsCurrentSource(revision))
             {
-                if (error is NotSupportedException or FileNotFoundException)
+                if (!dtrzListingAccepted && ArchiveExtractorRoute.ResolveExtension(path) == ".dz" &&
+                    error is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    // The former IsArchive(path) gate rejected these failures before publishing a listing.
+                    // Keep its diagnostic boundary without reopening a different pathname generation.
+                    status.SetStatus(FormatProbeArchive.UnvalidatedMobileArchiveReason);
+                }
+                else if (error is NotSupportedException or FileNotFoundException)
                 {
                     status.SetStatus(error.Message);
                 }
@@ -420,10 +431,9 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 archiveType = "JAMDAT";
                 entries = JamdatArchive.GetFileList(path);
                 break;
-            case ".dz" when DtrzArchive.IsArchive(path):
-                archiveType = "DTRZ";
-                entries = DtrzArchive.GetFileList(path);
-                break;
+            case ".dz":
+                // Supported DTRZ inputs were listed through their retained cursor above.
+                return (null, "", [], WorkflowStatusMessage.Raw(FormatProbeArchive.UnvalidatedMobileArchiveReason));
             case ".pak" or ".apk" or ".ps2" or ".ngc" or ".xen"
                 when TryProbePak(preparePak, out var pakInput):
                 archiveType = "PAK";

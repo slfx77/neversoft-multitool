@@ -8,6 +8,8 @@ namespace NeversoftMultitool.Core;
 internal static class FormatProbeArchive
 {
     private const int CompressedPreHeaderSize = 12;
+    /// <summary>The existing unsupported-table diagnostic, also used after retained mobile-archive admission fails.</summary>
+    internal const string UnvalidatedMobileArchiveReason = "No validated mobile archive table found.";
 
     public static FormatProbe.FormatProbeResult Probe(string filePath)
     {
@@ -80,7 +82,7 @@ internal static class FormatProbeArchive
     {
         return new FormatProbe.FormatProbeResult(
             valid ? FormatProbe.FormatSupport.Supported : FormatProbe.FormatSupport.Unsupported,
-            name, valid ? null : "No validated mobile archive table found.");
+            name, valid ? null : UnvalidatedMobileArchiveReason);
     }
 
     private static FormatProbe.FormatProbeResult ProbeCompressedPreArchive(string filePath)
