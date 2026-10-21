@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "scope": "Candidate N64 nonphysical original-source ROM preparation without a mandatory second complete ROM array",
+  "baselineCommit": "0d1cacca734c30d79552a78a528f0f0d8267dfa1",
+  "sourceCommit": "4d9bea10b03b246868615e012f40fb35015237a4",
+  "sharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "sourceState": "FOCUSED_PORTABLE_AND_WINDOWS_QUALIFIED",
+  "sourceSha256": {
+    "src/NeversoftMultitool/Core/Formats/Audio/N64RomAudioCatalog.cs": "8234c8c4e79e5bc4a6458577aaac401a20650a6a7e7be72b9703b7de3602b8d0",
+    "src/NeversoftMultitool/Core/Formats/Audio/N64RomAudioSession.cs": "e16aa19729a77a5a2cecd303db6ccedbe67459c35898653086ddbbf26c913728",
+    "tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64RomAudioSourceInputTests.cs": "da1ca3af3335e20f09e870d2d97e333b4bb65fa8a085ab50a62f4d0b57f4c987"
+  },
+  "scopedCallableReview": {
+    "path": "docs/complexity/n64-source-rom-input-20261020.json",
+    "sha256": "6c46023803cfeedf38e2d9eafa03b4ef56e96a5d820c9f6a2a3c07f5aa2c6d90",
+    "callables": 11,
+    "nestedCallbacks": 28,
+    "wholeProgramReviewComplete": false
+  },
+  "behavior": [
+    "Nonphysical default session opens the original asset cursor and reads one exact required ROM array through existing AudioSourceInput.",
+    "Seekable input borrows its original remaining range; forward-only input uses existing capped Shared disk snapshot. Input cursor/snapshot retirement finishes before unchanged ROM parsing.",
+    "Physical string-path and public ReadOnlySpan copy/validation APIs, session cache/lifetime and all decoder/render/export algorithms remain unchanged."
+  ],
+  "cost": {
+    "seekable": "O(R+Q) admission, one required R-byte ROM array plus fixed state; unchanged source/parser/carver allocations remain.",
+    "forwardOnly": "O(R) capture/hash/write plus array-fill read, one R-byte array plus64KiB copy scratch and R temporary disk bytes.",
+    "limitations": "Byte-only or compressed OpenRead fallthrough may still buffer internally. Existing runtime/carver/extracted-bank/output allocations and whole-program peak memory remain outside this bound."
+  },
+  "proposedCohort": {
+    "status": "EXACT_COHORT_EXECUTED_IN_JOINED_116_CASE_75_METHOD_PASS",
+    "expectedCases": 55,
+    "expectedMethods": 39,
+    "newCases": 12,
+    "newMethods": 9,
+    "classes": [
+      {
+        "class": "NeversoftMultitool.Tests.Core.Formats.Audio.N64RomAudioSourceInputTests",
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64RomAudioSourceInputTests.cs",
+        "sha256": "da1ca3af3335e20f09e870d2d97e333b4bb65fa8a085ab50a62f4d0b57f4c987",
+        "expectedCases": 12,
+        "expectedMethods": 9,
+        "methodCases": {
+          "SessionReadsCompleteOriginalWithoutByteFallback": 2,
+          "PositionedSourceReadsOnlyItsRemainingExtent": 1,
+          "LastReadFailurePrecedesMalformedRomParsing": 2,
+          "OriginalReadCancellationRetainsItsIdentity": 2,
+          "FailedCursorClosePrecedesParserAndRetiresExplicitly": 1,
+          "OriginalReadFailureRetainsIndependentCloseFailure": 1,
+          "KnownOversizedExtentRejectsBeforeBodyReads": 1,
+          "PreCanceledSourceAndSessionDoNotOpenInput": 1,
+          "StreamedSourceDoesNotAllocateASecondRomSizedArray": 1
+        },
+        "rationale": "New actual source-admission and one-array allocation witnesses; no valid-ROM parser fixture."
+      },
+      {
+        "class": "NeversoftMultitool.Tests.Core.Formats.Audio.N64RomAudioSessionTests",
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64RomAudioSessionTests.cs",
+        "sha256": "f36180a00db876dffd60cb1369cb2f150bee36f2cdc33942bed80d3a0fb61aa2",
+        "expectedCases": 8,
+        "expectedMethods": 8,
+        "methodCases": {
+          "Construction_IsLazyAndRejectsMissingDependencies": 1,
+          "PreCanceledCalls_DoNotReadOrInvokeTheLoader": 1,
+          "DisposedBeforeFirstUse_IsIdempotentAndCannotLoadAnyRoute": 1,
+          "FailedLoad_DoesNotInstallAPartialCatalogOrPoisonRetry": 1,
+          "CallerCancellation_StopsLoadWithoutCancelingTheSessionLifetime": 1,
+          "Dispose_CancelsAnActiveLoaderAndBlocksStalePublication": 1,
+          "CanceledConcurrentCaller_DoesNotCancelTheActiveLoad": 1,
+          "DefaultLoader_UsesTheFullAssetBytesWithoutCompanionGuesses": 1
+        },
+        "rationale": "All eight ordinary source/session lifetime, laziness, cancellation and retry methods; existing CountingSource remains byte-only compatibility coverage."
+      },
+      {
+        "class": "NeversoftMultitool.Tests.Core.Formats.Audio.AudioSourceInputBoundedAdmissionTests",
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceInputBoundedAdmissionTests.cs",
+        "sha256": "4b806ba6dc146c8dd0d74c4dc6ef986f973a9f449883b065f14459d55c01941e",
+        "expectedCases": 8,
+        "expectedMethods": 4,
+        "methodCases": {
+          "ExactRemainingExtentIsAdmittedAndRetired": 4,
+          "OverflowCannotReachTheOperation": 2,
+          "PositionedCursorRetainsItsRemainingRange": 1,
+          "NegativeLimitIsRejectedBeforeOpening": 1
+        },
+        "rationale": "Existing exact/empty/overflow/position/negative-limit branches reused by the new source overload."
+      },
+      {
+        "class": "NeversoftMultitool.Tests.Core.Formats.Audio.AudioSourceReadStreamTests",
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceReadStreamTests.cs",
+        "sha256": "f5a90a70a965c68c8057cdb5f703423019cd1c0ba55d6d51a7f052611bd78f41",
+        "expectedCases": 15,
+        "expectedMethods": 9,
+        "methodCases": {
+          "DefaultForwardOnlyBehaviorPreservesCursorAndRejectsUnownedOperations": 1,
+          "SeekOptInDelegatesLengthPositionAndSeek": 1,
+          "SeekOptInStillRejectsForwardOnlySourceWithoutRecordingFailure": 1,
+          "SwallowedReadFailureIsRestoredWithOriginalIdentity": 2,
+          "SwallowedGeometryFailureRetainsFirstOriginalException": 4,
+          "ReadThenRestoreFailuresRetainDistinctFollowups": 1,
+          "CombinedOperationFailureKeepsExistingWavWmaSemantics": 2,
+          "AsyncReadsPreserveBytesAndCancellationIdentity": 1,
+          "DisposalLeavesSourceOwnedByCaller": 2
+        },
+        "rationale": "Existing source observation, geometry/read failure identity, cancellation and non-owning stream behavior."
+      },
+      {
+        "class": "NeversoftMultitool.Tests.Core.Formats.Audio.AudioSourceRetirementTests",
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceRetirementTests.cs",
+        "sha256": "d0db9bc5180365be72ad4cab319ec068d23b33463a619372e3e2da215f30d447",
+        "expectedCases": 10,
+        "expectedMethods": 7,
+        "methodCases": {
+          "ExecuteCompletedResultRetainsCursorBeforeBorrowedLease": 1,
+          "ExecutePreservesExistingOwnersAndOriginalFailure": 4,
+          "OriginalCursorRetryBlocksBorrowedLeaseUntilCloseSucceeds": 1,
+          "AllInputsPrecedeSnapshotAndTemporaryRetirement": 1,
+          "SnapshotMarkerRetiresActualSnapshotCursor": 1,
+          "NestedCaptureRetirementWaitsForOriginalCursorRetry": 1,
+          "FailureWithoutDisposableMarkersHasNoProjection": 1
+        },
+        "rationale": "Only seven relevant ordinary result retention, cursor retry, ordering, snapshot cleanup and no-marker methods; process/prepared-storage cohorts are not repeated."
+      },
+      {
+        "class": "NeversoftMultitool.Tests.Core.Formats.Audio.N64RomAudioCatalogTests",
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64RomAudioCatalogTests.cs",
+        "sha256": "b52cf368b1207241ccaffdaa8e0b535fab983d421ab8b0cb3f8927605f303a0b",
+        "expectedCases": 2,
+        "expectedMethods": 2,
+        "methodCases": {
+          "Open_RejectsInvalidRomFramingRatherThanTrustingAFileName": 1,
+          "Cancellation_IsObservedBeforeInputValidationAndAfterEnumerationCacheExists": 1
+        },
+        "rationale": "Existing independent array/physical framing and cancellation contracts remain checked."
+      }
+    ],
+    "excludedCorpusMethods": [
+      "NeversoftMultitool.Tests.Core.Formats.Audio.N64RomAudioSessionTests.RealRom_ConcurrentMetadataEnumerationAndRenderReuseOneOwnedCatalog"
+    ],
+    "exclusionPolicy": "Every CorpusFact/CorpusTheory is excluded. No N64RomAudioCatalogCorpusTests or game-directory enumeration is selected.",
+    "executed": false
+  },
+  "qualification": {
+    "status": "ACTUAL_FOCUSED_PORTABLE_AND_WINDOWS_PASS",
+    "runtimeBuildAccepted": true,
+    "testsBuildAccepted": true,
+    "focusedTestsAccepted": true,
+    "portableSourceBindingAccepted": true,
+    "windowsBuildAccepted": true,
+    "windowsSourceBindingAccepted": true,
+    "focusedQualificationAccepted": true,
+    "evidence": {
+      "path": "docs/validation/rom-and-cue-source-qualification-20261020.json",
+      "sha256": "ad31a195152b7cc1399fe0e52734ad03194535c527882b2499c69423d38753a4"
+    },
+    "nativeRun": false,
+    "completeApplicationAccepted": false,
+    "listeningAccepted": false,
+    "cliAccepted": false,
+    "platformValidationAccepted": false,
+    "publishedBinaryChecksAccepted": false,
+    "releaseReady": false
+  },
+  "historicalReferences": [
+    {
+      "path": "docs/validation/n64-batch-operation-20261020.json",
+      "meaning": "Separate previously qualified batch source7e4ca6a3/evidence0d1cacca; not qualification of this source candidate."
+    },
+    {
+      "path": "docs/validation/rom-and-cue-source-qualification-20261020.json",
+      "section": "historicalSourceOnlyState.n64Record",
+      "previousRecordSha256": "e10f39687f7ea1ef15aada38df95e3072881f0089eb8ee27d2a13fef7074ae4c",
+      "meaning": "Retains the original null sourceCommit/UNBUILT_UNEXECUTED/final gates false semantics; later passing results do not alter that earlier state."
+    }
+  ],
+  "limits": [
+    "New tests use generated malformed ROM bytes to establish complete-read/failure/ownership/allocation admission behavior; they do not establish valid real-game ROM parsing or decode/render fidelity.",
+    "The source allocation ceiling now passed in the exact focused portable cohort. New valid-game corpus fidelity, native playback/listening, GUI, CLI, platform/published-binary, whole-application and release acceptance remain open."
+  ],
+  "guiVerified": false,
+  "releaseReady": false,
+  "qualifiedWorkingSnapshotBaselineHead": "0d1cacca734c30d79552a78a528f0f0d8267dfa1",
+  "checkpointSemantics": "Actual builds/tests/bindings ran on the frozen working snapshot over 0d1cacca before the ordinary 4d9bea10 code/M6 checkpoint. The checkpoint records those qualified source bytes; no receipt, embedded build HEAD or PDB is relabeled as built at 4d9bea10."
+}

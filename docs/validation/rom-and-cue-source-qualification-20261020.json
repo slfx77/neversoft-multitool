@@ -1,0 +1,222 @@
+{
+  "schemaVersion": 1,
+  "scope": "Exact frozen N64 original-source ROM preparation and retained SFX bank batch: focused portable/Windows compilation, exact joined tests and PE/PDB source correspondence only.",
+  "status": "ACTUAL_FOCUSED_PORTABLE_AND_WINDOWS_PASS",
+  "updatedUtc": "2026-10-21T03:28:41.285852+00:00",
+  "sourceCommit": "4d9bea10b03b246868615e012f40fb35015237a4",
+  "qualifiedWorkingSnapshotBaselineHead": "0d1cacca734c30d79552a78a528f0f0d8267dfa1",
+  "sharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "checkpointSemantics": "Actual builds/tests/bindings ran on the frozen working snapshot over 0d1cacca before the ordinary 4d9bea10 code/M6 checkpoint. The checkpoint records those qualified source bytes; no receipt, embedded build HEAD or PDB is relabeled as built at 4d9bea10.",
+  "states": {
+    "implementation": "Implemented and ordinary code/M6 checkpointed.",
+    "consumerIntegration": "Focused portable and Windows Full builds and PE/PDB correspondence pass; shared dependencies retain the exact pin.",
+    "acceptance": "Exact 116 cases/75 methods pass. Whole-application GUI/native/listening/CLI/platform/published-binary/release acceptance remains open."
+  },
+  "components": [
+    {
+      "name": "N64 original-source ROM input",
+      "note": "docs/n64-source-rom-input-20261020.md",
+      "record": "docs/validation/n64-source-rom-input-20261020.json",
+      "m6": {
+        "path": "docs/complexity/n64-source-rom-input-20261020.json",
+        "sha256": "6c46023803cfeedf38e2d9eafa03b4ef56e96a5d820c9f6a2a3c07f5aa2c6d90"
+      },
+      "cases": 55,
+      "methods": 39,
+      "newCases": 12,
+      "newMethods": 9
+    },
+    {
+      "name": "Retained SFX bank batch",
+      "note": "docs/sfx-source-batch-20261020.md",
+      "m6": {
+        "path": "docs/complexity/sfx-source-batch-20261020.json",
+        "sha256": "916394b0912c2df6f3325286f0c7ceda728e4bfd6a11810f256bcc93d519e0d2"
+      },
+      "cases": 61,
+      "methods": 36,
+      "newCases": 29,
+      "newMethods": 9
+    }
+  ],
+  "qualifiedSourceFiles": {
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/N64RomAudioCatalog.cs": "8234c8c4e79e5bc4a6458577aaac401a20650a6a7e7be72b9703b7de3602b8d0",
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/N64RomAudioSession.cs": "e16aa19729a77a5a2cecd303db6ccedbe67459c35898653086ddbbf26c913728",
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/AudioSourceInput.cs": "5a46b6867f569760ba4b45fb2b1e3949af1b5912dc80cdb5dce997a5d505c11d",
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/AudioSourceReadStream.cs": "d25898bdc579776b5d26075d5e21225964f568d3fb1e7a9fa1c62c944b7d9b5c",
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/AssetInputRetirement.cs": "b0b5fc51d6505bf15dfecfb3c29486c1818fc6b99826bb1f10d0f6ebb6739c68",
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/AssetSource.cs": "82cbb6883484544a17b4071f587b5b96518bc6fb3b219e200690d7e563540ee8",
+    "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Core/IO/BorrowedReadOnlyRangeStream.cs": "f10643e57d60711d9e8e830c361748b6aa62149931ded955f59ead34ca5e70d6",
+    "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Core/IO/SeekableInputSnapshot.cs": "9ccdc976ad0867bb544a7ef7065aa55fd66ef91295dee959717b27c42f8bfaec",
+    "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Core/IO/SourceReadObservationStream.cs": "0e0de51bfc7e4696aafd816a9f0f9f7a50dbd2ee633045224c12d1012c792678",
+    "C:/dev/Multitool/NeversoftMultitool/shared/Multitool.Shared/src/Slfx77.Multitool.Core/Media/MediaInputOwner.cs": "124882d43f367b776621dd28cee08b9e81f277dd9fa1a1a35ea5895c3739c51d",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64RomAudioSourceInputTests.cs": "da1ca3af3335e20f09e870d2d97e333b4bb65fa8a085ab50a62f4d0b57f4c987",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64RomAudioSessionTests.cs": "f36180a00db876dffd60cb1369cb2f150bee36f2cdc33942bed80d3a0fb61aa2",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceInputBoundedAdmissionTests.cs": "4b806ba6dc146c8dd0d74c4dc6ef986f973a9f449883b065f14459d55c01941e",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceReadStreamTests.cs": "f5a90a70a965c68c8057cdb5f703423019cd1c0ba55d6d51a7f052611bd78f41",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceRetirementTests.cs": "d0db9bc5180365be72ad4cab319ec068d23b33463a619372e3e2da215f30d447",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64RomAudioCatalogTests.cs": "b52cf368b1207241ccaffdaa8e0b535fab983d421ab8b0cb3f8927605f303a0b",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/WavePassThroughTestSource.cs": "17e5d9a44768884712a09e00bae52286a5739d78c99c6be4bd7a34d1e835d802",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagConversionTestStream.cs": "a3e118e8df3bc22da5dd6078b6ccd2b486ca79a1f583da63598dae52485ed7c5",
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/App/Tabs/AudioConverterTabOperations.cs": "05ae45d4707496180a303c0ddef920c46889d418e303ab62376ae4d03f5a9067",
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/SfxSourceExtractor.cs": "29983f4ff564e3eb69b21a55bcbdc5c1349faf3d8836271280ef9ecfdc20c487",
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/SfxCueSheetBatchExporter.cs": "44c5c7a6d453fce7ff6f24814ead13a27c0137ada637c2ae730f61157b8d930a",
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/SfxExtractor.cs": "defdd128bc041ccfa1b9211abf3c239bcf57a66f00e3ba02aad6fa59a7053a71",
+    "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/VabExtractor.cs": "438e0f52a2d3e177e35bdcf099f821e5f2eb541f4252664512d0cf4122645f3a",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxSourceBatchTests.cs": "85944a9f238064ff03e9696b711280ecc82ba6fd20d7226d2ba7477cb66bbcb0",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxCueSheetBatchExporterTests.cs": "45bd926daf9e747155fab5318dfd07db879880980e9143f5fed80a804da9609b",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxCueCancellationTests.cs": "b42cfca63ac0ab5fd65b49edc310f8778258cb474a654a9eb6034a23beeb7784",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxExtractorTempDirectoryTests.cs": "0902fe83d65456daf4e830e15288b4aeffb9074d74ffceeafe21beb90fde7867",
+    "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabSourceInputTests.cs": "690edd73795456415d352ccbaa8ce855b6ccdfafa9cf3d5d01632ca2c3e83212"
+  },
+  "qualification": {
+    "runtime": {
+      "accepted": true,
+      "retained": true,
+      "warnings": 313,
+      "errors": 0,
+      "actionableFindings": 0,
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-rom-and-cue-source-batch-20261020/qualification-background-r1/runtime-build.log.json",
+        "sha256": "e808768d28fdd8f5e712a7e2e870ffc3d0ddd499b5990ce402ed060d908c20fe"
+      },
+      "input": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-rom-and-cue-source-batch-20261020/qualification-background-r1/inputs.json",
+        "sha256": "c2282bab85f1fffa8bdf71e219941be7636c7ac70df2e515fd5b652c13b50c29"
+      },
+      "dllSha256": "2a224f2e73bc307849c3826b71fa4e76d95f3f6e8ad9e7ba254a032f50686764",
+      "retentionBasis": "Runtime source hashes and accepted products remain unchanged; R2 repairs only test style and its scoped M6 source binding. The retained runtime belongs to the original c2282bab input, not a newly built R2 runtime."
+    },
+    "historicalTestsBuild": {
+      "accepted": false,
+      "compilerExitCode": 0,
+      "warnings": 647,
+      "errors": 0,
+      "actionableFindings": 4,
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-rom-and-cue-source-batch-20261020/qualification-background-r1/tests-build.log.json",
+        "sha256": "57c737d601bfec00d39938847dbfd5785d84503b6032bd7a5d39b9ea0d19d217"
+      },
+      "meaning": "Original Full test build compiled but failed source-quality admission on three IDE0011 and one CA1859 findings. It did not authorize a test run; preserved unchanged."
+    },
+    "testRepair": {
+      "sourcePath": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxSourceBatchTests.cs",
+      "sourceSha256": "85944a9f238064ff03e9696b711280ecc82ba6fd20d7226d2ba7477cb66bbcb0",
+      "m6Path": "docs/complexity/sfx-source-batch-20261020.json",
+      "m6Sha256": "916394b0912c2df6f3325286f0c7ceda728e4bfd6a11810f256bcc93d519e0d2",
+      "scope": "Three braced if statements and concrete tuple-array helper parameter/Length; all 29 new SFX cases/9 methods, assertions and data retained."
+    },
+    "testsBuild": {
+      "accepted": true,
+      "compilerExitCode": 0,
+      "warnings": 643,
+      "errors": 0,
+      "actionableFindings": 0,
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-rom-and-cue-source-batch-20261020/qualification-background-r2/tests-build.log.json",
+        "sha256": "9f6fa051564105c97f1d2b4e2d55ed729a6e4065317c6f21d0775b76311fc9db"
+      },
+      "input": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-rom-and-cue-source-batch-20261020/qualification-background-r2/inputs.json",
+        "sha256": "0644bba24204c4c07d9604110355a66fcbadcbc16706f7006fd2068c9b1142b7"
+      }
+    },
+    "focusedTests": {
+      "accepted": true,
+      "cases": 116,
+      "methods": 75,
+      "passed": 116,
+      "failed": 0,
+      "skipped": 0,
+      "durationSeconds": 2.516,
+      "exitCode": 0,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-rom-and-cue-source-batch-20261020/qualification-background-r2/case-result.json",
+        "sha256": "dadcfbe1e89a132b95f93ee029313fb8e136193c784eddded1e57440fbf006cd"
+      }
+    },
+    "portableSourceBinding": {
+      "accepted": true,
+      "uniqueDocuments": 27,
+      "occurrences": 41,
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-rom-and-cue-source-batch-20261020/qualification-background-r2/portable-source-correspondence.json",
+        "sha256": "0b32820e4012111f08cbbdc522d6ac5458946d9f603a37e6b71dfcabc65ec0cb"
+      }
+    },
+    "windows": {
+      "status": "ACTUAL_FOCUSED_PASS",
+      "framework": "net10.0-windows10.0.19041.0",
+      "buildAccepted": true,
+      "sourceBindingAccepted": true,
+      "exitCode": 0,
+      "warnings": 293,
+      "errors": 0,
+      "actionableFindings": 0,
+      "sourceDocuments": 15,
+      "sourceOccurrences": 30,
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-rom-and-cue-source-batch-20261020/qualification-background-r2/windows-build.log.json",
+        "sha256": "8252f83f266e8bd004fb95141186908f373fbf8e17ba6e4f246c8b4f417c3636"
+      },
+      "binding": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-rom-and-cue-source-batch-20261020/qualification-background-r2/windows-source-correspondence.json",
+        "sha256": "7a7ff66e305f99f7b2db1475470d98cca8e97b25c4284c9934042a25d2d5e7d4"
+      },
+      "ownedProcessId": 81988,
+      "processAbsent": true,
+      "sessionExitCode": 0,
+      "lifecycleAuthority": "Root terminal session7040 report; this documentation step started no process."
+    },
+    "nativeGuiAccepted": false,
+    "listeningAccepted": false,
+    "cliAccepted": false,
+    "platformValidationAccepted": false,
+    "applicationAcceptance": false,
+    "releaseReady": false,
+    "focusedQualificationAccepted": true,
+    "publishedBinaryChecksAccepted": false,
+    "wholeRepositoryQualityDebtCleared": false
+  },
+  "guiRouteSourceReview": {
+    "authority": "Root scoped source review after qualification",
+    "newIssueFound": false,
+    "scope": "Changed SFX GUI route remains within existing AudioConverterTabConversionOperation.Task.Run and CaptureInputFailure/retirement ownership. No XAML or new binding change.",
+    "nativeGuiRun": false
+  },
+  "historicalSourceOnlyState": {
+    "n64Record": {
+      "path": "docs/validation/n64-source-rom-input-20261020.json",
+      "previousSha256": "e10f39687f7ea1ef15aada38df95e3072881f0089eb8ee27d2a13fef7074ae4c",
+      "sourceCommit": null,
+      "sourceState": "FROZEN_SOURCE_ONLY_UNBUILT_UNEXECUTED",
+      "qualification": {
+        "status": "UNBUILT_UNEXECUTED",
+        "runtimeBuildAccepted": false,
+        "testsBuildAccepted": false,
+        "focusedTestsAccepted": false,
+        "portableSourceBindingAccepted": false,
+        "windowsBuildAccepted": false,
+        "windowsSourceBindingAccepted": false,
+        "nativeRun": false,
+        "overallAccepted": false
+      },
+      "meaning": "Original candidate record declared UNBUILT/UNEXECUTED. Its then-false gates are historical source-only state, not failed execution and not retroactive passing evidence."
+    },
+    "componentNotesBeforeUpdate": {
+      "docs/n64-source-rom-input-20261020.md": "01864fa250a9dc5ae45a9c7525876e467bbd4f187b83ee6b753d23035d07ec72",
+      "docs/sfx-source-batch-20261020.md": "270f614978cc85ea63d683737ad7cae95f9c797eb78cac0b0f19e05b4196b8de"
+    },
+    "m6BeforeTestStyleRepairSha256": "9e44fbc59419ef1a1a0ece99204f03917f976c752c1eb3dd33f8b025be4fce7d",
+    "m6BeforeTestStyleRepairMeaning": "Original source/span review only, not historical build qualification. The rejected original test-build receipt remains in qualification.historicalTestsBuild unchanged."
+  },
+  "limits": [
+    "N64 new malformed-ROM witnesses qualify complete input reads, retirement, cancellation and one-array admission; they do not establish new valid-game decode/render fidelity.",
+    "SFX generated VAB/KAT fixtures establish byte/stream parity plus independent literal PCM/RIFF/rate/path/accounting expectations; no real-game GUI or listening claim follows.",
+    "Passing focused source-quality gates do not clear inherited warnings or whole-repository quality debt.",
+    "No native GUI interaction, listening, CLI execution, platform/published-binary validation or release was performed by this batch. Raw rejected test-build evidence and all source-only history remain separate.",
+    "This documentation update changes only two component notes and two validation JSON files; no build, Git/index, dependency, source or payload operation is performed."
+  ]
+}
