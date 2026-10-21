@@ -1,0 +1,1731 @@
+{
+  "schemaVersion": 1,
+  "scope": "Exact-source SFX retained-bank batch slice only: six frozen NMT files, ten runtime declarations, nine new test methods, seven new helpers and every nested callback in those selected declarations. No N64-owned source/test body is inspected or reviewed.",
+  "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "baselineHead": "0d1cacca",
+  "baselineAuthority": "Root-provided baseline and callable selection; no Git reads or baseline diff were performed by this artifact author.",
+  "sharedPinAtBaseline": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "wholeProgramReviewComplete": false,
+  "acceptance": {
+    "builds": false,
+    "tests": false,
+    "nativeGui": false,
+    "visualFidelity": false,
+    "release": false
+  },
+  "variables": {
+    "B": "Complete encoded bank bytes captured once, under the existing Array.MaxLength and archive entry limits.",
+    "Q": "Total original cue-sheet bytes, including fully validated/drained tails.",
+    "C": "Total retained parsed cue rows.",
+    "S": "Bank sample metadata rows.",
+    "M": "Total retained resolved cue mappings across usable sheets.",
+    "D": "Total PCM bytes produced across outputs, including repeated cue decodes.",
+    "A": "Successfully published output files.",
+    "H": "Original/usable sheet count as appropriate.",
+    "E": "Total selected encoded extents observed/reread across cue writers, including bytes after early waveform end markers.",
+    "L": "Total/largest filename, relative-path and output-name string extents as appropriate.",
+    "F": "Known exception/retirement-marker graph examined by inherited failure classification/retirement.",
+    "C_meta(B,S),S_meta(S)": "Inherited VAB/KAT metadata enumeration; VAB frame counting may scan encoded waveforms, so this work is not claimed O(S) time.",
+    "C_selected(E,D,S,M),S_selected": "Inherited selected metadata/read/count/PCM/writer costs; existing fixed windows remain, but these algorithms are not newly reviewed or assumed constant.",
+    "C_raw(B,D,S),S_raw": "Inherited complete raw VAB/KAT validation/decoding/output costs.",
+    "C_paths(H,L),S_paths(H,L)": "Existing stable collision-safe stem planning and filesystem path handling.",
+    "C_fixture,S_fixture": "Existing small synthetic builders, stream fixtures, assertions, old byte reference exporters and file operations."
+  },
+  "costProfiles": {
+    "dispatch": {
+      "time": "O(1) format/route checks plus lazy O(H) tuple projection and delegated captureBatch; all unrelated dispatch costs remain inherited.",
+      "space": "Fixed iterator/argument overhead plus delegated captureBatch; no new bank/sheet payload array in this route."
+    },
+    "captureBatch": {
+      "time": "O(B) complete capture/retirement boundary plus resolveBatch and inherited Shared/filesystem/retirement costs.",
+      "space": "Bounded auxiliary copy buffers plus O(C+S+M+H+L) metadata; O(B) temporary bank disk, one current scratch WAV up to its output extent, and accumulated final output O(D+A). ReadBytes-only source backends may retain their existing input allocation."
+    },
+    "resolveBatch": {
+      "time": "O(Q+C+H*S+M) sheet parsing/mapping bookkeeping plus C_meta(B,S), C_paths(H,L), selected/raw writers and inherited failure classification over F. A sample lookup dictionary may be rebuilt per sheet; no O(C+S) total-time claim.",
+      "space": "O(C+S+M+H+L) retained metadata/plans and bounded sheet-read buffers, plus delegated writers/path planning. No whole sheet arrays; the VAB tone prefix has fixed maximum 0x10820 bytes."
+    },
+    "selectedWriter": {
+      "time": "Inherited C_selected(E,D,S,M) for the selected occurrence plus fixed rewind/dispatch/cancellation checks.",
+      "space": "Inherited S_selected and fixed forwarding state; borrowed capture remains owned by captureBatch."
+    },
+    "legacyBytePlan": {
+      "time": "O(Q+C+M+H*S) bookkeeping plus each original byte resolver metadata cost, resolvedBatch and inherited writers.",
+      "space": "O(C+S+M+H+L) plans/metadata plus original borrowed bank/sheet arrays and existing writer costs; no new source capture."
+    },
+    "resolvedBatch": {
+      "time": "O(H+M+A) bookkeeping plus C_paths(H,L), cuePublication and existing filesystem operations.",
+      "space": "O(H+L) planned stems/results plus one current cue scratch output; supplied plans/bank remain borrowed."
+    },
+    "constantForward": {
+      "time": "O(1) forwarding plus delegated cuePublication.",
+      "space": "O(1) added state plus delegated cost."
+    },
+    "cuePublication": {
+      "time": "O(M+A) iteration/accounting plus inherited selected or byte writers, path operations, file checks/moves and scratch cleanup.",
+      "space": "O(L) local path/result state plus one current scratch WAV and inherited writer buffers; earlier published outputs remain on disk."
+    },
+    "rawSourceForward": {
+      "time": "Existing complete capture/retirement plus rawPrepared; no additional capture.",
+      "space": "Existing snapshot/buffers/disk plus rawPrepared; borrowed source lease remains caller-owned."
+    },
+    "rawPrepared": {
+      "time": "Inherited C_raw(B,D,S) plus fixed error-result/cancellation policy.",
+      "space": "Inherited S_raw, existing bounded PCM windows and outputs; no extra bank capture."
+    },
+    "sheetProjection": {
+      "time": "O(1) reference/tuple or input-record projection per callback; downstream planning and enumeration are separate.",
+      "space": "O(1) per yielded record; aggregate H records belong to callers."
+    },
+    "fixedProjection": {
+      "time": "O(1) property/null predicate per element.",
+      "space": "O(1)."
+    },
+    "sheetParseCallback": {
+      "time": "O(q+c) for the current sheet bytes/rows, including complete tail validation; existing source reads and cancellation wrapper costs are delegated.",
+      "space": "O(c) parsed rows plus fixed record/tail buffers; no complete encoded sheet array."
+    },
+    "boundedSyntheticTest": {
+      "time": "C_fixture plus actual capture/resolution/legacy reference/writer costs and O(D+Q+B+A+L) file/byte/assertion work where used. Fixtures are small and fixed, but delegated algorithms are not assumed constant.",
+      "space": "S_fixture plus small fixture/reference arrays, generated outputs, selected operation metadata and comparison buffers."
+    },
+    "boundedTestCallback": {
+      "time": "Bounded test callback body plus the enclosing test/helper delegated fixture/assertion/source/file costs; no new runtime algorithm qualification.",
+      "space": "Enclosing bounded test/helper costs; callback capture/forwarding adds fixed state."
+    },
+    "syntheticFixture": {
+      "time": "O(B+Q+C+H) for the small authored fixture construction used by that helper.",
+      "space": "O(B+Q+C+H) authored fixture arrays/records; no game corpus data."
+    },
+    "legacyReference": {
+      "time": "Inherited old byte batch/raw exporter costs over borrowed fixtures and actual generated output.",
+      "space": "Existing old byte resolver/decoder/output costs, used only as an unexecuted test reference."
+    },
+    "sheetIterator": {
+      "time": "O(H) actual lazy enumeration plus supplied observation callback costs.",
+      "space": "O(1) iterator state beyond the borrowed sheet list and observation closure."
+    },
+    "outputParity": {
+      "time": "O(A log A * L + D) relative-name sorting and complete WAV-byte comparisons plus filesystem costs.",
+      "space": "O(A+L+max individual WAV bytes) names/comparison arrays; reference/generated files remain on disk."
+    },
+    "literalOutputCheck": {
+      "time": "O(A log A * L + D) actual path/header/count/literal PCM checks plus filesystem costs.",
+      "space": "O(A+L+max individual WAV bytes) paths, identities and one loaded WAV; expected tiny arrays are test fixtures."
+    }
+  },
+  "assumptions": [
+    "One bank capture and original cursor close precede lazy sheet enumeration. Each complete sheet parses/retires before metadata or output; original source/archive leases remain borrowed through completed marked retirement.",
+    "Parsed rows/sample descriptors/mappings use O(C+S+M) metadata storage, with sheet/name bookkeeping additional. Complete capture still requires O(B) temporary disk; bounded memory is not a zero-storage or zero-reread claim.",
+    "Ordinary retired unreadable/malformed sheets retain compatibility. Cancellation or known pending retirement escapes without raw fallback/output. Temporary AggregateException classification does not cache the original error before enclosing snapshot markers publish.",
+    "VAB one-based indices and cue-adjusted rates, KAT zero-based direct mapping and conservative fallback, true-sheet-only selection, single/multiple-sheet layout, stable collision stems and checked partial-success counts retain existing policies.",
+    "Raw fallback happens once from the same capture when no true sheet resolves. Existing no-sheet dispatch, direct overwrite behavior and physical renamed .wav interpretation are retained; no new source-identity output protection is introduced.",
+    "Unique invocation scratch is the only scratch tree removed. Earlier completed outputs and legacy __sfx_tmp sentinels remain governed by existing publication/cancellation behavior.",
+    "The new tests combine byte/source parity with independent literal paths/counts/RIFF/PCM/rates, source closure and failure-order observations. Source inventory does not establish runner discovery, passing tests or native acceptance."
+  ],
+  "externalCosts": [
+    "Existing AudioSourceInput/SeekableInputSnapshot/AssetInputRetirement ownership, bounded copying, capture storage, source-backend buffering, cancellation/read observation and retry marker traversal remain inherited.",
+    "Existing cue grammar, metadata enumeration, VAB frame counting, SPU/AICA/PCM writers, byte export APIs, name planning, filesystem/OS/runtime/GC costs remain external; no codec algorithm or whole-program review is claimed.",
+    "All SDK/analyzer/build/test/native/GUI/corpus/network/Git execution is outside this artifact. Historical complexity artifacts and the parent-owned Markdown note are unchanged."
+  ],
+  "callableSpanRule": "Raw unnormalized UTF-8 declaration bytes from first modifier through closing brace or expression semicolon; XML/test attributes excluded. Each body has its own exact AST span/hash; arrow-body spans follow the grammar and omit a declaration semicolon when outside that node. All descendant lambda/anonymous-method callbacks in selected declarations are independently bound with body spans. Display signatures collapse whitespace only.",
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTabOperations.cs",
+      "sha256": "05ae45d4707496180a303c0ddef920c46889d418e303ab62376ae4d03f5a9067",
+      "bytes": 46684,
+      "changedOrNewCallables": [
+        {
+          "name": "ConvertFile(AudioFileEntry entry, string outputDir, int vabSampleRate, string outputStem, MidiRenderOptions? midiOptions = null, CancellationToken cancellationToken = default)",
+          "kind": "method_declaration",
+          "line": 666,
+          "endLine": 715,
+          "byteOffset": 29383,
+          "byteLength": 2388,
+          "sha256": "5fd647c94d364fc8a1f802a196864306bea11cdca44ddf92e6f44e40c402ab48",
+          "body": {
+            "kind": "block",
+            "line": 673,
+            "endLine": 715,
+            "byteOffset": 29652,
+            "byteLength": 2119,
+            "sha256": "3dd610836b88cd1f2d75e8b261701d61b862967c51f1fbb7835799b048dfae9b"
+          },
+          "costProfile": "dispatch",
+          "scopeNote": "Only VAB/KAT rows with owned cue sheets select the retained batch route using a lazy tuple projection. No-sheet raw routes and unrelated dispatch algorithms remain inherited. Removed array helpers are listed separately."
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "ConvertFile.callback1",
+          "kind": "lambda_expression",
+          "line": 701,
+          "endLine": 701,
+          "byteOffset": 31138,
+          "byteLength": 74,
+          "sha256": "964146d6e7c18654710b0fef69b7a4a99afe72818afcc3d79b648a47b3b931b8",
+          "body": {
+            "kind": "tuple_expression",
+            "line": 701,
+            "endLine": 701,
+            "byteOffset": 31156,
+            "byteLength": 56,
+            "sha256": "3e9e4536a1c2f7969a11601da7a45f33b28c5a42e998de10803f130fe9d08f0c"
+          },
+          "costProfile": "sheetProjection",
+          "enclosingCallableByteOffset": 29383
+        }
+      ],
+      "parserErrorsOrRecovery": [],
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/SfxSourceExtractor.cs",
+      "sha256": "29983f4ff564e3eb69b21a55bcbdc5c1349faf3d8836271280ef9ecfdc20c487",
+      "bytes": 16122,
+      "changedOrNewCallables": [
+        {
+          "name": "ExtractBankToWav(AssetSource bankSource, string bankFormat, IEnumerable<(string FileName, string RelativePath, AssetSource Source)> sheets, string stem, string outputDir, int sampleRate, CancellationToken cancellationToken)",
+          "kind": "method_declaration",
+          "line": 25,
+          "endLine": 57,
+          "byteOffset": 2042,
+          "byteLength": 1403,
+          "sha256": "a5d397b5e74d2973b9f2035d7651bff86959ef0429424ef90597d2b1de63c230",
+          "body": {
+            "kind": "block",
+            "line": 28,
+            "endLine": 57,
+            "byteOffset": 2321,
+            "byteLength": 1124,
+            "sha256": "3b08cc92a9c751612e037c93a2974a4ca7d8c61d10fe6fcaa33c1f10f1f40818"
+          },
+          "costProfile": "captureBatch",
+          "scopeNote": "One capped complete bank snapshot; original cursor retirement precedes sheet enumeration. Final snapshot retirement retains the original failure or completed result under existing markers."
+        },
+        {
+          "name": "ExtractCapturedBank(Stream bank, string bankFormat, IEnumerable<(string FileName, string RelativePath, AssetSource Source)> sheets, string stem, string outputDir, int sampleRate, CancellationToken cancellationToken)",
+          "kind": "method_declaration",
+          "line": 68,
+          "endLine": 127,
+          "byteOffset": 4322,
+          "byteLength": 2959,
+          "sha256": "841b4210de1200e09508fbc298690194093e07564b11a24f09e8a6dae1f03fba",
+          "body": {
+            "kind": "block",
+            "line": 71,
+            "endLine": 127,
+            "byteOffset": 4592,
+            "byteLength": 2689,
+            "sha256": "d070d2364c48c92997b3c9cdf2e377397bc450893e79081250f255b6a5908920"
+          },
+          "costProfile": "resolveBatch",
+          "scopeNote": "All original sheets parse and retire before bank metadata or output. Ordinary retired sheet failures are ignored; cancellation/marked retirement escapes. Temporary AggregateException classifies retirement without caching the original error before enclosing snapshot markers publish. One metadata descriptor and resolved plans serve the batch; no true sheet selects one raw fallback from the same capture."
+        },
+        {
+          "name": "ExtractCapturedSampleToWav(Stream bank, string bankFormat, SfxCueMapping mapping, string stem, string outputDir, CancellationToken cancellationToken)",
+          "kind": "method_declaration",
+          "line": 137,
+          "endLine": 158,
+          "byteOffset": 8142,
+          "byteLength": 891,
+          "sha256": "e09d88ed64884a1b516ea5c14a6fc34af39f94b18210ec2cbc8b425db31d5a3c",
+          "body": {
+            "kind": "block",
+            "line": 139,
+            "endLine": 158,
+            "byteOffset": 8328,
+            "byteLength": 705,
+            "sha256": "22b70d775883232a92be0cdc0e415647bc0513a6528c990c41502c3a7ec41894"
+          },
+          "costProfile": "selectedWriter",
+          "scopeNote": "Rewinds the borrowed bank and invokes existing selected stream writers. Ordinary per-sample failures retain legacy null policy; an actually canceled token escapes. Source/capture ownership is unchanged."
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "ExtractCapturedBank.callback1",
+          "kind": "lambda_expression",
+          "line": 78,
+          "endLine": 79,
+          "byteOffset": 4915,
+          "byteLength": 125,
+          "sha256": "e1ebe0cc481a647c0953a956c132d35152560c5e66a8876dba8cfb81b6d71ce4",
+          "body": {
+            "kind": "conditional_expression",
+            "line": 79,
+            "endLine": 79,
+            "byteOffset": 4944,
+            "byteLength": 96,
+            "sha256": "3547b863a14611891ff4489b3a67992afa3444246f8eb3cd08f5cb2cacdb430b"
+          },
+          "costProfile": "sheetParseCallback",
+          "enclosingCallableByteOffset": 4322
+        },
+        {
+          "name": "ExtractCapturedBank.callback2",
+          "kind": "lambda_expression",
+          "line": 110,
+          "endLine": 110,
+          "byteOffset": 6544,
+          "byteLength": 41,
+          "sha256": "83c5dae94b5a1948d9dca3b7577aeae852a9b9a34b607fd138ce34afdec746f1",
+          "body": {
+            "kind": "is_pattern_expression",
+            "line": 110,
+            "endLine": 110,
+            "byteOffset": 6562,
+            "byteLength": 23,
+            "sha256": "4dde0e2952cef0c6584b70060ba184bbe3fdb525ed5d8ce1a40e9530f732cd65"
+          },
+          "costProfile": "fixedProjection",
+          "enclosingCallableByteOffset": 4322
+        }
+      ],
+      "parserErrorsOrRecovery": [],
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/SfxCueSheetBatchExporter.cs",
+      "sha256": "44c5c7a6d453fce7ff6f24814ead13a27c0137ada637c2ae730f61157b8d930a",
+      "bytes": 6751,
+      "changedOrNewCallables": [
+        {
+          "name": "TryExtractToWav(IReadOnlyList<SfxCueSheetBatchInput> sheets, string bankStem, SfxExtractor.SfxBankBytes bank, string outputDir, [NotNullWhen(true)] out AudioConvertResult? result, CancellationToken cancellationToken)",
+          "kind": "method_declaration",
+          "line": 33,
+          "endLine": 62,
+          "byteOffset": 2349,
+          "byteLength": 1422,
+          "sha256": "449ce273a5b25f1556a999ce03da4b951253406bb5d72f133f52d7f4519f0428",
+          "body": {
+            "kind": "block",
+            "line": 40,
+            "endLine": 62,
+            "byteOffset": 2647,
+            "byteLength": 1124,
+            "sha256": "c11fac39a0bb0ec51a36f2fd114ab8fe98dc9fc7b228c05b65f4a21321010438"
+          },
+          "costProfile": "legacyBytePlan",
+          "scopeNote": "The cancellable byte route retains each resolved plan once and forwards to shared layout/publication logic; caller byte arrays remain borrowed. The no-token overload is unchanged and excluded."
+        },
+        {
+          "name": "TryExtractResolvedToWav(IReadOnlyList<(string FileName, string RelativePath, SfxExtractionPlan Plan)> resolved, string bankStem, Stream? preparedBank, string outputDir, [NotNullWhen(true)] out AudioConvertResult? result, CancellationToken cancellationToken)",
+          "kind": "method_declaration",
+          "line": 73,
+          "endLine": 122,
+          "byteOffset": 4759,
+          "byteLength": 1987,
+          "sha256": "3ad2fc49488214cd8bf11ba2354fb13e9ba5dbaa338d953d43c07eb344bf791a",
+          "body": {
+            "kind": "block",
+            "line": 80,
+            "endLine": 122,
+            "byteOffset": 5098,
+            "byteLength": 1648,
+            "sha256": "3506b159c258b64cbfe31718a84d117ebc780db2157864261e36f2c73867f997"
+          },
+          "costProfile": "resolvedBatch",
+          "scopeNote": "Preserves true-sheet-only selection, flat single-sheet versus planned multiple-sheet directories, checked counts and first-error/partial-success policy. Prepared bank is borrowed through every output."
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "TryExtractToWav.callback1",
+          "kind": "lambda_expression",
+          "line": 53,
+          "endLine": 53,
+          "byteOffset": 3345,
+          "byteLength": 41,
+          "sha256": "83c5dae94b5a1948d9dca3b7577aeae852a9b9a34b607fd138ce34afdec746f1",
+          "body": {
+            "kind": "is_pattern_expression",
+            "line": 53,
+            "endLine": 53,
+            "byteOffset": 3363,
+            "byteLength": 23,
+            "sha256": "4dde0e2952cef0c6584b70060ba184bbe3fdb525ed5d8ce1a40e9530f732cd65"
+          },
+          "costProfile": "fixedProjection",
+          "enclosingCallableByteOffset": 2349
+        },
+        {
+          "name": "TryExtractResolvedToWav.callback1",
+          "kind": "lambda_expression",
+          "line": 96,
+          "endLine": 96,
+          "byteOffset": 5582,
+          "byteLength": 76,
+          "sha256": "b02581ae0c2b99e74ac99a9b29a1fe7690dd316375003445c44a60ebfb25ab05",
+          "body": {
+            "kind": "object_creation_expression",
+            "line": 96,
+            "endLine": 96,
+            "byteOffset": 5598,
+            "byteLength": 60,
+            "sha256": "3e3cbc69ceb2d5d3cea46056a0dc6251c0a671d0b46d9a3b5d5e3439a7bb32d7"
+          },
+          "costProfile": "sheetProjection",
+          "enclosingCallableByteOffset": 4759
+        }
+      ],
+      "parserErrorsOrRecovery": [],
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/SfxExtractor.cs",
+      "sha256": "defdd128bc041ccfa1b9211abf3c239bcf57a66f00e3ba02aad6fa59a7053a71",
+      "bytes": 16467,
+      "changedOrNewCallables": [
+        {
+          "name": "ExtractToWavCore(SfxExtractionPlan plan, string stem, string outputDir, CancellationToken cancellationToken)",
+          "kind": "method_declaration",
+          "line": 194,
+          "endLine": 196,
+          "byteOffset": 12515,
+          "byteLength": 230,
+          "sha256": "f3fb46625dd62d710e81f8c2d4e73eddb6f09940fafa1aa61bd7a4bca83afdc5",
+          "body": {
+            "kind": "arrow_expression_clause",
+            "line": 195,
+            "endLine": 196,
+            "byteOffset": 12668,
+            "byteLength": 76,
+            "sha256": "cc32876f86a2244205054e1ec5edeeeed1e8852defe2769ef13b5316ac002333"
+          },
+          "costProfile": "constantForward",
+          "scopeNote": "The four-argument signature forwards with null prepared bank; the five-argument implementation preserves unique scratch ownership, ordered cue names, cancellation before moves and earlier published outputs."
+        },
+        {
+          "name": "ExtractToWavCore(SfxExtractionPlan plan, string stem, string outputDir, Stream? preparedBank, CancellationToken cancellationToken)",
+          "kind": "method_declaration",
+          "line": 206,
+          "endLine": 257,
+          "byteOffset": 13629,
+          "byteLength": 2289,
+          "sha256": "117dee467421fdd38d17bd72d6683afa907b6ea5dc8e0ba4c1135e8d29f9e095",
+          "body": {
+            "kind": "block",
+            "line": 208,
+            "endLine": 257,
+            "byteOffset": 13809,
+            "byteLength": 2109,
+            "sha256": "6ef0ab439cd33c12554027d9ab975e7354b3f16407d6328e6beb23713f21900f"
+          },
+          "costProfile": "cuePublication",
+          "scopeNote": "The four-argument signature forwards with null prepared bank; the five-argument implementation preserves unique scratch ownership, ordered cue names, cancellation before moves and earlier published outputs."
+        }
+      ],
+      "nestedCallbackBindings": [],
+      "parserErrorsOrRecovery": [],
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/VabExtractor.cs",
+      "sha256": "438e0f52a2d3e177e35bdcf099f821e5f2eb541f4252664512d0cf4122645f3a",
+      "bytes": 32968,
+      "changedOrNewCallables": [
+        {
+          "name": "ExtractSourceToWav(AssetSource source, string stem, string outputDir, int sampleRate = DefaultSampleRate, CancellationToken cancellationToken = default)",
+          "kind": "method_declaration",
+          "line": 266,
+          "endLine": 269,
+          "byteOffset": 13005,
+          "byteLength": 354,
+          "sha256": "a752d43026d93d3a57e519fc512d78397bb6b41b02b58ab81bf7fc96dba052a3",
+          "body": {
+            "kind": "arrow_expression_clause",
+            "line": 267,
+            "endLine": 269,
+            "byteOffset": 13200,
+            "byteLength": 158,
+            "sha256": "cf782c6ed9a5a090deefbdef0ddc27fc26ca53a9c0e481a14fdbbad3c82ea7be"
+          },
+          "costProfile": "rawSourceForward",
+          "scopeNote": "Forwards the existing capture owner to the factored prepared VAB policy; no second bank capture."
+        },
+        {
+          "name": "ExtractPreparedToWav(Stream stream, string stem, string outputDir, int sampleRate, CancellationToken cancellationToken)",
+          "kind": "method_declaration",
+          "line": 278,
+          "endLine": 291,
+          "byteOffset": 14146,
+          "byteLength": 611,
+          "sha256": "ebce5ce37b321a2da1a0aa4fddce60122fd304ece2720d577678fd446fc56c17",
+          "body": {
+            "kind": "block",
+            "line": 280,
+            "endLine": 291,
+            "byteOffset": 14315,
+            "byteLength": 442,
+            "sha256": "76536ee0cb46156a8691faef5213170b104c3168d3cf5dbf8370ed4932597f9d"
+          },
+          "costProfile": "rawPrepared",
+          "scopeNote": "Keeps the prior VAB decoder/output error-result normalization and cancellation behavior over a caller-owned prepared stream."
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "ExtractSourceToWav.callback1",
+          "kind": "lambda_expression",
+          "line": 269,
+          "endLine": 269,
+          "byteOffset": 13252,
+          "byteLength": 86,
+          "sha256": "9a18df3ccf7759b47de9d96caad6490a416c34cb9f7fd17924701ed8bd969a75",
+          "body": {
+            "kind": "invocation_expression",
+            "line": 269,
+            "endLine": 269,
+            "byteOffset": 13262,
+            "byteLength": 76,
+            "sha256": "068b46f8eccd408929ecf728223dc8edad21b46f52d901fd36df59290a9f5da9"
+          },
+          "costProfile": "rawPrepared",
+          "enclosingCallableByteOffset": 13005
+        }
+      ],
+      "parserErrorsOrRecovery": [],
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxSourceBatchTests.cs",
+      "sha256": "85944a9f238064ff03e9696b711280ecc82ba6fd20d7226d2ba7477cb66bbcb0",
+      "bytes": 38049,
+      "changedOrNewCallables": [
+        {
+          "name": "SourceBatchPreservesOriginalBytesLayoutsAndCounts(string format, string mode)",
+          "kind": "method_declaration",
+          "line": 30,
+          "endLine": 96,
+          "byteOffset": 1207,
+          "byteLength": 3167,
+          "sha256": "5bdccaefd5391eb32ea40b276a871d5045c697d1b62f59658a6987d89e25b7b1",
+          "body": {
+            "kind": "block",
+            "line": 31,
+            "endLine": 96,
+            "byteOffset": 1301,
+            "byteLength": 3073,
+            "sha256": "983851445607aaf23c419229d560c1f1f6208246ed178464e3ecca5a7f8f92ba"
+          },
+          "costProfile": "boundedSyntheticTest",
+          "scopeNote": "New bounded synthetic regression/helper source; test attributes contribute inventory only, and no execution or native acceptance is inferred."
+        },
+        {
+          "name": "CapturePrecedesSheetEnumerationAndRemainsStable(string format)",
+          "kind": "method_declaration",
+          "line": 103,
+          "endLine": 155,
+          "byteOffset": 4703,
+          "byteLength": 2580,
+          "sha256": "e5d804852d8c2ecd59879e0a9a999d0f93b97071780608c3539ad0cbdad4e2ba",
+          "body": {
+            "kind": "block",
+            "line": 104,
+            "endLine": 155,
+            "byteOffset": 4782,
+            "byteLength": 2501,
+            "sha256": "f687b11a04238ee3a972c5f9eb971b3fec6495411b179c12660506db40ee4f13"
+          },
+          "costProfile": "boundedSyntheticTest",
+          "scopeNote": "New bounded synthetic regression/helper source; test attributes contribute inventory only, and no execution or native acceptance is inferred."
+        },
+        {
+          "name": "BankCaptureFailurePreservesIdentityAndClosePriority(bool closeFails)",
+          "kind": "method_declaration",
+          "line": 162,
+          "endLine": 198,
+          "byteOffset": 7581,
+          "byteLength": 1918,
+          "sha256": "1682a279265493d825871e26f73e78ad8238f27b15b7c66bf66fdd611890ec3a",
+          "body": {
+            "kind": "block",
+            "line": 163,
+            "endLine": 198,
+            "byteOffset": 7672,
+            "byteLength": 1827,
+            "sha256": "c0342c6cc36110700686ddd3e0b136fe66d0b505ce9d66a444726cec1753cd0f"
+          },
+          "costProfile": "boundedSyntheticTest",
+          "scopeNote": "New bounded synthetic regression/helper source; test attributes contribute inventory only, and no execution or native acceptance is inferred."
+        },
+        {
+          "name": "OrdinarySheetFailuresPreserveOtherResolvedSheets(bool lateRead)",
+          "kind": "method_declaration",
+          "line": 205,
+          "endLine": 250,
+          "byteOffset": 9836,
+          "byteLength": 2513,
+          "sha256": "fe7932b9b8b5578b0391f3cab19f93948cc7aee4ffc11d1e8c17abbf4ba57536",
+          "body": {
+            "kind": "block",
+            "line": 206,
+            "endLine": 250,
+            "byteOffset": 9916,
+            "byteLength": 2433,
+            "sha256": "6f3c5e5c8aaf17b1ec03a82730d36c29355c09763f8fb0e13fcc5c3a945dca73"
+          },
+          "costProfile": "boundedSyntheticTest",
+          "scopeNote": "New bounded synthetic regression/helper source; test attributes contribute inventory only, and no execution or native acceptance is inferred."
+        },
+        {
+          "name": "MalformedBankMetadataKeepsOriginalFallbackAndFailure(string format, bool truncatedTable)",
+          "kind": "method_declaration",
+          "line": 260,
+          "endLine": 326,
+          "byteOffset": 12842,
+          "byteLength": 3197,
+          "sha256": "82783be589061817f6c68fb01357c66fee6ea3c920a6f2129bc9322f26c4e1b3",
+          "body": {
+            "kind": "block",
+            "line": 261,
+            "endLine": 326,
+            "byteOffset": 12947,
+            "byteLength": 3092,
+            "sha256": "5d9c8bda0c11a696fbb8d95fa1dec4cbd23399678c8a163a61f0795d284b33ac"
+          },
+          "costProfile": "boundedSyntheticTest",
+          "scopeNote": "New bounded synthetic regression/helper source; test attributes contribute inventory only, and no execution or native acceptance is inferred."
+        },
+        {
+          "name": "CancellationNeverSelectsFallbackOrPublishesOutput(string phase)",
+          "kind": "method_declaration",
+          "line": 334,
+          "endLine": 376,
+          "byteOffset": 16363,
+          "byteLength": 2084,
+          "sha256": "a5169c496795d3308507ac8289ca5d1af80b7c3f0bfa77724736ac91d0324662",
+          "body": {
+            "kind": "block",
+            "line": 335,
+            "endLine": 376,
+            "byteOffset": 16443,
+            "byteLength": 2004,
+            "sha256": "1692a8049fdb9f39cb733557ceb2b9d263de568ac37dda9cf0fb63c9280e5be4"
+          },
+          "costProfile": "boundedSyntheticTest",
+          "scopeNote": "New bounded synthetic regression/helper source; test attributes contribute inventory only, and no execution or native acceptance is inferred."
+        },
+        {
+          "name": "LaterPublicationFailurePreservesCompletedCueAndLegacyScratch(string format)",
+          "kind": "method_declaration",
+          "line": 383,
+          "endLine": 416,
+          "byteOffset": 18739,
+          "byteLength": 2153,
+          "sha256": "27c1fae34476f4c73deee9c56f49b8a51f4ca610a3728e999dba73a14a681cc0",
+          "body": {
+            "kind": "block",
+            "line": 384,
+            "endLine": 416,
+            "byteOffset": 18831,
+            "byteLength": 2061,
+            "sha256": "d15bd6418d244652dac3c9b6590bf453e7096df3b4a92a81206cfbbfc54da33d"
+          },
+          "costProfile": "boundedSyntheticTest",
+          "scopeNote": "New bounded synthetic regression/helper source; test attributes contribute inventory only, and no execution or native acceptance is inferred."
+        },
+        {
+          "name": "SheetCloseFailureRetainsSourceLastOrderAndRetry()",
+          "kind": "method_declaration",
+          "line": 420,
+          "endLine": 468,
+          "byteOffset": 21042,
+          "byteLength": 2742,
+          "sha256": "a7f0378048dc75fdb707c4a899db184e73396db378f60e7a37104b3e739c4017",
+          "body": {
+            "kind": "block",
+            "line": 421,
+            "endLine": 468,
+            "byteOffset": 21114,
+            "byteLength": 2670,
+            "sha256": "cad8e141957d05a11ff6085e95fcf53d8eacd6947bbe7219cddff2b6e13dea09"
+          },
+          "costProfile": "boundedSyntheticTest",
+          "scopeNote": "New bounded synthetic regression/helper source; test attributes contribute inventory only, and no execution or native acceptance is inferred."
+        },
+        {
+          "name": "RenamedPhysicalVabKeepsRawFallbackAndOriginalBytes()",
+          "kind": "method_declaration",
+          "line": 472,
+          "endLine": 516,
+          "byteOffset": 23938,
+          "byteLength": 2754,
+          "sha256": "f67b8ce79b16b2c1c5ec14ab761ff179e5c12254b73460d19290524f1059dcf7",
+          "body": {
+            "kind": "block",
+            "line": 473,
+            "endLine": 516,
+            "byteOffset": 24013,
+            "byteLength": 2679,
+            "sha256": "dfd3303e13842d656351cc371e886a07317fa0b32db1265d820511bcbc7c1e48"
+          },
+          "costProfile": "boundedSyntheticTest",
+          "scopeNote": "New bounded synthetic regression/helper source; test attributes contribute inventory only, and no execution or native acceptance is inferred."
+        },
+        {
+          "name": "CreateBank(string format)",
+          "kind": "method_declaration",
+          "line": 521,
+          "endLine": 538,
+          "byteOffset": 26988,
+          "byteLength": 634,
+          "sha256": "dffc5886aa794b219799673d47cf083af6aee699c438bb619db16894fb163d7a",
+          "body": {
+            "kind": "block",
+            "line": 522,
+            "endLine": 538,
+            "byteOffset": 27040,
+            "byteLength": 582,
+            "sha256": "5d923256f6d327ea12478d54fb2b3373b7c256a464ac70e9c1305ba9f5d3ce6a"
+          },
+          "costProfile": "syntheticFixture",
+          "scopeNote": "New bounded synthetic regression/helper source; test attributes contribute inventory only, and no execution or native acceptance is inferred."
+        },
+        {
+          "name": "CreateSheets(string format, string mode)",
+          "kind": "method_declaration",
+          "line": 544,
+          "endLine": 567,
+          "byteOffset": 28007,
+          "byteLength": 1276,
+          "sha256": "76a221f28dc9b193e36fca5c97c0b16accba531688e70ba9b2756d75c6fcc3e0",
+          "body": {
+            "kind": "block",
+            "line": 545,
+            "endLine": 567,
+            "byteOffset": 28091,
+            "byteLength": 1192,
+            "sha256": "52ca4d196c899b9c30bbe76a7244681b7163cc7a0f3bdb8a7975bc81cd491e19"
+          },
+          "costProfile": "syntheticFixture",
+          "scopeNote": "New bounded synthetic regression/helper source; test attributes contribute inventory only, and no execution or native acceptance is inferred."
+        },
+        {
+          "name": "CreateCues(string format, int[] samples, byte note = 60)",
+          "kind": "method_declaration",
+          "line": 574,
+          "endLine": 579,
+          "byteOffset": 29766,
+          "byteLength": 300,
+          "sha256": "f480ae020370fc69c24ec64e2c39b270edcffa9261ad78360a84cedc21ab066c",
+          "body": {
+            "kind": "block",
+            "line": 575,
+            "endLine": 579,
+            "byteOffset": 29849,
+            "byteLength": 217,
+            "sha256": "8795c7e280ee0487f1ce82a025db663283a5f1de363aea2b4b41b65a94e8c8c3"
+          },
+          "costProfile": "syntheticFixture",
+          "scopeNote": "New bounded synthetic regression/helper source; test attributes contribute inventory only, and no execution or native acceptance is inferred."
+        },
+        {
+          "name": "ExportBytes(byte[] bank, string format, SfxCueSheetBatchInput[] sheets, string stem, string outputDirectory, int sampleRate)",
+          "kind": "method_declaration",
+          "line": 589,
+          "endLine": 601,
+          "byteOffset": 30717,
+          "byteLength": 635,
+          "sha256": "0aaea317f05cd113ac4fd67fb2e3d6c220fbb1a2fba9d661f809235197bdc935",
+          "body": {
+            "kind": "block",
+            "line": 591,
+            "endLine": 601,
+            "byteOffset": 30888,
+            "byteLength": 464,
+            "sha256": "b78c7b8716cd50225ed2e68eb6fe20e069639d5a806c79874c6ea7ce43fa41ad"
+          },
+          "costProfile": "legacyReference",
+          "scopeNote": "New bounded synthetic regression/helper source; test attributes contribute inventory only, and no execution or native acceptance is inferred."
+        },
+        {
+          "name": "ObserveSheets((string FileName, string RelativePath, AssetSource Source)[] sheets, Action<int> observe)",
+          "kind": "method_declaration",
+          "line": 607,
+          "endLine": 616,
+          "byteOffset": 31794,
+          "byteLength": 391,
+          "sha256": "0dd7d5a8043b23951cd1daaeb5b5b11ce457d52ee46fe352271e1233d647cd13",
+          "body": {
+            "kind": "block",
+            "line": 609,
+            "endLine": 616,
+            "byteOffset": 31998,
+            "byteLength": 187,
+            "sha256": "53b5fa02771eb04837564d08f10a4a7b6835dcab13de74367fd3ac3e19c4b566"
+          },
+          "costProfile": "sheetIterator",
+          "scopeNote": "New bounded synthetic regression/helper source; test attributes contribute inventory only, and no execution or native acceptance is inferred."
+        },
+        {
+          "name": "AssertOutputParity(string expectedDirectory, string actualDirectory)",
+          "kind": "method_declaration",
+          "line": 621,
+          "endLine": 634,
+          "byteOffset": 32482,
+          "byteLength": 814,
+          "sha256": "9bf75faf7165a6661814a58d4a13dd0df4fabbcbb52cb726d8a2c49725260dd8",
+          "body": {
+            "kind": "block",
+            "line": 622,
+            "endLine": 634,
+            "byteOffset": 32575,
+            "byteLength": 721,
+            "sha256": "3c84568b545dd96f43ee41201322604b6c1298f627f616c98d95b1341286124d"
+          },
+          "costProfile": "outputParity",
+          "scopeNote": "New bounded synthetic regression/helper source; test attributes contribute inventory only, and no execution or native acceptance is inferred."
+        },
+        {
+          "name": "AssertLiteralOutputs(string outputDirectory, string format, string mode, AudioConvertResult result)",
+          "kind": "method_declaration",
+          "line": 641,
+          "endLine": 722,
+          "byteOffset": 33748,
+          "byteLength": 4298,
+          "sha256": "f75386cfd0af4374174620545b848d7353a42c837e0e75b19d1ab1075d3d91e5",
+          "body": {
+            "kind": "block",
+            "line": 642,
+            "endLine": 722,
+            "byteOffset": 33872,
+            "byteLength": 4174,
+            "sha256": "2e24f534731781ec3ff16f905c1d1a4d79cd1926de9ff07359f5563fbc31f084"
+          },
+          "costProfile": "literalOutputCheck",
+          "scopeNote": "New bounded synthetic regression/helper source; test attributes contribute inventory only, and no execution or native acceptance is inferred."
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "SourceBatchPreservesOriginalBytesLayoutsAndCounts.callback1",
+          "kind": "lambda_expression",
+          "line": 40,
+          "endLine": 40,
+          "byteOffset": 1909,
+          "byteLength": 16,
+          "sha256": "45397b7e35b38a5429545120897f00d058d5f9c12f9379cb5481168c365fa351",
+          "body": {
+            "kind": "identifier",
+            "line": 40,
+            "endLine": 40,
+            "byteOffset": 1915,
+            "byteLength": 10,
+            "sha256": "34d802f848435fe62c64979a99740bb910840a573965d2d3a0dd3b5e67973b5b"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 1207
+        },
+        {
+          "name": "SourceBatchPreservesOriginalBytesLayoutsAndCounts.callback2",
+          "kind": "lambda_expression",
+          "line": 49,
+          "endLine": 54,
+          "byteOffset": 2408,
+          "byteLength": 197,
+          "sha256": "1f911b81f7c2cadb44690059b5b84fff0b52bf21651daea0470d81f94cf7f8eb",
+          "body": {
+            "kind": "block",
+            "line": 50,
+            "endLine": 54,
+            "byteOffset": 2430,
+            "byteLength": 175,
+            "sha256": "adc86de8706ffb8df1b517cf2490dc4a7201a7e4b14a4dc114820581a8fef995"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 1207
+        },
+        {
+          "name": "CapturePrecedesSheetEnumerationAndRemainsStable.callback1",
+          "kind": "lambda_expression",
+          "line": 114,
+          "endLine": 114,
+          "byteOffset": 5612,
+          "byteLength": 16,
+          "sha256": "45397b7e35b38a5429545120897f00d058d5f9c12f9379cb5481168c365fa351",
+          "body": {
+            "kind": "identifier",
+            "line": 114,
+            "endLine": 114,
+            "byteOffset": 5618,
+            "byteLength": 10,
+            "sha256": "34d802f848435fe62c64979a99740bb910840a573965d2d3a0dd3b5e67973b5b"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 4703
+        },
+        {
+          "name": "CapturePrecedesSheetEnumerationAndRemainsStable.callback2",
+          "kind": "lambda_expression",
+          "line": 115,
+          "endLine": 115,
+          "byteOffset": 5706,
+          "byteLength": 17,
+          "sha256": "0d0990708f1b73a826fb0a29b0e9bdba59b6aa7810fde8e3d8a0c46accc55996",
+          "body": {
+            "kind": "identifier",
+            "line": 115,
+            "endLine": 115,
+            "byteOffset": 5712,
+            "byteLength": 11,
+            "sha256": "8339124eeef4dd343dd50510b6daec90fd2153275565972ae76bf5967afc2c6d"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 4703
+        },
+        {
+          "name": "CapturePrecedesSheetEnumerationAndRemainsStable.callback3",
+          "kind": "lambda_expression",
+          "line": 116,
+          "endLine": 116,
+          "byteOffset": 5803,
+          "byteLength": 18,
+          "sha256": "baa202e4bfb1d87c882fb9eac4cd3eaa1009ef42262e1d6a109f469b6c588cb2",
+          "body": {
+            "kind": "identifier",
+            "line": 116,
+            "endLine": 116,
+            "byteOffset": 5809,
+            "byteLength": 12,
+            "sha256": "f86f618638e1f39171338da59c360bdfac82a5e9141f66b966733bbe9bb81544"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 4703
+        },
+        {
+          "name": "CapturePrecedesSheetEnumerationAndRemainsStable.callback4",
+          "kind": "lambda_expression",
+          "line": 123,
+          "endLine": 140,
+          "byteOffset": 6142,
+          "byteLength": 465,
+          "sha256": "e8f2eea4bd2f6e222c2969cae1a9bb03f35aefa2aed08f6d941479ad270369df",
+          "body": {
+            "kind": "block",
+            "line": 124,
+            "endLine": 140,
+            "byteOffset": 6159,
+            "byteLength": 448,
+            "sha256": "0f127dd214c3f253f292ad3f0fa3b9626d0212194476653439fd38bc3307aee7"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 4703
+        },
+        {
+          "name": "BankCaptureFailurePreservesIdentityAndClosePriority.callback1",
+          "kind": "lambda_expression",
+          "line": 173,
+          "endLine": 173,
+          "byteOffset": 8196,
+          "byteLength": 12,
+          "sha256": "1b6a6e61c2a69fad8cf509b3f81224dfb042c0a1757178c604c705060acfd3b6",
+          "body": {
+            "kind": "identifier",
+            "line": 173,
+            "endLine": 173,
+            "byteOffset": 8202,
+            "byteLength": 6,
+            "sha256": "46a4eebd20d881ecfc0ecb54f6d8346524fadb143726d256b1a045303fc67717"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 7581
+        },
+        {
+          "name": "BankCaptureFailurePreservesIdentityAndClosePriority.callback2",
+          "kind": "lambda_expression",
+          "line": 174,
+          "endLine": 175,
+          "byteOffset": 8289,
+          "byteLength": 92,
+          "sha256": "46c9e3b9da1e5c6b129457820f346761d1077324a53a82799cafb86fe219e34b",
+          "body": {
+            "kind": "throw_expression",
+            "line": 175,
+            "endLine": 175,
+            "byteOffset": 8307,
+            "byteLength": 74,
+            "sha256": "f62f8c6e10cc478e27ab84fb4420913900a3505d0c1900ec4de25a43f4668be5"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 7581
+        },
+        {
+          "name": "BankCaptureFailurePreservesIdentityAndClosePriority.callback3",
+          "kind": "lambda_expression",
+          "line": 178,
+          "endLine": 179,
+          "byteOffset": 8549,
+          "byteLength": 145,
+          "sha256": "8ae55bf19f332e09609559ffb8552e1d94c72e7be22b139f441fe15b06ab3834",
+          "body": {
+            "kind": "invocation_expression",
+            "line": 178,
+            "endLine": 179,
+            "byteOffset": 8555,
+            "byteLength": 139,
+            "sha256": "65d9af00ff977ac03df81e9137bc320a65ee9ba13559ae382ec282f3e1a89444"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 7581
+        },
+        {
+          "name": "OrdinarySheetFailuresPreserveOtherResolvedSheets.callback1",
+          "kind": "lambda_expression",
+          "line": 220,
+          "endLine": 220,
+          "byteOffset": 10819,
+          "byteLength": 16,
+          "sha256": "45397b7e35b38a5429545120897f00d058d5f9c12f9379cb5481168c365fa351",
+          "body": {
+            "kind": "identifier",
+            "line": 220,
+            "endLine": 220,
+            "byteOffset": 10825,
+            "byteLength": 10,
+            "sha256": "34d802f848435fe62c64979a99740bb910840a573965d2d3a0dd3b5e67973b5b"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 9836
+        },
+        {
+          "name": "OrdinarySheetFailuresPreserveOtherResolvedSheets.callback2",
+          "kind": "lambda_expression",
+          "line": 221,
+          "endLine": 221,
+          "byteOffset": 10913,
+          "byteLength": 17,
+          "sha256": "0d0990708f1b73a826fb0a29b0e9bdba59b6aa7810fde8e3d8a0c46accc55996",
+          "body": {
+            "kind": "identifier",
+            "line": 221,
+            "endLine": 221,
+            "byteOffset": 10919,
+            "byteLength": 11,
+            "sha256": "8339124eeef4dd343dd50510b6daec90fd2153275565972ae76bf5967afc2c6d"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 9836
+        },
+        {
+          "name": "OrdinarySheetFailuresPreserveOtherResolvedSheets.callback3",
+          "kind": "lambda_expression",
+          "line": 222,
+          "endLine": 222,
+          "byteOffset": 11004,
+          "byteLength": 15,
+          "sha256": "c672113cde67c71555a0a6535055cf5284ca0d4fb02ec8814a5c9a20ab4b08b6",
+          "body": {
+            "kind": "identifier",
+            "line": 222,
+            "endLine": 222,
+            "byteOffset": 11010,
+            "byteLength": 9,
+            "sha256": "5bc204deeee01b5d7aa71976004fc3ede32364bfb98b48c72b86a5841101b068"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 9836
+        },
+        {
+          "name": "OrdinarySheetFailuresPreserveOtherResolvedSheets.callback4",
+          "kind": "lambda_expression",
+          "line": 224,
+          "endLine": 230,
+          "byteOffset": 11162,
+          "byteLength": 205,
+          "sha256": "4f6dfa9e32228e3e87b7506c85aed3419ac36c464404f43e9c20cde09f91d8b4",
+          "body": {
+            "kind": "block",
+            "line": 225,
+            "endLine": 230,
+            "byteOffset": 11176,
+            "byteLength": 191,
+            "sha256": "bea347aa4b27fad5405c98ae1549b63fc8ad2095e8a1b0e0b68f92a5a7df4401"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 9836
+        },
+        {
+          "name": "MalformedBankMetadataKeepsOriginalFallbackAndFailure.callback1",
+          "kind": "lambda_expression",
+          "line": 280,
+          "endLine": 281,
+          "byteOffset": 13701,
+          "byteLength": 96,
+          "sha256": "917b146fb48bec380cdb94320395e98c5cae57de5a01b152051a051f6397d6b4",
+          "body": {
+            "kind": "assignment_expression",
+            "line": 281,
+            "endLine": 281,
+            "byteOffset": 13719,
+            "byteLength": 78,
+            "sha256": "dbf3d8c0069f572895d261c2cc68f616562592e79bd2f9a8c0eb712153cde60e"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 12842
+        },
+        {
+          "name": "MalformedBankMetadataKeepsOriginalFallbackAndFailure.callback2",
+          "kind": "lambda_expression",
+          "line": 284,
+          "endLine": 284,
+          "byteOffset": 14096,
+          "byteLength": 16,
+          "sha256": "45397b7e35b38a5429545120897f00d058d5f9c12f9379cb5481168c365fa351",
+          "body": {
+            "kind": "identifier",
+            "line": 284,
+            "endLine": 284,
+            "byteOffset": 14102,
+            "byteLength": 10,
+            "sha256": "34d802f848435fe62c64979a99740bb910840a573965d2d3a0dd3b5e67973b5b"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 12842
+        },
+        {
+          "name": "MalformedBankMetadataKeepsOriginalFallbackAndFailure.callback3",
+          "kind": "lambda_expression",
+          "line": 285,
+          "endLine": 290,
+          "byteOffset": 14188,
+          "byteLength": 162,
+          "sha256": "d5f357fcdb2afb6a1ad74ae6d53bac3e14c764cc0e47c27904ef0ec65db8f671",
+          "body": {
+            "kind": "block",
+            "line": 286,
+            "endLine": 290,
+            "byteOffset": 14202,
+            "byteLength": 148,
+            "sha256": "230a815c601630b0122afdf1b2fee786a7ee38339b578c654aa9da89ea8786da"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 12842
+        },
+        {
+          "name": "MalformedBankMetadataKeepsOriginalFallbackAndFailure.callback4",
+          "kind": "lambda_expression",
+          "line": 294,
+          "endLine": 295,
+          "byteOffset": 14559,
+          "byteLength": 157,
+          "sha256": "19d07a03073b8a316e660883e9dff06bac4efe19ba39ae1e1cefa7e5a7f16ebd",
+          "body": {
+            "kind": "assignment_expression",
+            "line": 294,
+            "endLine": 295,
+            "byteOffset": 14565,
+            "byteLength": 151,
+            "sha256": "6c9c47f53a4915eafd30769efd94b476a65dc1a4da54eab8d5265c1e014baa63"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 12842
+        },
+        {
+          "name": "CancellationNeverSelectsFallbackOrPublishesOutput.callback1",
+          "kind": "lambda_expression",
+          "line": 342,
+          "endLine": 348,
+          "byteOffset": 16987,
+          "byteLength": 141,
+          "sha256": "fa4232942e55e219e983f790359dbb022c786748c204505c4c592da98b8b9483",
+          "body": {
+            "kind": "block",
+            "line": 343,
+            "endLine": 348,
+            "byteOffset": 17004,
+            "byteLength": 124,
+            "sha256": "3931c3288635206eb3820e4c5835ce93be588a71c4a2b7d992cfd11070dd7b17"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 16363
+        },
+        {
+          "name": "CancellationNeverSelectsFallbackOrPublishesOutput.callback2",
+          "kind": "lambda_expression",
+          "line": 349,
+          "endLine": 355,
+          "byteOffset": 17162,
+          "byteLength": 142,
+          "sha256": "160161835233b55c7bc022b460d157bcae1730dae3ac0276bb1446a573b64a09",
+          "body": {
+            "kind": "block",
+            "line": 350,
+            "endLine": 355,
+            "byteOffset": 17179,
+            "byteLength": 125,
+            "sha256": "e77b359239be26b9ccdbfb6a75351dacf6da95ee102c605f114676d2268f8111"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 16363
+        },
+        {
+          "name": "CancellationNeverSelectsFallbackOrPublishesOutput.callback3",
+          "kind": "lambda_expression",
+          "line": 356,
+          "endLine": 356,
+          "byteOffset": 17379,
+          "byteLength": 16,
+          "sha256": "45397b7e35b38a5429545120897f00d058d5f9c12f9379cb5481168c365fa351",
+          "body": {
+            "kind": "identifier",
+            "line": 356,
+            "endLine": 356,
+            "byteOffset": 17385,
+            "byteLength": 10,
+            "sha256": "34d802f848435fe62c64979a99740bb910840a573965d2d3a0dd3b5e67973b5b"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 16363
+        },
+        {
+          "name": "CancellationNeverSelectsFallbackOrPublishesOutput.callback4",
+          "kind": "lambda_expression",
+          "line": 357,
+          "endLine": 357,
+          "byteOffset": 17471,
+          "byteLength": 17,
+          "sha256": "f0faec7f75a63bdb4f4bdaa0c4f09e1f26cec6510fb94f697056e8ed8ee5b291",
+          "body": {
+            "kind": "identifier",
+            "line": 357,
+            "endLine": 357,
+            "byteOffset": 17477,
+            "byteLength": 11,
+            "sha256": "252b8b3d901fd66cf8e8494809c27298bcac5dfc3e77b1abc3911f8c571a8eca"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 16363
+        },
+        {
+          "name": "CancellationNeverSelectsFallbackOrPublishesOutput.callback5",
+          "kind": "lambda_expression",
+          "line": 364,
+          "endLine": 365,
+          "byteOffset": 17757,
+          "byteLength": 129,
+          "sha256": "e795c497ad3f358bbd5133b593ff94df8482af744ffb22494883861f83c16fe3",
+          "body": {
+            "kind": "invocation_expression",
+            "line": 364,
+            "endLine": 365,
+            "byteOffset": 17763,
+            "byteLength": 123,
+            "sha256": "d8bf93fde5bf14d6b6fa8b8bfcae895fad6ab6618d6fe2ac87966927f9003c76"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 16363
+        },
+        {
+          "name": "LaterPublicationFailurePreservesCompletedCueAndLegacyScratch.callback1",
+          "kind": "lambda_expression",
+          "line": 401,
+          "endLine": 401,
+          "byteOffset": 19853,
+          "byteLength": 35,
+          "sha256": "0d4b849a4193c71a80eb7ce6ec9460a1e5f58c8fbc08cd84ff6eb24b39a6da94",
+          "body": {
+            "kind": "object_creation_expression",
+            "line": 401,
+            "endLine": 401,
+            "byteOffset": 19859,
+            "byteLength": 29,
+            "sha256": "4e2d2c6b9ded08666fea6e14f9eda16e06335901a632face39b8d5ed70aee55a"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 18739
+        },
+        {
+          "name": "LaterPublicationFailurePreservesCompletedCueAndLegacyScratch.callback2",
+          "kind": "lambda_expression",
+          "line": 402,
+          "endLine": 402,
+          "byteOffset": 19964,
+          "byteLength": 35,
+          "sha256": "9844f890b1a3131fcb9a5f05e680194fdacca4d2df789a2c102370b5559e2508",
+          "body": {
+            "kind": "object_creation_expression",
+            "line": 402,
+            "endLine": 402,
+            "byteOffset": 19970,
+            "byteLength": 29,
+            "sha256": "5c65658ad8a057b6b5bfaeaece2b817cb04ae1da260304f4ab4bd23277600673"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 18739
+        },
+        {
+          "name": "LaterPublicationFailurePreservesCompletedCueAndLegacyScratch.callback3",
+          "kind": "lambda_expression",
+          "line": 405,
+          "endLine": 406,
+          "byteOffset": 20157,
+          "byteLength": 148,
+          "sha256": "09bd58af5cff0f89e0cc1156c2cc86fac3fcabcab8742a77820bc867b2862d20",
+          "body": {
+            "kind": "invocation_expression",
+            "line": 405,
+            "endLine": 406,
+            "byteOffset": 20163,
+            "byteLength": 142,
+            "sha256": "cfacfe0f8a932a5bfcd5367c7df685358dc94a727d2d5381bab8762e8aef8eb2"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 18739
+        },
+        {
+          "name": "SheetCloseFailureRetainsSourceLastOrderAndRetry.callback1",
+          "kind": "lambda_expression",
+          "line": 431,
+          "endLine": 431,
+          "byteOffset": 21668,
+          "byteLength": 85,
+          "sha256": "60506a8a0c6a5e7c09c9099a1d5f48c9bfd178d7f2d1672ae1a165b69d6fe25a",
+          "body": {
+            "kind": "invocation_expression",
+            "line": 431,
+            "endLine": 431,
+            "byteOffset": 21674,
+            "byteLength": 79,
+            "sha256": "bf0f6df4e84453bbf931add104c0d4a45714f537bac1a9bc04486cac70914fe4"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 21042
+        },
+        {
+          "name": "SheetCloseFailureRetainsSourceLastOrderAndRetry.callback2",
+          "kind": "lambda_expression",
+          "line": 433,
+          "endLine": 433,
+          "byteOffset": 21838,
+          "byteLength": 16,
+          "sha256": "45397b7e35b38a5429545120897f00d058d5f9c12f9379cb5481168c365fa351",
+          "body": {
+            "kind": "identifier",
+            "line": 433,
+            "endLine": 433,
+            "byteOffset": 21844,
+            "byteLength": 10,
+            "sha256": "34d802f848435fe62c64979a99740bb910840a573965d2d3a0dd3b5e67973b5b"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 21042
+        },
+        {
+          "name": "SheetCloseFailureRetainsSourceLastOrderAndRetry.callback3",
+          "kind": "lambda_expression",
+          "line": 434,
+          "endLine": 434,
+          "byteOffset": 21932,
+          "byteLength": 17,
+          "sha256": "0d0990708f1b73a826fb0a29b0e9bdba59b6aa7810fde8e3d8a0c46accc55996",
+          "body": {
+            "kind": "identifier",
+            "line": 434,
+            "endLine": 434,
+            "byteOffset": 21938,
+            "byteLength": 11,
+            "sha256": "8339124eeef4dd343dd50510b6daec90fd2153275565972ae76bf5967afc2c6d"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 21042
+        },
+        {
+          "name": "SheetCloseFailureRetainsSourceLastOrderAndRetry.callback4",
+          "kind": "lambda_expression",
+          "line": 435,
+          "endLine": 435,
+          "byteOffset": 22029,
+          "byteLength": 18,
+          "sha256": "baa202e4bfb1d87c882fb9eac4cd3eaa1009ef42262e1d6a109f469b6c588cb2",
+          "body": {
+            "kind": "identifier",
+            "line": 435,
+            "endLine": 435,
+            "byteOffset": 22035,
+            "byteLength": 12,
+            "sha256": "f86f618638e1f39171338da59c360bdfac82a5e9141f66b966733bbe9bb81544"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 21042
+        },
+        {
+          "name": "SheetCloseFailureRetainsSourceLastOrderAndRetry.callback5",
+          "kind": "lambda_expression",
+          "line": 442,
+          "endLine": 443,
+          "byteOffset": 22339,
+          "byteLength": 143,
+          "sha256": "f6743de04bbfbf4eebce1e034f31d54e2fef15fb5299e7003591151478b22525",
+          "body": {
+            "kind": "invocation_expression",
+            "line": 442,
+            "endLine": 443,
+            "byteOffset": 22345,
+            "byteLength": 137,
+            "sha256": "4da882bc2f23a79faee3762c292b45bca72405eb9044e9d2567178ca81f1969b"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 21042
+        },
+        {
+          "name": "SheetCloseFailureRetainsSourceLastOrderAndRetry.callback6",
+          "kind": "lambda_expression",
+          "line": 455,
+          "endLine": 455,
+          "byteOffset": 23139,
+          "byteLength": 38,
+          "sha256": "08bd7fdd64cd2c49837f02c5db095c9ec9c880b631493e1332c08ccfa37807d4",
+          "body": {
+            "kind": "await_expression",
+            "line": 455,
+            "endLine": 455,
+            "byteOffset": 23151,
+            "byteLength": 26,
+            "sha256": "b1888c7b279ee2f145f053e49e1859b2abf9b172326c0f5b9232e646b4d86171"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 21042
+        },
+        {
+          "name": "AssertOutputParity.callback1",
+          "kind": "lambda_expression",
+          "line": 624,
+          "endLine": 624,
+          "byteOffset": 32696,
+          "byteLength": 53,
+          "sha256": "77a2ce61f1924164d4d529e45814af385e8e3f0880f85c419a39234996d60472",
+          "body": {
+            "kind": "invocation_expression",
+            "line": 624,
+            "endLine": 624,
+            "byteOffset": 32704,
+            "byteLength": 45,
+            "sha256": "9f30ed849298d851c6582e0a2b9cc6d924522f859ba129590aa909582e9e1b23"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 32482
+        },
+        {
+          "name": "AssertOutputParity.callback2",
+          "kind": "lambda_expression",
+          "line": 626,
+          "endLine": 626,
+          "byteOffset": 32907,
+          "byteLength": 51,
+          "sha256": "e205196b7ea9687cd828119110e6a2d84fa552e4558bff7cd4a51a1f295a449b",
+          "body": {
+            "kind": "invocation_expression",
+            "line": 626,
+            "endLine": 626,
+            "byteOffset": 32915,
+            "byteLength": 43,
+            "sha256": "0e7c17402b4f63038c19278b5f97fc8f6832ce774a7348ff1942322419ea27a9"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 32482
+        },
+        {
+          "name": "AssertLiteralOutputs.callback1",
+          "kind": "lambda_expression",
+          "line": 644,
+          "endLine": 644,
+          "byteOffset": 33988,
+          "byteLength": 70,
+          "sha256": "0fb12422aef00a725624df67380a5fdd44778517f3929a6c111cc65332addd6d",
+          "body": {
+            "kind": "invocation_expression",
+            "line": 644,
+            "endLine": 644,
+            "byteOffset": 33996,
+            "byteLength": 62,
+            "sha256": "1ee434b2c4f3f766eb5c5f191b7369167af329c18acb0c57347ae8749357b0ad"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 33748
+        },
+        {
+          "name": "AssertLiteralOutputs.callback2",
+          "kind": "lambda_expression",
+          "line": 663,
+          "endLine": 663,
+          "byteOffset": 35136,
+          "byteLength": 55,
+          "sha256": "324c5bfed7f3cb9cb797b3329c30ddfd1b8f5a748b09f44c70180b00a76f7512",
+          "body": {
+            "kind": "invocation_expression",
+            "line": 663,
+            "endLine": 663,
+            "byteOffset": 35144,
+            "byteLength": 47,
+            "sha256": "2de9e6c15c5073db1816c79165bfd55cc746bf6c9902c733a48b4d9b505dcbc7"
+          },
+          "costProfile": "boundedTestCallback",
+          "enclosingCallableByteOffset": 33748
+        }
+      ],
+      "parserErrorsOrRecovery": [],
+      "unchangedCallablesOutsideSlice": true
+    }
+  ],
+  "documentationOnlyReferences": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/SfxSourceExtractor.cs",
+      "name": "ReadBankMetadata(Stream bank, string bankFormat, CancellationToken cancellationToken)",
+      "xmlSpan": {
+        "kind": "xml_documentation_lines",
+        "line": 260,
+        "endLine": 266,
+        "byteOffset": 14362,
+        "byteLength": 686,
+        "sha256": "1652f385e49ee31565718733256e3e714919947452dd4743925e755a96834b3e"
+      },
+      "declarationReference": {
+        "kind": "method_declaration",
+        "line": 267,
+        "endLine": 287,
+        "byteOffset": 15052,
+        "byteLength": 1067,
+        "sha256": "2f80255575bea87149c621b96a9c4ac9678d51daece6b9196a5f50675fc798e9"
+      },
+      "bodyReference": {
+        "kind": "block",
+        "line": 268,
+        "endLine": 287,
+        "byteOffset": 15171,
+        "byteLength": 948,
+        "sha256": "95c985d5a82aa92f7b0624d08608844baa68e815f562c75203d501e4fd94137f"
+      },
+      "scope": "XML documentation changed only. Body and all nested callbacks remain inherited, are not newly reviewed, and are not counted among changed callable bindings."
+    }
+  ],
+  "removedCallableNotes": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTabOperations.cs",
+      "names": [
+        "ConvertVabBank",
+        "ConvertKatBank",
+        "TryConvertOwnedCueSheets"
+      ],
+      "scope": "Root-selected removed array helpers; no baseline spans fabricated and no Git comparison performed."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/SfxCueSheetBatchExporter.cs",
+      "names": [
+        "IsTrueCueSheet"
+      ],
+      "scope": "Root-selected removed helper; classification/resolved-plan retention now appears in the bound cancellable byte route."
+    }
+  ],
+  "testInventory": {
+    "cases": 61,
+    "methods": 36,
+    "executedByThisReview": false,
+    "enumeration": "Literal actual Fact/Theory/InlineData source attributes in exactly these five classes; all methods in each class counted. No test runner invoked.",
+    "references": [
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxSourceBatchTests.cs",
+        "sha256": "85944a9f238064ff03e9696b711280ecc82ba6fd20d7226d2ba7477cb66bbcb0",
+        "methods": 9,
+        "cases": 29,
+        "inventory": [
+          {
+            "name": "SourceBatchPreservesOriginalBytesLayoutsAndCounts",
+            "cases": 12
+          },
+          {
+            "name": "CapturePrecedesSheetEnumerationAndRemainsStable",
+            "cases": 2
+          },
+          {
+            "name": "BankCaptureFailurePreservesIdentityAndClosePriority",
+            "cases": 2
+          },
+          {
+            "name": "OrdinarySheetFailuresPreserveOtherResolvedSheets",
+            "cases": 2
+          },
+          {
+            "name": "MalformedBankMetadataKeepsOriginalFallbackAndFailure",
+            "cases": 4
+          },
+          {
+            "name": "CancellationNeverSelectsFallbackOrPublishesOutput",
+            "cases": 3
+          },
+          {
+            "name": "LaterPublicationFailurePreservesCompletedCueAndLegacyScratch",
+            "cases": 2
+          },
+          {
+            "name": "SheetCloseFailureRetainsSourceLastOrderAndRetry",
+            "cases": 1
+          },
+          {
+            "name": "RenamedPhysicalVabKeepsRawFallbackAndOriginalBytes",
+            "cases": 1
+          }
+        ]
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxCueSheetBatchExporterTests.cs",
+        "sha256": "45bd926daf9e747155fab5318dfd07db879880980e9143f5fed80a804da9609b",
+        "methods": 8,
+        "cases": 8,
+        "inventory": [
+          {
+            "name": "TryExtractToWav_EmptySheetSet_SignalsRawFallback",
+            "cases": 1
+          },
+          {
+            "name": "TryExtractToWav_NoTrueCueSheets_SignalsRawFallbackWithoutWriting",
+            "cases": 1
+          },
+          {
+            "name": "TryExtractToWav_OneResolvedSheet_PreservesFlatBankCueLayout",
+            "cases": 1
+          },
+          {
+            "name": "TryExtractToWav_MultipleResolvedSheets_UsesPerSheetDirectoriesAndAggregatesWrites",
+            "cases": 1
+          },
+          {
+            "name": "TryExtractToWav_CollidingSheetNames_GetDistinctStableSafeDirectories",
+            "cases": 1
+          },
+          {
+            "name": "TryExtractToWav_ReversedSheets_ProduceTheSameRelativePathSet",
+            "cases": 1
+          },
+          {
+            "name": "TryExtractToWav_MixedSheets_ExportsOnlyTrueSheetUsingSingleSheetLayout",
+            "cases": 1
+          },
+          {
+            "name": "TryExtractToWav_MultipleSheetStems_AreTraversalAndDeviceNameSafe",
+            "cases": 1
+          }
+        ]
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxCueCancellationTests.cs",
+        "sha256": "b42cfca63ac0ab5fd65b49edc310f8778258cb474a654a9eb6034a23beeb7784",
+        "methods": 7,
+        "cases": 10,
+        "inventory": [
+          {
+            "name": "PreCanceledByteExtractionDoesNotPrepareOutput",
+            "cases": 1
+          },
+          {
+            "name": "PreCanceledFilesystemExtractionDoesNotProbeOrPrepareOutput",
+            "cases": 2
+          },
+          {
+            "name": "PreCanceledBatchDoesNotSelectRawFallback",
+            "cases": 2
+          },
+          {
+            "name": "CancellationDuringSheetResolutionDoesNotSelectRawFallback",
+            "cases": 1
+          },
+          {
+            "name": "CancellationBetweenPublishedCuesRetainsPriorOutputAndRetiresScratch",
+            "cases": 2
+          },
+          {
+            "name": "CancellationAtEndDoesNotReturnSuccess",
+            "cases": 1
+          },
+          {
+            "name": "LiveTokenPreservesResolvedCueOutput",
+            "cases": 1
+          }
+        ]
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/SfxExtractorTempDirectoryTests.cs",
+        "sha256": "0902fe83d65456daf4e830e15288b4aeffb9074d74ffceeafe21beb90fde7867",
+        "methods": 1,
+        "cases": 1,
+        "inventory": [
+          {
+            "name": "ExtractToWav_PreExistingLegacyTempDirectory_SurvivesSuccessfulExtraction",
+            "cases": 1
+          }
+        ]
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VabSourceInputTests.cs",
+        "sha256": "690edd73795456415d352ccbaa8ce855b6ccdfafa9cf3d5d01632ca2c3e83212",
+        "methods": 11,
+        "cases": 13,
+        "inventory": [
+          {
+            "name": "ForwardEnumerationPreservesSamplesAndUsesBoundedReads",
+            "cases": 1
+          },
+          {
+            "name": "BatchCaptureClosesOriginalBeforeOutputAndPreservesRates",
+            "cases": 2
+          },
+          {
+            "name": "SingleCapturePreservesSelectedSampleBytesAndFilename",
+            "cases": 1
+          },
+          {
+            "name": "MalformedInputKeepsLegacyDecoderResultsWithoutOutput",
+            "cases": 1
+          },
+          {
+            "name": "ReadAndCloseFailuresRemainOriginalAndPrecedeDecoderAdmission",
+            "cases": 2
+          },
+          {
+            "name": "CloseFailureBlocksOutputAndRetainsRetryableOwner",
+            "cases": 1
+          },
+          {
+            "name": "PreCanceledSourceRoutesRetainExactTokenWithoutOpening",
+            "cases": 1
+          },
+          {
+            "name": "OversizedArchiveEntryRejectsBeforeOpeningOrPublishing",
+            "cases": 1
+          },
+          {
+            "name": "CaptureCancellationRetainsExactTokenAndRetiresEverySourceRoute",
+            "cases": 1
+          },
+          {
+            "name": "ExplicitOperationPayloadWinsWithoutSourceAccess",
+            "cases": 1
+          },
+          {
+            "name": "SourceReplacementCannotReopenOrReplaceAdmittedInput",
+            "cases": 1
+          }
+        ]
+      }
+    ]
+  },
+  "coverage": {
+    "sourceFiles": 6,
+    "runtimeChangedOrNewCallables": 10,
+    "newTestMethods": 9,
+    "newTestHelpers": 7,
+    "changedOrNewCallables": 26,
+    "nestedCallbacks": 41,
+    "documentationOnlyReferences": 1,
+    "remainingBoundary": "Unchanged callables, whole-program M6, SDK/analyzer/build/runner/native/GUI/fidelity/release gates remain open."
+  },
+  "analyzerRepair": {
+    "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+    "priorSourceEvidenceSha256": "9e44fbc59419ef1a1a0ece99204f03917f976c752c1eb3dd33f8b025be4fce7d",
+    "priorEvidenceRole": "Prior raw-source/span evidence only; not historical qualification.",
+    "oldTestSha256": "2ffab14a175939da4d02e9d0fe55ba9b0b67f2a5bf81ca9272b585a3db60d410",
+    "newTestSha256": "85944a9f238064ff03e9696b711280ecc82ba6fd20d7226d2ba7477cb66bbcb0",
+    "change": "Three CancellationNeverSelectsFallbackOrPublishesOutput if statements braced; ObserveSheets parameter changed to tuple[] and its two Count expressions to Length. Assertions, fixtures and 29-case/9-method inventory retained.",
+    "executed": false
+  }
+}

@@ -695,6 +695,13 @@ internal static partial class AudioConverterTabOperations
                 cancellationToken: cancellationToken);
         }
 
+        if (entry.AudioFormat is "VAB" or "KAT")
+        {
+            return SfxSourceExtractor.ExtractBankToWav(source, entry.AudioFormat,
+                entry.CueSheets.Select(static binding => (binding.FileName, binding.RelativePath, binding.Source)),
+                outputStem, outputDir, vabSampleRate, cancellationToken);
+        }
+
         if (entry.AudioFormat == "OTA")
         {
             NokiaOtaOutputProtection.Preflight([source], [Path.Combine(outputDir, outputStem + ".wav")],
@@ -703,13 +710,8 @@ internal static partial class AudioConverterTabOperations
 
         var data = source.ReadBytes();
         cancellationToken.ThrowIfCancellationRequested();
-        return entry.AudioFormat switch
-        {
-            "VAB" => ConvertVabBank(entry, data, outputStem, outputDir, vabSampleRate, cancellationToken),
-            "KAT" => ConvertKatBank(entry, data, outputStem, outputDir, cancellationToken),
-            _ => ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions, payload: data,
-                cancellationToken: cancellationToken)
-        };
+        return ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions, payload: data,
+            cancellationToken: cancellationToken);
     }
 
     /// <summary>Executes the portable operation without transferring ownership or changing GUI rate defaults.</summary>
@@ -733,98 +735,6 @@ internal static partial class AudioConverterTabOperations
             BankSampleIndex = bankSampleIndex
         };
         return AudioConversionOperations.Execute(request, cancellationToken);
-    }
-
-    /// <summary>Prefers the bank's resolved cue sheets and otherwise runs common VAB conversion.</summary>
-    /// <param name="entry">The original bank row and exact cue bindings.</param>
-    /// <param name="data">The already-read bank payload.</param>
-    /// <param name="outputStem">The preplanned bank output stem.</param>
-    /// <param name="outputDir">The captured destination.</param>
-    /// <param name="sampleRate">The GUI's VAB rate, including zero for Auto.</param>
-    /// <param name="cancellationToken">The existing conversion token.</param>
-    /// <returns>The cue export result or the raw-bank result with its unchanged sample count.</returns>
-    private static AudioConvertResult ConvertVabBank(
-        AudioFileEntry entry,
-        byte[] data,
-        string outputStem,
-        string outputDir,
-        int sampleRate,
-        CancellationToken cancellationToken)
-    {
-        return TryConvertOwnedCueSheets(entry, data, outputStem, outputDir, out var result, cancellationToken)
-            ? result
-            : ConvertResolved(entry, outputDir, outputStem, sampleRate, payload: data,
-                cancellationToken: cancellationToken);
-    }
-
-    /// <summary>Prefers resolved KAT cue sheets without duplicating the common raw-bank converter.</summary>
-    /// <param name="entry">The original bank row and exact cue bindings.</param>
-    /// <param name="data">The already-read bank payload.</param>
-    /// <param name="outputStem">The preplanned output stem.</param>
-    /// <param name="outputDir">The captured destination.</param>
-    /// <param name="cancellationToken">The existing conversion token.</param>
-    /// <returns>The original cue result or common raw-bank result.</returns>
-    private static AudioConvertResult ConvertKatBank(
-        AudioFileEntry entry,
-        byte[] data,
-        string outputStem,
-        string outputDir,
-        CancellationToken cancellationToken)
-    {
-        return TryConvertOwnedCueSheets(entry, data, outputStem, outputDir, out var result, cancellationToken)
-            ? result
-            : ConvertResolved(entry, outputDir, outputStem, payload: data, cancellationToken: cancellationToken);
-    }
-
-    /// <summary>Reads original cue sheets under the existing source owner and forwards cancellation through portable extraction.</summary>
-    /// <param name="entry">The original bank row with captured sheet bindings.</param><param name="bankData">Borrowed prepared bank bytes.</param>
-    /// <param name="outputStem">The existing bank output stem.</param><param name="outputDir">Caller-owned destination.</param>
-    /// <param name="result">The cue result, or the existing empty result when uncanceled resolution requests raw-bank fallback.</param>
-    /// <param name="cancellationToken">The Shared job token, checked around every synchronous sheet read.</param>
-    /// <returns>Whether a true cue sheet was exported without invoking raw-bank fallback.</returns>
-    /// <exception cref="OperationCanceledException">The existing job canceled; unreadable-sheet compatibility cannot suppress cancellation.</exception>
-    private static bool TryConvertOwnedCueSheets(
-        AudioFileEntry entry,
-        byte[] bankData,
-        string outputStem,
-        string outputDir,
-        out AudioConvertResult result,
-        CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var sheets = new List<SfxCueSheetBatchInput>(entry.CueSheets.Count);
-        foreach (var binding in entry.CueSheets)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            try
-            {
-                var data = binding.Source.ReadBytes();
-                cancellationToken.ThrowIfCancellationRequested();
-                sheets.Add(new SfxCueSheetBatchInput(binding.FileName, binding.RelativePath, data));
-            }
-            catch
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                // An unreadable sheet is not a reason to hide other resolved
-                // cues, and cannot suppress the raw-bank fallback when none do.
-            }
-        }
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (SfxCueSheetBatchExporter.TryExtractToWav(
-                sheets,
-                outputStem,
-                new SfxExtractor.SfxBankBytes(bankData, entry.AudioFormat),
-                outputDir,
-                out var cueResult,
-                cancellationToken))
-        {
-            result = cueResult;
-            return true;
-        }
-
-        result = new AudioConvertResult();
-        return false;
     }
 
     /// <summary>Prepares one preview without publishing output from an obsolete source or selection.</summary>

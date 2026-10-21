@@ -4,9 +4,159 @@ using System.Runtime.ExceptionServices;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-/// <summary>Resolves one explicit cue against a single retained bank capture and existing stream writers.</summary>
+/// <summary>Resolves explicit cues against one retained bank capture and the existing stream writers.</summary>
 internal static class SfxSourceExtractor
 {
+    /// <summary>Captures a bank once, retires all original sheets, then exports true cues or that same raw bank.</summary>
+    /// <param name="bankSource">The borrowed original bank; caller-owned source and output preflight remain unchanged.</param>
+    /// <param name="bankFormat">The existing VAB or KAT interpretation, independent of the source extension.</param>
+    /// <param name="sheets">Lazy original-order bindings, enumerated only after complete bank capture and original closure.</param>
+    /// <param name="stem">The preplanned parent-bank output stem.</param>
+    /// <param name="outputDir">The caller-owned destination, including any existing files or scratch directories.</param>
+    /// <param name="sampleRate">The raw VAB fallback rate; true cues retain their authored effective rates.</param>
+    /// <param name="cancellationToken">Cancels capture, sheet reads, resolution and the existing writer boundaries.</param>
+    /// <returns>The existing cue or once-only raw-bank result after the capture retires.</returns>
+    /// <exception cref="IOException">Bank capture, metadata access or marked original-input retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The request or an original source operation is canceled.</exception>
+    /// <remarks>Ordinary unreadable sheets remain ignored. Failed retirement is deliberately not swallowed: no output
+    /// is admitted while an original sheet cursor remains retained. Encoded memory is bounded by Shared capture;
+    /// parsed metadata remains proportional to cue and bank-entry counts. Byte-only AssetSource implementations
+    /// retain their existing OpenRead fallback allocation. No borrowed source or source lease is disposed here.</remarks>
+    internal static AudioConvertResult ExtractBankToWav(AssetSource bankSource, string bankFormat,
+        IEnumerable<(string FileName, string RelativePath, AssetSource Source)> sheets, string stem,
+        string outputDir, int sampleRate, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(bankSource);
+        ArgumentNullException.ThrowIfNull(sheets);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (bankSource is ArchiveAssetSource { Entry.Size: > int.MaxValue } archived)
+        {
+            throw new InvalidDataException(
+                $"{archived.Backend.DisplayPath}::{archived.Entry.FullName}: entry size {archived.Entry.Size} exceeds the 2 GB per-entry limit.");
+        }
+
+        var snapshot = AudioSourceInput.PrepareSnapshot(bankSource, Array.MaxLength, cancellationToken);
+        AudioConvertResult? result = null;
+        Exception? failure = null;
+        try
+        {
+            result = ExtractCapturedBank(snapshot.Stream, bankFormat, sheets, stem, outputDir, sampleRate,
+                cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return result;
+        }
+        catch (Exception error)
+        {
+            failure = error;
+            throw;
+        }
+        finally
+        {
+            AudioSourceInput.RetireSnapshot(snapshot, failure, result);
+        }
+    }
+
+    /// <summary>Consumes every original sheet before interpreting the retained bank or creating any output.</summary>
+    /// <param name="bank">One completed caller-retained capture, positioned again before every bank writer.</param>
+    /// <param name="bankFormat">The original VAB or KAT interpretation.</param>
+    /// <param name="sheets">Original-order borrowed sheet bindings, each opened and retired at most once.</param>
+    /// <param name="stem">The complete-batch planned parent stem.</param>
+    /// <param name="outputDir">Caller-owned publication root.</param>
+    /// <param name="sampleRate">Only the raw VAB fallback's effective rate.</param>
+    /// <param name="cancellationToken">The original request token, including sheet and writer boundaries.</param>
+    /// <returns>The true-sheet batch result or the original raw-bank result once.</returns>
+    private static AudioConvertResult ExtractCapturedBank(Stream bank, string bankFormat,
+        IEnumerable<(string FileName, string RelativePath, AssetSource Source)> sheets, string stem,
+        string outputDir, int sampleRate, CancellationToken cancellationToken)
+    {
+        var parsed = new List<(string FileName, string RelativePath, List<SfxCue> Cues)>();
+        foreach (var sheet in sheets)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var cues = AudioSourceInput.ExecuteReadable<List<SfxCue>?>(sheet.Source, input =>
+                    SfxCueResolver.TryParseCues(input, SfxCueLayout.LittleEndian, out var rows, out _) ? rows : null,
+                    cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (cues is not null)
+                {
+                    parsed.Add((sheet.FileName, sheet.RelativePath, cues));
+                }
+            }
+            catch (Exception error)
+            {
+                // Classify through a temporary envelope: the original failure still receives enclosing snapshot
+                // markers before its caller performs the completed-failure lookup and caches that full owner.
+                if (error is OperationCanceledException ||
+                    AudioSourceInput.GetRetirement(new AggregateException(error)) is not null)
+                {
+                    throw;
+                }
+                cancellationToken.ThrowIfCancellationRequested();
+                // Preserve unreadable-sheet compatibility after its original cursor has actually retired.
+            }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var resolved = new List<(string FileName, string RelativePath, SfxExtractionPlan Plan)>();
+        if (parsed.Count > 0)
+        {
+            var metadata = ReadBankMetadata(bank, bankFormat, cancellationToken);
+            foreach (var sheet in parsed)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var mappings = SfxCueResolver.CreateCueMappings(sheet.Cues, metadata);
+                if (mappings.Count > 0 && mappings.All(static mapping => mapping.Cue is not null))
+                {
+                    resolved.Add((sheet.FileName, sheet.RelativePath, new SfxExtractionPlan(metadata, mappings)));
+                }
+            }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (SfxCueSheetBatchExporter.TryExtractResolvedToWav(resolved, stem, bank, outputDir,
+                out var cueResult, cancellationToken))
+        {
+            return cueResult;
+        }
+
+        bank.Position = 0;
+        return bankFormat == "VAB"
+            ? VabExtractor.ExtractPreparedToWav(bank, stem, outputDir, sampleRate, cancellationToken)
+            : KatExtractor.ExtractPreparedToWav(bank, stem, outputDir, cancellationToken);
+    }
+
+    /// <summary>Adapts one existing bounded bank writer to the byte exporter's ordinary null-on-writer-error policy.</summary>
+    /// <param name="bank">The borrowed stable complete bank capture; it remains open after decoding.</param>
+    /// <param name="bankFormat">The original VAB or KAT discriminator.</param>
+    /// <param name="mapping">The original cue index, authored bank sample and effective VAB rate.</param>
+    /// <param name="stem">The existing temporary-output basename.</param>
+    /// <param name="outputDir">The invocation-owned scratch directory, never the final caller directory.</param>
+    /// <param name="cancellationToken">Cancels bounded decoding before the per-cue exporter publishes output.</param>
+    /// <returns>The completely written temporary WAV, or null for the existing ordinary sample-writer failure.</returns>
+    internal static string? ExtractCapturedSampleToWav(Stream bank, string bankFormat, SfxCueMapping mapping,
+        string stem, string outputDir, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            bank.Position = 0;
+            return bankFormat switch
+            {
+                "VAB" => VabExtractor.ExtractSingleToWavFromStream(bank, stem, mapping.BankSample.ExternalIndex,
+                    outputDir, mapping.EffectiveSampleRate, cancellationToken),
+                "KAT" => KatExtractor.ExtractSingleFromStream(bank, stem, mapping.BankSample.ExternalIndex,
+                    outputDir, cancellationToken),
+                _ => null
+            };
+        }
+        catch (Exception)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return null;
+        }
+    }
+
     /// <summary>Captures the complete bank before applying the existing cue-preview failure policy.</summary>
     /// <param name="sfxSource">The borrowed original cue-sheet occurrence.</param>
     /// <param name="stem">The existing selected-sample output basename.</param>
@@ -111,7 +261,7 @@ internal static class SfxSourceExtractor
     /// <param name="bank">The borrowed stable bank capture.</param>
     /// <param name="bankFormat">The existing bank discriminator.</param>
     /// <param name="cancellationToken">Cancels metadata traversal and the boundary after the bounded prefix read.</param>
-    /// <returns>A local metadata-only descriptor, never passed to byte-array export or retained beyond cue mapping.</returns>
+    /// <returns>A metadata-only cue descriptor; it never supplies encoded input to the byte-array exporter.</returns>
     /// <exception cref="IOException">The captured metadata cannot be read.</exception>
     /// <exception cref="OperationCanceledException">The request is canceled.</exception>
     private static SfxBankSource ReadBankMetadata(Stream bank, string bankFormat, CancellationToken cancellationToken)
