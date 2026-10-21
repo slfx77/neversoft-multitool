@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "component": "STR and VID1 failed-admission input retirement",
+  "updatedUtc": "2026-10-21T04:55:52.458672+00:00",
+  "codeCommit": "030ee67037c9b443a6de88ba80e471c385cbeff6",
+  "qualifiedWorkingSnapshotHead": "8e0e42e923a11f10c4203e6c4ea5316cfa0e4111",
+  "sharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "receiptRoot": "C:/dev/Multitool/Multitool.Shared",
+  "status": "PORTABLE_IMPLEMENTATION_AND_FOCUSED_CONSUMER_GATE_PASS_WINDOWS_NATIVE_ACCEPTANCE_OPEN",
+  "implementation": {
+    "originalErrorsPreserved": true,
+    "failedInputRetainedForRetry": true,
+    "sharedGenericPartialOwnerReused": true,
+    "codecMathOptionsAndAudioQueueOrderingUnchanged": true,
+    "sourceFiles": {
+      "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Video/StrMediaDecoderProvider.cs": "a301e780e1e850cc084c3631ab45a7a9a38d992ea172272b7c4871789faed7f5",
+      "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Video/StrMediaDecoderProviderTests.cs": "7dc658d05b5fbceb9d290d25acb3671a989c974a6bffa860ed2a364b1c886e5b",
+      "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Vid1/Vid1MediaDecoderProvider.cs": "7482e46bbc3366b50fb540b21b89286e122768b321aaa2fea9aa1d83814df7e2",
+      "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Vid1/Vid1MediaDecoderProviderTests.cs": "1bad128ff7adb8184c0e77a69f45b3b4d17a391db262f8586daf6c2ae0ccc201",
+      "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Vid1/Vid1ProviderTestFileStream.cs": "da715d77744320b753eaf372f97f648d434b4cde7e5497f9b625f8ded0265ca0"
+    },
+    "m6Files": {
+      "C:/dev/Multitool/NeversoftMultitool/docs/complexity/str-provider-retirement-20261020.json": "03e2423a43ef5e115a37d6574767272a9bba58a68905fa3e1312355413b41a27",
+      "C:/dev/Multitool/NeversoftMultitool/docs/complexity/vid1-provider-retirement-20261020.json": "f25ffdd955e9db618c636de37814a5330cd3ac9687e3ff860d5cd7ad9d358351"
+    }
+  },
+  "input": {
+    "path": "TestOutput/nmt-str-vid1-provider-retirement-20261020/inputs.r2.json",
+    "sha256": "0d13d8177f616f66106cfe734fccd8bc70e4bcb79d954d560be75193da4bbd79"
+  },
+  "builds": {
+    "runtime": {
+      "warnings": 313,
+      "errors": 0,
+      "affectedFindings": 0,
+      "retained": true,
+      "rebuild": false
+    },
+    "tests": {
+      "warnings": 643,
+      "errors": 0,
+      "affectedFindings": 0
+    }
+  },
+  "focusedTests": {
+    "cases": 40,
+    "methods": 26,
+    "passed": 40,
+    "failed": 0,
+    "skipped": 0,
+    "newCases": 13,
+    "newMethods": 7,
+    "exitCode": 0,
+    "processAbsent": true,
+    "leaseReleased": true,
+    "perMethod": {
+      "NeversoftMultitool.Tests.Core.Formats.Video.StrMediaDecoderProviderTests.PreCanceledProviderDoesNotAttemptPreparedFileOpen": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Vid1.Vid1MediaDecoderProviderTests.FailedAdmissionRetainsRealFileBeforePreparedInput": 3,
+      "NeversoftMultitool.Tests.Core.Formats.Video.StrDecodedMediaDecoderTests.CancellationRecoversBySeekAndDisposesOnlyOwnedInput": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Vid1.Vid1DecodedMediaDecoderTests.UnsupportedAudioRemainsDescribedAndFailedSelectionPreservesVideo": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Vid1.Vid1MediaDecoderProviderTests.DeclineCloseFailureRetainsExactFileForRetry": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Video.StrMediaDecoderProviderTests.SuccessfulAdmissionTransfersCursorThroughFirstFrameAndRetirement": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Vid1.Vid1MediaDecoderProviderTests.PreCanceledOpenDoesNotTouchPreparedPath": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Video.StrDecodedMediaDecoderTests.SharedSessionRetainsCopiedPixelsAndDrainsInputAfterLastSample": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Video.StrMediaDecoderProviderTests.DeclinedInputCloseFailureRetainsCursorForExplicitRetry": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Video.StrMediaDecoderProviderTests.FailedAdmissionRetainsOriginalAndRetriesBeforePreparedInput": 3,
+      "NeversoftMultitool.Tests.Core.Formats.Vid1.Vid1DecodedMediaDecoderTests.MixedReferenceAndBFramesRetainPresentationOrderAcrossSeeks": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Video.StrDecodedMediaDecoderTests.InterruptedAudioRequiresCoordinatedSeekBeforeEitherTrackResumes": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Vid1.Vid1MediaDecoderProviderTests.OriginalNameDeterminesVariantAfterPreparedFileRenaming": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Video.StrMediaDecoderProviderTests.AdmissionSeparatesUnrecognizedBytesFromRecognizedCorruption": 4,
+      "NeversoftMultitool.Tests.Core.Formats.Vid1.Vid1MediaDecoderProviderTests.SuccessTransfersRealHandleThroughFirstFrameAndRetirement": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Video.StrMediaDecoderProviderTests.RenamedValidInputOpensAndRetainsPreparedFileUntilDecoderDisposal": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Video.StrDecodedMediaDecoderTests.SeekAlignsAudioWithVideoAndSupportsTrackDeselection": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Vid1.Vid1DecodedMediaDecoderTests.AudioConversionAndCoordinatedSeekPreserveCompletePcmFrames": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Video.StrDecodedMediaDecoderTests.FramesPreservePixelsTimingAndCorruptionPolicy": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Vid1.Vid1MediaDecoderProviderTests.ProviderSeparatesUnrecognizedBytesFromBrokenVid1": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Video.StrDecodedMediaDecoderTests.AdmissionReadsOnlyHeadersBeforeFirstAudioRequest": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Video.StrDecodedMediaDecoderTests.AudioReadsActualStereoSamplesAcrossPartialBuffersAndEof": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Video.StrDecodedMediaDecoderTests.ValidWideFrameDecodesBeyondPosterDimensionLimit": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Vid1.Vid1MediaDecoderProviderTests.CleanDeclineClosesOriginalFileOnce": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Video.StrMediaDecoderProviderTests.SharedSessionDrainsSamplesBeforeRetiringArchiveStage": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Vid1.Vid1DecodedMediaDecoderTests.SharedSessionRetainsSampleAndOwnerUntilDrain": 1
+    }
+  },
+  "sourceCorrespondence": {
+    "uniqueDocuments": 7,
+    "occurrences": 9,
+    "deploymentMatches": true,
+    "executedPayloadMatches": true
+  },
+  "historicalFailure": {
+    "cases": 40,
+    "passed": 35,
+    "failed": 5,
+    "skipped": 0,
+    "cause": "All five new STR cases supplied relative fixture paths, rejected by MediaDecoderInput before provider admission.",
+    "repair": "Only three fixture path literals were wrapped with Path.GetFullPath; runtime, assertions and 40/26 cohort unchanged."
+  },
+  "receipts": {
+    "runtime": {
+      "path": "TestOutput/nmt-str-vid1-provider-retirement-20261020/actual-r1/runtime-receipt.json",
+      "sha256": "e51b19d1ed5a0d9253c5171abbd3278e21d7b30a40e6f8497e87d02c15de73a8"
+    },
+    "firstTests": {
+      "path": "TestOutput/nmt-str-vid1-provider-retirement-20261020/actual-r1/tests-receipt.json",
+      "sha256": "31c72222aa52c686951c10a856d81e8cce93e96857b08a53bf4fd44624ce9dc8"
+    },
+    "firstCaseReport": {
+      "path": "TestOutput/nmt-str-vid1-provider-retirement-20261020/actual-r1/cases.json",
+      "sha256": "1847951cca2bee063aad2a056ab6cc340cea0fa0171d5bdb26ea5a132ae4e4f0"
+    },
+    "correctedTests": {
+      "path": "TestOutput/nmt-str-vid1-provider-retirement-20261020/actual-r2/tests-receipt.json",
+      "sha256": "368d05d8a767e82825e8fb2d2e4f1b3e33b6d8f69506636418e35b35ff7b7d16"
+    },
+    "cases": {
+      "path": "TestOutput/nmt-str-vid1-provider-retirement-20261020/actual-r2/case-result.json",
+      "sha256": "f414988ea7d8b89d3d676b6ecc73fcb64ade7e758a3f8d2629c8b2ba6cc233a6"
+    },
+    "caseReport": {
+      "path": "TestOutput/nmt-str-vid1-provider-retirement-20261020/actual-r2/cases.json",
+      "sha256": "ea8d853f9a06d1008a1b2db093be2d1326b7f5e23547795c1b062157595863c5"
+    },
+    "sourceCorrespondence": {
+      "path": "TestOutput/nmt-str-vid1-provider-retirement-20261020/actual-r2/source-correspondence.json",
+      "sha256": "0fcc52c04281b9de1b21cf932a25f416441c4a476577872b8b21db82022c6d2e"
+    }
+  },
+  "preservation": {
+    "qualifiedSourceBytesUnchangedAfterCheckpoint": true,
+    "inheritedFourStagedDeletionsPreserved": true,
+    "readmeUnchangedAndUnstaged": true,
+    "pinUnchanged": true
+  },
+  "acceptance": {
+    "windowsRebuild": "PENDING next consolidated NMT GUI batch",
+    "nativePlaybackAndListening": "OPEN",
+    "realTitleCodecFidelity": "OPEN",
+    "linuxAndApplicableMacOS": "OPEN",
+    "publishedBinaryAndRelease": "OPEN"
+  },
+  "nextAction": "Advance the common-workflow handoff to Bethesda ownership coordination; retain NMT format buffering, archive reopening and localization work, plus deferred Windows/native/platform/release checks.",
+  "limits": [
+    "Binaries were qualified from the frozen working source over 8e0e42e9 before ordinary code checkpoint 030ee670; embedded revision metadata was not rebuilt at the checkpoint.",
+    "The optional real-title Atvi corpus case was excluded; no native/fidelity claim follows from these ownership fixtures.",
+    "Existing analyzer and dependency-advisory debt remains; zero affected findings does not clear it."
+  ]
+}
