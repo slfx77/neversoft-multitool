@@ -263,6 +263,237 @@ public sealed class N64AudioOutputTests
         Assert.Empty(Directory.GetFiles(scratch.Path, "*", SearchOption.AllDirectories));
     }
 
+    /// <summary>The original six recoverable families retain exact errors while later real WAV publications continue in order.</summary>
+    /// <param name="kind">The original recovery-policy family to exercise without changing the decoder.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void BatchRecoveryPreservesOriginalFailureAndEarlierAndLaterWavs(int kind)
+    {
+        Exception failure = kind switch
+        {
+            0 => new InvalidDataException("invalid reference"),
+            1 => new IOException("write failed"),
+            2 => new UnauthorizedAccessException("destination denied"),
+            3 => new NotSupportedException("unsupported reference"),
+            4 => new ArgumentException("invalid reference option"),
+            5 => new OverflowException("reference extent overflow"),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+        var catalog = N64RomAudioCatalogTests.BuildSources().Open(cancellationToken: Token);
+        using var scratch = new N64CatalogScratchDirectory();
+        var source = WriteSource(scratch.Path);
+        using var session = CreateSession(source, catalog);
+        var output = Path.Combine(scratch.Path, "export");
+        Directory.CreateDirectory(output);
+        var rejected = Path.Combine(output, "cue_1.wav");
+        File.WriteAllBytes(rejected, Sentinel);
+        var completed = new List<int>();
+
+        var results = N64AudioBatchOperation.Execute(3, (index, token) =>
+        {
+            Assert.Equal(Token, token);
+            if (index == 1)
+            {
+                throw failure;
+            }
+            session.ConsumePreparedRender(catalog.GetEffect(0, token).Id, (prepared, innerToken) =>
+                N64AudioOutput.WritePreparedRender(prepared, Path.Combine(output, $"cue_{index}.wav"),
+                    [source], innerToken), token);
+            return true;
+        }, (index, _) => completed.Add(index), Token);
+
+        Assert.Equal(3, results.Count);
+        Assert.Equal(Enumerable.Range(0, 3), completed);
+        Assert.True(results[0].Result.IsSuccess);
+        Assert.True(results[0].Result.Value);
+        Assert.Same(failure, results[1].Result.Failure);
+        Assert.True(results[2].Result.IsSuccess);
+        Assert.True(results[2].Result.Value);
+        var reference = Path.Combine(scratch.Path, "reference.wav");
+        N64AudioOutput.WriteRender(catalog.Render(catalog.GetEffect(0, Token).Id, Token), reference, [source], Token);
+        var expected = File.ReadAllBytes(reference);
+        Assert.Equal(expected, File.ReadAllBytes(Path.Combine(output, "cue_0.wav")));
+        Assert.Equal(expected, File.ReadAllBytes(Path.Combine(output, "cue_2.wav")));
+        Assert.Equal(Sentinel, File.ReadAllBytes(rejected));
+        Assert.Equal(3, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+        Assert.Same(catalog, session.GetCatalog(Token));
+        Assert.Equal("protected ROM input", File.ReadAllText(source));
+        AssertNoTemporaryFiles(scratch.Path);
+    }
+
+    /// <summary>Fatal and original-token cancellation faults escape unchanged after an earlier real WAV has completed.</summary>
+    /// <param name="cancel">Whether the second cue cancels the actual job or throws a nonrecoverable programming failure.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BatchFatalOrCanceledPublicationPreservesEarlierWavAndExactFailure(bool cancel)
+    {
+        var catalog = N64RomAudioCatalogTests.BuildSources().Open(cancellationToken: Token);
+        using var scratch = new N64CatalogScratchDirectory();
+        var source = WriteSource(scratch.Path);
+        using var session = CreateSession(source, catalog);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        Exception failure = cancel ? new OperationCanceledException("original publication cancellation", cancellation.Token)
+            : new InvalidOperationException("original fatal publication failure");
+        var output = Path.Combine(scratch.Path, "first.wav");
+        var started = 0;
+        var completed = 0;
+
+        var observed = Record.Exception(() => N64AudioBatchOperation.Execute(3, (index, token) =>
+        {
+            started++;
+            if (index == 1)
+            {
+                if (cancel)
+                {
+                    cancellation.Cancel();
+                }
+                throw failure;
+            }
+            session.ConsumePreparedRender(catalog.GetEffect(0, token).Id, (prepared, innerToken) =>
+                N64AudioOutput.WritePreparedRender(prepared, output, [source], innerToken), token);
+            return true;
+        }, (_, _) => completed++, cancellation.Token));
+
+        Assert.Same(failure, observed);
+        Assert.Equal(2, started);
+        Assert.Equal(1, completed);
+        Assert.True(File.ReadAllBytes(output).AsSpan(0, 4).SequenceEqual("RIFF"u8));
+        Assert.Equal(output, Assert.Single(Directory.GetFiles(scratch.Path, "*.wav", SearchOption.AllDirectories)));
+        Assert.Same(catalog, session.GetCatalog(Token));
+        Assert.Equal("protected ROM input", File.ReadAllText(source));
+        AssertNoTemporaryFiles(scratch.Path);
+    }
+
+    /// <summary>A normal publication is accounted before cancellation, including when the next catalog row is unavailable.</summary>
+    /// <param name="finalRow">Whether the publication ends the plan or precedes an unavailable row.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BatchCancellationAfterPublicationCountsFinalResultAndChecksUnavailableRows(bool finalRow)
+    {
+        var catalog = N64RomAudioCatalogTests.BuildSources().Open(cancellationToken: Token);
+        using var scratch = new N64CatalogScratchDirectory();
+        var source = WriteSource(scratch.Path);
+        using var session = CreateSession(source, catalog);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var entries = new[] { catalog.GetEffect(0, Token), catalog.GetEffect(2, Token) };
+        Assert.False(entries[1].IsPlayable);
+        var completed = 0;
+        var reachedUnavailable = false;
+        var output = Path.Combine(scratch.Path, "first.wav");
+        var returned = 0;
+
+        var observed = Record.Exception(() => returned = N64AudioBatchOperation.Execute(finalRow ? 1 : 2,
+            (index, token) =>
+            {
+                if (!entries[index].IsPlayable)
+                {
+                    reachedUnavailable = true;
+                    return false;
+                }
+                session.ConsumePreparedRender(entries[index].Id, (prepared, innerToken) =>
+                    N64AudioOutput.WritePreparedRender(prepared, output, [source], innerToken), token);
+                cancellation.Cancel();
+                return true;
+            }, (_, attempt) =>
+            {
+                Assert.True(attempt.IsSuccess);
+                Assert.True(attempt.Value);
+                completed++;
+            }, cancellation.Token).Count);
+
+        if (finalRow)
+        {
+            Assert.Null(observed);
+            Assert.Equal(1, returned);
+        }
+        else
+        {
+            Assert.Equal(cancellation.Token, Assert.IsAssignableFrom<OperationCanceledException>(observed).CancellationToken);
+        }
+        Assert.Equal(1, completed);
+        Assert.False(reachedUnavailable);
+        Assert.True(File.Exists(output));
+        Assert.Same(catalog, session.GetCatalog(Token));
+        AssertNoTemporaryFiles(scratch.Path);
+    }
+
+    /// <summary>Actual WAV publication followed by cancellation or a fatal error leaves a truthful pending catalog.</summary>
+    /// <param name="stopAfter">The first or final playable publication, including intervening unavailable catalog rows.</param>
+    /// <param name="cancel">Whether to cancel the original job or propagate an exact fatal publication error.</param>
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(1, true)]
+    [InlineData(4, true)]
+    public void ExportAllPublicationInterruptionPreservesWavsAndPendingCatalog(int stopAfter, bool cancel)
+    {
+        var catalog = N64RomAudioCatalogTests.BuildSources().Open(cancellationToken: Token);
+        using var scratch = new N64CatalogScratchDirectory();
+        var source = WriteSource(scratch.Path);
+        using var session = CreateSession(source, catalog);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var output = Path.Combine(scratch.Path, "export");
+        Directory.CreateDirectory(output);
+        var report = Path.Combine(output, "catalog.json");
+        File.WriteAllText(report, "{\"completionState\":\"completed\"}");
+        var fatal = new InvalidOperationException("original after-publication failure");
+        var published = 0;
+
+        var failure = Record.Exception(() => N64AudioOutput.ExportAll(session, output, [source],
+            (prepared, transaction, token) =>
+            {
+                N64AudioOutput.WritePreparedRender(prepared, transaction, token);
+                if (++published != stopAfter)
+                {
+                    return;
+                }
+                if (cancel)
+                {
+                    cancellation.Cancel();
+                }
+                else
+                {
+                    throw fatal;
+                }
+            }, cancellation.Token));
+
+        if (cancel)
+        {
+            Assert.Equal(cancellation.Token, Assert.IsAssignableFrom<OperationCanceledException>(failure).CancellationToken);
+        }
+        else
+        {
+            Assert.Same(fatal, failure);
+        }
+        Assert.Equal(stopAfter, published);
+        var wavs = Directory.GetFiles(output, "*.wav", SearchOption.AllDirectories);
+        Assert.Equal(stopAfter, wavs.Length);
+        var expectedRows = catalog.Enumerate(Token).Where(entry => entry.IsPlayable).Take(stopAfter);
+        Assert.Equal(expectedRows.Select(entry => N64AudioOutput.ResolveOutputPath(output, entry.OutputRelativePath))
+            .Order(StringComparer.Ordinal), wavs.Order(StringComparer.Ordinal));
+        foreach (var path in wavs)
+        {
+            Assert.True(File.ReadAllBytes(path).AsSpan(0, 4).SequenceEqual("RIFF"u8));
+        }
+        using var document = JsonDocument.Parse(File.ReadAllBytes(report));
+        var root = document.RootElement;
+        Assert.Equal("inProgress", root.GetProperty("completionState").GetString());
+        AssertReportIdentity(root, catalog);
+        Assert.Equal(10, root.GetProperty("entries").GetArrayLength());
+        Assert.Equal(6, root.GetProperty("unavailableEntries").GetInt32());
+        Assert.False(root.TryGetProperty("samplesWritten", out _));
+        Assert.False(root.TryGetProperty("failures", out _));
+        Assert.Same(catalog, session.GetCatalog(Token));
+        Assert.Equal("protected ROM input", File.ReadAllText(source));
+        AssertNoTemporaryFiles(scratch.Path);
+    }
+
     private static void AssertReportIdentity(JsonElement root, N64RomAudioCatalog catalog)
     {
         Assert.Equal(1, root.GetProperty("schemaVersion").GetInt32());

@@ -37,7 +37,11 @@ internal static class N64AudioOutput
     }
 
     /// <summary>Uses the existing single-output or captured-batch transaction without rebuilding protected-source state.</summary>
-    private static void WritePreparedRender(N64RomAudioPreparedRender prepared,
+    /// <param name="prepared">The borrowed prepared reference render, consumed before the session callback returns.</param>
+    /// <param name="writeTransaction">The existing source-protected publication action; ownership remains with its caller.</param>
+    /// <param name="cancellationToken">The session's original linked publication token.</param>
+    /// <remarks>Internal visibility lets publication-boundary tests wrap this same production writer without duplicating it.</remarks>
+    internal static void WritePreparedRender(N64RomAudioPreparedRender prepared,
         Action<Action<string>> writeTransaction, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(prepared);
@@ -55,9 +59,32 @@ internal static class N64AudioOutput
         });
     }
 
+    /// <summary>Publishes the original complete reference catalog through borrowed session and source-protection owners.</summary>
+    /// <param name="session">The existing ROM session, retained and disposed by the caller.</param>
+    /// <param name="outputDirectory">The original selected destination for WAVs and catalog metadata.</param>
+    /// <param name="sourcePaths">The original protected inputs, captured once before output admission.</param>
+    /// <param name="cancellationToken">The original job token checked before rows and completed-report publication.</param>
+    /// <returns>The unchanged aggregate conversion result and fidelity notice.</returns>
     internal static AudioConvertResult ExportAll(N64RomAudioSession session, string outputDirectory,
-        IReadOnlyList<string?> sourcePaths, CancellationToken cancellationToken = default)
+        IReadOnlyList<string?> sourcePaths, CancellationToken cancellationToken = default) =>
+        ExportAll(session, outputDirectory, sourcePaths, WritePreparedRender, cancellationToken);
+
+    /// <summary>Runs the same whole-catalog export with a borrowed synchronous publication callback.</summary>
+    /// <param name="session">The caller-owned original ROM session.</param>
+    /// <param name="outputDirectory">The unchanged catalog and WAV destination.</param>
+    /// <param name="sourcePaths">The unchanged protected-source plan.</param>
+    /// <param name="publish">The production writer or a test wrapper around it; it must consume prepared data synchronously.</param>
+    /// <param name="cancellationToken">The actual job token, including the final completed-report admission check.</param>
+    /// <returns>The original aggregate result after completed-report publication.</returns>
+    /// <exception cref="ArgumentNullException">The publication callback is null.</exception>
+    /// <remarks>This internal seam permits deterministic failures after actual WAV publication; it adds no lifetime owner.
+    /// The ordinary overload always supplies the same WritePreparedRender implementation.</remarks>
+    internal static AudioConvertResult ExportAll(N64RomAudioSession session, string outputDirectory,
+        IReadOnlyList<string?> sourcePaths,
+        Action<N64RomAudioPreparedRender, Action<Action<string>>, CancellationToken> publish,
+        CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(publish);
         var catalog = session.GetCatalog(cancellationToken);
         var entries = session.Enumerate(cancellationToken);
         var sources = SourceSafeOutputFile.PrepareSources(sourcePaths, cancellationToken);
@@ -89,30 +116,30 @@ internal static class N64AudioOutput
 
         var written = 0;
         var failures = new List<N64AudioReportFailure>();
-        for (var index = 0; index < entries.Count; index++)
+        N64AudioBatchOperation.Execute(entries.Count, (index, jobToken) =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
             var entry = entries[index];
             if (!entry.IsPlayable)
             {
-                continue;
+                return false;
             }
 
-            try
+            session.ConsumePreparedRender(entry.Id, (prepared, token) =>
+                publish(prepared, write =>
+                    SourceSafeOutputFile.WriteTransactionally(destinations[index], sources, write, token), token),
+                jobToken);
+            return true;
+        }, (index, attempt) =>
+        {
+            if (!attempt.IsSuccess)
             {
-                session.ConsumePreparedRender(entry.Id, (prepared, token) =>
-                    WritePreparedRender(prepared, write =>
-                        SourceSafeOutputFile.WriteTransactionally(destinations[index], sources, write, token), token),
-                    cancellationToken);
+                failures.Add(new N64AudioReportFailure(entries[index].Id, attempt.Failure!.Message));
+            }
+            else if (attempt.Value)
+            {
                 written++;
             }
-            catch (Exception ex) when (ex is InvalidDataException or IOException
-                                           or UnauthorizedAccessException or NotSupportedException
-                                           or ArgumentException or OverflowException)
-            {
-                failures.Add(new N64AudioReportFailure(entry.Id, ex.Message));
-            }
-        }
+        }, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
         var json = JsonSerializer.Serialize(new N64AudioCompletedReport(1,
