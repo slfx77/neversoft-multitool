@@ -101,6 +101,120 @@ public sealed class StrMediaDecoderProviderTests
         Assert.False(File.Exists(path));
     }
 
+    /// <summary>Failed admission preserves the original error and retains the cursor ahead of its prepared-file owner.</summary>
+    /// <param name="phase">The actual read, recognized layout or synchronous cancellation failure boundary.</param>
+    [Theory]
+    [InlineData("read")]
+    [InlineData("parse")]
+    [InlineData("cancel")]
+    public async Task FailedAdmissionRetainsOriginalAndRetriesBeforePreparedInput(string phase)
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var readFailure = new IOException("Original STR read failed.");
+        var canceledFailure = new OperationCanceledException("Original STR read canceled.", cancellation.Token);
+        List<string> order = [];
+        var cursor = new ArchiveVideoAdmissionStream(AdmissionBytes("unaligned-layout"))
+        {
+            ReadFailure = phase == "read" ? readFailure : null,
+            AfterFirstRead = phase == "cancel" ? () =>
+            {
+                // The cancellation and original throw must occur inside this synchronous read boundary.
+                cancellation.Cancel();
+                throw canceledFailure;
+            } : null,
+            FailedDisposeAttempts = 2,
+            OnDispose = _ => order.Add("cursor")
+        };
+        var preparedInput = new ArchiveVideoAdmissionStream([])
+        {
+            OnDispose = _ => order.Add("prepared")
+        };
+        var opens = 0;
+        var provider = new StrMediaDecoderProvider(_ =>
+        {
+            opens++;
+            return cursor;
+        });
+        var chain = new DecodedMediaProviderChain([provider]);
+
+        var failure = await Assert.ThrowsAnyAsync<Exception>(() => chain.OpenAsync(
+            new MediaDecoderInput(Path.GetFullPath("unused-prepared.str"), "original.str"), preparedInput,
+            cancellation.Token).AsTask());
+
+        if (phase == "read")
+        {
+            Assert.Same(readFailure, failure);
+        }
+        else if (phase == "cancel")
+        {
+            Assert.Same(canceledFailure, failure);
+            Assert.Equal(cancellation.Token, canceledFailure.CancellationToken);
+        }
+        else
+        {
+            var malformed = Assert.IsType<InvalidDataException>(failure);
+            Assert.Equal("Recognized STR input has an incomplete or invalid sector layout.", malformed.Message);
+        }
+        Assert.Equal(1, opens);
+        Assert.Equal(2, cursor.DisposeAttempts);
+        Assert.False(cursor.IsDisposed);
+        Assert.Equal(0, preparedInput.DisposeAttempts);
+        Assert.Same(cursor.DisposeFailure, failure.Data["StrMediaDecoderProvider.CleanupFailure"]);
+        Assert.Same(cursor.DisposeFailure, failure.Data[DecodedMediaProviderChain.CleanupFailureDataKey]);
+        Assert.IsType<MediaInputOwner>(failure.Data[IMediaDecoderProvider.PartialDecoderDataKey]);
+        var retirement = Assert.IsAssignableFrom<IAsyncDisposable>(
+            failure.Data[DecodedMediaProviderChain.RetirementDataKey]);
+
+        await retirement.DisposeAsync();
+        await retirement.DisposeAsync();
+
+        string[] expectedOrder = ["cursor", "cursor", "cursor", "prepared"];
+        Assert.Equal(expectedOrder, order);
+        Assert.Equal(3, cursor.DisposeAttempts);
+        Assert.True(cursor.IsDisposed);
+        Assert.Equal(1, preparedInput.DisposeAttempts);
+        Assert.True(preparedInput.IsDisposed);
+    }
+
+    /// <summary>Unrecognized bytes do not authorize a successful decline until the provider's own cursor retires.</summary>
+    [Fact]
+    public async Task DeclinedInputCloseFailureRetainsCursorForExplicitRetry()
+    {
+        var cursor = new ArchiveVideoAdmissionStream(new byte[16]) { FailedDisposeAttempts = 1 };
+        var provider = new StrMediaDecoderProvider(_ => cursor);
+
+        var failure = await Assert.ThrowsAsync<IOException>(() => provider.TryOpenAsync(
+            new MediaDecoderInput(Path.GetFullPath("unused-prepared.str"), "unrelated.dat"),
+            TestContext.Current.CancellationToken).AsTask());
+
+        Assert.Same(cursor.DisposeFailure, failure);
+        Assert.Equal(1, cursor.DisposeAttempts);
+        Assert.False(cursor.IsDisposed);
+        var retirement = Assert.IsType<MediaInputOwner>(failure.Data[IMediaDecoderProvider.PartialDecoderDataKey]);
+        await retirement.DisposeAsync();
+        await retirement.DisposeAsync();
+        Assert.Equal(2, cursor.DisposeAttempts);
+        Assert.True(cursor.IsDisposed);
+    }
+
+    /// <summary>Successful construction transfers the original cursor without changing first-frame decoding.</summary>
+    [Fact]
+    public async Task SuccessfulAdmissionTransfersCursorThroughFirstFrameAndRetirement()
+    {
+        var cursor = new ArchiveVideoAdmissionStream(StrDecodedMediaTestFixture.Video(audio: false));
+        var provider = new StrMediaDecoderProvider(_ => cursor);
+        var decoder = await provider.TryOpenAsync(new MediaDecoderInput(Path.GetFullPath("unused-prepared.str"), "intro.str"),
+            TestContext.Current.CancellationToken);
+        Assert.NotNull(decoder);
+        Assert.Equal(0, cursor.DisposeAttempts);
+        var frame = Assert.IsType<VideoFrame>(await decoder.ReadVideoAsync(TestContext.Current.CancellationToken));
+        StrDecodedMediaTestFixture.AssertColor(frame.Image, 128);
+        await decoder.DisposeAsync();
+        await decoder.DisposeAsync();
+        Assert.Equal(1, cursor.DisposeAttempts);
+        Assert.True(cursor.IsDisposed);
+    }
+
     /// <summary>Builds one bounded recognizable corruption or unrelated payload for provider admission.</summary>
     private static byte[] AdmissionBytes(string scenario)
     {

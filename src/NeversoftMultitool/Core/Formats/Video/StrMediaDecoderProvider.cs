@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.ExceptionServices;
 using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Video;
@@ -7,6 +8,20 @@ namespace NeversoftMultitool.Core.Formats.Video;
 /// <remarks>The caller retains the prepared file and its source lease; the returned decoder owns only its read handle.</remarks>
 internal sealed class StrMediaDecoderProvider : IMediaDecoderProvider
 {
+    private readonly Func<string, Stream> _open;
+
+    /// <summary>Opens one independent protected input handle for every playback or analysis decoder.</summary>
+    internal StrMediaDecoderProvider() : this(static path =>
+        new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.RandomAccess)) { }
+
+    /// <summary>Retains an input opener for deterministic admission-failure and retirement checks.</summary>
+    /// <param name="open">Creates the independently owned readable, seekable input cursor.</param>
+    internal StrMediaDecoderProvider(Func<string, Stream> open)
+    {
+        ArgumentNullException.ThrowIfNull(open);
+        _open = open;
+    }
+
     /// <summary>The invariant registration identity, independent of filenames and localized labels.</summary>
     public string Id => "neversoft-str";
 
@@ -19,7 +34,7 @@ internal sealed class StrMediaDecoderProvider : IMediaDecoderProvider
     {
         ArgumentNullException.ThrowIfNull(input);
         cancellationToken.ThrowIfCancellationRequested();
-        var decoder = await Task.Run(() => Open(input.PreparedPath, cancellationToken), cancellationToken).ConfigureAwait(false);
+        var decoder = await Task.Run(() => OpenAsync(input.PreparedPath, cancellationToken), cancellationToken).ConfigureAwait(false);
         if (cancellationToken.IsCancellationRequested)
         {
             var failure = new OperationCanceledException(cancellationToken);
@@ -44,29 +59,53 @@ internal sealed class StrMediaDecoderProvider : IMediaDecoderProvider
     /// <param name="path">The existing immutable prepared file.</param>
     /// <param name="cancellationToken">Cancels probing and codec preparation.</param>
     /// <returns>The decoder, or null for unrecognized content.</returns>
-    private static StrDecodedMediaDecoder? Open(string path, CancellationToken cancellationToken)
+    private async Task<StrDecodedMediaDecoder?> OpenAsync(string path, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        FileStream? input = new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.RandomAccess);
+        var input = _open(path);
+        StrDecodedMediaDecoder? decoder = null;
+        Exception? failure = null;
         try
         {
-            if (!Recognizes(input, cancellationToken))
+            if (Recognizes(input, cancellationToken))
             {
-                return null;
+                var legacyProbe = new StrStreamReader(input, posterProfile: false, cancellationToken);
+                if (!legacyProbe.IsStrFile(cancellationToken))
+                {
+                    throw new InvalidDataException("Recognized STR input has an incomplete or invalid sector layout.");
+                }
+                decoder = new StrDecodedMediaDecoder(input, cancellationToken: cancellationToken);
             }
-            var legacyProbe = new StrStreamReader(input, posterProfile: false, cancellationToken);
-            if (!legacyProbe.IsStrFile(cancellationToken))
-            {
-                throw new InvalidDataException("Recognized STR input has an incomplete or invalid sector layout.");
-            }
-            var decoder = new StrDecodedMediaDecoder(input, cancellationToken: cancellationToken);
-            input = null;
-            return decoder;
         }
-        finally
+        catch (Exception error)
         {
-            input?.Dispose();
+            failure = error;
         }
+        if (decoder is null)
+        {
+            var inputOwner = new MediaInputOwner(input);
+            try
+            {
+                await inputOwner.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception cleanup)
+            {
+                if (failure is null)
+                {
+                    failure = cleanup;
+                }
+                else
+                {
+                    failure.Data["StrMediaDecoderProvider.CleanupFailure"] = cleanup;
+                }
+                failure.Data[IMediaDecoderProvider.PartialDecoderDataKey] = inputOwner;
+            }
+        }
+        if (failure is not null)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+        return decoder;
     }
 
     /// <summary>Looks for the established video marker without treating an incomplete recognized layout as unrelated data.</summary>
