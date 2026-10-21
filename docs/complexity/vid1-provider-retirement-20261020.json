@@ -1,0 +1,935 @@
+{
+  "schemaVersion": 1,
+  "scope": "Exact-source VID1 provider failed-admission retirement only: three frozen authored files, three changed runtime declarations, four new test methods and all new real-file fixture constructors/methods/auto-accessors. CreateAsync, PrepareAudioAsync, codecs, decoder queues and STR source remain inherited.",
+  "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "baselineHead": "8e0e42e923a11f10c4203e6c4ea5316cfa0e4111",
+  "baselineAuthority": "Root-provided current baseline and callable selection; no Git reads or baseline comparison performed by this author.",
+  "sharedPinAtBaseline": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "wholeProgramReviewComplete": false,
+  "acceptance": {
+    "builds": false,
+    "tests": false,
+    "nativeGui": false,
+    "visualFidelity": false,
+    "release": false
+  },
+  "variables": {
+    "B": "Encoded generated VID1 input extent examined by inherited CreateAsync/metadata admission.",
+    "L": "Prepared path/original identity length.",
+    "P": "Pixels/bounded preroll frames prepared by existing decoder readiness and the first-frame witness.",
+    "R": "Actual explicit or existing initial retirement attempts; already successful prerequisites are not repeated by Shared owners.",
+    "C_open(L),S_open": "Existing FileStream open, protected real SafeFileHandle, path/OS and buffer costs.",
+    "C_create(B),S_create": "Inherited CreateAsync, positional video metadata scan, audio metadata/options and any existing process preparation costs; not constant-time whole-input work.",
+    "C_prime(P),S_prime": "Inherited readiness/decode-ahead and first-frame codec work, including producer waits.",
+    "C_retire(R),S_retire": "Existing file/range/decoder/Shared owner and provider-chain ordered retirement/retry costs.",
+    "C_fixture,S_fixture": "Generated VID1/stream fixtures, literal-color/order/identity assertions and filesystem checks."
+  },
+  "costProfiles": {
+    "defaultRegistration": {
+      "time": "Fixed delegate registration plus existing optional-options capture; tools and input opening remain deferred.",
+      "space": "Fixed opener reference and existing options snapshot; no encoded payload or open handle."
+    },
+    "injectedRegistration": {
+      "time": "Fixed null check/delegate assignment plus existing options snapshot capture when omitted.",
+      "space": "Fixed opener reference and existing options snapshot."
+    },
+    "fileOpenCallback": {
+      "time": "C_open(L), retaining the previous FileMode/FileAccess/FileShare/64KiB/asynchronous/sequential options.",
+      "space": "S_open; no full encoded input copy introduced."
+    },
+    "providerAdmission": {
+      "time": "C_open(L) plus fixed four-byte marker work, C_create(B), C_prime(P), and C_retire(R) on failure/decline. Catch marker assignment is fixed work; disposal/codec/OS/task waits have no constant latency claim.",
+      "space": "S_open+S_create+S_prime+S_retire plus fixed marker, retained-owner and exception references. No new full snapshot, complete PCM buffer or ownership queue."
+    },
+    "existingCreateCallback": {
+      "time": "Delegated unchanged C_create(B); callback forwarding is fixed work.",
+      "space": "Delegated S_create plus fixed captured references; no new codec algorithm qualification."
+    },
+    "fixtureFileOpen": {
+      "time": "C_open(L) over one generated real file.",
+      "space": "S_open and the actual SafeFileHandle used by existing positional reads."
+    },
+    "fixtureAutoAccessor": {
+      "time": "O(1) declared auto getter/init/set storage access; compiler-generated implementation is not separately reviewed.",
+      "space": "Fixed backing storage per fixture instance; containing property spans bind the initializer."
+    },
+    "fixtureRead": {
+      "time": "Fixed token/failure checks plus actual bounded FileStream marker read and synchronous observer action.",
+      "space": "Caller-owned marker memory and existing FileStream buffer; no synthetic SafeFileHandle substitution."
+    },
+    "fixtureClose": {
+      "time": "Fixed attempt/observer/failure bookkeeping plus actual base DisposeAsync on a permitted attempt; OS close waits remain external.",
+      "space": "Fixed fixture state; configured failures retain the existing real file handle before base close."
+    },
+    "syntheticOwnershipTest": {
+      "time": "C_fixture+C_open+C_create+C_prime+C_retire as applicable; finite literal order/color/identity checks and exclusive reopen operations do not establish execution or timing acceptance.",
+      "space": "S_fixture+existing admission/prime/retirement costs and small literal fixture/order arrays."
+    },
+    "syntheticCallback": {
+      "time": "Fixed test failure/order/open actions or delegated enclosing provider/chain operations. Intentional cancellation observer synchronously cancels and throws the exact original exception.",
+      "space": "Fixed captured references/order records plus delegated fixture costs."
+    }
+  },
+  "assumptions": [
+    "The opener returns a real FileStream because unchanged videoCursor construction borrows its actual SafeFileHandle for positional video reads. Production opening flags and existing options capture remain unchanged.",
+    "Before decoder construction, retained can be the exact FileStream or MediaInputOwner(videoCursor,file). A failed cleanup now publishes that exact IAsyncDisposable through the existing generic PartialDecoderDataKey, rather than publishing only an already constructed decoder.",
+    "Primary read/parse/cancellation exceptions retain throw identity. Shared chain cancellation normalization keeps an original OperationCanceledException whose token already matches the canceled caller token.",
+    "Failure tests deliberately configure two unsuccessful real-file closes: provider attempt one, Shared chain attempt two, then explicit retry attempt three succeeds before prepared input is released. Shared owners retain unfinished prerequisites and remember completed range disposal.",
+    "Early decline intentionally preserves its existing explicit close followed by catch cleanup when the first close fails: two initial failed attempts are expected. Clean decline closes once; successful decoder ownership closes once after readiness/first-frame work drains.",
+    "The new AfterRead observer runs synchronously after the actual marker read completes. Cancel plus exact-original throw at that boundary is intentional; it is not an asynchronous action, fake input identity or analyzer suppression.",
+    "The fixture synchronous using cleanup remains separate from observed asynchronous close counts. Assertions about retryability occur before that finally cleanup; successful explicit retirement is also checked by exclusive real-file reopening.",
+    "No CreateAsync/PrepareAudioAsync/codec/process/STR behavior is adopted or requalified by this slice. Native decoding/fidelity and source-wide ownership remain separate acceptance boundaries."
+  ],
+  "adversarialSourceReview": {
+    "status": "NO_CONCRETE_ISSUE_FOUND_WITHIN_SCOPED_SOURCE",
+    "executed": false,
+    "findings": [
+      "Marker-read failure occurs before bytes return; cancellation observer cancels and throws the original object after the real read. Both reach catch while retained is the real FileStream.",
+      "Malformed recognized input reaches unchanged CreateAsync with a real positional range and range/file MediaInputOwner; its partial owner differs intentionally from the direct file owner in read/cancel cases.",
+      "Pinned Shared generic partial-owner handling wraps the retained prerequisite before prepared input; MediaInputOwner failure/retry indices produce the asserted 1/2/3 close attempts and prepared-last order.",
+      "Decline, clean-decline and success tests assert the separate existing ownership outcomes and actual handle closure. No source-only conclusion is promoted to a passing compiled/native/timing result."
+    ]
+  },
+  "externalCosts": [
+    "Existing FileStream/RandomAccess/ReadOnlyFileRangeStream/OS/path/runtime and Shared MediaInputOwner/provider-chain ownership remain inherited; their actual asynchronous waits and close behavior are not newly measured.",
+    "CreateAsync, PrimeAsync, VID1 video/audio codecs, FFmpeg discovery/processes, prepared PCM/queue owners and generated fixture implementations remain external. This source-only review does not launch them.",
+    "Only four explicitly listed focused classes are enumerated; the optional corpus-dependent VID1 fixture method is excluded. No SDK/analyzer/build/test runner/GUI/network/corpus/Git mutation occurred. Prior STR/ROM/SFX M6 artifacts remain untouched."
+  ],
+  "callableSpanRule": "Exact raw unnormalized UTF-8 AST declaration slices from first modifier through closing brace/expression semicolon, excluding XML/test attributes. Body spans/hash are separate. Every descendant lambda/anonymous method, including constructor-initializer callbacks, is independently bound. Auto-accessor bodies are null because only get/init/set semicolons are authored; exact containing property declarations also bind initializers. Display signatures collapse whitespace only.",
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1MediaDecoderProvider.cs",
+      "sha256": "7482e46bbc3366b50fb540b21b89286e122768b321aaa2fea9aa1d83814df7e2",
+      "bytes": 10463,
+      "changedOrNewCallables": [
+        {
+          "name": "Vid1MediaDecoderProvider(Vid1DecoderOptions? options = null)",
+          "kind": "constructor_declaration",
+          "line": 22,
+          "endLine": 24,
+          "byteOffset": 1296,
+          "byteLength": 262,
+          "sha256": "dc500db58ef5852bcd72a75e702f5534c6dbced47afb87aa9d1236f78a9fab6a",
+          "body": {
+            "kind": "block",
+            "line": 24,
+            "endLine": 24,
+            "byteOffset": 1555,
+            "byteLength": 3,
+            "sha256": "257c1be96ae69f4b01c2c69bdb6d78605f59175819fb007d0bf245bf48444c4a"
+          },
+          "costProfile": "defaultRegistration",
+          "reviewNote": "Retains existing FileStream access/sharing/options or captures options and validates an injected real-file opener. No input opens during provider construction."
+        },
+        {
+          "name": "Vid1MediaDecoderProvider(Vid1DecoderOptions? options, Func<string, FileStream> open)",
+          "kind": "constructor_declaration",
+          "line": 29,
+          "endLine": 34,
+          "byteOffset": 1947,
+          "byteLength": 241,
+          "sha256": "6177f8f23dd364f2a0bff1af503f601bb84967177fd86e1537a33d72fddd9bda",
+          "body": {
+            "kind": "block",
+            "line": 30,
+            "endLine": 34,
+            "byteOffset": 2046,
+            "byteLength": 142,
+            "sha256": "5535b861cb1b621a12a593ec2c341350ae2c49d7fd87b6ea181912b1a30aaf8a"
+          },
+          "costProfile": "injectedRegistration",
+          "reviewNote": "Retains existing FileStream access/sharing/options or captures options and validates an injected real-file opener. No input opens during provider construction."
+        },
+        {
+          "name": "TryOpenAsync(MediaDecoderInput input, CancellationToken cancellationToken = default)",
+          "kind": "method_declaration",
+          "line": 43,
+          "endLine": 95,
+          "byteOffset": 2785,
+          "byteLength": 2287,
+          "sha256": "ccb1efede9e6300a411e2127e1e378505f8d467916cf568b79d9551fc65db3c9",
+          "body": {
+            "kind": "block",
+            "line": 45,
+            "endLine": 95,
+            "byteOffset": 2930,
+            "byteLength": 2142,
+            "sha256": "de7dddb00ef3f0c4418827aefd5340f1cd84ebc4d6f2f9c1c70d74b76ce69ac4"
+          },
+          "costProfile": "providerAdmission",
+          "reviewNote": "Catch publishes the exact retained IAsyncDisposable, including a raw real FileStream or range/file MediaInputOwner before decoder construction. Existing admission, readiness, process handling and primary exception rethrow remain. Decline still attempts its explicit close and then the existing catch close if the first fails."
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "Vid1MediaDecoderProvider.callback1",
+          "kind": "lambda_expression",
+          "line": 22,
+          "endLine": 24,
+          "byteOffset": 1382,
+          "byteLength": 171,
+          "sha256": "a58c51aa506b148d58a4d5a43977ee6bda4ee33ab9fb736710a559b53181bcda",
+          "body": {
+            "kind": "object_creation_expression",
+            "line": 23,
+            "endLine": 24,
+            "byteOffset": 1406,
+            "byteLength": 147,
+            "sha256": "a3106cdbc5fa424ea53357c765e479242a41b33048516b4e9a4921b7e8dc1b55"
+          },
+          "enclosingCallableByteOffset": 1296,
+          "costProfile": "fileOpenCallback"
+        },
+        {
+          "name": "TryOpenAsync.callback1",
+          "kind": "lambda_expression",
+          "line": 71,
+          "endLine": 72,
+          "byteOffset": 4075,
+          "byteLength": 94,
+          "sha256": "4c35469e414f429c639016b795b0ae20c93ea7b39e73ee7bd189183ab66cc8e0",
+          "body": {
+            "kind": "invocation_expression",
+            "line": 71,
+            "endLine": 72,
+            "byteOffset": 4081,
+            "byteLength": 88,
+            "sha256": "acdda39c6009bbbf51b22c4f486e6a82538aca079f2d7d19fb193ecd21be87b7"
+          },
+          "enclosingCallableByteOffset": 2785,
+          "costProfile": "existingCreateCallback"
+        }
+      ],
+      "parserErrorsOrRecovery": [],
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Vid1/Vid1MediaDecoderProviderTests.cs",
+      "sha256": "1bad128ff7adb8184c0e77a69f45b3b4d17a391db262f8586daf6c2ae0ccc201",
+      "bytes": 12589,
+      "changedOrNewCallables": [
+        {
+          "name": "FailedAdmissionRetainsRealFileBeforePreparedInput(string phase)",
+          "kind": "method_declaration",
+          "line": 95,
+          "endLine": 176,
+          "byteOffset": 4529,
+          "byteLength": 3682,
+          "sha256": "c2c602c5bb70388d16a2c624c2378c84d3b3e28aa26b70c003a26275ed306a54",
+          "body": {
+            "kind": "block",
+            "line": 96,
+            "endLine": 176,
+            "byteOffset": 4616,
+            "byteLength": 3595,
+            "sha256": "5c31f5ff2ff44661a76224749109b8d83f4a7d8e1e85b7e47a813881e0208b0e"
+          },
+          "costProfile": "syntheticOwnershipTest",
+          "reviewNote": "Three marker-read, malformed recognized header and synchronous read-completion cancellation cases assert original identity, exact retained file versus range/file owner, provider/chain/explicit close attempts 1/2/3, and prepared input last."
+        },
+        {
+          "name": "DeclineCloseFailureRetainsExactFileForRetry(int length)",
+          "kind": "method_declaration",
+          "line": 183,
+          "endLine": 206,
+          "byteOffset": 8512,
+          "byteLength": 1521,
+          "sha256": "773b87e39d50335c1513ab91eeab8afb0e4451f41eefb9fd94326c79858344bd",
+          "body": {
+            "kind": "block",
+            "line": 184,
+            "endLine": 206,
+            "byteOffset": 8591,
+            "byteLength": 1442,
+            "sha256": "be984c774fb9faacb424976b0b616ada76fc5ed1ac73cfa34627269b6a5ba124"
+          },
+          "costProfile": "syntheticOwnershipTest",
+          "reviewNote": "Zero-byte and sixteen-byte unrelated real files retain the exact file after the existing two initial failed close attempts; one explicit successful retry closes it and a repeated successful retry is inert."
+        },
+        {
+          "name": "CleanDeclineClosesOriginalFileOnce(int length)",
+          "kind": "method_declaration",
+          "line": 213,
+          "endLine": 228,
+          "byteOffset": 10298,
+          "byteLength": 883,
+          "sha256": "349d35fefc9bdf438c4152088a421d0fd548524ef0804b0b2133dac7b0665b1f",
+          "body": {
+            "kind": "block",
+            "line": 214,
+            "endLine": 228,
+            "byteOffset": 10368,
+            "byteLength": 813,
+            "sha256": "76c129e8ffbe76073a42b373f66fef18f848ea41fc96990d953254a7c77961c0"
+          },
+          "costProfile": "syntheticOwnershipTest",
+          "reviewNote": "Both incomplete-marker and unrelated-marker real files decline only after one successful original close; exclusive reopen follows."
+        },
+        {
+          "name": "SuccessTransfersRealHandleThroughFirstFrameAndRetirement()",
+          "kind": "method_declaration",
+          "line": 232,
+          "endLine": 251,
+          "byteOffset": 11337,
+          "byteLength": 1245,
+          "sha256": "3a634cd33040026d26b9ce21bf964237d01a59e951c993df8747d19a30a1f31c",
+          "body": {
+            "kind": "block",
+            "line": 233,
+            "endLine": 251,
+            "byteOffset": 11419,
+            "byteLength": 1163,
+            "sha256": "9bbe32291af9ec50e7024f3ea5ca2905c696ccbc0761bafb4d11025e8fc13720"
+          },
+          "costProfile": "syntheticOwnershipTest",
+          "reviewNote": "Generated video uses the real SafeFileHandle positional cursor and existing decoder readiness/first-frame path, asserts literal color and one final file close across repeated retirement."
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "FailedAdmissionRetainsRealFileBeforePreparedInput.callback1",
+          "kind": "lambda_expression",
+          "line": 111,
+          "endLine": 116,
+          "byteOffset": 5529,
+          "byteLength": 233,
+          "sha256": "55686a94e133aefd72f84b9ffc2507ec0d9f7467ef9838e2109bcbd06734baef",
+          "body": {
+            "kind": "block",
+            "line": 112,
+            "endLine": 116,
+            "byteOffset": 5547,
+            "byteLength": 215,
+            "sha256": "c4a5b73a8d1e4d8bd629ca265bec55f3e366265748329f23acf6dcea9e689ba8"
+          },
+          "enclosingCallableByteOffset": 4529,
+          "costProfile": "syntheticCallback",
+          "reviewNote": "Intentionally synchronous read-completion callback: cancellation is immediately followed by throwing canceledFailure, preserving the original exception object at the actual read boundary."
+        },
+        {
+          "name": "FailedAdmissionRetainsRealFileBeforePreparedInput.callback2",
+          "kind": "lambda_expression",
+          "line": 118,
+          "endLine": 118,
+          "byteOffset": 5836,
+          "byteLength": 22,
+          "sha256": "8812f6bd7f9d52eba722bd7f71565a5c2d0209c58a710bc5011070dbbd16183b",
+          "body": {
+            "kind": "invocation_expression",
+            "line": 118,
+            "endLine": 118,
+            "byteOffset": 5841,
+            "byteLength": 17,
+            "sha256": "6f2dcc713977b4eb244f0dd87131c5140fa1c0436e7dec13e50e8bff96512d04"
+          },
+          "enclosingCallableByteOffset": 4529,
+          "costProfile": "syntheticCallback"
+        },
+        {
+          "name": "FailedAdmissionRetainsRealFileBeforePreparedInput.callback3",
+          "kind": "lambda_expression",
+          "line": 122,
+          "endLine": 122,
+          "byteOffset": 5972,
+          "byteLength": 26,
+          "sha256": "cd15daa46d5799f74c9871597f6802b16d9f4518202d46b434744184948a966a",
+          "body": {
+            "kind": "invocation_expression",
+            "line": 122,
+            "endLine": 122,
+            "byteOffset": 5977,
+            "byteLength": 21,
+            "sha256": "cc0793e4f200bec2f3fe0a8948120f591221834eda19b094e17a1d23ef24c39c"
+          },
+          "enclosingCallableByteOffset": 4529,
+          "costProfile": "syntheticCallback"
+        },
+        {
+          "name": "FailedAdmissionRetainsRealFileBeforePreparedInput.callback4",
+          "kind": "lambda_expression",
+          "line": 125,
+          "endLine": 129,
+          "byteOffset": 6124,
+          "byteLength": 76,
+          "sha256": "89afa747c7aeb1889f6de9436b99b63bf51d62f8b7da7a88e52dd96075161829",
+          "body": {
+            "kind": "block",
+            "line": 126,
+            "endLine": 129,
+            "byteOffset": 6138,
+            "byteLength": 62,
+            "sha256": "d6d6e45414168edb8b463ae5f87168139928fcc50d328af7f3fcb1df85ecde6e"
+          },
+          "enclosingCallableByteOffset": 4529,
+          "costProfile": "syntheticCallback"
+        },
+        {
+          "name": "FailedAdmissionRetainsRealFileBeforePreparedInput.callback5",
+          "kind": "lambda_expression",
+          "line": 132,
+          "endLine": 133,
+          "byteOffset": 6331,
+          "byteLength": 122,
+          "sha256": "b3359cb090abb94aa3971e3ca8ec41e8c1d0da14b2609a5440efd09ff64c4141",
+          "body": {
+            "kind": "invocation_expression",
+            "line": 132,
+            "endLine": 133,
+            "byteOffset": 6337,
+            "byteLength": 116,
+            "sha256": "db8bcadb0cacd1346de2a180cce4da53f7471d97b4574cf616663181ecfbe4fc"
+          },
+          "enclosingCallableByteOffset": 4529,
+          "costProfile": "syntheticCallback"
+        },
+        {
+          "name": "DeclineCloseFailureRetainsExactFileForRetry.callback1",
+          "kind": "lambda_expression",
+          "line": 189,
+          "endLine": 189,
+          "byteOffset": 9015,
+          "byteLength": 11,
+          "sha256": "d28912f229addc184df8ce16a7dcd14b3c5f92c369a58ce72bddc0e1910a0c10",
+          "body": {
+            "kind": "identifier",
+            "line": 189,
+            "endLine": 189,
+            "byteOffset": 9020,
+            "byteLength": 6,
+            "sha256": "46a4eebd20d881ecfc0ecb54f6d8346524fadb143726d256b1a045303fc67717"
+          },
+          "enclosingCallableByteOffset": 8512,
+          "costProfile": "syntheticCallback"
+        },
+        {
+          "name": "DeclineCloseFailureRetainsExactFileForRetry.callback2",
+          "kind": "lambda_expression",
+          "line": 191,
+          "endLine": 192,
+          "byteOffset": 9092,
+          "byteLength": 135,
+          "sha256": "a3fe75f2a9448744ca86caa4aab0d4c3ceaebe97ba5b545ce4218479d4d35353",
+          "body": {
+            "kind": "invocation_expression",
+            "line": 191,
+            "endLine": 192,
+            "byteOffset": 9098,
+            "byteLength": 129,
+            "sha256": "7f6a870eab77879b92def9157a27cc8de5909eeabadd0edc363855eedaba9b58"
+          },
+          "enclosingCallableByteOffset": 8512,
+          "costProfile": "syntheticCallback"
+        },
+        {
+          "name": "CleanDeclineClosesOriginalFileOnce.callback1",
+          "kind": "lambda_expression",
+          "line": 219,
+          "endLine": 219,
+          "byteOffset": 10762,
+          "byteLength": 11,
+          "sha256": "d28912f229addc184df8ce16a7dcd14b3c5f92c369a58ce72bddc0e1910a0c10",
+          "body": {
+            "kind": "identifier",
+            "line": 219,
+            "endLine": 219,
+            "byteOffset": 10767,
+            "byteLength": 6,
+            "sha256": "46a4eebd20d881ecfc0ecb54f6d8346524fadb143726d256b1a045303fc67717"
+          },
+          "enclosingCallableByteOffset": 10298,
+          "costProfile": "syntheticCallback"
+        },
+        {
+          "name": "SuccessTransfersRealHandleThroughFirstFrameAndRetirement.callback1",
+          "kind": "lambda_expression",
+          "line": 238,
+          "endLine": 238,
+          "byteOffset": 11836,
+          "byteLength": 11,
+          "sha256": "d28912f229addc184df8ce16a7dcd14b3c5f92c369a58ce72bddc0e1910a0c10",
+          "body": {
+            "kind": "identifier",
+            "line": 238,
+            "endLine": 238,
+            "byteOffset": 11841,
+            "byteLength": 6,
+            "sha256": "46a4eebd20d881ecfc0ecb54f6d8346524fadb143726d256b1a045303fc67717"
+          },
+          "enclosingCallableByteOffset": 11337,
+          "costProfile": "syntheticCallback"
+        }
+      ],
+      "parserErrorsOrRecovery": [],
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Vid1/Vid1ProviderTestFileStream.cs",
+      "sha256": "da715d77744320b753eaf372f97f648d434b4cde7e5497f9b625f8ded0265ca0",
+      "bytes": 3352,
+      "changedOrNewCallables": [
+        {
+          "name": "Vid1ProviderTestFileStream(string path)",
+          "kind": "constructor_declaration",
+          "line": 8,
+          "endLine": 10,
+          "byteOffset": 437,
+          "byteLength": 199,
+          "sha256": "e4b3bcc24d070b0b8ea083536d6a2d776bf08492dd2f717194e5ece59a0bf123",
+          "body": {
+            "kind": "block",
+            "line": 10,
+            "endLine": 10,
+            "byteOffset": 633,
+            "byteLength": 3,
+            "sha256": "257c1be96ae69f4b01c2c69bdb6d78605f59175819fb007d0bf245bf48444c4a"
+          },
+          "costProfile": "fixtureFileOpen",
+          "reviewNote": "Opens a generated fixture with the existing real-file access, sharing, buffer size and asynchronous/sequential options."
+        },
+        {
+          "name": "ReadFailure.get",
+          "kind": "accessor_declaration",
+          "line": 13,
+          "endLine": 13,
+          "byteOffset": 773,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "body": null,
+          "costProfile": "fixtureAutoAccessor",
+          "reviewNote": "New auto accessor has no authored body; underlying compiler storage/initialization is bound by the containing property declaration."
+        },
+        {
+          "name": "ReadFailure.init",
+          "kind": "accessor_declaration",
+          "line": 13,
+          "endLine": 13,
+          "byteOffset": 778,
+          "byteLength": 5,
+          "sha256": "1fd6258000a939271eac2fbc196934e62fed001138f74022c5febe7456ee22c6",
+          "body": null,
+          "costProfile": "fixtureAutoAccessor",
+          "reviewNote": "New auto accessor has no authored body; underlying compiler storage/initialization is bound by the containing property declaration."
+        },
+        {
+          "name": "AfterRead.get",
+          "kind": "accessor_declaration",
+          "line": 16,
+          "endLine": 16,
+          "byteOffset": 924,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "body": null,
+          "costProfile": "fixtureAutoAccessor",
+          "reviewNote": "New auto accessor has no authored body; underlying compiler storage/initialization is bound by the containing property declaration."
+        },
+        {
+          "name": "AfterRead.init",
+          "kind": "accessor_declaration",
+          "line": 16,
+          "endLine": 16,
+          "byteOffset": 929,
+          "byteLength": 5,
+          "sha256": "1fd6258000a939271eac2fbc196934e62fed001138f74022c5febe7456ee22c6",
+          "body": null,
+          "costProfile": "fixtureAutoAccessor",
+          "reviewNote": "New auto accessor has no authored body; underlying compiler storage/initialization is bound by the containing property declaration."
+        },
+        {
+          "name": "FailedDisposeAttempts.get",
+          "kind": "accessor_declaration",
+          "line": 19,
+          "endLine": 19,
+          "byteOffset": 1095,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "body": null,
+          "costProfile": "fixtureAutoAccessor",
+          "reviewNote": "New auto accessor has no authored body; underlying compiler storage/initialization is bound by the containing property declaration."
+        },
+        {
+          "name": "FailedDisposeAttempts.init",
+          "kind": "accessor_declaration",
+          "line": 19,
+          "endLine": 19,
+          "byteOffset": 1100,
+          "byteLength": 5,
+          "sha256": "1fd6258000a939271eac2fbc196934e62fed001138f74022c5febe7456ee22c6",
+          "body": null,
+          "costProfile": "fixtureAutoAccessor",
+          "reviewNote": "New auto accessor has no authored body; underlying compiler storage/initialization is bound by the containing property declaration."
+        },
+        {
+          "name": "DisposeFailure.get",
+          "kind": "accessor_declaration",
+          "line": 22,
+          "endLine": 22,
+          "byteOffset": 1269,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "body": null,
+          "costProfile": "fixtureAutoAccessor",
+          "reviewNote": "New auto accessor has no authored body; underlying compiler storage/initialization is bound by the containing property declaration."
+        },
+        {
+          "name": "OnDispose.get",
+          "kind": "accessor_declaration",
+          "line": 25,
+          "endLine": 25,
+          "byteOffset": 1449,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "body": null,
+          "costProfile": "fixtureAutoAccessor",
+          "reviewNote": "New auto accessor has no authored body; underlying compiler storage/initialization is bound by the containing property declaration."
+        },
+        {
+          "name": "OnDispose.init",
+          "kind": "accessor_declaration",
+          "line": 25,
+          "endLine": 25,
+          "byteOffset": 1454,
+          "byteLength": 5,
+          "sha256": "1fd6258000a939271eac2fbc196934e62fed001138f74022c5febe7456ee22c6",
+          "body": null,
+          "costProfile": "fixtureAutoAccessor",
+          "reviewNote": "New auto accessor has no authored body; underlying compiler storage/initialization is bound by the containing property declaration."
+        },
+        {
+          "name": "DisposeAttempts.get",
+          "kind": "accessor_declaration",
+          "line": 28,
+          "endLine": 28,
+          "byteOffset": 1609,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "body": null,
+          "costProfile": "fixtureAutoAccessor",
+          "reviewNote": "New auto accessor has no authored body; underlying compiler storage/initialization is bound by the containing property declaration."
+        },
+        {
+          "name": "DisposeAttempts.set",
+          "kind": "accessor_declaration",
+          "line": 28,
+          "endLine": 28,
+          "byteOffset": 1614,
+          "byteLength": 12,
+          "sha256": "a5d0335002ef0f5c577c13b71d90fc3055f07bd631f831792440ea6b8225ec2d",
+          "body": null,
+          "costProfile": "fixtureAutoAccessor",
+          "reviewNote": "New auto accessor has no authored body; underlying compiler storage/initialization is bound by the containing property declaration."
+        },
+        {
+          "name": "IsDisposed.get",
+          "kind": "accessor_declaration",
+          "line": 31,
+          "endLine": 31,
+          "byteOffset": 1743,
+          "byteLength": 4,
+          "sha256": "97c4504b9f7580bbdf7a2a8a3a4a68807c766ddf5b3b47087f77f48ee720be86",
+          "body": null,
+          "costProfile": "fixtureAutoAccessor",
+          "reviewNote": "New auto accessor has no authored body; underlying compiler storage/initialization is bound by the containing property declaration."
+        },
+        {
+          "name": "IsDisposed.set",
+          "kind": "accessor_declaration",
+          "line": 31,
+          "endLine": 31,
+          "byteOffset": 1748,
+          "byteLength": 12,
+          "sha256": "a5d0335002ef0f5c577c13b71d90fc3055f07bd631f831792440ea6b8225ec2d",
+          "body": null,
+          "costProfile": "fixtureAutoAccessor",
+          "reviewNote": "New auto accessor has no authored body; underlying compiler storage/initialization is bound by the containing property declaration."
+        },
+        {
+          "name": "ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)",
+          "kind": "method_declaration",
+          "line": 38,
+          "endLine": 49,
+          "byteOffset": 2234,
+          "byteLength": 427,
+          "sha256": "c620e24856a776fc04ff4644e2ed81ea9ed5a165efb21937ca2a155f7b46e442",
+          "body": {
+            "kind": "block",
+            "line": 40,
+            "endLine": 49,
+            "byteOffset": 2361,
+            "byteLength": 300,
+            "sha256": "b7c0600543278ef60df3e6202b7ef9e720b4147eaddf700c492b87d6e34d8a6a"
+          },
+          "costProfile": "fixtureRead",
+          "reviewNote": "Calls the actual FileStream read implementation. Original read failure is thrown before bytes; the optional observer runs synchronously after the real read completes and can cancel plus throw the exact original exception."
+        },
+        {
+          "name": "DisposeAsync()",
+          "kind": "method_declaration",
+          "line": 54,
+          "endLine": 68,
+          "byteOffset": 2964,
+          "byteLength": 385,
+          "sha256": "0cd611d23609c287a0fb3cc0f82745b70433c4e18abdc91cfc57dce38f99fb89",
+          "body": {
+            "kind": "block",
+            "line": 55,
+            "endLine": 68,
+            "byteOffset": 3015,
+            "byteLength": 334,
+            "sha256": "08cc085d1303548bff48c31f5d97146119aae6c0a553bab2ee6eabb1fa36aab0"
+          },
+          "costProfile": "fixtureClose",
+          "reviewNote": "Configured failures occur before base close, preserving the actual SafeFileHandle. Success awaits real file closure and records completion; repeated successful asynchronous disposal adds no attempt."
+        }
+      ],
+      "nestedCallbackBindings": [],
+      "parserErrorsOrRecovery": [],
+      "unchangedCallablesOutsideSlice": false,
+      "propertyContainerBindings": [
+        {
+          "name": "ReadFailure",
+          "kind": "property_declaration",
+          "line": 13,
+          "endLine": 13,
+          "byteOffset": 737,
+          "byteLength": 48,
+          "sha256": "6743fb8a66ed7770e936ef453d66529e4f6ade795e12db4ff0713143e963cf54"
+        },
+        {
+          "name": "AfterRead",
+          "kind": "property_declaration",
+          "line": 16,
+          "endLine": 16,
+          "byteOffset": 890,
+          "byteLength": 46,
+          "sha256": "58f1b9871f9a0276248ed5758d345c9cfa7562d72bbe6aedb68c82505f97480a"
+        },
+        {
+          "name": "FailedDisposeAttempts",
+          "kind": "property_declaration",
+          "line": 19,
+          "endLine": 19,
+          "byteOffset": 1058,
+          "byteLength": 49,
+          "sha256": "83f1736c9a54cefc739348b7be1184fcf6ef424212beb37b8b87b53ed3390d69"
+        },
+        {
+          "name": "DisposeFailure",
+          "kind": "property_declaration",
+          "line": 22,
+          "endLine": 22,
+          "byteOffset": 1231,
+          "byteLength": 83,
+          "sha256": "27f9967cbf8454d7c7d3038268d3c551d515e08dab9b1830bcb6c57c1fd6b18f"
+        },
+        {
+          "name": "OnDispose",
+          "kind": "property_declaration",
+          "line": 25,
+          "endLine": 25,
+          "byteOffset": 1415,
+          "byteLength": 46,
+          "sha256": "7b87ac4cc6d10f76fc6052e0a33ba8504dc2b4c469cf0bac0b1c84a302f8aa94"
+        },
+        {
+          "name": "DisposeAttempts",
+          "kind": "property_declaration",
+          "line": 28,
+          "endLine": 28,
+          "byteOffset": 1578,
+          "byteLength": 50,
+          "sha256": "f9d9f9986173b982778b8354b659c0a3fad95fcbb5c2e6c1b7cd0fb1b1945700"
+        },
+        {
+          "name": "IsDisposed",
+          "kind": "property_declaration",
+          "line": 31,
+          "endLine": 31,
+          "byteOffset": 1716,
+          "byteLength": 46,
+          "sha256": "b7f9f7df4942b611db77653c55257c79e12764c340a6459046b224e637ddfa49"
+        }
+      ]
+    }
+  ],
+  "newTests": {
+    "cases": 8,
+    "methods": 4,
+    "executed": false
+  },
+  "focusedTestInventory": {
+    "vid1Cases": 17,
+    "vid1Methods": 11,
+    "providerClass": {
+      "cases": 13,
+      "methods": 7,
+      "existingCases": 5,
+      "existingMethods": 3,
+      "newCases": 8,
+      "newMethods": 4
+    },
+    "ordinaryDecoderClass": {
+      "cases": 4,
+      "methods": 4
+    },
+    "joinedStrCases": 23,
+    "joinedStrMethods": 15,
+    "joinedCases": 40,
+    "joinedMethods": 26,
+    "executedByThisReview": false,
+    "enumeration": "Independent actual Fact/Theory/InlineData source enumeration of exactly these four classes, excluding the named optional corpus VID1 method; no runner or broader suite inferred.",
+    "references": [
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Vid1/Vid1MediaDecoderProviderTests.cs",
+        "sha256": "1bad128ff7adb8184c0e77a69f45b3b4d17a391db262f8586daf6c2ae0ccc201",
+        "cases": 13,
+        "methods": 7,
+        "excludedMethods": [],
+        "inventory": [
+          {
+            "name": "OriginalNameDeterminesVariantAfterPreparedFileRenaming",
+            "cases": 2
+          },
+          {
+            "name": "ProviderSeparatesUnrecognizedBytesFromBrokenVid1",
+            "cases": 2
+          },
+          {
+            "name": "PreCanceledOpenDoesNotTouchPreparedPath",
+            "cases": 1
+          },
+          {
+            "name": "FailedAdmissionRetainsRealFileBeforePreparedInput",
+            "cases": 3
+          },
+          {
+            "name": "DeclineCloseFailureRetainsExactFileForRetry",
+            "cases": 2
+          },
+          {
+            "name": "CleanDeclineClosesOriginalFileOnce",
+            "cases": 2
+          },
+          {
+            "name": "SuccessTransfersRealHandleThroughFirstFrameAndRetirement",
+            "cases": 1
+          }
+        ]
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Vid1/Vid1DecodedMediaDecoderTests.cs",
+        "sha256": "b5735ae99d4a861dac643e6fb2f563669569950fa8f47967a8c2d2dbd367a3b5",
+        "cases": 4,
+        "methods": 4,
+        "excludedMethods": [
+          "AvailableAtviFixtureMatchesLegacyFramesAndBoundedSeeks"
+        ],
+        "inventory": [
+          {
+            "name": "MixedReferenceAndBFramesRetainPresentationOrderAcrossSeeks",
+            "cases": 1
+          },
+          {
+            "name": "AudioConversionAndCoordinatedSeekPreserveCompletePcmFrames",
+            "cases": 1
+          },
+          {
+            "name": "UnsupportedAudioRemainsDescribedAndFailedSelectionPreservesVideo",
+            "cases": 1
+          },
+          {
+            "name": "SharedSessionRetainsSampleAndOwnerUntilDrain",
+            "cases": 1
+          }
+        ]
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrMediaDecoderProviderTests.cs",
+        "sha256": "81ecd8f809e72788946c8fcd01aa581903c6d57e3a4078aaf1964a5c756af550",
+        "cases": 13,
+        "methods": 7,
+        "excludedMethods": [],
+        "inventory": [
+          {
+            "name": "SharedSessionDrainsSamplesBeforeRetiringArchiveStage",
+            "cases": 1
+          },
+          {
+            "name": "RenamedValidInputOpensAndRetainsPreparedFileUntilDecoderDisposal",
+            "cases": 2
+          },
+          {
+            "name": "AdmissionSeparatesUnrecognizedBytesFromRecognizedCorruption",
+            "cases": 4
+          },
+          {
+            "name": "PreCanceledProviderDoesNotAttemptPreparedFileOpen",
+            "cases": 1
+          },
+          {
+            "name": "FailedAdmissionRetainsOriginalAndRetriesBeforePreparedInput",
+            "cases": 3
+          },
+          {
+            "name": "DeclinedInputCloseFailureRetainsCursorForExplicitRetry",
+            "cases": 1
+          },
+          {
+            "name": "SuccessfulAdmissionTransfersCursorThroughFirstFrameAndRetirement",
+            "cases": 1
+          }
+        ]
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrDecodedMediaDecoderTests.cs",
+        "sha256": "e0f8de637972067218773c62ae31ee18b3b293038712b8e03118cc5b31b72ec5",
+        "cases": 10,
+        "methods": 8,
+        "excludedMethods": [],
+        "inventory": [
+          {
+            "name": "AdmissionReadsOnlyHeadersBeforeFirstAudioRequest",
+            "cases": 1
+          },
+          {
+            "name": "InterruptedAudioRequiresCoordinatedSeekBeforeEitherTrackResumes",
+            "cases": 1
+          },
+          {
+            "name": "ValidWideFrameDecodesBeyondPosterDimensionLimit",
+            "cases": 1
+          },
+          {
+            "name": "SharedSessionRetainsCopiedPixelsAndDrainsInputAfterLastSample",
+            "cases": 1
+          },
+          {
+            "name": "FramesPreservePixelsTimingAndCorruptionPolicy",
+            "cases": 2
+          },
+          {
+            "name": "AudioReadsActualStereoSamplesAcrossPartialBuffersAndEof",
+            "cases": 1
+          },
+          {
+            "name": "SeekAlignsAudioWithVideoAndSupportsTrackDeselection",
+            "cases": 1
+          },
+          {
+            "name": "CancellationRecoversBySeekAndDisposesOnlyOwnedInput",
+            "cases": 2
+          }
+        ]
+      }
+    ]
+  },
+  "coverage": {
+    "sourceFiles": 3,
+    "changedRuntimeCallables": 3,
+    "newTestMethods": 4,
+    "newFixtureConstructorsAndMethods": 3,
+    "newFixtureAutoAccessors": 13,
+    "changedOrNewCallables": 23,
+    "nestedCallbacks": 11,
+    "remainingBoundary": "Unchanged audio/video/Shared algorithms, whole-program M6 and compiler/analyzer/build/test/native/fidelity/release gates remain open."
+  }
+}

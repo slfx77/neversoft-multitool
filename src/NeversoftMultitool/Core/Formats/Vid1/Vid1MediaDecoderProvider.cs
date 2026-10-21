@@ -15,10 +15,23 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
     private static readonly string[] AudioIdentityLibraries =
         ["libavutil", "libavcodec", "libavformat", "libavfilter", "libswresample"];
     private readonly Vid1DecoderOptions _options;
+    private readonly Func<string, FileStream> _open;
 
     /// <summary>Captures the existing effective diagnostic settings once without starting a decoder or discovering tools.</summary>
     /// <param name="options">A supplied fixed snapshot, or the current effective settings.</param>
-    internal Vid1MediaDecoderProvider(Vid1DecoderOptions? options = null) => _options = options ?? Vid1DecoderOptions.Capture();
+    internal Vid1MediaDecoderProvider(Vid1DecoderOptions? options = null) : this(options, static path =>
+        new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024,
+            FileOptions.Asynchronous | FileOptions.SequentialScan)) { }
+
+    /// <summary>Captures fixed options and an independent real-file opener for deterministic read/retirement checks.</summary>
+    /// <param name="options">The same supplied or effective diagnostic settings as the ordinary constructor.</param>
+    /// <param name="open">Creates a protected file stream whose real handle supports the existing positional video cursor.</param>
+    internal Vid1MediaDecoderProvider(Vid1DecoderOptions? options, Func<string, FileStream> open)
+    {
+        ArgumentNullException.ThrowIfNull(open);
+        _options = options ?? Vid1DecoderOptions.Capture();
+        _open = open;
+    }
 
     /// <summary>The invariant provider registration identity.</summary>
     public string Id => "neversoft-vid1";
@@ -36,8 +49,7 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
         Vid1DecodedMediaDecoder? decoder = null;
         try
         {
-            var stream = new FileStream(input.PreparedPath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024,
-                FileOptions.Asynchronous | FileOptions.SequentialScan);
+            var stream = _open(input.PreparedPath);
             retained = stream;
             var marker = new byte[4];
             if (stream.Length < marker.Length)
@@ -73,10 +85,8 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
                 }
                 catch (Exception cleanup)
                 {
-                    if (decoder is not null)
-                    {
-                        failure.Data[IMediaDecoderProvider.PartialDecoderDataKey] = decoder;
-                    }
+                    // A failed file/range owner can exist before decoder construction succeeds.
+                    failure.Data[IMediaDecoderProvider.PartialDecoderDataKey] = retained;
                     failure.Data["Vid1MediaDecoderProvider.CleanupFailure"] = cleanup;
                 }
             }
