@@ -58,7 +58,8 @@ internal sealed class MeshConverterTabAnimationExporter(
         var characterStem = MeshConverterTabFileScanner.StripCompoundExtension(character.FileName);
         var retainedXbxTargetRig = character.XbxSkeletonSelection;
         var outputPath = await status.PickSaveFileAsync(
-            Path.GetFileName(characterStem), "glTF model", [".glb"], CancellationToken.None);
+            Path.GetFileName(characterStem), status.Localization.Language.Catalog.GetString("Models.Export.FileType.Glb"),
+            [".glb"], CancellationToken.None);
         if (isDisposed() || outputPath == null)
         {
             return;
@@ -154,7 +155,8 @@ internal sealed class MeshConverterTabAnimationExporter(
         var characterStem = MeshConverterTabFileScanner.StripCompoundExtension(character.FileName);
         var retainedXbxTargetRig = character.XbxSkeletonSelection;
         var outputPath = await status.PickSaveFileAsync(
-            Path.GetFileName(characterStem), "Blender model", [".blend"], CancellationToken.None);
+            Path.GetFileName(characterStem), status.Localization.Language.Catalog.GetString("Models.Export.FileType.Blender"),
+            [".blend"], CancellationToken.None);
         if (isDisposed() || outputPath == null)
         {
             return;

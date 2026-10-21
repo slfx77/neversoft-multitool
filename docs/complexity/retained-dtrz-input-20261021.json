@@ -1,0 +1,251 @@
+{
+  "schema": "callable-review-v1",
+  "recordedUtc": "2026-10-21T06:51:41.506653+00:00",
+  "scope": "Merged component-only source review: DTRZ retained adapter additions, new retained-DTRZ tests at the brace-repaired R2 hash, GUI DTRZ admission/diagnostic routing, and two localized animation-picker arguments. No broad M6 inventory or completion claim.",
+  "hashDefinition": "SHA-256 of exact complete canonical NMT source-file bytes. Any edit to either listed file invalidates all entries for that path. Dependency source reads establish stated inherited costs only; their full callable inventories are not relabeled.",
+  "execution": "Source-only review. Runtime and R1 Tests builds are recorded separately; brace-repaired Tests R2 is not yet built, Windows Full is live, and cases/GUI/native acceptance have not run at this handoff snapshot.",
+  "assumptions": "Big-O counts managed work/storage with ordinary allocation and explicitly named external costs; it is not an elapsed-time guarantee. Definitions are local to each row. Source streams, codecs, filesystem, callbacks, Shared retirement, scheduler and test framework retain their actual costs. No new fixture/helper file was added. Reused unchanged Build, DtrzExtractionTestStream, TransactionalOutputRetirementTestOwner and AudioConversionTestDirectory are accounted as dependencies, not new reviewed-source rows.",
+  "markerEvidenceLimit": "The two FailedPrerequisite theory cases inject an existing Shared marker and qualify consumer retention/retry order only. They do not establish real snapshot producer-marker promotion. Existing DtrzStreamExtractionTests owns that separate producer behavior; neither suite was executed for this receipt.",
+  "sourceReviews": [
+    {
+      "path": "TestOutput/retained-dtrz-20261021/callable-review-r2.json",
+      "sha256": "e9610333e828e072bebd6ed34177343a1538c0564ffaffef095b109acb25fed1",
+      "reviewRows": 21,
+      "scope": "Limited source-only review of the DTRZ additions to retained adapter constructors/Open/FormatLabel/TryLoadListing/Extract/RetainSnapshotPrerequisites and all new RetainedDtrzInputTests fields, test methods, helper and inline lambdas. No unchanged broad M6 inventory is refreshed and no M6 completion or build/test/GUI/runtime qualification is claimed."
+    },
+    {
+      "path": "TestOutput/retained-dtrz-20261021/gui-callable-review.json",
+      "sha256": "c362d72ea96b19b9487546eb0a16ec697533920f5e8b1cc857656222834a04af",
+      "reviewRows": 4,
+      "scope": "Four scoped GUI/diagnostic cleanup groups in the DTRZ retained-input and existing animation picker binding slice; no all-M6, native or GUI acceptance."
+    }
+  ],
+  "mergeDefinition": "The files array is the exact concatenation of the two source-review files arrays; row text, source hashes, assumptions and status values are preserved.",
+  "files": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs",
+      "sourceSha256": "48f9d9c49bfb74a6c40b0dcde5ea836f9a7857f7d12a1a3f993f3b97b3e7d710",
+      "callable": "RetainedArchiveInput(Stream, string, ArchiveExtractionFormat, IReadOnlyList<RetainedArchiveCompanion>?): forwarding constructor",
+      "time": "O(1) forwarding work plus the private constructor described below.",
+      "auxiliarySpace": "O(1) forwarding storage plus the private constructor's admitted ownership.",
+      "assumptionsAndExternalCosts": "Changed DTRZ admission reaches the existing private constructor with discoverPakCompanion=false. Source capability/property access and inherited Shared-owner construction have their real external costs. No I/O, cancellation check or source retirement is added by this overload; unsuccessful construction leaves source ownership with the caller.",
+      "status": "reviewed"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs",
+      "sourceSha256": "48f9d9c49bfb74a6c40b0dcde5ea836f9a7857f7d12a1a3f993f3b97b3e7d710",
+      "callable": "RetainedArchiveInput(Stream, string, ArchiveExtractionFormat, IReadOnlyList<RetainedArchiveCompanion>?, bool): private constructor, DTRZ route",
+      "time": "O(L) worst-case naming-path validation plus O(1) DTRZ ownership setup.",
+      "auxiliarySpace": "O(1): no companions or preparation snapshot; one original source reference and fixed owner/lock/semaphore storage.",
+      "assumptionsAndExternalCosts": "L=inputPath characters. DTRZ rejects every non-null companions collection, including empty, before transfer; it retains the original readable/seekable source without opening InputPath. Capability getters, allocations and MediaInputOwner initialization are inherited external costs. No source bytes, disk snapshot or format parse occurs; no cancellation parameter. Unchanged PAK/WAD/CUT/NDS and other-format constructor behavior is outside this DTRZ delta review.",
+      "status": "reviewed"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs",
+      "sourceSha256": "48f9d9c49bfb74a6c40b0dcde5ea836f9a7857f7d12a1a3f993f3b97b3e7d710",
+      "callable": "RetainedArchiveInput.Open(string, ArchiveExtractionFormat, CancellationToken): DTRZ admission",
+      "time": "O(L) managed path validation plus filesystem path resolution/open and private constructor costs.",
+      "auxiliarySpace": "O(L) possible filesystem path normalization plus O(1) retained DTRZ ownership; no container payload buffer.",
+      "assumptionsAndExternalCosts": "L=path characters. DTRZ performs no companion discovery. Token checks occur before validation and before File.OpenRead; filesystem opening, source capability checks and construction-failure source.Dispose are synchronous and cannot be interrupted by that token. Disk/OS delays and close errors have no finite elapsed bound. Construction failure preserves existing aggregate error behavior. This factory captures the source once; subsequent DTRZ listing/export uses that cursor.",
+      "status": "reviewed"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs",
+      "sourceSha256": "48f9d9c49bfb74a6c40b0dcde5ea836f9a7857f7d12a1a3f993f3b97b3e7d710",
+      "callable": "RetainedArchiveInput.FormatLabel.get: DTRZ arm",
+      "time": "O(1) format switch.",
+      "auxiliarySpace": "O(1), returning the existing interned literal DTRZ.",
+      "assumptionsAndExternalCosts": "No input-dependent enumeration, allocation, I/O, callback, wait or cancellation. Other format labels are unchanged.",
+      "status": "reviewed"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs",
+      "sourceSha256": "48f9d9c49bfb74a6c40b0dcde5ea836f9a7857f7d12a1a3f993f3b97b3e7d710",
+      "callable": "RetainedArchiveInput.TryLoadListing(CancellationToken): DTRZ arm and failed-owner catch",
+      "time": "Cached listing: O(1) local work after cursor admission. First listing: expected O(N+F+T) metadata processing plus source seek/read costs; failure adds RetainSnapshotPrerequisites costs.",
+      "auxiliarySpace": "O(N+F+T) metadata and one read-only list wrapper; no O(A) container or decoded member copy.",
+      "assumptionsAndExternalCosts": "N=member count, F=folder count, T=total parsed/expanded path characters, A=container bytes. Existing DTRZ bounds: N,F are nonzero UInt16 counts; each raw string has fewer than 4096 bytes; metadata coordinate is limited to 16 MiB. Expanded/repeated folder text is counted in T rather than assumed <=16 MiB. Expected hash-table work assumes ordinary hash distribution; adversarial collisions add comparison costs up to O(N*T). Borrowed listing reads directory/member headers, preserves source position/lifetime and caches entries only after completion. _cursor.Wait(token) is cancellable and the token is checked after parsing; synchronous metadata grammar and stream calls have no mid-parse token check or elapsed deadline. Existing source/OS getter/seek/read and scheduler delays are external. Malformed/I/O failures remain throwing; the added catch retains completed markers before rethrowing the same failure.",
+      "status": "reviewed"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs",
+      "sourceSha256": "48f9d9c49bfb74a6c40b0dcde5ea836f9a7857f7d12a1a3f993f3b97b3e7d710",
+      "callable": "RetainedArchiveInput.Extract(RetainedArchiveExtractionLease, string, Action<int,int>?, CancellationToken): DTRZ arm and failed-owner catch",
+      "time": "Expected O(N+F+T+P+E+U) ordinary metadata/path/copy work plus actual DEFLATE codec cost, filesystem operations, retirement and sum of N callback costs.",
+      "auxiliarySpace": "O(N+F+T+P+64 KiB+W) managed metadata/path/decoder workspace; O(max U_i) temporary snapshot/stage disk; persistent successful outputs total U. No O(A) container allocation.",
+      "assumptionsAndExternalCosts": "P=total planned output-path characters; E=sum of stored DEFLATE extents; U=sum of declared decoded bytes; U_i=one member; W=codec workspace. Existing parser admits each stored member extent and decoded member <=256 MiB and total decoded <=1 GiB. DTRZ re-reads metadata from the original retained cursor, preflights all paths, scans each encoded range before decoding, generates an exact validated private snapshot, then transactionally writes/publishes one member. Encoded data may be read twice; snapshot writes/reads and staged output are real disk I/O. Prior completed outputs remain on later failure. Cursor admission is cancellable; metadata parsing is synchronous without mid-parse checks; member work checks token around at most 64 KiB reads/writes and publication boundaries. A single source/codec/filesystem call, user callback, synchronous retirement or scheduler delay has no finite wall-clock bound. Existing lease remains held through callbacks. Added failure catch projects marked prerequisites before source/lease release; no path reopen, companion change or new archive abstraction. Existing codec, writer and other-format implementations are not broadly re-audited here.",
+      "status": "reviewed"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs",
+      "sourceSha256": "48f9d9c49bfb74a6c40b0dcde5ea836f9a7857f7d12a1a3f993f3b97b3e7d710",
+      "callable": "RetainedArchiveInput.RetainSnapshotPrerequisites(Exception): DTRZ cache-key and generic snapshot stages",
+      "time": "Cached projection: marker-Data lookup cost plus expected O(1) pending-owner admission. New DTRZ projection: expected O(V+X+M+D) plus existing adapter/owner construction; hash collisions add identity-set costs.",
+      "auxiliarySpace": "O(V+R) transient/retained projection references plus O(1) newly nested owner references; cumulative pending storage O(H+sum R) until successful retirement.",
+      "assumptionsAndExternalCosts": "V=distinct visited failures, X=aggregate-child edges, M=marker-list entries, R=unique marked resources, D=actual exception.Data lookup work, H=distinct pending projections. DTRZ uses one StreamingMediaProcess.RetirementDataKey stage, no preparation links, and cache key RetainedArchiveInput.DtrzRetirement. Existing Shared collector traverses aggregate children by reference identity, ignores ordinary unlinked InnerException, caches a nonempty completed projection, and keeps declared order. _pendingOwners prevents duplicate admission; lookup does not dispose/retry resources or replace the primary exception. Caller already holds cursor exclusion. Shared retirement gate is an uncancellable lock; exception.Data access, marker list access and synchronous-resource adapter construction have their real costs and can throw. No token, I/O or retirement wait is introduced here; later DisposeAsync/ReleaseLeaseAsync retain their existing uncancelled drain/retry contract.",
+      "status": "reviewed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedDtrzInputTests.cs",
+      "sourceSha256": "5474eb9257938b47aace0ca3bd0e56bc6c46c0e162a1ba94bec7912eaa05e825",
+      "callable": "RetainedDtrzInputTests.FirstPayload and SecondPayload static-field initializers",
+      "time": "O(7)=O(1), once per type initialization.",
+      "auxiliarySpace": "O(7)=O(1): retained arrays of 3 and 4 bytes.",
+      "assumptionsAndExternalCosts": "Literal expected bytes are [1,2,3] and [4,8,15,16]. CLR allocation/type-initialization costs are external; no I/O, callback, cancellation or native operation.",
+      "status": "reviewed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedDtrzInputTests.cs",
+      "sourceSha256": "5474eb9257938b47aace0ca3bd0e56bc6c46c0e162a1ba94bec7912eaa05e825",
+      "callable": "RetainedDtrzInputTests.OriginalCursorSurvivesAbsentOrReplacedNamingPath(bool), including await-using cleanup",
+      "time": "Fixed N=2, U=7 plus optional one-byte replacement: O(A+U+L) fixture/assertion work plus actual fixture compression, two metadata passes, extraction, async file I/O and owner retirement.",
+      "auxiliarySpace": "O(A+U+L+64 KiB+W) fixture/comparison/codec storage; two-entry callback list; O(max U_i) temporary member disk and fixed test output.",
+      "assumptionsAndExternalCosts": "replaceNamingPath has exactly two theory values. A includes the two tiny encoded fixtures if replacement is enabled; L includes temporary/output path lengths. Proves listing cache identity/no extra reads, position 3 preserved by listing, literal case/folder/stem, original bytes despite absent or replaced naming path, post-publication progress and open source during job. Uses retained memory-backed cursor with real test-owned file writes, snapshots and output reads; does not prove Windows physical input sharing/replacement behavior. TestContext token reaches production and async File methods, without a fixture-wide deadline; synchronous metadata, compression and disposal plus temp-directory recursive cleanup remain unbounded in elapsed time.",
+      "status": "reviewed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedDtrzInputTests.cs",
+      "sourceSha256": "5474eb9257938b47aace0ca3bd0e56bc6c46c0e162a1ba94bec7912eaa05e825",
+      "callable": "RetainedDtrzInputTests.AdmittedLeaseSurvivesRootRetirementAndRejectsNewJobs(), including await-using cleanup",
+      "time": "Fixed N=1,U=3: O(A+L) fixture/assertion work plus compression, listing/extraction, file read and root/lease retirement.",
+      "auxiliarySpace": "O(A+L+64 KiB+W) fixture/decoder/path storage; O(3) member temporary/output bytes.",
+      "assumptionsAndExternalCosts": "One admitted lease outlives root disposal; both new job and new listing are rejected, extraction/callback still see the original open source, final lease closes once, and closed-lease execution is rejected. TestContext token controls listing/extraction and async output read. Explicit and scope-final DisposeAsync awaits are not cancellation-bounded or protected by a local timeout; actual filesystem/scheduler/framework costs remain external. The memory-backed source is not a physical alias test.",
+      "status": "reviewed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedDtrzInputTests.cs",
+      "sourceSha256": "5474eb9257938b47aace0ca3bd0e56bc6c46c0e162a1ba94bec7912eaa05e825",
+      "callable": "RetainedDtrzInputTests.CancellationDuringMemberCaptureDoesNotPublishAndLeaseCanRetry(), including await-using cleanup",
+      "time": "Fixed P=128*1024 decoded bytes,N=1: O(P+A+L) fixture/random/assertion work plus compression, canceled encoded-prefix read, complete retry decoding/publication, file I/O and retirement.",
+      "auxiliarySpace": "O(P+A+L+64 KiB+W) in-memory expected/fixture/readback and codec storage; O(P) temporary/output disk on retry.",
+      "assumptionsAndExternalCosts": "Random seed 1901 produces a deterministic 128 KiB fixture. The linked CTS is armed only after listing and cancels after an actual encoded payload read passes PayloadOffsets[0]; at most 997 bytes are returned by each existing test source read and no request may exceed 64 KiB. Asserts exact cancellation token, zero callbacks/no canceled output directory, live source, then a successful same-lease retry and exact bytes. TestContext token governs the linked source and retry/readback; synchronous codec/metadata/stream calls and disposal have no local elapsed deadline. The cancellation point qualifies member capture before publication, not every possible output-publication race.",
+      "status": "reviewed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedDtrzInputTests.cs",
+      "sourceSha256": "5474eb9257938b47aace0ca3bd0e56bc6c46c0e162a1ba94bec7912eaa05e825",
+      "callable": "RetainedDtrzInputTests.FailedPrerequisiteKeepsPrimaryExceptionAndRetriesBeforeSourceRelease(bool), including await-using cleanup",
+      "time": "Fixed N=1,U=3 and exactly two prerequisite attempts: O(A+L) fixture/assertion work plus listing/extraction failure, marker projection, scheduled retirement and temp-directory cleanup.",
+      "auxiliarySpace": "O(A+L+V+R+64 KiB+W) fixture, small exception/owner graph and optional extraction workspace; three order strings.",
+      "assumptionsAndExternalCosts": "duringExtraction has exactly two theory values: source read fails at directory offset 0 or raw member offset. One primary IOException carries an injected existing Shared marker; one prerequisite fails exactly once, then completes before source disposal. Asserts identical primary and cleanup exception objects, DtrzRetirement projection, no output, root/child retention and prerequisite/prerequisite/source order. These are consumer-marker retention tests, NOT proof that a real generated snapshot produces/promotes that marker; producer behavior remains assigned to existing DtrzStreamExtractionTests, not requalified by this receipt. TestContext token controls production entry; retirement callbacks/ThrowsAsync/DisposeAsync have no cancellation or local timeout. Scope disposal may repeat idempotent completed retirement. Existing fixture/helpers and filesystem/scheduler/framework costs are external.",
+      "status": "reviewed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedDtrzInputTests.cs",
+      "sourceSha256": "5474eb9257938b47aace0ca3bd0e56bc6c46c0e162a1ba94bec7912eaa05e825",
+      "callable": "RetainedDtrzInputTests.MemberPath(string output, string name)",
+      "time": "O(|output|+|name|) path assembly, including fixed game_data/boards components.",
+      "auxiliarySpace": "O(|output|+|name|) returned path string.",
+      "assumptionsAndExternalCosts": "Pure expected-path helper uses literal archive stem and folder independently of production ArchiveNaming. Path.Combine performs platform path handling and can throw for invalid arguments. No filesystem access, cancellation, wait or borrowed-resource ownership.",
+      "status": "reviewed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedDtrzInputTests.cs",
+      "sourceSha256": "5474eb9257938b47aace0ca3bd0e56bc6c46c0e162a1ba94bec7912eaa05e825",
+      "callable": "RetainedDtrzInputTests: six fixture-producer lambdas passed to DtrzStreamExtractionTests.Build",
+      "time": "Per producer O(K) bytes written plus the supplied encoder's actual compression/write cost; K=3,4,1,3,131072,3 in lexical order.",
+      "auxiliarySpace": "O(1) producer-local storage; existing payload arrays are borrowed. Encoder/Build output storage is accounted in enclosing tests.",
+      "assumptionsAndExternalCosts": "OriginalCursor has two payload Write delegates and optional replacement WriteByte(99); each remaining test has one payload Write delegate. Each is invoked once by existing Build against an in-memory DeflateStream. No token is accepted by these lambdas or Build; compression is synchronous and has no time limit. They do not own/dispose the encoder or access an original/corpus file. Existing Build itself is reused unchanged, not a newly audited helper.",
+      "status": "reviewed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedDtrzInputTests.cs",
+      "sourceSha256": "5474eb9257938b47aace0ca3bd0e56bc6c46c0e162a1ba94bec7912eaa05e825",
+      "callable": "OriginalCursorSurvivesAbsentOrReplacedNamingPath: (current,total) progress lambda",
+      "time": "O(L) MemberPath construction plus filesystem existence check and amortized O(1) list append; exactly two invocations.",
+      "auxiliarySpace": "O(L) transient path and O(2) retained progress tuples.",
+      "assumptionsAndExternalCosts": "Asserts source not closed and literal current member already exists before appending progress. File.Exists performs real filesystem work and has no token/deadline. Test fixes current values 1,2 and total 2; any non-first callback selects second.bin and final collection assertions enforce exact sequence. Callback runs synchronously inside retained cursor/lease ownership.",
+      "status": "reviewed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedDtrzInputTests.cs",
+      "sourceSha256": "5474eb9257938b47aace0ca3bd0e56bc6c46c0e162a1ba94bec7912eaa05e825",
+      "callable": "AdmittedLeaseSurvivesRootRetirementAndRejectsNewJobs: (_,_) progress lambda",
+      "time": "O(1) counter increment and two scalar assertions; exactly one invocation.",
+      "auxiliarySpace": "O(1), captured source and callback counter.",
+      "assumptionsAndExternalCosts": "Asserts source remains open with zero disposal attempts after root retirement while the admitted extraction still owns a lease. No I/O, cancellation check, asynchronous wait or disposal inside the callback; assertion/framework overhead is external.",
+      "status": "reviewed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedDtrzInputTests.cs",
+      "sourceSha256": "5474eb9257938b47aace0ca3bd0e56bc6c46c0e162a1ba94bec7912eaa05e825",
+      "callable": "CancellationDuringMemberCaptureDoesNotPublishAndLeaseCanRetry: AfterRead lambda",
+      "time": "O(1) predicate/property checks per nonempty source read plus actual CancellationTokenSource.Cancel callback costs on the triggering read.",
+      "auxiliarySpace": "O(1) capture state plus storage of existing cancellation registrations.",
+      "assumptionsAndExternalCosts": "Checks armed and observed.Position > PayloadOffsets[0] before Cancel; observed is assigned before any archive read. Existing stream calls this observer synchronously after a read returning at most 997 bytes. Cancel invokes linked/registered callbacks synchronously and can have external cost or throw; it is not assumed constant or a forced abort of arbitrary I/O. Retry disarms this observer. No file access or source disposal.",
+      "status": "reviewed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedDtrzInputTests.cs",
+      "sourceSha256": "5474eb9257938b47aace0ca3bd0e56bc6c46c0e162a1ba94bec7912eaa05e825",
+      "callable": "CancellationDuringMemberCaptureDoesNotPublishAndLeaseCanRetry: (_,_) => callbacks++ progress lambda",
+      "time": "O(1) per invocation; expected zero on the canceled attempt.",
+      "auxiliarySpace": "O(1) captured counter.",
+      "assumptionsAndExternalCosts": "Assertion on the enclosing test enforces no completed-member callback before cancellation. This lambda has no I/O, wait, token check or ownership transfer.",
+      "status": "reviewed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedDtrzInputTests.cs",
+      "sourceSha256": "5474eb9257938b47aace0ca3bd0e56bc6c46c0e162a1ba94bec7912eaa05e825",
+      "callable": "FailedPrerequisiteKeepsPrimaryExceptionAndRetriesBeforeSourceRelease: prerequisite Func<ValueTask> lambda",
+      "time": "O(1) scalar assertions/counter and amortized list append; two invocations, first throws and second returns ValueTask.CompletedTask.",
+      "auxiliarySpace": "O(1), two retained prerequisite order labels and fixed captured references.",
+      "assumptionsAndExternalCosts": "Checks original source is still open before each attempt; first attempt throws the exact cleanupFailure instance, second completes synchronously. No actual resource/device/producer is represented by this injected marker, no cancellation/token, I/O or asynchronous wait inside the lambda. Existing Shared owner scheduling and retry state are exercised externally by the enclosing consumer-seam test.",
+      "status": "reviewed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedDtrzInputTests.cs",
+      "sourceSha256": "5474eb9257938b47aace0ca3bd0e56bc6c46c0e162a1ba94bec7912eaa05e825",
+      "callable": "FailedPrerequisiteKeepsPrimaryExceptionAndRetriesBeforeSourceRelease: BeforeDispose lambda",
+      "time": "O(1) scalar assertion and amortized list append; exactly one successful source close is expected.",
+      "auxiliarySpace": "O(1), one source order label.",
+      "assumptionsAndExternalCosts": "Requires prerequisite.CompletedRetirements==1 before adding source. Existing source Dispose invokes this synchronously before closing its memory cursor; assertion failure would prevent successful close. No cancellation, I/O, await or disposal recursion inside this lambda.",
+      "status": "reviewed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedDtrzInputTests.cs",
+      "sourceSha256": "5474eb9257938b47aace0ca3bd0e56bc6c46c0e162a1ba94bec7912eaa05e825",
+      "callable": "RetainedDtrzInputTests: seventeen assertion-only lambdas in Assert.Throws/ThrowsAsync/Collection",
+      "time": "Scalar/order collection lambdas O(1) each with fixed lists of two or three items. Whole-operation assertion delegates inherit their enclosing admission/listing/extraction/retirement time and waits; they are not O(1) by virtue of being assertions.",
+      "auxiliarySpace": "O(1) local captures/assertion state plus storage of invoked operations, already accounted above.",
+      "assumptionsAndExternalCosts": "All 17 are covered: OriginalCursor five (pre-listing lease rejection, two entry and two progress assertions); AdmittedLease three (new lease/new listing rejection and disposed-lease execution); Cancellation one (canceled Execute); FailedPrerequisite eight (Execute/listing/lease rejection, two async disposal delegates, three order assertions). Each disposal lambda awaits exactly one fresh ValueTask returned by its call. String/payload/framework comparisons and exception capture have their actual costs; async ThrowsAsync has no independent deadline or token. These lambdas do not start additional jobs beyond the specific asserted operation, and retain the exact exception/order expectations.",
+      "status": "reviewed"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ArchiveExtractorTab.xaml.cs",
+      "sourceSha256": "75c47fd68f7aa4b86629d5000bd7fece8ab35d12fb1831afdb6d1eba6bafe2d7",
+      "callable": "OpenArchiveAsync(...): changed DTRZ worker and admission-failure handling",
+      "time": "DTRZ listing adds the existing parser cost T_table(N,B) and O(N) row publication; other existing routes unchanged.",
+      "auxiliarySpace": "O(N+B_names) retained directory/rows plus existing job-owner state; no new complete container buffer.",
+      "assumptionsAndExternalCosts": "Inputs N original DTRZ entries, B metadata/name bytes, external filesystem/stream reads and existing window callbacks. One candidate source is owned before listing, retained in preparedInputs until worker drain and eventual cleanup. A successful DTRZ listing marks acceptance before presentation; only pre-acceptance legacy IsArchive failure categories use the original mobile-table diagnostic, with no path re-probe. Cancellation is not swallowed by that category filter. Revision checks, failed/stale candidate retirement and lease retirement are inherited; they can fail or await external work. DTRZ metadata parser remains synchronously uncancellable inside one grammar pass, with token checks around it. No finite UI/scheduler/I/O duration bound is claimed. Scope is changed routing/handling only, not a fresh complete audit of all legacy routes.",
+      "status": "reviewed"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ArchiveExtractorTab.xaml.cs",
+      "sourceSha256": "75c47fd68f7aa4b86629d5000bd7fece8ab35d12fb1831afdb6d1eba6bafe2d7",
+      "callable": "ReadArchive(...): DTRZ branch",
+      "time": "O(1) extra dispatch plus existing retained TryLoadListing when called; no second DTRZ table parse after success.",
+      "auxiliarySpace": "O(1) new dispatch state; existing entries are borrowed.",
+      "assumptionsAndExternalCosts": "Source generation is represented by the already owned candidate. Supported DTRZ returns from retained listing before the extension switch; unprepared DTRZ is rejected using the same diagnostic constant, without naming-path reads. Existing tuple shape, naming rules, other routes and PAK gate remain. The diagnostic string is not a new game-language interpretation.",
+      "status": "reviewed"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/FormatProbeArchive.cs",
+      "sourceSha256": "1421464829d8e623132dd23cdc88576fade67559db7de5c79e9940ee0e9e02d8",
+      "callable": "UnvalidatedMobileArchiveReason; ProbeMobileArchive(bool,string)",
+      "time": "O(1) constant/string-reference and fixed result construction.",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "The literal is extracted unchanged. All existing path/byte detection callers, support enums, labels and unsupported reason contents are unchanged. The GUI reuses the same existing reason after failed captured DTRZ admission, without reopening the filename. No I/O is added here.",
+      "status": "reviewed"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshConverterTabAnimationExporter.cs",
+      "sourceSha256": "b98a4cb263ad275c7b5192f5abe1e3786d94cac8c7aa84eb81e3d03fc7920a3d",
+      "callable": "ExportGlbAsync(...), ExportBlendAsync(...): picker label arguments only",
+      "time": "O(L_catalog + existing picker/write work); two fixed key lookups replace literal labels at separate call sites.",
+      "auxiliarySpace": "O(existing catalog lookup + captured workflow state); no media or scene copy added.",
+      "assumptionsAndExternalCosts": "L_catalog is actual owning-window catalog resolution cost. Existing two keys produce the prior English literals and follow current selected language. The existing captured status.Localization remains the owner; lookup occurs before the existing picker call. Filenames, extensions, source/job leases, cancellation, writer execution and result handling are unchanged. Existing picker/user interaction, export, disk and external writer durations remain unbounded relative to this lookup. Scope is these two changed arguments only, not complete writer audit or GUI acceptance.",
+      "status": "reviewed"
+    }
+  ]
+}
