@@ -1,0 +1,613 @@
+{
+  "schemaVersion": 1,
+  "scope": "N64 whole-ROM ordered batch adoption: three publication-adapter callables, four batch-adapter callables, four new synthetic test methods and all their nested callbacks.",
+  "status": "FROZEN_SOURCE_REVIEW_ONLY_UNBUILT_UNEXECUTED",
+  "wholeProgramReviewComplete": false,
+  "sharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "requirements": [
+    "Preserve all catalog ordinals including unavailable rows, original six recoverable families, output filenames/order/rates, exact error identities and partial successful files.",
+    "Preserve complete output/source-alias preflight and inProgress report before WAV publication, then original final token check before completed catalog publication.",
+    "Check the original token before every row; Shared scheduling uses None so a normally returned WAV is accounted before the next/final original cancellation check.",
+    "Borrow session/catalog/ROM/source plan and synchronous writer; no parser, PCM algorithm, source owner, scheduler, CLI result or GUI operation change."
+  ],
+  "variables": {
+    "N": "All catalog rows, including unavailable entries.",
+    "P": "Playable rows, at most N.",
+    "F": "Recovered per-row failures, at most P.",
+    "L": "Total normalized destination-path characters.",
+    "J_pending, J_completed": "Serialized original report lengths; final report exists only after final cancellation admission.",
+    "C_i": "Original playable-row preparation, rendering, protected-source verification and WAV publication cost.",
+    "A_i": "Original completion accounting or failure message/record cost.",
+    "G_i": "Existing per-row prepared/render/transaction working storage.",
+    "D_catalog": "Original session/catalog loading, enumeration and any whole-ROM storage/copy cost; unchanged external implementation."
+  },
+  "costProfiles": {
+    "fixedCapture": {
+      "time": "O(1) borrowed delegate/token capture.",
+      "space": "O(1); no resource owner, PCM or ROM copy."
+    },
+    "orderedBatch": {
+      "time": "O(N) copied ordinal plan and ordered dispatch plus sum(C_i+A_i) until completion or propagated failure.",
+      "space": "O(N) ordinal snapshot and retained occurrence/attempt metadata plus max(G_i); original recoverable exception objects are referenced, not copied."
+    },
+    "oneRow": {
+      "time": "O(1) actual-token check before every row plus C_i; unavailable rows still check cancellation. Completed Task wrapping is constant overhead.",
+      "space": "O(1) wrapper/local references plus G_i. No asynchronous work is queued by this adapter."
+    },
+    "recoveryPolicy": {
+      "time": "O(1), the six original exception-family checks; cancellation is excluded by the referenced Shared adapter.",
+      "space": "O(1); preserves the original exception object."
+    },
+    "defaultWriterForward": {
+      "time": "O(1) forwarding plus wholeCatalog.",
+      "space": "O(1) forwarding; session/source protection ownership is unchanged."
+    },
+    "wholeCatalog": {
+      "time": "D_catalog + source protection/preflight cost + O(N+L+J_pending+J_completed) + sum(C_i+A_i). Final cancellation check precedes completed-report serialization/publication.",
+      "space": "Existing catalog/session storage, O(N+L) destinations, O(J_pending+J_completed) report strings, O(F) failure records, plus new O(N) Shared plan/results and max(G_i). No whole PCM array is added."
+    },
+    "preparedWriter": {
+      "time": "Existing render/quantization and exact WAV serialization proportional to produced PCM bytes, plus transaction/source validation and filesystem costs.",
+      "space": "Existing prepared-render/block buffers and transaction state; this visibility/seam change adds no PCM array or new input owner."
+    },
+    "destination": {
+      "time": "O(output path length) original path normalization/containment validation.",
+      "space": "O(output path length) original strings; no content read."
+    },
+    "unavailablePredicate": {
+      "time": "O(1) existing playable flag read.",
+      "space": "O(1)."
+    },
+    "reportWrite": {
+      "time": "O(J_pending) or O(J_completed) UTF-8 text publication plus original filesystem cost.",
+      "space": "Existing serialized report string and framework encoding buffer; no new report format."
+    },
+    "publishRow": {
+      "time": "O(1) ordinal/playable selection plus C_i for playable rows; unavailable returns false.",
+      "space": "O(1) local references plus delegated G_i; prepared data consumed before the session callback ends."
+    },
+    "preparedPublication": {
+      "time": "Existing synchronous prepared writer/transaction C_i, including exact linked session token.",
+      "space": "O(1) captured references plus delegated G_i; no prepared buffer escapes."
+    },
+    "protectedTransaction": {
+      "time": "Original SourceSafeOutputFile transactional publication and protected-source checks; file/byte cost is not constant.",
+      "space": "Existing transaction/source plan plus writer working storage; captures only existing destination/source/token references."
+    },
+    "accountResult": {
+      "time": "O(1) normal accounting; original failure.Message extraction/record construction for a recovered error.",
+      "space": "O(1) per outcome; accumulated original failure records O(F). No output rollback."
+    },
+    "completionBridge": {
+      "time": "O(1) occurrence-to-original-ordinal/result forwarding plus A_i.",
+      "space": "O(1) borrowed callback/occurrence references."
+    },
+    "boundedSyntheticTest": {
+      "time": "Fixed tiny authored catalog: ten rows, four playable; at most four actual WAV publications per new case, fixed fault/cancellation checks and directory/JSON/byte comparisons. Includes all nested callback work and existing fixture/render/I/O costs.",
+      "space": "Fixed small fixture/catalog/output/reference-byte arrays and metadata. Expected PCM/WAV byte reads are test-only; no corpus enumeration, external process or new source owner."
+    },
+    "boundedTestCallback": {
+      "time": "Included in enclosing boundedSyntheticTest: fixed invocation/assertion/selection work, or the existing synchronous WAV publication being exercised.",
+      "space": "Fixed local/captured references plus enclosing fixture/writer storage; no independent lifetime."
+    }
+  },
+  "assumptions": [
+    "Handler and observer callbacks complete synchronously. GetAwaiter().GetResult is restricted to existing CLI/background routes; the actual GUI conversion invokes Task.Run as bound below.",
+    "Session/catalog/ROM/protected-source inputs remain valid under caller ownership through the synchronous call. The borrowed writer consumes prepared data before the existing session callback returns.",
+    "OperationAttempt references the original recoverable exception; RecoverableOperation never converts OperationCanceledException. Nonrecoverable/observer failures stop subsequent rows without rollback.",
+    "Cancellation after a final normal WAV return is first accounted by the batch, then ExportAll throws before publishing a completed report. Successful files and truthful inProgress metadata remain.",
+    "The new plan/result storage is O(N), not constant. No claim is made that original whole-ROM preparation or per-cue codec/storage costs are bounded by this extraction."
+  ],
+  "externalCosts": [
+    "Existing ROM/catalog discovery, session-linked-token preparation, PCM rendering/quantization, exact WAV/header/loop emission and source-protected staging/replacement.",
+    "Filesystem/path normalization and protected-source hashing/alias checks, JSON serialization/encoding, framework/runtime/task allocation and garbage collection.",
+    "Existing tiny N64 catalog/scratch/session helpers and xUnit assertions. No performance measurement, SDK build, test execution, platform/native fidelity or release acceptance is claimed."
+  ],
+  "callableSpanRule": "Exact raw UTF-8 byte offsets from tree-sitter C# declaration modifier through declaration end (closing brace or expression-bodied semicolon), excluding preceding attributes/XML comments. Lambda spans are exact parameter/arrow/body bytes. Nested costs are included in their parent and are not additional test methods.",
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioOutput.cs",
+      "sha256": "aef75f77c20b5bba3a62abfbe890d69bd4cc61392169e78283a2b8b04ba575de",
+      "bytes": 10740,
+      "changedOrNewCallables": [
+        {
+          "name": "WritePreparedRender(prepared,writeTransaction,token)",
+          "kind": "method_declaration",
+          "line": 44,
+          "endLine": 60,
+          "byteOffset": 2531,
+          "byteLength": 962,
+          "sha256": "574fe1da21a0515f79568ef73522c9f181e0c93262216be6cb6d0c52735a4e25",
+          "costProfile": "preparedWriter"
+        },
+        {
+          "name": "ExportAll(defaultWriter)",
+          "kind": "method_declaration",
+          "line": 68,
+          "endLine": 70,
+          "byteOffset": 4178,
+          "byteLength": 290,
+          "sha256": "29232db210a23330604f38365c43ef7ec2313caa581dfd9a607239d69c36344c",
+          "costProfile": "defaultWriterForward"
+        },
+        {
+          "name": "ExportAll(borrowedWriter)",
+          "kind": "method_declaration",
+          "line": 82,
+          "endLine": 161,
+          "byteOffset": 5513,
+          "byteLength": 4062,
+          "sha256": "a84dc427a0553f90ca80551b16358788a0cc3d9e3e751f59d73355d64a2c7aac",
+          "costProfile": "wholeCatalog"
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "WritePreparedRender(prepared,writeTransaction,token).stageWriter",
+          "kind": "lambda_expression",
+          "line": 53,
+          "endLine": 59,
+          "byteOffset": 3132,
+          "byteLength": 352,
+          "sha256": "12fc7ac4ab3bae04c28a2931b696800c391a49d63d037975ff5c9207678b995f",
+          "costProfile": "preparedWriter",
+          "enclosingCallable": "WritePreparedRender(prepared,writeTransaction,token)"
+        },
+        {
+          "name": "ExportAll(borrowedWriter).destination",
+          "kind": "lambda_expression",
+          "line": 91,
+          "endLine": 91,
+          "byteOffset": 6114,
+          "byteLength": 69,
+          "sha256": "7b69109b946590eccd04f9ac3e17a7eea4d74a35bfa2859ae30d56dac70662b0",
+          "costProfile": "destination",
+          "enclosingCallable": "ExportAll(borrowedWriter)"
+        },
+        {
+          "name": "ExportAll(borrowedWriter).unavailable",
+          "kind": "lambda_expression",
+          "line": 107,
+          "endLine": 107,
+          "byteOffset": 6884,
+          "byteLength": 33,
+          "sha256": "34bca8dd6fa9834c83506734058e82cc1de89dbad4eaeed6acb05d0cf0eedcf5",
+          "costProfile": "unavailablePredicate",
+          "enclosingCallable": "ExportAll(borrowedWriter)"
+        },
+        {
+          "name": "ExportAll(borrowedWriter).pendingReport",
+          "kind": "lambda_expression",
+          "line": 115,
+          "endLine": 115,
+          "byteOffset": 7537,
+          "byteLength": 44,
+          "sha256": "804650305c50bced0d434c6ea86115a539ab1024a92e4fc0e2f230e1469aefb7",
+          "costProfile": "reportWrite",
+          "enclosingCallable": "ExportAll(borrowedWriter)"
+        },
+        {
+          "name": "ExportAll(borrowedWriter).publishRow",
+          "kind": "lambda_expression",
+          "line": 119,
+          "endLine": 132,
+          "byteOffset": 7745,
+          "byteLength": 470,
+          "sha256": "d7a7ba18fa2019900ec4ae6ddf930eb201d96ace178f65e4b9eb15199716deb5",
+          "costProfile": "publishRow",
+          "enclosingCallable": "ExportAll(borrowedWriter)"
+        },
+        {
+          "name": "ExportAll(borrowedWriter).preparedPublication",
+          "kind": "lambda_expression",
+          "line": 127,
+          "endLine": 129,
+          "byteOffset": 7970,
+          "byteLength": 179,
+          "sha256": "c94c0ebec57c920aff5b7cf5059433efa8afc9df3a982aedef41388ff8f315c0",
+          "costProfile": "preparedPublication",
+          "enclosingCallable": "ExportAll(borrowedWriter)"
+        },
+        {
+          "name": "ExportAll(borrowedWriter).transaction",
+          "kind": "lambda_expression",
+          "line": 128,
+          "endLine": 129,
+          "byteOffset": 8026,
+          "byteLength": 115,
+          "sha256": "14bc1d2450775a0a4c8d0b03a9c74e6b4d4e12b4336e2b1279ccee9d9d9424af",
+          "costProfile": "protectedTransaction",
+          "enclosingCallable": "ExportAll(borrowedWriter)"
+        },
+        {
+          "name": "ExportAll(borrowedWriter).completed",
+          "kind": "lambda_expression",
+          "line": 132,
+          "endLine": 142,
+          "byteOffset": 8217,
+          "byteLength": 306,
+          "sha256": "102bf7ba33fb5096ab60f62e8ccad347ad366124768aed6df3318438252adfaf",
+          "costProfile": "accountResult",
+          "enclosingCallable": "ExportAll(borrowedWriter)"
+        },
+        {
+          "name": "ExportAll(borrowedWriter).completedReport",
+          "kind": "lambda_expression",
+          "line": 150,
+          "endLine": 150,
+          "byteOffset": 9063,
+          "byteLength": 37,
+          "sha256": "9165c32fbf83888e96e3641056b44f741f3e2f3c8bfe2f5a53308b89c7685a70",
+          "costProfile": "reportWrite",
+          "enclosingCallable": "ExportAll(borrowedWriter)"
+        }
+      ],
+      "unchangedOutsideSlice": [
+        "WriteRender",
+        "WritePreparedRender(prepared,outputPath,sourcePaths,token)",
+        "ResolveOutputPath; no parser/render/header implementation is newly reviewed."
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioBatchOperation.cs",
+      "sha256": "ef7c5e19e3d03df55c7c6a7cc17e4f9042fe8521c226243cc068d4018a53af6c",
+      "bytes": 4782,
+      "changedOrNewCallables": [
+        {
+          "name": "N64AudioBatchOperation",
+          "kind": "constructor_declaration",
+          "line": 18,
+          "endLine": 22,
+          "byteOffset": 1044,
+          "byteLength": 176,
+          "sha256": "3fcedd8bc9c4270ed3ef4ca4fd6cdec0c2657a9ebc159a0f0615145a1e61b406",
+          "costProfile": "fixedCapture"
+        },
+        {
+          "name": "Execute",
+          "kind": "method_declaration",
+          "line": 36,
+          "endLine": 49,
+          "byteOffset": 2523,
+          "byteLength": 951,
+          "sha256": "8b27c71f0263bde86619d86ccf712be3d04f5fbf48b2bd36db9dac810c8129d3",
+          "costProfile": "orderedBatch"
+        },
+        {
+          "name": "ExecuteAsync",
+          "kind": "method_declaration",
+          "line": 56,
+          "endLine": 60,
+          "byteOffset": 4026,
+          "byteLength": 218,
+          "sha256": "d1e810526c508c682b32d5181a026028fcb9318f31a23d7d5773db814b9b141e",
+          "costProfile": "oneRow"
+        },
+        {
+          "name": "IsRecoverable",
+          "kind": "method_declaration",
+          "line": 65,
+          "endLine": 66,
+          "byteOffset": 4571,
+          "byteLength": 206,
+          "sha256": "ad65de4a50ef4b43fcd85b9831dbe33b82f531019499a097014c526a6e893ada",
+          "costProfile": "recoveryPolicy"
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "Execute.completed",
+          "kind": "lambda_expression",
+          "line": 47,
+          "endLine": 47,
+          "byteOffset": 3325,
+          "byteLength": 42,
+          "sha256": "db4f8b90d3acc24ec507d9c1eaa4bfcd5282031785f432d7c259727a233fce8e",
+          "costProfile": "completionBridge",
+          "enclosingCallable": "Execute"
+        }
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/N64AudioOutputTests.cs",
+      "sha256": "3f3bdd605d7d7f90bbe6edd36f1f58dc3a923c4e8255bf93e32d669d43a6d0a8",
+      "bytes": 27593,
+      "changedOrNewCallables": [
+        {
+          "name": "BatchRecoveryPreservesOriginalFailureAndEarlierAndLaterWavs",
+          "kind": "method_declaration",
+          "line": 275,
+          "endLine": 327,
+          "byteOffset": 14446,
+          "byteLength": 2762,
+          "sha256": "0c917db3fa58f229f79a6c8056d4681fd9fc17b3d7846ef4437f262faf9ea2da",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "BatchFatalOrCanceledPublicationPreservesEarlierWavAndExactFailure",
+          "kind": "method_declaration",
+          "line": 334,
+          "endLine": 371,
+          "byteOffset": 17535,
+          "byteLength": 1870,
+          "sha256": "b94fa8179adcff0b1dd116a4e3eb4f5b5d28b533b3548a972f6533fcf1bd298c",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "BatchCancellationAfterPublicationCountsFinalResultAndChecksUnavailableRows",
+          "kind": "method_declaration",
+          "line": 378,
+          "endLine": 425,
+          "byteOffset": 19714,
+          "byteLength": 2043,
+          "sha256": "5fca01d3715bb4152df4fc885a2099d73f0c79f672659c96a5380cbaaac0934c",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "ExportAllPublicationInterruptionPreservesWavsAndPendingCatalog",
+          "kind": "method_declaration",
+          "line": 434,
+          "endLine": 495,
+          "byteOffset": 22230,
+          "byteLength": 2959,
+          "sha256": "f3beb64b9a97a66bc965c8846d5af74720b4e45612d981b503245a9bdd9da448",
+          "costProfile": "boundedSyntheticTest"
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "BatchRecoveryPreservesOriginalFailureAndEarlierAndLaterWavs.callback1",
+          "kind": "lambda_expression",
+          "line": 297,
+          "endLine": 308,
+          "byteOffset": 15625,
+          "byteLength": 443,
+          "sha256": "b873c21602b93b82570463aaf9496437f8c3ce09fb01ad9d08d0bf75348869bb",
+          "costProfile": "boundedTestCallback",
+          "enclosingCallable": "BatchRecoveryPreservesOriginalFailureAndEarlierAndLaterWavs"
+        },
+        {
+          "name": "BatchRecoveryPreservesOriginalFailureAndEarlierAndLaterWavs.callback2",
+          "kind": "lambda_expression",
+          "line": 304,
+          "endLine": 306,
+          "byteOffset": 15854,
+          "byteLength": 170,
+          "sha256": "75f1299a30acf1bd1a9c5f3ea140fae0e497c9c9139f3f82c6e67866f50b1110",
+          "costProfile": "boundedTestCallback",
+          "enclosingCallable": "BatchRecoveryPreservesOriginalFailureAndEarlierAndLaterWavs"
+        },
+        {
+          "name": "BatchRecoveryPreservesOriginalFailureAndEarlierAndLaterWavs.callback3",
+          "kind": "lambda_expression",
+          "line": 308,
+          "endLine": 308,
+          "byteOffset": 16070,
+          "byteLength": 34,
+          "sha256": "fe50e2cd89fec179c089047d8a2147e4f4f20701b69d64dd11d5327bd0fff8fa",
+          "costProfile": "boundedTestCallback",
+          "enclosingCallable": "BatchRecoveryPreservesOriginalFailureAndEarlierAndLaterWavs"
+        },
+        {
+          "name": "BatchFatalOrCanceledPublicationPreservesEarlierWavAndExactFailure.callback1",
+          "kind": "lambda_expression",
+          "line": 347,
+          "endLine": 361,
+          "byteOffset": 18347,
+          "byteLength": 563,
+          "sha256": "5d06e6ccbce7791ddcfba98966e71ab3a484b8f10808bc79719ceb8b38d7f435",
+          "costProfile": "boundedTestCallback",
+          "enclosingCallable": "BatchFatalOrCanceledPublicationPreservesEarlierWavAndExactFailure"
+        },
+        {
+          "name": "BatchFatalOrCanceledPublicationPreservesEarlierWavAndExactFailure.callback2",
+          "kind": "lambda_expression",
+          "line": 347,
+          "endLine": 361,
+          "byteOffset": 18387,
+          "byteLength": 479,
+          "sha256": "0e8ff4180fe1d12e58bfeae8c469fc03648855adcbff3bdab3154cd55b9267cd",
+          "costProfile": "boundedTestCallback",
+          "enclosingCallable": "BatchFatalOrCanceledPublicationPreservesEarlierWavAndExactFailure"
+        },
+        {
+          "name": "BatchFatalOrCanceledPublicationPreservesEarlierWavAndExactFailure.callback3",
+          "kind": "lambda_expression",
+          "line": 358,
+          "endLine": 359,
+          "byteOffset": 18706,
+          "byteLength": 116,
+          "sha256": "5cd2188aeb179896a7bd49dee176df3b4b16ab5abe09298f8d9e97b8989aff29",
+          "costProfile": "boundedTestCallback",
+          "enclosingCallable": "BatchFatalOrCanceledPublicationPreservesEarlierWavAndExactFailure"
+        },
+        {
+          "name": "BatchFatalOrCanceledPublicationPreservesEarlierWavAndExactFailure.callback4",
+          "kind": "lambda_expression",
+          "line": 361,
+          "endLine": 361,
+          "byteOffset": 18868,
+          "byteLength": 21,
+          "sha256": "dda1d3b7b6e201e35624c86df958c6ab7ebc3da98d72bc1af341f78d199bd9f7",
+          "costProfile": "boundedTestCallback",
+          "enclosingCallable": "BatchFatalOrCanceledPublicationPreservesEarlierWavAndExactFailure"
+        },
+        {
+          "name": "BatchCancellationAfterPublicationCountsFinalResultAndChecksUnavailableRows.callback1",
+          "kind": "lambda_expression",
+          "line": 392,
+          "endLine": 409,
+          "byteOffset": 20505,
+          "byteLength": 744,
+          "sha256": "138cb6451b384317f4fbc5e33cabc05990c6e0a2fe45c605e0de6d12a774a229",
+          "costProfile": "boundedTestCallback",
+          "enclosingCallable": "BatchCancellationAfterPublicationCountsFinalResultAndChecksUnavailableRows"
+        },
+        {
+          "name": "BatchCancellationAfterPublicationCountsFinalResultAndChecksUnavailableRows.callback2",
+          "kind": "lambda_expression",
+          "line": 393,
+          "endLine": 404,
+          "byteOffset": 20583,
+          "byteLength": 473,
+          "sha256": "49c8bb1c9abc3dca55950b3d9b55f1565fa282c232a7cdd63ca1dc162f863885",
+          "costProfile": "boundedTestCallback",
+          "enclosingCallable": "BatchCancellationAfterPublicationCountsFinalResultAndChecksUnavailableRows"
+        },
+        {
+          "name": "BatchCancellationAfterPublicationCountsFinalResultAndChecksUnavailableRows.callback3",
+          "kind": "lambda_expression",
+          "line": 400,
+          "endLine": 401,
+          "byteOffset": 20845,
+          "byteLength": 120,
+          "sha256": "d8946c13581c000235cec0db4c7d9a64e5d0c43166ae8138bb66a6373fdba3b3",
+          "costProfile": "boundedTestCallback",
+          "enclosingCallable": "BatchCancellationAfterPublicationCountsFinalResultAndChecksUnavailableRows"
+        },
+        {
+          "name": "BatchCancellationAfterPublicationCountsFinalResultAndChecksUnavailableRows.callback4",
+          "kind": "lambda_expression",
+          "line": 404,
+          "endLine": 409,
+          "byteOffset": 21058,
+          "byteLength": 164,
+          "sha256": "cb6dbf3e69c24d24deee1e629d440939a2b136b06b02522a231c9f837cce430e",
+          "costProfile": "boundedTestCallback",
+          "enclosingCallable": "BatchCancellationAfterPublicationCountsFinalResultAndChecksUnavailableRows"
+        },
+        {
+          "name": "ExportAllPublicationInterruptionPreservesWavsAndPendingCatalog.callback1",
+          "kind": "lambda_expression",
+          "line": 448,
+          "endLine": 464,
+          "byteOffset": 23082,
+          "byteLength": 541,
+          "sha256": "c2afe56b597ea0b596693855a36e2cfaac51913be607b47feb5f0ad270944722",
+          "costProfile": "boundedTestCallback",
+          "enclosingCallable": "ExportAllPublicationInterruptionPreservesWavsAndPendingCatalog"
+        },
+        {
+          "name": "ExportAllPublicationInterruptionPreservesWavsAndPendingCatalog.callback2",
+          "kind": "lambda_expression",
+          "line": 449,
+          "endLine": 464,
+          "byteOffset": 23152,
+          "byteLength": 450,
+          "sha256": "8ed62698e79fb9bc04ece567b07ef0764f19c3fbf747eac41d02e7688548cf0d",
+          "costProfile": "boundedTestCallback",
+          "enclosingCallable": "ExportAllPublicationInterruptionPreservesWavsAndPendingCatalog"
+        },
+        {
+          "name": "ExportAllPublicationInterruptionPreservesWavsAndPendingCatalog.callback3",
+          "kind": "lambda_expression",
+          "line": 477,
+          "endLine": 477,
+          "byteOffset": 24100,
+          "byteLength": 25,
+          "sha256": "47755192c2b8ba0a3bac12b7ac9f7519ee1f7f69e2040849da7c810c831e5df2",
+          "costProfile": "boundedTestCallback",
+          "enclosingCallable": "ExportAllPublicationInterruptionPreservesWavsAndPendingCatalog"
+        },
+        {
+          "name": "ExportAllPublicationInterruptionPreservesWavsAndPendingCatalog.callback4",
+          "kind": "lambda_expression",
+          "line": 478,
+          "endLine": 478,
+          "byteOffset": 24185,
+          "byteLength": 75,
+          "sha256": "effdb2dd5e9bd90b31f7c1e8519a7c3268e11061265a491df3369af0a05dd58c",
+          "costProfile": "boundedTestCallback",
+          "enclosingCallable": "ExportAllPublicationInterruptionPreservesWavsAndPendingCatalog"
+        }
+      ],
+      "unchangedOutsideSlice": "Original ten test methods/twenty-one cases and all existing scratch/session/report helpers remain unchanged and outside this callable review.",
+      "astScopeNote": "All selected declaration/callback nodes are error-free. The whole-file grammar has one zero-width recovery at unchanged line 244, column 56; that inherited collection-expression context is outside selected spans."
+    }
+  ],
+  "referencedContractBindings": [
+    {
+      "path": "shared/Multitool.Shared/src/Slfx77.Multitool.Core/Operations/SequentialOperation.cs",
+      "sha256": "11abacd5267da86f6e5454f34e4739984a7ef594b45da21a27ab53da7cea0c4c",
+      "bytes": 4312,
+      "scope": "Existing pinned contract reference only; no Shared source change or new dependency qualification."
+    },
+    {
+      "path": "shared/Multitool.Shared/src/Slfx77.Multitool.Core/Operations/SequentialOperationRequest.cs",
+      "sha256": "ec21f3f44a777fa6db5917fa368e3264937b6f386fc6a60ba2f620d548bd16b1",
+      "bytes": 2039,
+      "scope": "Existing pinned contract reference only; no Shared source change or new dependency qualification."
+    },
+    {
+      "path": "shared/Multitool.Shared/src/Slfx77.Multitool.Core/Operations/RecoverableOperation.cs",
+      "sha256": "08d55bfedcc983352e6542d15d5d5eb1cfdb8613f05630b0b61030763c42e41a",
+      "bytes": 3162,
+      "scope": "Existing pinned contract reference only; no Shared source change or new dependency qualification."
+    },
+    {
+      "path": "shared/Multitool.Shared/src/Slfx77.Multitool.Core/Operations/OperationAttempt.cs",
+      "sha256": "cba58986c2b377be1381ae7d13adc0d5f1bc44fdeb634b43b25faff434333f76",
+      "bytes": 2389,
+      "scope": "Existing pinned contract reference only; no Shared source change or new dependency qualification."
+    }
+  ],
+  "guiBackgroundCallerBindings": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTabConversionOperation.cs",
+      "sha256": "f37fc7077f91aab1824f64bd0e744061aa01c22d742d0c5f8dc58060f0d4da37",
+      "callable": {
+        "name": "ExecuteAsync",
+        "kind": "method_declaration",
+        "line": 16,
+        "endLine": 54,
+        "byteOffset": 980,
+        "byteLength": 1839,
+        "sha256": "7dbfff70b432f6a1eada2e3ba86352eb1c121912cca6d52dea32310d3d783db8"
+      },
+      "scope": "Unchanged original GUI background execution evidence; no UI/native acceptance claim.",
+      "taskRunInvocation": {
+        "name": "Task.Run",
+        "kind": "invocation_expression",
+        "line": 21,
+        "endLine": 45,
+        "byteOffset": 1186,
+        "byteLength": 1154,
+        "sha256": "37c110ea2a5261986d45aff2d78c9467218abb82f88b0ecf89074d2bf9925242"
+      }
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTabN64Operations.cs",
+      "sha256": "4e5b0d1dc2127e6f1be311d02cc3ec3c2fc503bf076a62ba14eafd1872b7165e",
+      "callable": {
+        "name": "ConvertN64Rom",
+        "kind": "method_declaration",
+        "line": 32,
+        "endLine": 35,
+        "byteOffset": 1282,
+        "byteLength": 335,
+        "sha256": "ad537a78009a1e91cf0599dce741b6e47c491f0d1a37047b243454d5d1377e4f"
+      },
+      "scope": "Unchanged original GUI background execution evidence; no UI/native acceptance claim."
+    }
+  ],
+  "newTests": {
+    "cases": 13,
+    "methods": 4,
+    "caseCountsByMethod": {
+      "BatchRecoveryPreservesOriginalFailureAndEarlierAndLaterWavs": 6,
+      "BatchFatalOrCanceledPublicationPreservesEarlierWavAndExactFailure": 2,
+      "BatchCancellationAfterPublicationCountsFinalResultAndChecksUnavailableRows": 2,
+      "ExportAllPublicationInterruptionPreservesWavsAndPendingCatalog": 3
+    },
+    "wholeClassCases": 34,
+    "wholeClassMethods": 14,
+    "executedByThisReview": false
+  },
+  "coverage": {
+    "changedOrNewCallables": 11,
+    "nestedCallbacks": 25,
+    "sourceFiles": 3,
+    "allSelectedAstNodesErrorFree": true,
+    "unchangedCallablesOutsideSlice": true
+  }
+}
