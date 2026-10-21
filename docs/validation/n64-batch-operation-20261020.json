@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "scope": "NMT N64 whole-catalog ordered batch adoption using existing Shared sequential and recoverable operations",
+  "sourceCommit": "7e4ca6a3a328028eb35a55b217364dffba6f1b06",
+  "baselineCommit": "4f2eda40028088a198238ca45f3ad2f1dd51f581",
+  "sharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "sourceState": "Qualified source committed at 7e4ca6a3a328028eb35a55b217364dffba6f1b06. Actual R2 receipts retain the earlier baseline HEAD because qualification preceded the explicit checkpoint; the recorded source raw hashes remain identical.",
+  "sourceSha256": {
+    "src/NeversoftMultitool/CLI/N64AudioBatchOperation.cs": "ef7c5e19e3d03df55c7c6a7cc17e4f9042fe8521c226243cc068d4018a53af6c",
+    "src/NeversoftMultitool/CLI/N64AudioOutput.cs": "aef75f77c20b5bba3a62abfbe890d69bd4cc61392169e78283a2b8b04ba575de",
+    "tests/NeversoftMultitool.Tests/CLI/N64AudioOutputTests.cs": "3f3bdd605d7d7f90bbe6edd36f1f58dc3a923c4e8255bf93e32d669d43a6d0a8"
+  },
+  "scopedCallableReview": {
+    "path": "docs/complexity/n64-batch-operation-20261020.json",
+    "sha256": "466fbab270fff84ae4239c391a9945cf80e26a8de756bd1adab7224238cd0a74",
+    "status": "FINAL_SOURCE_BOUND_SCOPED_REVIEW"
+  },
+  "preservedBehavior": [
+    "Catalog ordinals include unavailable rows; original job cancellation is checked before every row and before completed-report publication.",
+    "Complete output alias preflight and protected-source capture precede first publication. An inProgress report replaces a previous completed report before WAV updates.",
+    "Each original transactional WAV publication preserves the current prior destination on failure. Earlier committed WAVs remain after later failure/cancellation; incomplete batches do not publish a completed catalog.",
+    "Session, catalog, ROM, source leases and protected-output transactions remain caller-owned. Prepared data is consumed synchronously inside the existing session callback.",
+    "The same six exception families remain per-row recoverable, preserving their original exception instances; cancellation and other failures stop the batch."
+  ],
+  "recoverableExceptionFamilies": [
+    "InvalidDataException",
+    "IOException",
+    "UnauthorizedAccessException",
+    "NotSupportedException",
+    "ArgumentException",
+    "OverflowException"
+  ],
+  "cohort": {
+    "class": "NeversoftMultitool.Tests.CLI.N64AudioOutputTests",
+    "expectedCases": 34,
+    "expectedMethods": 14,
+    "factMethods": 8,
+    "inlineDataCases": 26,
+    "originalCases": 21,
+    "originalMethods": 10,
+    "newCases": 13,
+    "newMethods": 4,
+    "enumeration": "Independently counted literal declarations and matched by actual R2 XML: eight Facts plus26 InlineData rows,34cases14methods."
+  },
+  "qualification": {
+    "status": "ACTUAL_R2_SCOPED_COMPONENT_ACCEPTED_SOURCE_COMMITTED",
+    "helperFolder": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-n64-batch-operation-20261020/qualification-r2",
+    "inputs": {
+      "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-n64-batch-operation-20261020/qualification-r2/inputs.json",
+      "sha256": "3ab54ad553bb21dbda88b91a7e401b2fdf08ca9853350a24fa44bf03ca702633"
+    },
+    "runtime": {
+      "accepted": true,
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-n64-batch-operation-20261020/qualification-r2/runtime-build.log.json",
+        "sha256": "17d65afa4fb9f9a0dceb6c903a2810cfbc482c2305daef7d363c182e20ce4d8d"
+      },
+      "logSha256": "70fef0da7243030ebe25bd2bd1f925cf5c9288d86babf0bd4f257916f2ad4f59",
+      "exitCode": 0,
+      "warnings": 313,
+      "errors": 0,
+      "affectedDiagnostics": 0,
+      "actionableFindingCount": 0,
+      "framework": "net10.0",
+      "configuration": "Release",
+      "analyzerProfile": "Full",
+      "buildProjectReferences": false,
+      "startedUtc": "2026-10-21T00:01:51.2864028+00:00",
+      "finishedUtc": "2026-10-21T00:04:35.8314328+00:00"
+    },
+    "testsBuild": {
+      "accepted": true,
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-n64-batch-operation-20261020/qualification-r2/tests-build.log.json",
+        "sha256": "f99b5319fa329aea09347418eb35393c15f80c3783675797bc38516c3673b780"
+      },
+      "logSha256": "658d2bcb0836371e8a31cf02299e6982088414aa368bebb32a304b537b466b82",
+      "exitCode": 0,
+      "warnings": 643,
+      "errors": 0,
+      "affectedDiagnostics": 0,
+      "actionableFindingCount": 0,
+      "framework": "net10.0",
+      "configuration": "Release",
+      "analyzerProfile": "Full",
+      "buildProjectReferences": false,
+      "startedUtc": "2026-10-21T00:04:43.2914388+00:00",
+      "finishedUtc": "2026-10-21T00:06:43.2981683+00:00"
+    },
+    "focusedTests": {
+      "accepted": true,
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-n64-batch-operation-20261020/qualification-r2/case-result.json",
+        "sha256": "145889601d032e780faca31b14bf1530234965633813f8ada716d3f60b725105"
+      },
+      "xml": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-n64-batch-operation-20261020/qualification-r2/cases.xml",
+        "sha256": "f842e5554ce1944fb2e2fec532df20ba74026b604f5b283ec325c2ba8e25475a"
+      },
+      "log": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-n64-batch-operation-20261020/qualification-r2/cases.log",
+        "sha256": "d8597e659d58e5c71cc41e72b7e4828d28841a91a004562975a7e264fa3c1a4f"
+      },
+      "actualCases": 34,
+      "actualMethods": 14,
+      "passed": 34,
+      "failed": 0,
+      "skipped": 0,
+      "durationSeconds": 1.261
+    },
+    "portableSourceBinding": {
+      "accepted": true,
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-n64-batch-operation-20261020/qualification-r2/portable-source-correspondence.json",
+        "sha256": "19b78641aaa426f413ca44de1b289693c971ef798ef466d7507ecfec9f98d0d3"
+      },
+      "actualDocuments": 7,
+      "actualOccurrences": 13
+    },
+    "windows": {
+      "accepted": true,
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-n64-batch-operation-20261020/qualification-r2/windows-build.log.json",
+        "sha256": "21a2a02913937e575a0ea9572555e4a11f265d989f752d016644434bfa706fb1"
+      },
+      "logSha256": "aec2176b9b4bef7c0cc297ceea2d5f718627d6fc7fdbedab3b900df5c1f44434",
+      "exitCode": 0,
+      "warnings": 293,
+      "errors": 0,
+      "affectedDiagnostics": 0,
+      "actionableFindingCount": 0,
+      "framework": "net10.0-windows10.0.19041.0",
+      "configuration": "Release",
+      "analyzerProfile": "Full",
+      "buildProjectReferences": false,
+      "startedUtc": "2026-10-21T00:07:59.7557620+00:00",
+      "finishedUtc": "2026-10-21T00:13:57.7295114+00:00"
+    },
+    "windowsSourceBinding": {
+      "accepted": true,
+      "receipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-n64-batch-operation-20261020/qualification-r2/windows-source-correspondence.json",
+        "sha256": "dd577706656a165b81d26273972667d351714c54f63d9c5ae9b55e8fe73365ea"
+      },
+      "actualDocuments": 6,
+      "actualOccurrences": 12
+    },
+    "processClosure": {
+      "processId": 81632,
+      "processCreationUtc": "2026-10-21T00:07:15.2298339Z",
+      "exitCode": 0,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "timedOut": false
+    }
+  },
+  "portablePending": false,
+  "WindowsPending": false,
+  "overallAccepted": true,
+  "limits": [
+    "Shared adds O(catalog row count) ordinal/result metadata; it does not remove existing whole-ROM buffering or establish a new total-memory bound.",
+    "No decoder, recurrence, loop interpretation, reference-render mathematics or WAV fidelity change is claimed.",
+    "Actual34-case14-method focused output regressions passed with independent WAV/report/source-protection assertions. This does not establish standalone public CLI process, native playback or listening acceptance.",
+    "Native playback, listening, standalone public CLI process, real-game rendering/fidelity, corpus, GUI, full application, platform and release acceptance remain open."
+  ],
+  "guiVerified": false,
+  "releaseReady": false,
+  "retainedRejectedAttempts": [
+    {
+      "id": "R1",
+      "inputs": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-n64-batch-operation-20261020/inputs.json",
+        "sha256": "10be50f14a9fe796bd720b296e40938907a7f018068737d90c8d182832c1467e"
+      },
+      "runtimeReceipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-n64-batch-operation-20261020/runtime-build.log.json",
+        "sha256": "60bda8416d8fb914ad7dee7122e4be298d0724ee6f9a728c83487c1e4d86fdb9"
+      },
+      "runtimeLogSha256": "62a67601937c29e8bcef4b136938b3afe82a25626868af4284379cdf9837fbce",
+      "runtimeAccepted": false,
+      "exitCode": 0,
+      "warnings": 314,
+      "errors": 0,
+      "affectedDiagnostics": [
+        {
+          "rule": "S1125",
+          "line": 138,
+          "path": "src/NeversoftMultitool/CLI/N64AudioOutput.cs",
+          "column": 36,
+          "message": "Remove the unnecessary Boolean literal(s). [C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\NeversoftMultitool.csproj::TargetFramework=net10.0]"
+        }
+      ],
+      "sourceOutputSha256": "fe33fc5a763f2d202bac88c71344307d62c1424088688f05ae31fb4bab4c1378",
+      "reason": "Compilation succeeded but scoped S1125 at N64AudioOutput.cs138 rejected quality; the Boolean literal was repaired without suppressions. Original evidence remains unchanged.",
+      "testsBuildRun": false,
+      "focusedTestsRun": false,
+      "windowsBuildRun": false
+    }
+  ],
+  "acceptanceScope": "Focused source-bound N64 batch component: portable runtime/test Full builds, exact34-case14-method output regression cohort, and Windows Full/source correspondence. Source is checkpointed; whole-application and release acceptance remain open."
+}
