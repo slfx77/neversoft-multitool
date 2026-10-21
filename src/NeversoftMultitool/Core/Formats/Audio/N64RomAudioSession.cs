@@ -21,7 +21,7 @@ internal sealed class N64RomAudioSession : IDisposable
             token.ThrowIfCancellationRequested();
             return asset.FileSystemPath is { } path
                 ? N64RomAudioCatalog.Open(path, token)
-                : N64RomAudioCatalog.Open(asset.ReadBytes(), token);
+                : N64RomAudioCatalog.Open(asset, token);
         })
     {
     }

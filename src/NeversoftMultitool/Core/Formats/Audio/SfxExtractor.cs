@@ -192,7 +192,19 @@ public static class SfxExtractor
     /// <remarks>Cancellation cannot interrupt a blocked filesystem call or one synchronous sample decoder.
     /// The decoder closes its writer before returning. No background task or source ownership is introduced.</remarks>
     internal static AudioConvertResult ExtractToWavCore(SfxExtractionPlan plan, string stem, string outputDir,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        ExtractToWavCore(plan, stem, outputDir, null, cancellationToken);
+
+    /// <summary>Uses the same lazy cue, owned scratch and publication loop for bytes and one captured bank.</summary>
+    /// <param name="plan">Original-order mappings and their resolved bank interpretation.</param>
+    /// <param name="stem">The unchanged output and scratch decoding basename.</param>
+    /// <param name="outputDir">Caller-owned output containing the existing bank or sheet directory.</param>
+    /// <param name="preparedBank">The borrowed stable bank capture, or null to use the original byte/path writer.</param>
+    /// <param name="cancellationToken">Cancels before creation, between cues and before final publication.</param>
+    /// <returns>The existing completed-output count and error policy.</returns>
+    /// <remarks>No mapping snapshot or extra enumeration is introduced; the caller retains prepared input through cleanup.</remarks>
+    internal static AudioConvertResult ExtractToWavCore(SfxExtractionPlan plan, string stem, string outputDir,
+        Stream? preparedBank, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var outDir = Path.Combine(outputDir, stem);
@@ -209,12 +221,11 @@ public static class SfxExtractor
             foreach (var mapping in plan.Mappings)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var tempPath = SfxPathResolver.ExtractBankSampleToWav(
-                    plan.BankSource,
-                    mapping.BankSample.ExternalIndex,
-                    tempDir,
-                    mapping.EffectiveSampleRate,
-                    stem);
+                var tempPath = preparedBank is null
+                    ? SfxPathResolver.ExtractBankSampleToWav(plan.BankSource, mapping.BankSample.ExternalIndex,
+                        tempDir, mapping.EffectiveSampleRate, stem)
+                    : SfxSourceExtractor.ExtractCapturedSampleToWav(preparedBank, plan.BankSource.BankFormat,
+                        mapping, stem, tempDir, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (tempPath == null || !File.Exists(tempPath))
                 {

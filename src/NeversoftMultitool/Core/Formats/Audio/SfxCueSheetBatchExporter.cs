@@ -43,14 +43,41 @@ internal static class SfxCueSheetBatchExporter
         ArgumentNullException.ThrowIfNull(outputDir);
 
         cancellationToken.ThrowIfCancellationRequested();
-        var resolved = new List<SfxCueSheetBatchInput>();
+        var resolved = new List<(string FileName, string RelativePath, SfxExtractionPlan Plan)>();
         foreach (var sheet in sheets)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var trueSheet = IsTrueCueSheet(sheet, bank);
+            SfxExtractionPlan? plan = null;
+            var trueSheet = sheet.Data is not null &&
+                SfxByteBankResolver.TryResolvePlanFromBytes(sheet.Data, bank, out plan, out _) &&
+                plan.Mappings.Count > 0 && plan.Mappings.All(static mapping => mapping.Cue is not null);
             cancellationToken.ThrowIfCancellationRequested();
-            if (trueSheet) { resolved.Add(sheet); }
+            if (trueSheet)
+            {
+                resolved.Add((sheet.FileName, sheet.RelativePath, plan!));
+            }
         }
+        cancellationToken.ThrowIfCancellationRequested();
+        return TryExtractResolvedToWav(resolved, bankStem, null, outputDir, out result, cancellationToken);
+    }
+
+    /// <summary>Publishes resolved byte or captured-stream sheets through one layout and count policy.</summary>
+    /// <param name="resolved">Original-order true sheets whose complete resolution has already finished.</param>
+    /// <param name="bankStem">The unchanged bank output stem.</param>
+    /// <param name="preparedBank">A borrowed retained bank, or null for the existing byte/path plans.</param>
+    /// <param name="outputDir">The caller-owned destination, never removed by cancellation.</param>
+    /// <param name="result">The terminal cue result, or null when the caller must extract the raw bank once.</param>
+    /// <param name="cancellationToken">Cancels the existing naming, cue publication and terminal boundaries.</param>
+    /// <returns>Whether any true sheet selected cue export instead of raw-bank fallback.</returns>
+    /// <remarks>Mapping enumerations remain lazy inside the existing per-cue exporter. No source is opened here.</remarks>
+    internal static bool TryExtractResolvedToWav(
+        IReadOnlyList<(string FileName, string RelativePath, SfxExtractionPlan Plan)> resolved,
+        string bankStem,
+        Stream? preparedBank,
+        string outputDir,
+        [NotNullWhen(true)] out AudioConvertResult? result,
+        CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         if (resolved.Count == 0)
         {
@@ -60,11 +87,7 @@ internal static class SfxCueSheetBatchExporter
 
         if (resolved.Count == 1)
         {
-            result = SfxExtractor.ExtractToWav(
-                resolved[0].Data,
-                bankStem,
-                bank,
-                outputDir,
+            result = SfxExtractor.ExtractToWavCore(resolved[0].Plan, bankStem, outputDir, preparedBank,
                 cancellationToken);
             return true;
         }
@@ -80,12 +103,8 @@ internal static class SfxCueSheetBatchExporter
         for (var index = 0; index < resolved.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var sheetResult = SfxExtractor.ExtractToWav(
-                resolved[index].Data,
-                sheetStems[index],
-                bank,
-                bankOutputDir,
-                cancellationToken);
+            var sheetResult = SfxExtractor.ExtractToWavCore(resolved[index].Plan, sheetStems[index],
+                bankOutputDir, preparedBank, cancellationToken);
             samplesWritten = checked(samplesWritten + sheetResult.SamplesWritten);
             firstError ??= sheetResult.ErrorMessage;
         }
@@ -100,14 +119,5 @@ internal static class SfxCueSheetBatchExporter
                 : firstError ?? "No WAV files could be extracted from the resolved SFX cue sheets"
         };
         return true;
-    }
-
-    private static bool IsTrueCueSheet(
-        SfxCueSheetBatchInput sheet,
-        SfxExtractor.SfxBankBytes bank)
-    {
-        return sheet.Data != null &&
-               SfxExtractor.TryResolveSamples(sheet.Data, bank, out var resolution, out _) &&
-               resolution.Kind == SfxResolutionKind.ResolvedCues;
     }
 }

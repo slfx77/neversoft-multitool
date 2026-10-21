@@ -61,6 +61,44 @@ internal sealed class N64RomAudioCatalog
         return OpenOwned(rom.ToArray(), cancellationToken);
     }
 
+    /// <summary>Reads one owned ROM array from the original asset cursor before running the unchanged catalog parser.</summary>
+    /// <param name="source">The borrowed original ROM occurrence; its source or archive lease remains caller-owned.</param>
+    /// <param name="cancellationToken">Cancels opening, bounded reads, retirement and existing parser boundaries.</param>
+    /// <returns>The executable-validated catalog after the original cursor and any forward-only snapshot have retired.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="IOException">Source access, truncated input, the managed-array limit or owned-input retirement fails.</exception>
+    /// <exception cref="NotSupportedException">A forward-only input exceeds the managed-array limit.</exception>
+    /// <exception cref="InvalidDataException">The existing ROM or audio parser rejects the completely read input.</exception>
+    /// <exception cref="OperationCanceledException">The request or original source read is canceled.</exception>
+    /// <remarks>
+    /// The existing carver requires random access, so one complete ROM array remains necessary. Stream-backed
+    /// sources avoid ReadBytes followed by the span overload's second complete array. Seekable inputs borrow
+    /// their remaining range; forward-only inputs use Shared's bounded disk snapshot and 64 KiB copy scratch.
+    /// Legacy byte-only or compressed OpenRead implementations may still materialize their own payload.
+    /// Complete input reads and original-cursor retirement precede parsing, preserving that admission boundary.
+    /// </remarks>
+    public static N64RomAudioCatalog Open(AssetSource source, CancellationToken cancellationToken = default)
+    {
+        var rom = AudioSourceInput.Execute(source, input =>
+        {
+            var bytes = new byte[checked((int)input.Length)];
+            var offset = 0;
+            while (offset < bytes.Length)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var count = input.Read(bytes.AsSpan(offset, Math.Min(64 * 1024, bytes.Length - offset)));
+                if (count == 0)
+                {
+                    throw new EndOfStreamException("The N64 ROM ended before its admitted extent.");
+                }
+                offset += count;
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            return bytes;
+        }, Array.MaxLength, cancellationToken);
+        return OpenOwned(rom, cancellationToken);
+    }
+
     private static N64RomAudioCatalog OpenOwned(byte[] rom, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

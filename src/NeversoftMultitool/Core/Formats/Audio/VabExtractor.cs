@@ -265,19 +265,30 @@ public static class VabExtractor
     /// <remarks>Whole-bank capture and source closure precede output. Selected extents are observed completely, then reread with bounded PCM windows.</remarks>
     public static AudioConvertResult ExtractSourceToWav(AssetSource source, string stem, string outputDir,
         int sampleRate = DefaultSampleRate, CancellationToken cancellationToken = default) =>
-        ReadCapturedSource(source, stream =>
+        ReadCapturedSource(source,
+            stream => ExtractPreparedToWav(stream, stem, outputDir, sampleRate, cancellationToken), cancellationToken);
+
+    /// <summary>Uses the existing raw-bank result policy over a borrowed capture without reopening its original source.</summary>
+    /// <param name="stream">One complete stable seekable bank, positioned at its header and retained by the caller.</param>
+    /// <param name="stem">The unchanged bank output-directory stem.</param>
+    /// <param name="outputDir">The caller-owned output root, including completed earlier files.</param>
+    /// <param name="sampleRate">A positive override, or zero for the existing tone-table rate.</param>
+    /// <param name="cancellationToken">The original operation token, never normalized into an ordinary failure.</param>
+    /// <returns>The existing metadata, decoder or output result, including ordinary failure text.</returns>
+    internal static AudioConvertResult ExtractPreparedToWav(Stream stream, string stem, string outputDir,
+        int sampleRate, CancellationToken cancellationToken)
+    {
+        try
         {
-            try
-            {
-                return ExtractToWavFromStream(stream, stem, outputDir, sampleRate, cancellationToken);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-            catch (Exception error)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                return new AudioConvertResult { ErrorMessage = error.Message };
-            }
-        }, cancellationToken);
+            return ExtractToWavFromStream(stream, stem, outputDir, sampleRate, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception error)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return new AudioConvertResult { ErrorMessage = error.Message };
+        }
+    }
 
     /// <summary>Owns one Shared snapshot around a caller's existing metadata or decoder policy.</summary>
     /// <typeparam name="TResult">The unchanged metadata, path or conversion result.</typeparam>

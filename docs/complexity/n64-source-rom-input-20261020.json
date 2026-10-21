@@ -1,0 +1,672 @@
+{
+  "schemaVersion": 1,
+  "scope": "Incremental N64 original-source ROM admission: AssetSource Open overload, default session constructor/loader, nine new test methods and all nested callbacks. Existing physical/span/parser/render APIs and old reviews remain unchanged.",
+  "status": "FROZEN_SOURCE_REVIEW_ONLY_UNBUILT_UNEXECUTED",
+  "baselineCommit": "0d1cacca734c30d79552a78a528f0f0d8267dfa1",
+  "sourceCommit": null,
+  "sharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "wholeProgramReviewComplete": false,
+  "variables": {
+    "R": "Original remaining encoded ROM bytes, 0 <= R <= Array.MaxLength after admission.",
+    "Q": "Actual short-read calls needed to fill R; at most R for nonempty successful reads.",
+    "B": "64KiB maximum requested read/copy scratch.",
+    "C_parse, M_parse": "Unchanged master-directory/runtime resolver/carver/catalog time and allocations, including extracted assets/output metadata.",
+    "M_source": "Any pre-existing payload materialization inside byte-only or compressed AssetSource.OpenRead.",
+    "F": "Existing retained source/cleanup failure graph and any completed result array.",
+    "R_test": "Bounded generated test extent: at most 4MiB in allocation witness; ordinary forward cases at most65,553 bytes."
+  },
+  "costProfiles": {
+    "sourceOpen": {
+      "time": "O(R+Q) read/copy overhead plus original source I/O and C_parse; forward-only adds O(R) disk write/hash/read pass. Input cleanup completes before C_parse.",
+      "space": "One required R-byte array plus O(1) read/control state for seekable input; forward-only uses O(B) pooled scratch and R disk bytes. Add unchanged M_source+M_parse and existing failure ownership F; no whole-program peak-memory claim."
+    },
+    "readOwnedRom": {
+      "time": "O(R+Q), repeated reads into the single final array with token checks. Premature EOF rejects; array allocation/zero-initialization is O(R).",
+      "space": "R-byte result and O(1) offsets; no MemoryStream/growing buffer/ToArray copy. Result may be retained by existing failed-close diagnostics."
+    },
+    "lazySession": {
+      "time": "O(1) capture/construction plus existing semaphore, lock and lifetime initialization; no ROM open at construction.",
+      "space": "O(1) existing session fields and loader delegate; no newly retained ROM array."
+    },
+    "sourceLoader": {
+      "time": "Existing physical path Open is unchanged; nonphysical path delegates sourceOpen once under the existing lazy gate.",
+      "space": "O(1) capture plus delegated sourceOpen costs. Existing catalog cache/linked lifetime remain unchanged."
+    },
+    "boundedInputTest": {
+      "time": "O(R_test+Q) byte generation/admission plus fixed assertions, existing failure/retirement and any Shared forward snapshot I/O. All callbacks/assertion thunks are included.",
+      "space": "One admitted bounded array plus existing forward scratch/disk, tiny independent array/literal oracle and fixed test metadata. Oversize fixture exposes length without generating/allocating its advertised ROM."
+    },
+    "allocationTest": {
+      "time": "64-byte warmup then O(4MiB) virtual generation/admission and fixed assertions; framework allocation counters are synchronous on one thread. No corpus or native work.",
+      "space": "4MiB required array plus allowed256KiB fixed-overhead margin in the unexecuted assertion. Independent stream fixture has no ROM-sized backing array; measured acceptance remains unproven until run."
+    },
+    "includedTestCallback": {
+      "time": "Included in enclosing test: exact source open, bounded read observer/fault injection, catalog call or retirement/assertion thunk.",
+      "space": "Fixed captured references/values plus the enclosing admitted buffer/fixture costs; no independent worker or ownership framework."
+    }
+  },
+  "assumptions": [
+    "Asset source/archive lease stays caller-owned and live until the synchronous call and any marked retirement finish.",
+    "OpenRead returns an owned independent cursor; its seekable remaining range follows the existing Shared contract. The original source can still allocate internally.",
+    "No parser or decoder mathematics changed. One ROM byte array is necessary for existing random-access carver/runtime code.",
+    "All raw AST-selected declaration/callback spans parse without local errors; tree-sitter span extraction is not C# compilation or analyzer qualification."
+  ],
+  "externalCosts": [
+    "Existing source opening/decompression, disk I/O and temporary-file lifecycle, failure observation and ordered cleanup.",
+    "Existing OpenOwned master-directory/runtime/carver/catalog work, SHA-256 hashing and extracted-bank/output allocations; none are bounded by this incremental review.",
+    "Existing session gate/linked cancellation/cache, framework/array allocation, garbage collection and test assertion costs."
+  ],
+  "callableSpanRule": "Exact raw UTF-8 tree-sitter C# spans from first declaration modifier through end, excluding attributes/XML. Lambda spans include exact parameter/arrow/body bytes. Nested costs are included in parent, not extra test methods.",
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/N64RomAudioCatalog.cs",
+      "sha256": "8234c8c4e79e5bc4a6458577aaac401a20650a6a7e7be72b9703b7de3602b8d0",
+      "bytes": 28488,
+      "changedOrNewCallables": [
+        {
+          "name": "Open(AssetSource,token)",
+          "kind": "method_declaration",
+          "line": 80,
+          "endLine": 100,
+          "byteOffset": 4421,
+          "byteLength": 926,
+          "sha256": "c1d3f63907933a29814fe7c364adffe7c20579ee1e20ff204eb4f0eae5f38528",
+          "costProfile": "sourceOpen"
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "Open(AssetSource,token).callback1",
+          "kind": "lambda_expression",
+          "line": 82,
+          "endLine": 98,
+          "byteOffset": 4585,
+          "byteLength": 666,
+          "sha256": "178bd7da1e80066c03bea64ff5cec6ac1b5b732c360d18ec58748021674fa548",
+          "costProfile": "readOwnedRom",
+          "enclosingCallable": "Open(AssetSource,token)"
+        }
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/N64RomAudioSession.cs",
+      "sha256": "e16aa19729a77a5a2cecd303db6ccedbe67459c35898653086ddbbf26c913728",
+      "bytes": 4673,
+      "changedOrNewCallables": [
+        {
+          "name": "N64RomAudioSession(source)",
+          "kind": "constructor_declaration",
+          "line": 18,
+          "endLine": 27,
+          "byteOffset": 745,
+          "byteLength": 351,
+          "sha256": "1c0f33fa0c92d91aed3d457e3b8e0c199f46476c494f2e0f6655c9ad558bf47f",
+          "costProfile": "lazySession"
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "N64RomAudioSession(source).callback1",
+          "kind": "lambda_expression",
+          "line": 19,
+          "endLine": 25,
+          "byteOffset": 817,
+          "byteLength": 264,
+          "sha256": "3e785f6d8443ef3764c3a90d5e0c71d48adf329f1767992e858f6c31cfa62f72",
+          "costProfile": "sourceLoader",
+          "enclosingCallable": "N64RomAudioSession(source)"
+        }
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64RomAudioSourceInputTests.cs",
+      "sha256": "da1ca3af3335e20f09e870d2d97e333b4bb65fa8a085ab50a62f4d0b57f4c987",
+      "bytes": 10983,
+      "changedOrNewCallables": [
+        {
+          "name": "SessionReadsCompleteOriginalWithoutByteFallback",
+          "kind": "method_declaration",
+          "line": 15,
+          "endLine": 34,
+          "byteOffset": 634,
+          "byteLength": 989,
+          "sha256": "93509d72118fce7dd181dacc38630fa60a12e9f16f1a413a20c0eecbeffaec61",
+          "costProfile": "boundedInputTest"
+        },
+        {
+          "name": "PositionedSourceReadsOnlyItsRemainingExtent",
+          "kind": "method_declaration",
+          "line": 38,
+          "endLine": 50,
+          "byteOffset": 1776,
+          "byteLength": 587,
+          "sha256": "dc7fc72c6807b660bd059aa514c98cdc4d282b6acc455862c6fa1fee498b2e97",
+          "costProfile": "boundedInputTest"
+        },
+        {
+          "name": "LastReadFailurePrecedesMalformedRomParsing",
+          "kind": "method_declaration",
+          "line": 57,
+          "endLine": 81,
+          "byteOffset": 2663,
+          "byteLength": 926,
+          "sha256": "4b9c967b8021f7b10d841422de6756dfaa2dd16785349a5ce147660d52deb246",
+          "costProfile": "boundedInputTest"
+        },
+        {
+          "name": "OriginalReadCancellationRetainsItsIdentity",
+          "kind": "method_declaration",
+          "line": 88,
+          "endLine": 107,
+          "byteOffset": 3868,
+          "byteLength": 903,
+          "sha256": "82654ee97f312f6ed01ca4d35e7e2896ce220e65a72d9c233e134d00d2f17499",
+          "costProfile": "boundedInputTest"
+        },
+        {
+          "name": "FailedCursorClosePrecedesParserAndRetiresExplicitly",
+          "kind": "method_declaration",
+          "line": 112,
+          "endLine": 140,
+          "byteOffset": 5051,
+          "byteLength": 1445,
+          "sha256": "07729727a9df97b002c03ee609ef1b6834174c95912f01db92b0aa6c39d1af57",
+          "costProfile": "boundedInputTest"
+        },
+        {
+          "name": "OriginalReadFailureRetainsIndependentCloseFailure",
+          "kind": "method_declaration",
+          "line": 145,
+          "endLine": 168,
+          "byteOffset": 6725,
+          "byteLength": 1083,
+          "sha256": "392ddbb9ce3e3a17845fc159477777d985f52904ab811d90f4dce674f787098a",
+          "costProfile": "boundedInputTest"
+        },
+        {
+          "name": "KnownOversizedExtentRejectsBeforeBodyReads",
+          "kind": "method_declaration",
+          "line": 172,
+          "endLine": 185,
+          "byteOffset": 7957,
+          "byteLength": 712,
+          "sha256": "a8e9edd29c0f5b7abdda576766feb8b004abcaef864bc2950ca7184d3c4341b1",
+          "costProfile": "boundedInputTest"
+        },
+        {
+          "name": "PreCanceledSourceAndSessionDoNotOpenInput",
+          "kind": "method_declaration",
+          "line": 189,
+          "endLine": 201,
+          "byteOffset": 8804,
+          "byteLength": 742,
+          "sha256": "bc2d896c1827b63bf2aa91b74fa61364a9db8ad70f793e9422e90cb58a967f44",
+          "costProfile": "boundedInputTest"
+        },
+        {
+          "name": "StreamedSourceDoesNotAllocateASecondRomSizedArray",
+          "kind": "method_declaration",
+          "line": 205,
+          "endLine": 229,
+          "byteOffset": 9692,
+          "byteLength": 1288,
+          "sha256": "b6987a3bd00ace87f4b7768a56d0c4b36f0e89bcddf376dc7c2274d657fa30ed",
+          "costProfile": "allocationTest"
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "SessionReadsCompleteOriginalWithoutByteFallback.callback1",
+          "kind": "lambda_expression",
+          "line": 19,
+          "endLine": 19,
+          "byteOffset": 926,
+          "byteLength": 12,
+          "sha256": "1b6a6e61c2a69fad8cf509b3f81224dfb042c0a1757178c604c705060acfd3b6",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "SessionReadsCompleteOriginalWithoutByteFallback"
+        },
+        {
+          "name": "SessionReadsCompleteOriginalWithoutByteFallback.callback2",
+          "kind": "lambda_expression",
+          "line": 21,
+          "endLine": 22,
+          "byteOffset": 1060,
+          "byteLength": 94,
+          "sha256": "37df8106324ecff6b4ae724944c693767808ad222f03af378f232bd7f947a148",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "SessionReadsCompleteOriginalWithoutByteFallback"
+        },
+        {
+          "name": "SessionReadsCompleteOriginalWithoutByteFallback.callback3",
+          "kind": "lambda_expression",
+          "line": 24,
+          "endLine": 25,
+          "byteOffset": 1215,
+          "byteLength": 74,
+          "sha256": "d8633279e74c8143c5568188136008e32a35e27d35b2982835534f20f6de3b57",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "SessionReadsCompleteOriginalWithoutByteFallback"
+        },
+        {
+          "name": "PositionedSourceReadsOnlyItsRemainingExtent.callback1",
+          "kind": "lambda_expression",
+          "line": 41,
+          "endLine": 41,
+          "byteOffset": 2021,
+          "byteLength": 12,
+          "sha256": "1b6a6e61c2a69fad8cf509b3f81224dfb042c0a1757178c604c705060acfd3b6",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "PositionedSourceReadsOnlyItsRemainingExtent"
+        },
+        {
+          "name": "PositionedSourceReadsOnlyItsRemainingExtent.callback2",
+          "kind": "lambda_expression",
+          "line": 43,
+          "endLine": 43,
+          "byteOffset": 2081,
+          "byteLength": 76,
+          "sha256": "9e17f30cc9edebf9d151e22e62831c22a3a3f1f329628f24d0ff612ffa5fd427",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "PositionedSourceReadsOnlyItsRemainingExtent"
+        },
+        {
+          "name": "LastReadFailurePrecedesMalformedRomParsing.callback1",
+          "kind": "lambda_expression",
+          "line": 63,
+          "endLine": 69,
+          "byteOffset": 2962,
+          "byteLength": 139,
+          "sha256": "d29fe79fb1f9757dcd934f4f3e36a3260e2a5888e9f0fd41bbfe05b14f2db6bc",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "LastReadFailurePrecedesMalformedRomParsing"
+        },
+        {
+          "name": "LastReadFailurePrecedesMalformedRomParsing.callback2",
+          "kind": "lambda_expression",
+          "line": 71,
+          "endLine": 71,
+          "byteOffset": 3182,
+          "byteLength": 12,
+          "sha256": "1b6a6e61c2a69fad8cf509b3f81224dfb042c0a1757178c604c705060acfd3b6",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "LastReadFailurePrecedesMalformedRomParsing"
+        },
+        {
+          "name": "LastReadFailurePrecedesMalformedRomParsing.callback3",
+          "kind": "lambda_expression",
+          "line": 73,
+          "endLine": 73,
+          "byteOffset": 3246,
+          "byteLength": 76,
+          "sha256": "9e17f30cc9edebf9d151e22e62831c22a3a3f1f329628f24d0ff612ffa5fd427",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "LastReadFailurePrecedesMalformedRomParsing"
+        },
+        {
+          "name": "OriginalReadCancellationRetainsItsIdentity.callback1",
+          "kind": "lambda_expression",
+          "line": 94,
+          "endLine": 94,
+          "byteOffset": 4231,
+          "byteLength": 20,
+          "sha256": "657379f04506f3ccf8514a7ea47cd3d95ae7aec1483856a220a772e39f3761b1",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "OriginalReadCancellationRetainsItsIdentity"
+        },
+        {
+          "name": "OriginalReadCancellationRetainsItsIdentity.callback2",
+          "kind": "lambda_expression",
+          "line": 96,
+          "endLine": 96,
+          "byteOffset": 4341,
+          "byteLength": 12,
+          "sha256": "1b6a6e61c2a69fad8cf509b3f81224dfb042c0a1757178c604c705060acfd3b6",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "OriginalReadCancellationRetainsItsIdentity"
+        },
+        {
+          "name": "OriginalReadCancellationRetainsItsIdentity.callback3",
+          "kind": "lambda_expression",
+          "line": 98,
+          "endLine": 99,
+          "byteOffset": 4420,
+          "byteLength": 88,
+          "sha256": "46ed3b927820f6578da3bf22ae3c9696729dafa41c925430f862e540fca05161",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "OriginalReadCancellationRetainsItsIdentity"
+        },
+        {
+          "name": "FailedCursorClosePrecedesParserAndRetiresExplicitly.callback1",
+          "kind": "lambda_expression",
+          "line": 120,
+          "endLine": 120,
+          "byteOffset": 5453,
+          "byteLength": 12,
+          "sha256": "1b6a6e61c2a69fad8cf509b3f81224dfb042c0a1757178c604c705060acfd3b6",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "FailedCursorClosePrecedesParserAndRetiresExplicitly"
+        },
+        {
+          "name": "FailedCursorClosePrecedesParserAndRetiresExplicitly.callback2",
+          "kind": "lambda_expression",
+          "line": 122,
+          "endLine": 122,
+          "byteOffset": 5517,
+          "byteLength": 76,
+          "sha256": "9e17f30cc9edebf9d151e22e62831c22a3a3f1f329628f24d0ff612ffa5fd427",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "FailedCursorClosePrecedesParserAndRetiresExplicitly"
+        },
+        {
+          "name": "FailedCursorClosePrecedesParserAndRetiresExplicitly.callback3",
+          "kind": "lambda_expression",
+          "line": 132,
+          "endLine": 132,
+          "byteOffset": 6138,
+          "byteLength": 43,
+          "sha256": "ef1b0d0e0611dbe123ec2217b34b9539e321ebdb72c66dfc6fe56d378adc214a",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "FailedCursorClosePrecedesParserAndRetiresExplicitly"
+        },
+        {
+          "name": "OriginalReadFailureRetainsIndependentCloseFailure.callback1",
+          "kind": "lambda_expression",
+          "line": 151,
+          "endLine": 151,
+          "byteOffset": 7057,
+          "byteLength": 20,
+          "sha256": "15e66f159b3d303b72c5c85172889331f38c99eec320a4d13982e1c5686f2255",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "OriginalReadFailureRetainsIndependentCloseFailure"
+        },
+        {
+          "name": "OriginalReadFailureRetainsIndependentCloseFailure.callback2",
+          "kind": "lambda_expression",
+          "line": 155,
+          "endLine": 155,
+          "byteOffset": 7244,
+          "byteLength": 12,
+          "sha256": "1b6a6e61c2a69fad8cf509b3f81224dfb042c0a1757178c604c705060acfd3b6",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "OriginalReadFailureRetainsIndependentCloseFailure"
+        },
+        {
+          "name": "OriginalReadFailureRetainsIndependentCloseFailure.callback3",
+          "kind": "lambda_expression",
+          "line": 157,
+          "endLine": 157,
+          "byteOffset": 7308,
+          "byteLength": 76,
+          "sha256": "9e17f30cc9edebf9d151e22e62831c22a3a3f1f329628f24d0ff612ffa5fd427",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "OriginalReadFailureRetainsIndependentCloseFailure"
+        },
+        {
+          "name": "KnownOversizedExtentRejectsBeforeBodyReads.callback1",
+          "kind": "lambda_expression",
+          "line": 175,
+          "endLine": 175,
+          "byteOffset": 8201,
+          "byteLength": 12,
+          "sha256": "1b6a6e61c2a69fad8cf509b3f81224dfb042c0a1757178c604c705060acfd3b6",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "KnownOversizedExtentRejectsBeforeBodyReads"
+        },
+        {
+          "name": "KnownOversizedExtentRejectsBeforeBodyReads.callback2",
+          "kind": "lambda_expression",
+          "line": 177,
+          "endLine": 177,
+          "byteOffset": 8265,
+          "byteLength": 76,
+          "sha256": "9e17f30cc9edebf9d151e22e62831c22a3a3f1f329628f24d0ff612ffa5fd427",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "KnownOversizedExtentRejectsBeforeBodyReads"
+        },
+        {
+          "name": "PreCanceledSourceAndSessionDoNotOpenInput.callback1",
+          "kind": "lambda_expression",
+          "line": 192,
+          "endLine": 193,
+          "byteOffset": 9001,
+          "byteLength": 89,
+          "sha256": "628a487b94c91a4208f13065b221dccf6ab665737c72fe8ce7553c45eec00b2d",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "PreCanceledSourceAndSessionDoNotOpenInput"
+        },
+        {
+          "name": "PreCanceledSourceAndSessionDoNotOpenInput.callback2",
+          "kind": "lambda_expression",
+          "line": 196,
+          "endLine": 196,
+          "byteOffset": 9227,
+          "byteLength": 47,
+          "sha256": "67d58a37e63f857405975e03dd5c785eaf7e89019e97dbdc92c441be5a42f173",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "PreCanceledSourceAndSessionDoNotOpenInput"
+        },
+        {
+          "name": "PreCanceledSourceAndSessionDoNotOpenInput.callback3",
+          "kind": "lambda_expression",
+          "line": 197,
+          "endLine": 197,
+          "byteOffset": 9369,
+          "byteLength": 33,
+          "sha256": "8cddcc2f5f6fee9bddde636221ac49b938dd233d81cabce7ef2f8acb13ed21cc",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "PreCanceledSourceAndSessionDoNotOpenInput"
+        },
+        {
+          "name": "StreamedSourceDoesNotAllocateASecondRomSizedArray.callback1",
+          "kind": "lambda_expression",
+          "line": 208,
+          "endLine": 208,
+          "byteOffset": 9908,
+          "byteLength": 16,
+          "sha256": "57c3b80cb3685e33d9df4cb924ceaee7cc8e3db66e0e13329898be1ec8d223dd",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "StreamedSourceDoesNotAllocateASecondRomSizedArray"
+        },
+        {
+          "name": "StreamedSourceDoesNotAllocateASecondRomSizedArray.callback2",
+          "kind": "lambda_expression",
+          "line": 210,
+          "endLine": 210,
+          "byteOffset": 9985,
+          "byteLength": 80,
+          "sha256": "35d962ac72e841cd3477edd35feba66144d9254241036a8ae73619a5e9cfab33",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "StreamedSourceDoesNotAllocateASecondRomSizedArray"
+        },
+        {
+          "name": "StreamedSourceDoesNotAllocateASecondRomSizedArray.callback3",
+          "kind": "lambda_expression",
+          "line": 214,
+          "endLine": 214,
+          "byteOffset": 10296,
+          "byteLength": 12,
+          "sha256": "1b6a6e61c2a69fad8cf509b3f81224dfb042c0a1757178c604c705060acfd3b6",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "StreamedSourceDoesNotAllocateASecondRomSizedArray"
+        },
+        {
+          "name": "StreamedSourceDoesNotAllocateASecondRomSizedArray.callback4",
+          "kind": "lambda_expression",
+          "line": 218,
+          "endLine": 218,
+          "byteOffset": 10471,
+          "byteLength": 44,
+          "sha256": "f729eda6180a538f03ecd2985a840d5995910a0ceca5412ee01adab8bb663975",
+          "costProfile": "includedTestCallback",
+          "enclosingCallable": "StreamedSourceDoesNotAllocateASecondRomSizedArray"
+        }
+      ]
+    }
+  ],
+  "referencedContractBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/AudioSourceInput.cs",
+      "sha256": "5a46b6867f569760ba4b45fb2b1e3949af1b5912dc80cdb5dce997a5d505c11d",
+      "bytes": 30987,
+      "scope": "Unchanged owning range/snapshot preparation, observed source failures and ordered retirement; not newly reviewed in full."
+    },
+    {
+      "path": "shared/Multitool.Shared/src/Slfx77.Multitool.Core/IO/BorrowedReadOnlyRangeStream.cs",
+      "sha256": "f10643e57d60711d9e8e830c361748b6aa62149931ded955f59ead34ca5e70d6",
+      "bytes": 11257,
+      "scope": "Existing exact pinned borrowed remaining range, cancellation and short-read behavior."
+    },
+    {
+      "path": "shared/Multitool.Shared/src/Slfx77.Multitool.Core/IO/SeekableInputSnapshot.cs",
+      "sha256": "9ccdc976ad0867bb544a7ef7065aa55fd66ef91295dee959717b27c42f8bfaec",
+      "bytes": 13520,
+      "scope": "Existing exact pinned disk-only forward capture with 64KiB pooled scratch and delete-on-close ownership."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/WavePassThroughTestSource.cs",
+      "sha256": "17e5d9a44768884712a09e00bae52286a5739d78c99c6be4bd7a34d1e835d802",
+      "bytes": 6039,
+      "scope": "Existing closed-over fixture: rejects ReadBytes/companions, opens exact cursor and observes borrowed source ownership."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/VagConversionTestStream.cs",
+      "sha256": "a3e118e8df3bc22da5dd6078b6ccd2b486ca79a1f583da63598dae52485ed7c5",
+      "bytes": 11011,
+      "scope": "Existing closed-over virtual-byte fixture: short reads, positioning, late fault hooks, byte/read allocation observation and retryable close; no payload array."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64RomAudioSessionTests.cs",
+      "sha256": "f36180a00db876dffd60cb1369cb2f150bee36f2cdc33942bed80d3a0fb61aa2",
+      "bytes": 14394,
+      "scope": "Existing eight ordinary tests and their nested CountingSource/AssertStopped helpers remain unchanged; real-ROM CorpusFact explicitly excluded."
+    }
+  ],
+  "testCohort": {
+    "status": "PROPOSED_LITERAL_SOURCE_ENUMERATION_NOT_RUN",
+    "expectedCases": 55,
+    "expectedMethods": 39,
+    "newCases": 12,
+    "newMethods": 9,
+    "classes": [
+      {
+        "class": "NeversoftMultitool.Tests.Core.Formats.Audio.N64RomAudioSourceInputTests",
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64RomAudioSourceInputTests.cs",
+        "sha256": "da1ca3af3335e20f09e870d2d97e333b4bb65fa8a085ab50a62f4d0b57f4c987",
+        "expectedCases": 12,
+        "expectedMethods": 9,
+        "methodCases": {
+          "SessionReadsCompleteOriginalWithoutByteFallback": 2,
+          "PositionedSourceReadsOnlyItsRemainingExtent": 1,
+          "LastReadFailurePrecedesMalformedRomParsing": 2,
+          "OriginalReadCancellationRetainsItsIdentity": 2,
+          "FailedCursorClosePrecedesParserAndRetiresExplicitly": 1,
+          "OriginalReadFailureRetainsIndependentCloseFailure": 1,
+          "KnownOversizedExtentRejectsBeforeBodyReads": 1,
+          "PreCanceledSourceAndSessionDoNotOpenInput": 1,
+          "StreamedSourceDoesNotAllocateASecondRomSizedArray": 1
+        },
+        "rationale": "New actual source-admission and one-array allocation witnesses; no valid-ROM parser fixture."
+      },
+      {
+        "class": "NeversoftMultitool.Tests.Core.Formats.Audio.N64RomAudioSessionTests",
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64RomAudioSessionTests.cs",
+        "sha256": "f36180a00db876dffd60cb1369cb2f150bee36f2cdc33942bed80d3a0fb61aa2",
+        "expectedCases": 8,
+        "expectedMethods": 8,
+        "methodCases": {
+          "Construction_IsLazyAndRejectsMissingDependencies": 1,
+          "PreCanceledCalls_DoNotReadOrInvokeTheLoader": 1,
+          "DisposedBeforeFirstUse_IsIdempotentAndCannotLoadAnyRoute": 1,
+          "FailedLoad_DoesNotInstallAPartialCatalogOrPoisonRetry": 1,
+          "CallerCancellation_StopsLoadWithoutCancelingTheSessionLifetime": 1,
+          "Dispose_CancelsAnActiveLoaderAndBlocksStalePublication": 1,
+          "CanceledConcurrentCaller_DoesNotCancelTheActiveLoad": 1,
+          "DefaultLoader_UsesTheFullAssetBytesWithoutCompanionGuesses": 1
+        },
+        "rationale": "All eight ordinary source/session lifetime, laziness, cancellation and retry methods; existing CountingSource remains byte-only compatibility coverage."
+      },
+      {
+        "class": "NeversoftMultitool.Tests.Core.Formats.Audio.AudioSourceInputBoundedAdmissionTests",
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceInputBoundedAdmissionTests.cs",
+        "sha256": "4b806ba6dc146c8dd0d74c4dc6ef986f973a9f449883b065f14459d55c01941e",
+        "expectedCases": 8,
+        "expectedMethods": 4,
+        "methodCases": {
+          "ExactRemainingExtentIsAdmittedAndRetired": 4,
+          "OverflowCannotReachTheOperation": 2,
+          "PositionedCursorRetainsItsRemainingRange": 1,
+          "NegativeLimitIsRejectedBeforeOpening": 1
+        },
+        "rationale": "Existing exact/empty/overflow/position/negative-limit branches reused by the new source overload."
+      },
+      {
+        "class": "NeversoftMultitool.Tests.Core.Formats.Audio.AudioSourceReadStreamTests",
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceReadStreamTests.cs",
+        "sha256": "f5a90a70a965c68c8057cdb5f703423019cd1c0ba55d6d51a7f052611bd78f41",
+        "expectedCases": 15,
+        "expectedMethods": 9,
+        "methodCases": {
+          "DefaultForwardOnlyBehaviorPreservesCursorAndRejectsUnownedOperations": 1,
+          "SeekOptInDelegatesLengthPositionAndSeek": 1,
+          "SeekOptInStillRejectsForwardOnlySourceWithoutRecordingFailure": 1,
+          "SwallowedReadFailureIsRestoredWithOriginalIdentity": 2,
+          "SwallowedGeometryFailureRetainsFirstOriginalException": 4,
+          "ReadThenRestoreFailuresRetainDistinctFollowups": 1,
+          "CombinedOperationFailureKeepsExistingWavWmaSemantics": 2,
+          "AsyncReadsPreserveBytesAndCancellationIdentity": 1,
+          "DisposalLeavesSourceOwnedByCaller": 2
+        },
+        "rationale": "Existing source observation, geometry/read failure identity, cancellation and non-owning stream behavior."
+      },
+      {
+        "class": "NeversoftMultitool.Tests.Core.Formats.Audio.AudioSourceRetirementTests",
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioSourceRetirementTests.cs",
+        "sha256": "d0db9bc5180365be72ad4cab319ec068d23b33463a619372e3e2da215f30d447",
+        "expectedCases": 10,
+        "expectedMethods": 7,
+        "methodCases": {
+          "ExecuteCompletedResultRetainsCursorBeforeBorrowedLease": 1,
+          "ExecutePreservesExistingOwnersAndOriginalFailure": 4,
+          "OriginalCursorRetryBlocksBorrowedLeaseUntilCloseSucceeds": 1,
+          "AllInputsPrecedeSnapshotAndTemporaryRetirement": 1,
+          "SnapshotMarkerRetiresActualSnapshotCursor": 1,
+          "NestedCaptureRetirementWaitsForOriginalCursorRetry": 1,
+          "FailureWithoutDisposableMarkersHasNoProjection": 1
+        },
+        "rationale": "Only seven relevant ordinary result retention, cursor retry, ordering, snapshot cleanup and no-marker methods; process/prepared-storage cohorts are not repeated."
+      },
+      {
+        "class": "NeversoftMultitool.Tests.Core.Formats.Audio.N64RomAudioCatalogTests",
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/N64RomAudioCatalogTests.cs",
+        "sha256": "b52cf368b1207241ccaffdaa8e0b535fab983d421ab8b0cb3f8927605f303a0b",
+        "expectedCases": 2,
+        "expectedMethods": 2,
+        "methodCases": {
+          "Open_RejectsInvalidRomFramingRatherThanTrustingAFileName": 1,
+          "Cancellation_IsObservedBeforeInputValidationAndAfterEnumerationCacheExists": 1
+        },
+        "rationale": "Existing independent array/physical framing and cancellation contracts remain checked."
+      }
+    ],
+    "excludedCorpusMethods": [
+      "NeversoftMultitool.Tests.Core.Formats.Audio.N64RomAudioSessionTests.RealRom_ConcurrentMetadataEnumerationAndRenderReuseOneOwnedCatalog"
+    ],
+    "exclusionPolicy": "Every CorpusFact/CorpusTheory is excluded. No N64RomAudioCatalogCorpusTests or game-directory enumeration is selected.",
+    "executed": false
+  },
+  "preservedContracts": [
+    "String-path and ReadOnlySpan Open bodies unchanged; span input still detaches mutable caller bytes.",
+    "Complete encoded read and original input retirement occur before unchanged OpenOwned validation; source failure/cancellation identities and existing retry markers remain observable.",
+    "Session lazy cache, gate, linked cancellation, physical path selection, source ownership and failed-load retry unchanged."
+  ],
+  "qualification": {
+    "runtimeBuildRun": false,
+    "testsBuildRun": false,
+    "testsRun": false,
+    "windowsBuildRun": false,
+    "sourceBindingRun": false,
+    "guiRun": false,
+    "overallAccepted": false
+  }
+}
