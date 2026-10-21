@@ -1,0 +1,414 @@
+{
+  "schema": "callable-review-v1",
+  "scope": "Scoped J2ME retained-input slice: borrowed probe/extract, existing retained owner and GUI routing, plus all new test methods/helpers/properties/delegates. No broad M6 refresh or migration completion. Shared owner/GUI hashes now include the separately reviewed JAMDAT addition; this record remains scoped to J2ME behavior.",
+  "hashDefinition": "Exact complete source-file SHA-256. Any edit invalidates the review entries for that path.",
+  "execution": "Root completed Runtime Full 313 warnings / 0 errors in 6m14.38, Tests Full R2 644 / 0 in 4m56.27, and Windows Full 293 / 0 in 9m02.92. Focused execution passed 94 cases / 53 methods, including all 24 new cases / 14 methods; one explicit corpus case was NotRun, with zero failures or other results. Historical Tests R1 645 / 0 remains recorded. Repaired J2ME S6966 is absent from R2; exact JAMDAT S1215 is the sole current owned raw finding and retains its narrow unsuppressed test exception. GUI, physical-sharing, corpus, platform, release and complete migration gates remain open. This documentation update ran no SDK or tests.",
+  "assumptions": "Big-O describes local managed work/storage with named external costs, not elapsed-time or peak-process-memory guarantees. Existing grammar, OTA extension naming, 81,920-byte copy block, direct partial-output policy, path/CLI APIs, literal resource identities and cancellation boundaries are preserved.",
+  "sourceReview": "Independent bounded static review found one test cancellation-point defect; it was repaired to distinguish actual copy requests from both metadata prefixes. Exact delta was independently rechecked; no remaining actionable source finding was reported. The source review was static; completed root-owned execution is recorded separately below.",
+  "markerEvidenceLimit": "Injected prerequisites cover consumer retention/retry only. No new producer-marker behavior or native/physical source-sharing acceptance is claimed.",
+  "files": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/J2MeResourceArchive.cs",
+      "sourceSha256": "32a522fb47d04c44483b359f8fb2c6a61ccabc6e970f3a71436e73e9bfded3e4",
+      "callable": "IsArchive(Stream): new borrowed probe",
+      "time": "O(N) directory validation plus actual source property/seek/read costs; reads at most 5 + 10N index bytes.",
+      "auxiliarySpace": "O(N) index, bounded to 2,555 bytes for existing byte-sized N <= 255, plus fixed 256-slot duplicate-ID scratch and one range wrapper.",
+      "assumptionsAndExternalCosts": "No naming-path read or new grammar. Full original long extent is borrowed at offset zero and position/lifetime are preserved. No catch remaps source failures. This method has no token; the retained caller controls cursor admission and checks cancellation after listing. External source calls have no elapsed bound.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/J2MeResourceArchive.cs",
+      "sourceSha256": "32a522fb47d04c44483b359f8fb2c6a61ccabc6e970f3a71436e73e9bfded3e4",
+      "callable": "ExtractFiles(string,...): existing public path overload, delegation only",
+      "time": "Original file open plus ExtractFilesCore time below.",
+      "auxiliarySpace": "Original source handle plus the core's storage.",
+      "assumptionsAndExternalCosts": "Initial cancellation still precedes File.OpenRead. The former extraction body is byte-identical in ExtractFilesCore; CLI/public path behavior is retained. This remains an owning path API and is not relabeled as retained-source execution.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/J2MeResourceArchive.cs",
+      "sourceSha256": "32a522fb47d04c44483b359f8fb2c6a61ccabc6e970f3a71436e73e9bfded3e4",
+      "callable": "ExtractFiles(Stream,string,...): new borrowed overload",
+      "time": "O(1) range setup plus ExtractFilesCore and actual source property costs.",
+      "auxiliarySpace": "One fixed range wrapper plus the core's storage.",
+      "assumptionsAndExternalCosts": "Initial token check precedes source wrapping/output. The original naming path supplies only the established output stem. Caller retains readable/seekable source and exclusive access; range preserves position/lifetime on success, malformed input, I/O failure and cancellation.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/J2MeResourceArchive.cs",
+      "sourceSha256": "32a522fb47d04c44483b359f8fb2c6a61ccabc6e970f3a71436e73e9bfded3e4",
+      "callable": "ExtractFilesCore(Stream,string,...): former public extraction body",
+      "time": "O(N + Q + P + E) ordinary managed metadata/path/copy work plus existing OTA parse, source/filesystem and N callback costs.",
+      "auxiliarySpace": "O(N + P + 81,920 + T) managed state, where T <= 65,536 is an individual optional OTA naming payload; successful/partial output disk follows actual E.",
+      "assumptionsAndExternalCosts": "N=entries <=255; Q=prefix/optional OTA bytes inspected by unchanged ReadFileList; P=planned output-path characters; E=extracted payload bytes. All paths are preflighted before directory creation. Exact direct File.Create policy, empty members, 81,920-byte ReadExactly/write loop, completion order and partial-file behavior remain. Cancellation is checked before creation, each entry and each copy block, not inside metadata or individual ReadExactly/source/write/callback calls. No finite elapsed or process-memory claim.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs",
+      "sourceSha256": "03fedc872f6417b691b55ab044ff036afcd0893d85b2429bdbee287ddccb2af9",
+      "callable": "RetainedArchiveInput constructors and Open(...): J2meResource admission additions",
+      "time": "O(L) path validation/open normalization plus existing constant no-companion owner setup.",
+      "auxiliarySpace": "O(L) possible normalized path plus fixed source/owner/semaphore state.",
+      "assumptionsAndExternalCosts": "L=input naming-path length. Construction transfers only on success and performs no format parse. Existing Open captures File.OpenRead once and existing failure/cleanup aggregation remains. Source capability getters, allocations and synchronous filesystem open/close retain their actual costs; no complete encoded capture or new companion discovery.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs",
+      "sourceSha256": "03fedc872f6417b691b55ab044ff036afcd0893d85b2429bdbee287ddccb2af9",
+      "callable": "FormatLabel.get: J2meResource arm",
+      "time": "O(1).",
+      "auxiliarySpace": "O(1), returning literal J2ME Resources.",
+      "assumptionsAndExternalCosts": "Existing machine label is preserved; no catalog, parse, I/O, wait, allocation or cancellation.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs",
+      "sourceSha256": "03fedc872f6417b691b55ab044ff036afcd0893d85b2429bdbee287ddccb2af9",
+      "callable": "TryLoadListing(CancellationToken): J2meResource gate/listing/marker catch",
+      "time": "Cache: O(1) local work after cursor admission. First load: O(L + N + Q) plus two existing directory reads, naming sniff costs and marker projection on failure.",
+      "auxiliarySpace": "O(N + T) listing/index/names plus fixed range wrappers; T <=65,536 for individual optional OTA naming payload.",
+      "assumptionsAndExternalCosts": "Invalid names short-circuit before any probe read. Invalid directory returns false; read/access failures propagate unchanged. Probe and listing share one original cursor; no filename reopening. Cached list identity and exclusive source access remain. _cursor.Wait(token) is cancellable; metadata parsing has no mid-pass token and the existing final token check precedes publication. External source/OTA/scheduler costs remain.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs",
+      "sourceSha256": "03fedc872f6417b691b55ab044ff036afcd0893d85b2429bdbee287ddccb2af9",
+      "callable": "Extract(...): J2meResource dispatch and failed-prerequisite catch",
+      "time": "Existing cursor admission plus ExtractFilesCore and generic marker projection on failure.",
+      "auxiliarySpace": "Core storage plus existing job/source owner and projected prerequisite references.",
+      "assumptionsAndExternalCosts": "The admitted job and original source remain held through all callbacks; root closure cannot admit a replacement job. Same path/format validation remains in ArchiveExtractionOperation. Existing pending prerequisites retire before either source/root/child release. No new output staging, atomicity or copy granularity.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs",
+      "sourceSha256": "03fedc872f6417b691b55ab044ff036afcd0893d85b2429bdbee287ddccb2af9",
+      "callable": "RetainSnapshotPrerequisites(Exception): J2meResource cache-key arm",
+      "time": "Existing expected O(V + X + M + D) new projection; cached projection costs actual exception.Data lookup and expected O(1) pending-set admission.",
+      "auxiliarySpace": "O(V + R) traversal/projection references, with cumulative pending projections retained until successful retirement.",
+      "assumptionsAndExternalCosts": "V=visited failures, X=aggregate edges, M=marker entries, R=unique marked resources, D=exception.Data lookup work. Existing Shared generic collector, marker order, reference identity, cache and retry owner are reused. Catch does not dispose resources or replace primary failure. Its lock/Data/custom-resource costs can throw or block; no token or new producer marker is introduced.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ArchiveExtractorTab.xaml.cs",
+      "sourceSha256": "6490c2331e7edd02dd79cfca2b087016d1a1b47012c0339ab8ef2b79efea0583",
+      "callable": "OpenArchiveAsync(...): eligible .raw retained selection",
+      "time": "O(L) name-only gate plus retained listing and existing O(N) row publication.",
+      "auxiliarySpace": "Existing owned candidate/list/row state plus retained adapter state.",
+      "assumptionsAndExternalCosts": "Same worker/revision/cleanup owners are reused. Eligibility no longer opens the name before capture. Invalid directory remains unsupported; J2ME IO/access failures keep load-failed handling because neither the separate DTRZ nor JAMDAT preaccepted-probe remap applies to .raw. UI/picker/scheduler/retirement costs have no finite bound; no new UI strings or flags.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ArchiveExtractorTab.xaml.cs",
+      "sourceSha256": "6490c2331e7edd02dd79cfca2b087016d1a1b47012c0339ab8ef2b79efea0583",
+      "callable": "ReadArchive(...): rejection-only legacy .raw case",
+      "time": "O(1) dispatch after the retained listing attempt.",
+      "auxiliarySpace": "O(1), unchanged diagnostic reference/tuple.",
+      "assumptionsAndExternalCosts": "Eligible successful listing returns through the existing retained branch. Every remaining .raw is rejected without a path probe, preserving the original unsupported-table text. Other format routes and CLI probing remain untouched.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJ2meResourceInputTests.cs",
+      "sourceSha256": "1a94e4bade3952e954dd879c3118ffd82728ba1e64ffca48887f28608a250278",
+      "callable": "Static fields and fixed expected arrays",
+      "time": "O(1) once-per-type initialization.",
+      "auxiliarySpace": "Fixed expected payloads of 3, 1 and 14 bytes and three retirement labels.",
+      "assumptionsAndExternalCosts": "Fixture constants and literal member IDs/names are independent expectations. CLR allocation/type initialization costs remain; no I/O or format parse.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJ2meResourceInputTests.cs",
+      "sourceSha256": "1a94e4bade3952e954dd879c3118ffd82728ba1e64ffca48887f28608a250278",
+      "callable": "OriginalCursorSurvivesAbsentOrReplacedNamingPath(bool), including callbacks/assertion lambdas and async cleanup",
+      "time": "Fixed two-member fixture: O(A + L) managed fixture/assertion work plus actual listing/extraction/file/retirement costs.",
+      "auxiliarySpace": "O(A + L + 81,920 + 997) fixture, comparison, copied-output and short-read storage.",
+      "assumptionsAndExternalCosts": "Two theory cases; A is small complete fixture bytes, L path characters. Checks exact literal names/order/offsets/bytes, cache identity, callback timing and retained position with absent/replaced naming path. Uses memory-backed original cursor plus real output files; not physical Windows sharing proof. File methods use TestContext token; disposal has no local deadline.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJ2meResourceInputTests.cs",
+      "sourceSha256": "1a94e4bade3952e954dd879c3118ffd82728ba1e64ffca48887f28608a250278",
+      "callable": "AdmittedLeaseSurvivesRootRetirementAndRejectsNewJobs(), including operation/assertion delegates",
+      "time": "Fixed two-entry extraction plus actual output and root/child retirement.",
+      "auxiliarySpace": "O(A + L + 81,920 + 997) bounded fixture/copy state.",
+      "assumptionsAndExternalCosts": "Checks new admission closure, previously admitted job use, open source through callbacks, one final close and closed-child rejection. Each disposal await consumes a fresh attempt. Framework, scheduler, filesystem and retirement waits have actual unbounded elapsed costs.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJ2meResourceInputTests.cs",
+      "sourceSha256": "1a94e4bade3952e954dd879c3118ffd82728ba1e64ffca48887f28608a250278",
+      "callable": "RejectedNamingPathsDoNotReadTheOriginalCursor(string) and MalformedDirectoryIsRejectedWithoutPublishingAListing()",
+      "time": "Five fixed rejected-name cases: O(L) gate and fixture work, zero source reads. One malformed-directory case: fixed index work.",
+      "auxiliarySpace": "Fixed fixture/source/list-rejection state.",
+      "assumptionsAndExternalCosts": "Checks table.raw, res1.raw, res02.raw, res256.raw and other.raw against valid bytes, plus malformed index at uppercase eligible RES.RAW. Confirms no job publication and preserved position. These are adapter-state checks, not GUI diagnostic execution.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJ2meResourceInputTests.cs",
+      "sourceSha256": "1a94e4bade3952e954dd879c3118ffd82728ba1e64ffca48887f28608a250278",
+      "callable": "CancellationBeforeListingDoesNotReadTheSource()",
+      "time": "O(1) canceled admission after bounded fixture setup.",
+      "auxiliarySpace": "Fixed cancellation/source/owner state.",
+      "assumptionsAndExternalCosts": "Current source awaits CancelAsync on its fresh CTS before the unchanged adapter call. Asserts exact token and zero source reads. No registrations are installed before cancellation; any callback/scheduler costs would remain external. MediaInputOwner disposal has no local deadline. R1 finding and R2 qualification are recorded separately.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJ2meResourceInputTests.cs",
+      "sourceSha256": "1a94e4bade3952e954dd879c3118ffd82728ba1e64ffca48887f28608a250278",
+      "callable": "CancellationDuringCopyPreservesPartialOutputAndLeaseCanRetry(), including AfterRead and progress lambdas",
+      "time": "O(A + E + L) fixture/assertion/copy work with one canceled 81,920-byte block then one complete two-entry retry, plus actual filesystem/retirement costs.",
+      "auxiliarySpace": "O(A + E + L + 81,920 + 997) arrays/copy/helper buffers; actual partial/final output disk.",
+      "assumptionsAndExternalCosts": "First payload is 2*81,920+17 bytes. With this fixed two-record fixture, metadata requests are <=33; MaximumRequestedBytes >33 distinguishes actual member copying, so cancellation cannot fire while sniffing the second member. Existing ReadExactly finishes its current block; partial file is asserted at 81,920 bytes, no completion callback, then same lease overwrites/retries successfully. This is a block-boundary cancellation contract, not atomic publication or per-read interruption.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJ2meResourceInputTests.cs",
+      "sourceSha256": "1a94e4bade3952e954dd879c3118ffd82728ba1e64ffca48887f28608a250278",
+      "callable": "FailedPrerequisiteKeepsPrimaryExceptionAndRetriesBeforeSourceRelease(bool), including prerequisite/BeforeDispose/assertion delegates",
+      "time": "Fixed two-entry fixture plus existing marker projection and exactly two prerequisite attempts.",
+      "auxiliarySpace": "Fixed fixture/exception/order graph plus optional core copy workspace.",
+      "assumptionsAndExternalCosts": "Two theory cases inject an existing Shared marker during original listing or extraction read. Exact primary/cleanup identities and prerequisite/prerequisite/source order are asserted; failed cleanup keeps source/child available for retry. This qualifies consumer transfer only, not a new real marker producer. Assertion and async-disposal delegates have no independent timeout or token.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJ2meResourceInputTests.cs",
+      "sourceSha256": "1a94e4bade3952e954dd879c3118ffd82728ba1e64ffca48887f28608a250278",
+      "callable": "Build(byte[]): fixed two-record fixture; MemberPath(string,string)",
+      "time": "Build O(A), MemberPath O(L).",
+      "auxiliarySpace": "Build O(A) exact fixture array; MemberPath O(L) result string.",
+      "assumptionsAndExternalCosts": "Build authors fixed IDs17/66 and types0/3, count2, header25 and explicit big-endian fields without calling a production builder/parser. Fixture inputs are bounded; no external data or directory enumeration. MemberPath states literal res2 stem and member names independently.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJ2meResourceInputTests.cs",
+      "sourceSha256": "1a94e4bade3952e954dd879c3118ffd82728ba1e64ffca48887f28608a250278",
+      "callable": "ObservedInput constructor and scalar/delegate properties",
+      "time": "O(1) setup/access.",
+      "auxiliarySpace": "One 997-byte scratch plus references to existing fixture and delegates.",
+      "assumptionsAndExternalCosts": "MemoryStream wraps the supplied fixture without another complete clone. Closed reads CanRead; setters do not execute callbacks. No I/O or retirement is performed by construction/properties.",
+      "status": "reviewed-source-only"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJ2meResourceInputTests.cs",
+      "sourceSha256": "1a94e4bade3952e954dd879c3118ffd82728ba1e64ffca48887f28608a250278",
+      "callable": "ObservedInput.Read(byte[],int,int), Read(Span<byte>) and Dispose(bool)",
+      "time": "O(min(request,997)) per read plus callback work; fixed local disposal work plus BeforeDispose/base costs.",
+      "auxiliarySpace": "Existing 997-byte scratch, no per-read fixture clone.",
+      "assumptionsAndExternalCosts": "Span read calls nonvirtual base byte-array Read, avoiding derived-MemoryStream span dispatch recursion; it copies the actual short result and records requests. Injected IOException is thrown unchanged. Callbacks inherit their actual assertion/cancellation/list costs; Dispose increments actual close attempts before callback/base close. No test runner or external resource is simulated as already qualified.",
+      "status": "reviewed-source-only"
+    }
+  ],
+  "validationProgress": {
+    "recordedUtc": "2026-10-21T09:14:07.716836+00:00",
+    "runtimeFull": {
+      "status": "passed-production-sources-unchanged",
+      "warnings": 313,
+      "errors": 0,
+      "elapsed": "00:06:14.38",
+      "compiledOwnedPortableFiles": 4,
+      "ownedPortableDiagnostics": 0,
+      "log": {
+        "path": "TestOutput/retained-mobile-archive-20261021/runtime-build.log",
+        "sha256": "bb95395d7c65cfca295d5afba319160a5124f1fd7ffe75b0dad4898504fe4e3b"
+      },
+      "binding": {
+        "path": "TestOutput/retained-mobile-archive-20261021/runtime-binding.json",
+        "sha256": "8b7297aeb07473cd25d0a9a5c5f01fed2588a535279da3f30bd383d3f476a99b"
+      },
+      "guiAdapterCompiledByThisBuild": false,
+      "receipt": {
+        "path": "TestOutput/retained-mobile-archive-20261021/runtime-build.json",
+        "sha256": "cc74ef5dca1f79964d41ac4f3a61f52ce0a91c6bf347f329a0af6eb5c5d8d0cc"
+      },
+      "sourceBinding": {
+        "verifiedPhysicalSourceFiles": 1975,
+        "virtualGeneratedDocuments": 2040,
+        "virtualDocumentsArePhysicalSourceProof": false,
+        "assemblySha256": "a038d74bc0958b554ad6113a6926cd8276f1519bda61e6343f91cdf1537569e4",
+        "pdbSha256": "0926446597eea158c68d61ca779ea68fa9e37f1a315ede4bf908730a315b75b9"
+      }
+    },
+    "testsFullR1": {
+      "status": "historical-compiled-before-test-only-repair",
+      "warnings": 645,
+      "errors": 0,
+      "elapsed": "00:04:49.67",
+      "uniqueOwnedWarnings": 2,
+      "log": {
+        "path": "TestOutput/retained-mobile-archive-20261021/tests-build.log",
+        "sha256": "8489d3b73872d0fcdaf0b6b1a78c1ac0c5961e4e88006781aa3b2b7c692d0e72"
+      },
+      "sourceManifest": {
+        "path": "TestOutput/retained-mobile-archive-20261021/source.json",
+        "sha256": "50d0498287022b00e9ca8c78f06d00d4bf7a3db06cd411cd033c819a676e82be"
+      },
+      "j2meTestSha256": "daf45adec8bef9d170a3906c26ab853eef26b170c1eb7763954c243eb5b8b35c",
+      "findings": [
+        {
+          "code": "S6966",
+          "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJ2meResourceInputTests.cs",
+          "sourceSha256": "daf45adec8bef9d170a3906c26ab853eef26b170c1eb7763954c243eb5b8b35c",
+          "line": 165,
+          "column": 9,
+          "message": "Await CancelAsync instead.",
+          "disposition": "Root replaced only this cancellation statement with awaited CancelAsync. Tests Full R2 and focused execution qualify the repaired source; S6966 is absent from the R2 log."
+        },
+        {
+          "code": "S1215",
+          "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJamdatInputTests.cs",
+          "sourceSha256": "cfb64edd21851561e696f2678be6ed47507e24297f1977ffc84b7e94a2763231",
+          "line": 199,
+          "column": 12,
+          "disposition": "Retained exact source-bound forced-GC test exception."
+        }
+      ]
+    },
+    "testsOnlyR2": {
+      "status": "passed-current-test-only-source-successor",
+      "j2meTestSha256": "1a94e4bade3952e954dd879c3118ffd82728ba1e64ffca48887f28608a250278",
+      "warnings": 644,
+      "errors": 0,
+      "elapsed": "00:04:56.27",
+      "caseExpectationsUnchanged": true,
+      "newCases": 24,
+      "newMethods": 14,
+      "buildKind": "Full",
+      "uniqueOwnedWarnings": 1,
+      "j2meOwnedDiagnostics": 0,
+      "jamdatOwnedDiagnostics": 1,
+      "soleOwnedWarning": "Exact S1215 test exception; raw warning retained.",
+      "log": {
+        "path": "TestOutput/retained-mobile-archive-20261021/tests-build-r2.log",
+        "sha256": "13f27be174abd470e6d39ac3f94a3aee75a82d7a77147e0abc5ad08b96ccda47"
+      },
+      "receipt": {
+        "path": "TestOutput/retained-mobile-archive-20261021/tests-build-r2.json",
+        "sha256": "267cfe45d3a139a09cc882e02672ff378134d97e7675bf550f1c4a89d5515c75"
+      },
+      "binding": {
+        "path": "TestOutput/retained-mobile-archive-20261021/tests-binding-r2.json",
+        "sha256": "c179130c6d4f53ffafa25c7ef28bf69c78cd6f523061d4499f4a4e637fe86e72"
+      },
+      "sourceBinding": {
+        "verifiedPhysicalSourceFiles": 1417,
+        "virtualGeneratedDocuments": 1,
+        "virtualDocumentsArePhysicalSourceProof": false,
+        "assemblySha256": "87552510e7a7793f3446a909e865a6027c84da5d34322c4cac6b393507e4273e",
+        "pdbSha256": "d372b46c8a83ef13a0e52dd732306b7a6174b2560b42a8ce2c8aea554e0d9e4c"
+      }
+    },
+    "windowsFull": {
+      "status": "passed-compile-only",
+      "warnings": 293,
+      "errors": 0,
+      "elapsed": "00:09:02.92",
+      "compiledOwnedRuntimeFiles": 5,
+      "ownedRuntimeDiagnostics": 0,
+      "guiAdapterCompiledByThisBuild": true,
+      "guiInteractionExecuted": false,
+      "log": {
+        "path": "TestOutput/retained-mobile-archive-20261021/windows-build.log",
+        "sha256": "55b5344b25b87d329e3d32a2537365399baa9d2aa8f9d662c6b45676f3192dbd"
+      },
+      "receipt": {
+        "path": "TestOutput/retained-mobile-archive-20261021/windows-build.json",
+        "sha256": "869df1babb0c6e89daa971548475e12eb9a2b20f5422e4a742184deb75a5d982"
+      },
+      "binding": {
+        "path": "TestOutput/retained-mobile-archive-20261021/windows-binding.json",
+        "sha256": "96354a61eceba26b4ac29eb5b513391a291fb1ce8dc370770c90b959de947f8e"
+      },
+      "sourceBinding": {
+        "verifiedPhysicalSourceFiles": 2120,
+        "virtualGeneratedDocuments": 2076,
+        "virtualDocumentsArePhysicalSourceProof": false,
+        "assemblySha256": "85a5c380f5de81eb22774959b68f2abb981cb1e31e93847442d1bc0c7233f13a",
+        "pdbSha256": "6fe66f8983a1a7d484328a6edd4db4930902c64e570ccbdbb97b93df0bc13403"
+      }
+    },
+    "focusedExecution": {
+      "status": "passed-scoped-managed-fixtures",
+      "ordinaryCases": 94,
+      "ordinaryMethods": 53,
+      "explicitCorpusNotRun": 1,
+      "newCases": 24,
+      "newMethods": 14,
+      "actualPass": 94,
+      "actualFail": 0,
+      "actualNotRun": 1,
+      "actualTotal": 95,
+      "actualPassMethods": 53,
+      "actualOtherResults": 0,
+      "actualNewPass": 24,
+      "actualNewMethods": 14,
+      "newJ2mePass": 13,
+      "newJ2meMethods": 7,
+      "newJamdatPass": 11,
+      "newJamdatMethods": 7,
+      "explicitNotRunMethod": "NeversoftMultitool.Tests.Core.Formats.Archives.JamdatArchiveTests.ImportedThawCorpus_ContainsTwoValidatedBundleFamilies",
+      "explicitPolicy": "--explicit off; named corpus exclusion, not a failure or a passed corpus gate.",
+      "receipt": {
+        "path": "TestOutput/retained-mobile-archive-20261021/actual-r1/result.json",
+        "sha256": "4897419feff989b3aa515e2a56bb723ccf1348a98f6d986032e15d3cc2ebfa06"
+      },
+      "xml": {
+        "path": "TestOutput/retained-mobile-archive-20261021/actual-r1/cases.xml",
+        "sha256": "ae464b4224f61b4bd552d86d9e355b4b90430c6ed7370e1e4767903c4769d26a"
+      },
+      "sourceFreezeSha256": "46230bb6f169f98299ec8417d999ed2f1e7e755636c41e3dd21fc71fb42629d6",
+      "testAssemblySha256": "87552510e7a7793f3446a909e865a6027c84da5d34322c4cac6b393507e4273e",
+      "copiedRuntimeSha256": "a038d74bc0958b554ad6113a6926cd8276f1519bda61e6343f91cdf1537569e4",
+      "copiedRuntimeMatchesQualifiedPortableProduct": true,
+      "processId": 51424,
+      "terminal": true,
+      "exitCode": 0,
+      "timedOut": false,
+      "outputDrained": true,
+      "leaseReleased": true
+    },
+    "applicationMigrationComplete": false,
+    "aggregateReceipt": {
+      "path": "docs/validation/retained-mobile-archive-20261021.json",
+      "sha256": "3b0ef20e5b801e035b2fe0ec2764ab670073d7af37ca0e3c81868954d96c6630"
+    },
+    "sourceFreeze": {
+      "path": "TestOutput/retained-mobile-archive-20261021/source-r2.json",
+      "sha256": "46230bb6f169f98299ec8417d999ed2f1e7e755636c41e3dd21fc71fb42629d6"
+    },
+    "sourceBaselineBeforeArchiveBatch": "746c121177ef14fbcf1fa6e54b71342912afb4e5",
+    "sourceBaselineIsCurrentHeadClaim": false,
+    "qualifiedGates": [
+      "Scoped managed fixture cohort",
+      "Portable Runtime Full compilation",
+      "Tests Full R2 compilation",
+      "Windows Full compilation"
+    ],
+    "openGates": [
+      "GUI interaction",
+      "physical Windows source-sharing",
+      "explicit imported THAW corpus",
+      "platform/native acceptance",
+      "release",
+      "complete application migration"
+    ]
+  },
+  "testOnlyR2Change": {
+    "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJ2meResourceInputTests.cs",
+    "oldSha256": "daf45adec8bef9d170a3906c26ab853eef26b170c1eb7763954c243eb5b8b35c",
+    "newSha256": "1a94e4bade3952e954dd879c3118ffd82728ba1e64ffca48887f28608a250278",
+    "line": 165,
+    "oldStatement": "cancellation.Cancel();",
+    "newStatement": "await cancellation.CancelAsync();",
+    "exactlyOneStatementReplacementVerified": true,
+    "testMethods": 7,
+    "testCases": 13,
+    "assertionsFixturesAndCaseCountsUnchanged": true,
+    "allFiveRuntimeSourcesUnchanged": true
+  },
+  "relatedBatchException": {
+    "code": "S1215",
+    "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedJamdatInputTests.cs",
+    "sourceSha256": "cfb64edd21851561e696f2678be6ed47507e24297f1977ffc84b7e94a2763231",
+    "line": 199,
+    "definition": "docs/complexity/retained-jamdat-input-20261021.json:sourceBoundAnalyzerExceptions"
+  }
+}
