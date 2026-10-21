@@ -1,0 +1,331 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-21T07:28:23.875439+00:00",
+  "component": "Retained DTRZ archive input and two existing animation-picker localization bindings",
+  "status": "Component managed-test and Full portable/Windows compile gates passed; GUI, physical-sharing, listening, corpus and release acceptance remain open",
+  "baselineHead": "264d2749b809d96bd2b25133cc66c85a6d7a196f",
+  "sharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "workspacePreservation": {
+    "inheritedStatusCount": 312,
+    "inheritedStatusSha256": "9f3e8d6544e2182911bbf08f445f235827cd700f0118b4164d8bb93f3910f302",
+    "inheritedStagedDeletionCount": 4,
+    "inheritedStagingSha256": "c523fba7798c1ed37018f0483ef729ca6712a0f9daa051f9b3d2435709fb5bf4",
+    "preserved": true,
+    "basis": "The pre-commit preservation receipt verifies 312 inherited status rows, unchanged inherited staging SHA for four staged deletions, and the exact Shared pin. Root reports implementationCommit preserved those four original staged deletions. This finalization performs no Git inspection or mutation.",
+    "verificationReceipt": {
+      "path": "TestOutput/retained-dtrz-20261021/preservation-before-commit.json",
+      "sha256": "c05bcec03ad6fff35138900d293e8c8498bb2c83f4c6e2870197e4515d4e7a8d"
+    }
+  },
+  "source": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs",
+      "sha256": "48f9d9c49bfb74a6c40b0dcde5ea836f9a7857f7d12a1a3f993f3b97b3e7d710"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedDtrzInputTests.cs",
+      "sha256": "5474eb9257938b47aace0ca3bd0e56bc6c46c0e162a1ba94bec7912eaa05e825"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ArchiveExtractorTab.xaml.cs",
+      "sha256": "75c47fd68f7aa4b86629d5000bd7fece8ab35d12fb1831afdb6d1eba6bafe2d7"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/FormatProbeArchive.cs",
+      "sha256": "1421464829d8e623132dd23cdc88576fade67559db7de5c79e9940ee0e9e02d8"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshConverterTabAnimationExporter.cs",
+      "sha256": "b98a4cb263ad275c7b5192f5abe1e3786d94cac8c7aa84eb81e3d03fc7920a3d"
+    }
+  ],
+  "behavior": {
+    "retainedInput": "The GUI admits .dz through the existing retained adapter. Listing and extraction use the captured original cursor, without reopening the naming path if it is absent or replaced.",
+    "failureOwnership": "Marked failed prerequisites are retained ahead of original-source and extraction-lease release; explicit disposal retries cleanup through the existing owner.",
+    "diagnostic": "The existing unsupported mobile-table text is extracted unchanged into UnvalidatedMobileArchiveReason and reused only for the former IsArchive failure categories before accepted DTRZ listing.",
+    "localization": "The two existing animation save-picker labels resolve Models.Export.FileType.Glb and Models.Export.FileType.Blender through the already captured owning-window services.",
+    "unchanged": [
+      "CLI/path probing overloads",
+      "format/support codes and diagnostic contents",
+      "names, filename stems, case and extensions",
+      "existing DTRZ decoder, extraction/publication and cancellation semantics",
+      "existing writer, selection and lease behavior outside the DTRZ admission route"
+    ]
+  },
+  "validation": {
+    "runtimeFull": {
+      "status": "terminal-success",
+      "warnings": 313,
+      "errors": 0,
+      "elapsed": "00:10:05.73",
+      "targetCoreFiles": 2,
+      "targetDiagnostics": 0,
+      "log": {
+        "path": "TestOutput/retained-dtrz-20261021/runtime-build.log",
+        "sha256": "4939cbf4d16d6fac7f2c4b3e8a2a0da8cd310e6352f8575237b343600027c5ae"
+      },
+      "diagnostics": {
+        "path": "TestOutput/retained-dtrz-20261021/runtime-diagnostics.json",
+        "sha256": "6f6ec605508850815885e49b1773dd5306d1b4616dabaedf2cc566d77c2dc189"
+      },
+      "warningLimit": "Warnings elsewhere were not classified as inherited or new.",
+      "exitCode": 0,
+      "fullAnalyzers": true,
+      "binding": "sourceBindings.runtime"
+    },
+    "testsFullR1": {
+      "status": "terminal-success-before-brace-repair",
+      "warnings": 649,
+      "errors": 0,
+      "elapsed": "00:10:13.17",
+      "newTestIde0011Warnings": 6,
+      "r1TestSha256": "65fd6d3c28a9c63d6ffa8650273eb65247c94743ebbfc3fc65744d392430f533",
+      "log": {
+        "path": "TestOutput/retained-dtrz-20261021/tests-build.log",
+        "sha256": "f295b11aaabdac906cddb40d32b8ac45ae4a425edfcf110215e4dd042d07d737"
+      },
+      "diagnostics": {
+        "path": "TestOutput/retained-dtrz-20261021/tests-diagnostics.json",
+        "sha256": "4e2fc762acef02f7407d4db17b0054a9e47a2b6ec801d16141029946435d80ba"
+      },
+      "exitCode": 0,
+      "fullAnalyzers": true,
+      "historical": true
+    },
+    "testsR2": {
+      "status": "terminal-success-current-source",
+      "change": "Exactly six IDE0011 brace repairs; unchanged test methods, cases, assertions, exception identities and owner order.",
+      "testSha256": "5474eb9257938b47aace0ca3bd0e56bc6c46c0e162a1ba94bec7912eaa05e825",
+      "sourceReceipt": {
+        "path": "TestOutput/retained-dtrz-20261021/test-only-r2-source.json",
+        "sha256": "9723cbb85a86f8de07006a0b2a713b1a91aa90ce2b33509642c0362d39e61452"
+      },
+      "warnings": 643,
+      "errors": 0,
+      "elapsed": "00:07:28.04",
+      "exitCode": 0,
+      "fullAnalyzers": true,
+      "targetTestFiles": 1,
+      "targetDiagnostics": 0,
+      "r1Ide0011WarningsRemoved": 6,
+      "log": {
+        "path": "TestOutput/retained-dtrz-20261021/tests-build-r2.log",
+        "sha256": "bf900373a6ce38d36ab6afcf847ce04e058b44ac2403679798dd108da4303d5e"
+      },
+      "diagnostics": {
+        "path": "TestOutput/retained-dtrz-20261021/tests-diagnostics-r2.json",
+        "sha256": "0fd4aa93eb74569616b24d75d7cd90d246dd2bba54aebbdf2afe8bb086e8d584"
+      },
+      "binding": "sourceBindings.testsR2"
+    },
+    "windowsFull": {
+      "status": "terminal-success",
+      "warnings": 293,
+      "errors": 0,
+      "elapsed": "00:28:00.34",
+      "exitCode": 0,
+      "fullAnalyzers": true,
+      "targetRuntimeFiles": 4,
+      "targetDiagnostics": 0,
+      "log": {
+        "path": "TestOutput/retained-dtrz-20261021/windows-build.log",
+        "sha256": "d3027deada66f104dd4c045181bb91a37df166d74467aa327514ae23b0b93697"
+      },
+      "diagnostics": {
+        "path": "TestOutput/retained-dtrz-20261021/windows-diagnostics.json",
+        "sha256": "c9f7b93fcacfdc4236d6ae94782cc4d75b0dcaa5e810dfad62895a1fdca8882b"
+      },
+      "binding": "sourceBindings.windows"
+    },
+    "caseExecution": {
+      "status": "passed-ordinary-cohort",
+      "affectedClasses": 17,
+      "expectedOrdinaryCases": 220,
+      "totalXmlCases": 225,
+      "pass": 220,
+      "fail": 0,
+      "notRunExplicitCorpus": 5,
+      "literalSkip": 0,
+      "passedMethods": 150,
+      "declaredMethods": 152,
+      "newCases": 6,
+      "newMethods": 4,
+      "newPassed": 6,
+      "newPassedMethods": 4,
+      "exitCode": 0,
+      "leaseReleased": true,
+      "elapsedSeconds": 84.8370221,
+      "testDllSha256": "43bab5a70ab99949656170a8360ca52e674761ff6a1fbda50e328b15876e9e6b",
+      "testDllMatchesR2Binding": true,
+      "notRunMethods": {
+        "NeversoftMultitool.Tests.Core.Formats.Archives.CompressedPreRetainedStreamingTests.OriginalWareArchivePreservesRecordedHeaderAndAllMemberSizes": 1,
+        "NeversoftMultitool.Tests.Core.Formats.Archives.PakRetainedStreamingTests.OriginalCompactPairsPreserveLayoutAndPayloads": 4
+      },
+      "explicitCorpusAcceptance": "not run",
+      "cohort": {
+        "path": "TestOutput/retained-dtrz-20261021/cohort-r2.json",
+        "sha256": "91574fb82357811264802735a25b112c6194fb5f2db59cf03548cfc4b5a3e4f5"
+      },
+      "result": {
+        "path": "TestOutput/retained-dtrz-20261021/actual-r3/result-corrected.json",
+        "sha256": "7eb59fc9d4cb2bef3ce15cbfd1b828bfc7cf22f2440ad53448a45b4dcf2700a3"
+      },
+      "xml": {
+        "path": "TestOutput/retained-dtrz-20261021/actual-r3/cases.xml",
+        "sha256": "49733657f6ebf0c4f95d6533bc27a455f0c174d85fc2e8ee3704fa7965d454af"
+      },
+      "directXmlCountsVerified": true,
+      "testRerunForReaderCorrection": false
+    },
+    "guiAcceptance": "not-run",
+    "completeGate": false,
+    "managedComponentGate": "passed",
+    "windowsCompileGate": "passed",
+    "applicationMigrationComplete": false
+  },
+  "evidenceLimits": [
+    "The two FailedPrerequisite theory cases pass with an injected existing marker and qualify consumer retention/retry ordering. Real producer-marker promotion belongs to the separate existing DtrzStreamExtractionTests; it must not be inferred from those injected consumer fixtures.",
+    "Missing/replaced-name cases pass with a retained memory-backed source and real output files. Physical Windows input sharing/replacement and GUI lifecycle acceptance remain open.",
+    "DTRZ metadata grammar parsing is synchronous with token checks around, but not within, a parsing pass. Extraction checks cancellation at existing member and bounded 64 KiB I/O/publication boundaries; individual source, codec, filesystem, callback or retirement calls have no finite elapsed bound.",
+    "Five explicit corpus cases from two methods remain NotRun, not failures or silently omitted passes. GUI, listening, broader application migration and release acceptance are not established by component tests or Windows compilation.",
+    "The binding receipts retain physical verified-source counts separately from virtual generated PDB documents. This documentation task reads completed receipts and XML only; it executes no build or test."
+  ],
+  "scopedCallableReview": {
+    "path": "docs/complexity/retained-dtrz-input-20261021.json",
+    "sha256": "ae13f0056b7b6a2125d8d73f85659bc7ab6d6b91146bc3a7d868965ee4563e6c",
+    "reviewRows": 25,
+    "executionMetadata": "The unchanged static review retains its original pre-build execution wording; this validation receipt records subsequent build and case results."
+  },
+  "baselineReceipt": {
+    "path": "TestOutput/retained-dtrz-20261021/source.json",
+    "sha256": "6e4ff73f40f0b9e1242b0419f48c3440d6d306d3c894cc1a29ec5236f3f8feac"
+  },
+  "pending": [
+    "GUI ownership/failure-retry and localized-picker acceptance",
+    "Physical Windows input sharing/replacement acceptance",
+    "Listening acceptance",
+    "Five explicit corpus cases and corpus acceptance",
+    "Release qualification and broader application migration acceptance"
+  ],
+  "implementationCommit": "f5b0a2be5b8db20c336856504f6276648bec0efa",
+  "sourceStateDefinition": "baselineHead is the historical source baseline. The five frozen working-file hashes below are qualified and were committed with the unchanged scoped complexity review in implementationCommit, as reported by root; baselineHead is not a current-HEAD claim.",
+  "sourceBindings": {
+    "runtime": {
+      "receipt": {
+        "path": "TestOutput/retained-dtrz-20261021/runtime-binding.json",
+        "sha256": "ed42b90ed80c4d8da741d93f2d4e84b3b55198945c521f4e7711054efefabace"
+      },
+      "assemblyPath": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0\\NeversoftMultitool.dll",
+      "assemblySha256": "279850a99bb1ff94a23bb7d52fc50ca9110e71dd7df11a1419d51f50ab23653b",
+      "pdbSha256": "bb9c104b4ff353fc374c6bf549a1f349202c71b58c0a863a562edd28567e9d05",
+      "pdbGuid": "060ce30f-412b-4256-9b85-ca5375403eaa",
+      "physicalVerifiedSourceFiles": 1974,
+      "virtualGeneratedPdbDocuments": 2040,
+      "totalPdbDocuments": 4014,
+      "ownedVerifiedSourceDocuments": [
+        {
+          "path": "src/NeversoftMultitool/Core/FormatProbeArchive.cs",
+          "compiledSha256": "1421464829d8e623132dd23cdc88576fade67559db7de5c79e9940ee0e9e02d8",
+          "kind": "VerifiedFile"
+        },
+        {
+          "path": "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs",
+          "compiledSha256": "48f9d9c49bfb74a6c40b0dcde5ea836f9a7857f7d12a1a3f993f3b97b3e7d710",
+          "kind": "VerifiedFile"
+        }
+      ]
+    },
+    "testsR2": {
+      "receipt": {
+        "path": "TestOutput/retained-dtrz-20261021/tests-binding-r2.json",
+        "sha256": "f9933d1ca8e97bd26cbff67e1e98a24806f43047e49fd8663b4ebf278dd31d4a"
+      },
+      "assemblyPath": "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\bin\\Release\\net10.0\\NeversoftMultitool.Tests.dll",
+      "assemblySha256": "43bab5a70ab99949656170a8360ca52e674761ff6a1fbda50e328b15876e9e6b",
+      "pdbSha256": "4665a80d1ff5f53edc89b234ad5e5936b82fea2766148b79cd43d8d718b88843",
+      "pdbGuid": "28a4aa33-4f99-4383-8d91-7cb3e3bf27b6",
+      "physicalVerifiedSourceFiles": 1415,
+      "virtualGeneratedPdbDocuments": 1,
+      "totalPdbDocuments": 1416,
+      "ownedVerifiedSourceDocuments": [
+        {
+          "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/RetainedDtrzInputTests.cs",
+          "compiledSha256": "5474eb9257938b47aace0ca3bd0e56bc6c46c0e162a1ba94bec7912eaa05e825",
+          "kind": "VerifiedFile"
+        }
+      ]
+    },
+    "windows": {
+      "receipt": {
+        "path": "TestOutput/retained-dtrz-20261021/windows-binding.json",
+        "sha256": "179372133e870db96bdc6705ea467789c807fcca408283e3288dd8d836833ddd"
+      },
+      "assemblyPath": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\NeversoftMultitool.dll",
+      "assemblySha256": "2232b5105be16635121605b607203914f328c98b09a85a6a97ad248ca498b8d4",
+      "pdbSha256": "1fbb22f70714b5626acd3808551a1ccb1b5846f12d59e610e40fafb9a6d9cee2",
+      "pdbGuid": "e9c9a0b0-bcea-4ba7-9506-0b8646549b6c",
+      "physicalVerifiedSourceFiles": 2119,
+      "virtualGeneratedPdbDocuments": 2076,
+      "totalPdbDocuments": 4195,
+      "ownedVerifiedSourceDocuments": [
+        {
+          "path": "src/NeversoftMultitool/App/Tabs/ArchiveExtractorTab.xaml.cs",
+          "compiledSha256": "75c47fd68f7aa4b86629d5000bd7fece8ab35d12fb1831afdb6d1eba6bafe2d7",
+          "kind": "VerifiedFile"
+        },
+        {
+          "path": "src/NeversoftMultitool/App/Tabs/MeshConverterTabAnimationExporter.cs",
+          "compiledSha256": "b98a4cb263ad275c7b5192f5abe1e3786d94cac8c7aa84eb81e3d03fc7920a3d",
+          "kind": "VerifiedFile"
+        },
+        {
+          "path": "src/NeversoftMultitool/Core/FormatProbeArchive.cs",
+          "compiledSha256": "1421464829d8e623132dd23cdc88576fade67559db7de5c79e9940ee0e9e02d8",
+          "kind": "VerifiedFile"
+        },
+        {
+          "path": "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs",
+          "compiledSha256": "48f9d9c49bfb74a6c40b0dcde5ea836f9a7857f7d12a1a3f993f3b97b3e7d710",
+          "kind": "VerifiedFile"
+        }
+      ]
+    }
+  },
+  "sourceBindingsInterpretation": "Verified physical source files are counted separately from virtual generated PDB documents; virtual documents are not additional physical-source verification. Owned source-document hashes match the frozen five-file snapshot. The actual test DLL matches the R2 binding; the runtime DLL copied beside tests matches the bound portable production DLL.",
+  "testRuntimeCopy": {
+    "path": "TestOutput/retained-dtrz-20261021/test-runtime-copy.json",
+    "sha256": "e92d0fc0524785c0a73411b7d36c96a38c45da75cc11ab601083050f785880e9",
+    "productionRuntimeSha256": "279850a99bb1ff94a23bb7d52fc50ca9110e71dd7df11a1419d51f50ab23653b",
+    "testCopySha256": "279850a99bb1ff94a23bb7d52fc50ca9110e71dd7df11a1419d51f50ab23653b",
+    "matches": true
+  },
+  "executionHistory": [
+    {
+      "attempt": "actual-r2",
+      "status": "argument-rejection-before-tests",
+      "casesExecuted": 0,
+      "wrapperExitCode": 1,
+      "nativeExitCode": null,
+      "reason": "NMT rejects --report-xunit / --report-xunit-filename; its apphost requires --report-xunit-xml / --report-xunit-xml-filename. No test failure is inferred.",
+      "result": {
+        "path": "TestOutput/retained-dtrz-20261021/actual-r2/result.json",
+        "sha256": "6bcb5a74cc8a7cd0f8bc44f21a9772d995163e3c551b2ccb0c5b07aef69167c5"
+      }
+    },
+    {
+      "attempt": "actual-r3-original-reader",
+      "status": "historical-reader-misclassification",
+      "nativeExitCode": 0,
+      "originalReaderPassed": false,
+      "reason": "The original XML reader treated five NotRun explicit-filter exclusions as failures. Corrected reading of the same XML records 220 Pass, zero Fail and five NotRun; no tests were rerun.",
+      "originalResult": {
+        "path": "TestOutput/retained-dtrz-20261021/actual-r3/result.json",
+        "sha256": "11d36442f10316f5a6fe4a445b74e397c4ba8012b6c90a651ff35dd381495f87"
+      },
+      "correctedResult": {
+        "path": "TestOutput/retained-dtrz-20261021/actual-r3/result-corrected.json",
+        "sha256": "7eb59fc9d4cb2bef3ce15cbfd1b828bfc7cf22f2440ad53448a45b4dcf2700a3"
+      }
+    }
+  ]
+}
