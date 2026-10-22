@@ -1,0 +1,268 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-22T07:17:52.720Z",
+  "scope": "NMT THPS3 deck/shared palette, streamed JAMDAT captured coordinates, physical SND/Xbox/XA/NDS conversion, and ordered archived-video retirement: scoped compilation and portable checks only.",
+  "sourceHead": "cea2b42a5415cb3fca6bacacc4e1ce5fef23061e",
+  "exactSharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "batchPlanSha256": "309c917285a54517667033101c130880d1ea3a9317d717bbf2cfc2a259a0182c",
+  "passed": true,
+  "compilationPassed": true,
+  "implementationQualified": false,
+  "nativeDeckAccepted": false,
+  "guiAccepted": false,
+  "galleryCacheAccepted": false,
+  "releaseReady": false,
+  "builds": [
+    {
+      "phase": "runtime",
+      "warnings": 313,
+      "errors": 0
+    },
+    {
+      "phase": "tests",
+      "warnings": 644,
+      "errors": 0
+    },
+    {
+      "phase": "windows",
+      "warnings": 293,
+      "errors": 0
+    }
+  ],
+  "ownedSourceFindings": 0,
+  "currentChangedSources": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Gba/GbaRiderTexturePage.cs",
+      "sha256": "84cea8e335b0b74ff8e4968a619d1189e37278687f7e3ed4c6ae35003b7802a7"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/GbaThps3RiderGeometryWriter.cs",
+      "sha256": "3d6a32623e7b6f334710e9fda441384bab00975273e96a6ef5651311f6adbddb"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/GbaMorphSceneAdapter.cs",
+      "sha256": "f2a1fd0c037a61af5b803124c32d49e670b2e95d269d436bac3202a398aa56ea"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshBrowserThumbnailProducer.cs",
+      "sha256": "ae27c26c5eb778d8e13c5c08333378cbdac06f2031f24ee3e988af0e26d006f3"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Gba/GbaRiderTexturePageTests.cs",
+      "sha256": "3e9fda9869b3e01fd9a3f48e866d88c147737f03a67b864c33eed58ec5905d05"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/JamdatArchive.cs",
+      "sha256": "c7ea7ec1cc71777c79175b36245e188a59ff012f9c6ff8322da418d5ca6d560e"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/JamdatArchivePreparation.cs",
+      "sha256": "a3a59a448ce15c5a5777d2bf25793ac4359a4b5a7bc58736d342f860732a6c42"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs",
+      "sha256": "f54490bea7ad08c8146ca10a8ceb739e5734e0458e5c2e161901771ba77232be"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/JamdatChunkReadStream.cs",
+      "sha256": "d261839dd4e4216f8dcf8c7c6817f1d3c48ebc610bf8ada3baf48de1dabff3a9"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/ArchiveFs/CapturedArchiveFileSystem.cs",
+      "sha256": "867498dae3016dd098fc8395e432b05f7585f9adea257d5df446069e568a1f34"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/ArchiveFs/FileArchiveFileSystem.cs",
+      "sha256": "cb03b440e5ce5bf32e3ab0e6870e63fbea107eb414f9f006d840feadfccdf81c"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/ArchiveFs/JamdatCapturedFileSourceTests.cs",
+      "sha256": "95aeff6783b191fd637020339fb1516938dd0adb34da28ab387c8eda77e65493"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/JamdatStreamedInputTests.cs",
+      "sha256": "b7c23e9f22567acb6609e97ca292b22564171959b3d2e1cf4b504d60e9a27b31"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/Thug2PcSndDecoder.cs",
+      "sha256": "6a9309e63e144097f775498b958153f4c9295a09a63f22840770927bce7ed92f"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxPcmDecoder.cs",
+      "sha256": "31065391365ad0fdbd3c95435bf39af46739a86833e6a7ab68a6fdde131e4cc6"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/PhysicalWaveConversion.cs",
+      "sha256": "78f4e12a175a13909a2cac605a5b890a51098918b9b1e6e71747e634cc8e84fd"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/PhysicalSndPcmConversionTests.cs",
+      "sha256": "8ffec6e2b4eada76ea5dd2b608a4f2f988bd5cfd6223331cda9dbbdc4dda6064"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XaDecoder.cs",
+      "sha256": "3cd4672b506e9a62c6a07a6f8b27e1e6ae1e32333839892962f30b2644e4fd1a"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XaStreamConverter.cs",
+      "sha256": "e08bf38bace119f835096ba523cf816f2589c88b958db19de3fb61890996afed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/PhysicalXaConversionTests.cs",
+      "sha256": "771de2aa12983731c7fd314b0a579dab98bf09582850359889e07e818f2c54da"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/NdsAudioDecoder.cs",
+      "sha256": "ecef2b3d1b0ef8d411ed7176bf62b8455dec1ca642f29c71509e8a20662d6b30"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/PhysicalNdsConversionTests.cs",
+      "sha256": "4f1e1b974ddea019f7a7f3f87dc03691fbe9267d1a3c5f9cf16d3aee9e23ee31"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/VideoConversionOperation.cs",
+      "sha256": "c58a079e3306dc6170fbf7111a657bd2acc6729549e4aba83e85f28e0762ea0d"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoConversionRetirementTests.cs",
+      "sha256": "60087322aca647a7766e770e6f0ee6a951b0f32e1077890a1372a5c388e77501"
+    }
+  ],
+  "freshCoverage": {
+    "cases": 26,
+    "methods": 11,
+    "ordinaryCases": 21,
+    "corpusCases": 5,
+    "failed": 0,
+    "skipped": 0,
+    "original29PartListAssertionRetained": true
+  },
+  "retainedCoverage": {
+    "cases": 455,
+    "methods": 224,
+    "exactOtherAuthoredSourcesMatched": true,
+    "excludedAllPriorGbaRows": true
+  },
+  "aggregateCoverage": {
+    "cases": 481,
+    "methods": 235,
+    "accepted": true,
+    "singleFreshExecution": false
+  },
+  "sourceCorrespondence": [
+    {
+      "phase": "runtime",
+      "authoredDocuments": 1977,
+      "unchangedOtherAuthoredSources": true,
+      "differences": [
+        {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\Core\\Formats\\Gba\\GbaRiderTexturePage.cs",
+          "oldSha256": "BA469DA4065570793682E6BAA842BC0EC7524FAF633B641FA4921A2079582B39",
+          "newSha256": "84CEA8E335B0B74FF8E4968A619D1189E37278687F7E3ED4C6AE35003B7802A7"
+        }
+      ]
+    },
+    {
+      "phase": "tests",
+      "authoredDocuments": 1422,
+      "unchangedOtherAuthoredSources": true,
+      "differences": [
+        {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\Core\\Formats\\Gba\\GbaRiderTexturePageTests.cs",
+          "oldSha256": "E8AC1BEC66EDB49D6F239CD9E87CCE44E516BC212D861E4186DF92FBAB4D317A",
+          "newSha256": "3E9FDA9869B3E01FD9A3F48E866D88C147737F03A67B864C33EED58EC5905D05"
+        }
+      ]
+    },
+    {
+      "phase": "windows",
+      "authoredDocuments": 2122,
+      "unchangedOtherAuthoredSources": true,
+      "differences": [
+        {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\Core\\Formats\\Gba\\GbaRiderTexturePage.cs",
+          "oldSha256": "BA469DA4065570793682E6BAA842BC0EC7524FAF633B641FA4921A2079582B39",
+          "newSha256": "84CEA8E335B0B74FF8E4968A619D1189E37278687F7E3ED4C6AE35003B7802A7"
+        }
+      ]
+    }
+  ],
+  "processClosure": {
+    "supervisorPassed": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "killed": false,
+    "logsDrained": true,
+    "testLeaseReleased": true,
+    "ownedProcessIdsAbsent": true,
+    "finishedUtc": "2026-10-22T07:15:53.0687270Z"
+  },
+  "winuiSourceReview": {
+    "skill": "winui-code-review",
+    "scope": "Changed MeshBrowserThumbnailProducer constant only; cache recipe v3 to v4 matches added explicit deck content. No new UI bindings, labels, UI-thread work, disposal or external-input path handling.",
+    "actionableFindings": []
+  },
+  "limits": [
+    "Historical failed batches retain their original results.",
+    "Aggregate coverage combines source-matched earlier passing cases and 26 new cases; it is not one 481-case fresh run.",
+    "Native deck pixels, live GUI/cache behavior, listening, complete consumer integration and release/platform acceptance remain open.",
+    "Canonical pins, README, inherited dirty files and four staged SampleGenerator deletions are preserved."
+  ],
+  "evidence": [
+    {
+      "path": "../../TestOutput/nmt-deck-jamdat-physical-audio-20261021/gba-normal-plan.json",
+      "sha256": "309c917285a54517667033101c130880d1ea3a9317d717bbf2cfc2a259a0182c",
+      "bytes": 166613
+    },
+    {
+      "path": "../../TestOutput/nmt-deck-jamdat-physical-audio-20261021/gba-normal-supervisor-result.json",
+      "sha256": "d3ecef55711d06f1c6760c2ba43e516cbdb564a9112c3b5a193c6570a317dbc3",
+      "bytes": 455
+    },
+    {
+      "path": "../../TestOutput/nmt-deck-jamdat-physical-audio-20261021/actual-gba-normal/result.json",
+      "sha256": "99865dd66fb0145cd285ad1b73038eb005f3c4ae0730afb08f1bcaf3476f0e4f",
+      "bytes": 45505
+    },
+    {
+      "path": "../../TestOutput/nmt-deck-jamdat-physical-audio-20261021/actual-gba-normal/runtime/process.json",
+      "sha256": "a751f6fd34d27438c238938e95b8abf494b8170af77beba0eba4fe70571995fc",
+      "bytes": 1304
+    },
+    {
+      "path": "../../TestOutput/nmt-deck-jamdat-physical-audio-20261021/actual-gba-normal/tests/process.json",
+      "sha256": "7cf6dc79947f41b85e24a8b410fd942c26d17d01255b22ca7b156c653336f157",
+      "bytes": 1316
+    },
+    {
+      "path": "../../TestOutput/nmt-deck-jamdat-physical-audio-20261021/actual-gba-normal/windows/process.json",
+      "sha256": "c523d1c331a770d016e18f6c5f028103f97df4f8e093cfdb66c87043c900da46",
+      "bytes": 1324
+    },
+    {
+      "path": "../../TestOutput/nmt-deck-jamdat-physical-audio-20261021/actual-gba-normal/gba-ordinary/cases.xml",
+      "sha256": "8f416652b0ad3cda47babdb6044ed4df4f8af224f5ab4cb3bcd735976d47c80b",
+      "bytes": 13680
+    },
+    {
+      "path": "../../TestOutput/nmt-deck-jamdat-physical-audio-20261021/actual-gba-normal/gba-corpus/cases.xml",
+      "sha256": "97d5be56a78b5857bbc47ae751cf25e6f7795d13b425ec7d44f47d3e95131d95",
+      "bytes": 4098
+    },
+    {
+      "path": "../../TestOutput/nmt-deck-jamdat-physical-audio-20261021/actual-gba-normal/runtime-binding.json",
+      "sha256": "1c2f5fa8ac44703aff58e5db79ec3e955e4d6c667207fbf494f0c9274721f345",
+      "bytes": 1438696
+    },
+    {
+      "path": "../../TestOutput/nmt-deck-jamdat-physical-audio-20261021/actual-gba-normal/tests-binding.json",
+      "sha256": "b2202b6f357de7b3c8faaa33c2cc5bb53c4b5716dbd6053b493f866ed8901083",
+      "bytes": 439023
+    },
+    {
+      "path": "../../TestOutput/nmt-deck-jamdat-physical-audio-20261021/actual-gba-normal/windows-binding.json",
+      "sha256": "a351a9f721351770b7ad945bc0ae0dc4764c4414c67d4fd6fc572411961c52c6",
+      "bytes": 1556537
+    }
+  ]
+}
