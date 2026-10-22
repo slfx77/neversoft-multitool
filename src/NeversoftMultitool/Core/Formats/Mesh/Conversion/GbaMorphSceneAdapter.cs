@@ -282,7 +282,7 @@ internal static class GbaMorphSceneAdapter
     {
         ["neversoftGbaSourceFamily"] = "thps3-rider",
         ["neversoftGbaPosePolicy"] = "Retains parser rest geometry; no engine idle or actor portrait is inferred.",
-        ["neversoftGbaTexturePolicy"] = "Retains the parser's rebuilt first part-list page; runtime-selected character/outfit is not reconstructed.",
+        ["neversoftGbaTexturePolicy"] = GbaThps3RiderGeometryWriter.TexturePolicy,
         ["neversoftGbaCoordinatePolicy"] = "Parser-normalized right-handed Y-up; (x,z,-y)*2 already applied to base positions and targets."
     });
 
@@ -306,7 +306,7 @@ internal static class GbaMorphSceneAdapter
         {
             ["neversoftGbaSourceFamily"] = "thps3-rider",
             ["neversoftGbaClipIndex"] = clipIndex,
-            ["neversoftGbaTexturePolicy"] = "Retains the parser's rebuilt first part-list page; runtime-selected character/outfit is not reconstructed.",
+            ["neversoftGbaTexturePolicy"] = GbaThps3RiderGeometryWriter.TexturePolicy,
             ["neversoftGbaCoordinatePolicy"] = "Parser-normalized right-handed Y-up; (x,z,-y)*2 already applied to base positions and targets."
         });
     }

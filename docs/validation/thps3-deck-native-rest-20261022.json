@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-22T07:26:20.343Z",
+  "sourceHead": "cea2b42a5415cb3fca6bacacc4e1ce5fef23061e",
+  "exactSharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "scope": "One current production browser/retained-source/native thumbnail rest capture, body plus offline deck bank row0 choice0.",
+  "passed": true,
+  "nativeDeckPixelsAccepted": true,
+  "rootPixelInspectionPassed": true,
+  "guiAccepted": false,
+  "galleryCacheAccepted": false,
+  "fullApplicationAccepted": false,
+  "releaseReady": false,
+  "geometry": {
+    "triangles": 243,
+    "materials": 14,
+    "images": 1,
+    "animations": 0
+  },
+  "image": {
+    "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-deck-native-20261021/outputs/image/thps3-rider-rest-thumbnail.png",
+    "sha256": "8e2c7a79721bf1003a0d608c35d679b56d4f0fdeb094496140421bcc6512a110",
+    "bytes": 31363,
+    "width": 384,
+    "height": 384
+  },
+  "productionRoute": [
+    "ScanOwnedArchive",
+    "Retained Explore source / BrowserSession",
+    "PreparePreview",
+    "MeshBrowserThumbnailProducer"
+  ],
+  "allOwnersRetired": true,
+  "leaseReleased": true,
+  "exitCode": 0,
+  "timedOut": false,
+  "killed": false,
+  "cleanupFailures": [],
+  "observations": [
+    "A red skateboard deck and white wheels are visible below the rider feet.",
+    "The whole rider and board fit in the image; the shirt artwork and front/side of the rest model are visible.",
+    "The head and arms retain parser rest presentation; this is not an engine idle pose or resolved equipment state."
+  ],
+  "limits": [
+    "Explicit offline deck row0/choice0, not runtime equipment reconstruction.",
+    "Parser rest geometry, not engine idle, headshot, animation or conversion evidence.",
+    "No GUI interaction, persistent cache, source replacement or full consumer/release acceptance."
+  ],
+  "evidence": [
+    {
+      "path": "../../../Multitool.Shared/TestOutput/nmt-deck-native-20261021/plan.json",
+      "bytes": 103719,
+      "sha256": "ac42ea1eacd9d3c902af7b62522a23086b4af40bf2b7767e7fad3ee7ea91172e"
+    },
+    {
+      "path": "../../../Multitool.Shared/TestOutput/nmt-deck-native-20261021/outputs/native-result.json",
+      "bytes": 829,
+      "sha256": "494b14740bddade80149ed81e5614445d429b24bb80b58e75aeb860f9c0f4a34"
+    },
+    {
+      "path": "../../../Multitool.Shared/TestOutput/nmt-deck-native-20261021/outputs/image/receipt.json",
+      "bytes": 4316,
+      "sha256": "430822b35a560723fa9f79061429da4055c51659cd0de88638db4edbdb724e2e"
+    },
+    {
+      "path": "../../../Multitool.Shared/TestOutput/nmt-deck-native-20261021/outputs/image/thps3-rider-rest-thumbnail.png",
+      "bytes": 31363,
+      "sha256": "8e2c7a79721bf1003a0d608c35d679b56d4f0fdeb094496140421bcc6512a110"
+    },
+    {
+      "path": "../../../Multitool.Shared/TestOutput/nmt-deck-native-20261021/supervisor-result.json",
+      "bytes": 465,
+      "sha256": "f05e97ebd48e0fbb493bb9d6aca5a7409140843facd5d3d3b3972d03b9138b17"
+    },
+    {
+      "path": "../../../Multitool.Shared/TestOutput/nmt-deck-native-20261021/root-pixel-review.json",
+      "bytes": 1093,
+      "sha256": "dac83a7e27af790c87436d43fe231e49b461349e7aca58f5874e2805b2d7c2f9"
+    },
+    {
+      "path": "../../../Multitool.Shared/TestOutput/nmt-deck-native-20261021/helper-compile-receipt.json",
+      "bytes": 3076,
+      "sha256": "e0cbd91f8a9062757dcbb8f1d9e6d54d065957be96ae5f929a45efe5e4543ff9"
+    }
+  ]
+}

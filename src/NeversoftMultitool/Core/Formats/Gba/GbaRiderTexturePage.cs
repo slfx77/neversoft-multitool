@@ -42,6 +42,13 @@ public static class GbaRiderTexturePage
     /// <summary>The first part list; the lists run consecutively from here.</summary>
     public const int FirstPartList = 0x081674A8;
 
+    /// <summary>Separate part-10 art bank: 17 appearance rows, ten deck choices per row.</summary>
+    public const int DeckPartTable = 0x08164358;
+
+    public const int DeckRows = 17;
+    public const int DeckChoicesPerRow = 10;
+    public const int DeckPart = 10;
+
     /// <summary>The palette index the first part's colours land on.</summary>
     public const int PaletteSeed = 128;
 
@@ -67,8 +74,8 @@ public static class GbaRiderTexturePage
             var w = (int)ReadU32(rom, at + 8);
             var h = (int)ReadU32(rom, at + 12);
             var palette = (int)ReadU32(rom, at + 16);
-            if (w <= 0 || h <= 0 || x < 0 || y < 0
-                || x + w > GbaRiderPage.Size || y + h > GbaRiderPage.Size
+            if (w <= 0 || h <= 0 || w > GbaRiderPage.Size || h > GbaRiderPage.Size || x < 0 || y < 0
+                || x > GbaRiderPage.Size - w || y > GbaRiderPage.Size - h
                 || palette is < 0 or > 32)
             {
                 break;
@@ -116,7 +123,7 @@ public static class GbaRiderTexturePage
         next = address;
         var entries = new List<(int, uint, uint)>();
         var at = address - (int)RomBase;
-        while (at + ListRecordBytes <= rom.Length && entries.Count <= 24)
+        while (at >= 0 && at <= rom.Length - ListRecordBytes && entries.Count <= 24)
         {
             var partId = (int)ReadU32(rom, at);
             var art = ReadU32(rom, at + 4);
@@ -127,7 +134,7 @@ public static class GbaRiderTexturePage
                 return entries.Count > 0 ? entries : null;
             }
 
-            if (partId > 32 || !IsRomPointer(rom, art) || !IsRomPointer(rom, palette) || palette >= art)
+            if (partId is < 0 or > 32 || !IsRomPointer(rom, art) || !IsRomPointer(rom, palette) || palette >= art)
             {
                 return null;
             }
@@ -151,9 +158,59 @@ public static class GbaRiderTexturePage
             return null;
         }
 
+        return TryBuildParts(rom, list);
+    }
+
+    /// <summary>
+    ///     Combines a named body list with a stated offline deck choice. The bank
+    ///     selector at 0x0802CDF0 uses row * 120 + choice * 12; the carved rider
+    ///     record does not contain the runtime appearance that selects these values.
+    /// </summary>
+    /// <param name="rom">The original ROM containing both body and deck art.</param>
+    /// <param name="partListAddress">The explicitly selected body list.</param>
+    /// <param name="deckRow">An offline bank row, not an inferred character identity.</param>
+    /// <param name="deckChoice">An offline choice within that row.</param>
+    /// <returns>The composed page, or null for invalid selection, palette or incomplete deck art.</returns>
+    public static GbaRiderPage? TryBuildRider(
+        ReadOnlySpan<byte> rom, int partListAddress = FirstPartList, int deckRow = 0, int deckChoice = 0)
+    {
+        if (deckRow is < 0 or >= DeckRows || deckChoice is < 0 or >= DeckChoicesPerRow)
+        {
+            return null;
+        }
+
+        var list = TryReadList(rom, partListAddress, out _);
+        var at = DeckPartTable - (int)RomBase + (deckRow * DeckChoicesPerRow + deckChoice) * ListRecordBytes;
+        if (list == null || at > rom.Length - ListRecordBytes || ReadU32(rom, at) != DeckPart)
+        {
+            return null;
+        }
+
+        var art = ReadU32(rom, at + 4);
+        var palette = ReadU32(rom, at + 8);
+        if (!IsRomPointer(rom, art) || !IsRomPointer(rom, palette) || palette >= art
+            || list.Any(static part => part.PartId == DeckPart))
+        {
+            return null;
+        }
+
+        var parts = new List<(int PartId, uint Art, uint Palette)>(list) { (DeckPart, art, palette) };
+        var page = TryBuildParts(rom, parts);
+        var layout = ReadLayout(rom);
+        return page is { } built && layout.Count > DeckPart
+                                && built.Parts.Any(part => part.PartId == DeckPart && part.Height == layout[DeckPart].Height)
+            ? built
+            : null;
+    }
+
+    private static GbaRiderPage? TryBuildParts(
+        ReadOnlySpan<byte> rom, IReadOnlyList<(int PartId, uint Art, uint Palette)> list)
+    {
         var layout = ReadLayout(rom);
         var indices = new byte[GbaRiderPage.Size * GbaRiderPage.Size];
         var palette = new ushort[256];
+        Span<bool> uploadedPalette = stackalloc bool[256];
+        uploadedPalette.Clear();
         var parts = new List<GbaRiderPart>(list.Count);
 
         foreach (var (partId, art, paletteAt) in list)
@@ -176,22 +233,48 @@ public static class GbaRiderTexturePage
                 continue;
             }
 
-            var basePalette = PaletteBase(rom, paletteIndex);
-            var colours = ReadColours(rom, paletteAt, art);
-            for (var i = 0; i < colours.Length && basePalette + i < palette.Length; i++)
+            if (!TryReadColours(rom, paletteIndex, paletteAt, art, out var basePalette, out var colours))
+            {
+                return null;
+            }
+
+            for (var i = 0; i < colours.Length; i++)
             {
                 palette[basePalette + i] = colours[i];
+                uploadedPalette[basePalette + i] = true;
             }
 
             for (var j = 0; j < rows; j++)
             {
                 for (var i = 0; i < w; i++)
                 {
-                    indices[(y + j) * GbaRiderPage.Size + x + i] = (byte)(basePalette + pixels[j * w + i]);
+                    var index = basePalette + pixels[j * w + i];
+                    if (index >= palette.Length)
+                    {
+                        return null;
+                    }
+                    indices[(y + j) * GbaRiderPage.Size + x + i] = (byte)index;
                 }
             }
 
             parts.Add(new GbaRiderPart(partId, x, y, w, rows, basePalette, colours, pixels));
+        }
+
+        // Parts may reference colours uploaded later by another selected part.
+        // Keep the engine's upload order and validate the final shared palette,
+        // rather than treating each part's upload count as a local index limit.
+        foreach (var part in parts)
+        {
+            for (var y = 0; y < part.Height; y++)
+            {
+                for (var x = 0; x < part.Width; x++)
+                {
+                    if (!uploadedPalette[indices[(part.Y + y) * GbaRiderPage.Size + part.X + x]])
+                    {
+                        return null;
+                    }
+                }
+            }
         }
 
         return parts.Count == 0 ? null : new GbaRiderPage(indices, palette, parts);
@@ -251,20 +334,47 @@ public static class GbaRiderTexturePage
         return pixels;
     }
 
-    /// <summary>The BGR555 colours stored immediately before a part's art.</summary>
-    private static ushort[] ReadColours(ReadOnlySpan<byte> rom, uint paletteAt, uint art)
+    /// <summary>Reads exactly the palette-size table's count, as the engine uploader at 0x0802D0EE does.</summary>
+    private static bool TryReadColours(
+        ReadOnlySpan<byte> rom, int paletteIndex, uint paletteAt, uint art,
+        out int basePalette, out ushort[] colours)
     {
-        // The block ends with four zero bytes the loader does not upload.
-        var bytes = (int)(art - paletteAt);
-        var count = Math.Max(0, (bytes - 4) / 2);
+        basePalette = PaletteSeed;
+        colours = [];
+        var sizes = PaletteSizeTable - (int)RomBase;
+        if (paletteIndex is < 0 or > 32 || sizes + (paletteIndex + 1) * 4 > rom.Length)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < paletteIndex; i++)
+        {
+            var preceding = ReadU32(rom, sizes + i * 4);
+            if (preceding > 256 - basePalette)
+            {
+                return false;
+            }
+            basePalette += (int)preceding;
+        }
+
+        var statedCount = ReadU32(rom, sizes + paletteIndex * 4);
+        if (statedCount == 0 || statedCount > 256 - basePalette
+                             || !IsRomPointer(rom, paletteAt) || art < paletteAt
+                             || statedCount * 2 > art - paletteAt
+                             || statedCount * 2 > (uint)rom.Length - (paletteAt - RomBase))
+        {
+            return false;
+        }
+
+        var count = (int)statedCount;
         var at = (int)(paletteAt - RomBase);
-        var colours = new ushort[count];
+        colours = new ushort[count];
         for (var i = 0; i < count; i++)
         {
             colours[i] = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(at + i * 2, 2));
         }
 
-        return colours;
+        return true;
     }
 
     private static bool IsRomPointer(ReadOnlySpan<byte> rom, uint value)

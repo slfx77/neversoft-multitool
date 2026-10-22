@@ -26,6 +26,8 @@ internal static class GbaThps3RiderGeometryWriter
 
     public const string MeshName = "rider";
 
+    internal const string TexturePolicy = "Prepared first part-list (body) plus offline deck bank row 0, choice 0; runtime-selected character, outfit and deck are not reconstructed.";
+
     private const int StaticFrame = 0;
 
     /// <summary>Builds original rest or morph geometry with binary transparency from the prepared indexed page.</summary>
@@ -46,8 +48,10 @@ internal static class GbaThps3RiderGeometryWriter
         // The page the rasterizer samples is composited into IWRAM at load, but it
         // is rebuildable from the ROM: see GbaRiderTexturePage. Which part list a
         // given character uses is chosen at runtime, so the first list is a STATED
-        // choice, not a claim about who this is.
-        var page = GbaRiderTexturePage.TryBuild(rom, GbaRiderTexturePage.FirstPartList);
+        // choice, not a claim about who this is. The separate part-10 bank uses
+        // the same explicit offline policy: row 0, choice 0, not runtime identity.
+        var page = GbaRiderTexturePage.TryBuildRider(
+            rom, GbaRiderTexturePage.FirstPartList, deckRow: 0, deckChoice: 0);
         int? pageTexture = null;
         if (page != null)
         {
