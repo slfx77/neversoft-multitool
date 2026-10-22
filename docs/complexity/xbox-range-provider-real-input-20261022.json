@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-22T21:51:37.408Z",
+  "status": "QUALIFIED_PORTABLE_PROVIDER_AND_WINDOWS_COMPILATION_GUI_PENDING",
+  "scope": "One explicitly selected real-input check for the application-provider/Shared PCM seam; no default corpus sweep or output artifact.",
+  "sourceBindings": [
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmMediaDecoderCorpusTests.cs",
+      "sha256": "5003dcefbcc66d7a09eaedaf1c77a713b336c58fb422ccdf944ac4cd1fcaaf9a",
+      "bytes": 4699
+    }
+  ],
+  "costs": [
+    {
+      "callables": [
+        "XboxPcmMediaDecoderCorpusTests(TestPaths)",
+        "CarBrakeSquealMatchesIndependentPcmOracleThroughPlaybackProvider()"
+      ],
+      "inputs": "One exact named17,256byte read-only Xbox fixture, guarded by e8ef547f inputSHA and independentPCM1dc19d8d. No filename index or recursive enumeration.",
+      "time": "O(E+F) for E encoded bytes and F=30,592 mono frames, plus two O(E) streaming input hashes and one64frame replay. At most479decoder reads (47864-frame blocks and EOF); malformed output fails assertions before any unbounded loop.",
+      "auxSpace": "Fixed128float,256byte and one128byte first-block buffers; fixed incremental SHA state and existing one-block decoder source. No array proportional to E/F, complete WAV/PCM preparation or disk output.",
+      "externalCosts": "BCL read-only file I/O, optional fixture-root ancestor lookup, the actual app provider and existing Shared source. No native player, FFmpeg process, SDK subprocess, corpus walk or asset write. Input cancellation propagated throughout.",
+      "assumptions": "This CorpusFact is explicit and its required fixture absence causes a skip, which cannot qualify the real-input gate. IndependentPCM oracle was produced outside Shared and retained in existing XboxPcmDecoderTests. Exact integer tick expectations derive from original frame indices; no accumulated floating-point clock."
+    },
+    {
+      "callables": [
+        "HashFileAsync(string,CancellationToken)"
+      ],
+      "inputs": "The one exact read-only fixture path and request token.",
+      "time": "O(E) streaming SHA256 over the named file; no enumeration.",
+      "auxSpace": "BCL fixed streaming buffer and SHA state, O(1) with respect to file length.",
+      "externalCosts": "File.OpenRead, asynchronous hash reads and asynchronous cursor disposal; no mutation.",
+      "assumptions": "Before hashing, exact17,256byte length is required, then sourceSHA must match. File.OpenRead excludes writers until hash/disposal completes; errors/cancellation propagate. Both inputhash passes must match."
+    }
+  ],
+  "staticTests": {
+    "newExplicitCases": 1,
+    "newMethods": 1,
+    "newSupportMethods": 1,
+    "ordinaryCasesAdded": 0,
+    "executed": true
+  },
+  "limits": [
+    "One named original input passes the independent PCM oracle through the actual application provider.",
+    "No listening, GUI/native fallback, stereo game oracle, broad corpus or release acceptance."
+  ],
+  "previousSourceOnlyRecordSha256": "5bc30c34a914bc1171ea34552f9bdafecfdafda1f5c253113d325d3db4c93afc",
+  "qualification": "docs/validation/xbox-range-playback-20261022.json",
+  "qualifiedSharedPin": "55aa9d7e2b1f9fe9996d15f410e719a2fe53bb26"
+}

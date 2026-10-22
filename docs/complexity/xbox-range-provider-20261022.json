@@ -1,0 +1,195 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-22T21:51:37.394Z",
+  "status": "QUALIFIED_PORTABLE_PROVIDER_AND_WINDOWS_COMPILATION_GUI_PENDING",
+  "scope": "Application-owned legacy RIFF admission feeding the existing Shared range source and PCM decoder; no parallel parser, codec or player.",
+  "variables": {
+    "H": "Number of RIFF header chunks traversed before data, bounded by actual int-sized extent; source cancellation checked per read/movement.",
+    "F": "Small authored fixture bytes; largest ordinary fixture here is below one KiB, while long-extent coverage is virtual.",
+    "C": "One or two channels.",
+    "D": "Encoded block bytes=36*C; P=64*C decoded PCM16 samples.",
+    "R": "Number of explicit retirement attempts until a source-owned close succeeds; external close can continue failing."
+  },
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxPcmMediaDecoderProvider.cs",
+      "sha256": "b523446db3e8f1b74430b0d1f3c55a0cebd9235df610bed13033b66d6d4ec702",
+      "bytes": 8399
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "sha256": "1a38de40163996a7ad1be7dc665f9a55e21febcf721e41c3b3961feaae579249",
+      "bytes": 44668
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/AudioPlaybackPreparation.cs",
+      "sha256": "de9effae9e85532842132430c749f6ed0c8082f0d702b6c762f2e1065d6d49e0",
+      "bytes": 6391
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmMediaDecoderProviderTests.cs",
+      "sha256": "e11ca7abe7eedf1d4d3bcb9c6c7177046165910ab3d9ef7666971a6e7af78524",
+      "bytes": 29940
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioPlaybackPreparationTests.cs",
+      "sha256": "e799e269b0f502e1f21f7205287a37e22d122689dba910ecc408aa35433e08af",
+      "bytes": 10570
+    }
+  ],
+  "costProfiles": [
+    {
+      "callables": [
+        "XboxPcmMediaDecoderProvider()",
+        "static prepared-file opener lambda",
+        "XboxPcmMediaDecoderProvider(Func<string,Stream>)",
+        "Id.get"
+      ],
+      "inputs": "One optional opener delegate; later immutable prepared path.",
+      "time": "O(1) construction/property work; filesystem open has implementation-dependent latency.",
+      "space": "O(1) provider/delegate/independent FileStream with fixed4096-byte buffer; no complete file or PCM copy.",
+      "assumptions": "FileShare.Read protects original prepared input; the chain keeps source/prepared leases.",
+      "externalCosts": "Filesystem handles, managed allocation and thread-pool scheduling."
+    },
+    {
+      "callables": [
+        "TryOpenAsync",
+        "Task.Run opener closure",
+        "Task.Run Inspect closure"
+      ],
+      "inputs": "Borrowed MediaDecoderInput and cancellation token.",
+      "time": "O(H) header admission plus O(1) source/decoder construction, excluding filesystem/threadpool/retirement latency; no payload header or sample scan during admission.",
+      "space": "O(1) async state/closures/header buffers and fixed Shared72-byte encoded/256-bytePCM buffer maximum; returned decoder retains one stream.",
+      "assumptions": "Open and metadata work drain before ownership transfer; cancellation checked around admission and after construction; recognized corruption and original operational failures propagate. A declined cursor is detached before its one close attempt, retaining a failed close under PartialDecoderDataKey.",
+      "externalCosts": "Existing NMT RIFF walker, Shared Xbox source/PcmDecodedMediaDecoder, filesystem reads, thread pool, exception dispatch and retryable async retirement."
+    },
+    {
+      "callables": [
+        "Inspect",
+        "HasRiffWaveHeader"
+      ],
+      "inputs": "Independent readable/seekable stream and original request token.",
+      "time": "O(H) chunk metadata reads; magic prefix requires at most12 one-byte reads for an ordinary progressing stream. Geometry checks are O(1).",
+      "space": "O(1) stack header buffers; no payload allocation.",
+      "assumptions": "Existing NMT actual-extent clamp, int limit, declaredRIFF-size tolerance, first-data stop and informational bits/rate/extension policy are retained. Non-WAVE or foreigntag declines; recognized layout/geometry corruption throws. No broad NotSupported catch.",
+      "externalCosts": "Virtual CanRead/CanSeek/Length/Position/Read, bounded NMT chunk walker; these operations can block/fail and are canceled at their established boundaries."
+    },
+    {
+      "callables": [
+        "RetireDeclinedAsync"
+      ],
+      "inputs": "Exact detached stream owner.",
+      "time": "O(1) local work per attempt; external DisposeAsync cost unbounded by this adapter.",
+      "space": "O(1) retained owner/exception; no eager retry after decline-close failure.",
+      "assumptions": "Failure retains the original stream under the existing owning-chain partial-owner key.",
+      "externalCosts": "Virtual async close and Shared prerequisite-last retirement."
+    },
+    {
+      "callables": [
+        "LegacyRiffPlusTwoKeepsLiteralSamplesAndIndependentFrameSeeks",
+        "ShortDataUsesOnlyAvailableCompleteBlocks",
+        "UnsupportedContentDeclinesAfterOneSuccessfulClose",
+        "RecognizedCorruptionPropagatesAfterOwnedCursorRetirement",
+        "InformationalLegacyFieldsRemainUninterpreted",
+        "OriginalOperationalFailuresCannotBecomeUnsupportedContent",
+        "PreCancellationDoesNotOpenInput",
+        "CancellationPreservesTokenAndClosesCurrentOwner",
+        "FailedPartialCleanupRetainsExactErrorTokenAndSourceLastRetry",
+        "FailedUnsupportedCloseCannotBecomeCleanDeclineOrEagerRetry",
+        "FinalCancellationRetainsConstructedDecoderForExplicitCleanup",
+        "ReturnedDecoderRetiresCursorBeforePreparedPrerequisite",
+        "LongRiffInputKeepsExistingRepresentationLimit",
+        "MalformedLaterBlockRemainsLazyAndCannotBecomeProviderDecline",
+        "MissingCapabilitiesFailBeforeParserAndRetireOwnedCursor"
+      ],
+      "inputs": "35 authored cases across15 test methods; small independent mono/stereo bytes, operational faults, cancellation and close failures.",
+      "time": "O(F + F/D * C) fixture/decode/assertion work and O(R) explicit bounded retry calls; all fixture counts/retries are literal small constants in this suite.",
+      "space": "O(F) authored and comparison buffers plus fixed-size source/decoder state. Virtual int.MaxValue+1 test reports a length over a tiny byte array.",
+      "assumptions": "Literal signed ramps, exact frame timestamps and source bounds are checked independently of NMT converter output. No corpus, native, filesystem payload or real listening is asserted.",
+      "externalCosts": "xUnit scheduling/assertions, Task.Run, Shared PCM/provider chain and source retirement."
+    },
+    {
+      "callables": [
+        "Token.get",
+        "Input",
+        "Wave",
+        "ProviderTestStream primary constructor",
+        "ProviderTestStream scalar property accessors: Closed/ReadCalls/PayloadReadCalls/MaximumReadRequest/MaximumReadEnd/LengthQueries/CloseAttempts/CloseFailuresRemaining/ReportedLength/ReadFailure/PositionFailure/LengthFailure/AfterRead/AfterLength/CloseFailure/CanRead/CanSeek/CanWrite",
+        "ProviderTestStream.Length.get",
+        "ProviderTestStream.Position.get/set",
+        "ProviderTestStream.Read(byte[],int,int)",
+        "ProviderTestStream.Read(Span<byte>)",
+        "ProviderTestStream.ReadAsync",
+        "ProviderTestStream.Seek",
+        "ProviderTestStream.DisposeAsync",
+        "ProviderTestStream.Flush",
+        "ProviderTestStream.SetLength",
+        "ProviderTestStream.Write",
+        "ProviderTestStream.Dispose(bool)",
+        "ObservedOwner.Calls.get",
+        "ObservedOwner.DisposeAsync",
+        "bounded test opener/read/length callbacks"
+      ],
+      "inputs": "Bounded fixture bytes, offset/count, failure/cancellation callbacks and explicit retry counter.",
+      "time": "O(1) per scalar/seek/close/helper dispatch; O(min(request,5)) per fragmented read; O(F) Wave fixture initialization including block/channel payload authoring.",
+      "space": "O(1) observer state/callbacks per stream and O(F) returned Wave bytes; input arrays remain borrowed.",
+      "assumptions": "No actual huge file/array or temporary corpus data; observer detects any read escaping authored data. Empty Flush has no buffered output. Each authored callback does constant bounded work and no recursion/loop launch.",
+      "externalCosts": "Managed allocation, framework Span copies, cancellation callbacks and assertion helpers."
+    },
+    {
+      "callables": [
+        "MainWindow() registration initializer"
+      ],
+      "inputs": "One additional stateless provider in the existing short provider array.",
+      "time": "O(1) added provider construction; existing chain/window initialization unchanged.",
+      "space": "O(1) one provider reference and instance.",
+      "assumptions": "The registration patch is not applied until exact Shared API pin is qualified and current consumer checkpoint is complete.",
+      "externalCosts": "Existing shared media fallback and WinUI lifetime; no new native renderer or player."
+    }
+  ],
+  "staticTests": {
+    "ordinaryCases": 36,
+    "ordinaryMethods": 16,
+    "newStagingCase": 1,
+    "existingLabelCase": 1,
+    "explicitRealInputCase": 1,
+    "executed": true
+  },
+  "remainingGates": [
+    "Actual loose/archive Xbox playback and waveform presentation through the Windows-first chain; natural backend availability, first-frame/pause/seek/replay and listening.",
+    "Source replacement and native/GUI shutdown under the actual player; the portable ownership/cancellation/failure regressions passed.",
+    "Stereo real-game oracle, broader corpus/platform validation, wider quality and release readiness remain open."
+  ],
+  "actualBrowserIntegration": {
+    "callables": [
+      "AudioPlaybackPreparation.IsNativeCandidate(string)",
+      "AudioPlaybackPreparationTests.CandidateLabelsKeepOrdinaryStreamsSeparateFromGameAndSynthesizedAudio()",
+      "XboxPcmMediaDecoderProviderTests.EncodedPlaybackPreparationReachesProviderAndRetiresAfterDecoder()"
+    ],
+    "change": "The existing content-awarePCMlabel now stages originalencodedbytes for the existingWindows-first codecchain instead of rendering a WAV. Both AudioConverterTab and AudioBrowserThumbnailProducer use this samepredicate. The originalpreparation lifetime/body is unchanged.",
+    "cost": "Predicate O(1) over sevenfixedlabels, noallocation/I/O. Labeltest fixedpositive/negativecases. End-to-endtest uses one123byte malformed-RIFF-size/partialtail literalfixture, one originalcursor, one bounded preparedfile and64floats; O(E+64) time/O(1) boundedstorage, asyncfilesystem staging/retirement external. No WAV/PCMoutputfile or corpus enumeration.",
+    "sources": [
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmMediaDecoderProviderTests.cs",
+        "beforeSha256": "7283a7afd9aeb5dec005b1b12f60c3362cad8971251f436dbce0586466f8b22f",
+        "afterSha256": "e11ca7abe7eedf1d4d3bcb9c6c7177046165910ab3d9ef7666971a6e7af78524",
+        "bytes": 29940
+      },
+      {
+        "path": "src/NeversoftMultitool/Core/Formats/Audio/AudioPlaybackPreparation.cs",
+        "beforeSha256": null,
+        "afterSha256": "de9effae9e85532842132430c749f6ed0c8082f0d702b6c762f2e1065d6d49e0",
+        "bytes": 6391
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioPlaybackPreparationTests.cs",
+        "beforeSha256": null,
+        "afterSha256": "e799e269b0f502e1f21f7205287a37e22d122689dba910ecc408aa35433e08af",
+        "bytes": 10570
+      }
+    ]
+  },
+  "previousSourceOnlyRecordSha256": "e72067b0080159570b85a9a47288a675aef6f1c5719c95a2fa34a3ec8b7ebcdd",
+  "qualification": "docs/validation/xbox-range-playback-20261022.json",
+  "qualifiedSharedPin": "55aa9d7e2b1f9fe9996d15f410e719a2fe53bb26"
+}
