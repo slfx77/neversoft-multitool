@@ -299,7 +299,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 ArchiveExtractionFormat.Ddx => DdxArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Dtrz => DtrzArchive.GetFileList(_source),
                 ArchiveExtractionFormat.J2meResource => J2MeResourceArchive.GetFileList(_source),
-                ArchiveExtractionFormat.Jamdat => JamdatArchive.GetFileList(PrepareJamdat(token)),
+                ArchiveExtractionFormat.Jamdat => JamdatArchive.GetFileList(PrepareJamdat(token), token),
                 ArchiveExtractionFormat.Cut => CutArchive.GetFileList(PrepareSnapshot(token), InputPath),
                 ArchiveExtractionFormat.Nds => NdsRomArchive.GetFileList(PrepareSnapshot(token)),
                 ArchiveExtractionFormat.Wad => WadArchive.GetFileList(_source, InputPath, OpenCompanions(token), token),
@@ -484,15 +484,15 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         _pakCompanionDiscoveryPending = false;
     }
 
-    /// <summary>Reuses the original numeric chunk selection and bounded joined representation under cursor exclusion.</summary>
-    /// <param name="token">Cancels companion acquisition and joined-data publication at the existing ownership boundaries.</param>
-    /// <returns>The unchanged joined coordinate array; whole-stream buffering remains bounded by JAMDAT's existing 64 MiB limit.</returns>
-    private byte[] PrepareJamdat(CancellationToken token)
+    /// <summary>Reuses the exact original numeric chunks under the existing serialized cursor ownership.</summary>
+    /// <param name="token">Cancels companion acquisition and publication at the existing ownership boundaries.</param>
+    /// <returns>The borrowed original streams for bounded table reads and member copies, without a joined array.</returns>
+    private IReadOnlyList<Stream> PrepareJamdat(CancellationToken token)
     {
         var preparation = _jamdatPreparation ?? throw new InvalidOperationException("No JAMDAT preparation was admitted.");
-        var data = preparation.GetData(token);
+        var chunks = preparation.GetChunks(token);
         CompanionPaths = preparation.CompanionPaths;
-        return data;
+        return chunks;
     }
 
     /// <summary>Opens each original companion under cursor exclusion and reuses that exact set for extraction.</summary>

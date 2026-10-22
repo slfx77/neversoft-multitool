@@ -1,4 +1,4 @@
-using System.Reflection;
+using System.Buffers.Binary;
 using Microsoft.Win32.SafeHandles;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
@@ -10,20 +10,20 @@ using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Tests.Core.Formats.ArchiveFs;
 
-/// <summary>Checks one captured JAMDAT header and ordered original chunks through listing, weak reload and retirement.</summary>
+/// <summary>Checks one captured JAMDAT header and ordered original chunks through listing, repeated reads and retirement.</summary>
 public sealed class JamdatCapturedFileSourceTests
 {
     private static readonly string[] ChunkNames = ["game.1", "game.2"];
     private static readonly string[] MemberNames = ["member_000.bin", "member_001.bin"];
     private static readonly string[] PrerequisiteRetryOrder = ["pending-chunk", "pending-chunk"];
 
-    /// <summary>Both chunk sizes select original companions once and reload those captures after all source names disappear.</summary>
+    /// <summary>Both chunk sizes select original companions once and read those captures after all source names disappear.</summary>
     /// <param name="chunkSize">The original header-selected physical chunk size.</param>
     /// <param name="memberSize">The independent size of both members, crossing the selected chunk boundaries.</param>
     [Theory]
     [InlineData(4096, 6000)]
     [InlineData(16384, 18000)]
-    public async Task ReplacedHeaderAndChunkPathsPreserveOriginalListingAndWeakReload(int chunkSize, int memberSize)
+    public async Task ReplacedHeaderAndChunkPathsPreserveOriginalListingAndRepeatedReads(int chunkSize, int memberSize)
     {
         var token = TestContext.Current.CancellationToken;
         using var directory = new AudioConversionTestDirectory();
@@ -58,7 +58,7 @@ public sealed class JamdatCapturedFileSourceTests
                 opened.Position = opened.Length;
                 return opened;
             }, null);
-            var archive = Assert.IsType<BufferArchiveFileSystem>(openedArchive);
+            var archive = Assert.IsType<CapturedArchiveFileSystem>(openedArchive);
             Assert.NotNull(primary);
             Assert.Equal(ArchiveAssetType.Jamdat, archive.Type);
             Assert.Equal(1, primaryOpens);
@@ -76,8 +76,6 @@ public sealed class JamdatCapturedFileSourceTests
             {
                 File.Delete(Path.Combine(directory.Path, name));
             }
-            EvictJoinedBuffer(archive);
-
             await AssertBothReadApisAsync(archive, archive.Entries[1], ExpectedPayload(memberSize, 2), token);
             await AssertBothReadApisAsync(archive, archive.Entries[0], ExpectedPayload(memberSize, 1), token);
 
@@ -97,6 +95,36 @@ public sealed class JamdatCapturedFileSourceTests
             }
             primary?.Dispose();
         }
+    }
+
+    /// <summary>A captured member owns its bytes after the filesystem and every original chunk are retired.</summary>
+    /// <param name="chunkSize">The original physical chunk size.</param>
+    /// <param name="memberSize">A member crossing at least one numeric chunk boundary.</param>
+    [Theory]
+    [InlineData(4096, 6000)]
+    [InlineData(16384, 18000)]
+    public async Task OpenedMemberSurvivesFileSystemRetirement(int chunkSize, int memberSize)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var directory = new AudioConversionTestDirectory();
+        var fixture = await JamdatArchiveFixture.WriteAsync(directory.Path, chunkSize, memberSize, token);
+        using var archive = FileArchiveFileSystem.OpenJamdatWithListing(fixture.Path);
+        await using var member = archive.OpenRead(archive.Entries[1], token);
+        Assert.Equal(memberSize, member.Length);
+        Assert.Equal(2, member.ReadByte());
+
+        archive.Dispose();
+        for (var offset = 0; offset < fixture.Data.Length; offset += chunkSize)
+        {
+            File.Delete(Path.Combine(directory.Path, $"game.{offset / chunkSize}"));
+        }
+
+        var remaining = new byte[memberSize - 1];
+        await member.ReadExactlyAsync(remaining, token);
+        Assert.Equal(ExpectedPayload(memberSize - 1, 2), remaining);
+        Assert.Equal(-1, member.ReadByte());
+        Assert.Equal(memberSize - 1, member.Seek(-1, SeekOrigin.End));
+        Assert.Equal(2, member.ReadByte());
     }
 
     /// <summary>A later chunk opener failure preserves its exact exception after earlier captures and the primary retire.</summary>
@@ -184,7 +212,7 @@ public sealed class JamdatCapturedFileSourceTests
         using var later = ChunkInput(fixture.Data, 2);
         using var openedArchive = FileArchiveFileSystem.OpenJamdatWithListing(fixture.Path, _ => primary,
             suppliedPath => Path.GetFileName(suppliedPath) == "game.1" ? earlier : later);
-        var archive = Assert.IsType<BufferArchiveFileSystem>(openedArchive);
+        var archive = Assert.IsType<CapturedArchiveFileSystem>(openedArchive);
         await AssertBothReadApisAsync(archive, archive.Entries[0], ExpectedPayload(6000, 1), token);
 
         Assert.Same(cleanupFailure, Assert.Throws<IOException>(archive.Dispose));
@@ -204,15 +232,15 @@ public sealed class JamdatCapturedFileSourceTests
         AssertReadAdmissionClosed(archive, archive.Entries[0], token);
     }
 
-    /// <summary>An original read failure remains primary when captured chunk cleanup fails and needs explicit retirement retry.</summary>
+    /// <summary>A table read failure remains primary when captured chunk cleanup fails and needs explicit retirement retry.</summary>
     [Fact]
     public async Task OriginalReadFailurePreservesCleanupDiagnosticAndCapturedSources()
     {
         var token = TestContext.Current.CancellationToken;
         using var directory = new AudioConversionTestDirectory();
-        var fixture = await JamdatArchiveFixture.WriteAsync(directory.Path, 4096, 6000, token);
+        var fixture = await WriteTableSpanningChunkFixtureAsync(directory.Path, token);
         using var primary = OpenTestHandle(fixture.Path);
-        var readFailure = new IOException("Reading the original first companion failed.");
+        var readFailure = new IOException("Reading the original table across its first companion failed.");
         var cleanupFailure = new IOException("Closing the original first companion failed.");
         using var earlier = new NdsStreamingTestInput(fixture.Data.AsSpan(4096, 4096).ToArray(), 4096)
         {
@@ -283,6 +311,32 @@ public sealed class JamdatCapturedFileSourceTests
         Assert.Equal(0, chunkOpens);
     }
 
+    /// <summary>Writes an independent 1,040-member table crossing the first 4 KiB boundary and three chunks in total.</summary>
+    /// <param name="directory">The isolated synthetic input directory.</param>
+    /// <param name="token">Cancels publication of the three original chunks.</param>
+    /// <returns>The original game.0 name and exact 11,450-byte independently authored bundle.</returns>
+    private static async Task<(string Path, byte[] Data)> WriteTableSpanningChunkFixtureAsync(string directory,
+        CancellationToken token)
+    {
+        const int count = 1040;
+        const int tableEnd = 10 + 4 * count;
+        var data = new byte[tableEnd + 7 * count];
+        BinaryPrimitives.WriteInt32BigEndian(data, 4096);
+        BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(4), data.Length);
+        data[8] = 0x21;
+        data[9] = 0x10;
+        for (var index = 0; index < count; index++)
+        {
+            BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(10 + 4 * index), tableEnd + 7 * index);
+        }
+        for (var offset = 0; offset < data.Length; offset += 4096)
+        {
+            await File.WriteAllBytesAsync(Path.Combine(directory, $"game.{offset / 4096}"),
+                data.AsMemory(offset, Math.Min(4096, data.Length - offset)), token);
+        }
+        return (Path.Combine(directory, "game.0"), data);
+    }
+
     /// <summary>Supplies one immutable original chunk using the existing bounded short-read and cleanup observer.</summary>
     /// <param name="data">The fixed two-member 4096-byte-chunk fixture's independent joined bytes.</param>
     /// <param name="index">The original companion index, one or two.</param>
@@ -305,12 +359,6 @@ public sealed class JamdatCapturedFileSourceTests
         return bytes;
     }
 
-    /// <summary>Forces the existing joined-buffer reload without depending on collection timing.</summary>
-    /// <param name="archive">The actual owner-backed JAMDAT filesystem.</param>
-    private static void EvictJoinedBuffer(BufferArchiveFileSystem archive)
-        => Assert.IsType<WeakReference<byte[]>>(typeof(BufferArchiveFileSystem)
-            .GetField("_buffer", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(archive)).SetTarget(null!);
-
     /// <summary>Checks both original array bytes and an independently positioned entry cursor.</summary>
     /// <param name="archive">The filesystem retaining its original numeric source selection.</param>
     /// <param name="entry">The exact original occurrence.</param>
@@ -331,7 +379,7 @@ public sealed class JamdatCapturedFileSourceTests
     /// <param name="archive">The retiring owner-backed filesystem.</param>
     /// <param name="entry">The original table occurrence.</param>
     /// <param name="token">The test cancellation token for opening a cursor.</param>
-    private static void AssertReadAdmissionClosed(BufferArchiveFileSystem archive, ArchiveEntry entry,
+    private static void AssertReadAdmissionClosed(IArchiveFileSystem archive, ArchiveEntry entry,
         CancellationToken token)
     {
         Assert.Throws<ObjectDisposedException>(() => archive.ReadEntry(entry));

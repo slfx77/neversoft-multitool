@@ -4,8 +4,8 @@ namespace NeversoftMultitool.Core.Formats.Archives;
 
 /// <summary>Retains one numeric companion selection while borrowing its separately owned original primary.</summary>
 /// <remarks>
-///     The enclosing archive serializes access and retires this holder before its primary. The existing joined
-///     representation remains bounded to 64 MiB and weakly cached; this is source capture, not a streaming parser.
+///     The enclosing archive serializes access and retires this holder before its primary. Listing and extraction
+///     borrow the original chunks; explicit array callers retain the existing weakly cached 64 MiB join limit.
 /// </remarks>
 internal sealed class JamdatArchivePreparation : IAsyncDisposable
 {
@@ -14,6 +14,7 @@ internal sealed class JamdatArchivePreparation : IAsyncDisposable
     private readonly Func<string, Stream>? _openCompanion;
     private RetainedArchiveCompanion[]? _companions;
     private MediaInputOwner? _companionOwner;
+    private IReadOnlyList<Stream>? _chunks;
     private WeakReference<byte[]>? _data;
     private bool _closing;
 
@@ -37,18 +38,18 @@ internal sealed class JamdatArchivePreparation : IAsyncDisposable
     /// <summary>The exact original numeric companion paths, published once selection succeeds.</summary>
     internal IReadOnlyList<string> CompanionPaths { get; private set; } = Array.Empty<string>();
 
-    /// <summary>Returns joined bytes through the same original primary and captured companions.</summary>
-    /// <param name="token">Cancels before/between capture and before publishing a completed join.</param>
-    /// <returns>The unchanged bounded joined coordinate array; it is not retained strongly after the caller releases it.</returns>
-    /// <remarks>Directory discovery runs once. Every holder is owned before any companion opens. The inherited
-    /// header, extent, join and parser reads are synchronous without a mid-pass cancellation check.</remarks>
-    internal byte[] GetData(CancellationToken token)
+    /// <summary>Returns the same complete captured numeric chunk set without joining its payloads.</summary>
+    /// <param name="token">Cancels before discovery, between captures and before publishing the completed set.</param>
+    /// <returns>Original streams in numeric order, borrowed until the enclosing archive retires this holder.</returns>
+    /// <remarks>Discovery runs once and every holder is owned before any companion opens. A successful open
+    /// remains retained even after cancellation; retries reuse those exact streams and never rediscover names.</remarks>
+    internal IReadOnlyList<Stream> GetChunks(CancellationToken token)
     {
         ObjectDisposedException.ThrowIf(_closing, this);
         token.ThrowIfCancellationRequested();
-        if (_data is not null && _data.TryGetTarget(out var cached))
+        if (_chunks is not null)
         {
-            return cached;
+            return _chunks;
         }
         if (_companions is null)
         {
@@ -64,7 +65,25 @@ internal sealed class JamdatArchivePreparation : IAsyncDisposable
         {
             chunks[index + 1] = _companions[index].Open(_openCompanion, token);
         }
-        var data = JamdatArchive.ReadData(chunks);
+        token.ThrowIfCancellationRequested();
+        _chunks = Array.AsReadOnly(chunks);
+        return _chunks;
+    }
+
+    /// <summary>Preserves explicit joined-array compatibility over the same original captured chunk set.</summary>
+    /// <param name="token">Cancels capture admission and publication around the existing synchronous join.</param>
+    /// <returns>The unchanged bounded joined bytes, weakly cached after the caller releases its strong reference.</returns>
+    /// <remarks>Retained listing and extraction use <see cref="GetChunks"/> instead. The existing array grammar
+    /// and whole-copy behavior remain available to consumers that explicitly require this representation.</remarks>
+    internal byte[] GetData(CancellationToken token)
+    {
+        ObjectDisposedException.ThrowIf(_closing, this);
+        token.ThrowIfCancellationRequested();
+        if (_data is not null && _data.TryGetTarget(out var cached))
+        {
+            return cached;
+        }
+        var data = JamdatArchive.ReadData(GetChunks(token));
         token.ThrowIfCancellationRequested();
         _data = new WeakReference<byte[]>(data);
         return data;
@@ -79,6 +98,7 @@ internal sealed class JamdatArchivePreparation : IAsyncDisposable
         {
             await _companionOwner.DisposeAsync().ConfigureAwait(false);
         }
+        _chunks = null;
         _data = null;
     }
 }

@@ -260,19 +260,20 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
         }
     }
 
-    /// <summary>Captures a JAMDAT primary and its exact numeric companions for listing and weak-buffer reloads.</summary>
+    /// <summary>Captures original JAMDAT chunks for metadata listing and bounded requested-member reads.</summary>
     /// <param name="path">The original game.0 naming path supplying the companion discovery directory.</param>
     /// <param name="openPrimary">Optional primary opener; its returned handle is owned before extent or header I/O.</param>
     /// <param name="openChunk">Optional numeric-companion opener; each returned stream is captured by its existing holder.</param>
-    /// <returns>An owned buffer filesystem whose listing and members share the same original joined coordinates.</returns>
+    /// <returns>An owned captured filesystem whose listing and members share the same original chunk coordinates.</returns>
     /// <remarks>Discovers the numeric selection once through the captured primary. Every companion holder is
-    /// owned before the first opens. Joined arrays remain weak; reloads retain only the exact original stream
-    /// sequence. Marked failed work retires before companions, the primary cursor and its original handle.</remarks>
+    /// owned before the first opens. Listing reads only the header and table after validating all chunk extents;
+    /// opaque member payloads are read only on request. No complete joined array is allocated. Marked failed
+    /// work retires before the logical cursor, companions, primary cursor and original handle.</remarks>
     /// <exception cref="ArgumentNullException">An opener returns no source.</exception>
     /// <exception cref="ArgumentException">A captured companion cannot read or seek.</exception>
     /// <exception cref="InvalidDataException">The original header, numeric selection, extents or member grammar are invalid.</exception>
     /// <exception cref="IOException">Opening, reading or failed-admission retirement raises an I/O failure.</exception>
-    internal static BufferArchiveFileSystem OpenJamdatWithListing(string path,
+    internal static CapturedArchiveFileSystem OpenJamdatWithListing(string path,
         Func<string, SafeFileHandle>? openPrimary = null, Func<string, Stream>? openChunk = null)
     {
         var handle = openPrimary is null ? OpenPrimary(path) : openPrimary(path);
@@ -293,10 +294,10 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
             {
                 chunks[index + 1] = companions[index].Open(openChunk, CancellationToken.None);
             }
-            var data = JamdatArchive.ReadData(chunks);
-            var entries = JamdatArchive.GetFileList(data);
-            return new BufferArchiveFileSystem(data, Path.GetFileName(path), path, ArchiveAssetType.Jamdat,
-                0, entries, null, CreateJamdatReload(chunks), null, null, inputOwner);
+            var coordinates = new JamdatChunkReadStream(chunks);
+            inputOwner = new MediaInputOwner(new ExploreArchiveOwner(coordinates), inputOwner);
+            var entries = JamdatArchive.GetFileList(coordinates);
+            return CapturedArchiveFileSystem.CreatePhysicalJamdat(path, entries, coordinates, inputOwner);
         }
         catch (Exception failure)
         {
@@ -305,11 +306,6 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
             throw;
         }
     }
-
-    /// <summary>Creates a weak-buffer reload whose closure retains only the exact original chunk streams.</summary>
-    /// <param name="chunks">The separately owned primary cursor and original numeric companions in discovery order.</param>
-    /// <returns>The unchanged joined-data reader without path discovery, source opening or retained initial arrays.</returns>
-    private static Func<byte[]> CreateJamdatReload(Stream[] chunks) => () => JamdatArchive.ReadData(chunks);
 
     /// <summary>Retires one failed admission's existing owner after marked prerequisites, preserving the primary error.</summary>
     /// <param name="failure">The original completed opener, listing, or preparation error.</param>
