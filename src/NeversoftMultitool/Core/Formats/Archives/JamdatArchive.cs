@@ -1,5 +1,11 @@
 using System.Buffers.Binary;
 using System.Globalization;
+using NeversoftMultitool.Core.Formats.ArchiveFs;
+using NeversoftMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Files;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -14,6 +20,10 @@ public static class JamdatArchive
     // Both retained releases are below 256 KiB. Bound allocations before opening companions.
     private const int MaximumLength = 64 * 1024 * 1024;
 
+    /// <summary>Probes numbered JAMDAT chunks through bounded metadata reads without joining payloads.</summary>
+    /// <param name="path">The candidate game.0 naming path.</param>
+    /// <returns>False for ordinary naming, format and input failures; true after complete table and input retirement.</returns>
+    /// <remarks>Errors carrying pending retirement propagate so their captured resources remain available for retry.</remarks>
     public static bool IsArchive(string path)
     {
         if (!IsFirstChunk(path))
@@ -23,11 +33,11 @@ public static class JamdatArchive
 
         try
         {
-            _ = ReadData(path);
+            _ = GetFileList(path);
             return true;
         }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or
-                                       UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex.Data[StreamingMediaProcess.RetirementDataKey] is not IAsyncDisposable &&
+                                   (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException))
         {
             return false;
         }
@@ -46,14 +56,135 @@ public static class JamdatArchive
         }
     }
 
+    /// <summary>Lists a physical bundle through the existing retained owner without joining its payloads.</summary>
+    /// <param name="path">The original game.0 path and numeric companion-selection directory.</param>
+    /// <returns>The original complete ordered descriptors after every opened input retires successfully.</returns>
+    /// <remarks>Probing uses this same bounded metadata route. A failed retirement remains attached to the
+    /// original exception and must finish before the same captured companions and primary can close.</remarks>
     public static List<ArchiveEntry> GetFileList(string path)
     {
-        return Parse(ReadData(path));
+        if (!IsFirstChunk(path))
+        {
+            throw new InvalidDataException("A JAMDAT bundle must be opened through game.0.");
+        }
+        var input = RetainedArchiveInput.Open(path, ArchiveExtractionFormat.Jamdat);
+        var owner = new MediaInputOwner(input);
+        List<ArchiveEntry> entries;
+        try
+        {
+            if (!input.TryLoadListing(CancellationToken.None))
+            {
+                throw new InvalidDataException("A JAMDAT bundle must be opened through game.0.");
+            }
+            entries = input.Entries.ToList();
+        }
+        catch (Exception failure)
+        {
+            RetireFailedPathInput(failure, owner, "JamdatArchive.Listing");
+            throw;
+        }
+        RetirePathInput(owner);
+        return entries;
     }
 
     public static List<ArchiveEntry> GetFileList(byte[] data)
     {
         return Parse(data);
+    }
+
+    /// <summary>Lists exact captured chunks without joining their unparsed member payloads.</summary>
+    /// <param name="capturedChunks">Original numeric chunk streams, borrowed and left open.</param>
+    /// <param name="token">Cancels header, extent, table and member-descriptor admission.</param>
+    /// <returns>The unchanged complete ordered member table in joined-stream coordinates.</returns>
+    /// <remarks>Every chunk extent is validated before the table is read. At most 131087 bytes are read,
+    /// including the constructor's repeated eight-byte header and 131068 offset bytes. Payload I/O failures
+    /// are observed when their members are copied.</remarks>
+    internal static List<ArchiveEntry> GetFileList(IReadOnlyList<Stream> capturedChunks, CancellationToken token = default)
+    {
+        using var input = new JamdatChunkReadStream(capturedChunks, token);
+        return GetFileList(input, token);
+    }
+
+    /// <summary>Reads the complete original JAMDAT table from bounded joined coordinates without payload buffering.</summary>
+    /// <param name="stream">Readable, seekable original coordinates retained and serialized by the caller.</param>
+    /// <param name="token">Cancels each bounded metadata read and descriptor validation.</param>
+    /// <returns>The same names, offsets and sizes as the byte-array grammar.</returns>
+    /// <remarks>The caller's logical position and original chunk positions are preserved. Physical chunk
+    /// validation belongs to <see cref="JamdatChunkReadStream"/> before this table reader is used.</remarks>
+    internal static List<ArchiveEntry> GetFileList(Stream stream, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(stream);
+        using var input = new BorrowedReadOnlyRangeStream(stream, 0, stream.Length, token);
+        if (input.Length < 8)
+        {
+            throw new InvalidDataException("JAMDAT stream header is truncated.");
+        }
+        Span<byte> header = stackalloc byte[8];
+        input.ReadExactly(header);
+        var (_, totalLength) = ReadHeader(header);
+        if (totalLength != input.Length)
+        {
+            throw new InvalidDataException("JAMDAT total length does not match the joined stream.");
+        }
+        Span<byte> encodedCount = stackalloc byte[3];
+        input.ReadExactly(encodedCount);
+        var cursor = 0;
+        var count = ReadCount(encodedCount, ref cursor);
+        if (count > (totalLength - 8 - cursor) / 4)
+        {
+            throw new InvalidDataException("Invalid JAMDAT member count.");
+        }
+        var tableEnd = 8 + cursor + 4 * count;
+        var table = new byte[4 * count];
+        input.Position = 8 + cursor;
+        input.ReadExactly(table);
+        return ParseEntries(table, tableEnd, totalLength, token);
+    }
+
+    /// <summary>Checks every original numeric extent before exposing the format's joined coordinates.</summary>
+    /// <param name="capturedChunks">The exact bounded, numeric chunk sequence.</param>
+    /// <param name="token">Cancels header admission and each extent check.</param>
+    /// <returns>The validated chunk stride and total joined length.</returns>
+    /// <remarks>Only the eight-byte header is read; no original position is changed or source disposed.</remarks>
+    internal static (int ChunkSize, int TotalLength) ValidateCapturedChunks(IReadOnlyList<Stream> capturedChunks,
+        CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(capturedChunks);
+        token.ThrowIfCancellationRequested();
+        if (capturedChunks.Count is 0 or > 16384)
+        {
+            throw new InvalidDataException("JAMDAT captured chunk count exceeds its stream bounds.");
+        }
+        var first = capturedChunks[0];
+        ValidateChunkStream(first);
+        if (first.Length < 9)
+        {
+            throw new InvalidDataException("JAMDAT first chunk is truncated.");
+        }
+        Span<byte> header = stackalloc byte[8];
+        using (var input = new BorrowedReadOnlyRangeStream(first, 0, header.Length, token))
+        {
+            input.ReadExactly(header);
+        }
+        var (chunkSize, totalLength) = ReadHeader(header);
+        var chunkCount = (totalLength + chunkSize - 1) / chunkSize;
+        if (capturedChunks.Count != chunkCount)
+        {
+            throw new InvalidDataException("JAMDAT captured chunk count does not match the stream header.");
+        }
+        for (var index = 0; index < chunkCount; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            var chunk = capturedChunks[index];
+            ValidateChunkStream(chunk);
+            if (chunk.Length != Math.Min(chunkSize, totalLength - index * chunkSize))
+            {
+                throw new InvalidDataException($"Missing or incorrectly sized JAMDAT companion game.{index}.");
+            }
+        }
+        token.ThrowIfCancellationRequested();
+        return (chunkSize, totalLength);
     }
 
     /// <summary>Joins and validates every numeric companion before returning any data.</summary>
@@ -253,25 +384,109 @@ public static class JamdatArchive
         }
     }
 
+    /// <summary>Reads one verified member from captured chunks without allocating the complete joined bundle.</summary>
+    /// <param name="path">The original game.0 path and numeric companion directory.</param>
+    /// <param name="entry">An exact uncompressed member descriptor, including its original name and extent.</param>
+    /// <returns>An independently owned array containing only the requested member.</returns>
+    /// <remarks>The complete original table is validated before matching the descriptor. Original chunk handles
+    /// retire through the same existing owner on success or failure; failed retirement remains available for retry.</remarks>
     public static byte[] ReadEntry(string path, ArchiveEntry entry)
     {
-        var data = ReadData(path);
-        if (!Parse(data).Any(candidate => candidate.Offset == entry.Offset &&
-                                          candidate.Size == entry.Size && candidate.FullName == entry.FullName &&
-                                          !entry.IsCompressed && entry.CompressedSize == candidate.CompressedSize))
+        if (!IsFirstChunk(path))
         {
-            throw new InvalidDataException("The entry does not belong to this JAMDAT bundle.");
+            throw new InvalidDataException("A JAMDAT bundle must be opened through game.0.");
         }
-
-        return data.AsSpan((int)entry.Offset, (int)entry.Size).ToArray();
+        var archive = FileArchiveFileSystem.OpenJamdatWithListing(path);
+        var owner = new MediaInputOwner(new ExploreArchiveOwner(archive));
+        byte[] bytes;
+        try
+        {
+            var selected = archive.Entries.FirstOrDefault(candidate => candidate.Offset == entry.Offset &&
+                candidate.Size == entry.Size && candidate.FullName == entry.FullName &&
+                !entry.IsCompressed && entry.CompressedSize == candidate.CompressedSize);
+            if (selected is null)
+            {
+                throw new InvalidDataException("The entry does not belong to this JAMDAT bundle.");
+            }
+            bytes = archive.ReadEntry(selected);
+        }
+        catch (Exception failure)
+        {
+            RetireFailedPathInput(failure, owner, "JamdatArchive.MemberRead");
+            throw;
+        }
+        RetirePathInput(owner);
+        return bytes;
     }
 
+    /// <summary>Extracts a physical bundle through the existing retained input and independently owned job lease.</summary>
+    /// <param name="path">The original game.0 naming path and numeric companion directory.</param>
+    /// <param name="outputDir">The unchanged extraction destination.</param>
+    /// <param name="onFileExtracted">The existing callback after each completely published member.</param>
+    /// <param name="token">Cancels original input admission, complete table validation and bounded member copies.</param>
+    /// <remarks>Earlier completed members survive failure; an incomplete current member is unpublished.
+    /// Failed output retirement remains ahead of the lease, captured companions and primary.</remarks>
     public static void ExtractFiles(string path, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var data = ReadData(path);
-        ExtractFilesCore(data, outputDir, onFileExtracted, token);
+        if (!IsFirstChunk(path))
+        {
+            throw new InvalidDataException("A JAMDAT bundle must be opened through game.0.");
+        }
+        var input = RetainedArchiveInput.Open(path, ArchiveExtractionFormat.Jamdat, token);
+        var owner = new MediaInputOwner(input);
+        try
+        {
+            if (!input.TryLoadListing(token))
+            {
+                throw new InvalidDataException("A JAMDAT bundle must be opened through game.0.");
+            }
+            var lease = input.AcquireExtractionLease();
+            owner = new MediaInputOwner(lease, owner);
+            lease.Extract(outputDir, onFileExtracted, token);
+        }
+        catch (Exception failure)
+        {
+            RetireFailedPathInput(failure, owner, "JamdatArchive.Extraction");
+            throw;
+        }
+        RetirePathInput(owner);
+    }
+
+    /// <summary>Preserves a path operation's original failure and retained input's already captured prerequisites.</summary>
+    /// <param name="failure">The fully observed retained listing or extraction failure.</param>
+    /// <param name="owner">The exact owner containing the retained input and any admitted extraction lease.</param>
+    /// <param name="prefix">The stable facade-specific cleanup diagnostic prefix.</param>
+    /// <remarks>The retained input already owns marked upstream work. Replacing that marker with the complete
+    /// owner avoids separately projecting and retiring the same raw prerequisite twice.</remarks>
+    private static void RetireFailedPathInput(Exception failure, MediaInputOwner owner, string prefix)
+    {
+        if (failure.Data["RetainedArchiveInput.JamdatRetirement"] is IAsyncDisposable)
+        {
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
+            AssetInputRetirement.RetireFailedAdmission(failure, [], prefix);
+        }
+        else
+        {
+            AssetInputRetirement.RetireFailedAdmission(failure, [owner], prefix);
+        }
+    }
+
+    /// <summary>Completes one normal path-owner retirement attempt and retains it if cleanup fails.</summary>
+    /// <param name="owner">The exact facade owner; completed stages remain recorded by Shared.</param>
+    /// <remarks>Runs outside the operation catch so a failed close is not immediately retried.</remarks>
+    private static void RetirePathInput(MediaInputOwner owner)
+    {
+        try
+        {
+            AssetInputRetirement.RetireOwner(owner);
+        }
+        catch (Exception failure)
+        {
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
+            throw;
+        }
     }
 
     /// <summary>Extracts the existing joined representation without reopening any physical chunk path.</summary>
@@ -285,6 +500,54 @@ public static class JamdatArchive
         token.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(data);
         ExtractFilesCore(data, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Extracts exact captured numeric chunks without a joined archive or member array.</summary>
+    /// <param name="capturedChunks">Original numeric streams borrowed from the enclosing retained owner.</param>
+    /// <param name="outputDir">The unchanged extraction destination.</param>
+    /// <param name="onFileExtracted">The callback after each successfully published and retired member.</param>
+    /// <param name="token">Cancels full table admission, destination preflight and bounded member copies.</param>
+    internal static void ExtractFiles(IReadOnlyList<Stream> capturedChunks, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        using var input = new JamdatChunkReadStream(capturedChunks, token);
+        ExtractFiles(input, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Publishes complete members from retained joined coordinates using Shared ranges and stage writers.</summary>
+    /// <param name="stream">Original readable, seekable coordinates retained through all failed output retirement.</param>
+    /// <param name="outputDir">The unchanged extraction destination.</param>
+    /// <param name="onFileExtracted">The existing completed-member callback, after writer and stage retirement.</param>
+    /// <param name="token">Cancels validation, output admission and every bounded source read.</param>
+    /// <remarks>The complete member table and all contained destinations pass before any output is created.
+    /// Copy memory is fixed at 16 KiB, in addition to bounded metadata. Earlier completed members survive a
+    /// later failure; a failed current member remains unpublished and any prior destination remains intact.
+    /// Pending Shared output retirement is carried by its existing exception marker ahead of source release.</remarks>
+    internal static void ExtractFiles(Stream stream, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        var entries = GetFileList(stream, token);
+        var root = ArchiveExtractionPath.GetContainedPath(Path.GetFullPath(outputDir), "game", "JAMDAT bundle");
+        var destinations = new string[entries.Count];
+        for (var index = 0; index < entries.Count; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            destinations[index] = ArchiveExtractionPath.GetContainedPath(root, entries[index].FullName, "JAMDAT member");
+        }
+        for (var index = 0; index < entries.Count; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            Directory.CreateDirectory(root);
+            var entry = entries[index];
+            TransactionalOutputFile.WriteTransactionallyOwned(destinations[index], [], stage =>
+                MediaOutputFileWriter.Write(stage, output =>
+                {
+                    using var input = new BorrowedReadOnlyRangeStream(stream, entry.Offset, entry.Size, token);
+                    input.CopyTo(output, 16384);
+                }, cleanupFailureDataKey: "JamdatArchive.OutputCleanupFailure", cancellationToken: token),
+                temporaryExtension: ".bin", cancellationToken: token);
+            onFileExtracted?.Invoke(index + 1, entries.Count);
+        }
     }
 
     /// <summary>Preserves the path and captured routes' original parser, names, preflight and member-write loop.</summary>
@@ -324,12 +587,24 @@ public static class JamdatArchive
         }
 
         var tableEnd = cursor + 4 * count;
+        return ParseEntries(data.Slice(cursor, 4 * count), tableEnd, totalLength, CancellationToken.None);
+    }
+
+    /// <summary>Applies the original offset grammar and numeric naming to either metadata representation.</summary>
+    /// <param name="table">The exact count-times-four offset bytes, excluding header and encoded count.</param>
+    /// <param name="tableEnd">The original joined payload start.</param><param name="totalLength">The admitted joined extent.</param>
+    /// <param name="token">Cancels each offset and descriptor admission.</param>
+    /// <returns>The complete ordered nonempty members, with the final extent implied by the original header.</returns>
+    private static List<ArchiveEntry> ParseEntries(ReadOnlySpan<byte> table, int tableEnd, int totalLength,
+        CancellationToken token)
+    {
+        var count = table.Length / 4;
         var offsets = new int[count + 1];
         offsets[count] = totalLength;
         for (var i = 0; i < count; i++)
         {
-            offsets[i] = BinaryPrimitives.ReadInt32BigEndian(data.Slice(cursor, 4));
-            cursor += 4;
+            token.ThrowIfCancellationRequested();
+            offsets[i] = BinaryPrimitives.ReadInt32BigEndian(table.Slice(4 * i, 4));
             if (offsets[i] < tableEnd || offsets[i] >= totalLength ||
                 (i == 0 && offsets[i] != tableEnd) || (i > 0 && offsets[i] <= offsets[i - 1]))
             {
@@ -340,6 +615,7 @@ public static class JamdatArchive
         var entries = new List<ArchiveEntry>(count);
         for (var i = 0; i < count; i++)
         {
+            token.ThrowIfCancellationRequested();
             entries.Add(new ArchiveEntry
             {
                 Name = $"member_{i:D3}.bin",

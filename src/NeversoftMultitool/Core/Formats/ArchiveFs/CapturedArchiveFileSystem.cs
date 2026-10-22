@@ -8,10 +8,11 @@ using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 
-/// <summary>Reads captured nested archives and physical wrapped PAKs from bounded snapshots.</summary>
+/// <summary>Reads captured archives, wrapped PAKs and original JAMDAT chunk coordinates without container arrays.</summary>
 /// <remarks>The caller retains its source lease and drains reads before filesystem disposal. Member preparation
 /// is serialized; admitted member cursors own separate snapshots and survive this filesystem's retirement.
-/// The original grammars, eager complete-input admission and requested-entry array API remain unchanged.</remarks>
+/// Original grammars and the requested-entry array API remain. JAMDAT admission validates all numeric chunk
+/// extents and its member table without reading opaque member payloads.</remarks>
 internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
 {
     private static readonly IReadOnlyList<IReadOnlyList<string>> ParentRetirementStages =
@@ -51,9 +52,10 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
     /// <param name="primary">The stable primary coordinate stream retained by the owner.</param>
     /// <param name="companion">The selected stable companion coordinate stream, or null.</param>
     /// <param name="inputOwner">The retryable owner transferred after successful construction.</param>
+    /// <param name="type">The already validated physical PAK or JAMDAT interpretation.</param>
     private CapturedArchiveFileSystem(string path, List<ArchiveEntry> entries, Stream primary,
-        Stream? companion, MediaInputOwner inputOwner)
-        : base(Path.GetFileName(path), path, ArchiveAssetType.Pak, 0, entries, null)
+        Stream? companion, MediaInputOwner inputOwner, ArchiveAssetType type)
+        : base(Path.GetFileName(path), path, type, 0, entries, null)
     {
         _primary = primary;
         _companion = companion;
@@ -74,7 +76,23 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(primary);
         ArgumentNullException.ThrowIfNull(inputOwner);
-        return new CapturedArchiveFileSystem(path, entries, primary, companion, inputOwner);
+        return new CapturedArchiveFileSystem(path, entries, primary, companion, inputOwner, ArchiveAssetType.Pak);
+    }
+
+    /// <summary>Adopts validated original JAMDAT chunk coordinates without joining their payloads in memory.</summary>
+    /// <param name="path">The original game.0 identity, never reopened by this filesystem.</param>
+    /// <param name="entries">The ordered catalog parsed from these same captured coordinates.</param>
+    /// <param name="primary">The borrowed logical cursor over the exact original numeric chunk sequence.</param>
+    /// <param name="inputOwner">The owner retiring this cursor before the captured chunks and original handle.</param>
+    /// <returns>The filesystem owning the admitted coordinate cursor and its existing input owner.</returns>
+    /// <exception cref="ArgumentNullException">The catalog, coordinates or owner is null.</exception>
+    internal static CapturedArchiveFileSystem CreatePhysicalJamdat(string path, List<ArchiveEntry> entries,
+        Stream primary, MediaInputOwner inputOwner)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        ArgumentNullException.ThrowIfNull(primary);
+        ArgumentNullException.ThrowIfNull(inputOwner);
+        return new CapturedArchiveFileSystem(path, entries, primary, null, inputOwner, ArchiveAssetType.Jamdat);
     }
 
     /// <summary>Captures a raw, Deflate or LZSS nested PAK and its exact optional sibling without container arrays.</summary>

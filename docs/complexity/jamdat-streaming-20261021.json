@@ -1,0 +1,187 @@
+{
+  "schema": "callable-review-v1",
+  "scope": "JAMDAT streamed source candidate across physical probe/browser and retained/public extraction; not full application/M6 acceptance.",
+  "hashDefinition": "Exact complete source-file SHA256; any source change invalidates this scoped review for that file.",
+  "execution": "SOURCE_ONLY: no build, tests, native, GUI, memory measurement or release acceptance. Existing historical receipts remain scoped to their older source.",
+  "files": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/JamdatArchive.cs",
+      "bytes": 33952,
+      "sourceSha256": "c7ea7ec1cc71777c79175b36245e188a59ff012f9c6ff8322da418d5ca6d560e",
+      "callables": [
+        "IsArchive(string)",
+        "GetFileList(string)",
+        "GetFileList(IReadOnlyList<Stream>,token)",
+        "GetFileList(Stream,token)",
+        "ValidateCapturedChunks",
+        "ReadEntry(string,ArchiveEntry)",
+        "ExtractFiles(string,...)",
+        "RetireFailedPathInput",
+        "RetirePathInput",
+        "ExtractFiles(IReadOnlyList<Stream>,...)",
+        "ExtractFiles(Stream,...)",
+        "Parse",
+        "ParseEntries"
+      ],
+      "time": "D + K + M + L",
+      "auxiliarySpace": "K + M metadata + fixed16KiB copy + existing writer buffer",
+      "assumptionsAndExternalCosts": "D is numeric directory discovery; K<=16384; M<=32767; L<=64MiB. Listing excludes payload reads. ReadEntry returns only S requested bytes (S<=L) with O(D+K+M+S) work / O(K+M+S) managed memory. Only explicit ReadData and byte-array APIs retain complete O(L) buffers; external I/O, callbacks and cleanup remain separate.",
+      "status": "reviewed-source-only-not-built"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/JamdatArchivePreparation.cs",
+      "bytes": 5194,
+      "sourceSha256": "a3a59a448ce15c5a5777d2bf25793ac4359a4b5a7bc58736d342f860732a6c42",
+      "callables": [
+        "GetChunks",
+        "GetData",
+        "DisposeAsync"
+      ],
+      "time": "D + K + L",
+      "auxiliarySpace": "K references; GetData alone may allocate L bytes",
+      "assumptionsAndExternalCosts": "GetChunks cached O(1), first capture O(D+K); explicit GetData remains compatibility O(L); retirement retries original captured owners.",
+      "status": "reviewed-source-only-not-built"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs",
+      "bytes": 30575,
+      "sourceSha256": "f54490bea7ad08c8146ca10a8ceb739e5734e0458e5c2e161901771ba77232be",
+      "callables": [
+        "TryLoadListing JAMDAT dispatch",
+        "Extract JAMDAT dispatch",
+        "PrepareJamdat"
+      ],
+      "time": "D + K + M + L",
+      "auxiliarySpace": "K + M + fixed copy/writer workspace",
+      "assumptionsAndExternalCosts": "Existing semaphore/lease/pending-owner protocol remains; input acquisition, I/O and callbacks are external costs. Other format branches are not newly qualified.",
+      "status": "reviewed-source-only-not-built"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/JamdatChunkReadStream.cs",
+      "bytes": 9564,
+      "sourceSha256": "d261839dd4e4216f8dcf8c7c6817f1d3c48ebc610bf8ada3baf48de1dabff3a9",
+      "callables": [
+        "constructor",
+        "CanRead.get",
+        "CanSeek.get",
+        "CanWrite.get",
+        "Length.get",
+        "Position.get",
+        "Position.set",
+        "Read(byte[],int,int)",
+        "Read(Span<byte>)",
+        "ReadByte",
+        "ReadAsync(byte[],int,int,token)",
+        "ReadAsync(Memory<byte>,token)",
+        "Seek",
+        "Flush",
+        "SetLength",
+        "Write",
+        "Dispose(bool)",
+        "ThrowIfUnavailable",
+        "ThrowIfDisposed"
+      ],
+      "time": "constructor O(K); read O(min(request,chunk remainder)); metadata/seek/dispose O(1)",
+      "auxiliarySpace": "constructor O(K) references; individual reads O(1) adapter state",
+      "assumptionsAndExternalCosts": "Borrowed fixed-format coordinates, not a new owner. Caller serializes sources. Each original position restores via pinned Shared; read lifetime can cancel without canceling metadata restoration.",
+      "status": "reviewed-source-only-not-built"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/ArchiveFs/CapturedArchiveFileSystem.cs",
+      "bytes": 32229,
+      "sourceSha256": "867498dae3016dd098fc8395e432b05f7585f9adea257d5df446069e568a1f34",
+      "callables": [
+        "physical constructor",
+        "CreatePhysicalPak",
+        "CreatePhysicalJamdat"
+      ],
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Existing locked read/snapshot/retirement implementation reused. JAMDAT metadata input is already validated, borrowed logical stream and owner transferred together.",
+      "status": "reviewed-source-only-not-built"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/ArchiveFs/FileArchiveFileSystem.cs",
+      "bytes": 29432,
+      "sourceSha256": "cb03b440e5ce5bf32e3ab0e6870e63fbea107eb414f9f006d840feadfccdf81c",
+      "callables": [
+        "OpenJamdatWithListing"
+      ],
+      "time": "O(D + K + M)",
+      "auxiliarySpace": "O(K + M)",
+      "assumptionsAndExternalCosts": "Original primary, companions, logical cursor captured before parser work. Existing failed-admission owner order retained; no joined payload allocation or reload closure.",
+      "status": "reviewed-source-only-not-built"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/ArchiveFs/JamdatCapturedFileSourceTests.cs",
+      "bytes": 20368,
+      "sourceSha256": "95aeff6783b191fd637020339fb1516938dd0adb34da28ab387c8eda77e65493",
+      "callables": [
+        "ReplacedHeaderAndChunkPathsPreserveOriginalListingAndRepeatedReads",
+        "OpenedMemberSurvivesFileSystemRetirement",
+        "OriginalReadFailurePreservesCleanupDiagnosticAndCapturedSources",
+        "WriteTableSpanningChunkFixtureAsync",
+        "AssertReadAdmissionClosed"
+      ],
+      "time": "O(B + K + M + external file work)",
+      "auxiliarySpace": "O(B + K + M)",
+      "assumptionsAndExternalCosts": "B<=36017 synthetic bytes except fixed11450-byte cross-chunk table fixture. Original failure/cleanup assertions preserved; old private-buffer reflection trigger removed because no archive buffer remains. Two new member-lifetime cases.",
+      "status": "reviewed-source-only-not-built"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/JamdatStreamedInputTests.cs",
+      "bytes": 19486,
+      "sourceSha256": "a5d19e194b0dbc9c9bda7cb264d6431df684c565468dfe99a083a986563f42c0",
+      "callables": [
+        "11 test methods / 14 cases",
+        "CaptureChunks",
+        "AssertEntry",
+        "AssertBorrowedCursors",
+        "DisposeChunks",
+        "ExpectedPayload",
+        "MemberPath"
+      ],
+      "time": "O(B + K + M + copy/output work)",
+      "auxiliarySpace": "O(B + K + M)",
+      "assumptionsAndExternalCosts": "Virtual16MiB listing stores no16MiB payload; K<=1024. Physical8MiB publicReadEntry fixture creates512 extents with SetLength, writes only17 header bytes and one final byte, and is deleted by its test directory. The measured API regression limit4MiB and virtual listing limit2MiB are unexecuted assertions, not observed measurements. Other synthetic byte arrays<=12017 bytes; no forcedGC.",
+      "status": "reviewed-source-only-not-built"
+    }
+  ],
+  "qualification": {
+    "newCoreCases": 14,
+    "newCoreMethods": 11,
+    "newBrowserLifetimeCases": 2,
+    "affectedClasses": [
+      "JamdatArchiveTests",
+      "RetainedJamdatInputTests",
+      "JamdatCapturedFileSourceTests",
+      "JamdatStreamedInputTests"
+    ],
+    "realTitleCorpus": "Applicable JAMDAT corpus case must run or remain explicit gap",
+    "builds": "One coherent portable runtime/Tests/Windows batch with current deck-art cohort; old deck whole-status guard is stale after these source changes",
+    "combinedBatch": {
+      "cases": 113,
+      "methods": 51,
+      "ordinaryCases": 107,
+      "ordinaryMethods": 45,
+      "corpusCases": 6,
+      "corpusMethods": 6,
+      "executed": false
+    }
+  },
+  "limits": [
+    "Public ReadData and byte-array compatibility still join payloads; public ReadEntry is now member-only. No runtime qualification is inferred.",
+    "Metadata-only listing defers opaque-payload I/O failures to requested member reads.",
+    "Streamed current-member output failure/cancellation now preserves prior destination via existing Shared transaction.",
+    "No full callable census or all-application migration completion claim."
+  ],
+  "inputVariables": {
+    "D": "numeric directory enumeration and naming work, including visited filename characters and required path construction",
+    "K": "numeric chunks, <=16384",
+    "M": "members, <=32767",
+    "L": "joined payload bytes, <=64MiB",
+    "P": "maximum output path length in characters",
+    "B": "small independently authored test data bytes"
+  },
+  "pathCostRule": "For routines that preflight/create M destinations, add O(M*P) managed time and O(M*P) destination-string storage to the listed parser/copy bounds. Source/output filesystem latency, callbacks, lock waits and retryable cleanup are separate external costs, not fixed time."
+}
