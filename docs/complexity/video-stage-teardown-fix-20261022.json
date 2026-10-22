@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-22T05:24:57.610Z",
+  "scope": "One test-only teardown repair; production and every test assertion unchanged.",
+  "file": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoConversionRetirementTests.cs",
+  "sourceSha256": "60087322aca647a7766e770e6f0ee6a951b0f32e1077890a1372a5c388e77501",
+  "previousSourceSha256": "5616935a8f668a28d93d39e045e5e15be582e3c550a126fc9f1ae545e9bb1309",
+  "priorRun": {
+    "planSha256": "ca3ecbf63a9303bbf803d4c5a6ec1394adcfc61956460006c952c2a744b239ce",
+    "ordinaryCases": 456,
+    "passed": 449,
+    "failed": 7,
+    "skipped": 0,
+    "status": "FAILED; seven teardown DirectoryNotFoundException rows, no passing rerun claim"
+  },
+  "callables": [
+    {
+      "name": "RetireFinallyAsync",
+      "inputs": [
+        "failure: published conversion/retirement exception or null",
+        "sentinel: exact fixture-owned foreign file or null",
+        "stagePath: exact private staged input or null"
+      ],
+      "change": "Delete sentinel only while File.Exists(sentinel); normal successful retirement may already have removed its parent.",
+      "time": "O(P) pathname lookup plus existing bounded owner disposal; at most two disposal calls in this helper.",
+      "space": "O(1) managed state excluding existing exception/owner; no new data buffers.",
+      "assumptions": [
+        "Only this sequential fixture owns the sentinel; this guard is test teardown, not an application transaction boundary.",
+        "Existing ordinary-path blocking, cursor, result, prerequisite ordering and retry assertions remain byte-for-byte unchanged."
+      ],
+      "externalCosts": [
+        "One additional filesystem existence query only when sentinel is nonnull.",
+        "Existing cleanup/disposal costs and OS error propagation are retained."
+      ]
+    }
+  ],
+  "reviewInvalidation": "Supersedes only changed RetireFinallyAsync body in video-stage-retirement-20261021.json; every other reviewed callable remains byte-identical.",
+  "executedAfterFix": false
+}

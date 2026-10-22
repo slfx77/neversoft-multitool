@@ -91,9 +91,9 @@ internal sealed class VideoConversionOperation : IExecutableOperation<VideoConve
     /// <returns>The original converter result.</returns>
     /// <remarks>Archived SFD/Bink uses the existing path converter instead of whole-payload stdin staging. Original
     /// output stems and complete audio mapping remain; failed owned-input retirement is surfaced with its owner and
-    /// any completed converter result. A failed ADS stage is independent after its producer unwinds; archived PSS
-    /// staging and its original cursor still retire at the existing boundary. If original cursor cleanup also fails,
-    /// the action's marked failure stays primary and retains that exact cursor for source-last retry. Compressed
+    /// any completed converter result. Filename-preserving stages retire before their original cursors; failed
+    /// cleanup retains that same ordered owner for explicit retry. Marked converter or preparation failures retain
+    /// both prerequisites behind their unfinished work without retrying it here. Compressed
     /// archives and downstream decoders may still materialize payloads.</remarks>
     internal static SfdConvertResult ConvertFromSource(AssetSource source, string fileName, string outputDir,
         IProgress<double>? progress = null, string? outputStem = null, CancellationToken cancellationToken = default)
@@ -113,7 +113,8 @@ internal sealed class VideoConversionOperation : IExecutableOperation<VideoConve
     /// <param name="cancellationToken">The original preparation and conversion cancellation.</param>
     /// <returns>The existing converter result after ordinary input retirement.</returns>
     /// <remarks>A marked converter failure retains its process, stages and original cursor in that order; no stage is
-    /// removed while a retained encoder may still read it. Ordinary best-effort stage cleanup remains unchanged.</remarks>
+    /// removed while a retained encoder may still read it. Ordinary completion attempts ordered asynchronous cleanup
+    /// once; failure preserves its retryable owner and any returned conversion result without releasing the cursor.</remarks>
     internal static SfdConvertResult ConvertFromSource(AssetSource source, string fileName, string outputDir,
         IProgress<double>? progress, string? outputStem,
         Func<string, string, IProgress<double>?, string?, CancellationToken, SfdConvertResult> convertFile,
@@ -133,46 +134,70 @@ internal sealed class VideoConversionOperation : IExecutableOperation<VideoConve
         }
         var input = source.OpenRead(cancellationToken);
         ArchiveVideoTempFile? staged = null;
+        SfdConvertResult? result = null;
         Exception? failure = null;
-        var retainedInput = false;
         try
         {
             staged = ArchiveVideoTempFile.Write("ArchiveVideo", fileName, input, cancellationToken);
-            return convertFile(staged.Path, outputDir, progress, outputStem, cancellationToken);
+            result = convertFile(staged.Path, outputDir, progress, outputStem, cancellationToken);
         }
         catch (Exception error)
         {
             failure = error;
-            if (AudioProcessRetirement.HasRetirement(error))
-            {
-                var prerequisites = staged is null ? new MediaInputOwner(input) : new MediaInputOwner(staged, input);
-                AudioProcessRetirement.RetainPrerequisite(error, prerequisites);
-                retainedInput = true;
-                if (staged is not null)
-                {
-                    error.Data[PreparedInputPathDataKey] = staged.Path;
-                    staged = null;
-                }
-            }
-            throw;
         }
-        finally
+
+        var retirement = staged is null ? new MediaInputOwner(input) : new MediaInputOwner(staged, input);
+        var retainedInput = failure is not null && RetainConversionInput(failure, retirement, staged?.Path);
+
+        if (!retainedInput)
         {
-            staged?.Dispose();
-            if (!retainedInput)
+            try
             {
-                try
-                {
-                    input.Dispose();
-                }
-                catch (Exception cleanupFailure) when (failure is not null &&
-                    (failure.Data[StreamingMediaProcess.RetirementDataKey] is IAsyncDisposable ||
-                     failure.Data[InputRetirementDataKey] is IAsyncDisposable))
-                {
-                    RetainInputFailure(failure, cleanupFailure, new MediaInputOwner(input), null, null);
-                }
+                AssetInputRetirement.RetireOwner(retirement);
+            }
+            catch (Exception cleanupFailure)
+            {
+                failure ??= cleanupFailure;
+                RetainInputFailure(failure, cleanupFailure, retirement, staged?.Path, result);
             }
         }
+        if (failure is not null)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+        return result ?? throw new InvalidOperationException("Source video conversion returned no result.");
+    }
+
+    /// <summary>Appends private staging and cursor owners after every existing failed conversion prerequisite.</summary>
+    /// <param name="failure">The original converter or preparation failure whose markers are still being published.</param>
+    /// <param name="retirement">The exact private stage followed by its original cursor, neither disposed here.</param>
+    /// <param name="preparedPath">The completed filename-preserving stage, or null if preparation failed.</param>
+    /// <returns>Whether an existing prerequisite now retains these owners for explicit source-last retry.</returns>
+    /// <remarks>Process and input markers keep their required order; one object present in both is retained once.
+    /// No completed-failure projection is cached before all prerequisites have been published.</remarks>
+    private static bool RetainConversionInput(Exception failure, MediaInputOwner retirement, string? preparedPath)
+    {
+        if (failure.Data[InputRetirementDataKey] is IAsyncDisposable upstreamInput)
+        {
+            if (ReferenceEquals(upstreamInput, failure.Data[StreamingMediaProcess.RetirementDataKey]))
+            {
+                failure.Data[InputRetirementDataKey] = retirement;
+            }
+            else
+            {
+                RetainInputFailure(failure, failure, retirement, preparedPath, null);
+                return true;
+            }
+        }
+        else if (!AudioProcessRetirement.RetainPrerequisite(failure, retirement))
+        {
+            return false;
+        }
+        if (preparedPath is not null)
+        {
+            failure.Data[PreparedInputPathDataKey] = preparedPath;
+        }
+        return true;
     }
 
     /// <summary>Copies one archived SFD/Bink input through Shared's bounded staging before the existing path converter.</summary>

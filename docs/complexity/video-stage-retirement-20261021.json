@@ -1,0 +1,452 @@
+{
+  "schemaVersion": 1,
+  "scope": "NMT filename-preserving archive-video conversion retirement; affected callables only",
+  "recordedUtc": "2026-10-22T04:26:47.587Z",
+  "implementationQualified": false,
+  "buildsRun": false,
+  "testsRun": false,
+  "caseCount": 8,
+  "testMethodCount": 4,
+  "files": [
+    {
+      "id": "runtime",
+      "path": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Video/VideoConversionOperation.cs",
+      "sha256": "c58a079e3306dc6170fbf7111a657bd2acc6729549e4aba83e85f28e0762ea0d",
+      "bytes": 19636,
+      "previousUnmodifiedWorkingSha256": "cae483b028c150b51745b08e6561eb70247347d017929e3fa0b15b5e67c6a71a",
+      "scope": "One changed ConvertFromSource body and new RetainConversionInput helper; other source bodies unchanged; wrapper XML updated"
+    },
+    {
+      "id": "tests",
+      "path": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoConversionRetirementTests.cs",
+      "sha256": "0e9d7d3f3caaaa3074ebb8d04833811aa5c045d24606d944e6bfd17ae99af48c",
+      "bytes": 17278,
+      "scope": "Complete new authored test file"
+    }
+  ],
+  "callableCount": 22,
+  "callables": [
+    {
+      "id": "ConvertFromSource(source,fileName,outputDir,progress,outputStem,convertFile,cancellationToken)",
+      "file": "runtime",
+      "inputs": [
+        "N: encoded bytes staged",
+        "L: original names/output plan",
+        "C: converter work",
+        "R: existing retirement prerequisites"
+      ],
+      "time": "O(N + C + R) plus external filesystem/cleanup waits; one cleanup attempt only",
+      "space": "O(64KiB + L + R) managed staging/owner workspace; existing O(N) temporary stage disk",
+      "assumptions": [
+        "Borrowed source returns one privately owned cursor",
+        "Converter unwinds or publishes pending ownership before it throws",
+        "Known markers publish before cached caller lookup"
+      ],
+      "externalCosts": [
+        "existing source staging/read I/O",
+        "converter/encoder execution unchanged",
+        "stage/cursor close and exact file/directory deletion",
+        "default-scheduler retirement bridge when context-bound"
+      ],
+      "assessment": "Source-only; source-last retry and exception/result preservation reviewed; actual build/test results pending"
+    },
+    {
+      "id": "RetainConversionInput",
+      "file": "runtime",
+      "inputs": [
+        "original failure markers",
+        "one existing ordered private owner",
+        "optional completed path"
+      ],
+      "time": "O(1) marker composition",
+      "space": "O(1) wrappers/references plus the existing optional path",
+      "assumptions": [
+        "Single publishing operation mutates the original exception before external retirement lookup"
+      ],
+      "externalCosts": [],
+      "assessment": "No cleanup or cached projection occurs; both-marker identity is handled explicitly"
+    },
+    {
+      "id": "StageCleanupFailureRetainsNormalResultAndCursor",
+      "file": "tests",
+      "inputs": [
+        "fixed tiny input/output",
+        "at most two controlled existing prerequisites",
+        "fixed outcome/marker selectors",
+        "test-owned exact paths"
+      ],
+      "time": "O(1) fixed fixture work excluding filesystem/scheduler waits",
+      "space": "O(1) bounded fixture bytes, paths and owners",
+      "assumptions": [
+        "No encoder/native process is launched",
+        "Only the fixture-owned sentinel and private completed stage are removed"
+      ],
+      "externalCosts": [
+        "small private file creation/deletion",
+        "deliberate failed directory deletion",
+        "existing default-scheduler owner retirement"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "ThrownFailureRemainsPrimaryWhileStageBlocksCursor",
+      "file": "tests",
+      "inputs": [
+        "fixed tiny input/output",
+        "at most two controlled existing prerequisites",
+        "fixed outcome/marker selectors",
+        "test-owned exact paths"
+      ],
+      "time": "O(1) fixed fixture work excluding filesystem/scheduler waits",
+      "space": "O(1) bounded fixture bytes, paths and owners",
+      "assumptions": [
+        "No encoder/native process is launched",
+        "Only the fixture-owned sentinel and private completed stage are removed"
+      ],
+      "externalCosts": [
+        "small private file creation/deletion",
+        "deliberate failed directory deletion",
+        "existing default-scheduler owner retirement"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "ExistingPrerequisitesPrecedeStageAndCursorWithoutDuplicateRetirement",
+      "file": "tests",
+      "inputs": [
+        "fixed tiny input/output",
+        "at most two controlled existing prerequisites",
+        "fixed outcome/marker selectors",
+        "test-owned exact paths"
+      ],
+      "time": "O(1) fixed fixture work excluding filesystem/scheduler waits",
+      "space": "O(1) bounded fixture bytes, paths and owners",
+      "assumptions": [
+        "No encoder/native process is launched",
+        "Only the fixture-owned sentinel and private completed stage are removed"
+      ],
+      "externalCosts": [
+        "small private file creation/deletion",
+        "deliberate failed directory deletion",
+        "existing default-scheduler owner retirement"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "OriginalCursorCloseFailureRetainsResultAndRetriesAfterStage",
+      "file": "tests",
+      "inputs": [
+        "fixed tiny input/output",
+        "at most two controlled existing prerequisites",
+        "fixed outcome/marker selectors",
+        "test-owned exact paths"
+      ],
+      "time": "O(1) fixed fixture work excluding filesystem/scheduler waits",
+      "space": "O(1) bounded fixture bytes, paths and owners",
+      "assumptions": [
+        "No encoder/native process is launched",
+        "Only the fixture-owned sentinel and private completed stage are removed"
+      ],
+      "externalCosts": [
+        "small private file creation/deletion",
+        "deliberate failed directory deletion",
+        "existing default-scheduler owner retirement"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "AddForeignFile",
+      "file": "tests",
+      "inputs": [
+        "fixed tiny input/output",
+        "at most two controlled existing prerequisites",
+        "fixed outcome/marker selectors",
+        "test-owned exact paths"
+      ],
+      "time": "O(1) fixed fixture work excluding filesystem/scheduler waits",
+      "space": "O(1) bounded fixture bytes, paths and owners",
+      "assumptions": [
+        "No encoder/native process is launched",
+        "Only the fixture-owned sentinel and private completed stage are removed"
+      ],
+      "externalCosts": [
+        "small private file creation/deletion",
+        "deliberate failed directory deletion",
+        "existing default-scheduler owner retirement"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "AssertSourceBorrowed",
+      "file": "tests",
+      "inputs": [
+        "fixed tiny input/output",
+        "at most two controlled existing prerequisites",
+        "fixed outcome/marker selectors",
+        "test-owned exact paths"
+      ],
+      "time": "O(1) fixed fixture work excluding filesystem/scheduler waits",
+      "space": "O(1) bounded fixture bytes, paths and owners",
+      "assumptions": [
+        "No encoder/native process is launched",
+        "Only the fixture-owned sentinel and private completed stage are removed"
+      ],
+      "externalCosts": [
+        "small private file creation/deletion",
+        "deliberate failed directory deletion",
+        "existing default-scheduler owner retirement"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "RetireFinallyAsync",
+      "file": "tests",
+      "inputs": [
+        "fixed tiny input/output",
+        "at most two controlled existing prerequisites",
+        "fixed outcome/marker selectors",
+        "test-owned exact paths"
+      ],
+      "time": "O(1) fixed fixture work excluding filesystem/scheduler waits",
+      "space": "O(1) bounded fixture bytes, paths and owners",
+      "assumptions": [
+        "No encoder/native process is launched",
+        "Only the fixture-owned sentinel and private completed stage are removed"
+      ],
+      "externalCosts": [
+        "small private file creation/deletion",
+        "deliberate failed directory deletion",
+        "existing default-scheduler owner retirement"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "callback@40",
+      "line": 40,
+      "file": "tests",
+      "inputs": [
+        "fixed captured fixture state and one callback invocation"
+      ],
+      "time": "O(1) bounded assertions/fixture I/O or one owner disposal",
+      "space": "O(1)",
+      "assumptions": [
+        "Invoked only by the fixed fixture method or deterministic converter/retirement seam"
+      ],
+      "externalCosts": [
+        "bounded fixture filesystem/assertion work"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "callback@41",
+      "line": 41,
+      "file": "tests",
+      "inputs": [
+        "fixed captured fixture state and one callback invocation"
+      ],
+      "time": "O(1) bounded assertions/fixture I/O or one owner disposal",
+      "space": "O(1)",
+      "assumptions": [
+        "Invoked only by the fixed fixture method or deterministic converter/retirement seam"
+      ],
+      "externalCosts": [
+        "bounded fixture filesystem/assertion work"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "callback@72",
+      "line": 72,
+      "file": "tests",
+      "inputs": [
+        "fixed captured fixture state and one callback invocation"
+      ],
+      "time": "O(1) bounded assertions/fixture I/O or one owner disposal",
+      "space": "O(1)",
+      "assumptions": [
+        "Invoked only by the fixed fixture method or deterministic converter/retirement seam"
+      ],
+      "externalCosts": [
+        "one deliberately successful/failing owner disposal"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "callback@109",
+      "line": 109,
+      "file": "tests",
+      "inputs": [
+        "fixed captured fixture state and one callback invocation"
+      ],
+      "time": "O(1) bounded assertions/fixture I/O or one owner disposal",
+      "space": "O(1)",
+      "assumptions": [
+        "Invoked only by the fixed fixture method or deterministic converter/retirement seam"
+      ],
+      "externalCosts": [
+        "bounded fixture filesystem/assertion work"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "callback@110",
+      "line": 110,
+      "file": "tests",
+      "inputs": [
+        "fixed captured fixture state and one callback invocation"
+      ],
+      "time": "O(1) bounded assertions/fixture I/O or one owner disposal",
+      "space": "O(1)",
+      "assumptions": [
+        "Invoked only by the fixed fixture method or deterministic converter/retirement seam"
+      ],
+      "externalCosts": [
+        "bounded fixture filesystem/assertion work"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "callback@169",
+      "line": 169,
+      "file": "tests",
+      "inputs": [
+        "fixed captured fixture state and one callback invocation"
+      ],
+      "time": "O(1) bounded assertions/fixture I/O or one owner disposal",
+      "space": "O(1)",
+      "assumptions": [
+        "Invoked only by the fixed fixture method or deterministic converter/retirement seam"
+      ],
+      "externalCosts": [
+        "bounded fixture filesystem/assertion work"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "callback@183",
+      "line": 183,
+      "file": "tests",
+      "inputs": [
+        "fixed captured fixture state and one callback invocation"
+      ],
+      "time": "O(1) bounded assertions/fixture I/O or one owner disposal",
+      "space": "O(1)",
+      "assumptions": [
+        "Invoked only by the fixed fixture method or deterministic converter/retirement seam"
+      ],
+      "externalCosts": [
+        "bounded fixture filesystem/assertion work"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "callback@200",
+      "line": 200,
+      "file": "tests",
+      "inputs": [
+        "fixed captured fixture state and one callback invocation"
+      ],
+      "time": "O(1) bounded assertions/fixture I/O or one owner disposal",
+      "space": "O(1)",
+      "assumptions": [
+        "Invoked only by the fixed fixture method or deterministic converter/retirement seam"
+      ],
+      "externalCosts": [
+        "bounded fixture filesystem/assertion work"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "callback@201",
+      "line": 201,
+      "file": "tests",
+      "inputs": [
+        "fixed captured fixture state and one callback invocation"
+      ],
+      "time": "O(1) bounded assertions/fixture I/O or one owner disposal",
+      "space": "O(1)",
+      "assumptions": [
+        "Invoked only by the fixed fixture method or deterministic converter/retirement seam"
+      ],
+      "externalCosts": [
+        "bounded fixture filesystem/assertion work"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "callback@219",
+      "line": 219,
+      "file": "tests",
+      "inputs": [
+        "fixed captured fixture state and one callback invocation"
+      ],
+      "time": "O(1) bounded assertions/fixture I/O or one owner disposal",
+      "space": "O(1)",
+      "assumptions": [
+        "Invoked only by the fixed fixture method or deterministic converter/retirement seam"
+      ],
+      "externalCosts": [
+        "one deliberately successful/failing owner disposal"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "callback@239",
+      "line": 239,
+      "file": "tests",
+      "inputs": [
+        "fixed captured fixture state and one callback invocation"
+      ],
+      "time": "O(1) bounded assertions/fixture I/O or one owner disposal",
+      "space": "O(1)",
+      "assumptions": [
+        "Invoked only by the fixed fixture method or deterministic converter/retirement seam"
+      ],
+      "externalCosts": [
+        "one deliberately successful/failing owner disposal"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "callback@274",
+      "line": 274,
+      "file": "tests",
+      "inputs": [
+        "fixed captured fixture state and one callback invocation"
+      ],
+      "time": "O(1) bounded assertions/fixture I/O or one owner disposal",
+      "space": "O(1)",
+      "assumptions": [
+        "Invoked only by the fixed fixture method or deterministic converter/retirement seam"
+      ],
+      "externalCosts": [
+        "bounded fixture filesystem/assertion work"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    },
+    {
+      "id": "callback@275",
+      "line": 275,
+      "file": "tests",
+      "inputs": [
+        "fixed captured fixture state and one callback invocation"
+      ],
+      "time": "O(1) bounded assertions/fixture I/O or one owner disposal",
+      "space": "O(1)",
+      "assumptions": [
+        "Invoked only by the fixed fixture method or deterministic converter/retirement seam"
+      ],
+      "externalCosts": [
+        "bounded fixture filesystem/assertion work"
+      ],
+      "assessment": "Authored and source-reviewed; unexecuted"
+    }
+  ],
+  "reviewInvalidation": "Any source change invalidates affected records. Prior whole-file hash reviews are not current for these two changed bodies; no unchanged-body review is inferred.",
+  "acceptanceGaps": [
+    "Serial Full runtime/Tests/Windows builds",
+    "Exact focused portable regressions",
+    "Actual source/PE/PDB binding and affected diagnostics",
+    "Native GUI replacement/shutdown and complete media/consumer acceptance"
+  ]
+}
