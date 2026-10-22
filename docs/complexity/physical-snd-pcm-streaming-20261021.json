@@ -1,0 +1,150 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-22T03:46:36.038Z",
+  "baseCommit": "cea2b42a5415cb3fca6bacacc4e1ce5fef23061e",
+  "sharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "scope": "Ten changed or new runtime methods, two path-facade callbacks, five new test methods, four test helpers and one test callback. This is not a whole-repository M6 clearance.",
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/PhysicalWaveConversion.cs",
+      "sourceSha256": "009bb315927885b894d6ddb21df0d9ca1086f8dd029dae75e15a6ce1d8ea081f",
+      "byteLength": 2778
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/Thug2PcSndDecoder.cs",
+      "sourceSha256": "6a9309e63e144097f775498b958153f4c9295a09a63f22840770927bce7ed92f",
+      "byteLength": 22142
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxPcmDecoder.cs",
+      "sourceSha256": "31065391365ad0fdbd3c95435bf39af46739a86833e6a7ab68a6fdde131e4cc6",
+      "byteLength": 21626
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/PhysicalSndPcmConversionTests.cs",
+      "sourceSha256": "8ffec6e2b4eada76ea5dd2b608a4f2f988bd5cfd6223331cda9dbbdc4dda6064",
+      "byteLength": 13252
+    }
+  ],
+  "counts": {
+    "runtimeMethods": 10,
+    "runtimeCallbacks": 2,
+    "testMethods": 5,
+    "testHelpers": 4,
+    "testCallbacks": 1,
+    "reviewedCallableBodies": 22,
+    "newCases": 10
+  },
+  "inputDefinitions": {
+    "E": "Complete physical encoded input extent, including opaque trailing bytes; captured under Array.MaxLength.",
+    "R": "RIFF metadata traversal bounded by the admitted encoded extent.",
+    "S": "Exact admitted decoded mono or interleaved sample count.",
+    "B": "Complete Xbox blocks; channel count C is one or two.",
+    "W": "At most64KiB encoded validation/PCM windows. SND has32768sample windows.",
+    "T": "New test fixtures bounded at8MiB physical extent or1025Xboxblocks; only small fixture prefixes are materialized.",
+    "external": "Filesystem creation/read/write/flush/close, SHA256/runtime implementation, existing ownership locks/retries, operating-system cache, GC and external latency are separate costs."
+  },
+  "preservation": {
+    "publicSignatures": true,
+    "sourceConversionMethodsUnchanged": true,
+    "decodeMathUnchanged": true,
+    "byteOverloadSpanAdmissionUnchanged": true,
+    "fullPhysicalReadBeforeOutput": true,
+    "originalClosedBeforeOutput": true,
+    "samePathInputOutputSupported": true,
+    "allXboxBlockHeadersPreflighted": true,
+    "absoluteBlockDiagnostics": true,
+    "directOverwriteAndPartialOutput": true,
+    "decoderOutputCaps": true,
+    "sharedSourceAndPinUnchanged": true
+  },
+  "behaviorDeltas": [
+    "Encoded input is now a Shared delete-on-close processing snapshot, adding O(E) temporary write/hash/read work instead of an input-sized managed array.",
+    "Existing pending input/snapshot retirement markers propagate rather than being normalized into an ownerless ErrorMessage; final cleanup may retain an already completed operation result.",
+    "Explicit snapshot overflow/temp-I/O failures replace incidental prior complete-array allocation failures. No playback, process-memory, throughput, native or consumer acceptance claim."
+  ],
+  "callables": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/PhysicalWaveConversion.cs",
+      "names": [
+        "PhysicalWaveConversion.Execute"
+      ],
+      "time": "O(E + callback cost + retirement cost); complete capture precedes callback, one owned snapshot retirement boundary.",
+      "space": "Shared fixed64KiB capture buffer plus fixed owner/exception state; O(E) delete-on-close processing disk.",
+      "assumptions": [
+        "Callback completes synchronously and borrows its cursor only until return.",
+        "Existing PrepareSnapshot closes the original before decoder admission; RetireSnapshot preserves primary errors and ordered retryable prerequisites.",
+        "GetRetirement is consulted only after marker publication, retaining the original exception by ExceptionDispatchInfo."
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/Thug2PcSndDecoder.cs",
+      "names": [
+        "Thug2PcSndDecoder.ConvertToWav(string,string)",
+        "Thug2PcSndDecoder.ConvertToWav physical callback",
+        "Thug2PcSndDecoder.ConvertToWav(byte[],string,string)",
+        "Thug2PcSndDecoder.ConvertPreparedToWav",
+        "Thug2PcSndDecoder.WriteDirectWave"
+      ],
+      "time": "Physical O(E+R+S); byte route O(R+S), excluding external I/O latency. One direct writer invocation after unchanged ordered admission.",
+      "space": "Physical encoded capture O(1) working memory/O(E) temporary disk; byte array remains caller-owned. Existing SND conversion scratch<=147456bytes plus fixed state.",
+      "assumptions": [
+        "Input snapshot is complete, zero-based and retained while decoding.",
+        "Leaf stem, SND declared-versus-actual extent, zero samples and original PCM cap precede output admission.",
+        "Existing WriteDecodedSamples retains predictor/index/odd-nibble behavior; output File.Create retains direct failure policy."
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxPcmDecoder.cs",
+      "names": [
+        "XboxPcmDecoder.ConvertToWav(string,string)",
+        "XboxPcmDecoder.ConvertToWav physical callback",
+        "XboxPcmDecoder.ConvertToWav(byte[],string,string)",
+        "XboxPcmDecoder.ConvertPreparedToWav",
+        "XboxPcmDecoder.ValidateBlockHeaders",
+        "XboxPcmDecoder.WriteDirectWave"
+      ],
+      "time": "Physical O(E+R+B*C+S); byte O(R+B*C+S). Physical block preflight adds one bounded read pass before output.",
+      "space": "Header workspace<=65536bytes; complete integral blocks only. Existing decode windows remain bounded; total short-array allocations still scale with S. Physical processing disk O(E).",
+      "assumptions": [
+        "Existing TryGetUsablePayload admits blockAlign36or72 and nonempty complete blocks before preflight division/allocation.",
+        "Each preflight window is an integral multiple of blockAlign and advances original firstBlockIndex.",
+        "Original ValidateHeaders supplies exact first diagnostic; writer-format checks still precede PCM-byte cap/directory/File.Create."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/PhysicalSndPcmConversionTests.cs",
+      "names": [
+        "PhysicalConversionWritesExactWaveAndDirectlyOverwrites",
+        "PhysicalConversionAllowsIdenticalInputAndOutputPath",
+        "InvalidLateXboxHeaderPrecedesOutputAndPreservesPriorDestination",
+        "MissingPhysicalInputDoesNotCreateOutput",
+        "MissingPhysicalInputDoesNotCreateOutput File.ReadAllBytes callback",
+        "WarmedPhysicalConversionDoesNotAllocateCompleteOpaqueInput",
+        "PackedSource",
+        "ExpectedWave",
+        "ConvertPhysical",
+        "AssertReleased"
+      ],
+      "time": "O(T+tested conversion cost); fixtures are finitely bounded, no corpus walk or forced GC. Missing-file callback has only an absent path.",
+      "space": "O(1025*36) maximum authored fixture array;8MiB inputs use SetLength/tiny writes. Expected PCM/WAV materialization is small. Production allocation interval excludes fixture setup, warmup, assertions and asynchronous continuations.",
+      "assumptions": [
+        "Independent SND samples1,1,11,16 and Xbox64constant1234 samples feed the existing exact WAV writer oracle.",
+        "SND large-tail declaration16MiB exceeds complete8MiB actual length while decoded-byte field remains8.",
+        "Warmed<2MiB assertion is unexecuted, not an observed memory/performance result.",
+        "Exclusive handle access is checked only after completed calls; existing test directory disposal removes all fixture outputs."
+      ]
+    }
+  ],
+  "validation": {
+    "sourceDiffReviewed": true,
+    "whitespaceCheck": "Scoped tracked-source diff --check clean; no compiler run.",
+    "sdkBuildsRun": false,
+    "testsRun": false,
+    "nativeOrGuiRun": false,
+    "actualAllocationObservation": null
+  },
+  "invalidation": "Any change to a sealed source invalidates that file review and affected callable conclusions. Historical source-specific qualification records are not rewritten."
+}

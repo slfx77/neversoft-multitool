@@ -1,0 +1,151 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-22T03:57:49.054Z",
+  "baseCommit": "cea2b42a5415cb3fca6bacacc4e1ce5fef23061e",
+  "sharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "scope": "Seven changed/new runtime methods and seven callbacks, including relocated existing producers; six new test methods/six helpers/four callbacks. No whole-repository M6 clearance.",
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XaDecoder.cs",
+      "sourceSha256": "3cd4672b506e9a62c6a07a6f8b27e1e6ae1e32333839892962f30b2644e4fd1a",
+      "byteLength": 19729
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XaStreamConverter.cs",
+      "sourceSha256": "8c084663caecccb795ae52fc8fe02e9d0c468ee2f36bfe29d6809b931580247e",
+      "byteLength": 19622
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/PhysicalXaConversionTests.cs",
+      "sourceSha256": "a746a15fc870ff1d09ededca0c3ca19fcf501ec058e8d0315c330ac78e95dd8d",
+      "byteLength": 16581
+    }
+  ],
+  "reusedPhysicalAdapter": {
+    "path": "src/NeversoftMultitool/Core/Formats/Audio/PhysicalWaveConversion.cs",
+    "sourceSha256": "009bb315927885b894d6ddb21df0d9ca1086f8dd029dae75e15a6ce1d8ea081f",
+    "changed": false,
+    "review": "physical-snd-pcm-streaming-20261021.json"
+  },
+  "counts": {
+    "runtimeMethods": 7,
+    "runtimeCallbacks": 7,
+    "testMethods": 6,
+    "testHelpers": 6,
+    "testCallbacks": 4,
+    "reviewedCallableBodies": 30,
+    "newCases": 11
+  },
+  "inputDefinitions": {
+    "E": "Full physical encoded extent, including all sector headers, under existing Array.MaxLength capture cap.",
+    "N": "Complete normalized2336-byte sectors or128-byte raw groups.",
+    "C": "Distinct 8-bit channel identities, at most256.",
+    "S": "Complete interleaved decoded sample count for the emitted channels.",
+    "P": "Destination/stem path length; output layout metadata stores at mostC names.",
+    "F": "New tests use at most2MiB physical sparse input; complete oracle arrays are only the existing small authored fixtures.",
+    "external": "Temporary storage/hash/runtime operations, filesystem latency/cache, allocation retention and existing cleanup locks/retries are outside process-memory or speed claims."
+  },
+  "preservation": {
+    "legacyByteOverloadUnchanged": true,
+    "legacyDecodeSectoredAndDecodeRawUnchanged": true,
+    "decodeKernelsUnchanged": true,
+    "sourceTransactionalWriterRetained": true,
+    "sourceCancellationAndErrorRestorationRetained": true,
+    "completePhysicalCaptureBeforeOutput": true,
+    "originalInputClosedBeforeOutput": true,
+    "samePathPhysicalConversion": true,
+    "repeatedSubheaderAndRawFallback": true,
+    "firstChannelCodingAndAscendingNames": true,
+    "zeroPartialCountAndEarlierCompletedFiles": true,
+    "outputByteCapBeforeDirectOutput": true,
+    "pinDependenciesAndSharedSourceUnchanged": true
+  },
+  "behaviorDeltas": [
+    "Physical route now uses O(E) delete-on-close encoded processing disk/hash work instead of a complete encoded array and whole PCM lists.",
+    "Bounded sector decoding rereads headers by channel, conservatively O(C*E+S), with metadata O(C*P); C<=256.",
+    "Temporary read failures after direct output opens can leave a partial current WAV; known pending retirement propagates with existing markers instead of losing its owner.",
+    "Byte compatibility input/PCM storage remains unchanged; no global bounded-memory, performance, codec-fidelity, playback or platform acceptance claim."
+  ],
+  "callables": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XaDecoder.cs",
+      "names": [
+        "XaDecoder.ConvertToWav(string,string)",
+        "XaDecoder.ConvertToWav physical callback"
+      ],
+      "time": "O(E + bounded converter + retirement); full capture and original cursor closure precede output.",
+      "space": "Shared fixed64KiB capture buffer plus fixed state; O(E) temporary encoded disk.",
+      "assumptions": [
+        "Existing PhysicalWaveConversion owns completed capture/cleanup and normalizes ordinary failures.",
+        "Physical basename remains filename-derived; callback is synchronous and borrows only the completed snapshot."
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XaStreamConverter.cs",
+      "names": [
+        "XaStreamConverter.ConvertToWav",
+        "XaStreamConverter.ConvertToWav writer callback",
+        "XaStreamConverter.ConvertPhysicalToWav",
+        "XaStreamConverter.ConvertCore",
+        "XaStreamConverter.ConvertCore ordering callback",
+        "XaStreamConverter.ConvertCore channel producer callback",
+        "XaStreamConverter.ConvertCore raw producer callback",
+        "XaStreamConverter.WriteWave",
+        "XaStreamConverter.WriteWave stage callback",
+        "XaStreamConverter.WriteWave output callback",
+        "XaStreamConverter.ValidateSampleCount",
+        "XaStreamConverter.WriteDirectWave"
+      ],
+      "time": "O(N + C*N + S + C*P) metadata, header rereads and decoding; conservative O(C*E+S+C*P), excluding external latency.",
+      "space": "O(C*P) channel/path metadata with C<=256, fixed sector/group/PCM/list/history windows; no complete physical input/PCM array. Direct output O(S) disk, source stage policy unchanged.",
+      "assumptions": [
+        "ReadChannels, WriteChannel, WriteRaw, WriteSamples and XaDecoder kernels are unchanged.",
+        "Writer callback preserves route-specific ownership and runs each producer synchronously before returning.",
+        "Factored PCM cap retains checked multiplication, Array.MaxLength bound and original samples parameter diagnostic.",
+        "Source writer still uses its exact original transaction/MediaOutputFileWriter callbacks and retirement key.",
+        "Physical writer admits fixed format/byte cap before directory/File.Create; rate/channels derive from unchanged coding rules.",
+        "Input snapshot is immutable for decoding; original file has already closed before same-path output admission."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/PhysicalXaConversionTests.cs",
+      "names": [
+        "PhysicalConversionMatchesLegacyBytesAndFirstCoding",
+        "RepeatedSubheaderMismatchPreservesLegacyFallback",
+        "RepeatedSubheaderMismatchPreservesLegacyFallback fixture callback",
+        "PhysicalConversionAllowsIdenticalInputAndOutputPath",
+        "BlockedLaterChannelRetainsEarlierDirectOutputAndLegacyZeroCount",
+        "BlockedLaterChannelRetainsEarlierDirectOutputAndLegacyZeroCount File.Create callback",
+        "MissingInputDoesNotCreateOutput",
+        "MissingInputDoesNotCreateOutput File.ReadAllBytes callback",
+        "WarmedRawConversionDoesNotAllocateCompleteInputOrPcm",
+        "AssertEquivalentOutputs",
+        "AssertExpectedFormats",
+        "AssertWaveFormat",
+        "Files",
+        "Files relative-path callback",
+        "ReadSample",
+        "AssertReleased"
+      ],
+      "time": "O(F + actual conversion + bounded small oracle conversion); private fixture trees are finitely bounded. No unbounded corpus walk or forced GC.",
+      "space": "Small authored arrays/oracle outputs only;2MiB input is SetLength plus128bytes, large output sampled by header/coordinates rather than materialized.",
+      "assumptions": [
+        "Legacy byte converter remains an independent orchestration/storage reference, not independent proof of unchanged codec math.",
+        "Explicit rate/channels/names and sample-coordinate assertions supplement byte-oracle parity.",
+        "Warmed<1MiB allocation assertion is authored/unexecuted;7340076byte output/samples are test expectations, not observed artifacts.",
+        "Failure fixture blocks ch05 while ch02 is complete and ch07 remains absent; original zero partial-count result is retained.",
+        "All inputs/outputs are isolated under existing test-owned directories; exclusive handles prove return-time closure after execution."
+      ]
+    }
+  ],
+  "validation": {
+    "sourceDiffReviewed": true,
+    "sdkBuildsRun": false,
+    "testsRun": false,
+    "nativeOrGuiRun": false,
+    "actualAllocationObservation": null
+  },
+  "invalidation": "A sealed source change invalidates its affected callable review. Historical scoped qualification remains tied to its original source; this record is not runtime evidence."
+}

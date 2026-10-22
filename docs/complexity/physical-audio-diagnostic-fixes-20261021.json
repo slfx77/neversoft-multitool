@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-22T04:41:55.346Z",
+  "state": "SOURCE_REVIEWED_CURRENT_BUILD_PENDING",
+  "priorBatchPlanSha256": "99a609d6d1fedc5679ea8670fe6050c5a0e862594fd5323264cdc4b097641a64",
+  "observedRuntime": {
+    "warnings": 315,
+    "errors": 0,
+    "newDiagnostics": [
+      "NdsAudioDecoder.cs:S4136",
+      "XaStreamConverter.cs:CA1068"
+    ],
+    "componentQualified": false
+  },
+  "files": [
+    {
+      "path": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/NdsAudioDecoder.cs",
+      "sha256": "ecef2b3d1b0ef8d411ed7176bf62b8455dec1ca642f29c71509e8a20662d6b30",
+      "previousSha256": "65ebedace96c42e090f648d8b049a41c52d8a4b70ded5836205a875cc09c569c",
+      "reverseDeclaredEditReconstructsPreviousBytes": true,
+      "change": "Move unchanged private ConvertCapturedToWav block after the two public overloads.",
+      "affectedCallables": [
+        "ConvertToWav(string,string)",
+        "ConvertToWav(byte[],string,string)",
+        "ConvertCapturedToWav"
+      ],
+      "timeAndSpace": "Unchanged; exact method bodies retained.",
+      "existingReview": {
+        "path": "C:/dev/Multitool/NeversoftMultitool/docs/complexity/physical-nds-streaming-20261021.json",
+        "sha256": "ebd1e65f620194e21a5fb2df375a7ee4c79a6400b08fa080a7f37303f91c81fd"
+      }
+    },
+    {
+      "path": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/Core/Formats/Audio/XaStreamConverter.cs",
+      "sha256": "e08bf38bace119f835096ba523cf816f2589c88b958db19de3fb61890996afed",
+      "previousSha256": "8c084663caecccb795ae52fc8fe02e9d0c468ee2f36bfe29d6809b931580247e",
+      "reverseDeclaredEditReconstructsPreviousBytes": true,
+      "change": "Put private ConvertCore token last; two callers forward same callback/token; XML parameter order follows declaration.",
+      "affectedCallables": [
+        "ConvertCore",
+        "ConvertToWav",
+        "ConvertPhysicalToWav"
+      ],
+      "timeAndSpace": "Unchanged O(channels*input+samples), fixed windows, at most256channel identities and existing O(input) temporary disk/codec I/O.",
+      "existingReview": {
+        "path": "C:/dev/Multitool/NeversoftMultitool/docs/complexity/physical-xa-streaming-20261021.json",
+        "sha256": "d1aa79f6f7cab2a07de25cce4eae2bb5030f905a248c35eb0ece7da0fc615856"
+      }
+    },
+    {
+      "path": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Archives/JamdatStreamedInputTests.cs",
+      "sha256": "b7c23e9f22567acb6609e97ca292b22564171959b3d2e1cf4b504d60e9a27b31",
+      "previousSha256": "a5d19e194b0dbc9c9bda7cb264d6431df684c565468dfe99a083a986563f42c0",
+      "affectedCallables": [
+        "AssertBorrowedCursors"
+      ],
+      "change": "Use exact array parameter and Length; every existing caller already supplies the same array.",
+      "timeAndSpace": "Unchanged O(chunk count) assertions/O(1) extra workspace; no parser or fixture changes.",
+      "existingReview": {
+        "path": "C:/dev/Multitool/NeversoftMultitool/docs/complexity/jamdat-streaming-20261021.json",
+        "sha256": "8096d9fea6ce1858354c580418de779a73ec07d66cf61a30ac589bb6f5be5851"
+      }
+    },
+    {
+      "path": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Audio/PhysicalXaConversionTests.cs",
+      "sha256": "771de2aa12983731c7fd314b0a579dab98bf09582850359889e07e818f2c54da",
+      "previousSha256": "a746a15fc870ff1d09ededca0c3ca19fcf501ec058e8d0315c330ac78e95dd8d",
+      "affectedCallables": [
+        "ExpectedSingleOutputNames field initializer",
+        "existing exact single-output filename assertion"
+      ],
+      "change": "Retain the same one-element expected filename array in a private static readonly field.",
+      "timeAndSpace": "O(1) fixed field initialization; one constant-size array per type instead of one per assertion call. No measured allocation claim.",
+      "existingReview": {
+        "path": "C:/dev/Multitool/NeversoftMultitool/docs/complexity/physical-xa-streaming-20261021.json",
+        "sha256": "d1aa79f6f7cab2a07de25cce4eae2bb5030f905a248c35eb0ece7da0fc615856"
+      }
+    },
+    {
+      "path": "C:/dev/Multitool/NeversoftMultitool/tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoConversionRetirementTests.cs",
+      "sha256": "5616935a8f668a28d93d39e045e5e15be582e3c550a126fc9f1ae545e9bb1309",
+      "previousSha256": "0e9d7d3f3caaaa3074ebb8d04833811aa5c045d24606d944e6bfd17ae99af48c",
+      "affectedCallables": [
+        "StageCleanupFailureRetainsNormalResultAndCursor"
+      ],
+      "change": "Await two direct async-test reads with the original test token; expected bytes/cases/callbacks unchanged.",
+      "timeAndSpace": "O(1) fixed three-byte fixture reads and task bookkeeping; filesystem/scheduling external cost unchanged.",
+      "existingReview": {
+        "path": "C:/dev/Multitool/NeversoftMultitool/docs/complexity/video-stage-retirement-20261021.json",
+        "sha256": "bf299277cd9a7c3605eb3f7c5309679504533a25798dd513ee0546998ad93dcb"
+      }
+    }
+  ],
+  "newCallables": 0,
+  "qualification": {
+    "runtimeRebuild": false,
+    "testsRebuild": false,
+    "windowsBuild": false,
+    "testsRun": false,
+    "reasonForThreeBuilds": "Runtime has two repaired findings; Tests has four repaired findings and cannot be retained; Windows did not run."
+  },
+  "limitations": [
+    "Source equivalence is not a current build or passing test.",
+    "Old99a609d6 receipts retain their actual source hashes and intentional guard stop."
+  ],
+  "refreshedUtc": "2026-10-22T04:44:17.035Z",
+  "scope": "Combined NMT source-only diagnostic repair addendum; previous records remain source-specific",
+  "observedTests": {
+    "warnings": 648,
+    "errors": 0,
+    "newDiagnostics": [
+      "JamdatStreamedInputTests.cs:410 CA1859",
+      "PhysicalXaConversionTests.cs:260 CA1861",
+      "ArchiveVideoConversionRetirementTests.cs:64 S6966",
+      "ArchiveVideoConversionRetirementTests.cs:82 S6966"
+    ],
+    "retainedForExecution": false
+  },
+  "newFieldInitializersReviewed": 1
+}

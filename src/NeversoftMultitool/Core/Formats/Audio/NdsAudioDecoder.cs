@@ -17,20 +17,17 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// </summary>
 public static class NdsAudioDecoder
 {
+    /// <summary>Converts a fully captured physical DS wave without complete encoded or decoded arrays.</summary>
+    /// <param name="inputPath">The original input, fully read and closed before decoder or output admission.</param>
+    /// <param name="outputDir">The existing direct-overwrite destination, including the original input path.</param>
+    /// <returns>The existing success, empty/foreign skip or ordinary codec/output failure result.</returns>
+    /// <remarks>Existing bounded decoders validate the complete captured wave into Stream.Null before output opens.
+    /// Temporary disk grows with encoded input, and decoding runs twice to preserve pre-output codec failures.
+    /// The path API's ordinary input error filter remains distinct from the byte decoder's error filter.</remarks>
     public static AudioConvertResult ConvertToWav(string inputPath, string outputDir)
-    {
-        try
-        {
-            return ConvertToWav(
-                File.ReadAllBytes(inputPath),
-                Path.GetFileNameWithoutExtension(inputPath),
-                outputDir);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return new AudioConvertResult { ErrorMessage = ex.Message };
-        }
-    }
+        => PhysicalWaveConversion.Execute(inputPath,
+            input => ConvertCapturedToWav(input, Path.GetFileNameWithoutExtension(inputPath), outputDir),
+            static failure => failure is IOException or UnauthorizedAccessException);
 
     public static AudioConvertResult ConvertToWav(byte[] data, string stem, string outputDir)
     {
@@ -82,6 +79,56 @@ public static class NdsAudioDecoder
 
             Directory.CreateDirectory(outputDir);
             WavWriter.WritePcm16(Path.Combine(outputDir, stem + ".wav"), sampleRate, channels, samples);
+            return new AudioConvertResult { Success = true, SamplesWritten = 1 };
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException
+                                       or OverflowException or UnauthorizedAccessException)
+        {
+            return new AudioConvertResult { ErrorMessage = ex.Message };
+        }
+    }
+
+    /// <summary>Runs the original DS format selection and direct output policy over a complete physical snapshot.</summary>
+    /// <param name="input">The completed zero-based snapshot, borrowed after its original input has closed.</param>
+    /// <param name="stem">The original filename-derived output stem.</param>
+    /// <param name="outputDir">The original direct WAV destination.</param>
+    /// <returns>The byte API's existing format, empty, error or one-file success result.</returns>
+    /// <remarks>The first bounded pass validates every codec block before an existing destination can be truncated.
+    /// A later temporary-read or output failure may leave the current direct WAV partial. Existing source-based
+    /// conversion remains transactional and prepared byte conversion remains unchanged.</remarks>
+    private static AudioConvertResult ConvertCapturedToWav(Stream input, string stem, string outputDir)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(stem) || stem.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            {
+                return new AudioConvertResult { ErrorMessage = "Output stem must be a plain file-name stem." };
+            }
+
+            Span<byte> prefix = stackalloc byte[512];
+            var prefixLength = (int)Math.Min(input.Length, prefix.Length);
+            input.ReadExactly(prefix[..prefixLength]);
+            var media = ReadNdsSource(input, prefix[..prefixLength], CancellationToken.None);
+            if (media is null)
+            {
+                return new AudioConvertResult
+                {
+                    Skipped = true,
+                    ErrorMessage = "Not a Nitro SWAV or STRM wave, or a .hwas stream"
+                };
+            }
+
+            var descriptor = media.Value;
+            ValidatePcm16SampleCount(descriptor.Frames * descriptor.Channels);
+            descriptor.WritePcm(Stream.Null);
+            if (descriptor.Frames == 0)
+            {
+                return new AudioConvertResult { Skipped = true, ErrorMessage = "Wave carries no samples" };
+            }
+            Directory.CreateDirectory(outputDir);
+            using var output = File.Create(Path.Combine(outputDir, stem + ".wav"));
+            WavWriter.WritePcm16Header(output, descriptor.SampleRate, descriptor.Channels, descriptor.Frames);
+            descriptor.WritePcm(output);
             return new AudioConvertResult { Success = true, SamplesWritten = 1 };
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException
@@ -195,8 +242,13 @@ public static class NdsAudioDecoder
         if (HwasStream.IsHwas(prefix))
         {
             var header = HwasStream.ParseHeader(prefix, input.Length);
+            var dataOffset = prefix.Length;
             return (header.SampleRate, header.Channels, (long)header.DataBytes * 2 / header.Channels,
-                writer => HwasStream.WritePcm16(input, writer, header.BlockSize, header.DataBytes, cancellationToken));
+                writer =>
+                {
+                    input.Position = dataOffset;
+                    HwasStream.WritePcm16(input, writer, header.BlockSize, header.DataBytes, cancellationToken);
+                });
         }
         return null;
     }

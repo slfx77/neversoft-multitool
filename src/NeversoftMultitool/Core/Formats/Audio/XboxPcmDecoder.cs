@@ -19,20 +19,16 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// </summary>
 public static class XboxPcmDecoder
 {
+    /// <summary>Converts a completely captured physical Xbox PCM input without a complete encoded array.</summary>
+    /// <param name="inputPath">The input fully read and closed before every block header and output are admitted.</param>
+    /// <param name="outputDir">The existing direct-overwrite destination, including the original input path.</param>
+    /// <returns>The existing ordinary error result or one completed WAV counted as one sample.</returns>
+    /// <remarks>Shared's temporary snapshot preserves full input admission and same-path conversion. Temporary disk
+    /// and hashing grow with encoded input; failed input/snapshot retirement propagates through existing markers.
+    /// All integral block headers still validate before creating directories or truncating an existing output.</remarks>
     public static AudioConvertResult ConvertToWav(string inputPath, string outputDir)
-    {
-        try
-        {
-            return ConvertToWav(
-                File.ReadAllBytes(inputPath),
-                Path.GetFileNameWithoutExtension(inputPath),
-                outputDir);
-        }
-        catch (Exception ex)
-        {
-            return new AudioConvertResult { ErrorMessage = ex.Message };
-        }
-    }
+        => PhysicalWaveConversion.Execute(inputPath, input => ConvertPreparedToWav(input,
+            Path.GetFileNameWithoutExtension(inputPath), outputDir));
 
     /// <summary>Converts supplied Xbox ADPCM bytes through bounded decode windows after complete header admission.</summary>
     /// <param name="data">Borrowed complete encoded bytes, left unchanged without opening an original source.</param>
@@ -72,26 +68,91 @@ public static class XboxPcmDecoder
                 return new AudioConvertResult { ErrorMessage = "No audio samples decoded" };
             }
 
-            var destination = Path.Combine(outputDir, $"{stem}.wav");
-            // Preserve the existing exact writer's format diagnostics before its separate PCM byte cap and file admission.
-            WaveExporter.WritePcm16(Stream.Null, info.SampleRate, info.Channels, ReadOnlySpan<short>.Empty);
-            ValidateSampleCount(frames * info.Channels);
-            var directory = Path.GetDirectoryName(destination);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
             using var input = new MemoryStream(data, writable: false);
-            using var output = File.Create(destination);
-            WavWriter.WritePcm16Header(output, info.SampleRate, info.Channels, frames);
-            WriteDecodedBlocks(input, info, usable, output, CancellationToken.None);
-            return new AudioConvertResult { Success = true, SamplesWritten = 1 };
+            return WriteDirectWave(input, info, usable, stem, outputDir);
         }
         catch (Exception ex)
         {
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
+    }
+
+    /// <summary>Applies the original ordered Xbox admission to a completed physical capture before writing.</summary>
+    /// <param name="input">The completed zero-based snapshot, borrowed after its original input has closed.</param>
+    /// <param name="stem">The original physical basename.</param><param name="outputDir">The existing WAV destination.</param>
+    /// <returns>The unchanged first format error or direct conversion result.</returns>
+    private static AudioConvertResult ConvertPreparedToWav(Stream input, string stem, string outputDir)
+    {
+        if (!IsOutputStem(stem))
+        {
+            return new AudioConvertResult
+            {
+                ErrorMessage = "Output stem must be a non-empty file-name stem without path components."
+            };
+        }
+        if (!RiffWaveReader.TryRead(input, out var info))
+        {
+            return new AudioConvertResult { ErrorMessage = "Not a RIFF/WAVE container" };
+        }
+        if (!TryGetUsablePayload(info, out var usable, out var error))
+        {
+            return new AudioConvertResult { ErrorMessage = error };
+        }
+        ValidateBlockHeaders(input, info, usable);
+        var frames = (long)(usable / info.BlockAlign) * XboxImaAdpcm.SamplesPerBlock;
+        if (frames == 0)
+        {
+            return new AudioConvertResult { ErrorMessage = "No audio samples decoded" };
+        }
+        return WriteDirectWave(input, info, usable, stem, outputDir);
+    }
+
+    /// <summary>Validates every complete encoded block through the original header implementation before output.</summary>
+    /// <param name="input">The completed captured source, borrowed and left open.</param>
+    /// <param name="info">The existing admitted mono or stereo block geometry and payload offset.</param>
+    /// <param name="usable">The same integral block extent, excluding the ignored trailing partial block.</param>
+    /// <remarks>Encoded workspace is at most 64 KiB. Passing absolute original block indexes preserves the same
+    /// first malformed-header diagnostic as whole-span validation, including errors late in the source.</remarks>
+    private static void ValidateBlockHeaders(Stream input, in RiffWaveInfo info, int usable)
+    {
+        const int maximumEncodedBytes = 64 * 1024;
+        var buffer = new byte[Math.Min(usable, maximumEncodedBytes / info.BlockAlign * info.BlockAlign)];
+        input.Position = info.DataOffset;
+        var firstBlock = 0;
+        var remaining = usable;
+        while (remaining > 0)
+        {
+            var count = Math.Min(remaining, buffer.Length);
+            input.ReadExactly(buffer.AsSpan(0, count));
+            XboxImaAdpcm.ValidateHeaders(buffer.AsSpan(0, count), info.Channels, firstBlock);
+            firstBlock += count / info.BlockAlign;
+            remaining -= count;
+        }
+    }
+
+    /// <summary>Writes byte and physical compatibility routes with the unchanged direct output policy.</summary>
+    /// <param name="input">The fully admitted encoded source with every usable block header validated.</param>
+    /// <param name="info">The existing Xbox IMA geometry and payload offset.</param><param name="usable">Complete encoded blocks.</param>
+    /// <param name="stem">The admitted basename.</param><param name="outputDir">The existing direct destination.</param>
+    /// <returns>Success counting one completely written WAV as one sample.</returns>
+    /// <remarks>Preserves writer-format diagnostics before the PCM byte limit and file admission. A later output
+    /// failure may leave the same direct partial file; no transaction or source-alias rejection is added.</remarks>
+    private static AudioConvertResult WriteDirectWave(Stream input, in RiffWaveInfo info, int usable,
+        string stem, string outputDir)
+    {
+        var frames = (long)(usable / info.BlockAlign) * XboxImaAdpcm.SamplesPerBlock;
+        var destination = Path.Combine(outputDir, $"{stem}.wav");
+        WaveExporter.WritePcm16(Stream.Null, info.SampleRate, info.Channels, ReadOnlySpan<short>.Empty);
+        ValidateSampleCount(frames * info.Channels);
+        var directory = Path.GetDirectoryName(destination);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+        using var output = File.Create(destination);
+        WavWriter.WritePcm16Header(output, info.SampleRate, info.Channels, frames);
+        WriteDecodedBlocks(input, info, usable, output, CancellationToken.None);
+        return new AudioConvertResult { Success = true, SamplesWritten = 1 };
     }
 
     /// <summary>Converts one borrowed Xbox PCM source through bounded ADPCM windows and an owned WAV transaction.</summary>

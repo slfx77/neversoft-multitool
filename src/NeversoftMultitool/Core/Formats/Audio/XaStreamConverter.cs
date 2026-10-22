@@ -20,6 +20,31 @@ internal static class XaStreamConverter
     /// Earlier committed channels remain installed after a later failure; only the current stage is discarded.</remarks>
     internal static AudioConvertResult ConvertToWav(Stream input, string? protectedSourcePath, string stem,
         string outputDir, CancellationToken cancellationToken)
+        => ConvertCore(input, stem, outputDir,
+            (destination, rate, channels, samples, writeSamples, token) =>
+                WriteWave(destination, protectedSourcePath, rate, channels, samples, writeSamples, token), cancellationToken);
+
+    /// <summary>Runs the original physical WAV policy over a completed capture without collecting encoded or PCM arrays.</summary>
+    /// <param name="input">The completed zero-based Shared snapshot, borrowed after its original input has closed.</param>
+    /// <param name="stem">The original physical basename.</param><param name="outputDir">The legacy output directory.</param>
+    /// <returns>The same ordinary error result or completed ascending-channel WAV count.</returns>
+    /// <remarks>Each WAV is directly overwritten after its complete sample-size admission. Earlier channels remain
+    /// after a later failure, and the current file may be partial. No source-alias rejection or transaction is added.
+    /// Metadata is bounded to 256 channel identities; source access is at most one header scan plus one pass per channel.</remarks>
+    internal static AudioConvertResult ConvertPhysicalToWav(Stream input, string stem, string outputDir)
+        => ConvertCore(input, stem, outputDir, WriteDirectWave, CancellationToken.None);
+
+    /// <summary>Shares original XA interpretation, channel ordering and decoding across the two existing output policies.</summary>
+    /// <param name="input">The completely admitted borrowed seekable coordinates.</param>
+    /// <param name="stem">The existing output stem.</param><param name="outputDir">The existing output directory.</param>
+    /// <param name="writeWave">The route's synchronous writer, receiving the original per-channel metadata and sample producer.</param>
+    /// <param name="cancellationToken">The original source request token or none for physical compatibility.</param>
+    /// <returns>The legacy conversion result, preserving ordinary first-error normalization and completed-channel behavior.</returns>
+    /// <remarks>Only output ownership differs between callers. Discrimination, first coding bytes, histories,
+    /// ascending channel filenames, sample counts and raw fallback reuse the same implementation.</remarks>
+    private static AudioConvertResult ConvertCore(Stream input, string stem, string outputDir,
+        Action<string, int, int, long, Action<Stream>, CancellationToken> writeWave,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -37,7 +62,7 @@ internal static class XaStreamConverter
                     var rate = (description.Coding & 0x04) != 0 ? 18900 : 37800;
                     var samples = checked(description.Sectors * XaDecoder.SamplesPerSector);
                     var name = multiple ? $"ch{channel:D2}.wav" : $"{stem}.wav";
-                    WriteWave(Path.Combine(directory, name), protectedSourcePath, rate, stereo ? 2 : 1,
+                    writeWave(Path.Combine(directory, name), rate, stereo ? 2 : 1,
                         samples, output => WriteChannel(input, length, output, channel, stereo, cancellationToken),
                         cancellationToken);
                 }
@@ -51,7 +76,7 @@ internal static class XaStreamConverter
             }
 
             var rawSamples = checked(length / XaDecoder.SoundGroupSize * XaDecoder.SamplesPerSoundGroup);
-            WriteWave(Path.Combine(outputDir, stem + ".wav"), protectedSourcePath, 37800, 2, rawSamples,
+            writeWave(Path.Combine(outputDir, stem + ".wav"), 37800, 2, rawSamples,
                 output => WriteRaw(input, length, output, cancellationToken), cancellationToken);
             return new AudioConvertResult { Success = true, SamplesWritten = 1 };
         }
@@ -155,12 +180,7 @@ internal static class XaStreamConverter
     private static void WriteWave(string destination, string? protectedSourcePath, int sampleRate, int channels,
         long samples, Action<Stream> writeSamples, CancellationToken cancellationToken)
     {
-        var dataSize = checked(samples * sizeof(short));
-        if (dataSize > Array.MaxLength)
-        {
-            throw new ArgumentException(
-                $"PCM16 payload requires {dataSize} bytes, exceeding the runtime byte-array limit.", nameof(samples));
-        }
+        ValidateSampleCount(samples);
 
         TransactionalOutputFile.WriteTransactionallyOwned(destination, [protectedSourcePath], stage =>
             MediaOutputFileWriter.Write(stage, output =>
@@ -168,6 +188,46 @@ internal static class XaStreamConverter
                 WavWriter.WritePcm16Header(output, sampleRate, channels, samples / channels);
                 writeSamples(output);
             }, "XaStreamConverter.OutputCleanupFailure", cancellationToken), ".wav", cancellationToken);
+    }
+
+    /// <summary>Retains the existing exact PCM writer's complete byte limit before a WAV opens.</summary>
+    /// <param name="samples">The admitted nonnegative interleaved sample count.</param>
+    /// <exception cref="ArgumentException">The original runtime byte-payload limit is exceeded.</exception>
+    private static void ValidateSampleCount(long samples)
+    {
+        var dataSize = checked(samples * sizeof(short));
+        if (dataSize > Array.MaxLength)
+        {
+            throw new ArgumentException(
+                $"PCM16 payload requires {dataSize} bytes, exceeding the runtime byte-array limit.", nameof(samples));
+        }
+    }
+
+    /// <summary>Writes one physical compatibility WAV with the original direct overwrite and partial-file policy.</summary>
+    /// <param name="destination">The same flat or per-channel output path selected by the shared orchestration.</param>
+    /// <param name="sampleRate">The original raw rate or first matching sector's coding rate.</param>
+    /// <param name="channels">The first coding byte's mono or stereo layout.</param>
+    /// <param name="samples">The complete interleaved sample count, admitted before directory creation.</param>
+    /// <param name="writeSamples">The existing bounded decoder borrowing this writer after its WAV header.</param>
+    /// <param name="cancellationToken">None for public physical conversion; forwarded through bounded reads and writes.</param>
+    /// <remarks>The fully captured original input has already closed, allowing output to replace that path.
+    /// This writer does not introduce publication stages, source aliases or another decoder implementation.</remarks>
+    private static void WriteDirectWave(string destination, int sampleRate, int channels, long samples,
+        Action<Stream> writeSamples, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentException.ThrowIfNullOrWhiteSpace(destination);
+        // Preserve format admission before the separate sample-byte limit and direct output creation.
+        WavWriter.WritePcm16Header(Stream.Null, sampleRate, channels, 0);
+        ValidateSampleCount(samples);
+        var directory = Path.GetDirectoryName(destination);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+        using var output = File.Create(destination);
+        WavWriter.WritePcm16Header(output, sampleRate, channels, samples / channels);
+        writeSamples(output);
     }
 
     /// <summary>Decodes matching sectors in source order with one retained predictor history and one sector buffer.</summary>

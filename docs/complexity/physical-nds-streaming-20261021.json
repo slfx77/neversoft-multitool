@@ -1,0 +1,146 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "createdUtc": "2026-10-22T04:10:36.135Z",
+  "baseCommit": "cea2b42a5415cb3fca6bacacc4e1ce5fef23061e",
+  "sharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "scope": "Five changed/new runtime methods and six callbacks (including the three existing format producers reviewed together); nine new test methods, five helpers and three callbacks. No whole-program M6 clearance.",
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/PhysicalWaveConversion.cs",
+      "sourceSha256": "78f4e12a175a13909a2cac605a5b890a51098918b9b1e6e71747e634cc8e84fd",
+      "byteLength": 3929
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/NdsAudioDecoder.cs",
+      "sourceSha256": "65ebedace96c42e090f648d8b049a41c52d8a4b70ded5836205a875cc09c569c",
+      "byteLength": 19863
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/PhysicalNdsConversionTests.cs",
+      "sourceSha256": "4f1e1b974ddea019f7a7f3f87dc03691fbe9267d1a3c5f9cf16d3aee9e23ee31",
+      "byteLength": 20054
+    }
+  ],
+  "counts": {
+    "runtimeMethods": 5,
+    "runtimeCallbacks": 6,
+    "testMethods": 9,
+    "testHelpers": 5,
+    "testCallbacks": 3,
+    "reviewedCallableBodies": 28,
+    "newCases": 17
+  },
+  "supersededScope": {
+    "record": "physical-snd-pcm-streaming-20261021.json",
+    "path": "src/NeversoftMultitool/Core/Formats/Audio/PhysicalWaveConversion.cs",
+    "previousSourceSha256": "009bb315927885b894d6ddb21df0d9ca1086f8dd029dae75e15a6ce1d8ea081f",
+    "meaning": "Earlier adapter source review is invalidated only for this changed file and replaced here. Unchanged SND/Xbox/XA facade/decoder source reviews are not relabeled."
+  },
+  "inputDefinitions": {
+    "E": "Complete encoded physical input bounded by existing Array.MaxLength snapshot cap.",
+    "S": "Declared interleaved decoded sample count admitted under the original writer byte cap before preflight.",
+    "B": "Admitted codec blocks; their extents/headers use existing readers.",
+    "P": "Input/output path and stem lengths.",
+    "F": "New tests materialize only tiny headers/known fixtures; large SWAV is SetLength with2MiBPCM8payload and sparse writes.",
+    "external": "Filesystem/temp/hash/runtime costs, cache, GC retention, I/O latency and existing retirement locks/retries are outside process-memory or throughput claims."
+  },
+  "preservation": {
+    "byteConverterAndCodecKernelsUnchanged": true,
+    "contentDispatchAndSkipResults": true,
+    "plainStemRule": true,
+    "fullOriginalReadAndCloseBeforeOutput": true,
+    "samePathConversion": true,
+    "completeCodecDryRunBeforeOutput": true,
+    "directOutputPolicy": true,
+    "sourceTransactionalOutputPolicy": true,
+    "originalNdsInputExceptionFilter": true,
+    "originalKnownDecoderOutputExceptionFilter": true,
+    "defaultAdapterErrorPolicyForOtherCallers": true,
+    "sharedSourcePinAndPackagesUnchanged": true
+  },
+  "behaviorDeltas": [
+    "Physical encoded and complete PCM arrays are replaced by existing snapshot/bounded producers. O(E) processing disk/hash work is explicit.",
+    "Two PCM passes retain malformed late-input failure before direct output, at additional decode cost. HWAS producer rewinds to the required complete-prefix end for each invocation.",
+    "Decoded byte cap now rejects before dry decoding/allocation. Snapshot overflow remains a separately documented resource-limit exception under NDS narrow input filter.",
+    "Temporary-read failure on the second pass may leave a partial current direct WAV; known pending cleanup retains original owner markers and can propagate. No unsupported-codec fallback or fidelity claim."
+  ],
+  "callables": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/PhysicalWaveConversion.cs",
+      "names": [
+        "PhysicalWaveConversion.Execute(string,Func)",
+        "PhysicalWaveConversion.Execute default-normalization callback",
+        "PhysicalWaveConversion.Execute(string,Func,Predicate)"
+      ],
+      "time": "O(E + converter + retirement), plus constant exception predicate after known retirement lookup.",
+      "space": "Shared fixed64KiB capture buffer/constant adapter state and O(E) delete-on-close temporary disk; no payload array.",
+      "assumptions": [
+        "Original overload supplies cached static true predicate, preserving default SND/Xbox/XA behavior.",
+        "Predicate is fixed, side-effect-free and nonthrowing. Pending retirement lookup precedes predicate so it cannot normalize away an owner.",
+        "Existing full preparation closes original before callback; final RetireSnapshot behavior is unchanged."
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/NdsAudioDecoder.cs",
+      "names": [
+        "NdsAudioDecoder.ConvertToWav(string,string)",
+        "NdsAudioDecoder.ConvertToWav captured-input callback",
+        "NdsAudioDecoder.ConvertToWav input-failure predicate",
+        "NdsAudioDecoder.ConvertCapturedToWav",
+        "NdsAudioDecoder.ReadNdsSource",
+        "NdsAudioDecoder.ReadNdsSource STRM producer",
+        "NdsAudioDecoder.ReadNdsSource SWAV producer",
+        "NdsAudioDecoder.ReadNdsSource HWAS producer"
+      ],
+      "time": "Physical O(E+B+2S+P), existing source route remains one decoder pass plus metadata. No loop repetition is synthesized.",
+      "space": "512byte prefix plus existing codec block/sample windows; no encoded/fullPCM array. HWAS captures only header metadata/offset, not payload.",
+      "assumptions": [
+        "Existing ReadNdsSource supplies complete length-aware headers and early STRM sample-count checks.",
+        "PCM byte cap precedes dry-run; dry-run precedes empty skip/directory/direct writer. Valid empty formats retain their original skip.",
+        "Codec producers reset coordinates and recreate local histories per call; HWAS now resets to its complete512byte prefix end.",
+        "Directory.CreateDirectory/File.Create and existing WAV header retain direct compatibility; prepared byte/source routes remain separate.",
+        "Narrow input catch propagates null/empty path arguments; known codec/output exceptions normalize inside the physical callback."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/PhysicalNdsConversionTests.cs",
+      "names": [
+        "PhysicalConversionMatchesLegacyBytesAndDirectOverwrite",
+        "LateStrmDecodeFailurePreservesPriorOutputAndMissingParents",
+        "OversizedStrmSampleCountRetainsLegacyAdmissionError",
+        "ForeignAndEmptyPhysicalWavesRemainSkipped",
+        "PhysicalConversionAllowsIdenticalInputAndOutputPath",
+        "MissingInputReturnsErrorWithoutCreatingOutput",
+        "MissingInputReturnsErrorWithoutCreatingOutput File.ReadAllBytes callback",
+        "InvalidPhysicalPathArgumentsStillThrow",
+        "InvalidPhysicalPathArgumentsStillThrow legacy File.ReadAllBytes callback",
+        "InvalidPhysicalPathArgumentsStillThrow physical callback",
+        "WhitespacePhysicalStemRetainsPlainNameError",
+        "WarmedPcm8SwavConversionUsesBoundedAllocations",
+        "Source",
+        "EmptySource",
+        "AssertResult",
+        "ReadSample",
+        "AssertReleased"
+      ],
+      "time": "O(F + bounded tested conversion + tiny unchanged byte oracle); no unbounded corpus traversal or forced GC.",
+      "space": "Tiny original format fixtures/golden ADPCM data;2MiBphysicalSWAV is sparse-file setup,4MiBPCM checked by44byte header/sparse coordinates. Allocation interval excludes setup/warmup/assertions.",
+      "assumptions": [
+        "Malformed65byteSTRM passes header admission but raises the same later block-start error, with and without prior destination.",
+        "Oversized declared stereo frames reject before any large sample allocation.",
+        "Existing HWAS fixture includes non-audio padding, so replay must rewind rather than consume padding.",
+        "Warmed<1MiB is an authored assertion, not measured evidence. All private fixture outputs are disposed by existing bounded test-directory owners."
+      ]
+    }
+  ],
+  "validation": {
+    "sourceDiffReviewed": true,
+    "sdkBuildsRun": false,
+    "testsRun": false,
+    "nativeOrGuiRun": false,
+    "actualAllocationObservation": null
+  },
+  "invalidation": "Source changes invalidate their affected reviewed callables. This current adapter addendum does not convert historical hashes or unexecuted tests into qualification."
+}
