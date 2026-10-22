@@ -14,20 +14,16 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// </remarks>
 public static class Thug2PcSndDecoder
 {
+    /// <summary>Converts a completely captured physical SND without allocating its complete encoded payload.</summary>
+    /// <param name="inputPath">The input fully read and closed before original decoder admission and WAV creation.</param>
+    /// <param name="outputDir">The existing direct-overwrite destination, including same-input/output paths.</param>
+    /// <returns>The existing codec/output error result or one successfully written WAV.</returns>
+    /// <remarks>Uses Shared's bounded temporary snapshot to preserve full-read admission and input closure before
+    /// output. Temporary disk and hashing grow with encoded input; pending input/snapshot retirement propagates
+    /// through existing diagnostics instead of being discarded. Output overwrite and partial-file behavior remain.</remarks>
     public static AudioConvertResult ConvertToWav(string inputPath, string outputDir)
-    {
-        try
-        {
-            return ConvertToWav(
-                File.ReadAllBytes(inputPath),
-                Path.GetFileNameWithoutExtension(inputPath),
-                outputDir);
-        }
-        catch (Exception ex)
-        {
-            return new AudioConvertResult { ErrorMessage = ex.Message };
-        }
-    }
+        => PhysicalWaveConversion.Execute(inputPath, input => ConvertPreparedToWav(input,
+            Path.GetFileNameWithoutExtension(inputPath), outputDir));
 
     /// <summary>Converts supplied SND bytes through the existing bounded decoder without a complete PCM array.</summary>
     /// <param name="data">Borrowed complete encoded bytes, left unchanged and never replaced by an original source.</param>
@@ -59,23 +55,60 @@ public static class Thug2PcSndDecoder
                 return new AudioConvertResult { ErrorMessage = "No audio samples decoded" };
             }
 
-            ValidateOutputSampleCount(sampleCount);
-            var destination = Path.Combine(outputDir, $"{stem}.wav");
-            var directory = Path.GetDirectoryName(destination);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
             using var input = new MemoryStream(data, writable: false);
-            using var output = File.Create(destination);
-            WriteDecodedSamples(input, info, sampleCount, output, CancellationToken.None);
-            return new AudioConvertResult { Success = true, SamplesWritten = 1 };
+            return WriteDirectWave(input, info, sampleCount, stem, outputDir);
         }
         catch (Exception ex)
         {
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
+    }
+
+    /// <summary>Applies the unchanged SND admission policy to a completely captured physical input.</summary>
+    /// <param name="input">The completed zero-based snapshot, borrowed after its original input has closed.</param>
+    /// <param name="stem">The original physical basename.</param><param name="outputDir">The existing WAV destination.</param>
+    /// <returns>The same first admission error or direct conversion result as the byte overload.</returns>
+    private static AudioConvertResult ConvertPreparedToWav(Stream input, string stem, string outputDir)
+    {
+        if (!IsOutputStem(stem))
+        {
+            return new AudioConvertResult
+            {
+                ErrorMessage = "Output stem must be a non-empty file-name stem without path components."
+            };
+        }
+        if (!TryDescribe(input, out var info, out var sampleCount, out var error, CancellationToken.None))
+        {
+            return new AudioConvertResult { ErrorMessage = error };
+        }
+        if (sampleCount == 0)
+        {
+            return new AudioConvertResult { ErrorMessage = "No audio samples decoded" };
+        }
+        return WriteDirectWave(input, info, sampleCount, stem, outputDir);
+    }
+
+    /// <summary>Writes the byte and physical compatibility routes with their original direct output policy.</summary>
+    /// <param name="input">The fully admitted encoded cursor, borrowed and left open.</param>
+    /// <param name="info">The existing SND format and actual-clamped data range.</param>
+    /// <param name="sampleCount">The original decoded count, including its odd-nibble rule.</param>
+    /// <param name="stem">The validated original output basename.</param><param name="outputDir">The existing destination.</param>
+    /// <returns>Success counting one completed mono WAV as one sample.</returns>
+    /// <remarks>PCM-size admission precedes directory creation and truncation. Output failures may leave the same
+    /// direct partial WAV; callers retain their existing ordinary ErrorMessage normalization.</remarks>
+    private static AudioConvertResult WriteDirectWave(Stream input, in RiffWaveInfo info, int sampleCount,
+        string stem, string outputDir)
+    {
+        ValidateOutputSampleCount(sampleCount);
+        var destination = Path.Combine(outputDir, $"{stem}.wav");
+        var directory = Path.GetDirectoryName(destination);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+        using var output = File.Create(destination);
+        WriteDecodedSamples(input, info, sampleCount, output, CancellationToken.None);
+        return new AudioConvertResult { Success = true, SamplesWritten = 1 };
     }
 
     /// <summary>Converts one original SND occurrence through bounded stateful windows and an owned WAV transaction.</summary>

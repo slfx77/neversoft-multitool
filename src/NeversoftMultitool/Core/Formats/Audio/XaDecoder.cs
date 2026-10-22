@@ -105,17 +105,17 @@ public static class XaDecoder
         return (pcmSamples.ToArray(), sampleRate, isStereo ? 2 : 1);
     }
 
+    /// <summary>Converts completely captured physical XA through bounded sound groups and sectors.</summary>
+    /// <param name="inputPath">The original input, fully captured and closed before any output opens.</param>
+    /// <param name="outputDir">The existing flat or ascending-channel output directory.</param>
+    /// <returns>The unchanged ordinary error result or completed WAV count.</returns>
+    /// <remarks>Shared's temporary snapshot preserves full input admission and same-input/output conversion.
+    /// The direct writer retains overwrite, truncation and partial-output behavior. Encoded temporary disk is
+    /// proportional to input; bounded channel metadata contains at most 256 channels and sectored decoding may
+    /// reread sector headers once per channel. Pending input/snapshot retirement retains existing diagnostics.</remarks>
     public static AudioConvertResult ConvertToWav(string inputPath, string outputDir)
-    {
-        try
-        {
-            return ConvertToWav(File.ReadAllBytes(inputPath), Path.GetFileNameWithoutExtension(inputPath), outputDir);
-        }
-        catch (Exception ex)
-        {
-            return new AudioConvertResult { ErrorMessage = ex.Message };
-        }
-    }
+        => PhysicalWaveConversion.Execute(inputPath, input => XaStreamConverter.ConvertPhysicalToWav(input,
+            Path.GetFileNameWithoutExtension(inputPath), outputDir));
 
     /// <summary>In-memory variant of <see cref="ConvertToWav(string, string)" />.</summary>
     public static AudioConvertResult ConvertToWav(byte[] data, string stem, string outputDir)
@@ -152,7 +152,8 @@ public static class XaDecoder
     /// <remarks>Owns only the opened cursor and any required Shared snapshot. Seekable inputs borrow their remaining
     /// range; forward-only inputs use AudioSourceInput's bounded snapshot. Full repeated-subheader admission precedes
     /// output. Earlier published channels survive later failure or cancellation, while the current destination is
-    /// replaced only after its writer closes. Legacy public byte and physical overloads remain unchanged.</remarks>
+    /// replaced only after its writer closes. Public byte conversion remains the independent legacy reference;
+    /// physical conversion uses the same bounded decoder with its separate direct output policy.</remarks>
     internal static AudioConvertResult ConvertSourceToWav(AssetSource source, string stem, string outputDir,
         CancellationToken cancellationToken = default)
     {
