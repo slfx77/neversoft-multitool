@@ -1,5 +1,41 @@
 # Neversoft common-workflow handoff
 
+## Current handoff checkpoint - October 22
+
+Canonical NMT main is `4f91cc84` at exact Shared `e98f885c`. Four code
+checkpoints retain the qualified source: `1cc1b19c` (THPS3 deck and palettes),
+`b46f05ac` (streamed JAMDAT coordinates), `7abf83ca` (bounded physical audio),
+and `4f91cc84` (ordered archived-video retirement and combined qualification).
+
+Full runtime, Tests and Windows builds report 313, 644 and 293 warnings,
+respectively, with zero errors and zero owned findings across 24 changed files.
+The accepted coverage is 26 fresh GBA cases / 11 methods plus 455
+source-matched retained cases / 224 methods: 481 cases / 235 methods in
+aggregate, not one fresh 481-case execution. The qualification process closed
+normally, with drained logs and released owners and lease. See the
+[combined qualification receipt](validation/deck-jamdat-physical-audio-qualification-20261022.json).
+
+Separate [native deck evidence](validation/thps3-deck-native-rest-20261022.json)
+records root inspection of one actual production 384-square rest capture:
+the deck and wheels are visible; PNG SHA-256 begins `8e2c7a79`, size 31,363 bytes.
+All owners retired normally and the lease released. This uses explicit offline
+deck row 0 / choice 0 and parser rest geometry; runtime equipment, idle pose,
+GUI and gallery/cache acceptance remain open. No LOD task is active: its owner
+withdrew that task after resolving the GBA confusion.
+
+This common implementation pass permits coordinated Bethesda work. It does not
+claim full NMT completion: GUI, theme/DPI/locale, cancellation/disposal, cache,
+listening/playback/custom-codec, corpus/fidelity, platform/published-binary,
+release and full M6 gaps remain. Earlier LZSS-buffering wording below is
+superseded by actual bounded physical/nested PAK/PAB preparation; intentional
+byte-array compatibility fallbacks remain.
+
+The canonical [WORKING-STATE](../../Multitool.Shared/WORKING-STATE.md) and central
+component matrix remain the sole current action and ownership record. This is
+one application handoff; historical checkpoints below retain their original
+dates and evidence limits. Preserve inherited work, README, exact pins and the
+four staged SampleGenerator deletions.
+
 October 18 GFC checkpoint: physical and nested GFC readers now parse a borrowed
 stream after bounded complete-extent/EOF validation, sharing existing strict
 field/chain rules. Nested companions use existing owned captures and retire
