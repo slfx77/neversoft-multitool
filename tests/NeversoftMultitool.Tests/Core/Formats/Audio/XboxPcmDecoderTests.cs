@@ -88,18 +88,26 @@ public class XboxPcmDecoderTests
     }
 
     [Fact]
-    public void Decode_Stereo_InterleavesPerChannelSubBlocks()
+    public void Decode_Stereo_UsesBothHeadersThenInterleavedFourByteWords()
     {
-        // Two 36-byte sub-blocks: channel 0 starts at +1000, channel 1 at -1000.
+        // Distinct predictors and payloads catch both misplaced headers and a whole-sub-block reading.
         var stereo = new byte[XboxImaAdpcm.BlockAlignPerChannel * 2];
-        Block(1000, 0, 0x00).CopyTo(stereo, 0);
-        Block(-1000, 0, 0x00).CopyTo(stereo, XboxImaAdpcm.BlockAlignPerChannel);
+        BitConverter.GetBytes((short)1000).CopyTo(stereo, 0);
+        BitConverter.GetBytes((short)-1000).CopyTo(stereo, 4);
+        for (var word = 0; word < 8; word++)
+        {
+            stereo.AsSpan(8 + word * 8, 4).Fill(0x11);
+            stereo.AsSpan(12 + word * 8, 4).Fill(0x99);
+        }
 
         var samples = XboxImaAdpcm.Decode(stereo, 2);
 
         Assert.Equal(XboxImaAdpcm.SamplesPerBlock * 2, samples.Length);
-        Assert.Equal(1000, samples[0]); // frame 0, channel 0
-        Assert.Equal(-1000, samples[1]); // frame 0, channel 1
+        for (var frame = 0; frame < XboxImaAdpcm.SamplesPerBlock; frame++)
+        {
+            Assert.Equal((short)(1000 + 2 * frame), samples[frame * 2]);
+            Assert.Equal((short)(-1000 - 2 * frame), samples[frame * 2 + 1]);
+        }
     }
 
     [Fact]

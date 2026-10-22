@@ -15,7 +15,7 @@ internal sealed class XboxPcmBlockTestStream : Stream
 
     /// <summary>Creates a virtual complete source with a small mutable header for malformed-admission fixtures.</summary>
     /// <param name="blocks">Number of complete independently seeded ADPCM blocks.</param>
-    /// <param name="channels">One or two consecutive 36-byte channel lanes per block.</param>
+    /// <param name="channels">One or two channel headers followed by interleaved four-byte payload words.</param>
     /// <param name="seekable">Whether the caller may inspect or move source coordinates.</param>
     /// <param name="tailBytes">Incomplete encoded tail bytes, which must not produce decoded frames.</param>
     /// <param name="maximumReadBytes">Maximum actual bytes returned by any read, independent of requested size.</param>
@@ -244,8 +244,12 @@ internal sealed class XboxPcmBlockTestStream : Stream
             return 0xA5;
         }
         var lane = encodedPosition % (36 * _channels);
-        var channel = (int)(lane / 36);
-        var laneByte = (int)(lane % 36);
+        if (lane >= 4 * _channels)
+        {
+            return 0;
+        }
+        var channel = (int)(lane / 4);
+        var laneByte = (int)(lane % 4);
         var predictor = (short)((channel == 0 ? 1000 : -2000) + block % 2000);
         return laneByte switch
         {
