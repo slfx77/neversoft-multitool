@@ -1,0 +1,48 @@
+{
+  "schema": "scoped-complexity-addendum-v1",
+  "state": "SOURCE_ONLY_NOT_EXECUTED",
+  "scope": "THPS3 selected-parts palette composition; historical M6 reviews remain source-specific",
+  "sources": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Gba/GbaRiderTexturePage.cs",
+      "beforeSha256": "ba469da4065570793682e6baa842bc0ec7524faf633b641fa4921a2079582b39",
+      "sha256": "84cea8e335b0b74ff8e4968a619d1189e37278687f7e3ed4c6ae35003b7802a7"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Gba/GbaRiderTexturePageTests.cs",
+      "beforeSha256": "e8ac1bec66edb49d6f239cd9e87cce44e516bc212d861e4186df92fbab4d317a",
+      "sha256": "3e9fda9869b3e01fd9a3f48e866d88c147737f03a67b864c33eed58ec5905d05"
+    }
+  ],
+  "callable": "GbaRiderTexturePage.TryBuildParts",
+  "review": {
+    "rule": "Exact declared uploads retain their order; each unwrapped visible final palette index must name an uploaded entry.",
+    "additionalStorage": "One cleared stackalloc bool[256], no new per-texel heap allocation or ROM copy.",
+    "time": "O(P + C + V), where P is admitted parts, C is their declared palette uploads and V is the sum of their visible rectangles. One final V scan replaces the former per-part local-index scan; global no-wrap checks run inside existing paint loops.",
+    "bounds": "Each rectangle is at most 64*64. An admitted body list has at most 24 parts; the explicit deck append adds at most one. Final scanning is therefore bounded by 25*4096 visits, including overlapping or repeated part records.",
+    "ownership": "Existing returned page arrays and part records retain ownership; the coverage map cannot escape.",
+    "limits": "This is source analysis, not measured performance or analyzer qualification. The existing ROM-backed API still receives its caller's ROM span."
+  },
+  "romEvidence": {
+    "bytes": 8388608,
+    "sha256": "59ed9dc1ff97f5a96d72d1dcffb14c84a2d68aee6155fccd88d497b962860064",
+    "listIndex": 9,
+    "listAddress": "0x0816788C",
+    "part": 1,
+    "declaredUploadCount": 8,
+    "paletteBase": 188,
+    "crossReferenceLocalIndices": [8, 9, 10],
+    "laterUploadingPart": 4,
+    "sharedEntries": [196, 197, 198],
+    "oldAndDeclaredFinalPalettesEqual": true,
+    "method": "Bounded independent byte inspection/decode of the exact ROM; no production SDK or native execution."
+  },
+  "tests": {
+    "addedCases": 3,
+    "addedTestMethods": 1,
+    "classCases": 26,
+    "classTestMethods": 11,
+    "existingAssertionsChanged": false,
+    "executedForTheseHashes": false
+  }
+}
