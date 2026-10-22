@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using NeversoftMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Texture.NextGen;
 
@@ -350,13 +351,12 @@ public static class XenImgFile
         out string error)
     {
         output = new byte[checked(blocksWide * blocksHigh * blockBytes)];
-        var alignedWidth = Align(blocksWide, 32);
 
         for (var y = 0; y < blocksHigh; y++)
         {
             for (var x = 0; x < blocksWide; x++)
             {
-                var sourceBlock = GetTiledOffset(x, y, alignedWidth, blockBytes);
+                var sourceBlock = XenosTextureLayout.TiledElementIndex(x, y, blocksWide, blockBytes);
                 var sourceOffset = checked(sourceBlock * blockBytes);
                 if (sourceOffset < 0 || sourceOffset > source.Length - blockBytes)
                 {
@@ -375,33 +375,6 @@ public static class XenImgFile
 
         error = "";
         return true;
-    }
-
-    /// <summary>
-    ///     XGAddress2DTiledOffset, expressed in compressed-block units. Xbox 360
-    ///     DXT surfaces tile 4x4 blocks, not decoded pixels.
-    /// </summary>
-    private static int GetTiledOffset(int x, int y, int width, int texelPitch)
-    {
-        var alignedWidth = Align(width, 32);
-        var log2BytesPerUnit = Log2BytesPerUnit(texelPitch);
-        var macro = ((x >> 5) + (y >> 5) * (alignedWidth >> 5)) << (log2BytesPerUnit + 7);
-        var micro = ((x & 7) + ((y & 6) << 2)) << log2BytesPerUnit;
-        var offset = macro + (micro & ~15) * 2 + (micro & 15)
-                     + ((y & 8) << (3 + log2BytesPerUnit)) + ((y & 1) << 4);
-        return ((offset & ~511) * 8 + (offset & 448) * 4 + (offset & 63)
-                + ((y & 16) << 7) + ((((y & 8) >> 2) + (x >> 3)) & 3) * 64)
-               >> log2BytesPerUnit;
-    }
-
-    private static int Log2BytesPerUnit(int bytesPerUnit)
-    {
-        return (bytesPerUnit >> 2) + (bytesPerUnit >> 1 >> (bytesPerUnit >> 2));
-    }
-
-    private static int Align(int value, int alignment)
-    {
-        return (value + alignment - 1) & ~(alignment - 1);
     }
 
     private static byte[] FlipRows(byte[] rgba, int width, int height)

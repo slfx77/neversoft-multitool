@@ -36,7 +36,7 @@ public sealed class XboxImaAdpcmValidationTests
         const int channels = 2;
         var blockAlign = XboxImaAdpcm.BlockAlignPerChannel * channels;
         var data = new byte[blockAlign * 2];
-        data[blockAlign + XboxImaAdpcm.BlockAlignPerChannel + 2] = 89;
+        data[blockAlign + 4 + 2] = 89;
 
         var exception = Assert.Throws<InvalidDataException>(() => XboxImaAdpcm.Decode(data, channels));
 

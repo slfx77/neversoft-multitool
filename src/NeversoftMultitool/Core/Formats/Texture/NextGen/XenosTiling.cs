@@ -1,5 +1,5 @@
 using System.Collections;
-using System.Numerics;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Texture.NextGen;
 
@@ -8,12 +8,13 @@ namespace NeversoftMultitool.Core.Formats.Texture.NextGen;
 /// </summary>
 /// <remarks>
 ///     The GPU stores a surface in 32-block-wide macro tiles with a bit-interleaved
-///     micro layout; <see cref="GetTiledBlockIndex" /> is the standard
+///     micro layout; Shared's <see cref="XenosTextureLayout.TiledElementIndex" /> is the
 ///     XGAddress2DTiledOffset address computation reduced to whole blocks. It is a
 ///     pure PERMUTATION of blocks, which is also what makes it self-checking: an
 ///     all-white source can only ever come back all-white, whatever the layout.
-///     Validated 2026-08-27 against the PS3 builds of the same games, whose
-///     payloads are linear:
+///     Historical donor implementation validation, before Shared delegation:
+///     compared 2026-08-27 against the PS3 builds of the same games, whose
+///     payloads are linear. These results have not been rerun with the new Shared kernel:
 ///     <b>
 ///         790 of 794 comparable textures decode
 ///         pixel-identically
@@ -118,7 +119,6 @@ internal static class XenosTiling
         var blocksX = unitsX;
         var blocksY = unitsY;
         var blockBytes = unitBytes;
-        var log2BlockBytes = BitOperations.Log2((uint)blockBytes);
         var linearLength = checked(blocksX * blocksY * blockBytes);
         if (tiled.Length < linearLength)
         {
@@ -135,7 +135,7 @@ internal static class XenosTiling
             for (var bx = 0; bx < blocksX; bx++)
             {
                 var unbiasedSource = checked(
-                    GetTiledBlockIndex(bx, by, blocksX, log2BlockBytes) * blockBytes);
+                    XenosTextureLayout.TiledElementIndex(bx, by, blocksX, blockBytes) * blockBytes);
                 var source = checked(sourceBaseOffset + unbiasedSource);
                 if (wrapAtEnd && source >= tiled.Length)
                 {
@@ -221,14 +221,13 @@ internal static class XenosTiling
                 $"{logicalLength} unique bytes, has {tiledByteLength})");
         }
 
-        var log2UnitBytes = BitOperations.Log2((uint)unitBytes);
         var usedSourceUnits = new BitArray(tiledByteLength / unitBytes);
         for (var y = 0; y < unitsY; y++)
         {
             for (var x = 0; x < unitsX; x++)
             {
                 var source = checked(sourceBaseOffset
-                                     + GetTiledBlockIndex(x, y, unitsX, log2UnitBytes) * unitBytes);
+                                     + XenosTextureLayout.TiledElementIndex(x, y, unitsX, unitBytes) * unitBytes);
                 if (wrapAtEnd && source >= tiledByteLength)
                 {
                     source %= tiledByteLength;
@@ -255,24 +254,4 @@ internal static class XenosTiling
         }
     }
 
-    /// <summary>
-    ///     XGAddress2DTiledOffset in block units: where the GPU keeps the block at
-    ///     linear position (<paramref name="blockX" />, <paramref name="blockY" />).
-    /// </summary>
-    private static int GetTiledBlockIndex(int blockX, int blockY, int blocksX, int log2BlockBytes)
-    {
-        var alignedWidth = (blocksX + 31) & ~31;
-
-        var macro = ((blockX >> 5) + (blockY >> 5) * (alignedWidth >> 5)) << (log2BlockBytes + 7);
-        var micro = ((blockX & 7) + ((blockY & 0xE) << 2)) << log2BlockBytes;
-        var offset = macro + ((micro & ~0xF) << 1) + (micro & 0xF) + ((blockY & 1) << 4);
-
-        var address = ((offset & ~0x1FF) << 3)
-                      + ((blockY & 16) << 7)
-                      + ((offset & 0x1C0) << 2)
-                      + (((((blockY & 8) >> 2) + (blockX >> 3)) & 3) << 6)
-                      + (offset & 0x3F);
-
-        return address >> log2BlockBytes;
-    }
 }

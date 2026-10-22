@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-22T20:23:52.555Z",
+  "status": "QUALIFIED_PORTABLE_KERNEL_CONSUMER_AND_WINDOWS_COMPILATION",
+  "baseNmtCommit": "e0504108d429a96e17310e57e34fd0b5f96339c2",
+  "previousSharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "qualifiedSharedPin": "bab1bf0b8888cc498b9f6fd77d560c5d998a7fbf",
+  "scope": "NMT Xenos element-address delegates and Xbox IMA ADPCM facade, stereo fixtures and adapter-policy tests; unchanged CLI/container behavior.",
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Texture/NextGen/XenImgFile.cs",
+      "sha256": "e01dbfc6a81b12f8c3c38c402d57822a8932fe8a218f39d8ea92c346242d0ce8",
+      "bytes": 14361
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Texture/NextGen/XenosTiling.cs",
+      "sha256": "8bd036047be4ac13e5a12b2e948d48f816276ddbde29ed8fe9446cc1733678a7",
+      "bytes": 10826
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxImaAdpcm.cs",
+      "sha256": "a903ddebdb10ff7f9d3894a8069a162bb7cb584f1bbadf094c03c6dbb9479ed8",
+      "bytes": 1891
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/NextGen/XenosLayoutAdapterTests.cs",
+      "sha256": "ac9adc1d93aacc726155b7212c2c5f3da2f74635de1845e4f8a2d6335480d6c3",
+      "bytes": 1705
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxImaAdpcmValidationTests.cs",
+      "sha256": "b863994acbcff9976be3259453e0a87fa9fc1a6b42105a139e7f2219832d4253",
+      "bytes": 2338
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBlockTestStream.cs",
+      "sha256": "8404eeaf2b989c38b109f497a40406de2e5e8c0c682aae6b56f147a8409dec70",
+      "bytes": 12778
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBytePcmTests.cs",
+      "sha256": "a162e3ba275359378fe2b6dacfe956a8fe552d0b433942cdefa08e4f0ae423fc",
+      "bytes": 13128
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmDecoderTests.cs",
+      "sha256": "768379b63c73f8cbf7425599731b9d7160a0c3ff124f832243e84b8fc37be3f9",
+      "bytes": 12271
+    }
+  ],
+  "costRecord": {
+    "path": "docs/complexity/shared-console-adapters-20261022.json",
+    "sha256": "bb3a772cc412bd39acecc362726a19e38d3627fb5aaa102c73aca38cd660c875",
+    "previousQualifiedInputSha256": "7d3a826c10ed3881658d0efb25afce62379675821ec797df4c3796c1daaf5632",
+    "documentationOnlyAfterQualification": true
+  },
+  "tests": {
+    "profile": "Full",
+    "warnings": 644,
+    "errors": 0,
+    "elapsed": "00:03:42.12",
+    "cases": 212,
+    "methods": 120,
+    "failed": 0,
+    "skipped": 0,
+    "excludedCorpusCases": 17,
+    "excludedCorpusMethods": 12,
+    "newTests": 2,
+    "newTestMethods": 2,
+    "changedSourceFindings": 0
+  },
+  "windows": {
+    "profile": "Full",
+    "warnings": 496,
+    "errors": 0,
+    "elapsed": "00:09:02.36",
+    "buildProjectReferences": true,
+    "lockedRestore": true,
+    "sourceAndPdbBound": true,
+    "changedSourceFindings": 0
+  },
+  "retainedPortableProducts": {
+    "count": 6,
+    "qualification": "Exact current source/PDB/PE and emitted interval plus producer/deployed seals, retained from actual R1 successful dependency/runtime compilation; no repeated production portable build."
+  },
+  "terminal": {
+    "arguments": [
+      "c:\\python314\\python.exe",
+      "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\console-kernel-adoption-20261022\\r2-controls\\qualify.py",
+      "--worker",
+      "--expected-plan",
+      "df6ffad92edd3bc28d8fc6c607f6e2493bfb3d213b07e674eb1fa5c0f51ef6cc"
+    ],
+    "timeoutSeconds": 2400,
+    "exitCode": 0,
+    "timedOut": false,
+    "terminal": true,
+    "cleanupFailure": null,
+    "failure": null,
+    "startedUtc": "2026-10-22T20:07:45.405706+00:00",
+    "pid": 101736,
+    "outputClosed": true,
+    "elapsedSeconds": 853.6688254000619,
+    "finishedUtc": "2026-10-22T20:21:59.090367+00:00",
+    "passed": true
+  },
+  "preservation": {
+    "readmeExcludedFromCommit": true,
+    "inheritedStagedDeletions": 4,
+    "noUnrelatedSourceChanges": true,
+    "otherConsumerPinsUntouched": true
+  },
+  "receipts": [
+    {
+      "path": "TestOutput/console-kernel-adoption-20261022/qualification-r1/portable-result.json",
+      "sha256": "2ac9691b91820983b6a7537f897f747e0b3dc3b4b01f8e4ccf2a78af1670bf52",
+      "bytes": 708
+    },
+    {
+      "path": "TestOutput/console-kernel-adoption-20261022/qualification-r1/whole-batch-result.json",
+      "sha256": "7122ac3299a3b5f3b95b4c655d2dab0acb6bf552eb25cdeb29739eee118b5792",
+      "bytes": 625
+    },
+    {
+      "path": "TestOutput/console-kernel-adoption-20261022/retained-portable-products.json",
+      "sha256": "c07ea806b07222c9fdb633f8d50039e90cc2f82d2c814c45a75333ffb764fdf7",
+      "bytes": 4488
+    },
+    {
+      "path": "TestOutput/console-kernel-adoption-20261022/source-adoption-receipt.json",
+      "sha256": "25ab3c4db76323eba99d71f7d5926c121881dc2b0ab6975ad06a033a89175150",
+      "bytes": 13931
+    },
+    {
+      "path": "TestOutput/console-kernel-adoption-20261022/test-import-repair.json",
+      "sha256": "c8076d1d01765dff34d536876fbe6a8967c77fe17d44b38dc7b12131aa6fffcf",
+      "bytes": 1053
+    },
+    {
+      "path": "TestOutput/console-kernel-adoption-20261022/test-fixture-style-repair.json",
+      "sha256": "4d1e5ed456b84de392576fc75bd3e088b4af5bb7a49d192dbcc645ab1109a88c",
+      "bytes": 842
+    },
+    {
+      "path": "TestOutput/console-kernel-adoption-20261022/r2-controls/qualification-plan.json",
+      "sha256": "df6ffad92edd3bc28d8fc6c607f6e2493bfb3d213b07e674eb1fa5c0f51ef6cc",
+      "bytes": 42898
+    },
+    {
+      "path": "TestOutput/console-kernel-adoption-20261022/qualification-r2/qualification.json",
+      "sha256": "8aa7522ceb06e7112e71788f9ffd51029fd2f9d730227e4188fbfe4cf920e039",
+      "bytes": 620
+    },
+    {
+      "path": "TestOutput/console-kernel-adoption-20261022/qualification-r2/whole-batch-result.json",
+      "sha256": "f658edaaedb629f9307aaddc6aeab5d0e918b1f4a00a2010ce14aadb6551a633",
+      "bytes": 638
+    },
+    {
+      "path": "TestOutput/console-kernel-adoption-20261022/qualification-r2/tests-build-bindings.json",
+      "sha256": "328d0ace3d6d075b993e14fbb798b50674e3fe545d8eba173485baf8dce8efdb",
+      "bytes": 1626
+    },
+    {
+      "path": "TestOutput/console-kernel-adoption-20261022/qualification-r2/windows-bindings.json",
+      "sha256": "2e72b9a396e935846191ee5e6af9cb26dce78985b9478ab6bf44537321f826bb",
+      "bytes": 1977
+    },
+    {
+      "path": "TestOutput/console-kernel-adoption-20261022/qualification-r2/focused-test-qualification.json",
+      "sha256": "5079ee8e2b28045c781881bf6f8b1140b8f7b997c5b8b695c5a0ace78a5f38d6",
+      "bytes": 1172
+    }
+  ],
+  "limits": [
+    "Original R1 remains failed at Tests compilation: three ambiguous names, one cascading assertion overload. Alias and brace repairs change no condition/assertion or selected case.",
+    "No GUI playback, installed codec fallback, listening, stereo game-corpus oracle, full corpus, export, platform publish or release acceptance.",
+    "NMT Xbox GUI registration remains open; new range/provider/ASF candidates are outside this exactpin and test scope.",
+    "Shared/consumer analyzer debt remains; zero affected findings does not mean zero repository warnings.",
+    "Existing CLI verbs/options/defaults/JSON/output policies and source ownership are unchanged by the facade/address delegates."
+  ],
+  "releaseReady": false
+}

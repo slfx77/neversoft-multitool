@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Audio;
 using Slfx77.Multitool.Media.Audio;
+using XboxImaAdpcm = NeversoftMultitool.Core.Formats.Audio.XboxImaAdpcm;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
@@ -54,7 +55,7 @@ public sealed class XboxPcmBytePcmTests
         var payload = Payload(blocks, channels);
         Assert.True(RiffWaveReader.TryRead(payload, out var info));
         var header = info.DataOffset + (blocks - 1) * info.BlockAlign
-            + (channels - 1) * XboxImaAdpcm.BlockAlignPerChannel;
+            + (channels - 1) * 4;
         if (variant is "step" or "both")
         {
             payload[header + 2] = 89;
@@ -228,13 +229,15 @@ public sealed class XboxPcmBytePcmTests
         {
             for (var channel = 0; channel < channels; channel++)
             {
-                var offset = info.DataOffset + block * info.BlockAlign + channel * XboxImaAdpcm.BlockAlignPerChannel;
+                var blockStart = info.DataOffset + block * info.BlockAlign;
+                var offset = blockStart + channel * 4;
                 BinaryPrimitives.WriteInt16LittleEndian(payload.AsSpan(offset), (short)((block * 71 + channel * 173) % 50000 - 25000));
                 payload[offset + 2] = (byte)((block * 17 + channel * 23) % 89);
                 payload[offset + 3] = 0;
-                for (var index = 4; index < XboxImaAdpcm.BlockAlignPerChannel; index++)
+                for (var index = 0; index < 32; index++)
                 {
-                    payload[offset + index] = (byte)((block * 37 + channel * 71 + index * 19) & 0xFF);
+                    var payloadOffset = blockStart + 4 * channels + index / 4 * (4 * channels) + channel * 4 + index % 4;
+                    payload[payloadOffset] = (byte)((block * 37 + channel * 71 + (index + 4) * 19) & 0xFF);
                 }
             }
         }

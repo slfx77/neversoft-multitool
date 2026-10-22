@@ -1,0 +1,355 @@
+{
+  "schemaVersion": 1,
+  "scope": "NMT adoption of Shared Xenos addressing and Xbox IMA ADPCM kernels; exactly eight applied source/test payload files",
+  "status": "CONSUMER_PORTABLE_TESTS_AND_WINDOWS_COMPILATION_QUALIFIED_GUI_LISTENING_CORPUS_RELEASE_OPEN",
+  "recordedUtc": "2026-10-22T20:23:52.545Z",
+  "baseCommit": "e0504108d429a96e17310e57e34fd0b5f96339c2",
+  "previousSharedPin": "e98f885cb9a4e659680d50d58382bb49a8f2eaca",
+  "sharedPin": "bab1bf0b8888cc498b9f6fd77d560c5d998a7fbf",
+  "reviewMethod": "Read complete packaged replacements and source diffs, compare applied raw file SHA256 values with package manifests, and reason about changed callable bodies. No compiler, SDK, analyzer, test, native decoder, GUI or corpus execution was performed for this review.",
+  "declarationExtractorLimit": "Callables were identified by source inspection rather than an executable C# parser; this record does not assert syntax, build or analyzer acceptance.",
+  "packages": [
+    {
+      "manifest": "C:/dev/Multitool/Multitool.Shared/TestOutput/shared-xenos-layout-20261022/package/manifest.json",
+      "sha256": "180f4044da9458da5b11e023389004a22cbdbf14782fc259651a0386f379dfab",
+      "nmtPayloadFiles": 3,
+      "baselineCheck": "Both existing targets matched manifest inputFiles donor SHA256 values; the new test target was absent before adoption."
+    },
+    {
+      "manifest": "C:/dev/Multitool/Multitool.Shared/TestOutput/shared-xbox-adpcm-20261022/package/manifest.json",
+      "sha256": "583357fd3f5bfcebcf6562040b3db7692a4f0e1d3a93d374cd51404da451fb1d",
+      "nmtPayloadFiles": 5,
+      "baselineCheck": "All five non-null baselineSha256 values matched the captured NMT source before adoption."
+    }
+  ],
+  "variables": {
+    "E": "Logical texture storage elements, unitsX * unitsY or blocksWide * blocksHigh, with checked output extents.",
+    "P": "Whole storage elements in the borrowed tiled allocation: source byte length / element byte size.",
+    "U": "Bytes per texture storage element; Shared permits 1, 2, 4, 8 or 16. Compressed XenImg blocks use supported block sizes.",
+    "B": "Complete Xbox encoded blocks, floor(data.Length / (36 * C)); incomplete tail is ignored.",
+    "C": "Xbox audio channels, exactly one or two.",
+    "S": "Returned PCM16 samples, 64 * B * C, including each channel header predictor.",
+    "F": "Authored synthetic fixture bytes, including a small RIFF header, complete encoded blocks and optional partial tail."
+  },
+  "costProfiles": {
+    "xenImgUntile": {
+      "inputs": "Borrowed tiled source, positive block dimensions, supported block byte size; output array and error string are returned through out parameters.",
+      "time": "O(E * U), including output-array initialization, E constant-time Shared address calls and block copies; early truncation may stop the copy loop after allocation.",
+      "space": "O(E * U) newly allocated returned output, even before an eventual failure; O(1) additional local state. No alias bitmap is created here.",
+      "assumptions": "The existing NMT copy/error policy remains. Checked extents and Shared address guards can reject invalid sizes or overflow; no whole-source clone is introduced.",
+      "externalCosts": "Shared TiledElementIndex arithmetic and argument checks, managed allocation/GC, and Span copy implementation; later DXT/BC5 decode and image output are outside this callable."
+    },
+    "dictionaryUntile": {
+      "inputs": "Borrowed tiled allocation, logical dimensions, element size, endian swap width, aligned source-base bias and wrap policy.",
+      "time": "O(E * U + P), including zero-initialized output and alias bitmap, constant-time Shared addressing per element, optional modulo wrapping and byte copies/swaps. With supported bounded U, this is O(E + P).",
+      "space": "O(E * U) returned byte array plus O(P) bits in the existing BitArray; O(1) scalar workspace. Input remains borrowed.",
+      "assumptions": "NMT retains base bias, allocation wrapping, source-range checks, duplicate-source rejection and endian swapping. Shared supplies only the element index. Existing allocation occurs before per-element address validation.",
+      "externalCosts": "Shared address/validation arithmetic, managed allocation/GC and BitArray implementation. No I/O, native call or process launch occurs in this callable."
+    },
+    "dictionaryMapping": {
+      "inputs": "Tiled byte length, logical dimensions, supported element size, aligned source-base bias and wrap policy; no payload bytes are supplied.",
+      "time": "O(E + P), including alias-bitmap initialization and E constant-time Shared address/range/uniqueness checks.",
+      "space": "O(P) bits in the existing BitArray and O(1) scalar state; no decoded/output byte array.",
+      "assumptions": "Positive aligned geometry is admitted before mapping. Existing bias, modulo-wrap and alias policies remain in NMT; unsupported hardware element sizes now fail in Shared.",
+      "externalCosts": "Shared address guards, managed allocation/GC and BitArray access; no file or native work."
+    },
+    "adpcmDecode": {
+      "inputs": "Borrowed encoded span, C in {1,2}, and nonnegative original first-block identity; public overload supplies identity zero.",
+      "time": "O(B * C + S), including the NMT preallocation header pass, output-array initialization, the Shared decoder's second header pass and 64 samples per channel per block.",
+      "space": "O(S) returned short array; O(1) auxiliary decoder state beyond fixed Shared step/index tables. No complete encoded copy is created.",
+      "assumptions": "All complete headers validate before NMT allocates PCM. The checked sample-count expression rejects impossible array extents. Stereo deliberately changes to both four-byte headers followed by alternating four-byte channel payload words. Mono retains predictor-first63, low-nibble-first multiply-form arithmetic, int16 saturation and step-index clamp. A partial encoded tail contributes no samples.",
+      "externalCosts": "Shared ValidateHeaders and DecodeBlocks, managed allocation/GC and bounds checks. The facade has no cancellation-token parameter; existing callers retain their windowing/container/output policy. No process or native decoder is invoked."
+    },
+    "adpcmHeaders": {
+      "inputs": "Borrowed encoded span, C in {1,2}, and nonnegative original first-block identity.",
+      "time": "O(B * C) complete-header checks in block/channel order, with early exit on the first invalid index or reserved byte.",
+      "space": "O(1) local state; no output allocation or sample decode.",
+      "assumptions": "Diagnostics retain original absolute block/channel identity. Stereo headers are four bytes apart. Incomplete final blocks are ignored. Existing argument order is retained through Shared validation.",
+      "externalCosts": "Shared validation and exception/diagnostic construction only; no I/O or native work."
+    },
+    "fixedXenosTests": {
+      "inputs": "Literal synthetic 4x4 DXT1-element fixtures; bias/wrap/swap test uses a 128 * 8-byte source and a 16 * 8-byte result. Rejection fixtures use 64 * 8 and 16 * 8 bytes.",
+      "time": "O(1) for these fixed fixtures; generalized costs are dictionaryUntile/dictionaryMapping plus O(E * U) assertions. Lambda/slice assertions inspect only bounded authored output.",
+      "space": "O(1) fixed authored arrays, returned buffers, alias bitmaps and assertion slices; no corpus/file-backed fixture.",
+      "assumptions": "Assertions pin an independently literal 16-element order, two-byte word swap, caller bias/wrap policy, wrapped alias rejection and unwrapped truncation. Source inspection establishes intended coverage only.",
+      "externalCosts": "xUnit assertion/exception handling and the actual NMT/Shared callables under test when later executed. No execution is recorded here."
+    },
+    "fixedAdpcmTests": {
+      "inputs": "Literal two-block stereo malformed-header fixture, or one 72-byte stereo block with predictors +1000/-1000 and distinct 0x11/0x99 payload words.",
+      "time": "O(1) fixed fixture authoring and bounded assertions; delegated header/decode work follows adpcmHeaders/adpcmDecode.",
+      "space": "O(1) fixed encoded arrays and at most 128 returned short samples for the stereo ramp; malformed admission throws before PCM allocation.",
+      "assumptions": "Corrected malformed fixture targets the second header at block base + 4 + 2. Rewritten stereo test checks every frame against independent signed linear ramps; it replaces one old Fact rather than adding a test case.",
+      "externalCosts": "xUnit assertion/exception processing and managed decoder/GC costs when later executed; no new native or corpus oracle."
+    },
+    "virtualFixtureByte": {
+      "inputs": "One valid virtual stream byte coordinate and existing constructor-authored channel/block/tail metadata.",
+      "time": "O(1) arithmetic, bounds selection and at most one byte lookup for each produced byte; callers requesting F bytes still perform O(F) byte generation.",
+      "space": "O(1) per-byte workspace; existing small header and caller-supplied trailing array are reused. Virtual payload size does not allocate payload-sized backing storage.",
+      "assumptions": "First 4 * C block bytes are channel headers; later complete-block payload bytes are zero. Hostile incomplete tail stays 0xA5, and existing late invalid block/channel injection is preserved.",
+      "externalCosts": "Existing Stream read, short-read, cancellation/fault instrumentation and downstream test adapters; no source/corpus acquisition."
+    },
+    "payloadFixture": {
+      "inputs": "Small test block/channel counts and optional incomplete tail; test callers use C in {1,2} and bounded literal block counts.",
+      "time": "O(F + 32 * B * C), including virtual stream fill, RIFF header inspection, complete-header/payload authoring and tail fill; equivalently O(F) for fixed block geometry.",
+      "space": "O(F) returned fixture array plus existing constant-size virtual-stream/header state; no decoded PCM is allocated by this helper.",
+      "assumptions": "Headers occupy blockStart + 4 * channel. Payload uses channel words after both headers; per-channel bytes retain their independently seeded content. This fixture is synthetic and not an external decoding oracle.",
+      "externalCosts": "Existing RiffWaveReader and Stream.ReadExactly behavior, managed allocation and xUnit fixture assertion. No I/O to corpus inputs."
+    },
+    "invalidLateHeaderTest": {
+      "inputs": "Existing six InlineData cases: mono/stereo crossed with step/reserved/both corruption, each using exactly 1025 blocks and the last channel's header.",
+      "time": "O(F + B * C) fixture preparation and repeated complete-header admission, plus bounded output-directory/file assertions. Header rejection precedes PCM/output writer admission.",
+      "space": "O(F) authored encoded array and constant-size prior-output/diagnostic values; no complete decoded PCM output is admitted on the intended failure path.",
+      "assumptions": "Only the header coordinate changes from channel * 36 to channel * 4. Existing tests still assert precise error precedence, absent-directory preservation and prior-output preservation. The six cases are unchanged in number.",
+      "externalCosts": "Filesystem creation/enumeration/read/write/delete latency, existing converter/header traversal, xUnit assertions and exception construction when later executed; no finite external I/O completion bound is asserted."
+    }
+  },
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Texture/NextGen/XenImgFile.cs",
+      "beforeSha256": "5f075f309a1beea7809cda9cf23ff15a6e607114d42669d7da514c940b0fcc1a",
+      "sha256": "e01dbfc6a81b12f8c3c38c402d57822a8932fe8a218f39d8ea92c346242d0ce8",
+      "bytes": 14361,
+      "changedOrNewCallables": [
+        {
+          "name": "TryUntileBlocks",
+          "kind": "method_declaration",
+          "line": 345,
+          "costProfile": "xenImgUntile"
+        }
+      ],
+      "removedCallables": [
+        "GetTiledOffset",
+        "Log2BytesPerUnit",
+        "Align"
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Texture/NextGen/XenosTiling.cs",
+      "beforeSha256": "68a27362a92dd2fde91aa09be7b096e90117127e1b9774813d15e2c0e36b91ad",
+      "sha256": "8bd036047be4ac13e5a12b2e948d48f816276ddbde29ed8fe9446cc1733678a7",
+      "bytes": 10826,
+      "changedOrNewCallables": [
+        {
+          "name": "UntileUnits(ReadOnlySpan<byte>,int,int,int,int,int,bool)",
+          "kind": "method_declaration",
+          "line": 88,
+          "costProfile": "dictionaryUntile"
+        },
+        {
+          "name": "ValidateUnitMapping",
+          "kind": "method_declaration",
+          "line": 191,
+          "costProfile": "dictionaryMapping"
+        }
+      ],
+      "removedCallables": [
+        "GetTiledBlockIndex"
+      ],
+      "unchangedForwarder": "The five-argument UntileUnits overload still delegates in O(1) local work to the reviewed seven-argument overload. Historical PS3 comparison comments explicitly remain pre-delegation evidence."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxImaAdpcm.cs",
+      "beforeSha256": "b350d5138824a0b0547e372a360ee0c4a2aa0dbcf6a9527e80a68489b1193c6a",
+      "sha256": "a903ddebdb10ff7f9d3894a8069a162bb7cb584f1bbadf094c03c6dbb9479ed8",
+      "bytes": 1891,
+      "changedOrNewCallables": [
+        {
+          "name": "Decode(ReadOnlySpan<byte>,int)",
+          "kind": "method_declaration",
+          "line": 18,
+          "costProfile": "adpcmDecode",
+          "localDispatch": "O(1) forwarding to the bounded-window overload."
+        },
+        {
+          "name": "Decode(ReadOnlySpan<byte>,int,int)",
+          "kind": "method_declaration",
+          "line": 21,
+          "costProfile": "adpcmDecode"
+        },
+        {
+          "name": "ValidateHeaders(ReadOnlySpan<byte>,int,int)",
+          "kind": "method_declaration",
+          "line": 31,
+          "costProfile": "adpcmHeaders"
+        }
+      ],
+      "removedCallables": [
+        "DecodeBlock"
+      ],
+      "constantBindings": "FormatTag, BlockAlignPerChannel and SamplesPerBlock now bind to the corresponding Shared constants at compile time; each has O(1) cost and retains its original value. Local step/index tables are removed."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/NextGen/XenosLayoutAdapterTests.cs",
+      "beforeSha256": null,
+      "sha256": "ac9adc1d93aacc726155b7212c2c5f3da2f74635de1845e4f8a2d6335480d6c3",
+      "bytes": 1705,
+      "changedOrNewCallables": [
+        {
+          "name": "DictionaryBiasWrapAndWordSwapStayInTheAdapter",
+          "kind": "test_method",
+          "line": 10,
+          "costProfile": "fixedXenosTests"
+        },
+        {
+          "name": "DictionaryStillRejectsWrappedAliasesAndUnwrappedTruncation",
+          "kind": "test_method",
+          "line": 35,
+          "costProfile": "fixedXenosTests"
+        }
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxImaAdpcmValidationTests.cs",
+      "beforeSha256": "b395e25764d55855737a333c47d05216fff4a994b63791b69a6bfa781571daad",
+      "sha256": "b863994acbcff9976be3259453e0a87fa9fc1a6b42105a139e7f2219832d4253",
+      "bytes": 2338,
+      "changedOrNewCallables": [
+        {
+          "name": "Decode_InvalidSecondChannelInLaterBlock_ReportsItsLocation",
+          "kind": "test_method",
+          "line": 34,
+          "costProfile": "fixedAdpcmTests"
+        }
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBlockTestStream.cs",
+      "beforeSha256": "39db91d2f1b31e2523f96657ba89fe95579162efb2d138c51431dadcbaeff9b1",
+      "sha256": "8404eeaf2b989c38b109f497a40406de2e5e8c0c682aae6b56f147a8409dec70",
+      "bytes": 12778,
+      "changedOrNewCallables": [
+        {
+          "name": "ByteAt",
+          "kind": "method_declaration",
+          "line": 230,
+          "costProfile": "virtualFixtureByte"
+        }
+      ],
+      "documentationOnly": "Constructor channel-layout XML is corrected; constructor body is unchanged.",
+      "compileRepair": "IDE0011 at formerline247: brace the existing early return. The fixture body was re-reviewed; arithmetic, values, read bounds and cost profile are unchanged."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmBytePcmTests.cs",
+      "beforeSha256": "0274f4caaa945932102eedb241bccd6f26093e96b30d31f10862e4d61bffc448",
+      "sha256": "a162e3ba275359378fe2b6dacfe956a8fe552d0b433942cdefa08e4f0ae423fc",
+      "bytes": 13128,
+      "changedOrNewCallables": [
+        {
+          "name": "InvalidLateHeaderPrecedesWriterAdmissionAndPreservesPriorOutput",
+          "kind": "test_method",
+          "line": 51,
+          "costProfile": "invalidLateHeaderTest"
+        },
+        {
+          "name": "Payload",
+          "kind": "method_declaration",
+          "line": 222,
+          "costProfile": "payloadFixture"
+        }
+      ],
+      "compileRepair": "One using alias explicitly selects the unchanged synchronous NMT facade after Shared exposes the same simple name. No callable body or test inventory changes; source cost profiles were rechecked and remain valid."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmDecoderTests.cs",
+      "beforeSha256": "396fe53190bc1618983a277a15031a1c89878edd5f9ae9f47fec4f8061b057d8",
+      "sha256": "768379b63c73f8cbf7425599731b9d7160a0c3ff124f832243e84b8fc37be3f9",
+      "bytes": 12271,
+      "changedOrNewCallables": [
+        {
+          "name": "Decode_Stereo_UsesBothHeadersThenInterleavedFourByteWords",
+          "kind": "test_method",
+          "line": 91,
+          "costProfile": "fixedAdpcmTests",
+          "replaces": "Decode_Stereo_InterleavesPerChannelSubBlocks"
+        }
+      ]
+    }
+  ],
+  "staticTestInventory": {
+    "executed": true,
+    "countingRule": "Fact methods contribute one case; Theory methods contribute their authored InlineData rows. Corpus attributes are counted separately and do not imply a later default runner will include them.",
+    "newMethods": 2,
+    "newStaticCases": 2,
+    "adpcmNewMethods": 0,
+    "adpcmNewStaticCases": 0,
+    "changedTestFilesBefore": {
+      "ordinaryMethods": 21,
+      "ordinaryCases": 35,
+      "corpusMethods": 4,
+      "corpusCases": 9
+    },
+    "changedTestFilesAfter": {
+      "ordinaryMethods": 23,
+      "ordinaryCases": 37,
+      "corpusMethods": 4,
+      "corpusCases": 9
+    },
+    "meaning": "Only the two new Xenos Facts increase counts. The existing stereo ADPCM Fact is renamed/rewritten, and the other ADPCM edits correct authored header/payload locations. XboxPcmBlockTestStream is a fixture helper with no test cases.",
+    "executionMeaning": "The two added Xenos Facts and affected corrected ADPCM tests are included in actual212ordinarycases/120methods;17explicitcorpuscases remain excluded."
+  },
+  "assumptions": [
+    "Costs describe inspected managed source and include required returned output allocations; no measured memory or latency claim is made.",
+    "Borrowed encoded/texture spans remain stable during synchronous calls. Shared address/codec kernels allocate no per-call output; NMT retains its existing returned-array APIs and dictionary alias bitmap.",
+    "XenImg dimensions and storage types come from the existing parser. Shared rejects unsupported element sizes and arithmetic overflow rather than reproducing formerly unchecked addressing behavior.",
+    "XboxPcmDecoder and RiffWaveReader bodies are unchanged by these payloads. Legacy NMT RIFF interpretation, short-data policy, output publication and registration remain separate from the Shared provider/container APIs.",
+    "Existing pinned game hashes, earlier PS3 texture comparisons and retained external decoder reports are historical donor evidence, not fresh qualification of this Shared delegation."
+  ],
+  "externalCosts": [
+    "Shared Xenos/ADPCM implementation, fixed lookup tables, argument checks and managed exception handling.",
+    "Managed allocation/GC, Span copies, BitArray storage and test-framework assertion/scheduling costs.",
+    "Existing container parsing, converter windows, filesystems and temporary directories reached by later regression tests.",
+    "Downstream DXT/BC5/image encoding, WAV writing, native media playback, GUI dispatch and consumer process/environment behavior are outside the bounded kernel callables."
+  ],
+  "remainingGates": [
+    "Reproduce game-output hashes and asymmetric stereo correctness through the adopted C# implementation; static fixtures and donor history are not execution evidence.",
+    "Qualify consumer GUI preview/playback/export routes and registration separately before making user-facing support or release claims."
+  ],
+  "consumerQualified": true,
+  "compileAttempt": {
+    "planSha256": "e2b62bab4756c6cbb6e8d1646886ec9a911ee77df67bea1bd3cc5e60be9069e5",
+    "result": "FAILED_TEST_COMPILATION_BEFORE_ANY_CASE",
+    "testCompilationWarnings": 1483,
+    "testCompilationErrors": 4,
+    "sourceRepairUnbuilt": true,
+    "affectedSourceWarnings": 1,
+    "affectedSourceWarningRepairUnbuilt": true
+  },
+  "qualification": {
+    "planSha256": "df6ffad92edd3bc28d8fc6c607f6e2493bfb3d213b07e674eb1fa5c0f51ef6cc",
+    "tests": {
+      "warnings": 644,
+      "errors": 0,
+      "passed": 212,
+      "methods": 120,
+      "failed": 0,
+      "skipped": 0
+    },
+    "windows": {
+      "warnings": 496,
+      "errors": 0
+    },
+    "affectedSourceFindings": 0,
+    "normalClosure": {
+      "arguments": [
+        "c:\\python314\\python.exe",
+        "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\console-kernel-adoption-20261022\\r2-controls\\qualify.py",
+        "--worker",
+        "--expected-plan",
+        "df6ffad92edd3bc28d8fc6c607f6e2493bfb3d213b07e674eb1fa5c0f51ef6cc"
+      ],
+      "timeoutSeconds": 2400,
+      "exitCode": 0,
+      "timedOut": false,
+      "terminal": true,
+      "cleanupFailure": null,
+      "failure": null,
+      "startedUtc": "2026-10-22T20:07:45.405706+00:00",
+      "pid": 101736,
+      "outputClosed": true,
+      "elapsedSeconds": 853.6688254000619,
+      "finishedUtc": "2026-10-22T20:21:59.090367+00:00",
+      "passed": true
+    },
+    "limits": "Portable dependency/runtime compilation retained from actual R1 products after source/PDB/PE binding; original R1 failed Tests compilation remains historical."
+  }
+}
