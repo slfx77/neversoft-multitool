@@ -12,7 +12,7 @@ public sealed class AudioPlaybackPreparationTests
     [Fact]
     public void CandidateLabelsKeepOrdinaryStreamsSeparateFromGameAndSynthesizedAudio()
     {
-        foreach (var format in new[] { "WAV", "WMA", "MP3", "AMR", "OGG", "AT3" })
+        foreach (var format in new[] { "WAV", "WMA", "MP3", "AMR", "OGG", "AT3", "PCM" })
         {
             Assert.True(AudioPlaybackPreparation.IsNativeCandidate(format));
         }

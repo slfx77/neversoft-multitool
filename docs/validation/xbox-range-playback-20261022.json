@@ -1,0 +1,295 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-22T21:52:34.608Z",
+  "status": "QUALIFIED_PORTABLE_DECODER_INTEGRATION_AND_WINDOWS_COMPILATION",
+  "baseNmtCommit": "a31bf5ea70c35e6206aea048cbff63c7c1d4eeed",
+  "previousSharedPin": "bab1bf0b8888cc498b9f6fd77d560c5d998a7fbf",
+  "qualifiedSharedPin": "55aa9d7e2b1f9fe9996d15f410e719a2fe53bb26",
+  "scope": "NMT legacy Xbox PCM admission feeds Shared bounded decoded-media playback. Default codec registration and content-aware original-input staging connect playback and waveform requests. Existing CLI conversion and Windows/optional FFmpeg/application order stay unchanged.",
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/XboxPcmMediaDecoderProvider.cs",
+      "sha256": "b523446db3e8f1b74430b0d1f3c55a0cebd9235df610bed13033b66d6d4ec702",
+      "bytes": 8399
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "sha256": "1a38de40163996a7ad1be7dc665f9a55e21febcf721e41c3b3961feaae579249",
+      "bytes": 44668
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/AudioPlaybackPreparation.cs",
+      "sha256": "de9effae9e85532842132430c749f6ed0c8082f0d702b6c762f2e1065d6d49e0",
+      "bytes": 6391
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmMediaDecoderProviderTests.cs",
+      "sha256": "e11ca7abe7eedf1d4d3bcb9c6c7177046165910ab3d9ef7666971a6e7af78524",
+      "bytes": 29940
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/AudioPlaybackPreparationTests.cs",
+      "sha256": "e799e269b0f502e1f21f7205287a37e22d122689dba910ecc408aa35433e08af",
+      "bytes": 10570
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Audio/XboxPcmMediaDecoderCorpusTests.cs",
+      "sha256": "5003dcefbcc66d7a09eaedaf1c77a713b336c58fb422ccdf944ac4cd1fcaaf9a",
+      "bytes": 4699
+    }
+  ],
+  "costRecords": [
+    {
+      "path": "docs/complexity/xbox-range-provider-20261022.json",
+      "sha256": "bd1602f53100223c1ee2042f4af97c70b5eba8c9b24babb275fc55ffea7ebe94",
+      "previousQualifiedInputSha256": "e72067b0080159570b85a9a47288a675aef6f1c5719c95a2fa34a3ec8b7ebcdd",
+      "documentationOnlyAfterQualification": true
+    },
+    {
+      "path": "docs/complexity/xbox-range-provider-real-input-20261022.json",
+      "sha256": "cedd27d5ab181a9217c8fa6f1c7eb25307537b1830a1e6cca90209ed4d175e05",
+      "previousQualifiedInputSha256": "5bc30c34a914bc1171ea34552f9bdafecfdafda1f5c253113d325d3db4c93afc",
+      "documentationOnlyAfterQualification": true
+    }
+  ],
+  "portable": {
+    "profile": "Full",
+    "warnings": 313,
+    "errors": 0,
+    "elapsed": "00:04:55.08",
+    "retainedFrom": "qualification-r2",
+    "changedSourceFindings": 0,
+    "producerPairs": 6,
+    "sourceAndPdbBound": true
+  },
+  "tests": {
+    "profile": "Full",
+    "warnings": 644,
+    "errors": 0,
+    "elapsed": "00:04:49.41",
+    "qualification": "qualification-r3",
+    "cases": 50,
+    "methods": 29,
+    "failed": 0,
+    "skipped": 0,
+    "newProviderCases": 36,
+    "newProviderMethods": 16,
+    "existingRiffReaderCases": 13,
+    "existingRiffReaderMethods": 12,
+    "existingLabelCase": 1,
+    "changedSourceFindings": 0,
+    "sourceAndPdbBound": true,
+    "testLeaseReleased": true,
+    "executedPayloadSealed": true
+  },
+  "realInput": {
+    "explicit": true,
+    "cases": 1,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 1.676,
+    "input": "Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)/data/pre/TR_scripts/sounds/pcm/Shared/Auto/CarBrakeSqueal.pcm",
+    "inputBytes": 17256,
+    "inputSha256": "e8ef547ff099f9833e991f9a06e19a08877fee24cd1b00c3dc7306c2e0d9116d",
+    "independentPcm16Sha256": "1dc19d8d2e330e4a26ab360fb58c3ace4df58d98145b978e93327d76b1206ef4",
+    "frames": 30592,
+    "channels": 1,
+    "sampleRate": 44100,
+    "exactFrameTimestamps": true,
+    "eofAndReplay": true,
+    "inputUnchanged": true,
+    "outputFilesCreated": false,
+    "testLeaseReleased": true
+  },
+  "windows": {
+    "profile": "Full",
+    "warnings": 496,
+    "errors": 0,
+    "elapsed": "00:10:32.92",
+    "buildProjectReferences": true,
+    "lockedRestore": true,
+    "sourceAndPdbBound": true,
+    "changedSourceFindings": 0,
+    "qualification": "qualification-r4"
+  },
+  "winuiReview": {
+    "scope": "Default registration, PCM staging predicate and provider ownership; no XAML or new controls.",
+    "findings": 0,
+    "receipt": "TestOutput/xbox-range-playback-20261022/winui-source-review.json"
+  },
+  "terminal": {
+    "arguments": [
+      "c:\\python314\\python.exe",
+      "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\xbox-range-playback-20261022\\controls-r4\\qualify.py",
+      "--worker",
+      "--expected-plan",
+      "dd949ab1330f3d229ee96db8ca509cf1595a4b32d5bc45dc0cf0270956994848"
+    ],
+    "timeoutSeconds": 1140,
+    "exitCode": 0,
+    "timedOut": false,
+    "terminal": true,
+    "cleanupFailure": null,
+    "failure": null,
+    "startedUtc": "2026-10-22T21:38:49.538237+00:00",
+    "pid": 8940,
+    "outputClosed": true,
+    "elapsedSeconds": 686.8516755999299,
+    "finishedUtc": "2026-10-22T21:50:16.402855+00:00",
+    "passed": true
+  },
+  "preservation": {
+    "inheritedStagedDeletions": 4,
+    "readmeSha256": "7084c3610e3e5e9498cf3fe6a68535008b54b7bd13d2c4fdd9403b1efd1b425d",
+    "readmeExcludedFromCommit": true,
+    "unrelatedChangesPreserved": true,
+    "otherConsumerPinsUntouched": true,
+    "noCanonicalDirtyBinariesCopied": true
+  },
+  "historicalAttempts": [
+    "R1 portable compilation succeeded with 849 warnings / 0 errors; two introduced provider findings required repair. Tests/Windows did not follow that failed quality gate.",
+    "R2 portable Full313/0 and six source/PDB pairs passed. Tests failed at one missing import and two test diagnostics; Windows never started. Only test source changed afterward.",
+    "R3 rebuilt Tests only and passed all 50 ordinary plus one explicit real-input case; original boundary was returned. R4 retained those products without repeating tests or successful portable builds.",
+    "Historical R3 qualification.json calls application HEAD sharedHead. Its actual application base is a31bf5ea and Shared pin55aa9d7e, sealed in its plan. Historical receipt is untouched; R4 and this record have correct labels."
+  ],
+  "receipts": [
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/initial-source-scope.json",
+      "sha256": "07b72010a7a2b7b7f4116a679da3561322535d388115a034e94666a95e83f8af",
+      "bytes": 50656
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/browser-integration-amendment.json",
+      "sha256": "8d16d872ff5d151acd73186e0456e7b5381aaf00fb1085e5e5ff7a734f7d6b2e",
+      "bytes": 1101
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/provider-analyzer-repair.json",
+      "sha256": "d9a9176879c379e053def9dd30e945723d212c653a76cf8a30ea580188352ebe",
+      "bytes": 876
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/test-qualification-repair.json",
+      "sha256": "f3feec65c08fef72ec29d8129179b8e3c9ae75d88beea29ea4ff80111bcc2b79",
+      "bytes": 1090
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/winui-source-review.json",
+      "sha256": "96e6d060975097d997444b775ae13eb2c1a53053dc5278f2bff3e3b3d6b21378",
+      "bytes": 1273
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/controls-r2/qualification-plan.json",
+      "sha256": "ee8bac2197f3c54bcbb729c6cbff80b303be30d4a1d7c9fc8dc49dfa26553258",
+      "bytes": 56119
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r2/portable-build-result.json",
+      "sha256": "1d262bba9fd599e16edd3c908554b1544d6851ff374d11ec9e4c62d01238f85b",
+      "bytes": 717
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r2/portable-build-bindings.json",
+      "sha256": "54fc0b3fa2749031b2e08b24f3c331e7deb2f62a830db9d2da4d191dd40bb752",
+      "bytes": 3757
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r2/portable-build-source-diagnostics.json",
+      "sha256": "c8fbc26f56dd06f22a398f7888aed59d2a2591e75b440a1794fbe986187a2d44",
+      "bytes": 24
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/controls-r3/qualification-plan.json",
+      "sha256": "1a22fe91b2104ab74c361ebc720d6e5b620c75f8475f93be087dc03c66f05722",
+      "bytes": 53616
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r3/qualification.json",
+      "sha256": "7614619073fb5d8bf798582a557edc6b895df2bf2976cbfa3d0c0934e51df89f",
+      "bytes": 818
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r3/tests-build-result.json",
+      "sha256": "827c8cda50eb3c1d06940aad6b1afddb7f3b7775972385aaaf179af81965c295",
+      "bytes": 717
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r3/tests-build-bindings.json",
+      "sha256": "943e3e18ab5def27bac2a2ff4b01e459f3af0720ff7499ffc138677a6a583216",
+      "bytes": 1404
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r3/tests-build-source-diagnostics.json",
+      "sha256": "c8fbc26f56dd06f22a398f7888aed59d2a2591e75b440a1794fbe986187a2d44",
+      "bytes": 24
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r3/cases.xml",
+      "sha256": "0f112e1c12b9f73eb85b54655e169399119ce2e1a9c63f2ef6a3afbc62b2aaad",
+      "bytes": 33463
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r3/real-case.xml",
+      "sha256": "cb6678978af5068e2d50e5e530ac34f724004513079d4f3c37c3fecd0353eceb",
+      "bytes": 1832
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r3/test-admission-result.json",
+      "sha256": "fb9527e81a6cf4161dcd199cddec92b29f2be89071230b297ee77b5f401b3825",
+      "bytes": 96
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r3/real-input-admission-result.json",
+      "sha256": "fb9527e81a6cf4161dcd199cddec92b29f2be89071230b297ee77b5f401b3825",
+      "bytes": 96
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r3/executed-payload.json",
+      "sha256": "eb98ecaa491b270db0d7e263da079789afa3c0fbec5dde9bdd207dce3bb6117e",
+      "bytes": 4169
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r3/whole-batch-result.json",
+      "sha256": "e6d784cc6754246a488338df382512ea7fd2b5cd512526bc95a23158d6b6d1ba",
+      "bytes": 633
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/controls-r4/qualification-plan.json",
+      "sha256": "dd949ab1330f3d229ee96db8ca509cf1595a4b32d5bc45dc0cf0270956994848",
+      "bytes": 64031
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r4/qualification.json",
+      "sha256": "bfdce007d4c4c22d8bdfe039a7b91f5e605e6a6000396d150b0351ad45545356",
+      "bytes": 885
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r4/windows-result.json",
+      "sha256": "024e67095594a31cb9e9a7d9e32676cde4ce29488fde64caff7a7ce4bc24e3cc",
+      "bytes": 717
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r4/windows-bindings.json",
+      "sha256": "f9a79ec8a16727ad9d327aa7c4dd49796f273bfd6626a9d671eb290fca858d96",
+      "bytes": 1975
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r4/windows-source-diagnostics.json",
+      "sha256": "c8fbc26f56dd06f22a398f7888aed59d2a2591e75b440a1794fbe986187a2d44",
+      "bytes": 24
+    },
+    {
+      "path": "TestOutput/xbox-range-playback-20261022/qualification-r4/whole-batch-result.json",
+      "sha256": "70035885908d5fbc812646d6f623148099e5e3fbd04a6c6a334e7dc13ee2b944",
+      "bytes": 632
+    }
+  ],
+  "remainingGates": [
+    "Actual GUI/native loose and archive playback, waveform presentation and naturally selected backend.",
+    "First-frame readiness, pause/seek/replay, source replacement and shutdown in the actual player, plus listening. Portable ownership and exact seeking regressions passed but do not close these integration gates.",
+    "Stereo real-game oracle, broader corpus/platform validation, existing diagnostic debt, wider acceptance and release readiness."
+  ],
+  "guiAccepted": false,
+  "listeningAccepted": false,
+  "releaseReady": false
+}

@@ -17,9 +17,10 @@ internal static class AudioPlaybackPreparation
 
     /// <summary>Tests the detected format label, keeping game containers and synthesized audio on their existing adapters.</summary>
     /// <param name="format">The content-aware format label already selected by the audio browser.</param>
-    /// <returns>True for ordinary encoded streams that can attempt native playback before a codec fallback.</returns>
-    /// <remarks>AT3 is the application's ATRAC3/ATRAC3plus label. VID remains excluded even when its filename ends in .ogg.</remarks>
-    internal static bool IsNativeCandidate(string format) => format is "WAV" or "WMA" or "MP3" or "AMR" or "OGG" or "AT3";
+    /// <returns>True for encoded streams that can attempt native playback before a registered codec fallback.</returns>
+    /// <remarks>AT3 is the ATRAC3/ATRAC3plus label; PCM identifies the application's Xbox ADPCM format.
+    /// VID remains excluded even when its filename ends in .ogg.</remarks>
+    internal static bool IsNativeCandidate(string format) => format is "WAV" or "WMA" or "MP3" or "AMR" or "OGG" or "AT3" or "PCM";
 
     /// <summary>Copies one exact encoded payload through a bounded buffer and retires its cursor before returning ownership.</summary>
     /// <param name="source">The borrowed original asset; its source lease must outlive this task and any failed cursor cleanup.</param>
