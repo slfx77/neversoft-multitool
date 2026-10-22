@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-22T23:22:15.521658+00:00",
+  "status": "SHARED_WAVEFORM_CODE_AND_NMT_WINDOWS_INTEGRATION_QUALIFIED_VISUAL_PENDING",
+  "baseNmtCommit": "5f00b44aafa997abfcaf90c320e27a2f4689dcb8",
+  "previousSharedPin": "55aa9d7e2b1f9fe9996d15f410e719a2fe53bb26",
+  "qualifiedSharedPin": "4d4f00b424c1f79152168516f29eab363f6f5585",
+  "scope": "Remove the forced96pixel Slider template height and center the unchanged stock slider in its waveform Grid. No new playback state, handler, timer, media buffer or custom template.",
+  "sharedQualification": {
+    "sourceCommit": "4d4f00b424c1f79152168516f29eab363f6f5585",
+    "profile": "Full",
+    "warnings": 539,
+    "errors": 0,
+    "changedConstructorWarnings": 0,
+    "unchangedWholeFileWarnings": 4,
+    "verifiedSourceFiles": 248,
+    "record": "../Multitool.Shared/TestOutput/waveform-seek-center-20261022/shared-r1/qualification-scoped.json",
+    "visualAcceptance": false
+  },
+  "consumerQualification": {
+    "profile": "Full",
+    "buildProjectReferences": false,
+    "warnings": 293,
+    "errors": 0,
+    "elapsedSeconds": 650.2229556000093,
+    "exitCode": 0,
+    "timedOut": false,
+    "cleanupFailure": null,
+    "sourceAndPdbMatch": true,
+    "requiredSourceOccurrences": 7,
+    "producerPairs": 2,
+    "deployedWinUiMatchesPinnedProducer": true,
+    "retainedDependencyPairs": 8,
+    "retainedDependencyHashesUnchanged": true,
+    "job": "../Multitool.Shared/TestOutput/waveform-seek-center-20261022/nmt-r2/nmt-windows-result.json",
+    "bindingRecord": "../Multitool.Shared/TestOutput/waveform-seek-center-20261022/nmt-r2/source-bindings.json"
+  },
+  "sourceBindings": [
+    {
+      "verifiedSourceFiles": 2123,
+      "pdbSha256": "995F3E00D25225D43A8371EACE1DA312534552C3CFACFC349A35422953769624",
+      "assemblySha256": "003231FE643AE2111625A59504FFC22D1FCC7DB81710784E3FC8F248506A577A",
+      "requiredSources": [
+        {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\Core\\Formats\\Audio\\XboxPcmMediaDecoderProvider.cs",
+          "sha256": "B523446DB3E8F1B74430B0D1F3C55A0CEBD9235DF610BED13033B66D6D4EC702"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\App\\MainWindow.xaml.cs",
+          "sha256": "1A38DE40163996A7AD1BE7DC665F9A55E21FEBCF721E41C3B3961FEAAE579249"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\Core\\Formats\\Audio\\AudioPlaybackPreparation.cs",
+          "sha256": "DE9EFFAE9E85532842132430C749F6ED0C8082F0D702B6C762F2E1065D6D49E0"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\Core\\Formats\\Texture\\Pvr\\PvrTextureDecoder.cs",
+          "sha256": "8C7ECB47557FBF26244E8935679880B3C58C1596C2A3B4E07872E7B97BB8579A"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\Core\\Formats\\Archives\\BonArchive.cs",
+          "sha256": "D45EC66B45F5F6AD2330BA129BBF35F367F1D0B1603CA4061195BD1643F56DC5"
+        }
+      ],
+      "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\NeversoftMultitool.dll"
+    },
+    {
+      "verifiedSourceFiles": 248,
+      "pdbSha256": "571D34D3C3A2E2A4AA19670441F579B1E1214B011AB14BEAEA5F055FBF32E8C5",
+      "assemblySha256": "929851C98E0B3C7D2197C2E45C1E5516AC099F5EFDE8B936C130E802F73ACA51",
+      "requiredSources": [
+        {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.WinUI\\Playback\\NativeAudioWaveform.cs",
+          "sha256": "C2D0DCC5504A11DEC05C8567FF48C7340A6288008AE8603C1D357763EC5E80CD"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.WinUI\\Playback\\NativeMediaUnsupportedException.cs",
+          "sha256": "E9218F505E990E506E904BF31A6106EB8F30C14A5F5E8CDA6E6D01E0E904CB16"
+        }
+      ],
+      "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.WinUI\\bin\\Release\\net10.0-windows10.0.19041.0\\Slfx77.Multitool.WinUI.dll"
+    }
+  ],
+  "historicalIncompleteAttempt": {
+    "record": "../Multitool.Shared/TestOutput/waveform-seek-center-20261022/nmt-r1/nmt-windows-result.json",
+    "status": "FAILED_APPLICATION_COMPILATION_TIMEOUT",
+    "timeoutSeconds": 1050,
+    "dependenciesReusedWithoutRecompiling": true,
+    "notRelabeledAsPass": true
+  },
+  "retainedPortableEvidence": {
+    "source": "docs/validation/xbox-range-playback-20261022.json",
+    "ordinaryCases": 50,
+    "ordinaryMethods": 29,
+    "explicitOriginalInputCases": 1,
+    "freshCasesInThisLayoutBatch": 0,
+    "scope": "Unchanged Xbox decoder/preparation source; existing results retain their recorded source. No new portable or codec/listening acceptance is claimed."
+  },
+  "uncommittedOverlays": {
+    "PvrTextureDecoderSha256": "8c7ecb47557fbf26244e8935679880b3c58c1596c2a3b4e07872e7b97bb8579a",
+    "BonArchiveSha256": "d45ec66b45f5f6ad2330ba129bbf35f367f1d0b1603ca4061195bd1643f56dc5",
+    "status": "Included in Windows compilation only; six PVR and seventeen BON cases, portable builds and semantic acceptance remain unexecuted. Source and test overlays are excluded from this pin commit."
+  },
+  "remainingAcceptance": [
+    "Fresh mono and multichannel screenshots must show the actual track/thumb over the waveform at its vertical midpoint.",
+    "Keyboard, touch, high contrast and DPI behavior remain separate actual UI gates.",
+    "Source replacement, sustained seeking/listening, broader application/platform and release readiness remain open."
+  ],
+  "beforeScreenshot": "TestOutput/xbox-range-playback-20261022/gui-r1/01-selected.png",
+  "newGuiOrNativeExecuted": false,
+  "readmeAndFourStagedDeletionsPreserved": true,
+  "pathsRelativeTo": "C:/dev/Multitool/NeversoftMultitool"
+}
