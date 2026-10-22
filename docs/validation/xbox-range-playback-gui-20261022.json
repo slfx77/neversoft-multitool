@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "status": "SCOPED_PLAYBACK_OBSERVATIONS_PASSED_LAYOUT_ACCEPTANCE_FAILED",
+  "recordedUtc": "2026-10-22T22:24:24.917813+00:00",
+  "runtime": "5725b5c76bd97b1d03b58929454fee0b4ab8c637",
+  "sharedPin": "55aa9d7e2b1f9fe9996d15f410e719a2fe53bb26",
+  "observations": [
+    "Original CarBrakeSqueal.pcm listed and selected through Audio destination.",
+    "One-channel waveform rendered; Play, Seek and Stop enabled.",
+    "Invoking Play changed the control to Pause, then Play after the subsecond clip elapsed.",
+    "Stop accepted; owned application closed normally before the peer deadline."
+  ],
+  "limitations": [
+    "Folder-picker automation first supplied forward slashes and was rejected; owner completed selection using the backslash path.",
+    "No listening, output-device/backend assertion, synchronized seeking, pause/resume or source replacement acceptance.",
+    "Unbuilt PVR workspace candidate is excluded from this runtime.",
+    "Whole-second labels display 0:00 for this 0.694 second clip."
+  ],
+  "processResult": {
+    "pid": 120076,
+    "expectedExe": "C:/dev/Multitool/NeversoftMultitool/src/NeversoftMultitool/bin/Release/net10.0-windows10.0.19041.0/win-x64/NeversoftMultitool.exe",
+    "deadline": "2026-10-22T22:29:30.000Z",
+    "identityVerified": true,
+    "terminal": true,
+    "timedOut": false,
+    "exitCode": 0,
+    "failure": null,
+    "finishedUtc": "2026-10-22T22:23:52.358331+00:00"
+  },
+  "fixtureSha256": "e8ef547ff099f9833e991f9a06e19a08877fee24cd1b00c3dc7306c2e0d9116d",
+  "evidence": [
+    {
+      "file": "01-selected.png",
+      "bytes": 143684,
+      "sha256": "39b85968e09b03eb7ba70fea2abb58f71d31ee27b9869ed1a9f939173e9fac3b"
+    },
+    {
+      "file": "02-ready.png",
+      "bytes": 194516,
+      "sha256": "672adec45401c88d035eb0b8d3637641ab2cc7b72652e2f7c665f0d957d32b88"
+    },
+    {
+      "file": "ready-tree.txt",
+      "bytes": 8136,
+      "sha256": "977605826f90285847578e86bf6946bfd3f99ebdf94e21f9bd262b0638b51d30"
+    },
+    {
+      "file": "after-play-tree.txt",
+      "bytes": 7692,
+      "sha256": "a7f9d8630ea48d6ed3df90d1294bc3cf1d77c56e768596c60e609b40e3b01a18"
+    },
+    {
+      "file": "after-end-tree.txt",
+      "bytes": 7691,
+      "sha256": "8576a4e0441f90e35fb65d38deb351c1b67ab34fb5a4dfbd74a46bbbc2bf8007"
+    }
+  ],
+  "ownerFeedback": "The seekbar is above the waveform; it must overlay it at its vertical center.",
+  "layoutFollowup": {
+    "canonicalSharedPath": "src/Slfx77.Multitool.WinUI/Playback/NativeAudioWaveform.cs",
+    "state": "Centering change exists only in pending source; not included in the observed runtime.",
+    "acceptance": "Fresh consumer render must show centered overlaid track and thumb; do not close from source or compilation alone."
+  },
+  "evidenceRoot": "../../TestOutput/xbox-range-playback-20261022/gui-r1"
+}
