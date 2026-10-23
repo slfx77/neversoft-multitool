@@ -124,13 +124,14 @@ public static class PvrTextureDecoder
         var widthTimesTwo = header.Width * 2;
 
         var mipLevelOffset = mipmap ? CalculateMipLevelStartIndex(header.Width / 2) : 0;
+        Span<ushort> colorBlock = stackalloc ushort[4];
 
         for (var row = 0; row < header.Height / 2; row++)
         {
             for (var col = 0; col < header.Width / 2; col++)
             {
                 var colorOffset = MortonCurve.Interleave(col, row) + mipLevelOffset;
-                var colorBlock = GetColorBlock(reader, textureOffset, colorOffset);
+                ReadColorBlock(reader, textureOffset, colorOffset, colorBlock);
 
                 var baseIndex = row * widthTimesTwo + col * 2;
                 if (baseIndex < textureBuffer.Length)
@@ -214,21 +215,23 @@ public static class PvrTextureDecoder
     }
 
     /// <summary>
-    ///     Reads a color block from the texture.
+    ///     Reads a color block into caller-owned scratch without allocating for each decoded 2x2 block.
     /// </summary>
-    private static ushort[] GetColorBlock(BinaryReader reader, long textureOffset, int colorOffset)
+    /// <param name="reader">The borrowed texture reader, retaining its original seek/read sequence.</param>
+    /// <param name="textureOffset">The absolute start of the codebook.</param>
+    /// <param name="colorOffset">The Morton-ordered index relative to the index region.</param>
+    /// <param name="pixels">Four scratch words in the original column-first codebook order.</param>
+    private static void ReadColorBlock(BinaryReader reader, long textureOffset, int colorOffset,
+        Span<ushort> pixels)
     {
         reader.BaseStream.Seek(textureOffset + 0x800 + colorOffset, SeekOrigin.Begin);
         var paletteOffset = reader.ReadByte();
 
         reader.BaseStream.Seek(textureOffset + 8 * paletteOffset, SeekOrigin.Begin);
-        var pixels = new ushort[4];
         for (var i = 0; i < 4; i++)
         {
             pixels[i] = reader.ReadUInt16();
         }
-
-        return pixels;
     }
 
     // ── Mip-chain decoding (new methods, existing methods unchanged) ──────────
@@ -374,16 +377,15 @@ public static class PvrTextureDecoder
     /// <summary>
     ///     Reads the VQ codebook: 256 entries of 4 ushort pixels each.
     /// </summary>
-    private static ushort[][] ReadVqCodebook(BinaryReader reader, long textureOffset)
+    private static ushort[] ReadVqCodebook(BinaryReader reader, long textureOffset)
     {
         reader.BaseStream.Seek(textureOffset, SeekOrigin.Begin);
-        var codebook = new ushort[256][];
+        var codebook = new ushort[256 * 4];
         for (var i = 0; i < 256; i++)
         {
-            codebook[i] = new ushort[4];
             for (var j = 0; j < 4; j++)
             {
-                codebook[i][j] = reader.ReadUInt16();
+                codebook[i * 4 + j] = reader.ReadUInt16();
             }
         }
 
@@ -394,7 +396,7 @@ public static class PvrTextureDecoder
     ///     Decodes a single VQ surface at the given index offset within the index region.
     /// </summary>
     private static ushort[] DecodeVqSurface(BinaryReader reader, long textureOffset,
-        ushort[][] codebook, int pixelDim, int blockDim, int indexStartOffset)
+        ushort[] codebook, int pixelDim, int blockDim, int indexStartOffset)
     {
         var textureBuffer = new ushort[pixelDim * pixelDim];
         Array.Fill(textureBuffer, (ushort)0xFF);
@@ -409,7 +411,7 @@ public static class PvrTextureDecoder
                 reader.BaseStream.Seek(textureOffset + 0x800 + colorOffset, SeekOrigin.Begin);
                 var paletteIndex = reader.ReadByte();
 
-                var colorBlock = codebook[paletteIndex];
+                var colorBlock = codebook.AsSpan(paletteIndex * 4, 4);
 
                 var baseIndex = row * pixelDim * 2 + col * 2;
                 if (baseIndex < textureBuffer.Length)

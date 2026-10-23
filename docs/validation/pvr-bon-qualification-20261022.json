@@ -1,0 +1,227 @@
+{
+  "schemaVersion": 1,
+  "status": "SCOPED_IMPLEMENTATION_AND_PORTABLE_CONSUMER_QUALIFIED",
+  "qualifiedUtc": "2026-10-23T00:48:10.436900+00:00",
+  "sourceBaseCommit": "cb95e97f4849d969a1ef2c4bfab7ac5b8df1a717",
+  "sharedPin": "4d4f00b424c1f79152168516f29eab363f6f5585",
+  "scope": "PVR VQ fixed workspace and BON impossible-material-count admission. No new framework, codec, output format, UI, source-copy policy or dependency upgrade.",
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Texture/Pvr/PvrTextureDecoder.cs",
+      "bytes": 16134,
+      "sha256": "8c7ecb47557fbf26244e8935679880b3c58c1596c2a3b4e07872e7b97bb8579a"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/BonArchive.cs",
+      "bytes": 12789,
+      "sha256": "d45ec66b45f5f6ad2330ba129bbf35f367f1d0b1603ca4061195bd1643f56dc5"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/Pvr/PvrVqAllocationTests.cs",
+      "bytes": 6443,
+      "sha256": "65fff9d9b507f920f5c2c500f0126db91ac8abbfe5408d746732dd27b9d72fdb"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/BonHeaderBoundsTests.cs",
+      "bytes": 4234,
+      "sha256": "9f0c87f04f0af83e243271d224b9e0d5186a2991a282f0892e83fb280c9775e4"
+    }
+  ],
+  "plan": {
+    "path": "TestOutput/pvr-bon-qualification-20261022/controls-r1/plan.json",
+    "bytes": 29069,
+    "sha256": "0ad36d797224eb51cc575ef40821e253b14730d4423a4f6c5e59410d1af6d6ab"
+  },
+  "qualification": {
+    "path": "TestOutput/pvr-bon-qualification-20261022/qualification-r1/qualification.json",
+    "bytes": 4753,
+    "sha256": "3368ebd4bae1377329a1a040e97f8d6c77449d0680228365f6ed22a40339cd80"
+  },
+  "records": [
+    {
+      "path": "TestOutput/pvr-bon-qualification-20261022/qualification-r1/qualification.json",
+      "bytes": 4753,
+      "sha256": "3368ebd4bae1377329a1a040e97f8d6c77449d0680228365f6ed22a40339cd80"
+    },
+    {
+      "path": "TestOutput/pvr-bon-qualification-20261022/qualification-r1/portable-full-result.json",
+      "bytes": 710,
+      "sha256": "a8fb856e5f27f6934403f39db06005cf0e6fd666265d77a00e0e2a862f02f276"
+    },
+    {
+      "path": "TestOutput/pvr-bon-qualification-20261022/qualification-r1/portable-full-binding.json",
+      "bytes": 821,
+      "sha256": "5daafa4f0e3997652af216e550b26db14fa54139bd6ca8b76120f467d874576e"
+    },
+    {
+      "path": "TestOutput/pvr-bon-qualification-20261022/qualification-r1/tests-full-result.json",
+      "bytes": 710,
+      "sha256": "a3f85069cbb409a6d175d46eb877f8b964edbadd09df766af40f6542d5819c97"
+    },
+    {
+      "path": "TestOutput/pvr-bon-qualification-20261022/qualification-r1/tests-full-binding.json",
+      "bytes": 3510,
+      "sha256": "7756ee64e01f35d5e7ae7f65e6e9e6e8ec73b60d313ddd13d745f4f4142ddbbf"
+    },
+    {
+      "path": "TestOutput/pvr-bon-qualification-20261022/qualification-r1/focused-tests-result.json",
+      "bytes": 709,
+      "sha256": "26ab51402f6d8c0034d27d868746fdb56bcafba8f1b10c35bf86564934a9bb4a"
+    },
+    {
+      "path": "TestOutput/pvr-bon-qualification-20261022/qualification-r1/test-admission.json",
+      "bytes": 96,
+      "sha256": "fb9527e81a6cf4161dcd199cddec92b29f2be89071230b297ee77b5f401b3825"
+    },
+    {
+      "path": "TestOutput/pvr-bon-qualification-20261022/qualification-r1/cases.xml",
+      "bytes": 65503,
+      "sha256": "7deb3c3174399f8fa560e7dee7c9cba23abb6013281a83181125efd02b8153b7"
+    }
+  ],
+  "builds": {
+    "portable": {
+      "profile": "Full",
+      "warnings": 313,
+      "errors": 0,
+      "compilerSeconds": 301.17,
+      "callerSeconds": 303.8779705999186,
+      "verifiedSourceFiles": 1978
+    },
+    "tests": {
+      "profile": "Full",
+      "warnings": 644,
+      "errors": 0,
+      "compilerSeconds": 264.23,
+      "callerSeconds": 266.4648983000079,
+      "verifiedSourceFiles": 1427
+    }
+  },
+  "tests": {
+    "passed": 98,
+    "failed": 0,
+    "skipped": 0,
+    "methods": 73,
+    "newCases": 23,
+    "newMethods": 8,
+    "methodCases": {
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrFileDecoderTests.DecodeToRgba_PvrtSizeBelowMetadata_ReturnsNull": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrFileDecoderTests.DecodeToRgba_PvrtChunkPastEnd_ReturnsNull": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrFileDecoderTests.DecodeToRgba_ValidDirectPvrtRectangle_DecodesPixels": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrMipChainTests.ToAtlasRgba_CorrectDimensions": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrMipChainTests.ToAtlasRgba_MainSurfacePlacedAtOrigin": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrMipChainTests.ToAtlasRgba_SingleLevel_StillWorks": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrPreviewMipTests.TwiddledLevelsRetainLiteralPixelsAndBase": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrPreviewMipTests.VqLevelsRetainAuthoredMinimumAndBase": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrPreviewMipTests.RectangleKeepsBaseOnlyPixels": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrPreviewMipTests.NonSquareMipTagKeepsExistingBaseOnlyFallback": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrPreviewMipTests.IncompleteDeclaredMipExtentRetainsOnlyOriginalBase": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrPreviewMipTests.MalformedContainerRetainsNullAdmission": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrPreviewMipTests.UnsupportedLayoutRemainsUnavailable": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrPreviewMipTests.TruncatedBasePreservesOriginalFailure": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrPreviewMipTests.PreCancellationRetainsTokenAndInput": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrRgb565ColorExpansionTests.Convert16BitTextureToRgba_Rgb565ReplicatesEndpointBits": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.SeekableSourceUsesRemainingRangeAndExactRectanglePixels": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.FragmentedForwardOnlySourceUsesBoundedReads": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.StreamedMipLevelsKeepLiteralPixelsAndLegacyParity": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.BorrowedReaderDecodesOffsetWithoutClosingCaller": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.PreCanceledSourceNeverOpensInput": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.CancellationDuringSourceReadClosesCursor": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.ReadFailurePreservesIdentityAndClosesInput": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.ReadAndCloseFailuresRetainOriginalCausesAndRetryOwner": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.CloseFailurePreventsPngPublicationAndPreservesExistingOutput": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.SuccessfulPngIsPublishedAfterInputCloses": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.CancellationDuringSuccessfulClosePreservesExistingPng": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.ParallelCancellationRetainsMarkedPvrFailureBeforeNormalization": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.UnavailableResultClosesInput": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.PreviewInputRetainsSourceUntilExactFailedCursorCloses": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.ClosedPreviewAdmissionRetainsFailedCursorBeforeSource": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.AcceptedPreviewDrainRetriesCursorBeforeOriginalSource": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrStreamingTests.FreshPreviewDrainJoinsLateRejectedSourceCleanup": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrTextureDecoderBoundsTests.Extract16BitTexture_RectangleCrossingDeclaredSize_ReturnsNull": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrTextureDecoderBoundsTests.Extract16BitTexture_RectangleWithinDeclaredSize_DecodesAllPixels": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrTextureDecoderBoundsTests.Extract16BitTexture_PhysicallyTruncatedRectangle_ReturnsNull": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrTextureDecoderBoundsTests.Extract16BitTexture_RectangleAllowsDeclaredPadding": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrTextureDecoderBoundsTests.Extract16BitTexture_NegativeRectangleDimensions_ReturnsNull": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrTextureDecoderVqTests.Extract16BitTexture_Vq4By4_PlacesMortonBlocksByColumnThenRow": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrTextureDecoderVqTests.Extract16BitTextureWithMips_Vq4By4_PlacesMainAndLowerLevelsCorrectly": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrVqAllocationTests.DecodingAllocatesSurfacesAndFixedWorkspaceRatherThanOneArrayPerBlock": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrVqAllocationTests.LastCodebookEntryKeepsColumnFirstWordsAndBorrowedCursor": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Texture.Pvr.PvrVqAllocationTests.MissingIndexPreservesEndOfStreamAndFailurePosition": 2,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.BonArchiveTests.GetFileList_V4DeclaredDdsPastEnd_ThrowsInvalidDataException": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.BonArchiveTests.GetFileList_V4DeclaredDdsEndingAtEof_IsAccepted": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.BonArchiveTests.GetFileList_V1DeclaredPvrPastEnd_ThrowsInvalidDataException": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.BonArchiveTests.ExtractFiles_TraversalEntryFailsBeforeAnyOutputOrCallback": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.BonArchiveTests.ExtractFiles_TraversalArchiveStemFailsBeforeAnyOutput": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.BonHeaderBoundsTests.ImpossibleCountFailsAtHeaderWithoutClosingBorrowedSource": 5,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.BonHeaderBoundsTests.MinimumUntexturedRecordsFitExactlyAndPreserveTrailingBytes": 3,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.BonHeaderBoundsTests.OneByteShortOfMinimumMaterialIsRejectedBeforeMaterialReads": 3,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.BonHeaderBoundsTests.ImpossibleCountCannotPublishOutputOrProgress": 3,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.BonHeaderBoundsTests.EmptyArchiveStillAcceptsHeaderOnly": 3,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.BonSharedPngTests.BorrowedBon1WritesIndependentPixelsAndKeepsSourceOpenThroughCallbacks": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.BonSharedPngTests.UnsupportedBon1TextureIsCountedWithoutReplacingDestination": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.BonSharedPngTests.CancellationAfterFirstBon1TexturePreservesNextDestination": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.BonSharedPngTests.Bon1PublicationFailureKeepsEarlierOutputAndExistingDestinationWithoutTemporaryFiles": 1,
+      "NeversoftMultitool.Tests.CLI.PvrCommandTests.SelectCandidatePaths_FiltersExtensionCaseInsensitivelyAndRemovesOnlyExactDuplicates": 1,
+      "NeversoftMultitool.Tests.CLI.PvrCommandTests.FindDuplicateOutputStems_UsesExactStemIdentity": 1,
+      "NeversoftMultitool.Tests.CLI.PvrCommandTests.Execute_ValidBracketedPvr_VerboseWritesPngAndSucceeds": 1,
+      "NeversoftMultitool.Tests.CLI.PvrCommandTests.Execute_UnsupportedBracketedPvr_VerboseReturnsFailureWithoutPng": 1,
+      "NeversoftMultitool.Tests.CLI.PvrCommandTests.Execute_PreCancelled_PropagatesWithoutCreatingOutput": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.SingleInputArchiveStreamingTests.AdmittedJobKeepsOriginalInputAfterRootRelease": 3,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.SingleInputArchiveStreamingTests.LargeStoredPayloadUsesBoundedShortReads": 3,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.SingleInputArchiveStreamingTests.BonVersionThreeUsesBoundedDdsCopy": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.SingleInputArchiveStreamingTests.LargePkrZlibPayloadUsesBoundedShortReads": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.SingleInputArchiveStreamingTests.PkrDeclaredDecodedPrefixUsesPrefixCrc": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.SingleInputArchiveStreamingTests.PkrZeroLengthPrefixDoesNotRequireZlibDecode": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.SingleInputArchiveStreamingTests.PkrZeroLengthPrefixStillRequiresEncodedTail": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.SingleInputArchiveStreamingTests.ShortPayloadKeepsEarlierOutputAndExistingDestination": 3,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.SingleInputArchiveStreamingTests.PkrCrcFailureKeepsEarlierOutputAndExistingDestination": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.SingleInputArchiveStreamingTests.PkrShortDecodedPrefixKeepsExistingDestination": 1,
+      "NeversoftMultitool.Tests.Core.Formats.Archives.SingleInputArchiveStreamingTests.PkrMissingEmbeddedParentPreservesCrcFailurePrecedence": 2
+    }
+  },
+  "allocations": [
+    {
+      "allMips": false,
+      "outputBytes": 131072,
+      "allocatedBytes": 131096,
+      "overheadBytes": 24
+    },
+    {
+      "allMips": true,
+      "outputBytes": 174760,
+      "allocatedBytes": 177232,
+      "overheadBytes": 2472
+    }
+  ],
+  "limits": [
+    "Measured allocations include required decoded ushort arrays; the fixed4096byte allowance is additional overhead, not a full-image memory ceiling.",
+    "No old-decoder allocation benchmark was rerun; removed per-block/jagged allocations follow the source change, while current overhead is measured.",
+    "BON invalid counts deliberately change malformed-input failure to InvalidDataException before large metadata allocation/output/callbacks; supported valid grammar is preserved.",
+    "Full profiles retain313/644 whole-build warnings, including unavailable NuGet vulnerability-data warnings. Zero affected-source findings does not clear global diagnostics/security debt.",
+    "Source-identical Windows compilation is retained from the prior waveform adoption; no repeated dependency/Windows build or fresh GUI/native/corpus acceptance.",
+    "Advanced fidelity, whole-application GUI acceptance, licenses and platform/release readiness remain open."
+  ],
+  "retainedWindowsGate": "docs/validation/waveform-seek-center-20261022.json",
+  "retainedProducts": {
+    "count": 18,
+    "pairs": 9,
+    "allHashesUnchanged": true,
+    "buildProjectReferences": false
+  },
+  "sourceAndPdbAndExecutedDeploymentMatch": true,
+  "changedSourceFindings": {
+    "portable-full": [],
+    "tests-full": []
+  },
+  "allOwnedPhases": {
+    "exitCode": 0,
+    "terminal": true,
+    "outputsClosed": true,
+    "timedOut": false,
+    "cleanupFailure": null,
+    "testLeaseReleased": true
+  },
+  "readmeAndFourInheritedStagedDeletionsPreserved": true,
+  "releaseReady": false
+}

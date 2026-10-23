@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-22T22:37:58.488969+00:00",
+  "status": "PORTABLE_AND_RETAINED_WINDOWS_SOURCE_QUALIFIED_FOCUSED_TESTS_PASSED",
+  "baseNmtCommit": "5f00b44aafa997abfcaf90c320e27a2f4689dcb8",
+  "sharedPin": "55aa9d7e2b1f9fe9996d15f410e719a2fe53bb26",
+  "scope": "Reject impossible BON material counts before signed narrowing or list capacity allocation. Preserve valid v1/v3/v4 grammar, names, extraction, source ownership and output policy.",
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Archives/BonArchive.cs",
+      "bytes": 12789,
+      "sha256": "d45ec66b45f5f6ad2330ba129bbf35f367f1d0b1603ca4061195bd1643f56dc5"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/BonHeaderBoundsTests.cs",
+      "bytes": 4234,
+      "sha256": "9f0c87f04f0af83e243271d224b9e0d5186a2991a282f0892e83fb280c9775e4"
+    }
+  ],
+  "deliberateRepair": "Malformed unsupported-range or impossible-extent counts now fail with InvalidDataException at the complete header, before allocating material-count-sized metadata or publishing output. Prior negative-capacity/large-allocation behavior is not retained as compatibility.",
+  "costProfiles": [
+    {
+      "callables": [
+        "ReadHeader"
+      ],
+      "inputs": "Existing BON header at a borrowed seekable reader; unsigned16 count for v3 and unsigned32 count for v1/v4.",
+      "time": "O(1) additional checks against the existing source Length and Position. Minimum material record:31bytes v1,15bytes v3/v4; variable names and payloads only increase this lower bound. No added content reads or seeks.",
+      "space": "O(1) extra scalar workspace. A refused header allocates only the bounded exception message. Accepted listing metadata and payload decoding still have their original O(count)/O(image) costs.",
+      "externalCosts": "Existing BinaryReader fixed-header reads; source length/position access; existing exception construction; no SDK, native, corpus or process work in this callable."
+    },
+    {
+      "callables": [
+        "ImpossibleCountFailsAtHeaderWithoutClosingBorrowedSource",
+        "MinimumUntexturedRecordsFitExactlyAndPreserveTrailingBytes",
+        "OneByteShortOfMinimumMaterialIsRejectedBeforeMaterialReads",
+        "ImpossibleCountCannotPublishOutputOrProgress",
+        "EmptyArchiveStillAcceptsHeaderOnly",
+        "Header"
+      ],
+      "inputs": "17ordinary cases in5theories; independently authored headers and at most3short untextured records.",
+      "time": "O(1) bounded fixture and assertion work; parser must fail at header for impossible counts. No deliberate giant allocation or attempt to run the vulnerable old path.",
+      "space": "Constant tiny MemoryStream fixtures, writer and assertions. The extraction-failure cases create no files or directories.",
+      "externalCosts": "xUnit, source ownership checks, GUID path identity and one Directory.Exists query. Tests are not executed yet."
+    }
+  ],
+  "expectedNewCases": 17,
+  "expectedNewMethods": 5,
+  "SDKOrTestsExecuted": false,
+  "limits": [
+    "This lower-bound admission does not validate every field or impose a new arbitrary cap on valid material tables.",
+    "Payload bounds and cancellation/retirement retain their existing separate checks.",
+    "The Shared waveform build/pin adoption remains the first coordinated job; this BON candidate and PVR allocation tests wait for a later focused portable/Tests/Windows qualification."
+  ],
+  "requiredAffectedChecks": [
+    "BonHeaderBoundsTests",
+    "BonArchiveTests",
+    "BonSharedPngTests",
+    "Relevant archive operation dispatch tests without a corpus sweep."
+  ],
+  "currentQualificationPreparation": {
+    "status": "WINDOWS_PRODUCTION_COMPILED_PORTABLE_TESTS_PENDING",
+    "nmtHead": "cb95e97f4849d969a1ef2c4bfab7ac5b8df1a717",
+    "sharedPin": "4d4f00b424c1f79152168516f29eab363f6f5585",
+    "plan": "TestOutput/pvr-bon-qualification-20261022/controls-r1/plan.json",
+    "planSha256": "62326e2245ea531f6907edf1d67487f445e1dddee984e56a699a8c30938241d7",
+    "caseInventory": {
+      "cases": 98,
+      "methods": 73,
+      "newCases": 23,
+      "newMethods": 8
+    },
+    "readyForExecution": false,
+    "retainedWindowsGate": "docs/validation/waveform-seek-center-20261022.json; production source bytes unchanged."
+  },
+  "originalPreparationStatus": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "executed": true,
+  "qualifiedUtc": "2026-10-23T00:48:10.436900+00:00",
+  "currentQualification": {
+    "status": "PASSED",
+    "sourceBase": "cb95e97f4849d969a1ef2c4bfab7ac5b8df1a717",
+    "sharedPin": "4d4f00b424c1f79152168516f29eab363f6f5585",
+    "validation": "docs/validation/pvr-bon-qualification-20261022.json",
+    "cases": 98,
+    "methods": 73,
+    "newCases": 23,
+    "newMethods": 8,
+    "changedSourceFindings": 0,
+    "planSha256": "0ad36d797224eb51cc575ef40821e253b14730d4423a4f6c5e59410d1af6d6ab",
+    "windowsGateRetainedWithoutRebuild": true,
+    "newGuiOrCorpusAcceptance": false
+  },
+  "remainingGates": [
+    "Real-game corpus and GUI acceptance remain separate from synthetic valid/malformed BON coverage.",
+    "Repository-wide diagnostics, licensing, platform publication and release readiness remain open."
+  ]
+}
