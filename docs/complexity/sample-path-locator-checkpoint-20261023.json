@@ -1,0 +1,81 @@
+{
+  "schema": "nmt-sample-path-checkpoint-cost-v1",
+  "status": "SOURCE_COSTS_WITH_ONE_SYNTHETIC_RUN_NO_PERFORMANCE_CLAIM",
+  "checkpointCommit": "3534e797af62488ef17b9d8db69f6df00dc61543",
+  "sourceManifest": {
+    "path": "TestOutput/nmt-m1-sample-paths-repair-20261023/checkpoint-64-final.json",
+    "sha256": "d509ee97a4582a870adddadd77ecab5d187068f558c4dd8550ab54e8eb5be1df"
+  },
+  "definitions": {
+    "F": "files indexed in one build",
+    "R": "matching cartridge paths",
+    "V": "catalog variant rows",
+    "K": "selected package paths",
+    "P": "entries in one Media directory",
+    "Q": "profile JSON bytes",
+    "A": "total alias, build-name and naming-template text processed",
+    "L": "requested build-name length"
+  },
+  "callables": [
+    {
+      "name": "_profile_aliases/resolve_build_name/build_dir",
+      "time": "On a stat-keyed cache miss, construction is bounded by profile bytes plus total alias/naming text processed (Q + A); cached name normalization, hashing and lookup still process requested name text O(L)",
+      "space": "Profile JSON and constructed alias/naming metadata O(Q + A); no payload bytes"
+    },
+    {
+      "name": "_index/find/find_all/gbc_rom",
+      "time": "Existing filename index O(F) on cache miss. Cartridge selection traverses the selected build and sorts matches; title fallback also enumerates build directories before one selected-build traversal",
+      "space": "O(F) filename index or cartridge/build match lists",
+      "limit": "Existing process snapshot cache behavior retained; no measured traversal bound"
+    },
+    {
+      "name": "deferred GBC module attributes and CLI defaults",
+      "time": "No source lookup for ordinary import/help or explicit override; existing lookup paid only for default selection or explicit legacy attribute access",
+      "space": "Path/string only; no lazy proxy, copied media or new cache"
+    },
+    {
+      "name": "package_in",
+      "time": "Two legacy existence checks, then at most one Media directory enumeration O(P)",
+      "space": "O(P) candidate list",
+      "authority": "Explicit builds_root selects its own sibling Media tree; no package-byte read"
+    },
+    {
+      "name": "mobile_package_sources",
+      "time": "Catalog filtering O(V), selected-row sorting O(K log K), plus existing per-package lookup; legacy path list O(K log K)",
+      "space": "O(K) identity/path tuples",
+      "limit": "Caller package hash/member validation unchanged"
+    },
+    {
+      "name": "validator main report source selection",
+      "time": "One default resolution when needed, then existing path/alias checks and report write",
+      "space": "Existing selected Path/report objects",
+      "limit": "No decoder or validation algorithm replaced"
+    }
+  ],
+  "observedRun": {
+    "tests": 22,
+    "elapsedSeconds": 0.7065747999586165,
+    "skips": 0,
+    "python": "c:\\python314\\python.exe",
+    "maximumProcessSeconds": 60,
+    "fixedSlots": 2,
+    "minimumPhysicalGiB": 1,
+    "minimumCurrentCommitHeadroomGiB": 4,
+    "sourceHashGuardsInActualPlan": 247,
+    "temporaryLiteralFixturesRemoved": true,
+    "normalOwnerReturn": true,
+    "result": "Test duration only; not a locator benchmark or allocation measurement"
+  },
+  "notMeasured": [
+    "Large-tree/corpus lookup performance",
+    "Peak allocation",
+    "Decoder or C# build cost",
+    "Native/GUI/frame/listening performance",
+    "Live cache reload"
+  ],
+  "limits": [
+    "No media copies or duplicate locator framework",
+    "No whole program or mixed-opcode cost clearance",
+    "Actual canonical working-source run plus exact HEAD dependency comparison; no isolated-checkout rerun or measured speedup"
+  ]
+}
