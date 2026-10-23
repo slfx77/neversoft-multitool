@@ -1,0 +1,327 @@
+{
+  "schema": "nmt-zodiac-retained-extraction-qualification-v1",
+  "status": "SCOPED_MANAGED_QUALIFICATION_ACCEPTED",
+  "recordedUtc": "2026-10-23T22:58:13.734623+00:00",
+  "runtimeCommit": "52874667aff28d806d7c8634778e5eaebdc8fbff",
+  "shared": {
+    "recordedAndWorking": "8ff08964ca3803db2b8aff764122e804557354af",
+    "cleanPinnedSubtree": true,
+    "dependencyRebuildPlanned": false
+  },
+  "ownedSourceHashes": {
+    "src/NeversoftMultitool/App/Tabs/ArchiveExtractorTab.xaml.cs": "720cf6ee39accaade9d3d262277ed6cb8f985896d7e1cc094db5123ccff56471",
+    "src/NeversoftMultitool/Core/Formats/Archives/ZodiacArchive.cs": "8375522129f2cdc37eda3eeb76310bf4ef3305d88e8bbb31a103f2f5399547db",
+    "src/NeversoftMultitool/Core/Formats/Archives/RetainedArchiveInput.cs": "e15daf8fd0f27860cae433343250401fcd8fb78c12f676e22968e03676c24207",
+    "tests/NeversoftMultitool.Tests/Core/Formats/Archives/ZodiacArchiveTests.cs": "1dff2887b979ce31616ff6095ab7d790ba6b82598ea45c7ecaf56292fda78f3d",
+    "tests/NeversoftMultitool.Tests/Core/Formats/Archives/SingleInputArchiveStreamingTests.cs": "92219cde5896c599dc7c64d493091654decf3fc8999214360879cf2c43d44ba5",
+    "src/NeversoftMultitool/CLI/ArchiveCommand.cs": "ac2d8313a851497bb92cb31a8e20025b53dab2e8ef82ec09659ad3e9cc00913c",
+    "tests/NeversoftMultitool.Tests/CLI/RetainedZodiacCommandTests.cs": "c35f8b6d5a974d96002b10f10e0da9b2ed499579b3cb5b84d2ddca7f3cc6d739",
+    "tests/NeversoftMultitool.Tests/Core/P8Ps3ChkNamesTests.cs": "acf99b9c510cb86cf0633a44607eecceb5b262bcba2e03994ca85080752db5b1"
+  },
+  "scope": {
+    "zodiacSourceFiles": 7,
+    "explicitlyAmendedInheritedP8Files": 1,
+    "preservedOtherOriginalEntries": 226,
+    "originalInheritedEntries": 227,
+    "implementation": "Original captured Zodiac listing/extraction source, staged per-entry publication and existing GUI/CLI retained-owner closure; no archive/payload snapshot or new framework.",
+    "p8": "Existing inherited changes have unknown authorship. Exactly two TestContext token arguments are added; runtime helper and embedded name resource remain unchanged.",
+    "originalInheritedModifiedCompiledTestsCSharpFiles": 37,
+    "ownedP8AmongThoseFiles": 1,
+    "otherInheritedModifiedCompiledTestsCSharpFilesNotAccepted": 36
+  },
+  "actual": {
+    "R1": {
+      "qualification": {
+        "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\actual-r1\\qualification.json",
+        "sha256": "a12f88110226d6afd3e896f9d3e4c25ac651431e531134b237c8878ba0e2663b"
+      },
+      "rawPassed": false,
+      "rawConsumerQualified": false,
+      "rawSafeToRelease": false,
+      "diagnosticReviewPendingFieldPresent": false,
+      "fullBuilds": {
+        "portable": {
+          "warnings": 313,
+          "errors": 0,
+          "affectedFindings": 0
+        },
+        "Tests": {
+          "warnings": 649,
+          "errors": 0,
+          "affectedFindings": 7,
+          "warningId": "IDE0011",
+          "sourceLines": [
+            352,
+            353,
+            430,
+            459,
+            460,
+            519,
+            593
+          ]
+        },
+        "Windows": {
+          "warnings": 293,
+          "errors": 0,
+          "affectedFindings": 0
+        }
+      },
+      "testOutcome": "Fatal StackOverflow in derived MemoryStream test reader; virtual span/array read recursion.",
+      "XMLExists": false,
+      "reliableCompletedCaseCount": null,
+      "retainedPassingCaseCredit": 0,
+      "normalOwnerReturn": {
+        "activation": {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\activation-r1\\result.json",
+          "sha256": "e9d2af3521a253b5e4f1ce20d38d8dfdd9d2d1495f42581ccff3665774e0c4ff"
+        },
+        "supervisor": {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\supervisor-r1\\result.json",
+          "sha256": "88806543b1fc1043004fa013e11e1821dd027751a98ee697c75794f03ecde69a"
+        },
+        "returnedUtc": "2026-10-23T22:43:23.2491161+00:00",
+        "activationPassed": false,
+        "safeToRelease": true,
+        "matchingHoldRemoved": true,
+        "terminalAndLogsDrained": true,
+        "timeoutOrKill": false,
+        "cleanupFailures": []
+      }
+    },
+    "R2": {
+      "qualification": {
+        "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\actual-r2\\qualification.json",
+        "sha256": "4af0ceb911854b4b45c41a6db5fc2fcf1116877079abdb1ded226a34e7702d7e"
+      },
+      "rawPassed": true,
+      "rawConsumerQualified": false,
+      "rawSafeToRelease": true,
+      "diagnosticReviewPending": false,
+      "fullBuilds": {
+        "Tests": {
+          "warnings": 642,
+          "errors": 0,
+          "affectedFindings": 0,
+          "changedHunkFindings": 0
+        }
+      },
+      "productionBuildsRerun": false,
+      "tests": {
+        "cases": 57,
+        "methods": 32,
+        "passes": 57,
+        "failures": 0,
+        "skips": 0,
+        "ZodiacAndCli": {
+          "cases": 54,
+          "methods": 29
+        },
+        "P8Ordinary": {
+          "cases": 3,
+          "methods": 3
+        },
+        "xml": {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\actual-r2\\cases.xml",
+          "sha256": "ddb245bfe928896e907bc91723e47f06181f35300c2fbb43228ad31ed1182919"
+        }
+      },
+      "normalOwnerReturn": {
+        "activation": {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\activation-r2\\result.json",
+          "sha256": "f6f0fab626447afe75207b564226c0ca87b3d446da9a3aa1d1d4274e4691e498"
+        },
+        "supervisor": {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\supervisor-r2\\result.json",
+          "sha256": "b21703bf675f58c6af44b5d01f04eb3e950be49eb3ac9043f098c28ae91122e0"
+        },
+        "returnedUtc": "2026-10-23T22:54:26.1669518+00:00",
+        "activationPassed": true,
+        "safeToRelease": true,
+        "matchingHoldRemoved": true,
+        "terminalAndLogsDrained": true,
+        "timeoutOrKill": false,
+        "cleanupFailures": []
+      }
+    },
+    "currentComposition": {
+      "fullBuildExecutions": 4,
+      "runtimeFullWarnings": {
+        "portableRetainedR1": 313,
+        "windowsRetainedR1": 293
+      },
+      "TestsFullCurrentR2Warnings": 642,
+      "currentBindings": [
+        {
+          "producer": "portable-full",
+          "epoch": "r1",
+          "receipt": {
+            "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\actual-r1\\portable-full-binding.json",
+            "sha256": "3bade2ed135ccd9fdffa4f949662f667843a9d6cf75030b63ba330fce52a33b5"
+          },
+          "assemblySha256": "455bd7f6379658baaac063a99e754e6bd08eca34c45c377eb908530981c8f5c5",
+          "pdbSha256": "8e3686aa5d8bba9eb054936767a560e3f7bdd533479570cae0cfd0abeccaaed5",
+          "physicalSourceDocuments": 1978,
+          "requiredSourceOccurrences": 4
+        },
+        {
+          "producer": "tests-full",
+          "epoch": "r2",
+          "receipt": {
+            "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\actual-r2\\tests-full-binding.json",
+            "sha256": "718779fcb65af10988f1b0c764fe773c18a35627c0450b9b6bf1cf5c3f4fb47d"
+          },
+          "assemblySha256": "b12f2a365f7cd1cbc0d1417d6edc4209386aa92096c56220f2cbf2dc27777a61",
+          "pdbSha256": "5a3545f942acbc60e34a81771a3af81937604ea5c4b73bcd7f73fab3d41900ca",
+          "physicalSourceDocuments": 1431,
+          "requiredSourceOccurrences": 4
+        },
+        {
+          "producer": "windows-full",
+          "epoch": "r1",
+          "receipt": {
+            "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\actual-r1\\windows-full-binding.json",
+            "sha256": "719362e0be9da9070420244af2c865cc368063c4561433078451663b8dc0a88a"
+          },
+          "assemblySha256": "23f64ab3d20794b98799f2b3a2c84848c85e1b0999b310d1da7360d62357cd97",
+          "pdbSha256": "6a3420ca7c52c2bfbed77491b6c2866294d2af67853e07f6e4823e3a6078c92b",
+          "physicalSourceDocuments": 2123,
+          "requiredSourceOccurrences": 5
+        }
+      ],
+      "physicalSourceOccurrences": 5532,
+      "requiredSourceOccurrences": 13,
+      "currentDeploymentPaths": 43,
+      "retainedR1RuntimeDeploymentPaths": 30,
+      "freshR2TestsDeploymentPaths": 13,
+      "reliableCompletedCaseExecutions": 57,
+      "distinctCases": 57,
+      "distinctMethods": 32,
+      "R1CrashedProcessAdditionalCaseCount": "unknown; no XML; never added to57"
+    },
+    "rootScopedAcceptance": {
+      "accepted": true,
+      "scope": "Managed Zodiac/P8 source integration only; raw consumerQualified remains false.",
+      "receipt": {
+        "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\root-assessment-r2.json",
+        "sha256": "282240ed3f92d21d645f7902c6d7abcc1a9bba21dd5dbe0233d5d9bb6f527509"
+      }
+    },
+    "independentActualReview": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\independent-qualification-r2.json",
+      "sha256": "1cba6477f60992bd615892aad60c32c741120d067a6c6399620ce1f1f714dd4d"
+    },
+    "runtimeDelivery": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\runtime-delivery-r2.json",
+      "sha256": "b9695cb7b5596bfa37fee0cbc4f6f1d49bd2f73e2f866be134e105d9cd2e8faf"
+    },
+    "p8Delivery": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\runtime-delivery-r2.json",
+      "sha256": "b9695cb7b5596bfa37fee0cbc4f6f1d49bd2f73e2f866be134e105d9cd2e8faf"
+    }
+  },
+  "sourceReviewedContracts": {
+    "publication": "Existing Shared generated sibling stages; explicit Move/overwrite:true; Zodiac now reuses the existing application source-alias checks before generation and publication (new to this Zodiac path); callbacks follow complete publication. Pre-publication failure preserves the existing current destination and earlier outputs. A later observer failure does not roll back a completed publication.",
+    "cancellation": "Original token remains at admission/entry and each existing 81,920-byte read. An accepted final read still writes/publishes/callbacks; final callback cancellation retains success. Shared dispatch/staging use None to preserve this boundary.",
+    "retirement": "Pending output/input/Streaming/seekable owners are captured through existing retained input and command tables. Explicit retry precedes original source/last lease retirement and new command admission; failures preserve original exception identity.",
+    "source": "Original retained cursor survives pathname replacement and borrowed cursor position/lifetime is preserved. External in-place mutations remain possible.",
+    "compatibility": "Count/table/path grammar, complete directory admission, ordered payload ranges, strict EOF, entry names, CLI banners/verbose output/count/exit and ordinary unsupported/error dispositions remain source-reviewed; the 57 focused managed cases pass, while GUI and real-corpus parity remain open."
+  },
+  "cost": {
+    "inputSymbols": {
+      "B": "Total copied payload bytes",
+      "D": "Admitted directory/name/path metadata",
+      "A": "Bytes traversed by existing equal-length source/destination alias-content checks"
+    },
+    "time": "Payload copy O(B), plus existing admitted directory/path work and O(A) content comparisons where applicable. Compression or payload decode is not added.",
+    "ownedWorkingStorage": "One 81,920-byte copy buffer plus existing admitted directory/name/path lists, retained owners and Shared staging bookkeeping; no complete encoded archive/payload array.",
+    "temporaryOutput": "Sibling staging storage for the current entry; already published earlier outputs remain. This is per-entry publication, not an all-archive transaction.",
+    "externalCosts": "Filesystem buffers, physical I/O and operating-system cache are external. Total-process peak memory, latency and performance are unmeasured."
+  },
+  "acceptanceLimits": [
+    "Scoped managed source integration is accepted by root and independent current evidence. R1 fatal failure, absent XML and unknown case count remain; R2 raw consumerQualified=false is preserved. Neither source checkpoint accepts the unrelated inherited work or whole consumer.",
+    "The original37 inherited modified compiled C# files include the now-owned P8 test;36other inherited modified compiled test files remain outside this acceptance. No clean-HEAD Tests claim.",
+    "P8 ordinary facts use embedded-resource and temporary-directory fixtures; its explicit real-corpus fact is excluded.",
+    "Declared cleanup-owner injection is an actual retained-route/retry witness, not a physical disk-close failure injection.",
+    "No GUI/native/GPU, real-corpus, payload decoder/fidelity, full-consumer, measured performance or release acceptance.",
+    "Per-entry publication does not roll back an output when its post-publication observer throws; no all-archive transaction is claimed."
+  ],
+  "evidence": {
+    "source": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\source-complete-r2.json",
+      "sha256": "42af57281426cab7f532a9dda191d9a85c5ff66cf6dc65854689fd078a97cce1"
+    },
+    "sourceReview": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\independent-source-review-r2-awe-test-cohort.json",
+      "sha256": "80c8c31f553d82723d7114dfa249ec8b7fae3f85b082369ac4ee94024db0f225"
+    },
+    "selectedCases": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\selected-cases-r2.json",
+      "sha256": "0c5f4e1fa8555d1be75b3e0e387a7978fb9075d737141eea6e0366c0e13ebe3b"
+    },
+    "disabledPlan": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\plan.disabled.json",
+      "sha256": "a30699745cf823e1296caf9468005ac05184fc1db7e0505caae111585fbc5683"
+    },
+    "controlsReview": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\controls-r1\\independent-review-awe-test-cohort.json",
+      "sha256": "1db84d9a61be999af1d6ae265c22dbc1d3cb0fd91276da6839eeb92860166411"
+    },
+    "before": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\before.json",
+      "sha256": "776f89430b784ace1a9f68d00d7ee0fa07bae0202b8377855590635a35f37924"
+    },
+    "p8Amendment": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\p8-token-repair.json",
+      "sha256": "0b99f89da24e2f32678d3374ab32825168255a2adc3c76dd3a982969f8eff9d9"
+    },
+    "cliAmendment": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\cli-scope-amendment.json",
+      "sha256": "be655ed661e769cc6a5b99f92fbd31067f104644e26ba6301fd6e0144968432b"
+    },
+    "testRepair": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\test-read-repair-r2\\receipt.json",
+      "sha256": "0b6e06c9be806c127aefeeb62ba1c26d7caa7bd46b12efe2508ed245c3177166"
+    },
+    "R1ReturnAndRepairReview": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\r1-return-and-repair-independent-assessment.json",
+      "sha256": "25c3fffaee9cbdfdebe7fcb8b796f5c69db0092fae04bfb835377252063be51e"
+    },
+    "R1Qualification": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\actual-r1\\qualification.json",
+      "sha256": "a12f88110226d6afd3e896f9d3e4c25ac651431e531134b237c8878ba0e2663b"
+    },
+    "R2Qualification": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\actual-r2\\qualification.json",
+      "sha256": "4af0ceb911854b4b45c41a6db5fc2fcf1116877079abdb1ded226a34e7702d7e"
+    },
+    "runtimeDelivery": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\runtime-delivery-r2.json",
+      "sha256": "b9695cb7b5596bfa37fee0cbc4f6f1d49bd2f73e2f866be134e105d9cd2e8faf"
+    },
+    "rootAssessment": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\root-assessment-r2.json",
+      "sha256": "282240ed3f92d21d645f7902c6d7abcc1a9bba21dd5dbe0233d5d9bb6f527509"
+    },
+    "independentQualification": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\independent-qualification-r2.json",
+      "sha256": "1cba6477f60992bd615892aad60c32c741120d067a6c6399620ce1f1f714dd4d"
+    }
+  },
+  "p8Commit": "a8ac01fb941db5eccef6b3e7b084660bc838ef72",
+  "sourceEpochs": {
+    "R1ProductionAndOriginalTests": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\source-complete-r2.json",
+      "sha256": "42af57281426cab7f532a9dda191d9a85c5ff66cf6dc65854689fd078a97cce1"
+    },
+    "R2TestOnlyRepair": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\test-read-repair-r2\\receipt.json",
+      "sha256": "0b6e06c9be806c127aefeeb62ba1c26d7caa7bd46b12efe2508ed245c3177166"
+    },
+    "repairReview": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-zodiac-retained-extraction-20261023\\r1-return-and-repair-independent-assessment.json",
+      "sha256": "25c3fffaee9cbdfdebe7fcb8b796f5c69db0092fae04bfb835377252063be51e"
+    },
+    "description": "Only the SingleInput test helper/declaration and seven braces changed after R1. Production sources and all selected assertions/case attributes remain; R1 runtime products retained, R1 Tests superseded."
+  },
+  "candidateHeadBeforeDelivery": "2c03125aa823492d40676ba13ab74482767804d8"
+}

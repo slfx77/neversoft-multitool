@@ -1,5 +1,52 @@
 # Neversoft common-workflow handoff
 
+## Current Zodiac retained-extraction checkpoint - October 23
+
+Runtime `52874667aff28d806d7c8634778e5eaebdc8fbff` commits seven Zodiac paths.
+The separate P8 test checkpoint is `a8ac01fb941db5eccef6b3e7b084660bc838ef72`.
+The GUI/CLI routes retain one original DAT cursor from listing through extraction
+and publish each member through existing Shared sibling staging with explicit
+Move/overwrite. Original directory grammar, names, CLI output, progress and
+cancellation boundaries remain. Zodiac now uses the existing application
+source-alias checks before publication. Pending cleanup stays reachable through
+existing input/command owners before original-source release and new admission.
+Earlier members stay published; failure before the current publication preserves
+its prior destination. A post-publication observer failure does not roll it back.
+Recorded and clean working Shared remain exact `8ff08964ca3803db2b8aff764122e804557354af`.
+
+All 57 current cases / 32 methods pass in R2: 54 Zodiac/CLI cases / 29 methods plus
+three ordinary P8 facts. P8's prior inherited changes retain unknown authorship;
+this scope adds two test-token arguments and excludes its real-corpus fact.
+R1 crashed with StackOverflow because the derived MemoryStream fixture recursively
+dispatched between span/array reads. No XML exists, so it receives no passing-case
+credit or reliable case count. Its seven new IDE0011 findings remain historical.
+Only that test file was repaired: private exact MemoryStream composition and seven
+brace bodies, with all assertions and case attributes preserved. R1 raw
+passed/consumer/safe flags remain false; separate outer receipts prove safe return.
+R2 raw consumerQualified=false remains. Root and peer accept scoped managed
+integration, without whole-consumer acceptance.
+
+Current evidence retains R1 portable/Windows Full builds with 313/293 warnings
+and uses fresh R2 Tests Full with 642 warnings, all zero errors and no current
+affected-file or changed-hunk findings. Historical R1 Tests Full with 649 warnings
+is superseded. Three current source/PDB bindings cover 5,532 physical occurrences
+and 13 required source occurrences. Normal deployment comprises 30 retained runtime
+paths plus 13 fresh Tests paths. Both windows retired owners/readers/leases and
+matching HOLDs normally, last at 22:54:26 UTC, without forced retirement. All other
+226 inherited entries and README remain preserved; the staged diff is empty and
+outside index entries are unchanged. The original 37 inherited modified compiled C# files include the now-owned P8 test; 36 other modified compiled
+test files remain outside this scope. This is not clean-head Tests qualification.
+
+The copy path retains one 81,920-byte buffer plus admitted directory/name/path
+metadata and staging bookkeeping, without a full archive snapshot. Existing
+alias/content checks can scan equal-length inputs; no total-memory, latency or
+performance bound is claimed. Declared-owner fixtures test retry ordering, not
+physical disk-close faults. Retained handles do not freeze in-place writes or
+provide universal hardlink/TOCTOU protection. GUI, real corpus, native/GPU,
+payload-decoder fidelity, whole-consumer and release remain open. The
+[validation and cost record](validation/zodiac-retained-extraction-20261023.json)
+retains exact source epochs and the raw crash. Earlier dated bytes stay unchanged.
+
 ## Current NDS discovery checkpoint - October 23
 
 Runtime `67282c8d8a3d0765fddf1f4134d65585026b053b` adopts the existing source
