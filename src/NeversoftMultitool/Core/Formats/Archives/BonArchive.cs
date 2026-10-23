@@ -135,6 +135,9 @@ public static class BonArchive
         }
     }
 
+    /// <summary>Admits the supported BON header and material count before allocating the texture listing.</summary>
+    /// <param name="reader">The borrowed reader at the beginning of the archive.</param>
+    /// <returns>The original version and number of material records, including untextured materials.</returns>
     private static (uint Version, int TextureCount) ReadHeader(BinaryReader reader)
     {
         var magic = reader.ReadBytes(4);
@@ -151,9 +154,19 @@ public static class BonArchive
 
         var textureCount = version == 3
             ? reader.ReadUInt16()
-            : (int)reader.ReadUInt32();
+            : reader.ReadUInt32();
 
-        return (version, textureCount);
+        // Even an untextured material needs its name-length, fixed fields and flags.
+        // Bound the count before it becomes a List capacity or a signed loop bound.
+        var minimumMaterialBytes = version == 1 ? 31 : 15;
+        var remainingBytes = reader.BaseStream.Length - reader.BaseStream.Position;
+        if (textureCount > int.MaxValue || textureCount > remainingBytes / minimumMaterialBytes)
+        {
+            throw new InvalidDataException(
+                $"Invalid BON file: material count {textureCount} cannot fit in {remainingBytes} remaining bytes");
+        }
+
+        return (version, (int)textureCount);
     }
 
     /// <summary>

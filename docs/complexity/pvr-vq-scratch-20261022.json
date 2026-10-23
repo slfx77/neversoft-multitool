@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-22T22:09:38.137Z",
+  "status": "PORTABLE_AND_RETAINED_WINDOWS_SOURCE_QUALIFIED_FOCUSED_TESTS_PASSED",
+  "baseNmtCommit": "d5f6429d2a985a13711d6aec7d224e0263a44ea7",
+  "sharedPin": "55aa9d7e2b1f9fe9996d15f410e719a2fe53bb26",
+  "scope": "Remove transient VQ block arrays from the existing PVR decoder without changing seek/read order, Morton mapping, palette words, mip policy, decoded surfaces or CLI/GUI contracts.",
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Texture/Pvr/PvrTextureDecoder.cs",
+      "bytes": 16134,
+      "sha256": "8c7ecb47557fbf26244e8935679880b3c58c1596c2a3b4e07872e7b97bb8579a"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/Pvr/PvrVqAllocationTests.cs",
+      "bytes": 6443,
+      "sha256": "65fff9d9b507f920f5c2c500f0126db91ac8abbfe5408d746732dd27b9d72fdb"
+    }
+  ],
+  "previousCommittedDecoderSha256": "76b7d5af205eb47d6c9915b78f26df625b387d5bb27669166a471da14ae5de8b",
+  "costProfiles": [
+    {
+      "callables": [
+        "DecodeTwiddledVq",
+        "ReadColorBlock"
+      ],
+      "inputs": "W*H decoded words and Q=floor(W/2)*floor(H/2) VQ blocks; borrowed seekable BinaryReader.",
+      "time": "O(Q) existing work: two absolute seeks, one byte and four UInt16 reads for each block, plus unchanged surface initialization.",
+      "space": "Required 2*W*H output bytes plus one reused eight-byte stack scratch. Replaces Q four-word managed arrays; no new codebook cache or I/O policy.",
+      "externalCosts": "BinaryReader and underlying stream operations, MortonCurve.Interleave, output allocation, existing exceptions on short/faulted reads."
+    },
+    {
+      "callables": [
+        "ReadVqCodebook",
+        "DecodeVqSurface"
+      ],
+      "inputs": "One 256-entry four-word codebook and the existing smallest-to-largest authored mip surfaces.",
+      "time": "The same 1024 ordered UInt16 codebook reads, then O(Q) index reads and word placement per level.",
+      "space": "One 2048-byte managed codebook payload replaces the reference table plus 256 separate arrays. Required mip surfaces/list remain; per-block span slices allocate nothing.",
+      "externalCosts": "Borrowed stream seeks/reads, Morton mapping, level/list allocations and existing retirement by callers."
+    },
+    {
+      "callables": [
+        "DecodingAllocatesSurfacesAndFixedWorkspaceRatherThanOneArrayPerBlock",
+        "LastCodebookEntryKeepsColumnFirstWordsAndBorrowedCursor",
+        "MissingIndexPreservesEndOfStreamAndFailurePosition",
+        "Header",
+        "UniformData"
+      ],
+      "inputs": "Six fixed ordinary cases in three methods: base and full-mip paths; dimensions256/4/2; no corpus or native work.",
+      "time": "O(W*H) fixture construction, exact-path warmup, one measured decode and literal/constant pixel assertions. The measured interval excludes fixture, reader, warmup and assertions.",
+      "space": "Largest fixture below24KiB; required measured words65536 base or87380 across8 mip levels. Measurement allows decoded payload plus4096 fixed bytes. No claim of total image-constant memory.",
+      "externalCosts": "GC.GetAllocatedBytesForCurrentThread, xUnit assertions, existing decoder/MemoryStream/BinaryReader."
+    }
+  ],
+  "expectedNewCases": 6,
+  "expectedNewMethods": 3,
+  "executed": true,
+  "remainingGates": [
+    "Real-game GUI/image/PNG acceptance and broader memory limits remain separate.",
+    "Full decoded surfaces and encoder workspace remain; these measurements qualify only the fixed VQ scratch change.",
+    "Repository-wide diagnostics, licensing, platform publication and release readiness remain open."
+  ],
+  "currentQualificationPreparation": {
+    "status": "WINDOWS_PRODUCTION_COMPILED_PORTABLE_TESTS_PENDING",
+    "nmtHead": "cb95e97f4849d969a1ef2c4bfab7ac5b8df1a717",
+    "sharedPin": "4d4f00b424c1f79152168516f29eab363f6f5585",
+    "plan": "TestOutput/pvr-bon-qualification-20261022/controls-r1/plan.json",
+    "planSha256": "62326e2245ea531f6907edf1d67487f445e1dddee984e56a699a8c30938241d7",
+    "caseInventory": {
+      "cases": 98,
+      "methods": 73,
+      "newCases": 23,
+      "newMethods": 8
+    },
+    "readyForExecution": false,
+    "measurement": "Both allocation cases emit output payload, actual allocated bytes and overhead after the assertions, outside the measured interval. No measurements exist yet.",
+    "retainedWindowsGate": "docs/validation/waveform-seek-center-20261022.json; production source bytes unchanged."
+  },
+  "originalPreparationStatus": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "qualifiedUtc": "2026-10-23T00:48:10.436900+00:00",
+  "currentQualification": {
+    "status": "PASSED",
+    "sourceBase": "cb95e97f4849d969a1ef2c4bfab7ac5b8df1a717",
+    "sharedPin": "4d4f00b424c1f79152168516f29eab363f6f5585",
+    "validation": "docs/validation/pvr-bon-qualification-20261022.json",
+    "cases": 98,
+    "methods": 73,
+    "newCases": 23,
+    "newMethods": 8,
+    "changedSourceFindings": 0,
+    "planSha256": "0ad36d797224eb51cc575ef40821e253b14730d4423a4f6c5e59410d1af6d6ab",
+    "windowsGateRetainedWithoutRebuild": true,
+    "newGuiOrCorpusAcceptance": false
+  },
+  "measurements": [
+    {
+      "allMips": false,
+      "outputBytes": 131072,
+      "allocatedBytes": 131096,
+      "overheadBytes": 24
+    },
+    {
+      "allMips": true,
+      "outputBytes": 174760,
+      "allocatedBytes": 177232,
+      "overheadBytes": 2472
+    }
+  ],
+  "measurementLimits": "Exact256-square decoded base and authored-mip paths; fixture creation, exact-path warmup and assertions outside synchronous per-thread measurement. No old-decoder timing/allocation run or total-process memory claim."
+}
