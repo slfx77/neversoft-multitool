@@ -9134,12 +9134,13 @@ for the `0x02` and `0x04` subtypes.
 
 ## Phase 324: THAW PS2 sample generator boundary and sample-tree layout
 
-The retained sample generator is under `tools/corpus/SampleGenerator`. Its
-media, research-cache, and sample-output roots are supplied through CLI options
-or environment variables; no machine-specific source root is embedded in the
-tool.
+The sample generator described in this dated section was the in-repo
+`tools/corpus/SampleGenerator`, retired on 2026-09-21. CorpusTool now owns corpus
+generation. The former tool took media, research-cache and sample-output roots
+through CLI options or environment variables; no machine-specific source root
+was embedded in it.
 
-For THAW PS2 the configured mode is `BuildMode.Iso`. The current pipeline:
+For THAW PS2 the former configured mode was `BuildMode.Iso`. Its pipeline:
 
 1. discovers disc images below the configured media root
 2. extracts and caches the raw disc tree below the configured research root

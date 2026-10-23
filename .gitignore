@@ -83,7 +83,6 @@ neversoft_multitool/
 tools/*
 !tools/README.md
 !tools/common/
-!tools/corpus/
 !tools/maintenance/
 !tools/qbkey_pipeline/
 !tools/research/

@@ -8,11 +8,11 @@ establish completion of that target.
 
 ## Corpus
 
-SampleGenerator imports all five supplied ZIP paths as three distinct packages
-and three distinct ROMs. The duplicate THPS2 and THPS3 downloads are identical
-at both ZIP and cartridge level. Both research and sample roots retain original
-ZIP bytes, ROM bytes, headers, hashes and all five source paths. No date is
-inferred from download timestamps.
+The retired importer recorded five supplied ZIP paths as three distinct packages
+and three distinct ROMs; the recorded duplicate THPS2 and THPS3 paths were identical
+at ZIP and cartridge level. CorpusTool now declares each cartridge as an ordinary
+ROM build with its ZIP as media. Historical headers, hashes and source-path metadata
+are retained separately; no date is inferred from download timestamps.
 
 | Build | Manufacturer | ROM bytes | ROM SHA-256 |
 | --- | --- | ---: | --- |
@@ -20,12 +20,11 @@ inferred from download timestamps.
 | THPS2 | BTGE | 2,097,152 | `9b3505986288ff7f7648472e3caa555c044ec1f6b0e8f656f64811fd65b489a3` |
 | THPS3 | B3TE | 1,048,576 | `1320a14ccfcd0e36a578620ea943da13655f85ed2a99f31eb96bd43b7bde57ec` |
 
-Use the repeatable `--gbc-archive` route documented in
-[SampleGenerator GBC import](../../tools/corpus/SampleGenerator/GBC.md).
-`tools/research/gbc/validate_gbc_import.py` independently verifies ZIP integrity,
-the published ROMs and packages in both roots, metadata, and source preservation.
-The latest actual import report is
-`TestOutput/gbc-integration/actual-import-latest/validation.json`.
+Current layout and preserved importer history are documented in
+[GBC cartridge imports](gbc-corpus-import.md). Corpus regeneration belongs to
+CorpusTool; the retired importer's command, self-tests and dated validation reports
+do not qualify the current profile or its media. No corpus operation was run for
+this source-retirement checkpoint.
 
 ## Implementation and remaining work
 
