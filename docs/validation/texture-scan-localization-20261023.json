@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 1,
+  "qualifiedUtc": "2026-10-23T10:31:39.214530+00:00",
+  "status": "APP_PORTABLE_WINDOWS_BUILD_AND_RESOURCE_CORRESPONDENCE_QUALIFIED_NATIVE_ACCEPTANCE_OPEN",
+  "pathsRelativeTo": "C:/dev/Multitool/NeversoftMultitool",
+  "sourceBaseCommit": "d998b3ac6a966fe731274b39b3de84bdcca6f3fe",
+  "sharedPin": "4d4f00b424c1f79152168516f29eab363f6f5585",
+  "scope": "Six Texture scan messages now retain complete resource keys and original source-name/count/error arguments through the existing captured Shared workflow authority. Folder/archive progress remain separate complete sentences; source/cancellation/dialog/parser/count/retirement behavior is unchanged.",
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureTab.xaml.cs",
+      "bytes": 89254,
+      "sha256": "7bb3df22b30ff4f1dbbe7ede01e1de8a8844b6d0257ba4c222ba0d6b27efd926"
+    },
+    {
+      "path": "src/NeversoftMultitool/Resources/Explore.en-US.json",
+      "bytes": 48488,
+      "sha256": "cb9c210012a28c8f569e0f393541c1037fa1d58ce8f11d3ccf879dea93ec1fe0"
+    }
+  ],
+  "builds": {
+    "portable-full": {
+      "framework": "net10.0",
+      "analyzerProfile": "Full",
+      "warnings": 313,
+      "errors": 0,
+      "compilerSeconds": 199.18,
+      "callerSeconds": 200.93687249999493,
+      "verifiedPhysicalSourceDocuments": 1978,
+      "virtualGeneratedSourceDocuments": 2040,
+      "requiredSourceOccurrences": 1,
+      "assembly": "src/NeversoftMultitool/bin/Release/net10.0/NeversoftMultitool.dll",
+      "assemblySha256": "b3e7f628e301acd4c4e98527c09293f12b41ff469ffc841046cbd4c4d512ca95",
+      "pdbSha256": "25a7e8b9d3d84724a38fd5b5244ba043829e451f40c620cf8cae5f2c469fba08",
+      "embeddedCatalog": {
+        "sha256": "cb9c210012a28c8f569e0f393541c1037fa1d58ce8f11d3ccf879dea93ec1fe0",
+        "bytes": 48488,
+        "name": "NeversoftMultitool.Explore.en-US.json"
+      }
+    },
+    "windows-full": {
+      "framework": "net10.0-windows10.0.19041.0",
+      "analyzerProfile": "Full",
+      "warnings": 293,
+      "errors": 0,
+      "compilerSeconds": 302.74,
+      "callerSeconds": 304.61027860001195,
+      "verifiedPhysicalSourceDocuments": 2123,
+      "virtualGeneratedSourceDocuments": 2076,
+      "requiredSourceOccurrences": 2,
+      "assembly": "src/NeversoftMultitool/bin/Release/net10.0-windows10.0.19041.0/win-x64/NeversoftMultitool.dll",
+      "assemblySha256": "9ebd3dd2e821f01f4963daf685cd778013da9cdad3498add12aafac8c6e60361",
+      "pdbSha256": "24fd6a77fd34dfa48dbc58f5fc9c096f2dad156346e7012d6f4a466bdaf5d633",
+      "embeddedCatalog": {
+        "sha256": "cb9c210012a28c8f569e0f393541c1037fa1d58ce8f11d3ccf879dea93ec1fe0",
+        "bytes": 48488,
+        "name": "NeversoftMultitool.Explore.en-US.json"
+      }
+    }
+  },
+  "catalogValidation": {
+    "uniqueCatalogKeys": 748,
+    "resources": {
+      "Status.TextureScanStarted": {
+        "argumentCount": 1,
+        "text": "Scanning {0}..."
+      },
+      "Status.TextureScanFilesProbed": {
+        "argumentCount": 2,
+        "text": "Scanning {0}... {1} files probed"
+      },
+      "Status.TextureScanArchiveEntries": {
+        "argumentCount": 2,
+        "text": "Scanning {0}... {1} entries found"
+      },
+      "Status.TextureScanEmpty": {
+        "argumentCount": 0,
+        "text": "No texture files found."
+      },
+      "Status.TextureScanCompleted": {
+        "argumentCount": 1,
+        "text": "Found {0} texture file(s)."
+      },
+      "Status.TextureScanFailed": {
+        "argumentCount": 1,
+        "text": "Scan failed: {0}"
+      }
+    }
+  },
+  "affectedFileDiagnostics": {
+    "portable-full": [],
+    "windows-full": []
+  },
+  "changedHunkFindings": [],
+  "retainedDependencies": {
+    "files": 16,
+    "pairs": 8,
+    "allProducerHashesUnchanged": true,
+    "portableDeploymentFilesCompared": 10,
+    "windowsDeploymentFilesCompared": 16,
+    "sourcePdbProofRetainedFrom": "docs/validation/pvr-bon-qualification-20261022.json",
+    "windowsSourcePdbProof": "docs/validation/waveform-seek-center-20261022.json",
+    "buildProjectReferences": false
+  },
+  "processClosure": {
+    "wholeBatchSeconds": 519.6328414001036,
+    "phaseCallers": 4,
+    "exitCode": 0,
+    "terminal": true,
+    "outputsClosed": true,
+    "timedOut": false,
+    "cleanupFailure": null,
+    "outerLimitSeconds": 900
+  },
+  "admission": {
+    "priority": "Normal",
+    "isolated": true,
+    "analyzerProfile": "Full",
+    "maxNodes": 1,
+    "compilerParallel": false,
+    "minPhysicalGiB": 1,
+    "minCurrentCommitHeadroomGiB": 4,
+    "locked": true,
+    "noRestore": true,
+    "buildProjectReferences": false,
+    "outerSeconds": 900
+  },
+  "preservation": {
+    "indexSha256": "7ebb674f0a6c40c1d37043caca3fc495c3bfeecfc7788ab4227f9843a7cff67a",
+    "readmeSha256": "7084c3610e3e5e9498cf3fe6a68535008b54b7bd13d2c4fdd9403b1efd1b425d",
+    "fourInheritedStagedDeletions": [
+      "tools/corpus/SampleGenerator/SampleGeneratorBuildOperations.cs",
+      "tools/corpus/SampleGenerator/SampleGeneratorDiscOperations.cs",
+      "tools/corpus/SampleGenerator/SampleGeneratorTypes.cs",
+      "tools/corpus/SampleGenerator/SampleGeneratorXboxIsoOperations.cs"
+    ],
+    "recordedAndWorkingSharedPinUnchanged": true,
+    "unrelatedWorkPreserved": true
+  },
+  "tests": {
+    "newTestsAdded": 0,
+    "testsExecuted": 0,
+    "reason": "Low-impact resource/presentation adoption; existing passing workflow cohorts were not repeated. This receipt claims build/source/resource correspondence only."
+  },
+  "records": [
+    {
+      "path": "../Multitool.Shared/TestOutput/nmt-texture-scan-localization-20261023/controls-scoped-r1/plan.json",
+      "bytes": 16639,
+      "sha256": "6888347c437dcecd9dbd418fe2f67b1921958e0bf18a36e86df7688b5d014fe8"
+    },
+    {
+      "path": "../Multitool.Shared/TestOutput/nmt-texture-scan-localization-20261023/execution-grant-r1.json",
+      "bytes": 422,
+      "sha256": "2167f19286e87143d5dead171c6e223766a0eaec9600a0cef59f3b7502bb6ff4"
+    },
+    {
+      "path": "../Multitool.Shared/TestOutput/nmt-texture-scan-localization-20261023/actual-r1/qualification.json",
+      "bytes": 5732,
+      "sha256": "04eb75ef5fef740feb7e35ca529f7638580a0ba1f1c310a91953182ac23a2324"
+    },
+    {
+      "path": "../Multitool.Shared/TestOutput/nmt-texture-scan-localization-20261023/actual-r1/whole-batch-result.json",
+      "bytes": 890,
+      "sha256": "798b8e98c5fdea8d309278dc29ffc52c2c94d821bf536cdf2601f946b2c29cc0"
+    },
+    {
+      "path": "../Multitool.Shared/TestOutput/nmt-texture-scan-localization-20261023/actual-r1/portable-full-result.json",
+      "bytes": 975,
+      "sha256": "98d2f0b48db5de8768fbd26c02fe7b7a609176e4194821ab2fd524499a3ee0aa"
+    },
+    {
+      "path": "../Multitool.Shared/TestOutput/nmt-texture-scan-localization-20261023/actual-r1/portable-full-binding.json",
+      "bytes": 809,
+      "sha256": "8ca1b8bf9564bfaf07c927fd3d445af68bd152a676e3a40bd450d99e954d1209"
+    },
+    {
+      "path": "../Multitool.Shared/TestOutput/nmt-texture-scan-localization-20261023/actual-r1/portable-full-binding-result.json",
+      "bytes": 975,
+      "sha256": "0e10d433245d34182b84b522589b11422059c3aafaabd1134c81324dc79be953"
+    },
+    {
+      "path": "../Multitool.Shared/TestOutput/nmt-texture-scan-localization-20261023/actual-r1/portable-full.log",
+      "bytes": 245593,
+      "sha256": "270b38a369f36c897d2375b747a4e626431fc98c1915f18ec42a4927fd57687a"
+    },
+    {
+      "path": "../Multitool.Shared/TestOutput/nmt-texture-scan-localization-20261023/actual-r1/windows-full-result.json",
+      "bytes": 975,
+      "sha256": "8f2294b83aab3314f24937059d9fafff187ded106125eb5fcf88ee049f2df25c"
+    },
+    {
+      "path": "../Multitool.Shared/TestOutput/nmt-texture-scan-localization-20261023/actual-r1/windows-full-binding.json",
+      "bytes": 1050,
+      "sha256": "01e86dec9014e1c28d45d6a91b91239dd05bf1814b023e77cbdf41c6487d2bdb"
+    },
+    {
+      "path": "../Multitool.Shared/TestOutput/nmt-texture-scan-localization-20261023/actual-r1/windows-full-binding-result.json",
+      "bytes": 974,
+      "sha256": "968d81d5373fbb4e458255acbf3f9141fa648c85514d1e6570f502b28377a3d7"
+    },
+    {
+      "path": "../Multitool.Shared/TestOutput/nmt-texture-scan-localization-20261023/actual-r1/windows-full.log",
+      "bytes": 217573,
+      "sha256": "4b2196a378e2de5e9bce5b13f61935a851a93ab1ca153aa7d9b209f746b1e38f"
+    }
+  ],
+  "remainingAcceptance": [
+    "Live pseudo-localization during folder/archive scan, terminal status and source replacement remains an actual GUI gate.",
+    "No GUI/native/codec/corpus/listening execution occurred; portable compilation excludes TextureTab UI code.",
+    "Full builds retain313/293 warnings, including unavailable NuGet vulnerability metadata; no repository-wide diagnostic or dependency-security clearance follows.",
+    "Quality, platform publishes, licensing/distribution and release readiness remain open."
+  ],
+  "guiAccepted": false,
+  "releaseReady": false
+}

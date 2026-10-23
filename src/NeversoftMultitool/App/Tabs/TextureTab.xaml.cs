@@ -301,7 +301,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         _items.Clear();
         _parentFiles.Clear();
         UpdateUiState();
-        SetScanIndicator(false, "");
+        SetScanIndicator(false);
         var readers = Task.WhenAll(_scanTask, ObserveCountCancellationAsync(_countTask, countToken),
             ObserveCountCancellationAsync(countDrain, countToken), previewDrain, _expandTask, expansionDrain, thumbnails);
         try
@@ -539,9 +539,9 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         var source = new ExploreSourceLifetime(snapshot);
         _source = source;
         _scanTask = RunScan(
-            $"Scanning {Path.GetFileName(path)}...",
+            Path.GetFileName(path),
             (progress, token) => TextureTabFileScanner.ScanDirectory(path, source, progress, token),
-            "files probed", source);
+            "Status.TextureScanFilesProbed", source);
         await _scanTask;
     }
 
@@ -591,24 +591,24 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         var source = new ExploreSourceLifetime(snapshot);
         _source = source;
         _scanTask = RunScan(
-            $"Scanning {Path.GetFileName(path)}...",
+            Path.GetFileName(path),
             (progress, token) => TextureTabFileScanner.ScanArchive(path, source, progress, token),
-            "entries found", source);
+            "Status.TextureScanArchiveEntries", source);
         await _scanTask;
     }
 
     /// <summary>
     ///     Enumerates and probes off-thread, then publishes accepted results only to the current source generation.
     /// </summary>
-    /// <param name="statusPrefix">The workflow label displayed while files are probed.</param>
+    /// <param name="sourceName">The original source name retained as a localized scan-message argument.</param>
     /// <param name="scan">The format-aware scanner running under the retained source lifetime.</param>
-    /// <param name="progressNoun">The label accompanying the scanner's completed-item count.</param>
+    /// <param name="progressResourceKey">The complete folder or archive progress message accepting source name and count.</param>
     /// <param name="source">The generation retaining archive owners throughout scan and follow-up reads.</param>
     /// <returns>Completion after initial results are published or cancellation/failure is observed.</returns>
     private async Task RunScan(
-        string statusPrefix,
+        string sourceName,
         Func<IProgress<int>, CancellationToken, TextureTabFileScanner.ScanResult> scan,
-        string progressNoun, ExploreSourceLifetime source)
+        string progressResourceKey, ExploreSourceLifetime source)
     {
         // Keep failure reporting independent of worker cancellation; source identity rejects stale scans.
         var status = _status?.WithStatusAuthority(() => IsCurrent(source), token: CancellationToken.None);
@@ -619,7 +619,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         _items.Clear();
         _parentFiles.Clear();
         UpdateUiState();
-        SetScanIndicator(true, statusPrefix, status);
+        SetScanIndicator(true, "Status.TextureScanStarted", status, sourceName);
 
         try
         {
@@ -627,7 +627,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             {
                 if (IsCurrent(source) && !token.IsCancellationRequested)
                 {
-                    SetScanIndicator(true, $"{statusPrefix} {count} {progressNoun}", status);
+                    SetScanIndicator(true, progressResourceKey, status, sourceName, count);
                 }
             });
 
@@ -660,9 +660,14 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 return;
             }
 
-            status?.SetStatus(result.Supported.Count == 0
-                ? "No texture files found."
-                : $"Found {result.Supported.Count} texture file(s).");
+            if (result.Supported.Count == 0)
+            {
+                status?.SetStatusResource("Status.TextureScanEmpty");
+            }
+            else
+            {
+                status?.SetStatusResource("Status.TextureScanCompleted", result.Supported.Count);
+            }
 
             UpdateUiState();
             _countTask = RunCountEnumerationAsync(source, token);
@@ -677,14 +682,14 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             }
             if ((ex is not OperationCanceledException || pending is not null) && IsCurrent(source))
             {
-                status?.SetStatus($"Scan failed: {ex.Message}");
+                status?.SetStatusResource("Status.TextureScanFailed", ex.Message);
             }
         }
         finally
         {
             if (IsCurrent(source))
             {
-                SetScanIndicator(false, "");
+                SetScanIndicator(false);
             }
 
             // This cancellation owner also governs counting and preview work until source retirement.
@@ -693,15 +698,17 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
 
     /// <summary>Updates scan presentation while reporting through the scan's captured authority.</summary>
     /// <param name="scanning">Whether the existing native scan indicator is active.</param>
-    /// <param name="statusText">The unchanged authored scan caption.</param>
+    /// <param name="statusResourceKey">The complete localized scan-message key; omitted when clearing the indicator.</param>
     /// <param name="status">Captured scan authority; omitted when only clearing the indicator.</param>
-    private void SetScanIndicator(bool scanning, string statusText, ScopedWindowWorkflowServices? status = null)
+    /// <param name="arguments">Original source name and optional count retained for live message formatting.</param>
+    private void SetScanIndicator(bool scanning, string statusResourceKey = "",
+        ScopedWindowWorkflowServices? status = null, params object?[] arguments)
     {
         ScanProgressRing.IsActive = scanning;
         ScanProgressRing.Visibility = scanning ? Visibility.Visible : Visibility.Collapsed;
-        if (scanning && statusText.Length > 0)
+        if (scanning && statusResourceKey.Length > 0)
         {
-            status?.SetStatus(statusText);
+            status?.SetStatusResource(statusResourceKey, arguments);
         }
     }
 
