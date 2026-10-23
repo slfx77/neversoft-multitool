@@ -19,6 +19,9 @@ from PIL import Image
 from p8_canvas_audit import class_file
 from packed_image_census import bank, image
 from resource_census import read_bundle
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def digest(data):
@@ -122,7 +125,7 @@ def indexed_images(data, offsets_data):
 
 
 def inspect(builds, variant):
-    package = builds / variant['outputPath'] / 'original.jar'
+    package = package_in(builds / variant['outputPath'])
     assert digest(package.read_bytes()) == variant['sha256']
     resources, sources, classes = {}, {}, {}
     with zipfile.ZipFile(package) as archive:

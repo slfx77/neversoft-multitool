@@ -8,11 +8,15 @@ import argparse
 import csv
 import json
 from pathlib import Path
+from gbc_sample_paths import build_dir
 import struct
 
 from PIL import Image
 from extract_bizhawk_state import read_fields
 from thps1_levels import ROOT, SHA256, inspect, sha
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import gbc_rom  # noqa: E402
 
 
 def guard(value, message):
@@ -172,11 +176,12 @@ def verify_run(rom, levels, source_root, folder):
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--rom',type=Path,default=ROOT/"Sample/Builds/Tony Hawk's Pro Skater (GBC - Variants)/Variants"/SHA256/'game.gbc')
+    ap.add_argument('--rom',type=Path)
     ap.add_argument('--source-output',type=Path,default=ROOT/'TestOutput/gbc-thps1-levels')
     ap.add_argument('--capture',type=Path,action='append',required=True)
     ap.add_argument('--output',type=Path,default=ROOT/'TestOutput/gbc-thps1-levels/native-verification.json')
     args=ap.parse_args()
+    args.rom = args.rom or gbc_rom("Tony Hawk's Pro Skater (2000-3, GBC - Final)")
     source_root=args.source_output.resolve(); output=args.output.resolve()
     guard(source_root.is_relative_to(ROOT/'TestOutput') and output.is_relative_to(ROOT/'TestOutput'), 'Research output must stay under TestOutput')
     rom=args.rom.read_bytes()

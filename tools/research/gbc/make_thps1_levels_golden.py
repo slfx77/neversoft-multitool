@@ -4,17 +4,22 @@ import argparse
 import csv
 import json
 from pathlib import Path
+from gbc_sample_paths import build_dir
 import struct
 
 from extract_bizhawk_state import read_fields
 from thps1_levels import ROOT, SHA256, inspect, sha
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import gbc_rom  # noqa: E402
 
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--rom',type=Path,default=ROOT/"Sample/Builds/Tony Hawk's Pro Skater (GBC - Variants)/Variants"/SHA256/'game.gbc')
+    ap.add_argument('--rom',type=Path)
     ap.add_argument('--output',type=Path,default=ROOT/'tests/NeversoftMultitool.Tests/GoldenFiles/GbcThps1Levels.json')
     args=ap.parse_args()
+    args.rom = args.rom or gbc_rom("Tony Hawk's Pro Skater (2000-3, GBC - Final)")
     rom=args.rom.read_bytes()
     assert sha(rom)==SHA256
     levels=inspect(rom,ROOT/'TestOutput/gbc-thps1-levels')

@@ -10,6 +10,9 @@ import numpy as np
 from PIL import Image
 from pg_scene_all_render_golden import canonical
 from validate_pg_scene_export import binary, digest, near_edge, read, validate_data
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def native_call(call):
@@ -44,7 +47,7 @@ def main():
     profiles = {row['package']: row for row in golden['profiles']}
     packages = []; views = []
     for row in rows:
-        original = pathlib.Path('Sample/Builds', row['outputPath'], 'original.jar')
+        original = package_in(pathlib.Path('Sample/Builds', row['outputPath']))
         before = {str(path): digest(path.read_bytes()) for path in original.parent.iterdir() if path.is_file()}
         assert before[str(original)] == row['package']
         destination = args.output / row['package'][:12]

@@ -8,9 +8,13 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from gbc_sample_paths import build_dir
 import struct
 
 from inspect_thps12_audio_tables import PROFILES, ROOT, excerpt, offset, sha
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import gbc_rom  # noqa: E402
 
 
 def native_rate(rate: int, accumulator: int) -> tuple[int, bool]:
@@ -166,7 +170,7 @@ def referenced_settings(rom: bytes, profile: dict) -> dict:
 
 
 def inspect(profile: dict, output: Path) -> dict:
-    path = ROOT / "Sample/Builds" / (profile["title"] + " (GBC - Variants)") / "Variants" / profile["sha256"] / "game.gbc"
+    path = gbc_rom(profile["title"])
     rom = path.read_bytes()
     assert sha(rom) == profile["sha256"]
     delta = profile["driver_delta"]

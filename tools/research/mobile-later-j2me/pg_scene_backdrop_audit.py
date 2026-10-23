@@ -6,6 +6,9 @@ import pathlib
 import zipfile
 from p8_canvas_audit import class_file
 from pg_scene_source_audit import normalize
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def main():
@@ -18,7 +21,7 @@ def main():
         start=next(i for i,op in enumerate(code) if op['offset']==row['canvas']['horizonProof'][0]['offset'])
         end=next(i for i,op in enumerate(code) if op['offset']==row['canvas']['secondFillOffset'])+1
         body=(method[0],method[1],code[start:end+1])
-        with zipfile.ZipFile(pathlib.Path('Sample/Builds',census[row['package']]['outputPath'],'original.jar')) as jar:raw=jar.read(renderer['sourceClass'])
+        with zipfile.ZipFile(package_in(pathlib.Path('Sample/Builds', census[row['package']]['outputPath']))) as jar:raw=jar.read(renderer['sourceClass'])
         assert hashlib.sha256(raw).hexdigest()==renderer['classSha256']
         _,pool=class_file(raw,include_pool=True)
         normalized,aliases=normalize(body,pool,renderer['sourceClass'][:-6],'z',{})

@@ -5,10 +5,14 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+from gbc_sample_paths import build_dir
 import struct
 
 from PIL import Image
 import thps12_graphics as graphics
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import gbc_rom  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 SHA256 = graphics.PROFILES["thps1"]["sha256"]
@@ -142,8 +146,9 @@ def inspect(rom: bytes, output: Path) -> list[dict]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output",type=Path,default=ROOT/"TestOutput/gbc-thps1-levels")
-    parser.add_argument("--rom",type=Path,default=ROOT/"Sample/Builds/Tony Hawk's Pro Skater (GBC - Variants)/Variants"/SHA256/"game.gbc")
+    parser.add_argument("--rom",type=Path)
     args = parser.parse_args()
+    args.rom = args.rom or gbc_rom("Tony Hawk's Pro Skater (2000-3, GBC - Final)")
     args.output=args.output.resolve()
     if args.output == ROOT/"TestOutput" or not args.output.is_relative_to(ROOT/"TestOutput"):
         parser.error("Output must be a child of repository TestOutput")

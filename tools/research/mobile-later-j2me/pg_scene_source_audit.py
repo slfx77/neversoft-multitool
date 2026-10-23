@@ -12,6 +12,9 @@ import struct
 import zipfile
 
 from p8_canvas_audit import class_file
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def normalize(method, pool, owner, resource_owner, resource_calls):
@@ -77,7 +80,7 @@ def main():
         matrix = next(call for call in row['sourceCalls'] if call['resourceId'] == base)
         cls = matrix['sourceClass']; sha = matrix['sourceSha256']
         if sha not in parsed:
-            with zipfile.ZipFile(root / row['outputPath'] / 'original.jar') as jar:
+            with zipfile.ZipFile(package_in(root / row['outputPath'])) as jar:
                 raw = jar.read(cls)
             assert hashlib.sha256(raw).hexdigest() == sha
             parsed[sha] = class_file(raw, include_pool=True)

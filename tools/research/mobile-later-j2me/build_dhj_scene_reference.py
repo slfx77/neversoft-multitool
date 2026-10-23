@@ -17,6 +17,9 @@ from PIL import Image
 from inspect_dhj_tracks import parse
 from inspect_mascot_capsule import mbac, mtra
 from mascot_pose_reference import pose
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def main():
@@ -27,7 +30,7 @@ def main():
     transforms = json.loads(Path('output/mobile-dhj-transforms.json').read_text())
     census = json.loads(Path('output/mobile-dhj-tracks.json').read_text())
     package = census['loaders'][0]['packageSha256']
-    source = Path("Sample/Builds/Tony Hawk's Downhill Jam (J2ME - Variants)/Variants") / package / 'original.jar'
+    source = mobile_package(package)
     if hashlib.sha256(source.read_bytes()).hexdigest() != package:
         raise ValueError('original package SHA')
     selected = [row for row in census['locations'] if row['packageSha256'] == package][args.track_index]

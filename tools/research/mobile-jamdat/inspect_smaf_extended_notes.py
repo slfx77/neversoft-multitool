@@ -15,6 +15,9 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mobile-later-j2me"))
 from inspect_pg_smaf import PACKAGE, inspect, sha
 from resource_census import read_bundle
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 REVISION = "10099f6cf01c87997ae59c67254cc0ed37d7439e"
 BASE = f"https://github.com/denjhang/MA-3-MegaMod/blob/{REVISION}/megagrrl_ymu762%20code/firmware/main/YMU762/"
@@ -151,7 +154,7 @@ def main():
     builds = Path('Sample/Builds')
     variant = next(v for v in json.loads((builds / 'mobile-catalog.json').read_text())['variants']
                    if v['sha256'] == PACKAGE and v['status'] == 'imported')
-    original = builds / variant['outputPath'] / 'original.jar'
+    original = package_in(builds / variant['outputPath'])
     assert sha(original.read_bytes()) == PACKAGE
     streams = []
     with zipfile.ZipFile(original) as jar:

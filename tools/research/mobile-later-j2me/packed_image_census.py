@@ -5,6 +5,9 @@ import json
 import pathlib
 import struct
 import zipfile
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def image(data, include_pixels=False):
@@ -101,7 +104,7 @@ def main():
     for variant in catalog['variants']:
         if variant['status'] != 'imported' or variant['title']['id'] not in ('thp8-j2me', 'thpg-j2me'):
             continue
-        package = root / variant['outputPath'] / 'original.jar'
+        package = package_in(root / variant['outputPath'])
         resources = []
         with zipfile.ZipFile(package) as jar:
             for name in jar.namelist():

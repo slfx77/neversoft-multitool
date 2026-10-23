@@ -6,6 +6,9 @@ import json
 import pathlib
 import subprocess
 from PIL import Image
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def digest(raw): return hashlib.sha256(raw).hexdigest()
@@ -123,7 +126,7 @@ def main():
         cached = {row['package'] for row in read(pathlib.Path('tests/NeversoftMultitool.Tests/GoldenFiles/MobilePgPointChains.json'))['variants']}
         rows = [row for row in rows if row['package'] in cached]
     def run(row, destination, options):
-        original = pathlib.Path('Sample/Builds', row['outputPath'], 'original.jar')
+        original = package_in(pathlib.Path('Sample/Builds', row['outputPath']))
         assert digest(original.read_bytes()) == row['package']
         completed = subprocess.run(['dotnet', str(args.dll), 'pg-scene', str(original), '-o', str(destination), *options], capture_output=True, text=True)
         assert completed.returncode == 0, (row['package'], completed.stdout, completed.stderr)

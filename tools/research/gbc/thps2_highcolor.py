@@ -11,6 +11,7 @@ import csv
 import hashlib
 import json
 from pathlib import Path
+from gbc_sample_paths import gbc_rom
 import struct
 import sys
 
@@ -279,7 +280,7 @@ def main() -> None:
     parser.add_argument("--loop-timing",type=Path,default=ROOT/"TestOutput/gbc-bizhawk/thps2-highcolor-timing-01")
     parser.add_argument("--write-timing",type=Path,default=ROOT/"TestOutput/gbc-bizhawk/thps2-highcolor-write-start-01")
     args = parser.parse_args()
-    rom_path = args.rom or next((ROOT/"Sample/Builds/Tony Hawk's Pro Skater 2 (GBC - Variants)").rglob("game.gbc"))
+    rom_path = args.rom or gbc_rom("Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)")
     output = args.output.resolve()
     if output == ROOT/"TestOutput" or not output.is_relative_to(ROOT/"TestOutput"):
         parser.error("Output must be a repository TestOutput child")

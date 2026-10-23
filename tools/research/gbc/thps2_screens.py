@@ -10,12 +10,16 @@ import copy
 import hashlib
 import json
 from pathlib import Path
+from gbc_sample_paths import build_dir
 import struct
 import sys
 
 sys.dont_write_bytecode = True
 import thps12_graphics as graphics
 from extract_bizhawk_state import read_fields
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import gbc_rom  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 SHA256 = graphics.PROFILES["thps2"]["sha256"]
@@ -343,7 +347,7 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=ROOT/"TestOutput/gbc-thps2-screens")
     parser.add_argument("--captures", type=Path, default=ROOT/"TestOutput/gbc-bizhawk/thps2-boot-01")
     args = parser.parse_args()
-    path = ROOT/"Sample/Builds/Tony Hawk's Pro Skater 2 (GBC - Variants)/Variants"/SHA256/"game.gbc"
+    path = gbc_rom("Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)")
     rom = path.read_bytes()
     assert sha(rom) == SHA256
     args.output.mkdir(parents=True, exist_ok=True)

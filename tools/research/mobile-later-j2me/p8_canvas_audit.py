@@ -4,6 +4,9 @@ import json
 import pathlib
 import struct
 import zipfile
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 class Cursor:
@@ -94,10 +97,9 @@ def instructions(code, pool, reference):
 
 def main():
     census = json.loads(pathlib.Path('output/mobile-p8-scene-census.json').read_text())
-    root = pathlib.Path("Sample/Builds/Tony Hawk's Project 8 (J2ME - Variants)/Variants")
     results = []
     for variant in census['variants']:
-        with zipfile.ZipFile(root / variant['package'] / 'original.jar') as jar:
+        with zipfile.ZipFile(mobile_package(variant['package'])) as jar:
             classes = {name: class_file(jar.read(name)) for name in jar.namelist() if name.endswith('.class')}
         renderers = [method for method in classes['a.class'] if method[1] == '(Ljavax/microedition/lcdui/Graphics;IIII)V']
         assert len(renderers) == 1

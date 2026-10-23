@@ -15,6 +15,9 @@ import pathlib
 import re
 import struct
 import zipfile
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 TITLES = ("thdj-j2me", "thp8-j2me", "thpg-j2me")
@@ -111,7 +114,7 @@ def inspect_strings(data, language_file):
 
 
 def inspect_variant(builds, variant):
-    archive_path = builds / variant["outputPath"] / "original.jar"
+    archive_path = package_in(builds / variant["outputPath"], builds_root=builds)
     actual_hash = hashlib.sha256(archive_path.read_bytes()).hexdigest()
     require(actual_hash == variant["sha256"], "package hash mismatch")
     files = collections.Counter()

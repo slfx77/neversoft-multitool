@@ -12,6 +12,9 @@ import pathlib
 import struct
 import zipfile
 from packed_image_census import image
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def word(data, offset):
@@ -147,7 +150,7 @@ def main():
     census = json.loads(pathlib.Path('output/mobile-p8-scene-census.json').read_text())
     root = pathlib.Path('Sample/Builds')
     catalog = json.loads((root / 'mobile-catalog.json').read_text(encoding='utf-8-sig'))
-    paths = {pathlib.Path(row['outputPath']).name: root / row['outputPath'] / 'original.jar'
+    paths = {row['sha256']: package_in(root / row['outputPath'])
              for row in catalog['variants'] if row['status'] == 'imported' and row['title']['id'] == 'thp8-j2me'}
     rows, totals = [], collections.Counter()
     for source in census['variants']:

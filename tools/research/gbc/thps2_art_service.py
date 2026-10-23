@@ -10,11 +10,22 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from gbc_sample_paths import build_dir
 
 from thps2_sprites import TimelineCpu, art_census, compressed_art, region
 from thps2_levels import ROOT, ROM_SHA256, capture_bytes, sha, word
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import gbc_rom  # noqa: E402
 
-ROM = ROOT / f"Sample/Builds/Tony Hawk's Pro Skater 2 (GBC - Variants)/Variants/{ROM_SHA256}/game.gbc"
+_DEFAULT_BUILD = "Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)"
+
+
+def __getattr__(name):
+    """Resolve the legacy source path only when it is explicitly requested."""
+    if name == "ROM":
+        return gbc_rom(_DEFAULT_BUILD)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 OUTPUT = ROOT / 'TestOutput/gbc-thps2-art-service'
 
 
@@ -312,10 +323,11 @@ def native_comparisons(rom):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--rom',type=Path,default=ROM)
+    parser.add_argument('--rom',type=Path)
     parser.add_argument('--output',type=Path,default=OUTPUT)
     parser.add_argument('--all-records',action='store_true',help='Bounded census of all 3,169 distinct art-table records')
     args=parser.parse_args()
+    args.rom = args.rom or gbc_rom(_DEFAULT_BUILD)
     rom=args.rom.read_bytes();mtime=args.rom.stat().st_mtime_ns
     assert len(rom)==2097152 and sha(rom)==ROM_SHA256
     contexts,tables=art_census(rom)

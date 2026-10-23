@@ -4,6 +4,9 @@ import json
 from pathlib import Path
 import struct
 import zipfile
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def utf8_constants(data):
@@ -43,7 +46,7 @@ def main():
             continue
         group = result[variant["title"]["id"]]
         group["packages"] += 1
-        with zipfile.ZipFile(root / variant["outputPath"] / "original.jar") as archive:
+        with zipfile.ZipFile(package_in(root / variant["outputPath"])) as archive:
             for name in archive.namelist():
                 if Path(name).suffix.lower() in video_extensions:
                     group["videoFileNames"].append({"variant": variant["sha256"], "entry": name})

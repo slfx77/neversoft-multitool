@@ -12,6 +12,9 @@ import struct
 import zipfile
 from p8_canvas_audit import class_file
 from p8_scene_reference import canonical_hash, reference
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def ints(data): return struct.unpack('>' + 'i' * (len(data) // 4), data)
@@ -66,7 +69,7 @@ def main():
     rows, totals, profiles = [], collections.Counter(), {}
     for variant in catalog['variants']:
         if variant['status'] != 'imported' or variant['title']['id'] != 'thp8-j2me': continue
-        package = root / variant['outputPath'] / 'original.jar'
+        package = package_in(root / variant['outputPath'])
         resources, locations = {}, {}
         with zipfile.ZipFile(package) as jar:
             for name in jar.namelist():

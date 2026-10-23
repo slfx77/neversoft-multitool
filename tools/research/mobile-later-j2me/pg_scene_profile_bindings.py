@@ -11,6 +11,9 @@ import pathlib
 import zipfile
 from p8_canvas_audit import class_file, Cursor
 from pg_scene_source_audit import normalize
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def digest(raw):return hashlib.sha256(raw).hexdigest()
@@ -80,7 +83,7 @@ def main():
     shapes={};rows=[];proof={};parsed={}
     for row in census:
         package=row['package'];audit=loaders[package];classes={}
-        with zipfile.ZipFile(pathlib.Path('Sample/Builds',row['outputPath'],'original.jar')) as jar:
+        with zipfile.ZipFile(package_in(pathlib.Path('Sample/Builds', row['outputPath']))) as jar:
             for name in jar.namelist():
                 if not name.endswith('.class'):continue
                 raw=jar.read(name);sha=digest(raw)

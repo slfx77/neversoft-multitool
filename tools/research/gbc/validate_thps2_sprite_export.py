@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from gbc_sample_paths import gbc_rom
 
 from PIL import Image
 
@@ -236,7 +237,7 @@ def main() -> None:
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--rom',type=Path);parser.add_argument('--export',type=Path)
     parser.add_argument('--context',type=int);parser.add_argument('--frame',type=int);parser.add_argument('--clothing',type=int,default=0)
     parser.add_argument('--output',type=Path,default=ROOT/'TestOutput/gbc-integration/thps2-sprite-export-validation.json');args=parser.parse_args()
-    rom_path=args.rom or next((ROOT/"Sample/Builds/Tony Hawk's Pro Skater 2 (GBC - Variants)").rglob('game.gbc'))
+    rom_path=args.rom or gbc_rom("Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)")
     rom=rom_path.read_bytes();ref=reference(rom);output=args.output.resolve()
     check(output.is_relative_to(ROOT/'TestOutput') and output!=ROOT/'TestOutput','Report must be under TestOutput')
     if args.export:

@@ -16,6 +16,9 @@ from PIL import Image, ImageDraw
 
 from packed_image_census import image
 from resource_census import read_bundle
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 PROFILES = {
@@ -46,7 +49,7 @@ def point_bounds(points):
 
 
 def load(row):
-    path = pathlib.Path('Sample/Builds') / row['outputPath'] / 'original.jar'
+    path = package_in(pathlib.Path('Sample/Builds') / row['outputPath'])
     assert digest(path.read_bytes()) == row['package']
     resources = {}
     with zipfile.ZipFile(path) as jar:

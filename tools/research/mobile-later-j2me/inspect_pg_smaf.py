@@ -12,6 +12,9 @@ import struct
 import zipfile
 
 from resource_census import read_bundle
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 PACKAGE = "7a90c4a5d373366ef7cf6d2f503d70e26cb4593bb4fe10babd3c2ffec761b8e1"
 SPEC = "https://img.atwiki.jp/mmfuta/attach/19/78/SMAF3.05.pdf"
@@ -152,7 +155,7 @@ def main():
     builds = Path("Sample/Builds")
     variant = next(v for v in json.loads((builds / "mobile-catalog.json").read_text())["variants"]
                    if v["sha256"] == PACKAGE and v["status"] == "imported")
-    path = builds / variant["outputPath"] / "original.jar"
+    path = package_in(builds / variant["outputPath"])
     assert sha(path.read_bytes()) == PACKAGE
     streams = []
     with zipfile.ZipFile(path) as jar:

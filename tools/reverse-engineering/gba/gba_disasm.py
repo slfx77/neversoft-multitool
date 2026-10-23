@@ -33,6 +33,9 @@ from pathlib import Path
 from capstone import CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_LITTLE_ENDIAN, CS_MODE_THUMB, Cs
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO_ROOT / "tools" / "common"))
+from sample_paths import build_dir
+
 SAMPLE_BUILDS = REPO_ROOT / "Sample" / "Builds"
 ROM_BASE = 0x08000000
 
@@ -61,7 +64,7 @@ def load(game: str) -> tuple[bytes, str]:
     if game not in GAME_ROMS:
         sys.exit(f"unknown game '{game}' (keys: {', '.join(GAME_ROMS)}, or a .gba path)")
     build, rom = GAME_ROMS[game]
-    path = SAMPLE_BUILDS / build / rom
+    path = build_dir(build) / rom
     if not path.is_file():
         sys.exit(f"missing {path}")
     return path.read_bytes(), game

@@ -11,11 +11,15 @@ import argparse
 import json
 import os
 from pathlib import Path
+from gbc_sample_paths import build_dir
 import struct
 import tempfile
 
 from inspect_thps12_audio_tables import PROFILES, ROOT, sha
 from thps12_audio_instruction_probe import Cpu
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import gbc_rom  # noqa: E402
 
 MAX_BYTES = 32 * 1024 * 1024
 MAX_EVENTS = 65536
@@ -116,8 +120,7 @@ def validate(directory: Path, rom_path: Path | None = None) -> tuple[dict, dict[
     profile = next((row for row in PROFILES if row["sha256"] == manifest["sourceSha256"]), None)
     require(profile is not None, "Unsupported exported ROM identity")
     if rom_path is None:
-        rom_path = (ROOT / "Sample/Builds" / (profile["title"] + " (GBC - Variants)")
-                    / "Variants" / profile["sha256"] / "game.gbc")
+        rom_path = (gbc_rom(profile["title"]))
     rom = read_file(rom_path, 2097152)
     require(sha(rom) == profile["sha256"] == exported["sourceSha256"], "ROM/export identity differs")
     require(len(rom) == (1048576 if profile["id"] == "thps1" else 2097152), "Unexpected ROM extent")

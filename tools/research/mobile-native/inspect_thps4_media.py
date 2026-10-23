@@ -11,6 +11,9 @@ import re
 import shutil
 import subprocess
 import zipfile
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def main():
@@ -21,7 +24,7 @@ def main():
     javap = shutil.which("javap")
     if javap is None:
         raise RuntimeError("A local JDK javap executable is required for static inspection")
-    with zipfile.ZipFile(root / variant["outputPath"] / "original.jar") as jar:
+    with zipfile.ZipFile(package_in(root / variant["outputPath"])) as jar:
         names = sorted(name for name in jar.namelist() if name.endswith(".class"))
         owners = {name[:-6] for name in names}
         classes, calls, fields, natives, dynamic = [], {}, {}, [], []

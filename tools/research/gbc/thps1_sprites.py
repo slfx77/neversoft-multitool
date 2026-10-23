@@ -10,6 +10,7 @@ from collections import Counter
 import csv
 import json
 from pathlib import Path
+from gbc_sample_paths import build_dir
 import struct
 
 from PIL import Image
@@ -18,8 +19,20 @@ from extract_bizhawk_state import read_fields
 import thps12_graphics as graphics
 from thps1_levels import ROOT, SHA256, sha
 from thps3_static_census import excerpt
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import gbc_rom  # noqa: E402
 
-ROM_PATH = ROOT/"Sample/Builds/Tony Hawk's Pro Skater (GBC - Variants)/Variants"/SHA256/"game.gbc"
+_DEFAULT_BUILD = "Tony Hawk's Pro Skater (2000-3, GBC - Final)"
+
+
+def __getattr__(name):
+    """Keep legacy explicit ROM_PATH access without resolving the corpus on ordinary import."""
+    if name == "ROM_PATH":
+        return gbc_rom(_DEFAULT_BUILD)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 # Explicit source partitions: first three frame regions end at the following
 # table; shared final table ends at the independently consumed template table.
 GROUP_TABLES = ((0x420B,50),(0x451C,66),(0x4B19,33),(0x4FAF,128),
@@ -318,10 +331,11 @@ def script_trace(rom: bytes, directory: Path) -> dict:
 
 def main() -> None:
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--rom',type=Path,default=ROM_PATH)
+    ap.add_argument('--rom',type=Path)
     ap.add_argument('--output',type=Path,default=ROOT/'TestOutput/gbc-thps1-sprites')
     ap.add_argument('--trace',type=Path,default=ROOT/'TestOutput/gbc-bizhawk/thps1-sprite-script-01')
     args=ap.parse_args();args.output=args.output.resolve()
+    args.rom = args.rom or gbc_rom(_DEFAULT_BUILD)
     assert args.output.is_relative_to(ROOT/'TestOutput') and args.output!=ROOT/'TestOutput'
     rom=args.rom.read_bytes();assert sha(rom)==SHA256
     args.output.mkdir(parents=True,exist_ok=True)

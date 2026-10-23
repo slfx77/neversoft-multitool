@@ -19,6 +19,10 @@ import math
 from pathlib import Path
 import struct
 import zipfile
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package_sources  # noqa: E402
 
 
 class Reader:
@@ -204,15 +208,17 @@ def mtra(data: bytes) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--root', type=Path, default=Path("Sample/Builds/Tony Hawk's Downhill Jam (J2ME - Variants)/Variants"))
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument('--root', type=Path, help='Legacy root containing SHA-256/original.jar and Contents trees')
+    source.add_argument('--title', help='mobile-catalog title id (default: thdj-j2me)')
     parser.add_argument('--output', type=Path, default=Path('output/mobile-mascot-capsule.json'))
     args = parser.parse_args()
     unique = {}
     locations = []
     packages = []
-    for package in sorted(args.root.glob('*/original.jar')):
+    for catalogued, package, contents in mobile_package_sources(args.title or 'thdj-j2me', args.root):
         package_sha = hashlib.sha256(package.read_bytes()).hexdigest()
-        if package_sha != package.parent.name:
+        if package_sha != catalogued:
             raise ValueError(f'original package hash mismatch: {package}')
         packages.append(dict(path=package.as_posix(), sha256=package_sha))
         with zipfile.ZipFile(package) as archive:
@@ -223,7 +229,7 @@ def main() -> None:
                 if entry.file_size > 4 * 1024 * 1024:
                     raise ValueError('announced resource byte budget')
                 data = archive.read(entry)  # ZIP length and CRC validation.
-                path = package.parent / 'Contents' / entry.filename
+                path = contents / entry.filename
                 if path.read_bytes() != data:
                     raise ValueError(f'imported member differs from original JAR: {path}')
                 digest = hashlib.sha256(data).hexdigest()

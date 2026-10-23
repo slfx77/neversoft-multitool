@@ -12,6 +12,9 @@ import pathlib
 import struct
 import subprocess
 import zipfile
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 PACKAGE = '7a90c4a5d373366ef7cf6d2f503d70e26cb4593bb4fe10babd3c2ffec761b8e1'
@@ -29,7 +32,7 @@ def main():
     dll = args.dll.resolve(); destination = args.output.resolve()
     reference = json.loads((ROOT / 'output/mobile-smaf-reference/verified.json').read_text())
     metadata = json.loads((ROOT / 'output/mobile-smaf-stage/MobileSmafMetadata.json').read_text())
-    source = ROOT / "Sample/Builds/Tony Hawk's Proving Ground (J2ME - Variants)/Variants" / PACKAGE / 'original.jar'
+    source = mobile_package(PACKAGE)
     assert sha(source.read_bytes()) == PACKAGE
     with zipfile.ZipFile(source) as jar:
         assert jar.testzip() is None

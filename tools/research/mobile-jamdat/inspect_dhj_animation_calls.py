@@ -9,6 +9,9 @@ import importlib.util
 import json
 from pathlib import Path
 import zipfile
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 spec = importlib.util.spec_from_file_location('class_audit', ROOT/'tools/research/mobile-later-j2me/p8_canvas_audit.py')
@@ -28,7 +31,7 @@ def main():
     tracks = json.loads((ROOT/'output/mobile-dhj-tracks.json').read_text())['resources']
     report = []; source_profiles = collections.defaultdict(list)
     for variant in variants:
-        package = variant['sha256']; path = builds/variant['outputPath']/'original.jar'
+        package = variant['sha256']; path = package_in(builds / variant['outputPath'])
         assert sha(path.read_bytes()) == package
         inventory = []; callsites = []; media = []; periods = []; strings = []; profiles = {}
         with zipfile.ZipFile(path) as jar:

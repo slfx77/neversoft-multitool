@@ -7,6 +7,9 @@ import zipfile
 import numpy as np
 from inspect_mascot_capsule import mbac
 from mascot_pose_reference import interpolate, affine
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def action(bone, frame, mode):
@@ -43,9 +46,8 @@ def action(bone, frame, mode):
 
 def main():
     golden = json.loads(Path('tests/NeversoftMultitool.Tests/GoldenFiles/MascotCapsuleActions.json').read_text())
-    root = Path("Sample/Builds/Tony Hawk's Downhill Jam (J2ME - Variants)/Variants") / golden['packageSha256']
     results = {}
-    with zipfile.ZipFile(root / 'original.jar') as archive:
+    with zipfile.ZipFile(mobile_package(golden['packageSha256'])) as archive:
         for mode in ('acos', 'atan2'):
             maximum = dict(position=0.0, normal=0.0)
             worst = {}

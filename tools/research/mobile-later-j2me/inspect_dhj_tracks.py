@@ -11,6 +11,10 @@ import json
 from pathlib import Path
 import struct
 import zipfile
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package_sources  # noqa: E402
 
 
 class Reader:
@@ -151,14 +155,16 @@ def parse(data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--root', type=Path, default=Path("Sample/Builds/Tony Hawk's Downhill Jam (J2ME - Variants)/Variants"))
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument('--root', type=Path, help='Legacy root containing SHA-256/original.jar and Contents trees')
+    source.add_argument('--title', help='mobile-catalog title id (default: thdj-j2me)')
     parser.add_argument('--output', type=Path, default=Path('output/mobile-dhj-tracks.json'))
     parser.add_argument('--golden', type=Path, help='Write every field for the ten distinct tracks from one preserved package')
     args = parser.parse_args()
     resources, locations, loaders = {}, [], []
-    for jar in sorted(args.root.glob('*/original.jar')):
+    for catalogued, jar, contents in mobile_package_sources(args.title or 'thdj-j2me', args.root):
         package = hashlib.sha256(jar.read_bytes()).hexdigest()
-        if package != jar.parent.name:
+        if package != catalogued:
             raise ValueError('original JAR identity')
         with zipfile.ZipFile(jar) as archive:
             loaders.append(dict(packageSha256=package, classes={name: hashlib.sha256(archive.read(name)).hexdigest()
@@ -169,7 +175,7 @@ def main():
                 if entry.file_size > 4 * 1024 * 1024:
                     raise ValueError('announced track byte budget')
                 data = archive.read(entry)
-                if (jar.parent / 'Contents' / entry.filename).read_bytes() != data:
+                if (contents / entry.filename).read_bytes() != data:
                     raise ValueError('imported track mismatch')
                 digest = hashlib.sha256(data).hexdigest()
                 if digest not in resources:

@@ -20,6 +20,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mobile-jamdat"))
 from inspect_gamemidlet_media import inspect as inspect_embedded
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mobile-later-j2me"))
 from resource_census import read_bundle
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 RATE = 22050
 TEMPOS = [25, 28, 31, 35, 40, 45, 50, 56, 63, 70, 80, 90, 100, 112, 125, 140,
@@ -99,7 +102,7 @@ def collect():
                                     classFileOffset=tone["classFileOffset"], bytecodeOffset=tone["bytecodeOffset"]))
                 originals[sha] = data
         if variant["title"]["id"] in ("thp8-j2me", "thpg-j2me"):
-            path = root / variant["outputPath"] / "original.jar"
+            path = package_in(root / variant["outputPath"])
             assert hashlib.sha256(path.read_bytes()).hexdigest() == variant["sha256"]
             with zipfile.ZipFile(path) as archive:
                 for name in archive.namelist():

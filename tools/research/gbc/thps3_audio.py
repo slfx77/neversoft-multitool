@@ -12,16 +12,26 @@ import csv
 import json
 import os
 from pathlib import Path
+from gbc_sample_paths import build_dir
 import statistics
 import struct
 import wave
 
 from inspect_thps12_audio_tables import ROOT, sha, gbc_disasm
 from thps12_audio_instruction_probe import Cpu
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import gbc_rom  # noqa: E402
 
 SHA = "1320a14ccfcd0e36a578620ea943da13655f85ed2a99f31eb96bd43b7bde57ec"
-DEFAULT_ROM = (ROOT / "Sample/Builds/Tony Hawk's Pro Skater 3 (GBC - Variants)"
-               / "Variants" / SHA / "game.gbc")
+_DEFAULT_BUILD = "Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)"
+
+
+def __getattr__(name):
+    """Resolve the legacy source path only when it is explicitly requested."""
+    if name == "DEFAULT_ROM":
+        return gbc_rom(_DEFAULT_BUILD)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 STREAM_TABLE = 0x54BE
 STREAM_COUNT = 8
 
@@ -328,10 +338,11 @@ def compare_native(rom: bytes, directory: Path) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rom", type=Path, default=DEFAULT_ROM)
+    parser.add_argument("--rom", type=Path)
     parser.add_argument("--output", type=Path, default=ROOT / "TestOutput/gbc-thps3-audio")
     parser.add_argument("--native-run", type=Path, help="Compare one current isolated selector40 native wave capture")
     args = parser.parse_args()
+    args.rom = args.rom or gbc_rom(_DEFAULT_BUILD)
     original = args.rom.resolve(strict=True)
     before = (original.stat().st_size, original.stat().st_mtime_ns, sha(original.read_bytes()))
     output = args.output.resolve()

@@ -14,6 +14,9 @@ import subprocess
 import sys
 import wave
 import zipfile
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def sha(raw):
@@ -23,7 +26,7 @@ def sha(raw):
 def read_source(stream, variants, builds):
     location = stream["locations"][0]
     directory = builds / variants[location["package"]]["outputPath"]
-    original = directory / "original.jar"
+    original = package_in(directory)
     assert sha(original.read_bytes()) == location["package"]
     member = location["member"]
     with zipfile.ZipFile(original) as archive:
