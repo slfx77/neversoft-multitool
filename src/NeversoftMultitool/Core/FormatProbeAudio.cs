@@ -242,11 +242,43 @@ internal static class FormatProbeAudio
             "Not a valid ADX file (missing 0x8000 magic)");
     }
 
+    /// <summary>Preserves the synchronous path facade while inspecting only the existing NDS headers.</summary>
+    /// <param name="filePath">The original loose audio file.</param>
+    /// <returns>The existing content-based support label or diagnostic.</returns>
     private static FormatProbe.FormatProbeResult ProbeNintendoDsAudio(string filePath)
     {
         try
         {
-            var probe = NdsAudioDecoder.Probe(File.ReadAllBytes(filePath));
+            return ProbeNintendoDsSource(new FileSystemAssetSource(filePath), CancellationToken.None);
+        }
+        catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException)
+                                   && AudioSourceInput.GetRetirement(ex) is null)
+        {
+            // Source construction can fail before the existing header reader opens the file.
+            return new FormatProbe.FormatProbeResult(
+                FormatProbe.FormatSupport.Unsupported, "Nintendo DS audio", ex.Message);
+        }
+    }
+
+    /// <summary>Admits NDS audio through the existing bounded metadata reader without decoding its payload.</summary>
+    /// <param name="source">The borrowed original asset, whose parent lease remains caller-owned.</param>
+    /// <param name="cancellationToken">The discovery worker's opening and header-read cancellation token.</param>
+    /// <returns>The unchanged SWAV, STRM or HWAS support label, or an ordinary malformed/unreadable diagnostic.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">Discovery was canceled.</exception>
+    /// <exception cref="IOException">Failed input retirement requires the caller to retain its retry owner.</exception>
+    /// <remarks>
+    /// Seekable sources read only headers; forward-only sources retain the existing seekable-snapshot policy.
+    /// Metadata admission has no complete-file array ceiling or PCM allocation limit and does not validate unread
+    /// payload bytes. Failures carrying an input-retirement owner escape normalization for ordered caller cleanup.
+    /// This synchronous helper runs on the existing discovery worker, not a UI-thread event.
+    /// </remarks>
+    internal static FormatProbe.FormatProbeResult ProbeNintendoDsSource(AssetSource source,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var probe = NdsAudioDecoder.ProbeSource(source, cancellationToken);
             if (probe == null)
             {
                 return new FormatProbe.FormatProbeResult(
@@ -260,7 +292,8 @@ internal static class FormatProbeAudio
                 : $"Nitro {probe.Format}";
             return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, formatName);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException)
+                                   && AudioSourceInput.GetRetirement(ex) is null)
         {
             return new FormatProbe.FormatProbeResult(
                 FormatProbe.FormatSupport.Unsupported, "Nintendo DS audio", ex.Message);

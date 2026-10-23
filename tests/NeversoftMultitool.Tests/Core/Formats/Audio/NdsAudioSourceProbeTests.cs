@@ -323,7 +323,7 @@ public sealed class NdsAudioSourceProbeTests
     }
 
     /// <summary>Builds the selected small synthetic container using independent authored header fields.</summary>
-    private static byte[] BuildFixture(string format, int codec, int channels) => format switch
+    internal static byte[] BuildFixture(string format, int codec, int channels) => format switch
     {
         "SWAV" => BuildSwav(codec),
         "STRM" => BuildStrm(codec, channels),

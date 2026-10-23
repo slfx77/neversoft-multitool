@@ -646,6 +646,12 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 {
                     probe = FormatProbeAudio.ProbeWindowsMediaAudioSource(new FileSystemAssetSource(file), out metadata, token);
                 }
+                else if (extension.Equals(".swav", StringComparison.OrdinalIgnoreCase)
+                         || extension.Equals(".strm", StringComparison.OrdinalIgnoreCase)
+                         || extension.Equals(".hwas", StringComparison.OrdinalIgnoreCase))
+                {
+                    probe = FormatProbeAudio.ProbeNintendoDsSource(new FileSystemAssetSource(file), token);
+                }
                 else
                 {
                     probe = FormatProbe.ProbeAudio(file);
