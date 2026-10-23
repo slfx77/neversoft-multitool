@@ -498,7 +498,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
                 token.ThrowIfCancellationRequested();
                 if (entries is null)
                 {
-                    status.SetStatus($"{Path.GetFileName(path)}: unsupported archive.");
+                    status.SetStatusResource("Status.VideoArchiveUnsupported", Path.GetFileName(path));
                     UpdateUiState();
                     return;
                 }
@@ -510,9 +510,14 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
                 _sourceReady = true;
                 await _browser.ReplaceItemsAsync(_items, snapshot);
                 var archiveName = Path.GetFileName(path);
-                status.SetStatus(entries.Count == 0
-                    ? $"{archiveName}: no video entries."
-                    : $"Found {entries.Count} video entrie(s) in {archiveName}.");
+                if (entries.Count == 0)
+                {
+                    status.SetStatusResource("Status.VideoArchiveEmpty", archiveName);
+                }
+                else
+                {
+                    status.SetStatusResource("Status.VideoArchiveFound", entries.Count, archiveName);
+                }
                 UpdateUiState();
             }
             catch (Exception failure)
@@ -919,7 +924,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         System.Diagnostics.Trace.TraceError("Video conversion failed: {0}", error);
         if (!_disposed)
         {
-            status.SetStatus($"Video conversion failed: {error.Message}");
+            status.SetStatusResource("Status.VideoConversionFailed", error.Message);
         }
     }
 
