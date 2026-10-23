@@ -1,6 +1,6 @@
 # GBC implementation checkpoint
 
-Active goal: complete asset support for the three supplied GBC cartridges, through SampleGenerator and verified app integration. NOT COMPLETE. Do not mark complete while sprites/animation, complete objects/collision, audio timing/PCM or mesh/video applicability remain open. See docs/formats/gbc-support.md.
+Active goal: complete asset support for the three supplied GBC cartridges, through CorpusTool and verified app integration. NOT COMPLETE. Do not mark complete while sprites/animation, complete objects/collision, audio timing/PCM or mesh/video applicability remain open. See docs/formats/gbc-support.md.
 
 ## Latest status (supersedes process statements below)
 
