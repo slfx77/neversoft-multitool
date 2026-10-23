@@ -1,40 +1,61 @@
 # Neversoft common-workflow handoff
 
-## Current handoff checkpoint - October 22
+## Current common-workflow checkpoint - October 23
 
-Canonical NMT main is `4f91cc84` at exact Shared `e98f885c`. Four code
-checkpoints retain the qualified source: `1cc1b19c` (THPS3 deck and palettes),
-`b46f05ac` (streamed JAMDAT coordinates), `7abf83ca` (bounded physical audio),
-and `4f91cc84` (ordered archived-video retirement and combined qualification).
+Canonical NMT main contains qualified runtime checkpoint
+`5718b657901bce82ef3da2cb55f25db7811bee73` at unchanged exact recorded and
+working Shared `4d4f00b424c1f79152168516f29eab363f6f5585`. The current
+scoped change retains four complete Video status resource messages and their
+original filename/count/raw-error arguments through the captured Shared workflow
+authority. It follows `c2e9757c` (Texture scan status resources); source, picker,
+decoder, cancellation, publication and retirement contracts are unchanged.
 
-Full runtime, Tests and Windows builds report 313, 644 and 293 warnings,
-respectively, with zero errors and zero owned findings across 24 changed files.
-The accepted coverage is 26 fresh GBA cases / 11 methods plus 455
-source-matched retained cases / 224 methods: 481 cases / 235 methods in
-aggregate, not one fresh 481-case execution. The qualification process closed
-normally, with drained logs and released owners and lease. See the
-[combined qualification receipt](validation/deck-jamdat-physical-audio-qualification-20261022.json).
+Two serial app-only Release Full builds pass: portable 313 warnings / zero
+errors and Windows 293 warnings / zero errors. There are no changed-hunk
+findings; five existing Windows diagnostics elsewhere in the Video file remain.
+Actual PE/PDB correspondence verifies 1,978 portable and 2,123 Windows physical
+source documents, and both assemblies embed the exact 48,744-byte catalog. All
+four build/binding phase owners and drained outputs closed normally. Qualified
+dependency producers were retained with `BuildProjectReferences=false`; this is
+not a fresh recursive build or publish. No tests or GUI checks were run for this
+presentation change. See the [Video qualification receipt](validation/video-status-localization-20261023.json)
+and [cost/review record](complexity/video-status-localization-20261023.json).
 
-Separate [native deck evidence](validation/thps3-deck-native-rest-20261022.json)
-records root inspection of one actual production 384-square rest capture:
-the deck and wheels are visible; PNG SHA-256 begins `8e2c7a79`, size 31,363 bytes.
-All owners retired normally and the lease released. This uses explicit offline
-deck row 0 / choice 0 and parser rest geometry; runtime equipment, idle pose,
-GUI and gallery/cache acceptance remain open. No LOD task is active: its owner
-withdrew that task after resolving the GBA confusion.
+Common source/workflow ownership, browser/images, media delivery and executable
+operations are adopted. Native scenes/worlds/inspection are adopted where the
+original source meets the qualified native contracts; unsupported material,
+geometry, skin and animation behavior retains explicit compatibility paths.
+The route table below separates these common owners from remaining application
+adapters, fidelity exceptions and acceptance. The bounded route review found no
+additional generic framework extraction required before unrelated migration can
+advance; it does not close documented buffering or native capability gaps.
 
-This common implementation pass permits coordinated Bethesda work. It does not
-claim full NMT completion: GUI, theme/DPI/locale, cancellation/disposal, cache,
-listening/playback/custom-codec, corpus/fidelity, platform/published-binary,
-release and full M6 gaps remain. Earlier LZSS-buffering wording below is
-superseded by actual bounded physical/nested PAK/PAB preparation; intentional
-byte-array compatibility fallbacks remain.
+Earlier evidence retains its original source: the October 22 combined receipt
+at `4f91cc84` / Shared `e98f885c` records 26 fresh GBA cases / 11 methods plus
+455 source-matched retained cases /
+224 methods (481 / 235 in aggregate, not a new current 481-case execution).
+See the [combined qualification](validation/deck-jamdat-physical-audio-qualification-20261022.json).
+The [native deck receipt](validation/thps3-deck-native-rest-20261022.json)
+records one inspected production 384-square rest PNG (31,363 bytes; SHA-256
+begins `8e2c7a79`), explicit offline deck row 0 / choice 0 and parser rest
+geometry. It does not qualify runtime equipment, idle pose or gallery/cache
+behavior. The owner withdrew the LOD task after the GBA platform clarification.
+
+Consolidated GUI acceptance remains open, including centered waveform/seek,
+source replacement, picker/dispatcher shutdown, cancellation, cache, keyboard,
+locale/theme/DPI and real-game playback. The latest mono waveform GUI attempt
+did not reach `Audio.Files` and produced zero screenshots/checks; it adds no
+centering or seek acceptance. Wider native rendering, animation/export fidelity,
+format buffering, quality/licensing, platforms/published binaries and full
+M1-M6/TB1-TB6/release qualification remain open. Earlier LZSS-buffering wording
+is superseded by bounded physical/nested PAK/PAB preparation; intentional
+byte-array compatibility fallbacks remain. This is a common-workflow
+handoff, not a declaration that NMT is complete.
 
 The canonical [WORKING-STATE](../../Multitool.Shared/WORKING-STATE.md) and central
-component matrix remain the sole current action and ownership record. This is
-one application handoff; historical checkpoints below retain their original
-dates and evidence limits. Preserve inherited work, README, exact pins and the
-four staged SampleGenerator deletions.
+component matrix remain the sole current action and ownership record. Dated
+checkpoints below retain their original evidence limits. Preserve inherited
+work, README, exact pins and the four staged SampleGenerator deletions.
 
 October 18 GFC checkpoint: physical and nested GFC readers now parse a borrowed
 stream after bounded complete-extent/EOF validation, sharing existing strict
@@ -48,9 +69,9 @@ All 17 source/PDB occurrences and test deployment match. Initial test-only
 analyzer findings and the mixed-case diagnostic-filter correction are retained.
 See [GFC scope](gfc-source-streaming-20261018.md).
 
-Current runtime, project, dependency-lock and Shared-pin status is clean. The
-310 grouped inherited changes are research/tests/goldens/tools/documentation,
-hooks and release/license work, not uncommitted migration runtime. The existing
+At that October 18 checkpoint, runtime, project, dependency-lock and Shared-pin
+status was clean. Its 310 grouped inherited changes were research/tests/goldens/
+tools/documentation, hooks and release/license work, not uncommitted migration runtime. The existing
 October 16 reconciliation already established this; preserve those changes and
 four staged deletions separately. They do not block unrelated consumer adoption.
 Remaining format buffering, GUI, full reconstruction, richer fidelity, platforms
@@ -3314,17 +3335,17 @@ is the component ledger. The [application component receipts](foundation-reconci
 retain each component's source, integration evidence, failures, and acceptance
 limits; they are the references for the concise route map below.
 
-| Route | Implemented and integrated common behavior | Remaining work |
+| Route | Adopted common behavior and source-bound component evidence | Remaining adapter, fidelity or acceptance work |
 | --- | --- | --- |
-| Shell, Explore, settings | Shared shell/source controls and theme/language settings; one window source session, persistent panes, complete-action tracking and awaited shutdown. | Broader theme/DPI/localization checks and forced late-picker/shutdown races. Remaining domain strings are not covered by shell localization alone. |
-| Data / Scripts | Shared structured details, latest-only preparation, retained archive occurrences and sequential export; common QB/TRG processing used by GUI and CLI; forward-only TRG uses Shared bounded encoded snapshots with existing parser/export cancellation. | Wider archive/large-input interaction and pseudo-localization clipping remain acceptance work. Current QB GUI/CLI and TRG parsing use streams; required parsed/decompiler graph allocations and custom ReadBytes-only source fallbacks remain explicit limits. |
-| Assets / Textures | Shared List/Thumbnail/search/checks/cache/image presentation, retained source/export ownership, portable processing and terminal-result reconciliation. PSX, NGC and DS caller paths reuse common processing with their original policies. `0105cfac` repairs explicit browser-shutdown retry without resetting a retired gallery. | Wider format/companion/cache coverage and decoder buffering. Four-worker processing remains intentional. Current table evidence is scoped to the exercised consumer paths. |
-| Assets / Bitmaps | Shared gallery/filter/cache/image presentation and sequential conversion over exact original rows and retained sources; common GUI/CLI conversion. | Broader GUI and archive acceptance, decoder latency and whole-image allocation limits. |
-| Assets / Audio | Shared lazy hierarchical browsing, native playback, waveform, Windows-first admission, source retirement, portable decoder dispatch and sequential jobs; DEE/SMO metadata uses bounded header/index probing with existing source ownership. `9e668a2c` adopts bounded MIDI/SMAF PCM, source-based archived ATRAC3+ and known-metadata search; exact clean Shared `7f043f9a` stays. Initial and late provider fallback are connected. `5725b5c7` at exact Shared `55aa9d7e` adds streaming Xbox PCM playback through the existing provider chain and original-input staging predicate, shared by playback and waveform requests. All 50 ordinary cases / 29 methods and one explicit CarBrakeSqueal PCM oracle pass, with portable/Tests/Windows Full builds and zero affected findings; actual GUI/native waveform/transport and listening remain open. [Scoped result](validation/xbox-range-playback-20261022.json). | Broader artwork/archive/codec coverage, large-batch cancellation and remaining other encoded-payload paths; MIDI/SMAF whole-PCM buffering is replaced, with native synthesis acceptance still open; skipped packet interiors and unrun Bink corpus/GUI checks. |
-| Assets / Video | Shared gallery/posters, native media ownership, custom STR/VID1 adapters and owned sequential conversion; SFD metadata and encoding now delegate process/input ownership to Shared, with complete bounded probe output, fixed-memory live progress parsing and retained failure cleanup in GUI/CLI. STR encoding now uses Shared's owning after-input process runner (`bc56fac0`), retaining its 60-second post-frame-or-parent-exit clock and shared GUI/CLI cleanup boundary. STR conversion/probing streams sector/frame access; conversion audio uses bounded STR/XA sectors and VID1 packets. | Broader real-game timing/A/V/seek/track and loaded replacement/cancellation evidence; decode-before-play latency; VID1 video reads indexed packets and PCM uses a retained bounded stream. Malformed STR audio now uses fixed carried raw groups with staged output; the earlier whole-payload fallback was removed in `e7b0ce62`. |
-| Assets / Models | Shared scanner/gallery/cache/leases/jobs and native scene/world presentation; already displayed ordinary static Models export PNG through Shared native capture without a GLB intermediate, retaining original framing and per-output receipts. `d3ac1fbd` makes placed DDMs available as meshes, retaining original placement/checks, Orbit and native thumbnails. Static DFF preview normalization includes source-complete declared nearest/linear level-zero textures; thumbnail preparation observes original companion discovery and fallback with DFF recipev2. The early potentially-animatable DFF gate is repaired; strict static scenes now reach capture, while actual skins/clips remain refused as idle portraits. The DFF rest-skin adapter preserves complete source palettes and weights through Shared, including multiple atomic occurrences with one identical verified palette. Bounded BinMesh list/strip admission retains source material order and oriented corner occurrences. Both retained real SKNs still require compatibility for unmatched winding and unqualified plugins, so real-game native skin parity remains open. Unsupported materials/samplers, morphs and animation retain compatibility paths. | Earlier six routing/thumbnail/navigation/replacement checks and95 focused tests remain historical evidence. DFF samplers pass187 affected checks; companion identity/preparation passes111 checks and portable/Windows compilation. The subsequent topology/multi-atomic batch passes194 executed checks (42 new; one explicit corpus case unrun), with Full locked portable/Windows builds and no introduced warning identities. Native thumbnail pixels/replacement, wider visual parity and engine dictionary precedence remain open. Actual GUI conversion, richer materials/animation, actor artwork and compatibility retirement remain open. |
-| Maps / Levels | Reuses the same scanner/rows/checks/leases and Shared native world composition; ranked opaque DDMs retain original placements and Fly. Richer unsupported rendering keeps compatibility. | Existing map eligibility remains deliberately available: PSX placement alone does not establish semantic world role. Actual pointer picking/source reveal and broader fidelity remain open. |
-| Independent Archive / Unpack / Hash Reviewer | Shared action/latest-only ownership and shutdown drain; common archive dispatcher and existing unpack processing; ZIP/DDX/plain and compressed PRE/PKR/BON/WAD/PAK retained caller inputs, bounded raw extraction and exact-size LZSS; Shared BrowserWorkspace layout, image preview and candidate search/paging projection for Hash Reviewer; shared visibility-only Archive/Unpack search. File-backed compressed PKR OpenRead uses a Shared bounded decoded snapshot with eager length admission and preserved cursor behavior. Nested PKR and PRE-family admission use one captured backend with Shared bounded snapshots, preserved full-input gates/occurrences, and independent raw/zlib/LZSS member cursors; O(container-size) temporary disk, catalog metadata, requested array APIs and other parent allocations remain. Nested GOB admission now uses bounded Shared capture; NDS mesh/texture CLI readers forward streams and retain child-before-parent cleanup. `83f3ce74` streams GFC index admission and nested companion capture; `202cc1f4` replaces required encoded/decoded chunk arrays in streamed reads and sniffing with bounded snapshots and full chunk-integrity admission. Parsed index tables and explicitly requested compatibility arrays remain. [GFC result](../../Multitool.Shared/docs/validation/nmt-gfc-source-streaming-20261018.json), [chunk result](validation/gob-chunk-streaming-20261019.json). Native replacement, allocation benchmarks and wider platform/release acceptance remain open. Independent inputs remain separate from Explore. | Retained DDX delivered atc0793ecf with69 focused passes/nine actual GUI checks; Archive terminal progress atd72a462b with failed-second-entry GUI and delayed/canceled/rejected callback tests pass. Compressed PRE delivered at1a564a47; PAK/PAB atdc909ca5 retains companion handles after first nonempty extraction. Other formats' buffered/compressed archive read fallbacks, BON1 decoded surfaces/encoder workspace and remaining public eager DDX helpers and custom/thumbnail byte fallback (ordinary and placed DDM now use scoped snapshots; archive extraction is already bounded), native failed-input retirement/replacement acceptance, earlier companion replacement, other loaded cancellation/picker shutdown races, dynamic localization and wider fidelity/quality/release checks remain. Exact-owned separate PickerHost automation works for Archive; loaded Hash Reviewer language/preview retention passes. Archive live-language acceptance remains open after repeated Settings lookup failure. |
+| Shell, Explore, settings | **Adopted.** Shared shell/source controls and theme/language settings; one window source session, persistent panes, complete-action tracking and awaited shutdown. | Broader theme/DPI/localization checks and forced late-picker/shutdown races. Remaining domain strings are not covered by shell localization alone. |
+| Data / Scripts | **Adopted; parser/schema adapters retained.** Shared structured details, latest-only preparation, retained archive occurrences and sequential export; common QB/TRG processing used by GUI and CLI; forward-only TRG uses Shared bounded encoded snapshots with existing parser/export cancellation. | Wider archive/large-input interaction and pseudo-localization clipping remain acceptance work. Current QB GUI/CLI and TRG parsing use streams; required parsed/decompiler graph allocations and custom ReadBytes-only source fallbacks remain explicit limits. |
+| Assets / Textures | **Adopted.** Current `c2e9757c` qualifies six complete scan-status resources through the existing captured authority; [scoped receipt](validation/texture-scan-localization-20261023.json). Shared List/Thumbnail/search/checks/cache/image presentation, retained source/export ownership, portable processing and terminal-result reconciliation. PSX, NGC and DS caller paths reuse common processing with their original policies. `0105cfac` repairs explicit browser-shutdown retry without resetting a retired gallery. | Wider format/companion/cache coverage and decoder buffering. Four-worker processing remains intentional. Current table evidence is scoped to the exercised consumer paths. |
+| Assets / Bitmaps | **Adopted.** Shared gallery/filter/cache/image presentation and sequential conversion over exact original rows and retained sources; common GUI/CLI conversion. | Broader GUI and archive acceptance, decoder latency and whole-image allocation limits. |
+| Assets / Audio | **Adopted common playback ownership; codec adapters retained.** Shared lazy hierarchical browsing, native playback, waveform, Windows-first admission, source retirement, portable decoder dispatch and sequential jobs; DEE/SMO metadata uses bounded header/index probing with existing source ownership. `9e668a2c` adopts bounded MIDI/SMAF PCM, source-based archived ATRAC3+ and known-metadata search at its recorded exact Shared `7f043f9a`. Initial and late provider fallback are connected. `5725b5c7` at exact Shared `55aa9d7e` adds streaming Xbox PCM playback through the existing provider chain and original-input staging predicate, shared by playback and waveform requests. All 50 ordinary cases / 29 methods and one explicit CarBrakeSqueal PCM oracle pass, with portable/Tests/Windows Full builds and zero affected findings; later Xbox GUI observations remain narrower than consolidated waveform/transport/listening acceptance. The centered Shared slider has a qualified Windows integration, but the latest mono GUI attempt never reached `Audio.Files`; no new centered pixels or seek acceptance are claimed. [Scoped result](validation/xbox-range-playback-20261022.json), [centered-slider integration](validation/waveform-seek-center-20261022.json). | Broader artwork/archive/codec coverage, large-batch cancellation and remaining other encoded-payload paths; MIDI/SMAF whole-PCM buffering is replaced, with native synthesis acceptance still open; skipped packet interiors and unrun Bink corpus/GUI checks. |
+| Assets / Video | **Adopted common playback ownership; codec adapters retained.** Current `5718b657` qualifies four complete status resources with original arguments; [scoped receipt](validation/video-status-localization-20261023.json). Shared gallery/posters, native media ownership, custom STR/VID1 adapters and owned sequential conversion; SFD metadata and encoding now delegate process/input ownership to Shared, with complete bounded probe output, fixed-memory live progress parsing and retained failure cleanup in GUI/CLI. STR encoding now uses Shared's owning after-input process runner (`bc56fac0`), retaining its 60-second post-frame-or-parent-exit clock and shared GUI/CLI cleanup boundary. STR conversion/probing streams sector/frame access; conversion audio uses bounded STR/XA sectors and VID1 packets. | Broader real-game timing/A/V/seek/track and loaded replacement/cancellation evidence; decode-before-play latency; VID1 video reads indexed packets and PCM uses a retained bounded stream. Malformed STR audio now uses fixed carried raw groups with staged output; the earlier whole-payload fallback was removed in `e7b0ce62`. |
+| Assets / Models | **Conditionally adopted; fidelity exceptions retain compatibility.** Shared scanner/gallery/cache/leases/jobs and native scene/world presentation; already displayed ordinary static Models export PNG through Shared native capture without a GLB intermediate, retaining original framing and per-output receipts. `d3ac1fbd` makes placed DDMs available as meshes, retaining original placement/checks, Orbit and native thumbnails. Static DFF preview normalization includes source-complete declared nearest/linear level-zero textures; thumbnail preparation observes original companion discovery and fallback with DFF recipev2. The early potentially-animatable DFF gate is repaired; strict static scenes now reach capture, while actual skins/clips remain refused as idle portraits. The DFF rest-skin adapter preserves complete source palettes and weights through Shared, including multiple atomic occurrences with one identical verified palette. Bounded BinMesh list/strip admission retains source material order and oriented corner occurrences. Both retained real SKNs still require compatibility for unmatched winding and unqualified plugins, so real-game native skin parity remains open. Unsupported materials/samplers, morphs and animation retain compatibility paths. | Earlier six routing/thumbnail/navigation/replacement checks and95 focused tests remain historical evidence. DFF samplers pass187 affected checks; companion identity/preparation passes111 checks and portable/Windows compilation. The subsequent topology/multi-atomic batch passes194 executed checks (42 new; one explicit corpus case unrun), with Full locked portable/Windows builds and no introduced warning identities. Native thumbnail pixels/replacement, wider visual parity and engine dictionary precedence remain open. Actual GUI conversion, richer materials/animation, actor artwork and compatibility retirement remain open. |
+| Maps / Levels | **Conditionally adopted; world/schema adapters retained.** Reuses the same scanner/rows/checks/leases and Shared native world composition; ranked opaque DDMs retain original placements and Fly. Richer unsupported rendering keeps compatibility. | Existing map eligibility remains deliberately available: PSX placement alone does not establish semantic world role. Actual pointer picking/source reveal and broader fidelity remain open. |
+| Independent Archive / Unpack / Hash Reviewer | **Adopted; extraction adapters retained.** Shared action/latest-only ownership and shutdown drain; common archive dispatcher and existing unpack processing; ZIP/DDX/plain and compressed PRE/PKR/BON/WAD/PAK retained caller inputs, bounded raw extraction and exact-size LZSS; Shared BrowserWorkspace layout, image preview and candidate search/paging projection for Hash Reviewer; shared visibility-only Archive/Unpack search. File-backed compressed PKR OpenRead uses a Shared bounded decoded snapshot with eager length admission and preserved cursor behavior. Nested PKR and PRE-family admission use one captured backend with Shared bounded snapshots, preserved full-input gates/occurrences, and independent raw/zlib/LZSS member cursors; O(container-size) temporary disk, catalog metadata, requested array APIs and other parent allocations remain. Nested GOB admission now uses bounded Shared capture; NDS mesh/texture CLI readers forward streams and retain child-before-parent cleanup. `83f3ce74` streams GFC index admission and nested companion capture; `202cc1f4` replaces required encoded/decoded chunk arrays in streamed reads and sniffing with bounded snapshots and full chunk-integrity admission. Parsed index tables and explicitly requested compatibility arrays remain. [GFC result](../../Multitool.Shared/docs/validation/nmt-gfc-source-streaming-20261018.json), [chunk result](validation/gob-chunk-streaming-20261019.json). Native replacement, allocation benchmarks and wider platform/release acceptance remain open. Independent inputs remain separate from Explore. | Retained DDX delivered atc0793ecf with69 focused passes/nine actual GUI checks; Archive terminal progress atd72a462b with failed-second-entry GUI and delayed/canceled/rejected callback tests pass. Compressed PRE delivered at1a564a47; PAK/PAB atdc909ca5 retains companion handles after first nonempty extraction. Other formats' buffered/compressed archive read fallbacks, BON1 decoded surfaces/encoder workspace and remaining public eager DDX helpers and custom/thumbnail byte fallback (ordinary and placed DDM now use scoped snapshots; archive extraction is already bounded), native failed-input retirement/replacement acceptance, earlier companion replacement, other loaded cancellation/picker shutdown races, dynamic localization and wider fidelity/quality/release checks remain. Exact-owned separate PickerHost automation works for Archive; loaded Hash Reviewer language/preview retention passes. Archive live-language acceptance remains open after repeated Settings lookup failure. |
 
 ### Portable CLI boundary
 
