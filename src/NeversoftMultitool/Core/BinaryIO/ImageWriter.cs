@@ -40,9 +40,10 @@ public static class ImageWriter
     /// <exception cref="ArgumentOutOfRangeException">A dimension is nonpositive or the required pixel prefix is missing.</exception>
     /// <exception cref="OverflowException">The required RGBA byte count exceeds Int32 arithmetic.</exception>
     /// <remarks>
-    ///     Shared borrows the pixel memory without another full ImageSharp pixel copy. The caller's surface remains
-    ///     O(width * height); the complete encoded buffer, returned PNG and ImageSharp compressed-IDAT workspace
-    ///     remain allocated during encoding. This synchronous API does not provide cancellation.
+    ///     Shared borrows the requested prefix without another full pixel surface. The caller's pixels,
+    ///     the complete encoded stream buffer and independent returned PNG can overlap in memory.
+    ///     Bounded row/IDAT buffers and external compression workspace remain additional costs.
+    ///     This synchronous API does not provide cancellation.
     /// </remarks>
     public static byte[] WritePngToMemory(int width, int height, byte[] rgbaPixels)
     {
