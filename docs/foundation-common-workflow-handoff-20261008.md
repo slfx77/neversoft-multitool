@@ -1,5 +1,56 @@
 # Neversoft common-workflow handoff
 
+## Current raw8 Shared adoption - October 23
+
+The deliberate consumer target is exact Shared
+`8ff08964ca3803db2b8aff764122e804557354af`, selected from the qualified raw8
+RGBA/RGB24 runtime. The newer canonical Shared `9594ac43` is a different source
+epoch and is excluded. All consumer Shared projects, imports and producer source
+roots resolve inside NMT's clean pinned subtree. NMT runtime
+`caa536d9e890b1adefb02f46b96376b20cbef0ec` records exact clean `8ff08964` as
+both its recorded and working pin. Its two-path checkpoint contains only that
+gitlink and ImageWriter's XML memory/workspace remarks; no application callable
+source changed.
+
+Three serial Release Full builds succeed: portable 847 warnings, Tests 644 and
+Windows 499, all with zero errors. Portable and Windows rebuild their referenced
+pinned graphs; Tests uses the fresh bound portable producers. All 35 existing
+cases / 22 methods pass, with no new cases or reruns. Current PE/PDB binding
+covers six portable producer pairs, one Tests pair and nine Windows pairs,
+including 46 required source occurrences. The three app/test producers verify
+1,978 / 1,429 / 2,123 physical source documents. Embedded catalogs and shader
+bytes match their pinned sources; 43 normal copy-local counterparts include two
+PRIs and three PNG notices. This is managed binding, not native shader execution.
+
+The raw batch preserves passed=false, consumerQualified=false and
+diagnosticReviewPending=true because the Windows source-range filter reports two
+diagnostic rows. Portable and Tests have no changed-range rows. Independent and
+root assessments accept only those exact S1244 comparisons: unit mask alpha and
+an exact integer wrapping endpoint are conservative correctness checks; nearby
+values must remain distinct. No source fix, suppression or rerun follows this
+disposition. These additive assessments accept scoped managed integration and
+leave the raw receipts unchanged. All seven build/binding/test phases exit
+zero and close normally. The controller exits one for the review gate; supervisor
+and activation preserve their raw false flags while confirming safe return,
+empty cleanup failures, no timeout/kill, and matching HOLD removal at
+20:33:18 UTC. See the [validation record](validation/raw8-shared-adoption-20261023.json).
+
+The original 227 status entries remain outside the checkpoint. No inherited
+modified runtime C#/XAML/HLSL input is in these app producers. Tests Full compiles
+37 inherited modified C# files: this pass qualifies the working-tree test
+producer and selected cases, never clean-head Tests Full or those unrelated
+changes. All eight selected test files are Git-clean; four physical sources have
+ordinary LF/CRLF differences.
+
+The focused image cases exercise publication, validation, straight-alpha pixels,
+RGB under zero alpha and RGB24 declaration. Compressed bytes and sizes may
+change. The remarks explain that borrowed input, the complete encoded buffer
+and returned PNG can overlap, with row/IDAT buffers and external compression
+workspace additional. No speed, size-improvement or peak-memory claim follows.
+Native/GPU, GUI, original-game corpus, wider fidelity, release and whole-consumer
+acceptance remain open. Earlier dated sections retain their original pin and
+evidence; WORKING-STATE remains the current ownership/action record.
+
 ## Current text-publication checkpoint - October 23
 
 Canonical NMT main contains qualified runtime
