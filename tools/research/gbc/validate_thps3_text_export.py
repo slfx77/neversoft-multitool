@@ -3,13 +3,24 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from gbc_sample_paths import build_dir
 from PIL import Image
 
 from thps3_runtime_sprites import TextCpu, region, shorten, text_frame
 import thps3_sprites as sprites
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import gbc_rom  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
-ROM = ROOT/f"Sample/Builds/Tony Hawk's Pro Skater 3 (GBC - Variants)/Variants/{sprites.SHA}/game.gbc"
+_DEFAULT_BUILD = "Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)"
+
+
+def __getattr__(name):
+    """Resolve the legacy source path only when it is explicitly requested."""
+    if name == "ROM":
+        return gbc_rom(_DEFAULT_BUILD)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def source(rom, bank, address, count):
@@ -19,7 +30,8 @@ def source(rom, bank, address, count):
 
 
 def validate(directory, rom_path):
-    directory, rom_path = directory.resolve(), rom_path.resolve()
+    directory = directory.resolve()
+    rom_path = (rom_path or gbc_rom(_DEFAULT_BUILD)).resolve()
     rom = rom_path.read_bytes(); stamp = rom_path.stat().st_mtime_ns
     assert len(rom) == 1048576 and sprites.sha(rom) == sprites.SHA
     manifest_path = directory/'gbc-text-manifest.json'
@@ -137,8 +149,10 @@ def validate(directory, rom_path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__); parser.add_argument('directory', type=Path)
-    parser.add_argument('--rom', type=Path, default=ROM); parser.add_argument('--report', type=Path)
-    args = parser.parse_args(); result = validate(args.directory, args.rom)
+    parser.add_argument('--rom', type=Path); parser.add_argument('--report', type=Path)
+    args = parser.parse_args()
+    args.rom = args.rom or gbc_rom(_DEFAULT_BUILD)
+    result = validate(args.directory, args.rom)
     report = args.report or args.directory.with_name(args.directory.name+'-source-validation.json')
     if report.resolve() == args.rom.resolve() or (report.exists() and report.samefile(args.rom)) or args.directory.resolve() in report.resolve().parents:
         raise ValueError('Validation report must be outside the export and source')

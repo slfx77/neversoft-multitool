@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+from gbc_sample_paths import build_dir
 import struct
 import sys
 
@@ -16,6 +17,9 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tools/reverse-engineering/gbc"))
 import gbc_disasm
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import gbc_rom  # noqa: E402
 
 PROFILES = [
     dict(id="thps1", title="Tony Hawk's Pro Skater",
@@ -72,7 +76,7 @@ def excerpt(rom: bytes, first: int, end: int) -> str:
 
 
 def inspect(profile: dict, out: Path) -> dict:
-    path = ROOT / "Sample/Builds" / (profile["title"] + " (GBC - Variants)") / "Variants" / profile["sha256"] / "game.gbc"
+    path = gbc_rom(profile["title"])
     rom = path.read_bytes()
     assert sha(rom) == profile["sha256"]
     delta = profile["driver_delta"]

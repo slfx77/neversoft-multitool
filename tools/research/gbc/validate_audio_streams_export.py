@@ -13,7 +13,8 @@ import os
 from pathlib import Path
 import struct
 
-from thps3_audio import (DEFAULT_ROM, SHA, WaveCpu, read, require, secondary_effect_records,
+import thps3_audio as _audio
+from thps3_audio import (SHA, WaveCpu, read, require, secondary_effect_records,
                         selectors, sequence_records, sha, source, stream_records)
 from validate_audio_events_export import unique_object, write_report
 
@@ -106,7 +107,14 @@ def without_policies(value: object) -> object:
     return value
 
 
-def validate(directory: Path, rom_path: Path = DEFAULT_ROM) -> tuple[dict, dict[Path, tuple]]:
+def __getattr__(name):
+    """Preserve explicit legacy default-path access without resolving it on import."""
+    if name == "DEFAULT_ROM":
+        return _audio.DEFAULT_ROM
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def validate(directory: Path, rom_path: Path | None = None) -> tuple[dict, dict[Path, tuple]]:
     directory = directory.resolve(strict=True)
     require(directory.is_dir(), "Expected an audio-streams export directory")
     protected: dict[Path, tuple] = {}
@@ -147,6 +155,7 @@ def validate(directory: Path, rom_path: Path = DEFAULT_ROM) -> tuple[dict, dict[
     require("source order-list starts" in manifest["sequenceExtentPolicy"] and "not inferred" in manifest["sequenceExtentPolicy"]
             and "no audible duration" in manifest["streamExtentPolicy"]
             and "Upper then lower" in manifest["nibblePolicy"], "Missing source extent/sample policy")
+    rom_path = rom_path or _audio.DEFAULT_ROM
     rom = read_file(rom_path, 1048576)
     require(len(rom) == 1048576 and sha(rom) == SHA, "Unverified THPS3 source cartridge")
     require(manifest["header"] == header(rom), "Cartridge header metadata differs")
@@ -243,7 +252,7 @@ def validate(directory: Path, rom_path: Path = DEFAULT_ROM) -> tuple[dict, dict[
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    parser.add_argument("--rom", type=Path, default=DEFAULT_ROM)
+    parser.add_argument("--rom", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     result, protected = validate(args.directory, args.rom)

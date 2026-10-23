@@ -8,6 +8,9 @@ import zipfile
 
 from p8_canvas_audit import class_file
 from pg_scene_source_audit import normalize
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def sha(raw): return hashlib.sha256(raw).hexdigest()
@@ -21,7 +24,7 @@ def main():
     rows, proof, parsed = [], {}, {}
     for row in census:
         profile = bindings[row['package']]
-        path = Path('Sample/Builds') / row['outputPath'] / 'original.jar'
+        path = package_in(Path('Sample/Builds') / row['outputPath'])
         assert sha(path.read_bytes()) == row['package']
         candidates, original_classes = [], {}
         with zipfile.ZipFile(path) as jar:

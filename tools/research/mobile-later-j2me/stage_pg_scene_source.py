@@ -8,6 +8,9 @@ import json
 import pathlib
 import zipfile
 from resource_census import read_bundle
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def quote(value):return json.dumps(value)
@@ -85,7 +88,7 @@ def main():
     golden=[]
     for row in rows:
         source=census[row['package']];sources=dict(source['sources'])
-        with zipfile.ZipFile(pathlib.Path('Sample/Builds',source['outputPath'],'original.jar')) as jar:
+        with zipfile.ZipFile(package_in(pathlib.Path('Sample/Builds', source['outputPath']))) as jar:
             for name in jar.namelist():
                 if not(name.startswith('res') and name.endswith('.raw')):continue
                 raw=jar.read(name)

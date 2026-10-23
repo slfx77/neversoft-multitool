@@ -3,9 +3,13 @@
 import argparse
 import json
 from pathlib import Path
+from gbc_sample_paths import build_dir
 
 from PIL import Image
 from thps1_levels import ROOT, SHA256, inspect, sha
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import gbc_rom  # noqa: E402
 
 
 def guard(value,message):
@@ -15,13 +19,14 @@ def guard(value,message):
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--rom',type=Path,default=ROOT/"Sample/Builds/Tony Hawk's Pro Skater (GBC - Variants)/Variants"/SHA256/'game.gbc')
+    ap.add_argument('--rom',type=Path)
     ap.add_argument('--export',type=Path,default=ROOT/'TestOutput/gbc-integration/thps1-level-export')
     ap.add_argument('--reference-output',type=Path,default=ROOT/'TestOutput/gbc-thps1-levels')
     ap.add_argument('--ui-golden',type=Path,default=ROOT/'TestOutput/gbc-integration/thps1-level-ui-golden.json')
     ap.add_argument('--output',type=Path,default=ROOT/'TestOutput/gbc-thps1-levels/production-export-verification.json')
     ap.add_argument('--references-only',action='store_true')
     args=ap.parse_args()
+    args.rom = args.rom or gbc_rom("Tony Hawk's Pro Skater (2000-3, GBC - Final)")
     export=args.export.resolve(); reference=args.reference_output.resolve(); output=args.output.resolve(); ui=args.ui_golden.resolve()
     for path in (reference,output,ui):
         guard(path.is_relative_to(ROOT/'TestOutput') and path!=ROOT/'TestOutput' and not path.is_relative_to(export),

@@ -8,14 +8,25 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from gbc_sample_paths import build_dir
 
 from PIL import Image
 from thps3_sprites import SHA, frame, palette_words, read, render_source_frame, sha, source_census, word
 from thps3_runtime_sprites import source_census as runtime_census
 from thps3_graphics_reference import tokens
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import gbc_rom  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
-ROM_PATH = ROOT / f"Sample/Builds/Tony Hawk's Pro Skater 3 (GBC - Variants)/Variants/{SHA}/game.gbc"
+_DEFAULT_BUILD = "Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)"
+
+
+def __getattr__(name):
+    """Resolve the legacy source path only when it is explicitly requested."""
+    if name == "ROM_PATH":
+        return gbc_rom(_DEFAULT_BUILD)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 GOLDEN = ROOT / 'tests/NeversoftMultitool.Tests/GoldenFiles/GbcThps3SpriteExport.json'
 
 
@@ -255,10 +266,12 @@ def verify(rom_path: Path, output: Path, context: int | None, selector: int | No
 
 def main() -> None:
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--rom',type=Path,default=ROM_PATH);ap.add_argument('--golden',type=Path)
+    ap.add_argument('--rom',type=Path);ap.add_argument('--golden',type=Path)
     ap.add_argument('--export',type=Path);ap.add_argument('--context',type=int);ap.add_argument('--frame',type=int)
     ap.add_argument('--report',type=Path,default=ROOT/'TestOutput/gbc-thps3-sprites/production-export-verification.json')
     args=ap.parse_args()
+    if args.golden or args.export:
+        args.rom = args.rom or gbc_rom(_DEFAULT_BUILD)
     if args.golden:
         golden,_,_=inventory(args.rom.read_bytes());args.golden.write_text(json.dumps(golden,separators=(',',':'))+'\n')
         print(json.dumps(dict(rawSourceRegions=len(golden['rawSources']),decodedFrames=len(golden['decodedFrames']),

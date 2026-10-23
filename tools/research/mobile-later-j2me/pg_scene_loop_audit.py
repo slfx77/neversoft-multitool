@@ -11,6 +11,9 @@ import struct
 import zipfile
 from p8_canvas_audit import class_file
 from pg_scene_source_audit import normalize
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def digest(value):return hashlib.sha256(json.dumps(value,separators=(',',':')).encode()).hexdigest()
@@ -31,7 +34,7 @@ def main():
         assert code[end-2]['op']==132 and code[end-1]['op']==167 and code[end-1]['branchTarget']==code[start+2]['offset']
         # Keep the target sentinel so all relative branch labels remain real.
         sliced=(method[0],method[1],code[start:end+1])
-        with zipfile.ZipFile(pathlib.Path('Sample/Builds',census[row['package']]['outputPath'],'original.jar')) as jar:
+        with zipfile.ZipFile(package_in(pathlib.Path('Sample/Builds', census[row['package']]['outputPath']))) as jar:
             raw=jar.read(renderer['sourceClass'])
         assert hashlib.sha256(raw).hexdigest()==renderer['classSha256']
         _,pool=class_file(raw,include_pool=True)

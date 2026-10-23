@@ -12,6 +12,9 @@ import math
 from pathlib import Path
 import struct
 import zipfile
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location('game_class_reader', Path(__file__).parents[1] / 'mobile-jamdat/inspect_gamemidlet_media.py')
 _module = importlib.util.module_from_spec(_spec)
@@ -72,11 +75,10 @@ def main():
     parser.add_argument('--golden', type=Path)
     args = parser.parse_args()
     report = json.loads(Path('output/mobile-dhj-tracks.json').read_text())
-    root = Path("Sample/Builds/Tony Hawk's Downhill Jam (J2ME - Variants)/Variants")
     profiles = []
     canonical = None
     for package in report['loaders']:
-        with zipfile.ZipFile(root / package['packageSha256'] / 'original.jar') as archive:
+        with zipfile.ZipFile(mobile_package(package['packageSha256'])) as archive:
             raw = archive.read('da.class')
             _, methods = _module.class_file(raw)
             initializer, = [m for m in methods if m['name'] == '<clinit>' and m['descriptor'] == '()V']

@@ -10,12 +10,23 @@ import argparse
 from collections import Counter
 import json
 from pathlib import Path
+from gbc_sample_paths import build_dir
 
 from thps3_sprite_timeline import MappedCpu, sha
 from thps3_static_census import SHA, excerpt
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import gbc_rom  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
-ROM = ROOT / "Sample/Builds/Tony Hawk's Pro Skater 3 (GBC - Variants)/Variants" / SHA / 'game.gbc'
+_DEFAULT_BUILD = "Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)"
+
+
+def __getattr__(name):
+    """Resolve the legacy source path only when it is explicitly requested."""
+    if name == "ROM":
+        return gbc_rom(_DEFAULT_BUILD)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 TABLE_OFFSET = 4 * 16384
 
 
@@ -103,10 +114,11 @@ def original_anchor(rom, shape, x, y):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--rom', type=Path, default=ROM)
+    parser.add_argument('--rom', type=Path)
     parser.add_argument('--output', type=Path, default=ROOT/'TestOutput/gbc-thps3-span-position')
     parser.add_argument('--golden', type=Path)
     args = parser.parse_args()
+    args.rom = args.rom or gbc_rom(_DEFAULT_BUILD)
     rom = args.rom.read_bytes()
     assert len(rom) == 1048576 and sha(rom) == SHA
     cases = []

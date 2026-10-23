@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from gbc_sample_paths import gbc_rom
 
 from PIL import Image
 
@@ -178,7 +179,7 @@ def main() -> None:
     if args.export:
         export=args.export.resolve(strict=True)
         check(not output.is_relative_to(export) and not ui.is_relative_to(export),'Validator output must be outside actual export')
-    rom_path=args.rom or next((ROOT/"Sample/Builds/Tony Hawk's Pro Skater 2 (GBC - Variants)").rglob('game.gbc'))
+    rom_path=args.rom or gbc_rom("Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)")
     rom=rom_path.read_bytes();sources=references(rom)
     ui.parent.mkdir(parents=True,exist_ok=True);ui.write_text(json.dumps(ui_reference(sources),indent=2)+'\n',encoding='utf-8')
     if args.export:

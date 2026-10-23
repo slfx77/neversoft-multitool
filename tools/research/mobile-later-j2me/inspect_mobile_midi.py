@@ -17,6 +17,9 @@ import sys
 import zipfile
 
 from resource_census import read_bundle
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def require(condition, message):
@@ -228,9 +231,9 @@ def census(catalog_path, verify_mido=False):
 
     for variant in variants:
         root = catalog_path.parent / variant["outputPath"]
-        original = (root / "original.jar").read_bytes()
+        original = package_in(root, builds_root=catalog_path.parent).read_bytes()
         require(sha(original) == variant["sha256"], "original package hash mismatch")
-        with zipfile.ZipFile(root / "original.jar") as archive:
+        with zipfile.ZipFile(package_in(root, builds_root=catalog_path.parent)) as archive:
             entries = {info.filename: archive.read(info) for info in archive.infolist() if not info.is_dir()}
         for name, raw in entries.items():
             if raw.startswith(b"MThd"):

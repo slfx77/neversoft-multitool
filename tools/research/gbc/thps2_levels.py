@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from gbc_sample_paths import gbc_rom
 import struct
 import subprocess
 import sys
@@ -338,7 +339,7 @@ def main() -> None:
     output=args.output.resolve()
     if output==ROOT/'TestOutput' or not output.is_relative_to(ROOT/'TestOutput'):
         parser.error('Output must be a repository TestOutput child')
-    path=args.rom or next((ROOT/"Sample/Builds/Tony Hawk's Pro Skater 2 (GBC - Variants)").rglob('game.gbc'))
+    path=args.rom or gbc_rom("Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)")
     rom=path.read_bytes()
     if len(rom)!=2097152 or sha(rom)!=ROM_SHA256:raise ValueError('Unverified THPS2 GBC cartridge')
     if args.native_selector is not None:

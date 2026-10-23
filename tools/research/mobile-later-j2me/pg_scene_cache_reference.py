@@ -11,6 +11,9 @@ import zipfile
 from PIL import Image
 from pg_scene_render_reference import div, i32, shl, point_bounds
 from resource_census import read_bundle
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def main():
@@ -20,7 +23,7 @@ def main():
     for profile in profiles:
         row=census[profile['package']];shapes=[];areas=[];projection=profile['canvas']['projection']
         visibility=None
-        with zipfile.ZipFile(pathlib.Path('Sample/Builds',row['outputPath'],'original.jar')) as jar:
+        with zipfile.ZipFile(package_in(pathlib.Path('Sample/Builds', row['outputPath']))) as jar:
             for name in jar.namelist():
                 if not(name.startswith('res') and name.endswith('.raw')):continue
                 raw=jar.read(name)

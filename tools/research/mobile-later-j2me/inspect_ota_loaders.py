@@ -12,6 +12,9 @@ import subprocess
 import zipfile
 
 from resource_census import read_bundle
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def inspect(output):
@@ -23,7 +26,7 @@ def inspect(output):
         if variant["status"] != "imported" or variant["title"]["id"] not in ("thp8-j2me", "thpg-j2me"):
             continue
         directory = root / variant["outputPath"]
-        package = directory / "original.jar"
+        package = package_in(directory)
         assert hashlib.sha256(package.read_bytes()).hexdigest() == variant["sha256"]
         with zipfile.ZipFile(package) as archive:
             tones = []

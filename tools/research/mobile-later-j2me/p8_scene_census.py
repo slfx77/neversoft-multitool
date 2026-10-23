@@ -12,6 +12,9 @@ import zipfile
 from packed_image_census import image
 from p8_scene_reference import reference, canonical_hash
 from p8_canvas_audit import class_file
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def u16(data, offset):
@@ -30,7 +33,7 @@ def main():
     for variant in catalog['variants']:
         if variant['status'] != 'imported' or variant['title']['id'] != 'thp8-j2me':
             continue
-        package = root / variant['outputPath'] / 'original.jar'
+        package = package_in(root / variant['outputPath'])
         resources = {}
         with zipfile.ZipFile(package) as jar:
             for name in jar.namelist():

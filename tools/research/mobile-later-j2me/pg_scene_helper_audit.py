@@ -10,6 +10,9 @@ import pathlib
 import subprocess
 import zipfile
 from p8_canvas_audit import class_file
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def main():
@@ -21,7 +24,7 @@ def main():
     result=[]
     for row in selected.values():
         package=row['package'];root=pathlib.Path('output/mobile-pg-scene-profile-research',package[:12]);root.mkdir(parents=True,exist_ok=True)
-        source=pathlib.Path('Sample/Builds',census[package]['outputPath'],'original.jar');classes={}
+        source=package_in(pathlib.Path('Sample/Builds', census[package]['outputPath']));classes={}
         with zipfile.ZipFile(source) as jar:
             for name in jar.namelist():
                 if not name.endswith('.class'):continue

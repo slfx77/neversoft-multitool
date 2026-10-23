@@ -5,6 +5,9 @@ import json
 import pathlib
 import subprocess
 import zipfile
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def main():
@@ -20,7 +23,7 @@ def main():
         seen.add(key);root=pathlib.Path('output/mobile-pg-scene-profile-research',row['package'][:12]);root.mkdir(exist_ok=True)
         name=row['sourceClass'];destination=root/name
         if not destination.with_suffix('.java').exists():
-            with zipfile.ZipFile(pathlib.Path('Sample/Builds',census[row['package']]['outputPath'],'original.jar')) as jar:raw=jar.read(name)
+            with zipfile.ZipFile(package_in(pathlib.Path('Sample/Builds', census[row['package']]['outputPath']))) as jar:raw=jar.read(name)
             assert hashlib.sha256(raw).hexdigest()==row['sourceSha256'];destination.write_bytes(raw)
             result=subprocess.run(['java','-Xmx256m','-jar','output/research-tools/cfr-0.152.jar',str(destination),'--outputdir',str(root),'--silent','true'],capture_output=True,text=True)
             assert result.returncode==0,result.stderr

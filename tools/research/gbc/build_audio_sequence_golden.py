@@ -11,9 +11,13 @@ import argparse
 import json
 import struct
 from pathlib import Path
+from gbc_sample_paths import build_dir
 
 from inspect_thps12_audio_tables import PROFILES, ROOT, sha
 from thps12_audio_instruction_probe import Cpu
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import gbc_rom  # noqa: E402
 
 
 def apu_writes(cpu: Cpu) -> list[tuple[int, int]]:
@@ -26,8 +30,7 @@ def write_hash(writes: list[tuple[int, int]]) -> str:
 
 
 def build(profile: dict, steps: int) -> dict:
-    rom = (ROOT / "Sample/Builds" / (profile["title"] + " (GBC - Variants)")
-           / "Variants" / profile["sha256"] / "game.gbc").read_bytes()
+    rom = gbc_rom(profile["title"]).read_bytes()
     assert sha(rom) == profile["sha256"]
     base = profile["state"]
     scenarios = []

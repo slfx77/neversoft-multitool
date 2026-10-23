@@ -4,6 +4,9 @@ import json
 import pathlib
 import zipfile
 from p8_canvas_audit import class_file
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def main():
@@ -11,7 +14,7 @@ def main():
     parsed={};rows=[];proof={}
     for row in census:
         classes={}
-        with zipfile.ZipFile(pathlib.Path('Sample/Builds',row['outputPath'],'original.jar')) as jar:
+        with zipfile.ZipFile(package_in(pathlib.Path('Sample/Builds', row['outputPath']))) as jar:
             for name in jar.namelist():
                 if not name.endswith('.class'):continue
                 raw=jar.read(name);sha=hashlib.sha256(raw).hexdigest()

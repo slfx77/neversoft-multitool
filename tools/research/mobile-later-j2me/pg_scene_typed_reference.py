@@ -12,6 +12,9 @@ import zipfile
 
 from pg_scene_render_reference import coordinate
 from resource_census import read_bundle
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'common'))
+from sample_paths import mobile_package, mobile_packages, package_in  # noqa: E402
 
 
 def digest(raw): return hashlib.sha256(raw).hexdigest()
@@ -22,7 +25,7 @@ def main():
     result = []
     for row in census['variants']:
         resources = {}
-        path = pathlib.Path('Sample/Builds') / row['outputPath'] / 'original.jar'
+        path = package_in(pathlib.Path('Sample/Builds') / row['outputPath'])
         assert digest(path.read_bytes()) == row['package']
         with zipfile.ZipFile(path) as jar:
             assert jar.testzip() is None
