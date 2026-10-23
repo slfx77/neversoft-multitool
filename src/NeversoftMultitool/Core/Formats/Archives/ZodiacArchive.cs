@@ -1,6 +1,10 @@
 using System.Buffers.Binary;
 using System.Text;
+using NeversoftMultitool.Core.BinaryIO;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -10,6 +14,9 @@ namespace NeversoftMultitool.Core.Formats.Archives;
 /// </summary>
 public static class ZodiacArchive
 {
+    private static readonly IReadOnlyList<IReadOnlyList<string>> RetirementStages =
+        [[StagedStreamExport.OutputRetirementDataKey], [StagedStreamExport.InputRetirementDataKey],
+            [StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]];
     private const int EntrySize = 76;
     private const int MaxEntries = 4096;
     private const string InstallationPrefix = "\\PALM\\PROGRAMS\\TonyHawk-THSL\\";
@@ -65,20 +72,73 @@ public static class ZodiacArchive
         return ReadEntries(input);
     }
 
+    /// <summary>Extracts the original physical Zodiac source through borrowed ranges and staged member publication.</summary>
+    /// <param name="path">The original physical source, opened once and kept behind any pending output cleanup.</param>
+    /// <param name="outputDir">The existing parent of the archive-stem extraction directory.</param>
+    /// <param name="callback">The original completed-entry callback, invoked only after a member publishes.</param>
+    /// <param name="token">Cancels admission and each original bounded copy; an accepted final read still publishes.</param>
+    /// <remarks>Completed earlier outputs remain after a later failure. Failed retirement preserves the exact error
+    /// and an ordered retryable owner before releasing the original source.</remarks>
     public static void ExtractFiles(string path, string outputDir,
         Action<int, int>? callback = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        using var stream = File.OpenRead(path);
-        var entries = ReadEntries(stream);
+        var stream = File.OpenRead(path);
+        var sourceOwner = new MediaInputOwner(stream);
+        try
+        {
+            ExtractFiles(stream, path, outputDir, callback, token);
+        }
+        catch (Exception failure)
+        {
+            var pending = AssetInputRetirement.GetRetirement(failure, "ZodiacArchive.SourcePrerequisites",
+                RetirementStages, []);
+            if (pending is not null)
+            {
+                failure.Data[StreamingMediaProcess.RetirementDataKey] = new MediaInputOwner(pending, sourceOwner);
+            }
+            else
+            {
+                AssetInputRetirement.RetireFailedAdmission(failure, [sourceOwner], "ZodiacArchive");
+            }
+            throw;
+        }
+        try
+        {
+            AssetInputRetirement.RetireOwner(sourceOwner);
+        }
+        catch (Exception failure)
+        {
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = sourceOwner;
+            throw;
+        }
+    }
+
+    /// <summary>Preflights the complete original table and copies each borrowed payload into an owned sibling stage.</summary>
+    /// <param name="stream">The readable, seekable original cursor; its position and lifetime remain with the caller.</param>
+    /// <param name="archivePath">The unchanged naming path, also protected from output replacement.</param>
+    /// <param name="outputDir">The existing extraction parent.</param>
+    /// <param name="callback">The original source-order callback after successful publication, including the final entry.</param>
+    /// <param name="token">The original token, checked within each 81920-byte copy as well as between entries.</param>
+    /// <remarks>No archive or payload snapshot is introduced. A failed or canceled current member preserves its
+    /// previous destination and earlier completed outputs. The caller retains declared output-cleanup owners
+    /// before retiring this borrowed source. External in-place writes are not frozen by this retained cursor.</remarks>
+    internal static void ExtractFiles(Stream stream, string archivePath, string outputDir,
+        Action<int, int>? callback = null, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(stream);
+        using var input = new BorrowedReadOnlyRangeStream(stream, 0, stream.Length);
+        var entries = ReadEntries(input);
         var extractionRoot = ArchiveExtractionPath.GetContainedPath(
-            Path.GetFullPath(outputDir), ArchiveNaming.GetExtractionStem(path), "Zodiac extraction directory");
+            Path.GetFullPath(outputDir), ArchiveNaming.GetExtractionStem(archivePath), "Zodiac extraction directory");
         var exportPaths = new string[entries.Count];
         for (var i = 0; i < entries.Count; i++)
         {
             token.ThrowIfCancellationRequested();
             exportPaths[i] =
                 ArchiveExtractionPath.GetContainedPath(extractionRoot, entries[i].FullName, "Zodiac entry");
+            TransactionalOutputFile.RejectSourceAliases(exportPaths[i], archivePath);
         }
 
         var buffer = new byte[81920];
@@ -86,21 +146,36 @@ public static class ZodiacArchive
         {
             token.ThrowIfCancellationRequested();
             var entry = entries[i];
-            stream.Position = entry.Offset;
+            input.Position = entry.Offset;
             Directory.CreateDirectory(Path.GetDirectoryName(exportPaths[i])!);
-            using (var output = File.Create(exportPaths[i]))
-            {
-                var remaining = entry.Size;
-                while (remaining > 0)
+            var outputPath = exportPaths[i];
+            Task Publish() => StagedStreamExport.WriteGeneratedAsync(outputPath,
+                (output, _) =>
                 {
-                    token.ThrowIfCancellationRequested();
-                    var length = (int)Math.Min(buffer.Length, remaining);
-                    stream.ReadExactly(buffer.AsSpan(0, length));
-                    output.Write(buffer, 0, length);
-                    remaining -= length;
-                }
+                    var remaining = entry.Size;
+                    while (remaining > 0)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        var length = (int)Math.Min(buffer.Length, remaining);
+                        input.ReadExactly(buffer.AsSpan(0, length));
+                        output.Write(buffer, 0, length);
+                        remaining -= length;
+                    }
+                    return Task.CompletedTask;
+                }, StagedStreamPublicationPolicy.Move, overwrite: true,
+                validateBeforePublish: () => TransactionalOutputFile.RejectSourceAliases(outputPath, archivePath),
+                // The old extractor writes an accepted final read and calls progress even if that read canceled.
+                // Only the generator checks the original token at the original copy boundaries.
+                cancellationToken: CancellationToken.None);
+            // Shared failure retirement yields. A synchronous context/scheduler must not block its continuation.
+            if (SynchronizationContext.Current is null && TaskScheduler.Current == TaskScheduler.Default)
+            {
+                Publish().GetAwaiter().GetResult();
             }
-
+            else
+            {
+                Task.Run(Publish, CancellationToken.None).GetAwaiter().GetResult();
+            }
             callback?.Invoke(i + 1, entries.Count);
         }
     }

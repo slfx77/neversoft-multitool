@@ -1,5 +1,6 @@
 using NeversoftMultitool.Core.Formats.Nds;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
@@ -17,6 +18,10 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         [[StreamingMediaProcess.RetirementDataKey]];
     private static readonly IReadOnlyList<IReadOnlyList<string>> JarRetirementStages =
         [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]];
+    private static readonly IReadOnlyList<IReadOnlyList<string>> ZodiacRetirementStages =
+        [[StagedStreamExport.OutputRetirementDataKey], [StagedStreamExport.InputRetirementDataKey],
+            [StreamingMediaProcess.RetirementDataKey],
+            ["SeekableInputSnapshot.InputRetirement"]];
     private const string JarSourceFailureKey = "RetainedArchiveInput.JarSourceFailure";
     private static readonly IReadOnlyList<string> JarPreparationKeys = [JarSourceFailureKey];
     private readonly Stream _source;
@@ -38,7 +43,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     /// <summary>Takes the readable, seekable stream after validating its naming path and capabilities.</summary>
     /// <param name="source">Owned only when construction succeeds; never reopened by path.</param>
     /// <param name="inputPath">Original naming and diagnostic path, independent of cursor ownership.</param>
-    /// <param name="format">One of the supported ZIP, JAR, plain/compressed PRE, PKR, BON, DDX, DTRZ, J2ME, JAMDAT, CUT, NDS, WAD or PAK readers.</param>
+    /// <param name="format">One of the supported ZIP, JAR, plain/compressed PRE, PKR, BON, DDX, DTRZ, J2ME, JAMDAT, CUT, NDS, Zodiac, WAD or PAK readers.</param>
     /// <param name="companions">Required ordered WAD indexes or the optional selected PAK companion.</param>
     /// <param name="openJamdatCompanion">Optional original JAMDAT companion opener; captured holders never reopen a successful acquisition.</param>
     internal RetainedArchiveInput(Stream source, string inputPath, ArchiveExtractionFormat format,
@@ -64,7 +69,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             throw new ArgumentException("Archive input must be readable and seekable.", nameof(source));
         }
         if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Jar or ArchiveExtractionFormat.Pre or ArchiveExtractionFormat.CompressedPre or
-            ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Wad or
+            ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Zodiac or ArchiveExtractionFormat.Wad or
             ArchiveExtractionFormat.Pak or ArchiveExtractionFormat.Ddx or ArchiveExtractionFormat.Dtrz or
             ArchiveExtractionFormat.J2meResource or ArchiveExtractionFormat.Jamdat or ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds))
         {
@@ -158,7 +163,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Jar or ArchiveExtractionFormat.Pre or ArchiveExtractionFormat.CompressedPre or
-            ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Wad or
+            ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Zodiac or ArchiveExtractionFormat.Wad or
             ArchiveExtractionFormat.Pak or ArchiveExtractionFormat.Ddx or ArchiveExtractionFormat.Dtrz or
             ArchiveExtractionFormat.J2meResource or ArchiveExtractionFormat.Jamdat or ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds))
         {
@@ -220,6 +225,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         ArchiveExtractionFormat.Jamdat => "JAMDAT",
         ArchiveExtractionFormat.Cut => "CUT",
         ArchiveExtractionFormat.Nds => "NDS",
+        ArchiveExtractionFormat.Zodiac => "Zodiac DAT",
         _ => throw new InvalidOperationException("Unsupported retained archive reader.")
     };
 
@@ -251,7 +257,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
 
     /// <summary>Probes and lists the same retained cursor before making extraction leases available.</summary>
     /// <param name="token">Cancels admission, bounded CUT/NDS snapshot capture and publication around each existing synchronous grammar.</param>
-    /// <returns>False for non-ZIP magic, recognized compressed PRE or raw PAK data; malformed listings still throw.</returns>
+    /// <returns>False for non-ZIP magic, recognized compressed PRE, raw PAK data or ordinary Zodiac probe refusal; other malformed listings throw.</returns>
     internal bool TryLoadListing(CancellationToken token)
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _closing), this);
@@ -302,6 +308,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 ArchiveExtractionFormat.Jamdat => JamdatArchive.GetFileList(PrepareJamdat(token), token),
                 ArchiveExtractionFormat.Cut => CutArchive.GetFileList(PrepareSnapshot(token), InputPath),
                 ArchiveExtractionFormat.Nds => NdsRomArchive.GetFileList(PrepareSnapshot(token)),
+                ArchiveExtractionFormat.Zodiac => ZodiacArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Wad => WadArchive.GetFileList(_source, InputPath, OpenCompanions(token), token),
                 ArchiveExtractionFormat.Pak => PakArchive.GetFileList(PreparePak(), _hasPakCompanion),
                 _ => throw new InvalidOperationException("Unsupported retained archive reader.")
@@ -310,14 +317,25 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             Volatile.Write(ref _entries, entries.AsReadOnly());
             return true;
         }
+        catch (Exception failure) when (Format == ArchiveExtractionFormat.Zodiac && IsUnrecognizedZodiacFailure(failure))
+        {
+            return false;
+        }
         catch (Exception failure) when (Format is ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds or
-            ArchiveExtractionFormat.Jar or ArchiveExtractionFormat.Dtrz or ArchiveExtractionFormat.J2meResource or ArchiveExtractionFormat.Jamdat)
+            ArchiveExtractionFormat.Jar or ArchiveExtractionFormat.Dtrz or ArchiveExtractionFormat.J2meResource or ArchiveExtractionFormat.Jamdat or ArchiveExtractionFormat.Zodiac)
         {
             RetainSnapshotPrerequisites(failure);
             throw;
         }
         finally { _cursor.Release(); }
     }
+
+    /// <summary>Preserves Zodiac's old non-archive probe disposition without normalizing cancellation or declared owners.</summary>
+    /// <param name="failure">The completed probe or opening failure whose exact cleanup markers have been published.</param>
+    /// <returns>True only for an ordinary former IsArchive refusal with no retained prerequisite.</returns>
+    internal static bool IsUnrecognizedZodiacFailure(Exception failure) =>
+        (failure is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException) &&
+        AssetInputRetirement.GetRetirement(failure, "RetainedArchiveInput.ZodiacRetirement", ZodiacRetirementStages, []) is null;
 
     /// <summary>Captures job ownership before queueing work or replacing the selected input.</summary>
     /// <returns>A child that may finish using the cursor after this root closes admission.</returns>
@@ -375,6 +393,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 case ArchiveExtractionFormat.Jamdat: JamdatArchive.ExtractFiles(PrepareJamdat(token), outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Cut: CutArchive.ExtractFiles(PrepareSnapshot(token), InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Nds: NdsRomArchive.ExtractFiles(PrepareSnapshot(token), outputDirectory, progress, token); break;
+                case ArchiveExtractionFormat.Zodiac: ZodiacArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Wad: WadArchive.ExtractFiles(_source, InputPath, OpenCompanions(token), outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Pak:
                     token.ThrowIfCancellationRequested();
@@ -388,7 +407,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             }
         }
         catch (Exception failure) when (Format is ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds or
-            ArchiveExtractionFormat.Jar or ArchiveExtractionFormat.Dtrz or ArchiveExtractionFormat.J2meResource or ArchiveExtractionFormat.Jamdat)
+            ArchiveExtractionFormat.Jar or ArchiveExtractionFormat.Dtrz or ArchiveExtractionFormat.J2meResource or ArchiveExtractionFormat.Jamdat or ArchiveExtractionFormat.Zodiac)
         {
             RetainSnapshotPrerequisites(failure);
             throw;
@@ -396,7 +415,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         finally { _cursor.Release(); }
     }
 
-    /// <summary>Retains marked CUT/NDS admission and JAR/DTRZ/J2ME/JAMDAT reader prerequisites ahead of the source and every lease release.</summary>
+    /// <summary>Retains declared snapshot, reader and Zodiac output prerequisites ahead of the source and every lease release.</summary>
     /// <param name="failure">The unchanged completed failure carrying existing Shared retirement markers.</param>
     /// <remarks>Called only under cursor exclusion. Lookup does not dispose or retry any resource; the same cached
     /// projection is admitted once and existing Shared owners retain all retry and completed-stage state.
@@ -412,14 +431,23 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             ArchiveExtractionFormat.Dtrz => "RetainedArchiveInput.DtrzRetirement",
             ArchiveExtractionFormat.J2meResource => "RetainedArchiveInput.J2meResourceRetirement",
             ArchiveExtractionFormat.Jamdat => "RetainedArchiveInput.JamdatRetirement",
+            ArchiveExtractionFormat.Zodiac => "RetainedArchiveInput.ZodiacRetirement",
             _ => throw new InvalidOperationException("This retained reader has no snapshot retirement route.")
         };
         if (Format == ArchiveExtractionFormat.Jar && failure is InvalidDataException { InnerException: { } sourceFailure })
         {
             failure.Data[JarSourceFailureKey] = sourceFailure;
         }
-        var pending = AssetInputRetirement.GetRetirement(failure, cacheKey,
-            Format == ArchiveExtractionFormat.Jar ? JarRetirementStages : SnapshotRetirementStages,
+        var stages = SnapshotRetirementStages;
+        if (Format == ArchiveExtractionFormat.Jar)
+        {
+            stages = JarRetirementStages;
+        }
+        else if (Format == ArchiveExtractionFormat.Zodiac)
+        {
+            stages = ZodiacRetirementStages;
+        }
+        var pending = AssetInputRetirement.GetRetirement(failure, cacheKey, stages,
             Format == ArchiveExtractionFormat.Jar ? JarPreparationKeys : []);
         if (pending is null || !_pendingOwners.Add(pending))
         {

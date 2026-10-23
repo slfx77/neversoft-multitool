@@ -235,6 +235,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         List<RetainedArchiveInput> preparedInputs = [];
         var dtrzListingAccepted = false;
         var jamdatListingAccepted = false;
+        var zodiacListingAccepted = false;
         try
         {
             await _listing.RunAsync(token =>
@@ -251,6 +252,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                     ".pkr" => ArchiveExtractionFormat.Pkr,
                     ".bon" => ArchiveExtractionFormat.Bon,
                     ".ddx" => ArchiveExtractionFormat.Ddx,
+                    ".dat" => ArchiveExtractionFormat.Zodiac,
                     ".dz" => ArchiveExtractionFormat.Dtrz,
                     ".raw" when J2MeResourceArchive.IsResourceFileName(path) => ArchiveExtractionFormat.J2meResource,
                     ".0" when JamdatArchive.IsFirstChunk(path) => ArchiveExtractionFormat.Jamdat,
@@ -272,6 +274,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 }, token);
                 dtrzListingAccepted = result.Format == ArchiveExtractionFormat.Dtrz;
                 jamdatListingAccepted = result.Format == ArchiveExtractionFormat.Jamdat;
+                zodiacListingAccepted = result.Format == ArchiveExtractionFormat.Zodiac;
                 return result;
             }, result =>
             {
@@ -344,6 +347,11 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                     error is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
                 {
                     // JAMDAT's former IsArchive(path) gate rejected these failures before an accepted listing.
+                    status.SetStatus(FormatProbeArchive.UnvalidatedMobileArchiveReason);
+                }
+                else if (!zodiacListingAccepted && ArchiveExtractorRoute.ResolveExtension(path) == ".dat" &&
+                    RetainedArchiveInput.IsUnrecognizedZodiacFailure(error))
+                {
                     status.SetStatus(FormatProbeArchive.UnvalidatedMobileArchiveReason);
                 }
                 else if (error is NotSupportedException or FileNotFoundException)
@@ -432,10 +440,9 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             case ".raw":
                 // Eligible J2ME resources were probed and listed through their retained cursor above.
                 return (null, "", [], WorkflowStatusMessage.Raw(FormatProbeArchive.UnvalidatedMobileArchiveReason));
-            case ".dat" when ZodiacArchive.IsArchive(path):
-                archiveType = "Zodiac DAT";
-                entries = ZodiacArchive.GetFileList(path);
-                break;
+            case ".dat":
+                // The original captured cursor was probed above; never reopen another pathname generation.
+                return (null, "", [], WorkflowStatusMessage.Raw(FormatProbeArchive.UnvalidatedMobileArchiveReason));
             case ".0":
                 // A supported game.0 was listed from its original primary and captured numeric companions above.
                 return (null, "", [], WorkflowStatusMessage.Raw(FormatProbeArchive.UnvalidatedMobileArchiveReason));
