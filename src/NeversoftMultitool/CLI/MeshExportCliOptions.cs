@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.CommandLine.Invocation;
 using System.Collections.Concurrent;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gba;
@@ -109,6 +110,10 @@ internal static class MeshExportCliOptions
                 if (failure.Data[PendingRetirementDataKey] is IAsyncDisposable retained)
                 {
                     pending.TryAdd(retained, 0);
+                }
+                if (TransactionalOutputFile.GetPendingTextRetirement(failure) is { } textOutput)
+                {
+                    pending.TryAdd(textOutput, 0);
                 }
                 throw;
             }

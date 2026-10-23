@@ -1,4 +1,6 @@
 using NeversoftMultitool.Core.BinaryIO;
+using NeversoftMultitool.Core.Formats.Texture;
+using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Processes;
 
@@ -46,6 +48,78 @@ public sealed class TransactionalOutputRetirementTests : IDisposable
 #pragma warning restore S3877
         }
         Directory.Delete(_directory, true);
+    }
+
+    /// <summary>One explicit successful cleanup attempt preserves the exact original error without leaving a pending text marker.</summary>
+    [Fact]
+    public void TextOutputRetryPreservesOriginalFailureAfterNormalRetirement()
+    {
+        var output = new TransactionalOutputRetirementTestOwner();
+        var primary = new IOException("Original text publication failure.");
+        primary.Data[StagedStreamExport.OutputRetirementDataKey] = output;
+
+        var failure = Assert.Throws<IOException>(() => TransactionalOutputFile.ExecuteTextOutputWithRetirement(
+            () => Task.FromException(primary)));
+
+        Assert.Same(primary, failure);
+        Assert.Equal((1, 1), (output.Attempts, output.CompletedRetirements));
+        Assert.Null(TransactionalOutputFile.GetPendingTextRetirement(failure));
+        Assert.Null(failure.Data[StreamingMediaProcess.RetirementDataKey]);
+        Assert.Null(failure.Data[TransactionalOutputFile.TextCleanupFailureDataKey]);
+    }
+
+    /// <summary>Failed cleanup keeps the same complete failure and output-only owner available to both existing hosts, deduplicating aggregate markers.</summary>
+    /// <param name="aggregate">Whether the same raw output prerequisite occurs in two aggregate children.</param>
+    /// <returns>Completion after the existing Texture retirement projection successfully retries the exact owner.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TextOutputRetryRetainsFailedOwnerForExistingHosts(bool aggregate)
+    {
+        var permitRetirement = false;
+        var cleanup = new IOException("The exact text stage remains busy.");
+        var output = new TransactionalOutputRetirementTestOwner(() =>
+        {
+            if (!permitRetirement)
+            {
+                throw cleanup;
+            }
+            return ValueTask.CompletedTask;
+        });
+        var original = new IOException("Original text publication failure.");
+        original.Data[StagedStreamExport.OutputRetirementDataKey] = output;
+        Exception primary = original;
+        if (aggregate)
+        {
+            var second = new IOException("Independent temporary cleanup failed.");
+            second.Data[StagedStreamExport.OutputRetirementDataKey] = output;
+            primary = new AggregateException("Complete staging failure.", original, second);
+        }
+        try
+        {
+            var failure = Assert.ThrowsAny<Exception>(() => TransactionalOutputFile.ExecuteTextOutputWithRetirement(
+                () => Task.FromException(primary)));
+
+            Assert.Same(primary, failure);
+            Assert.Same(cleanup, failure.Data[TransactionalOutputFile.TextCleanupFailureDataKey]);
+            var pending = Assert.IsType<MediaInputOwner>(TransactionalOutputFile.GetPendingTextRetirement(failure));
+            Assert.Same(pending, failure.Data[StreamingMediaProcess.RetirementDataKey]);
+            Assert.Equal((1, 0), (output.Attempts, output.CompletedRetirements));
+            var textureHost = Assert.IsAssignableFrom<IAsyncDisposable>(TextureSourceDecoding.GetInputRetirement(failure));
+            permitRetirement = true;
+            await textureHost.DisposeAsync();
+            Assert.Equal((2, 1), (output.Attempts, output.CompletedRetirements));
+            await pending.DisposeAsync();
+            Assert.Equal((2, 1), (output.Attempts, output.CompletedRetirements));
+        }
+        finally
+        {
+            permitRetirement = true;
+            if (TransactionalOutputFile.GetPendingTextRetirement(primary) is { } pending)
+            {
+                await pending.DisposeAsync();
+            }
+        }
     }
 
     /// <summary>A held writer prerequisite keeps the stage until actual retirement completes, without replacing prior output.</summary>
