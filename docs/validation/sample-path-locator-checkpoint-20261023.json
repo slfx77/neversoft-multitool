@@ -1,0 +1,103 @@
+{
+  "schema": "nmt-sample-path-checkpoint-qualification-v1",
+  "status": "COMMITTED_CHECKPOINT_SCOPED_SYNTHETIC_BOUNDARIES_PASSED",
+  "sourceHeadBeforeCheckpoint": "75184f53f12be86dd9ab6e12da147b2a5c328286",
+  "checkpointCommit": "3534e797af62488ef17b9d8db69f6df00dc61543",
+  "sharedRecordedAndWorking": "4d4f00b424c1f79152168516f29eab363f6f5585",
+  "sourceScope": {
+    "wholePaths": 64,
+    "modifiedTracked": 62,
+    "newFiles": 2,
+    "runtimeCSharpChanges": false
+  },
+  "evidenceBase": "TestOutput/nmt-m1-sample-paths-repair-20261023/",
+  "evidence": {
+    "sourceManifest": {
+      "path": "checkpoint-64-final.json",
+      "sha256": "d509ee97a4582a870adddadd77ecab5d187068f558c4dd8550ab54e8eb5be1df"
+    },
+    "r2Application": {
+      "path": "application-r2.json",
+      "sha256": "c5b1c7c1b46b133d1d34fded783cdea5366a2cec6df0ce9d2d3bacecdeb0b3c2"
+    },
+    "r5Application": {
+      "path": "application-r5.json",
+      "sha256": "5dc673eaf033df5d544bf74173c8c9623a2023e1c7972658b691084f30a66121"
+    },
+    "r5IndependentReview": {
+      "path": "independent-review-r5-awe-test-cohort.json",
+      "sha256": "f90e754b10f802cc988d07d25e5216fd414512b0f4541f29407efb6b722d5f7a"
+    },
+    "actualPlan": {
+      "path": "actual-r1/plan.json",
+      "sha256": "6bef73fe975afae24bd9075ae330ecba06716f974b020d18bb60b07225779cc4"
+    },
+    "tests": {
+      "path": "actual-r1/tests.json",
+      "sha256": "c9fa5a7b7b7e003fa1f81f06b00de280fedef188cec8b8eb2ebf13520a89fb86"
+    },
+    "rootReturn": {
+      "path": "actual-r1/root-result.json",
+      "sha256": "3e106739e8dd0f54458330be3e09febb83d631aeaf085ad2325678763b0a841f"
+    },
+    "excludedDependencyProof": {
+      "path": "checkpoint-64-excluded-import-review.json",
+      "sha256": "7258b4ca4853490c17d52dc931a147be636da16700f6c331d71bf8f275fa6419"
+    },
+    "delivery": {
+      "path": "delivery-r1.json",
+      "sha256": "ee15a6846b2fc09f8f5eb5ed44347b0eeabd80adee34a48dbd20705da72d1e2b"
+    }
+  },
+  "actual": {
+    "methodsRun": 22,
+    "passed": 22,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "elapsedSeconds": 0.7065747999586165,
+    "runFrozenSourceHashesUnchanged": true,
+    "temporaryFixturesRemoved": true,
+    "normalReturn": true,
+    "exitCode": 0,
+    "logsDrained": true,
+    "leaseReturned": true,
+    "matchingHoldRemoved": true,
+    "rootPid": 118824,
+    "rootThread": 19,
+    "pythonPid": 99504,
+    "returnedUtc": "2026-10-23T17:19:30.8936154Z",
+    "forcedStop": false
+  },
+  "acceptedScope": [
+    "Synthetic profile aliases, canonical/legacy paths, native cartridge names and missing/ambiguous input refusal",
+    "Import/help and explicit CLI source selection through first-read sentinels",
+    "Explicit mobile catalog root and legacy original-package authority at actual caller reads",
+    "Default/explicit source propagation through real main report publication and source/export refusal"
+  ],
+  "checkpointDisposition": {
+    "selfContainment": "EXACT_SOURCE_AND_HEAD_IMPORT_COMPARISON_CLEAR",
+    "commit": "3534e797af62488ef17b9d8db69f6df00dc61543",
+    "mixedThps2SpritesWholeFileExcluded": true,
+    "currentTreeTestsDoNotQualifyExcludedOpcodeHunks": true,
+    "r3AndR4RawSupersededDefectsPreserved": true,
+    "qualificationEpoch": "Actual canonical working sources with excluded dependency compared statically to HEAD; not a separate isolated-checkout test run"
+  },
+  "preservation": {
+    "preCheckpointInheritedStatusEntries": 313,
+    "preCommitManifestStatusEntries": 314,
+    "postCommitOutsideStatusEntriesPreserved": 250,
+    "preCheckpointRawIndexSha256": "7f7e77d24f77aab470d9f2592dba65cd97050aa0300c972dcbafca657381b8c1",
+    "readmeSha256": "7084c3610e3e5e9498cf3fe6a68535008b54b7bd13d2c4fdd9403b1efd1b425d",
+    "fourStagedDeletionsCachedBinaryDiffPreservedExactly": true,
+    "all64WorkingSourceBytesPreservedAtCommit": true,
+    "wholeInheritedPayloadRehash": false,
+    "unrelatedGoldenAssertionRemovalAndMixedWorkExcluded": true
+  },
+  "limits": [
+    "Not a C# build, game decoder, corpus, native, GUI, listening, release or whole M1-M6/TB1-TB6 qualification",
+    "First-read tests stop before decode/output; report tests stub validation, not the report guard",
+    "Existing process snapshot caches do not establish live profile/catalog reload",
+    "The source/import comparison closes this checkpoint dependency boundary, not excluded whole-file or program acceptance"
+  ]
+}
