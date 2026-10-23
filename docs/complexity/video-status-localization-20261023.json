@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-23T11:13:51.894204+00:00",
+  "status": "APP_PORTABLE_WINDOWS_BUILD_AND_RESOURCE_CORRESPONDENCE_QUALIFIED_GUI_ACCEPTANCE_OPEN",
+  "sourceBaseCommit": "c2e9757c8e7a85bd6a82fde46641e581ad49dacd",
+  "sharedPin": "4d4f00b424c1f79152168516f29eab363f6f5585",
+  "scope": "Four complete Video status messages use resource keys and original immutable path/count/error arguments through the existing captured Shared workflow scope. No source, parser, decoder, picker, cancellation, publication or retirement contract changes.",
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "bytes": 52210,
+      "sha256": "edeea87bdaaafb374303d7d31c21f0057e57e3645ebdaaf8b87be957b2112f54"
+    },
+    {
+      "path": "src/NeversoftMultitool/Resources/Explore.en-US.json",
+      "bytes": 48744,
+      "sha256": "3ce66472030cfc83cd7aefaa12410346d6e620b28b6a5dcbfc851f2f60ead8b9"
+    }
+  ],
+  "callables": [
+    {
+      "name": "LoadExploreArchiveAsync(string, BrowserSnapshot)",
+      "inputs": "Existing source path and admitted BrowserSnapshot; E discovered entries and source-name length S.",
+      "change": "Unsupported, empty and found statuses retain complete resource keys. Path.GetFileName, count predicate, source scope and existing publication order are unchanged.",
+      "time": "Existing scan/probe/sort/publication costs are unchanged. At each existing status event, capture at most two arguments; formatting is O(S + decimal count length), repeated by the existing owner on language changes.",
+      "space": "Existing filename strings and at most two captured arguments; count boxing and the existing copied argument array remain small per-event allocations. No media payload copy, source owner, worker, timer or cache is added.",
+      "externalCosts": "Existing catalog formatting, serialized status publication and eventual language refresh; no additional I/O or archive operation."
+    },
+    {
+      "name": "ReportConversionFailure(ScopedWindowWorkflowServices, Exception)",
+      "inputs": "Original error-message length M and the existing immutable job/pane status scope.",
+      "change": "Retain error.Message as one resource argument after the unchanged trace and disposed guard.",
+      "time": "O(M) formatting at the existing event and subsequent language refresh; error reporting/cancellation ordering unchanged.",
+      "space": "One existing immutable message string plus the fixed one-argument copied array/rendered text; the exception itself is not newly retained.",
+      "externalCosts": "Original TraceError and scoped UI publication only."
+    }
+  ],
+  "resourceCatalog": {
+    "newCompleteEnglishMessages": 4,
+    "addedUtf8Bytes": 256,
+    "loading": "Existing embedded Explore catalog and localization owner; no new loader or resource framework."
+  },
+  "review": {
+    "skill": "C:/Users/mmc99/.codex/skills/winui-code-review/SKILL.md",
+    "phase": "Post-build changed-scope review",
+    "findings": [],
+    "checks": "Complete resource messages and fixed argument counts; existing captured scope, trace, disposal checks and event order retained. No XAML, binding, accessibility, theme, security or worker changes. Existing five Windows diagnostics in the affected file remain outside the changed hunks."
+  },
+  "qualification": {
+    "sdkInvokedByRootQualification": true,
+    "appOnlyBuilds": 2,
+    "buildProjectReferences": false,
+    "buildSummaries": {
+      "portable-full": {
+        "warnings": 313,
+        "errors": 0
+      },
+      "windows-full": {
+        "warnings": 293,
+        "errors": 0
+      }
+    },
+    "changedHunkDiagnostics": {
+      "portable-full": [],
+      "windows-full": []
+    },
+    "physicalPdbDocuments": {
+      "portable": 1978,
+      "windows": 2123
+    },
+    "embeddedCatalogBytes": 48744,
+    "testsInvoked": false,
+    "guiInvoked": false,
+    "nativeInvoked": false,
+    "newTestCases": 0,
+    "receipt": "docs/validation/video-status-localization-20261023.json",
+    "remaining": "Live language-switch/status acceptance and existing application acceptance, fidelity, quality, platform and release gates. No GUI pass claimed."
+  },
+  "preservation": {
+    "readmeSha256": "7084c3610e3e5e9498cf3fe6a68535008b54b7bd13d2c4fdd9403b1efd1b425d",
+    "gitIndexSha256": "d1fb4faa5b4c13ae174f268bce3d5d6d703333aad800a067df9e36488e3f4385",
+    "indexReadmeAndFourInheritedStagedDeletionsUnchanged": true,
+    "pinChanged": false,
+    "commitRule": "Scoped git commit --only excludes inherited staged deletions and unrelated changes; final preservation is checked after the commit."
+  },
+  "qualifiedUtc": "2026-10-23T11:30:28.373010+00:00"
+}

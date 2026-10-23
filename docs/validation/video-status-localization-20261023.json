@@ -1,0 +1,195 @@
+{
+  "schemaVersion": 1,
+  "qualifiedUtc": "2026-10-23T11:30:28.373010+00:00",
+  "status": "APP_PORTABLE_WINDOWS_BUILD_AND_RESOURCE_CORRESPONDENCE_QUALIFIED_GUI_ACCEPTANCE_OPEN",
+  "pathsRelativeTo": "C:/dev/Multitool/NeversoftMultitool",
+  "sourceBaseCommit": "c2e9757c8e7a85bd6a82fde46641e581ad49dacd",
+  "sharedPin": "4d4f00b424c1f79152168516f29eab363f6f5585",
+  "scope": "Four complete Video status messages use the existing captured Shared workflow authority and immutable filename/count/raw-error arguments. Source, parser, decoder, picker, cancellation, publication, conversion and retirement contracts are unchanged.",
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "bytes": 52210,
+      "sha256": "edeea87bdaaafb374303d7d31c21f0057e57e3645ebdaaf8b87be957b2112f54"
+    },
+    {
+      "path": "src/NeversoftMultitool/Resources/Explore.en-US.json",
+      "bytes": 48744,
+      "sha256": "3ce66472030cfc83cd7aefaa12410346d6e620b28b6a5dcbfc851f2f60ead8b9"
+    }
+  ],
+  "builds": {
+    "portable-full": {
+      "framework": "net10.0",
+      "analyzerProfile": "Full",
+      "warnings": 313,
+      "errors": 0,
+      "callerSeconds": 202.04024030000437,
+      "verifiedPhysicalSourceDocuments": 1978,
+      "virtualGeneratedSourceDocuments": 2040,
+      "requiredSourceOccurrences": 1,
+      "assembly": "src/NeversoftMultitool/bin/Release/net10.0/NeversoftMultitool.dll",
+      "assemblySha256": "5f96ffa1997f1ccc22fe1b3e0ff5c974abe84c6aaf4739796a9b1437da7bfecb",
+      "pdbSha256": "52b9093059bb6ee062a8caf71bb11b47cabd31008d2e0542198b531769e7d767",
+      "embeddedCatalog": {
+        "sha256": "3ce66472030cfc83cd7aefaa12410346d6e620b28b6a5dcbfc851f2f60ead8b9",
+        "name": "NeversoftMultitool.Explore.en-US.json",
+        "bytes": 48744
+      }
+    },
+    "windows-full": {
+      "framework": "net10.0-windows10.0.19041.0",
+      "analyzerProfile": "Full",
+      "warnings": 293,
+      "errors": 0,
+      "callerSeconds": 270.03104829997756,
+      "verifiedPhysicalSourceDocuments": 2123,
+      "virtualGeneratedSourceDocuments": 2076,
+      "requiredSourceOccurrences": 2,
+      "assembly": "src/NeversoftMultitool/bin/Release/net10.0-windows10.0.19041.0/win-x64/NeversoftMultitool.dll",
+      "assemblySha256": "0c47ea668bf4f7e46cf053fa235a861af6854f713cee37e185dadeb5f0deae4a",
+      "pdbSha256": "6f316f458c739957aaf10d075b34553a04b1c31995906dff133737ed8f75cb56",
+      "embeddedCatalog": {
+        "bytes": 48744,
+        "name": "NeversoftMultitool.Explore.en-US.json",
+        "sha256": "3ce66472030cfc83cd7aefaa12410346d6e620b28b6a5dcbfc851f2f60ead8b9"
+      }
+    }
+  },
+  "catalogValidation": {
+    "uniqueCatalogKeys": 752,
+    "resources": {
+      "Status.VideoArchiveUnsupported": {
+        "argumentCount": 1,
+        "text": "{0}: unsupported archive."
+      },
+      "Status.VideoArchiveEmpty": {
+        "argumentCount": 1,
+        "text": "{0}: no video entries."
+      },
+      "Status.VideoArchiveFound": {
+        "argumentCount": 2,
+        "text": "Found {0} video entries in {1}."
+      },
+      "Status.VideoConversionFailed": {
+        "argumentCount": 1,
+        "text": "Video conversion failed: {0}"
+      }
+    }
+  },
+  "affectedFileDiagnostics": {
+    "portable-full": [],
+    "windows-full": [
+      "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\App\\Tabs\\VideoConverterTab.xaml.cs(149,9): warning IDE0011: Add braces to 'if' statement. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0011) [C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\NeversoftMultitool.csproj::TargetFramework=net10.0-windows10.0.19041.0]",
+      "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\App\\Tabs\\VideoConverterTab.xaml.cs(313,28): warning S8949: Pass the 'this._conversionSnapshot.CancellationToken' to this method to allow cancellation of the operation, or use 'CancellationToken.None' to opt out explicitly. [C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\NeversoftMultitool.csproj::TargetFramework=net10.0-windows10.0.19041.0]",
+      "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\App\\Tabs\\VideoConverterTab.xaml.cs(335,19): warning S4136: All 'LoadExploreFolderAsync' method overloads should be adjacent. [C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\NeversoftMultitool.csproj::TargetFramework=net10.0-windows10.0.19041.0]",
+      "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\App\\Tabs\\VideoConverterTab.xaml.cs(363,9): warning IDE0011: Add braces to 'if' statement. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0011) [C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\NeversoftMultitool.csproj::TargetFramework=net10.0-windows10.0.19041.0]",
+      "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\App\\Tabs\\VideoConverterTab.xaml.cs(381,9): warning IDE0011: Add braces to 'if' statement. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0011) [C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\NeversoftMultitool.csproj::TargetFramework=net10.0-windows10.0.19041.0]"
+    ]
+  },
+  "changedHunkDiagnostics": {
+    "portable-full": [],
+    "windows-full": []
+  },
+  "retainedDependencies": {
+    "files": 16,
+    "pairs": 8,
+    "allProducerHashesUnchanged": true,
+    "portableDeploymentFilesCompared": 10,
+    "windowsDeploymentFilesCompared": 16,
+    "buildProjectReferences": false,
+    "sourcePdbProofRetainedFrom": "docs/validation/pvr-bon-qualification-20261022.json",
+    "windowsSourcePdbProof": "docs/validation/waveform-seek-center-20261022.json"
+  },
+  "processClosure": {
+    "wholeBatchSeconds": 505.75868189998437,
+    "phaseCallers": 4,
+    "exitCode": 0,
+    "terminal": true,
+    "outputsClosed": true,
+    "timedOut": false,
+    "cleanupFailure": null,
+    "outerLimitSeconds": 900
+  },
+  "admission": {
+    "priority": "Normal",
+    "isolated": true,
+    "analyzerProfile": "Full",
+    "maxNodes": 1,
+    "compilerParallel": false,
+    "minPhysicalGiB": 1,
+    "minCurrentCommitHeadroomGiB": 4,
+    "locked": true,
+    "noRestore": true,
+    "buildProjectReferences": false,
+    "outerSeconds": 900
+  },
+  "review": {
+    "skill": "C:/Users/mmc99/.codex/skills/winui-code-review/SKILL.md",
+    "phase": "Post-build changed-scope review",
+    "findings": [],
+    "checks": "Complete resource messages and fixed argument counts; existing captured scope, trace, disposal checks and event order retained. No XAML, binding, accessibility, theme, security or worker changes. Existing five Windows diagnostics in the affected file remain outside the changed hunks."
+  },
+  "tests": {
+    "newTestsAdded": 0,
+    "testsExecuted": 0,
+    "reason": "Reversible presentation/resource adoption; existing workflow cohorts were not repeated. This receipt establishes build/source/resource correspondence only."
+  },
+  "preservation": {
+    "indexBeforeScopedCommitSha256": "d1fb4faa5b4c13ae174f268bce3d5d6d703333aad800a067df9e36488e3f4385",
+    "readmeSha256": "7084c3610e3e5e9498cf3fe6a68535008b54b7bd13d2c4fdd9403b1efd1b425d",
+    "fourInheritedStagedDeletions": [
+      "tools/corpus/SampleGenerator/SampleGeneratorBuildOperations.cs",
+      "tools/corpus/SampleGenerator/SampleGeneratorDiscOperations.cs",
+      "tools/corpus/SampleGenerator/SampleGeneratorTypes.cs",
+      "tools/corpus/SampleGenerator/SampleGeneratorXboxIsoOperations.cs"
+    ],
+    "unrelatedTrackedDirty": 191,
+    "unrelatedStatusEntries": 313,
+    "unrelatedStatusSha256": "c40ba5ad75d323d66642114e4f14ba0d7364b9c793adbacb7c4d061baf850fec",
+    "unrelatedIndexEntriesSha256": "495ca216cf8f31916654e4e8dde89cffdb6e3e5ba83408965b0bdec5209228cc",
+    "unrelatedWorkingBytesSha256": "a882adfe8843f2e4fbf414ff744bf1d8c51ed00f71370cf4b014b9171194ed79",
+    "recordedAndWorkingSharedPinUnchanged": true,
+    "commitScope": "Only the two source/catalog files, cost record and this receipt; inherited staged deletions excluded by git commit --only."
+  },
+  "records": [
+    {
+      "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-video-status-localization-20261023/controls-execution-r1/plan.json",
+      "bytes": 20836,
+      "sha256": "bf7f96cece1f9299b6c25c44755bd96355612fdb375b95ec4b81840e2c786265"
+    },
+    {
+      "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-video-status-localization-20261023/root-grant-r1.json",
+      "bytes": 985,
+      "sha256": "c2f87e593ddb9e5f6aabba05665f4638beab08f273c6e9c2c76822413a281e6f"
+    },
+    {
+      "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-video-status-localization-20261023/actual-r1/qualification.json",
+      "bytes": 7701,
+      "sha256": "68163bc84daa5ebdb135185b2ed27f5c88e4479380c18417573857c3a82c2e56"
+    },
+    {
+      "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-video-status-localization-20261023/actual-r1/portable-full-binding.json",
+      "bytes": 809,
+      "sha256": "41a9a62c4c37a77d7be5319fe07651ee43005a4a810f55de1f586187ce5a5712"
+    },
+    {
+      "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-video-status-localization-20261023/actual-r1/windows-full-binding.json",
+      "bytes": 1057,
+      "sha256": "4f836b8d363208c5f7ab80bdd973fa9924406267f2ee3d7e58bbb6c8f4867e10"
+    },
+    {
+      "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/nmt-video-status-localization-20261023/actual-r1/whole-batch-result.json",
+      "bytes": 890,
+      "sha256": "82ae87251112cf51869fb17f0c022cacd95d43affef65839e82881ce89dc72b9"
+    }
+  ],
+  "limits": [
+    "Live language switching and status presentation require GUI acceptance.",
+    "No new test execution, media decoding, playback, waveform, render or GUI evidence was produced by this batch.",
+    "The 313/293 existing warnings remain; no whole-application zero-warning or release claim.",
+    "App-only builds retain qualified dependency producers; this is not a clean locked recursive build or publish."
+  ],
+  "guiAccepted": false,
+  "releaseReady": false
+}
