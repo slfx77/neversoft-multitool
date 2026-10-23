@@ -1,6 +1,9 @@
 using System.Security.Cryptography;
+using System.Text;
 using JetBrains.Annotations;
+using NeversoftMultitool.Core.Formats;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.BinaryIO;
@@ -12,6 +15,14 @@ namespace NeversoftMultitool.Core.BinaryIO;
 internal static class TransactionalOutputFile
 {
     private const int ComparisonBufferSize = 64 * 1024;
+    private const int TextBufferSize = 8192;
+    private const int TextCharactersPerChunk = TextBufferSize / 4;
+
+    /// <summary>Marks only unfinished Shared text-output cleanup, after its explicit retry has failed.</summary>
+    internal const string TextRetirementDataKey = "TransactionalOutputFile.TextRetirement";
+
+    /// <summary>Preserves the independent cleanup failure without replacing the original text-output error.</summary>
+    internal const string TextCleanupFailureDataKey = "TransactionalOutputFile.TextCleanupFailure";
 
     internal static void RejectSourceAliases(
         string outputPath,
@@ -241,6 +252,14 @@ internal static class TransactionalOutputFile
         }
     }
 
+    /// <summary>Publishes complete text through Shared staging with the existing source policy and Move semantics.</summary>
+    /// <param name="outputPath">The destination directory entry, resolved before staging.</param>
+    /// <param name="contents">Fully materialized text encoded as strict UTF-8 without a byte-order mark.</param>
+    /// <param name="sourcePaths">Protected original paths checked before work and immediately before publication.</param>
+    /// <param name="cancellationToken">Cancels encoding, staging and publication; no check follows a successful Move.</param>
+    /// <exception cref="Exception">The original validation, encoding, I/O or cancellation failure propagates.</exception>
+    /// <remarks>Only an 8 KiB encoding buffer is added. Failed cleanup owns the output stream and exact sibling
+    /// stage, never the already materialized text's original source. Generic path and external writers are unchanged.</remarks>
     internal static void WriteAllTextTransactionally(
         string outputPath,
         string contents,
@@ -248,11 +267,92 @@ internal static class TransactionalOutputFile
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(contents);
-        WriteTransactionally(
-            outputPath,
-            sourcePaths,
-            temporaryPath => File.WriteAllText(temporaryPath, contents),
-            cancellationToken);
+        ArgumentNullException.ThrowIfNull(sourcePaths);
+        cancellationToken.ThrowIfCancellationRequested();
+        RejectSourceAliasesCore(outputPath, sourcePaths, cancellationToken);
+        // Keep the same resolved parent even if the caller's directory link changes while the stage is written.
+        var fullOutputPath = ResolveReplacementEntryPath(outputPath);
+        ExecuteTextOutputWithRetirement(() => StagedStreamExport.WriteGeneratedAsync(
+            fullOutputPath,
+            (output, token) => WriteTextAsync(output, contents, token),
+            StagedStreamPublicationPolicy.Move,
+            overwrite: true,
+            validateBeforePublish: () => RejectSourceAliasesCore(fullOutputPath, sourcePaths, cancellationToken),
+            cancellationToken: cancellationToken));
+    }
+
+    /// <summary>Runs one text-stage task and retries its marked output cleanup before ordinary caller reporting.</summary>
+    /// <param name="operation">The complete borrowed-text staging task; it transfers no source ownership.</param>
+    /// <exception cref="Exception">The exact original failure propagates, with retained output cleanup if retry fails.</exception>
+    /// <remarks>Shared cleanup yields before releasing its owners. A synchronous GUI caller must not block
+    /// that continuation on its own context or scheduler. Only this text-stage task is queued when required,
+    /// following AssetInputRetirement's existing synchronous cleanup policy.</remarks>
+    internal static void ExecuteTextOutputWithRetirement([InstantHandle] Func<Task> operation)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        try
+        {
+            if (SynchronizationContext.Current is null && TaskScheduler.Current == TaskScheduler.Default)
+            {
+                operation().GetAwaiter().GetResult();
+            }
+            else
+            {
+                Task.Run(operation).GetAwaiter().GetResult();
+            }
+        }
+        catch (Exception failure)
+        {
+            if (StagedStreamExport.GetOutputRetirement(failure) is { } outputRetirement)
+            {
+                var owner = new MediaInputOwner(outputRetirement);
+                try
+                {
+                    AssetInputRetirement.RetireOwner(owner);
+                }
+                catch (Exception cleanupFailure)
+                {
+                    failure.Data[TextCleanupFailureDataKey] = cleanupFailure;
+                    failure.Data[TextRetirementDataKey] = owner;
+                    // Existing Texture and CLI hosts can retain the same output-only owner before normalizing errors.
+                    failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
+                }
+            }
+            throw;
+        }
+    }
+
+    /// <summary>Finds only text cleanup that still needs an owning host after the explicit retry failed.</summary>
+    /// <param name="failure">The original completed text-stage failure.</param>
+    /// <returns>The exact retained output owner, or null when ordinary failure reporting is safe.</returns>
+    internal static IAsyncDisposable? GetPendingTextRetirement(Exception failure) =>
+        failure.Data[TextRetirementDataKey] as IAsyncDisposable;
+
+    /// <summary>Encodes borrowed complete text through one bounded buffer without closing the Shared-owned stream.</summary>
+    /// <param name="output">The writable sibling stage owned by Shared.</param>
+    /// <param name="contents">Original complete text, borrowed for this synchronous facade's duration.</param>
+    /// <param name="cancellationToken">Cancels between encoding chunks and during each output write.</param>
+    /// <returns>Completion after every encoded byte has been written; Shared flushes and closes before Move.</returns>
+    /// <exception cref="EncoderFallbackException">The text contains an invalid UTF-16 sequence.</exception>
+    /// <exception cref="Exception">The original output or cancellation failure propagates.</exception>
+    private static async Task WriteTextAsync(Stream output, string contents, CancellationToken cancellationToken)
+    {
+        var encoder = new UTF8Encoding(false, true).GetEncoder();
+        var buffer = new byte[TextBufferSize];
+        var remaining = contents.AsMemory();
+        bool completed;
+        do
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var characters = Math.Min(remaining.Length, TextCharactersPerChunk);
+            encoder.Convert(remaining.Span[..characters], buffer.AsSpan(), characters == remaining.Length,
+                out var consumed, out var written, out completed);
+            remaining = remaining[consumed..];
+            if (written != 0)
+            {
+                await output.WriteAsync(buffer.AsMemory(0, written), cancellationToken).ConfigureAwait(false);
+            }
+        } while (!completed || !remaining.IsEmpty);
     }
 
     private static bool ExistingFilesHaveIdenticalContents(

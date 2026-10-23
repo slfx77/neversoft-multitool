@@ -1,6 +1,8 @@
 using System.CommandLine;
 using System.CommandLine.Invocation;
 using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.Operations;
 using NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Media.Processes;
 
@@ -86,6 +88,72 @@ public sealed class MeshExportCliRetirementTests
             if (primary.Data[MeshExportCliOptions.PendingRetirementDataKey] is IAsyncDisposable retained)
             {
                 await retained.DisposeAsync();
+            }
+        }
+    }
+
+    /// <summary>The existing root action boundary retains a failed text stage before ordinary command normalization and retries before any new action.</summary>
+    /// <param name="aggregate">Whether Shared's complete failure is an aggregate rather than the original I/O error alone.</param>
+    /// <returns>Completion after a failed retry, normal retry and later action preserve the original command result.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CommandRetainsTextOutputAndRetriesBeforeAdmittingNextAction(bool aggregate)
+    {
+        var permitRetirement = false;
+        var cleanup = new IOException("The original text stage is still retiring.");
+        var output = new BlendModelExporterRetirementTestOwner(() =>
+        {
+            if (!permitRetirement)
+            {
+                throw cleanup;
+            }
+            return ValueTask.CompletedTask;
+        });
+        var original = new IOException("Original failed text publication.");
+        original.Data[StagedStreamExport.OutputRetirementDataKey] = output;
+        Exception primary = aggregate ? new AggregateException("Complete stage failure.", original) : original;
+        var actions = 0;
+        var command = new Command("text-retirement");
+        command.SetAction((_, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            actions++;
+            if (actions == 1)
+            {
+                TransactionalOutputFile.ExecuteTextOutputWithRetirement(() => Task.FromException(primary));
+            }
+            return Task.FromResult(17);
+        });
+        MeshExportCliOptions.RetainPendingRetirements(command);
+        var parsed = command.Parse([]);
+        Assert.Empty(parsed.Errors);
+        var action = Assert.IsAssignableFrom<AsynchronousCommandLineAction>(command.Action);
+        try
+        {
+            var first = await Assert.ThrowsAnyAsync<Exception>(() =>
+                action.InvokeAsync(parsed, TestContext.Current.CancellationToken));
+            Assert.Same(primary, first);
+            Assert.NotNull(TransactionalOutputFile.GetPendingTextRetirement(first));
+            Assert.Equal((1, 0, 1), (output.Attempts, output.Completed, actions));
+
+            var blocked = await Assert.ThrowsAsync<IOException>(() =>
+                action.InvokeAsync(parsed, TestContext.Current.CancellationToken));
+            Assert.Same(cleanup, blocked);
+            Assert.Equal((2, 0, 1), (output.Attempts, output.Completed, actions));
+
+            permitRetirement = true;
+            Assert.Equal(17, await action.InvokeAsync(parsed, TestContext.Current.CancellationToken));
+            Assert.Equal((3, 1, 2), (output.Attempts, output.Completed, actions));
+            Assert.Equal(17, await action.InvokeAsync(parsed, TestContext.Current.CancellationToken));
+            Assert.Equal((3, 1, 3), (output.Attempts, output.Completed, actions));
+        }
+        finally
+        {
+            permitRetirement = true;
+            if (TransactionalOutputFile.GetPendingTextRetirement(primary) is { } pending)
+            {
+                await pending.DisposeAsync();
             }
         }
     }

@@ -1,4 +1,5 @@
 using System.CommandLine;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.N64;
 using Spectre.Console;
@@ -85,11 +86,12 @@ public static class N64AudioFxInspectCommand
                 "classified conservatively; all other bytecode and cue ownership remain unresolved)");
             return 0;
         }
-        catch (Exception ex) when (ex is InvalidDataException
+        catch (Exception ex) when (TransactionalOutputFile.GetPendingTextRetirement(ex) is null &&
+                                   ex is (InvalidDataException
                                        or IOException
                                        or UnauthorizedAccessException
                                        or ArgumentException
-                                       or NotSupportedException)
+                                       or NotSupportedException))
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;
