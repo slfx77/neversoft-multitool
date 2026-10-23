@@ -14,7 +14,7 @@ namespace NeversoftMultitool.Tests.Core;
 /// </summary>
 public class P8Ps3ChkNamesTests(TestPaths paths)
 {
-    private const string P8Ps3Build = "Tony Hawk's Project 8 (2006-10-5, PS3 - Final)";
+    private const string P8Ps3Build = "Tony Hawk's Project 8 (2006-10-6, PS3 - Final)";
 
     [Fact]
     public void Resource_EveryPairRehashesToItsKey()
@@ -70,6 +70,35 @@ public class P8Ps3ChkNamesTests(TestPaths paths)
         Assert.Equal("standardkeyq.bin.ps3", name);
         Assert.False(P8Ps3ChkNames.TryResolveChkFileName("nothex.CHK", out _));
         Assert.False(P8Ps3ChkNames.TryResolveChkFileName("2B745D86.bin", out _));
+    }
+
+    [Fact]
+    public void RenameChkFiles_RenamesInPlaceOnce_AndNeverOverwrites()
+    {
+        var root = Directory.CreateTempSubdirectory("p8chk-").FullName;
+        try
+        {
+            var anims = Directory.CreateDirectory(Path.Combine(root, "DATA", "ANIMS")).FullName;
+            var streams = Directory.CreateDirectory(Path.Combine(root, "DATA", "STREAMS")).FullName;
+            File.WriteAllText(Path.Combine(anims, "2B745D86.CHK"), "anim");
+            File.WriteAllText(Path.Combine(anims, "nothex.CHK"), "unresolvable");
+            // The proven name is already taken here, so the hash-named file must stay as it is.
+            File.WriteAllText(Path.Combine(streams, "DAA226C5.CHK"), "stream");
+            File.WriteAllText(Path.Combine(streams, "streamall.dat.ps3"), "occupant");
+
+            Assert.Equal((1, 2), P8Ps3ChkNames.RenameChkFiles(root, TestContext.Current.CancellationToken));
+            Assert.Equal("anim", File.ReadAllText(Path.Combine(anims, "standardkeyq.bin.ps3")));
+            Assert.False(File.Exists(Path.Combine(anims, "2B745D86.CHK")));
+            Assert.Equal("stream", File.ReadAllText(Path.Combine(streams, "DAA226C5.CHK")));
+            Assert.Equal("occupant", File.ReadAllText(Path.Combine(streams, "streamall.dat.ps3")));
+
+            // Idempotent: nothing left that can be renamed.
+            Assert.Equal((0, 2), P8Ps3ChkNames.RenameChkFiles(root, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [CorpusFact]
