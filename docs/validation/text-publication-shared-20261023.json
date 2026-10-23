@@ -1,0 +1,529 @@
+{
+  "schemaVersion": 1,
+  "qualifiedUtc": "2026-10-23T15:25:35.9450604+00:00",
+  "status": "QUALIFIED_SCOPED_TEXT_PUBLICATION_R1_RUNTIME_R2_TESTS",
+  "pathsRelativeTo": "C:/dev/Multitool/NeversoftMultitool",
+  "sourceBaseCommit": "b60d519028649e61d2a777351012b44342fc8717",
+  "runtimeCommit": "8fc33865484ffff34f9e2a4e09b80b4b6be1e10f",
+  "sharedPin": "4d4f00b424c1f79152168516f29eab363f6f5585",
+  "scope": "Only complete-text/JSON publication adopts pinned Shared staging. Source aliases, strict UTF-8/no BOM, Move/overwrite, cancellation, original failure and existing Texture/CLI retirement hosts are preserved. Generic/path/external writers, Program, facade and Texture host source are unchanged.",
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/BinaryIO/TransactionalOutputFile.cs",
+      "bytes": 24390,
+      "sha256": "70ffbcf0e011beb1641d20ffe33d826daa3dcb5649b71bbaaf31149d21b329dc"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/MeshExportCliOptions.cs",
+      "bytes": 27185,
+      "sha256": "871d9c42e924c8d99320d8520eb87a41f0030048bf68c43ac44ebab082eb7f9d"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioInspectCommand.cs",
+      "bytes": 4602,
+      "sha256": "a38d88b14506a0093c9d54c7320f33f323bdd9dda2b2b8458bef2212511ce711"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioFxInspectCommand.cs",
+      "bytes": 4443,
+      "sha256": "6b92e1fd936523e34d278f5780638d7fa94aea712176aa398f00537df8166e01"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioRuntimeInspectCommand.cs",
+      "bytes": 4864,
+      "sha256": "97202ad5b5fd80aa0d782ea86750e1f6c3934c3a0be3f28490ce71811bb6f97a"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64SfxInspectCommand.cs",
+      "bytes": 8716,
+      "sha256": "d0c163c8ac1a60775e7a72d41f92a92d412f0fd44b3ef7ca52b2863a031e40dc"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/SourceSafeOutputFileTests.cs",
+      "bytes": 10813,
+      "sha256": "876707794a940dad6f94d0ab84ae04336c257fcb67cc07be911f844e2ca2b0e2",
+      "r1Sha256": "60edffccc80d6a509c092fd5cd10138e7d526cee7c3716fca8c435f4bdbf3cf8",
+      "r1Bytes": 10746,
+      "currentProducer": "R2_QUALIFIED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/SourceSafeOutputSnapshotTests.cs",
+      "bytes": 8670,
+      "sha256": "2b4acb143a26f1a7636d8b5b90ab206cb690fffce5c3f6f048925fb718091272"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/BinaryIO/TransactionalOutputRetirementTests.cs",
+      "bytes": 16099,
+      "sha256": "c102192183b04ecd9b8e6222325c0acd34fc2f881fc7c8183ae5f8dfd8ee6ec4"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/MeshExportCliRetirementTests.cs",
+      "bytes": 8538,
+      "sha256": "125375399bd889aad4e41edd0ad65c59939243e7b8710a60938cd68e527714ed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/SourceSafeOutputTestContext.cs",
+      "bytes": 1674,
+      "sha256": "a839c0f729c1c6c439d9991c34ecafd1fa6bb544d3daf5928ad9932f349e5790"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/SourceSafeOutputTestSources.cs",
+      "bytes": 1784,
+      "sha256": "bc4a27483dc345f7697432b59a7cde287ff865b8938571377bd1278b286e1320"
+    }
+  ],
+  "builds": {
+    "portable-full": {
+      "framework": "net10.0",
+      "analyzerProfile": "Full",
+      "warnings": 313,
+      "errors": 0,
+      "callerSeconds": 189.3456505999202,
+      "verifiedPhysicalSourceDocuments": 1978,
+      "virtualGeneratedSourceDocuments": 2040,
+      "requiredSourceOccurrences": 9,
+      "assemblySha256": "6d13c88d212a452e799b8a25306055cfc497bdca0e7e59e13e6d50802ef25964",
+      "pdbSha256": "8afe8f3f2170b33771321a54afbe6ad60a21c41016ffb1b52319e32102e9c079",
+      "embeddedCatalog": {
+        "bytes": 48744,
+        "name": "NeversoftMultitool.Explore.en-US.json",
+        "sha256": "3ce66472030cfc83cd7aefaa12410346d6e620b28b6a5dcbfc851f2f60ead8b9"
+      },
+      "changedHunkDiagnostics": [],
+      "normalProcessClosure": true,
+      "sourceGeneration": "R1"
+    },
+    "tests-full": {
+      "framework": "net10.0",
+      "analyzerProfile": "Full",
+      "warnings": 644,
+      "errors": 0,
+      "callerSeconds": 159.90920629992615,
+      "verifiedPhysicalSourceDocuments": 1429,
+      "virtualGeneratedSourceDocuments": 1,
+      "requiredSourceOccurrences": 6,
+      "assemblySha256": "0aa16bb135f376d4b0a1c0f1513659c47bfc5e06dad3dbff60365b75ff7bbc3c",
+      "pdbSha256": "725545a4d1ecf95a03ef3b2441920b9291e2cb77b6e3a5dc2da95475522356e8",
+      "embeddedCatalog": null,
+      "changedHunkDiagnostics": [],
+      "normalProcessClosure": true,
+      "sourceGeneration": "R2"
+    },
+    "windows-full": {
+      "framework": "net10.0-windows10.0.19041.0",
+      "analyzerProfile": "Full",
+      "warnings": 293,
+      "errors": 0,
+      "callerSeconds": 286.266094300081,
+      "verifiedPhysicalSourceDocuments": 2123,
+      "virtualGeneratedSourceDocuments": 2076,
+      "requiredSourceOccurrences": 9,
+      "assemblySha256": "3ff8e816bd825822ccaf197d4501665d693280f8066fa63bf429c41d7808b153",
+      "pdbSha256": "89002cc5244c22689c406d5acdccc4a84cc767444fb933aebf6de48c1677e907",
+      "embeddedCatalog": {
+        "name": "NeversoftMultitool.Explore.en-US.json",
+        "bytes": 48744,
+        "sha256": "3ce66472030cfc83cd7aefaa12410346d6e620b28b6a5dcbfc851f2f60ead8b9"
+      },
+      "changedHunkDiagnostics": [],
+      "normalProcessClosure": true,
+      "sourceGeneration": "R1"
+    }
+  },
+  "tests": {
+    "distinctAcceptedCases": 34,
+    "distinctAcceptedMethods": 28,
+    "totalCaseExecutions": 36,
+    "failed": 0,
+    "skipped": 0,
+    "newCasesComparedWithInitialSource": 17,
+    "newMethodsComparedWithInitialSource": 11,
+    "retainedR1Cases": 32,
+    "retainedR1Methods": 27,
+    "freshR2Cases": 2,
+    "freshR2Methods": 1,
+    "r1HistoricalExecution": {
+      "cases": 34,
+      "methods": 28,
+      "xmlSha256": "a828849f6d253dba4da994d799b154af7d9da56c7528afb1832ee2252abf1c85"
+    },
+    "r2CurrentExecution": {
+      "cases": 2,
+      "methods": 1,
+      "xmlSha256": "276178aee1bef11faec879ab85aea6a37fd5f7776848098d6dd0012e544baf52",
+      "methodCases": {
+        "NeversoftMultitool.Tests.CLI.SourceSafeOutputFileTests.WriteAllTextTransactionally_DoesNotRequireCallerContextPumping": 2
+      }
+    },
+    "exactMethodMultiplicityVerified": true,
+    "normalLeaseReleasedBothRuns": true,
+    "selectionSource": "TestOutput/nmt-text-publication-shared-20261023/source-inventory.json",
+    "classes": [
+      "NeversoftMultitool.Tests.CLI.SourceSafeOutputFileTests",
+      "NeversoftMultitool.Tests.CLI.SourceSafeOutputSnapshotTests",
+      "NeversoftMultitool.Tests.Core.BinaryIO.TransactionalOutputRetirementTests",
+      "NeversoftMultitool.Tests.CLI.MeshExportCliRetirementTests"
+    ],
+    "limit": "32unchanged R1 cases plus2current-source R2 theory cases support34distinct/28methods; R1 executed34 and R2 executed2. There was no fresh whole34rerun after the isolated test-only repair."
+  },
+  "retainedDependencies": {
+    "filesPlanned": 16,
+    "pairsPlanned": 8,
+    "allProducerHashesUnchanged": true,
+    "normalFileListDeploymentsCompared": 38,
+    "currentAppToTestsDllPdbVerified": true,
+    "buildProjectReferences": false,
+    "proofRetainedFrom": [
+      "docs/validation/pvr-bon-qualification-20261022.json",
+      "docs/validation/waveform-seek-center-20261022.json",
+      "docs/validation/video-status-localization-20261023.json"
+    ],
+    "noManualProductCopy": true,
+    "r2NormalDeploymentComparisons": 12
+  },
+  "processClosure": {
+    "runs": 2,
+    "bothAllPhaseOwnersTerminal": true,
+    "bothOutputsClosed": true,
+    "bothTestLeasesNormallyReleased": true,
+    "bothPersistentRootWindowsReturned": true,
+    "bothMatchingHoldsRemoved": true,
+    "timedOut": false,
+    "killedOwnedTree": false,
+    "cleanupFailures": [],
+    "r1RawExitCode": 1,
+    "r1RawPassed": false,
+    "r1Reason": "Only historical S6966; preserved unchanged.",
+    "r2RawExitCode": 0,
+    "r2RawPassed": true,
+    "r1WholeWorkerSeconds": 736.63413,
+    "r2WholeWorkerSeconds": 199.195084,
+    "scope": "Normal return is supported by worker, supervisor and activation records, not process exit alone."
+  },
+  "admissionPlanned": {
+    "priority": "Normal",
+    "isolated": true,
+    "analyzerProfile": "Full",
+    "fixedMachineSlots": 2,
+    "maxNodes": 1,
+    "compilerParallel": false,
+    "minPhysicalGiB": 1,
+    "minCurrentCommitHeadroomGiB": 4,
+    "locked": true,
+    "noRestore": true,
+    "buildProjectReferences": false,
+    "maximumRootSeconds": 2100,
+    "deadlineMarginsSeconds": {
+      "wrapperBeforePhase": 60,
+      "phaseBeforeExpiry": 240,
+      "wholeBeforeExpiry": 120,
+      "rootBeforeExpiry": 30,
+      "childCleanup": 20
+    },
+    "timeoutMinutesMeans": "Pinned wrapper slot/memory admission only; real wrapper watchdog reuses existing owned-process helper."
+  },
+  "review": {
+    "skill": "C:/Users/mmc99/.codex/skills/winui-code-review/SKILL.md",
+    "phase": "Source and actual Full changed-hunk review complete for this scoped migration; no current findings.",
+    "sourceStaticFindings": [],
+    "independentSourceReview": "Root and next-consumer reviews found no production/source-ownership blocker. No XAML/control/theme/binding changes.",
+    "postBuildFindings": [
+      {
+        "cohort": "R1",
+        "code": "S6966",
+        "path": "tests/NeversoftMultitool.Tests/CLI/SourceSafeOutputFileTests.cs",
+        "line": 218,
+        "message": "Await ReadAllBytesAsync instead.",
+        "repair": "Await ReadAllBytesAsync(output, TestContext.Current.CancellationToken) inside the same async theory; expected bytes, context and cleanup assertions unchanged.",
+        "repairSha256": "876707794a940dad6f94d0ab84ae04336c257fcb67cc07be911f844e2ca2b0e2",
+        "qualification": "Repaired source bound by R2 Tests Full (644warnings/0errors, no changed-hunk diagnostics); both affected theory variants pass."
+      }
+    ],
+    "checks": "Strict bounded UTF-8/no BOM; both source-alias gates and pinned parent; default scheduler/context boundary; original error/cancellation identity; output-before-stage owner and both existing host projections. Synchronous blocking remains.",
+    "actualCurrentChangedHunkDiagnostics": [],
+    "remainingReviewLimits": "No new GUI/real-game/performance/platform/release acceptance; synchronous I/O remains."
+  },
+  "preservation": {
+    "sourcePreparationVerified": true,
+    "rawIndexBeforeQualificationSha256": "5a872546fede7993899d0dd14160acb1789e9fbd2ff8ba602f6e45cf575e047a",
+    "readmeSha256": "7084c3610e3e5e9498cf3fe6a68535008b54b7bd13d2c4fdd9403b1efd1b425d",
+    "fourInheritedStagedDeletions": [
+      "tools/corpus/SampleGenerator/SampleGeneratorBuildOperations.cs",
+      "tools/corpus/SampleGenerator/SampleGeneratorDiscOperations.cs",
+      "tools/corpus/SampleGenerator/SampleGeneratorTypes.cs",
+      "tools/corpus/SampleGenerator/SampleGeneratorXboxIsoOperations.cs"
+    ],
+    "inheritedAllUntrackedStatusEntries": 313,
+    "inheritedStatusAndBytesAfterQualificationVerified": "All inherited status/index/README/deletions/pin and current fifteen known source guards verified unchanged; original full byte seals retained without repeating a broad inherited-payload rehash.",
+    "indexAfterQualificationVerified": true,
+    "recordedAndWorkingSharedPinUnchangedAfterQualification": true,
+    "afterScopedCommitVerified": true,
+    "commitScope": "Only root-approved12source/test paths and scoped final records, using exact paths; inherited staging and README excluded.",
+    "afterR1SourceRepairStatusIndexREADMEVerified": true,
+    "afterR2QualificationVerified": true,
+    "proof": "Root-reviewed controls-r2 current baseline retains325 entries including313 inherited entries, exact raw index/README/deletions and Shared pin. No broad inherited payload rehash repeated."
+  },
+  "limits": [
+    "Scoped consumer qualification combines unchanged R1 runtime producers/32retained cases with R2 current Tests producer/2fresh theory cases. Raw R1 warning/failure and historical34case execution remain unchanged.",
+    "Synchronous I/O blocking remains; context-capture avoidance is not GUI responsiveness.",
+    "Synthetic marked-owner cases complement pinned Shared storage tests; no new OS fault corpus/native/GUI/real-game acceptance.",
+    "Directory-link tests skip when the host denies links; any skip stays visible and cannot satisfy exact34-all-pass acceptance.",
+    "Existing alias policy is ordinary-use protection, not a hostile filesystem-race guarantee.",
+    "Process exit alone is not normal retirement evidence.",
+    "Historical receipts retain their actual source; no recursive build, platform publish, whole migration/release or advanced-animation closure is implied."
+  ],
+  "runtimeDelivery": {
+    "runtimeCommit": "8fc33865484ffff34f9e2a4e09b80b4b6be1e10f",
+    "sourcePreservationVerified": true,
+    "receipt": "TestOutput/nmt-text-publication-shared-20261023/runtime-delivery-r1.json",
+    "receiptSha256": "04ef7d114b145b75f6982663928c6b158d885d7aa6c4e2c86666a2888ceed835",
+    "documentation": "Document-only follow-up; no self-referential commit hash."
+  },
+  "sourceRecords": [
+    {
+      "path": "TestOutput/nmt-text-publication-shared-20261023/source-inventory.json",
+      "sha256": "9412b4c2afb388489a19d0464a4c0e56424dc98b1cd653ee26b2286be8baebd4"
+    },
+    {
+      "path": "TestOutput/nmt-text-publication-shared-20261023/candidate.patch",
+      "bytes": 38948,
+      "sha256": "20a08921ef436de26b2f33584ccc6fafd956233d17968fa65e88b76170974ef5"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-text-publication-shared-20261023\\test-read-repair-r2.json",
+      "sha256": "701fa87feea4824489e07416c8498f8c1887760a6ce6151f40da61019d9f695c"
+    }
+  ],
+  "recordedUtc": "2026-10-23T15:29:00.374525+00:00",
+  "currentSourceBindingScope": "Twelve exact working source paths; current portable/Windows production is unchanged R1 and current Tests producer is R2. Historical R1 test source and raw failure remain identified separately.",
+  "r1MethodCases": {
+    "NeversoftMultitool.Tests.CLI.SourceSafeOutputFileTests.WriteTransactionally_CancellationAfterStagePreservesDestinationAndCleansTemporaryFile": 1,
+    "NeversoftMultitool.Tests.CLI.SourceSafeOutputFileTests.WriteAllTextTransactionally_RejectsInvalidSurrogatesWithoutPublication": 2,
+    "NeversoftMultitool.Tests.CLI.SourceSafeOutputFileTests.WriteAllTextTransactionally_EncodesSupplementaryLetterAcrossChunkBoundary": 1,
+    "NeversoftMultitool.Tests.CLI.SourceSafeOutputFileTests.WriteTransactionally_ThrowingStagePreservesDestinationAndCleansTemporaryFile": 1,
+    "NeversoftMultitool.Tests.CLI.SourceSafeOutputFileTests.WriteAllTextTransactionally_PreservesStrictUtf8WithoutBom": 2,
+    "NeversoftMultitool.Tests.CLI.SourceSafeOutputFileTests.RejectSourceAliases_ConservativelyRejectsIndependentByteIdenticalFile": 1,
+    "NeversoftMultitool.Tests.CLI.SourceSafeOutputFileTests.WriteAllTextTransactionally_DoesNotRequireCallerContextPumping": 2,
+    "NeversoftMultitool.Tests.CLI.SourceSafeOutputFileTests.WriteAllTextTransactionally_ReplacesDestinationAndCleansTemporaryFile": 1,
+    "NeversoftMultitool.Tests.CLI.SourceSafeOutputFileTests.WriteAllTextTransactionally_PreCancellationPreservesDestinationAndToken": 1,
+    "NeversoftMultitool.Tests.CLI.SourceSafeOutputFileTests.WriteAllTextTransactionally_RejectsProtectedSourceAliases": 2,
+    "NeversoftMultitool.Tests.Core.BinaryIO.TransactionalOutputRetirementTests.TextOutputRetryPreservesOriginalFailureAfterNormalRetirement": 1,
+    "NeversoftMultitool.Tests.Core.BinaryIO.TransactionalOutputRetirementTests.LockedWindowsStageRetainsItsCleanupOwnerUntilUnlocked": 1,
+    "NeversoftMultitool.Tests.Core.BinaryIO.TransactionalOutputRetirementTests.TextOutputRetryRetainsFailedOwnerForExistingHosts": 2,
+    "NeversoftMultitool.Tests.Core.BinaryIO.TransactionalOutputRetirementTests.SuccessfulTransactionInstallsOutputAndRemovesItsStage": 1,
+    "NeversoftMultitool.Tests.Core.BinaryIO.TransactionalOutputRetirementTests.DirectoryAtStagePathPreservesOrdinaryFileOnlyCleanup": 1,
+    "NeversoftMultitool.Tests.Core.BinaryIO.TransactionalOutputRetirementTests.FailedPrerequisiteRetirementPreservesStageAndRetriesInOrder": 1,
+    "NeversoftMultitool.Tests.Core.BinaryIO.TransactionalOutputRetirementTests.OrdinaryWriterFailureCleansStageWithoutChangingDestination": 1,
+    "NeversoftMultitool.Tests.Core.BinaryIO.TransactionalOutputRetirementTests.HeldPrerequisiteKeepsStageUntilItsRetirementCompletes": 1,
+    "NeversoftMultitool.Tests.CLI.SourceSafeOutputSnapshotTests.TextPublicationRechecksAliasesAfterSharedClosesItsStage": 1,
+    "NeversoftMultitool.Tests.CLI.SourceSafeOutputSnapshotTests.PreparedSources_RejectsDirectoryAndFileSymbolicLinkAliases": 1,
+    "NeversoftMultitool.Tests.CLI.SourceSafeOutputSnapshotTests.PreparedSources_ProtectDirectPathsAndRetainConservativeIdenticalContentPolicy": 1,
+    "NeversoftMultitool.Tests.CLI.SourceSafeOutputSnapshotTests.TextPublicationKeepsResolvedParentWhenDirectoryLinkChanges": 1,
+    "NeversoftMultitool.Tests.CLI.SourceSafeOutputSnapshotTests.PreparedSources_EnumeratesFixedBatchOnceAcrossMultipleWrites": 1,
+    "NeversoftMultitool.Tests.CLI.SourceSafeOutputSnapshotTests.PreparedSources_RechecksDestinationAfterStagingAndPreservesSource": 1,
+    "NeversoftMultitool.Tests.CLI.MeshExportCliRetirementTests.CommandRetainsFailedOwnerAndRetriesBeforeAdmittingNextExport": 1,
+    "NeversoftMultitool.Tests.CLI.MeshExportCliRetirementTests.CommandRetainsTextOutputAndRetriesBeforeAdmittingNextAction": 2,
+    "NeversoftMultitool.Tests.CLI.MeshExportCliRetirementTests.ExecutionPreservesPrimaryFailureAfterNormalInputRetirement": 1,
+    "NeversoftMultitool.Tests.CLI.MeshExportCliRetirementTests.CommandPreCancellationDoesNotAdmitExportAction": 1
+  },
+  "r2Followup": {
+    "status": "QUALIFIED_NORMAL_ROOT_RETURN",
+    "sourceRepair": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-text-publication-shared-20261023\\test-read-repair-r2.json",
+      "sha256": "701fa87feea4824489e07416c8498f8c1887760a6ce6151f40da61019d9f695c",
+      "bytes": 976
+    },
+    "sourceRepairPatch": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-text-publication-shared-20261023\\test-read-repair-r2.patch",
+      "sha256": "59a1ec4beac80a5b310674075d17ba86c05db8498a836157fc58a40a0de921a6",
+      "bytes": 618
+    },
+    "currentTestSourceSha256": "876707794a940dad6f94d0ab84ae04336c257fcb67cc07be911f844e2ca2b0e2",
+    "scope": "Only Tests Full/source-PDB/deployed-pair binding and affected async theory2variants. R1 runtime/32unaffected cases retained; no runtime or Shared rebuild and no whole34rerun.",
+    "casesPlanned": 2,
+    "methodsPlanned": 1,
+    "buildSummary": {
+      "warnings": 644,
+      "errors": 0,
+      "affectedFileDiagnostics": [],
+      "changedHunkDiagnostics": []
+    },
+    "binding": {
+      "verifiedSourceFiles": 1429,
+      "pdbReceipt": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-text-publication-shared-20261023\\actual-r2\\tests-full-pdb.json",
+      "assemblySha256": "0aa16bb135f376d4b0a1c0f1513659c47bfc5e06dad3dbff60365b75ff7bbc3c",
+      "pdbSha256": "725545a4d1ecf95a03ef3b2441920b9291e2cb77b6e3a5dc2da95475522356e8",
+      "pdbReceiptSha256": "f83d054000a0b9e4f76427d999e768c6c8d831913daca5f0a2ff8aa78a56d951",
+      "requiredSources": [
+        {
+          "sha256": "876707794A940DAD6F94D0AB84AE04336C257FCB67CC07BE911F844E2CA2B0E2",
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\CLI\\SourceSafeOutputFileTests.cs"
+        },
+        {
+          "sha256": "2B4ACB143A26F1A7636D8B5B90AB206CB690FFFCE5C3F6F048925FB718091272",
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\CLI\\SourceSafeOutputSnapshotTests.cs"
+        },
+        {
+          "sha256": "C102192183B04ECD9B8E6222325C0ACD34FC2F881FC7C8183AE5F8DFD8EE6EC4",
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\Core\\BinaryIO\\TransactionalOutputRetirementTests.cs"
+        },
+        {
+          "sha256": "125375399BD889AAD4E41EDD0AD65C59939243E7B8710A60938CD68E527714ED",
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\CLI\\MeshExportCliRetirementTests.cs"
+        },
+        {
+          "sha256": "A839C0F729C1C6C439D9991C34ECAFD1FA6BB544D3DAF5928AD9932F349E5790",
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\CLI\\SourceSafeOutputTestContext.cs"
+        },
+        {
+          "sha256": "BC4A27483DC345F7697432B59A7CDE287FF865B8938571377BD1278B286E1320",
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\CLI\\SourceSafeOutputTestSources.cs"
+        }
+      ],
+      "embeddedCatalog": null,
+      "virtualGeneratedDocuments": 1,
+      "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\bin\\Release\\net10.0\\NeversoftMultitool.Tests.dll"
+    },
+    "tests": {
+      "cases": 2,
+      "methods": 1,
+      "xml": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-text-publication-shared-20261023\\actual-r2\\cases.xml",
+      "sha256": "276178aee1bef11faec879ab85aea6a37fd5f7776848098d6dd0012e544baf52",
+      "methodCases": {
+        "NeversoftMultitool.Tests.CLI.SourceSafeOutputFileTests.WriteAllTextTransactionally_DoesNotRequireCallerContextPumping": 2
+      }
+    },
+    "normalRootReturn": true,
+    "rawBatchPassed": true,
+    "rootReportedSealedPlanSha256Prefix": "3b15bffe",
+    "originalExpiresUtc": "2026-10-23T15:41:20.855222Z",
+    "rawWorkerConsumerQualified": false,
+    "executionPlanSha256": "c50b36c3081d42197e5dceef279ee97116796e12e5236d5f9bbbcb4d10188d7d"
+  },
+  "finalMergedQualification": {
+    "accepted": true,
+    "distinctPassedCases": 34,
+    "distinctMethods": 28,
+    "totalCaseExecutions": 36,
+    "currentTestProducerSha256": "0aa16bb135f376d4b0a1c0f1513659c47bfc5e06dad3dbff60365b75ff7bbc3c",
+    "currentTestPdbSha256": "725545a4d1ecf95a03ef3b2441920b9291e2cb77b6e3a5dc2da95475522356e8",
+    "noChangedHunkDiagnostics": true,
+    "allOwnersNormallyReturned": true,
+    "note": "Merge32unchanged R1 cases with2current-source R2 cases; retain34/28 R1 execution and its old test-source hash/raw S6966 failure as historical evidence.",
+    "scope": "Only the exact twelve-path text-publication migration and current portable/Windows/Tests producer bindings. No full application completion."
+  },
+  "r1Evidence": {
+    "qualification": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-text-publication-shared-20261023\\actual-r1\\qualification.json",
+      "sha256": "6cfda2a2b88d9f1b09b59dd98db99fe8594f79cdf256c14d7873fbcfdc817ab6",
+      "bytes": 39034
+    },
+    "testAdmission": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-text-publication-shared-20261023\\actual-r1\\test-admission.json",
+      "sha256": "5192f65d2b614c1d4498e64d9c6f60005a783a75aa6f0136c337996833ac4ab6",
+      "bytes": 113
+    },
+    "testXml": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-text-publication-shared-20261023\\actual-r1\\cases.xml",
+      "sha256": "a828849f6d253dba4da994d799b154af7d9da56c7528afb1832ee2252abf1c85",
+      "bytes": 22921
+    },
+    "supervisor": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-text-publication-shared-20261023\\supervisor-r1\\result.json",
+      "sha256": "49f0832a826db3e156ae690b959e4a6ecc7dde67e1ea51d5fdc0c31aa8bc66c8",
+      "bytes": 635
+    },
+    "activation": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-text-publication-shared-20261023\\activation-r1\\result.json",
+      "sha256": "1d134fe184bedf37842f461034cbce6c2809abc2fa6f95428d34a5b2ffa1acd3",
+      "bytes": 241
+    }
+  },
+  "commitState": "Runtime committed; this metadata is a document-only follow-up and does not self-reference its commit.",
+  "r1TestsBuildHistory": {
+    "framework": "net10.0",
+    "analyzerProfile": "Full",
+    "warnings": 645,
+    "errors": 0,
+    "callerSeconds": 167.7818654999137,
+    "verifiedPhysicalSourceDocuments": 1429,
+    "virtualGeneratedSourceDocuments": 1,
+    "requiredSourceOccurrences": 6,
+    "assemblySha256": "85a9b5fcc0601e24d3e46a1f59a683ca2b94a43e9727002f35602ebeaa6dd818",
+    "pdbSha256": "249e9c1c30b8fc2f53e3d2f3007a352e840aafb5ba7f1c45cb51609f7ea1e2c4",
+    "embeddedCatalog": null,
+    "changedHunkDiagnostics": [
+      "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\CLI\\SourceSafeOutputFileTests.cs(218,36): warning S6966: Await ReadAllBytesAsync instead. [C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\NeversoftMultitool.Tests.csproj]"
+    ],
+    "normalProcessClosure": true,
+    "sourceGeneration": "R1"
+  },
+  "r1TestsExecutionHistory": {
+    "plannedCases": 34,
+    "plannedMethods": 28,
+    "newCases": 17,
+    "newMethods": 11,
+    "executedCases": 34,
+    "executedMethods": 28,
+    "failed": 0,
+    "skipped": 0,
+    "xmlSha256": "a828849f6d253dba4da994d799b154af7d9da56c7528afb1832ee2252abf1c85",
+    "exactMethodMultiplicityVerified": true,
+    "normalLeaseReleased": true,
+    "selectionSource": "TestOutput/nmt-text-publication-shared-20261023/source-inventory.json",
+    "classes": [
+      "NeversoftMultitool.Tests.CLI.SourceSafeOutputFileTests",
+      "NeversoftMultitool.Tests.CLI.SourceSafeOutputSnapshotTests",
+      "NeversoftMultitool.Tests.Core.BinaryIO.TransactionalOutputRetirementTests",
+      "NeversoftMultitool.Tests.CLI.MeshExportCliRetirementTests"
+    ],
+    "sourceGeneration": "R1_HISTORICAL",
+    "retainedUnaffectedCases": 32,
+    "retainedUnaffectedMethods": 27,
+    "affectedTheoryR2Pending": "NeversoftMultitool.Tests.CLI.SourceSafeOutputFileTests.WriteAllTextTransactionally_DoesNotRequireCallerContextPumping"
+  },
+  "r1ProcessClosureHistory": {
+    "wholeBatchSeconds": 736.63413,
+    "processOwnersTerminal": true,
+    "outputsClosed": true,
+    "timedOut": false,
+    "cleanupFailure": null,
+    "safeToRelease": true,
+    "rootOwnerWindowReturned": true,
+    "sourceGeneration": "R1",
+    "rawWorkerPassed": false,
+    "rawSupervisorPassed": false,
+    "rawActivationPassed": false,
+    "rawExitCode": 1,
+    "matchingHoldRemoved": true,
+    "failureReasonRetained": "NMT batch failed; retain phase evidence.",
+    "reason": "Only the recorded test S6966 prevented overall R1 acceptance; all builds/34tests and normal closure succeeded. R2 remains pending."
+  },
+  "r2Evidence": {
+    "qualification": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-text-publication-shared-20261023\\actual-r2\\qualification.json",
+      "sha256": "7af2490c02086b420c038081443a40c5a397fe9d789f8c303a86993c4c487c20",
+      "bytes": 12402
+    },
+    "testAdmission": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-text-publication-shared-20261023\\actual-r2\\test-admission.json",
+      "sha256": "5192f65d2b614c1d4498e64d9c6f60005a783a75aa6f0136c337996833ac4ab6",
+      "bytes": 113
+    },
+    "testXml": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-text-publication-shared-20261023\\actual-r2\\cases.xml",
+      "sha256": "276178aee1bef11faec879ab85aea6a37fd5f7776848098d6dd0012e544baf52",
+      "bytes": 2365
+    },
+    "supervisor": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-text-publication-shared-20261023\\supervisor-r2\\result.json",
+      "sha256": "ceb2405de1fa80f5db4ed3d1250014acdc1165ac58e4561b9b2dfb79237d07a3",
+      "bytes": 595
+    },
+    "activation": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-text-publication-shared-20261023\\activation-r2\\result.json",
+      "sha256": "2a86502f845c7f4f5c95537971c1e216699f1f27644e13b83938984f4da4b985",
+      "bytes": 202
+    }
+  }
+}

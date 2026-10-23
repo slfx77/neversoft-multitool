@@ -1,0 +1,202 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-23T15:29:00.374504+00:00",
+  "status": "QUALIFIED_SCOPED_TEXT_PUBLICATION_R1_RUNTIME_R2_TESTS",
+  "sourceBaseCommit": "b60d519028649e61d2a777351012b44342fc8717",
+  "runtimeCommit": "8fc33865484ffff34f9e2a4e09b80b4b6be1e10f",
+  "sharedPin": "4d4f00b424c1f79152168516f29eab363f6f5585",
+  "scope": "Only complete-text/JSON publication adopts pinned Shared staging. Source aliases, strict UTF-8/no BOM, Move/overwrite, cancellation, original failure and existing Texture/CLI retirement hosts are preserved. Generic/path/external writers, Program, facade and Texture host source are unchanged.",
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/Core/BinaryIO/TransactionalOutputFile.cs",
+      "bytes": 24390,
+      "sha256": "70ffbcf0e011beb1641d20ffe33d826daa3dcb5649b71bbaaf31149d21b329dc"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/MeshExportCliOptions.cs",
+      "bytes": 27185,
+      "sha256": "871d9c42e924c8d99320d8520eb87a41f0030048bf68c43ac44ebab082eb7f9d"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioInspectCommand.cs",
+      "bytes": 4602,
+      "sha256": "a38d88b14506a0093c9d54c7320f33f323bdd9dda2b2b8458bef2212511ce711"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioFxInspectCommand.cs",
+      "bytes": 4443,
+      "sha256": "6b92e1fd936523e34d278f5780638d7fa94aea712176aa398f00537df8166e01"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioRuntimeInspectCommand.cs",
+      "bytes": 4864,
+      "sha256": "97202ad5b5fd80aa0d782ea86750e1f6c3934c3a0be3f28490ce71811bb6f97a"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64SfxInspectCommand.cs",
+      "bytes": 8716,
+      "sha256": "d0c163c8ac1a60775e7a72d41f92a92d412f0fd44b3ef7ca52b2863a031e40dc"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/SourceSafeOutputFileTests.cs",
+      "bytes": 10813,
+      "sha256": "876707794a940dad6f94d0ab84ae04336c257fcb67cc07be911f844e2ca2b0e2",
+      "r1Sha256": "60edffccc80d6a509c092fd5cd10138e7d526cee7c3716fca8c435f4bdbf3cf8",
+      "r1Bytes": 10746,
+      "currentProducer": "R2_QUALIFIED"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/SourceSafeOutputSnapshotTests.cs",
+      "bytes": 8670,
+      "sha256": "2b4acb143a26f1a7636d8b5b90ab206cb690fffce5c3f6f048925fb718091272"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/BinaryIO/TransactionalOutputRetirementTests.cs",
+      "bytes": 16099,
+      "sha256": "c102192183b04ecd9b8e6222325c0acd34fc2f881fc7c8183ae5f8dfd8ee6ec4"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/MeshExportCliRetirementTests.cs",
+      "bytes": 8538,
+      "sha256": "125375399bd889aad4e41edd0ad65c59939243e7b8710a60938cd68e527714ed"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/SourceSafeOutputTestContext.cs",
+      "bytes": 1674,
+      "sha256": "a839c0f729c1c6c439d9991c34ecafd1fa6bb544d3daf5928ad9932f349e5790"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/SourceSafeOutputTestSources.cs",
+      "bytes": 1784,
+      "sha256": "bc4a27483dc345f7697432b59a7cde287ff865b8938571377bd1278b286e1320"
+    }
+  ],
+  "callables": [
+    {
+      "name": "TransactionalOutputFile.WriteAllTextTransactionally",
+      "inputs": "N UTF-16 code units / B encoded bytes, destination, S protected source paths and token.",
+      "change": "Existing Shared WriteGeneratedAsync, explicit Move/overwrite; both source checks and pinned parent retained.",
+      "time": "O(N+B) plus unchanged source link resolution/content comparisons; one stage open/flush/close/Move.",
+      "space": "8192-byte encoder buffer, encoder state and constant borrowed memory slices; no full encoded payload copy. Existing alias buffers unchanged.",
+      "externalCosts": "Existing source comparisons plus stage I/O and failed-stage deletion. No codec/process/GPU/dependency work."
+    },
+    {
+      "name": "TransactionalOutputFile.WriteTextAsync",
+      "inputs": "Borrowed complete immutable string, Shared-owned output and original token.",
+      "change": "At most2048 UTF-16 code units per Convert; state retains split surrogate pairs; strict UTF-8/no BOM and final flush.",
+      "time": "O(N+B), each bounded output chunk written once with ConfigureAwait(false).",
+      "space": "One8192-byte scratch buffer and per-output encoder state.",
+      "externalCosts": "Stage writes only; Shared remains sole cursor/temporary owner."
+    },
+    {
+      "name": "TransactionalOutputFile.ExecuteTextOutputWithRetirement / GetPendingTextRetirement",
+      "inputs": "One borrowed completed-text stage task; F original/aggregate failures and R declared output prerequisites.",
+      "change": "Conditional default-scheduler execution avoids Shared Task.Yield capture on a blocked synchronous context/custom scheduler. One explicit cleanup retry reuses AssetInputRetirement.RetireOwner. Failed retry attaches the same output-only owner to text/Streaming markers and secondary cleanup to the exact original failure.",
+      "time": "Existing O(F+R) projection; at most one conditional stage Task.Run and one conditional cleanup Task.Run. Pending lookup O(1) expected.",
+      "space": "Existing ordered output-before-stage owner plus constant failure-data entries; no new source lease or registry.",
+      "externalCosts": "Only stage work and one cleanup attempt; synchronous I/O blocking remains. No responsiveness or measured performance claim."
+    },
+    {
+      "name": "MeshExportCliOptions.RetainPendingRetirements / four N64 catch filters",
+      "inputs": "Existing action, P pending owners, original failure and token.",
+      "change": "Existing command-local reference table admits the text marker beside mesh; retires before later source admission. Four original ordinary catches refuse only still-pending text normalization.",
+      "time": "Existing O(P) retry pass; expected O(1) reference add/remove and pending check.",
+      "space": "One owner reference per distinct pending text failure in the existing table.",
+      "externalCosts": "Existing invocation/reporting and explicit retirement; no input reopen, conversion replay or process-wide framework."
+    }
+  ],
+  "review": {
+    "skill": "C:/Users/mmc99/.codex/skills/winui-code-review/SKILL.md",
+    "phase": "Source and actual Full changed-hunk review complete for this scoped migration; no current findings.",
+    "sourceStaticFindings": [],
+    "independentSourceReview": "Root and next-consumer reviews found no production/source-ownership blocker. No XAML/control/theme/binding changes.",
+    "postBuildFindings": [
+      {
+        "cohort": "R1",
+        "code": "S6966",
+        "path": "tests/NeversoftMultitool.Tests/CLI/SourceSafeOutputFileTests.cs",
+        "line": 218,
+        "message": "Await ReadAllBytesAsync instead.",
+        "repair": "Await ReadAllBytesAsync(output, TestContext.Current.CancellationToken) inside the same async theory; expected bytes, context and cleanup assertions unchanged.",
+        "repairSha256": "876707794a940dad6f94d0ab84ae04336c257fcb67cc07be911f844e2ca2b0e2",
+        "qualification": "Repaired source bound by R2 Tests Full (644warnings/0errors, no changed-hunk diagnostics); both affected theory variants pass."
+      }
+    ],
+    "checks": "Strict bounded UTF-8/no BOM; both source-alias gates and pinned parent; default scheduler/context boundary; original error/cancellation identity; output-before-stage owner and both existing host projections. Synchronous blocking remains.",
+    "actualCurrentChangedHunkDiagnostics": [],
+    "remainingReviewLimits": "No new GUI/real-game/performance/platform/release acceptance; synchronous I/O remains."
+  },
+  "qualification": {
+    "status": "QUALIFIED_SCOPED_R1_RUNTIME_R2_TESTS",
+    "runtimeBuilds": "R1 portable313/Windows293 warnings, zero errors, no runtime changed-hunk diagnostics.",
+    "historicalTestsBuild": "R1 Tests645 warnings/0errors; only changed-hunk S6966 in the subsequently repaired async theory.",
+    "r1Cases": 34,
+    "r1Methods": 28,
+    "r1Passed": 34,
+    "r1Skipped": 0,
+    "newCases": 17,
+    "newMethods": 11,
+    "r1RequiredSourceOccurrences": 24,
+    "r1PhysicalPdbDocumentsByProducer": {
+      "portable-full": 1978,
+      "tests-full": 1429,
+      "windows-full": 2123
+    },
+    "r1NormalDeploymentComparisons": 38,
+    "r1NormalRootReturn": true,
+    "r1RawBatchPassed": false,
+    "r2": {
+      "builds": 1,
+      "cases": 2,
+      "methods": 1,
+      "buildSummary": {
+        "warnings": 644,
+        "errors": 0,
+        "affectedFileDiagnostics": [],
+        "changedHunkDiagnostics": []
+      },
+      "physicalPdbDocuments": 1429,
+      "requiredSourceOccurrences": 6,
+      "normalDeploymentComparisons": 12,
+      "actualPassedCases": 2,
+      "actualPassedMethods": 1,
+      "normalRootReturn": true,
+      "rawWorkerPassed": true,
+      "rawWorkerConsumerQualified": false
+    },
+    "finalMergedDistinctCases": 34,
+    "finalMergedDistinctMethods": 28,
+    "receipt": "docs/validation/text-publication-shared-20261023.json",
+    "totalCaseExecutions": 36,
+    "currentWarningsByProducer": {
+      "portable-full": 313,
+      "tests-full": 644,
+      "windows-full": 293
+    },
+    "currentRequiredSourceOccurrences": 24,
+    "currentPhysicalPdbDocumentsByProducer": {
+      "portable-full": 1978,
+      "tests-full": 1429,
+      "windows-full": 2123
+    }
+  },
+  "preservation": {
+    "sourcePreparationVerified": true,
+    "sourcePreparationProof": "TestOutput/nmt-text-publication-shared-20261023/source-inventory.json",
+    "inheritedAllUntrackedStatusEntries": 313,
+    "readmeSha256": "7084c3610e3e5e9498cf3fe6a68535008b54b7bd13d2c4fdd9403b1efd1b425d",
+    "rawIndexBeforeQualificationSha256": "5a872546fede7993899d0dd14160acb1789e9fbd2ff8ba602f6e45cf575e047a",
+    "afterQualificationVerified": null,
+    "afterScopedCommitVerified": true,
+    "pinChanged": false,
+    "afterR1SourceRepairStatusIndexREADMEVerified": true,
+    "afterR2QualificationVerified": true,
+    "proof": "Root-reviewed controls-r2 current baseline retains325 entries including313 inherited entries, exact raw index/README/deletions and Shared pin. No broad inherited payload rehash repeated.",
+    "recordedAndWorkingSharedPinUnchangedAfterQualification": true,
+    "indexAfterQualificationVerified": true
+  },
+  "remaining": "Consolidated GUI, real-game acceptance, format buffering, wider fidelity, quality/licensing, platform/published-binary and release gates. No measured performance claim.",
+  "currentSourceBindingScope": "Twelve exact working source paths; current portable/Windows production is unchanged R1 and current Tests producer is R2. Historical R1 test source and raw failure remain identified separately.",
+  "qualifiedUtc": "2026-10-23T15:25:35.9450604+00:00",
+  "commitState": "Runtime committed; this metadata is a document-only follow-up and does not self-reference its commit."
+}
