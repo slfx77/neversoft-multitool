@@ -1,6 +1,44 @@
 # Neversoft common-workflow handoff
 
-## Current common-workflow checkpoint - October 23
+## Current text-publication checkpoint - October 23
+
+Canonical NMT main contains qualified runtime
+8fc33865484ffff34f9e2a4e09b80b4b6be1e10f at unchanged recorded and working
+Shared 4d4f00b4. The following document-only checkpoint adds no runtime changes.
+N64 inspection JSON and the Infospace text manifest now use existing Shared
+staging with explicit Move/overwrite, strict UTF-8 without BOM and bounded
+encoding. Both source checks, stable resolved-parent selection and original
+cancellation/errors remain. Failed cleanup keeps the exact output-before-stage
+owner through the existing Texture or command boundary; the next command retries
+before admitting input. Generic/path/external writers and game decoding are unchanged.
+
+Current Release Full producers pass with portable 313, Tests 644 and Windows 293
+warnings, zero errors and no current changed-hunk findings. Actual PE/PDB binding
+covers 1,978 / 1,429 / 2,123 physical source documents and all 24 required
+candidate/host occurrences. Both app assemblies embed the exact 48,744-byte catalog.
+Normal copied products match retained producers; no Shared rebuild or manual copy.
+
+All 34 distinct cases / 28 methods are supported by 32 unchanged R1 cases plus
+the two current-source R2 theory variants; 17 cases / 11 methods are new to this
+migration. R1 actually ran 34 cases and R2 ran two, for 36 case executions.
+R1's Tests build had 645 warnings and one S6966 in the async test file read, so
+its raw overall passed=false / exit 1 remains historical. Only that read was
+changed to the awaited API with the test token. R2 rebuilt Tests, verified its
+current PDB/deployed app pair and passed the affected theory's two variants.
+Both batches' processes, readers, leases and matching HOLDs returned normally.
+See the [qualification record](validation/text-publication-shared-20261023.json)
+and [cost/review record](complexity/text-publication-shared-20261023.json).
+
+This closes this bounded common-library adoption. Synchronous I/O blocking
+remains; context-capture safety is not a responsiveness measurement. The slice
+adds no GUI, playback, native-render, real-game, platform or release acceptance.
+Consolidated acceptance, documented buffering and wider material/geometry/
+animation/export fidelity remain separate. WORKING-STATE remains the current
+action/ownership record; the dated sections below retain their original evidence.
+Preserve README, 313 inherited status entries, exact pins, raw index and the four
+staged SampleGenerator deletions.
+
+## Prior Video status checkpoint - October 23
 
 Canonical NMT main contains qualified runtime checkpoint
 `5718b657901bce82ef3da2cb55f25db7811bee73` at unchanged exact recorded and
