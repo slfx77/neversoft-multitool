@@ -1,8 +1,10 @@
 using NeversoftMultitool.Core.Formats.Archives;
+using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Archives;
 
-/// <summary>Checks original-input ownership, bounded extraction and per-entry publication for PRE, PKR and BON.</summary>
+/// <summary>Checks original-input ownership, bounded extraction and per-entry publication for PRE, PKR, BON and Zodiac.</summary>
 public sealed class SingleInputArchiveStreamingTests : IDisposable
 {
     private const int Pre = (int)ArchiveExtractionFormat.Pre;
@@ -307,6 +309,377 @@ public sealed class SingleInputArchiveStreamingTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(_directory, "content", "missing")));
         Assert.Empty(Directory.GetFiles(_directory, "*", SearchOption.AllDirectories));
         Assert.False(source.WasDisposed);
+    }
+
+    /// <summary>Zodiac's listed cursor survives root release and a missing or replaced physical naming path.</summary>
+    /// <param name="replacePath">Whether a different valid archive replaces the naming path after the original listing.</param>
+    /// <returns>Completion after the admitted extraction and its final source lease have retired.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RetainedZodiacKeepsOriginalInputAfterRootRelease(bool replacePath)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var namingPath = Path.Combine(_directory, "THSL.dat");
+        byte[] first = [10, 20, 30];
+        byte[] second = [40, 50];
+        using var source = new ZodiacReadProbe(ZodiacArchiveTests.Build(("first.bin", first), ("second.bin", second)));
+        source.Position = 11;
+        await using var input = new RetainedArchiveInput(source, namingPath, ArchiveExtractionFormat.Zodiac);
+        Assert.True(input.TryLoadListing(token));
+        Assert.Equal(11, source.Position);
+        if (replacePath)
+        {
+            await File.WriteAllBytesAsync(namingPath, ZodiacArchiveTests.Build(("replacement.bin", [99])), token);
+        }
+        await using var lease = input.AcquireExtractionLease();
+        await input.DisposeAsync();
+        var progress = new List<(int, int)>();
+
+        var result = ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(namingPath, _directory,
+            ArchiveExtractionFormat.Zodiac, 2, (current, total) =>
+            {
+                Assert.True(File.Exists(ZodiacOutput(current == 1 ? "first.bin" : "second.bin")));
+                progress.Add((current, total));
+            }, RetainedInput: lease), token);
+
+        Assert.Equal(2, result.ProcessedEntryCount);
+        Assert.Equal(first, await File.ReadAllBytesAsync(ZodiacOutput("first.bin"), token));
+        Assert.Equal(second, await File.ReadAllBytesAsync(ZodiacOutput("second.bin"), token));
+        Assert.Equal(new[] { (1, 2), (2, 2) }, progress);
+        Assert.Equal(11, source.Position);
+        Assert.False(source.WasDisposed);
+        if (replacePath)
+        {
+            Assert.Single(ZodiacArchive.GetFileList(namingPath));
+        }
+        else
+        {
+            Assert.False(File.Exists(namingPath));
+        }
+        await lease.DisposeAsync();
+        Assert.True(source.WasDisposed);
+    }
+
+    /// <summary>Borrowed Zodiac extraction uses the original fixed copy bound and tolerates repeated short reads.</summary>
+    /// <returns>Completion after exact opaque payloads and caller cursor ownership have been observed.</returns>
+    [Fact]
+    public async Task ZodiacBorrowedCopyUsesBoundedShortReadsAndPreservesCursor()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var payload = new byte[200_003];
+        new Random(71).NextBytes(payload);
+        using var source = new ZodiacReadProbe(ZodiacArchiveTests.Build(("first.bin", payload), ("second.bin", [42])));
+        source.Position = 17;
+
+        ZodiacArchive.ExtractFiles(source, "THSL.dat", _directory, token: token);
+
+        Assert.Equal(payload, await File.ReadAllBytesAsync(ZodiacOutput("first.bin"), token));
+        Assert.Equal(new byte[] { 42 }, await File.ReadAllBytesAsync(ZodiacOutput("second.bin"), token));
+        Assert.InRange(source.MaximumRead, 65_537, 81_920);
+        Assert.Equal(17, source.Position);
+        Assert.False(source.WasDisposed);
+    }
+
+    /// <summary>A failed or canceled later copy keeps the prior member, destination sentinel and unrelated partial file.</summary>
+    /// <param name="cancel">Whether the later source read throws the original token's cancellation instead of I/O failure.</param>
+    /// <returns>Completion after exact primary failure, publication counts and destination preservation are checked.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ZodiacLaterEntryFailurePreservesPublishedAndExistingOutputs(bool cancel)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        using var source = new ZodiacReadProbe(ZodiacArchiveTests.Build(("first.bin", [1, 2]),
+            ("second.bin", new byte[200_003])));
+        var second = ZodiacArchive.GetFileList(source)[1];
+        var failure = cancel ? (Exception)new OperationCanceledException(cancellation.Token) : new IOException("later source failure");
+        source.FailAt = second.Offset + 4093;
+        source.Failure = failure;
+        source.CancelBeforeFailure = cancel ? cancellation : null;
+        source.Position = 13;
+        Directory.CreateDirectory(Path.GetDirectoryName(ZodiacOutput("second.bin"))!);
+        byte[] sentinel = [71, 72, 73];
+        byte[] partial = [91, 92];
+        await File.WriteAllBytesAsync(ZodiacOutput("second.bin"), sentinel, token);
+        await File.WriteAllBytesAsync(ZodiacOutput("second.bin") + ".partial", partial, token);
+        var progress = new List<(int, int)>();
+
+        var observed = Record.Exception(() => ZodiacArchive.ExtractFiles(source, "THSL.dat", _directory,
+            (current, total) => progress.Add((current, total)), cancellation.Token));
+
+        Assert.Same(failure, observed);
+        Assert.Equal(new byte[] { 1, 2 }, await File.ReadAllBytesAsync(ZodiacOutput("first.bin"), token));
+        Assert.Equal(sentinel, await File.ReadAllBytesAsync(ZodiacOutput("second.bin"), token));
+        Assert.Equal(partial, await File.ReadAllBytesAsync(ZodiacOutput("second.bin") + ".partial", token));
+        Assert.Equal(new[] { (1, 2) }, progress);
+        Assert.Equal(3, Directory.GetFiles(Path.GetDirectoryName(ZodiacOutput("second.bin"))!).Length);
+        Assert.Equal(13, source.Position);
+        Assert.False(source.WasDisposed);
+    }
+
+    /// <summary>The final zero-length member publishes before its callback, whose cancellation does not undo success.</summary>
+    /// <returns>Completion after the unchanged final-callback boundary and empty output are checked.</returns>
+    [Fact]
+    public async Task ZodiacFinalZeroLengthCallbackCancellationKeepsSuccess()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        using var source = new ZodiacReadProbe(ZodiacArchiveTests.Build(("first.bin", [1]), ("second.bin", [])));
+        var progress = new List<(int, int)>();
+
+        ZodiacArchive.ExtractFiles(source, "THSL.dat", _directory, (current, total) =>
+        {
+            Assert.True(File.Exists(ZodiacOutput(current == 1 ? "first.bin" : "second.bin")));
+            progress.Add((current, total));
+            if (current == total)
+            {
+                cancellation.Cancel();
+            }
+        }, cancellation.Token);
+
+        Assert.True(cancellation.IsCancellationRequested);
+        Assert.Empty(await File.ReadAllBytesAsync(ZodiacOutput("second.bin"), token));
+        Assert.Equal(new[] { (1, 2), (2, 2) }, progress);
+        Assert.False(source.WasDisposed);
+    }
+
+    /// <summary>Cancellation delivered by an accepted final read does not add a new post-read publication gate.</summary>
+    /// <param name="finalEntry">Whether that read belongs to the final archive member.</param>
+    /// <returns>Completion after the accepted entry publishes and the next legacy boundary, if any, observes cancellation.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ZodiacLastReadCancellationKeepsOriginalEntryBoundary(bool finalEntry)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var data = finalEntry ? ZodiacArchiveTests.Build(("first.bin", [1])) :
+            ZodiacArchiveTests.Build(("first.bin", [1]), ("second.bin", [2]));
+        using var source = new ZodiacReadProbe(data);
+        source.CancelAfterReadAt = ZodiacArchive.GetFileList(source)[0].Offset;
+        source.CancelAfterRead = cancellation;
+        var progress = new List<(int, int)>();
+
+        var failure = Record.Exception(() => ZodiacArchive.ExtractFiles(source, "THSL.dat", _directory,
+            (current, total) => progress.Add((current, total)), cancellation.Token));
+
+        if (finalEntry)
+        {
+            Assert.Null(failure);
+        }
+        else
+        {
+            Assert.Equal(cancellation.Token, Assert.IsType<OperationCanceledException>(failure).CancellationToken);
+        }
+        Assert.Equal(new byte[] { 1 }, await File.ReadAllBytesAsync(ZodiacOutput("first.bin"), token));
+        Assert.Single(progress);
+        Assert.Equal((1, finalEntry ? 1 : 2), progress[0]);
+        Assert.False(File.Exists(ZodiacOutput("second.bin")));
+    }
+
+    /// <summary>A declared unfinished stage/input owner is retained before the source and is never retried during capture.</summary>
+    /// <param name="marker">One actual Shared output/input or existing reader-retirement marker.</param>
+    /// <returns>Completion after a failed explicit cleanup and a later successful last-lease retry.</returns>
+    [Theory]
+    [InlineData(StagedStreamExport.OutputRetirementDataKey)]
+    [InlineData(StagedStreamExport.InputRetirementDataKey)]
+    [InlineData(StreamingMediaProcess.RetirementDataKey)]
+    [InlineData("SeekableInputSnapshot.InputRetirement")]
+    public async Task ZodiacPendingRetirementPrecedesOriginalSource(string marker)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var source = new ZodiacReadProbe(ZodiacArchiveTests.Build(("first.bin", [7, 8])));
+        await using var input = new RetainedArchiveInput(source, "THSL.dat", ArchiveExtractionFormat.Zodiac);
+        Assert.True(input.TryLoadListing(token));
+        await using var lease = input.AcquireExtractionLease();
+        await input.DisposeAsync();
+        var pending = new ZodiacRetryableOwner();
+        var failure = new IOException("marked source failure");
+        failure.Data[marker] = pending;
+        source.FailAt = input.Entries[0].Offset;
+        source.Failure = failure;
+        var callbacks = 0;
+
+        Assert.Same(failure, Assert.Throws<IOException>(() => ArchiveExtractionOperation.Execute(
+            new ArchiveExtractionRequest("THSL.dat", _directory, ArchiveExtractionFormat.Zodiac, 1,
+                (_, _) => callbacks++, RetainedInput: lease), token)));
+        Assert.Equal(0, pending.Attempts);
+        Assert.Equal(0, callbacks);
+        Assert.False(source.WasDisposed);
+        Assert.Same(pending.Failure, await Assert.ThrowsAsync<IOException>(() => lease.DisposeAsync().AsTask()));
+        Assert.False(source.WasDisposed);
+        Assert.Equal(1, pending.Attempts);
+        var reads = source.ReadCount;
+
+        await lease.DisposeAsync();
+
+        Assert.True(source.WasDisposed);
+        Assert.Equal(2, pending.Attempts);
+        Assert.Equal(reads, source.ReadCount);
+    }
+
+    /// <summary>Ordinary probe I/O remains not-archive; marked I/O preserves its exact failure and owning retry.</summary>
+    /// <param name="marked">Whether that I/O failure declares a retained Shared output prerequisite.</param>
+    /// <returns>Completion after the root's ordered explicit retirement.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ZodiacRetainedProbePreservesMarkedIo(bool marked)
+    {
+        using var source = new ZodiacReadProbe(ZodiacArchiveTests.Build(("first.bin", [1])));
+        var failure = new IOException("probe source failure");
+        var pending = new ZodiacRetryableOwner();
+        if (marked)
+        {
+            failure.Data[StagedStreamExport.OutputRetirementDataKey] = pending;
+        }
+        source.FailAt = 0;
+        source.Failure = failure;
+        await using var input = new RetainedArchiveInput(source, "THSL.dat", ArchiveExtractionFormat.Zodiac);
+
+        if (marked)
+        {
+            Assert.Same(failure, Assert.Throws<IOException>(() => input.TryLoadListing(TestContext.Current.CancellationToken)));
+            Assert.Equal(0, pending.Attempts);
+            Assert.Same(pending.Failure, await Assert.ThrowsAsync<IOException>(() => input.DisposeAsync().AsTask()));
+            Assert.False(source.WasDisposed);
+        }
+        else
+        {
+            Assert.False(input.TryLoadListing(TestContext.Current.CancellationToken));
+        }
+        await input.DisposeAsync();
+        Assert.True(source.WasDisposed);
+        Assert.Equal(marked ? 2 : 0, pending.Attempts);
+    }
+
+    /// <summary>An output that names the original carrier is rejected before any entry publishes or source byte changes.</summary>
+    /// <returns>Completion after the real path extractor leaves its original bytes and callback count intact.</returns>
+    [Fact]
+    public async Task ZodiacSourceAliasIsRefusedBeforePublication()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var path = ZodiacOutput("THSL.dat");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var data = ZodiacArchiveTests.Build(("THSL.dat", [1, 2]));
+        await File.WriteAllBytesAsync(path, data, token);
+        var callbacks = 0;
+
+        Assert.Throws<InvalidDataException>(() => ZodiacArchive.ExtractFiles(path, _directory,
+            (_, _) => callbacks++, token));
+
+        Assert.Equal(data, await File.ReadAllBytesAsync(path, token));
+        Assert.Equal(0, callbacks);
+        Assert.Single(Directory.GetFiles(_directory, "*", SearchOption.AllDirectories));
+    }
+
+    /// <summary>Returns the unchanged Zodiac archive-stem output convention within this test's private directory.</summary>
+    /// <param name="entry">The independently authored relative entry path.</param>
+    /// <returns>The expected final path.</returns>
+    private string ZodiacOutput(string entry) => Path.Combine(_directory, "THSL", entry);
+
+    /// <summary>Observes original source reads and supplies deterministic short-read, I/O and cancellation boundaries.</summary>
+    /// <param name="bytes">The complete independent synthetic container.</param>
+    private sealed class ZodiacReadProbe(byte[] bytes) : Stream
+    {
+        private readonly MemoryStream _source = new(bytes, writable: false);
+        internal bool WasDisposed { get; private set; }
+        internal int MaximumRead { get; private set; }
+        internal int ReadCount { get; private set; }
+        internal long FailAt { get; set; } = long.MaxValue;
+        internal Exception? Failure { get; set; }
+        internal CancellationTokenSource? CancelBeforeFailure { get; set; }
+        internal long CancelAfterReadAt { get; set; } = long.MaxValue;
+        internal CancellationTokenSource? CancelAfterRead { get; set; }
+
+        /// <inheritdoc />
+        public override bool CanRead => _source.CanRead;
+
+        /// <inheritdoc />
+        public override bool CanSeek => _source.CanSeek;
+
+        /// <inheritdoc />
+        public override bool CanWrite => _source.CanWrite;
+
+        /// <inheritdoc />
+        public override long Length => _source.Length;
+
+        /// <inheritdoc />
+        public override long Position
+        {
+            get => _source.Position;
+            set => _source.Position = value;
+        }
+
+        /// <summary>Returns at most4093bytes and observes only the original fixed81920-byte copy bound.</summary>
+        /// <param name="buffer">The borrowed read destination.</param>
+        /// <returns>The short read, or the exact injected source failure.</returns>
+        public override int Read(Span<byte> buffer)
+        {
+            ReadCount++;
+            MaximumRead = Math.Max(MaximumRead, buffer.Length);
+            Assert.InRange(buffer.Length, 1, 81_920);
+            if (Position >= FailAt)
+            {
+                CancelBeforeFailure?.Cancel();
+                throw Failure ?? new IOException("Unconfigured synthetic Zodiac failure.");
+            }
+            var start = Position;
+            var read = _source.Read(buffer[..Math.Min(buffer.Length, 4093)]);
+            if (start >= CancelAfterReadAt)
+            {
+                CancelAfterRead?.Cancel();
+            }
+            return read;
+        }
+
+        /// <summary>Routes array reads through the same observation and fault boundary.</summary>
+        /// <param name="buffer">The destination array.</param>
+        /// <param name="offset">Its writable start.</param>
+        /// <param name="count">The requested upper bound.</param>
+        /// <returns>The same bounded read result.</returns>
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+        /// <inheritdoc />
+        public override long Seek(long offset, SeekOrigin origin) => _source.Seek(offset, origin);
+
+        /// <inheritdoc />
+        public override void Flush() => _source.Flush();
+
+        /// <inheritdoc />
+        public override void SetLength(long value) => _source.SetLength(value);
+
+        /// <inheritdoc />
+        public override void Write(byte[] buffer, int offset, int count) => _source.Write(buffer, offset, count);
+
+        /// <summary>Records the final actual source close and disposes its private exact MemoryStream.</summary>
+        /// <param name="disposing">Whether managed resources are being released.</param>
+        protected override void Dispose(bool disposing)
+        {
+            WasDisposed = true;
+            if (disposing)
+            {
+                _source.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>A declared cleanup prerequisite that fails once without pretending to be a physical disk-close fault.</summary>
+    private sealed class ZodiacRetryableOwner : IAsyncDisposable
+    {
+        internal int Attempts { get; private set; }
+        internal IOException Failure { get; } = new("expected cleanup failure");
+
+        /// <summary>Fails the first explicit attempt, then completes the exact retained prerequisite.</summary>
+        /// <returns>The original cleanup failure or successful completion.</returns>
+        public ValueTask DisposeAsync()
+        {
+            Attempts++;
+            return Attempts == 1 ? ValueTask.FromException(Failure) : ValueTask.CompletedTask;
+        }
     }
 
     /// <summary>Dispatches only the existing borrowed format APIs without involving a physical naming path.</summary>

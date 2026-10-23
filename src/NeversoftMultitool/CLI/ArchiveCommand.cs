@@ -113,10 +113,9 @@ public static class ArchiveCommand
                             J2MeResourceArchive.GetFileList,
                             ArchiveExtractionFormat.J2meResource, cancellationToken);
                         break;
-                    case ".dat" when ZodiacArchive.IsArchive(input):
-                        filesExtracted = ExtractMobile(input, output, "Zodiac THSL", verbose, ZodiacArchive.GetFileList,
-                            ArchiveExtractionFormat.Zodiac, cancellationToken);
-                        break;
+                    case ".dat":
+                        return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Zodiac, verbose, stopwatch,
+                            pendingRetirements, cancellationToken);
                     case ".0" when JamdatArchive.IsArchive(input):
                         filesExtracted = ExtractMobile(input, output, "JAMDAT split bundle", verbose,
                             JamdatArchive.GetFileList,
@@ -243,7 +242,7 @@ public static class ArchiveCommand
     /// <summary>Lists and extracts one retained input while preserving each CLI route's presentation and cleanup.</summary>
     /// <param name="inputPath">The original naming path, opened once for this command invocation.</param>
     /// <param name="output">The caller's existing output directory.</param>
-    /// <param name="format">The already selected ZIP, PKR, BON, DDX, WAD, PAK or plain/compressed PRE route.</param>
+    /// <param name="format">The already selected ZIP, PKR, BON, DDX, WAD, PAK, Zodiac or plain/compressed PRE route.</param>
     /// <param name="verbose">Whether to print the original ordered entry names.</param>
     /// <param name="stopwatch">The unchanged command timing scope.</param>
     /// <param name="pendingRetirements">Command-owned, drained inputs whose cleanup is still retryable.</param>
@@ -296,6 +295,23 @@ public static class ArchiveCommand
                 case ArchiveExtractionFormat.Zip:
                     cancellationToken.ThrowIfCancellationRequested();
                     break;
+                case ArchiveExtractionFormat.Zodiac:
+                    // The old .dat probe/listing ignores observer cancellation and refuses ordinary I/O before a banner.
+                    // Probe the captured cursor now; TryLoadListing below reuses this exact accepted table.
+                    try
+                    {
+                        input = RetainedArchiveInput.Open(inputPath, format, CancellationToken.None);
+                        canList = input.TryLoadListing(CancellationToken.None);
+                    }
+                    catch (Exception error) when (RetainedArchiveInput.IsUnrecognizedZodiacFailure(error))
+                    {
+                        canList = false;
+                    }
+                    if (canList)
+                    {
+                        AnsiConsole.MarkupLine("[blue]Zodiac THSL[/] archive detected");
+                    }
+                    break;
                 case ArchiveExtractionFormat.Pak:
                     // The historical path probe catches all primary read/decoder failures before the banner.
                     // Keep its retained root reachable, including failed preparation, for normal retirement.
@@ -323,6 +339,7 @@ public static class ArchiveCommand
                 input ??= RetainedArchiveInput.Open(inputPath, format, listingToken);
             }
             // PKR, BON, DDX, CUT, NDS, PAK and PRE finish their synchronous listing after banner-observer cancellation.
+            // Zodiac's already accepted table remains available after banner/count cancellation, before Execute observes it.
             // Their original next cancellation boundary is ArchiveExtractionOperations.Execute below.
             listed = canList && input!.TryLoadListing(listingToken);
             if (listed)
@@ -349,7 +366,7 @@ public static class ArchiveCommand
                             var entry = entries[current - 1];
                             var name = format is ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Zip or
                                 ArchiveExtractionFormat.Wad or ArchiveExtractionFormat.Pak or ArchiveExtractionFormat.CompressedPre or
-                                ArchiveExtractionFormat.Cut
+                                ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Zodiac
                                 ? entry.FullName : entry.Name;
                             AnsiConsole.MarkupLine(format == ArchiveExtractionFormat.Nds
                                 ? $"  [[{current}/{total}]]"
@@ -391,6 +408,7 @@ public static class ArchiveCommand
             {
                 ArchiveExtractionFormat.Zip => "[red]Not a PKZip file[/] (no local file header magic)",
                 ArchiveExtractionFormat.Pak => "[red]PAK raw data file[/] (no entry table, not an extractable archive)",
+                ArchiveExtractionFormat.Zodiac => "[red]Unsupported archive format:[/] .dat",
                 _ => "[red]Error:[/] The selected input requires the compressed PRE route."
             });
             return 1;

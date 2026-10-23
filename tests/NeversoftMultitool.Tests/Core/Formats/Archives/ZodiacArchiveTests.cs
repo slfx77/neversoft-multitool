@@ -176,7 +176,48 @@ public class ZodiacArchiveTests
         Assert.Throws<InvalidDataException>(() => ZodiacArchive.GetFileList(data));
     }
 
-    private static byte[] Build(params (string Name, byte[] Data)[] entries)
+    /// <summary>Malformed Zodiac metadata is rejected on the captured cursor without accepting a listing or changing its position.</summary>
+    /// <param name="count">An independently invalid directory count.</param>
+    /// <returns>Completion after the unadmitted input has retired.</returns>
+    [Theory]
+    [InlineData(0u)]
+    [InlineData(4097u)]
+    [InlineData(uint.MaxValue)]
+    public async Task RetainedProbeRejectsMalformedDatOnOriginalCursor(uint count)
+    {
+        var data = Build(("one.fnt", [1]));
+        BinaryPrimitives.WriteUInt32LittleEndian(data, count);
+        using var source = new MemoryStream(data, writable: false);
+        source.Position = 1;
+        await using var input = new RetainedArchiveInput(source, "never-opened.dat", ArchiveExtractionFormat.Zodiac);
+
+        Assert.False(input.TryLoadListing(TestContext.Current.CancellationToken));
+        Assert.Equal(1, source.Position);
+        Assert.True(source.CanRead);
+        Assert.Throws<InvalidOperationException>(() => input.AcquireExtractionLease());
+    }
+
+    /// <summary>Cancellation remains cancellation rather than an ordinary not-archive result on the retained probe.</summary>
+    /// <returns>Completion after the borrowed source's owning root retires.</returns>
+    [Fact]
+    public async Task RetainedProbePreservesPreCanceledToken()
+    {
+        using var source = new MemoryStream(Build(("one.fnt", [1])), writable: false);
+        source.Position = 3;
+        await using var input = new RetainedArchiveInput(source, "never-opened.dat", ArchiveExtractionFormat.Zodiac);
+        var token = new CancellationToken(canceled: true);
+
+        var failure = Assert.Throws<OperationCanceledException>(() => input.TryLoadListing(token));
+
+        Assert.Equal(token, failure.CancellationToken);
+        Assert.Equal(3, source.Position);
+        Assert.True(source.CanRead);
+    }
+
+    /// <summary>Builds only the tiny independent native table/payload layouts shared by the focused extraction tests.</summary>
+    /// <param name="entries">Original ordered relative names and opaque payloads.</param>
+    /// <returns>The complete synthetic Zodiac container, including literal directory words.</returns>
+    internal static byte[] Build(params (string Name, byte[] Data)[] entries)
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.ASCII, true);
