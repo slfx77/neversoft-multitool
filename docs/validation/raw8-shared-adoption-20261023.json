@@ -1,0 +1,376 @@
+{
+  "schemaVersion": 1,
+  "status": "QUALIFIED_SCOPED_MANAGED_INTEGRATION_ADDITIVE_DIAGNOSTIC_REVIEW",
+  "pathsRelativeTo": "C:\\dev\\Multitool\\NeversoftMultitool",
+  "sourceBaseCommit": "125bb0d68a7d1f05697701049cb81906b901b796",
+  "runtimeCommit": "caa536d9e890b1adefb02f46b96376b20cbef0ec",
+  "selectedSharedRuntime": "8ff08964ca3803db2b8aff764122e804557354af",
+  "priorRecordedShared": "4d4f00b424c1f79152168516f29eab363f6f5585",
+  "excludedCanonicalEpoch": "9594ac43b3c48ae19d6a85ecfae3a5822560a2d8",
+  "scope": "Deliberate pinned Shared runtime adoption plus ImageWriter XML remarks only; managed working-tree integration, not whole-consumer acceptance.",
+  "planned": {
+    "builds": [
+      {
+        "name": "portable-full",
+        "framework": "net10.0",
+        "referencesEnabled": true,
+        "producerBindings": 6
+      },
+      {
+        "name": "tests-full",
+        "framework": "net10.0",
+        "referencesEnabled": false,
+        "producerBindings": 1
+      },
+      {
+        "name": "windows-full",
+        "framework": "net10.0-windows10.0.19041.0",
+        "referencesEnabled": true,
+        "producerBindings": 9
+      }
+    ],
+    "cases": 35,
+    "methods": 22,
+    "newCases": 0,
+    "maximumWindowSeconds": 2100
+  },
+  "actual": {
+    "qualification": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\actual-r1\\qualification.json",
+      "sha256": "c7f4bd6001fce7efc39f9790c191abd73c002f61c08c2b9070f668a9aa90cc3f"
+    },
+    "builds": {
+      "portable-full": {
+        "framework": "net10.0",
+        "referencesEnabled": true,
+        "warnings": 847,
+        "errors": 0,
+        "callerSeconds": 339.45555889990646,
+        "producerPairs": 6,
+        "consumerPhysicalSourceDocuments": 1978,
+        "changedRangeDiagnosticRows": 0
+      },
+      "tests-full": {
+        "framework": "net10.0",
+        "referencesEnabled": false,
+        "warnings": 644,
+        "errors": 0,
+        "callerSeconds": 162.5166024999926,
+        "producerPairs": 1,
+        "consumerPhysicalSourceDocuments": 1429,
+        "changedRangeDiagnosticRows": 0
+      },
+      "windows-full": {
+        "framework": "net10.0-windows10.0.19041.0",
+        "referencesEnabled": true,
+        "warnings": 499,
+        "errors": 0,
+        "callerSeconds": 417.8993893000297,
+        "producerPairs": 9,
+        "consumerPhysicalSourceDocuments": 2123,
+        "changedRangeDiagnosticRows": 2
+      }
+    },
+    "tests": {
+      "cases": 35,
+      "methods": 22,
+      "failed": 0,
+      "skipped": 0,
+      "newCases": 0,
+      "caseExecutions": 35,
+      "callerSeconds": 8.098318199976347,
+      "xml": {
+        "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\actual-r1\\cases.xml",
+        "sha256": "80f9dec8714550708eb1cbef8be6ad89884ce7b9123031358559ee75192ca77a"
+      },
+      "methodCases": {
+        "NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion.PsxV6TexturedStaticSceneAdapterTests.CutoutRetainsOriginalAlphaTexelsAndExactCutoff": 3,
+        "NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion.PsxV6TexturedStaticSceneAdapterTests.ResolvedTexturesRetainOrderSamplingUvsMetadataAndOwnership": 2,
+        "NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion.StaticDffNativePreviewTests.ParsedTexturedPreparationRetainsExplicitSamplerAndChannels": 2,
+        "NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion.StaticDffNativePreviewTests.SharedImageRetainsIndependentMaterialSamplers": 1,
+        "NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion.StaticDffNativePreviewTests.MipFilteringDoesNotInventImageLevels": 4,
+        "NeversoftMultitool.Tests.Core.BinaryIO.ImageWriterTests.WritePngRgb_InvalidRgbBufferDoesNotCreateOutputDirectory": 1,
+        "NeversoftMultitool.Tests.Core.BinaryIO.ImageWriterTests.WritePng_InvalidRgbaBufferDoesNotCreateOutputDirectory": 1,
+        "NeversoftMultitool.Tests.Core.BinaryIO.SharedImageFileWriterTests.RgbFileRetainsRgb24DeclarationAndIgnoresTrailingBytes": 1,
+        "NeversoftMultitool.Tests.Core.BinaryIO.SharedImageFileWriterTests.RgbaFilePreservesRowsAndStraightAlphaWithTrailingBytes": 1,
+        "NeversoftMultitool.Tests.Core.BinaryIO.SharedImageFileWriterTests.InvalidInputFailsBeforeDirectoryCreationOrDestinationReplacement": 2,
+        "NeversoftMultitool.Tests.Core.BinaryIO.SharedImageFileWriterTests.FailedPublicationPreservesEarlierOutputAndDestinationWithoutTemporaryFiles": 2,
+        "NeversoftMultitool.Tests.Core.BinaryIO.SharedImageWriterTests.UndersizedInputIsRejectedWithoutMutation": 1,
+        "NeversoftMultitool.Tests.Core.BinaryIO.SharedImageWriterTests.NonPositiveDimensionsRemainArgumentFailures": 4,
+        "NeversoftMultitool.Tests.Core.BinaryIO.SharedImageWriterTests.EncodingAcceptsTrailingBytesWithoutChangingTheBuffer": 1,
+        "NeversoftMultitool.Tests.Core.BinaryIO.SharedImageWriterTests.NullInputRemainsAnArgumentFailure": 1,
+        "NeversoftMultitool.Tests.Core.BinaryIO.SharedImageWriterTests.EncodingPreservesRowOrderAndStraightAlphaWithoutChangingInput": 1,
+        "NeversoftMultitool.Tests.Core.Formats.Rle.BitmapConversionTests.Execute_TgaPreservesAlphaAndIgnoresWidthOverride": 1,
+        "NeversoftMultitool.Tests.Core.Formats.Rle.BitmapConversionTests.Execute_BmrWidthOverride_WritesExpectedPixelsAndCreatesOutputDirectory": 1,
+        "NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion.SharedDdmBlendExporterTests.AdmittedWritePreservesOptionsAccountingBoundsAndSourceNormals": 1,
+        "NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion.SharedDdmBlendExporterTests.UnsupportedResolvedFidelityRefusesBeforePublication": 2,
+        "NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion.DdmNeutralSceneAdapterTests.AdaptationOwnsBuffersAndDoesNotMutateTheNativeDocument": 1,
+        "NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion.DdmNeutralSceneAdapterTests.NativePreparedDdmPreservesGeometryTexturesAndBlendMetadata": 1
+      },
+      "admission": {
+        "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\actual-r1\\test-admission.json",
+        "sha256": "5192f65d2b614c1d4498e64d9c6f60005a783a75aa6f0136c337996833ac4ab6"
+      }
+    },
+    "bindings": {
+      "portable-full": {
+        "summary": {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\actual-r1\\portable-full-binding.json",
+          "sha256": "2ac1044cbfe22e83839ccfefe3ddae46f6e1b62e35e09a6c645407df387e2e30"
+        },
+        "producerPairs": 6,
+        "verifiedPhysicalSourceDocuments": [
+          1978,
+          930,
+          428,
+          243,
+          44,
+          259
+        ],
+        "requiredSourceOccurrences": 14,
+        "embeddedResources": [
+          {
+            "name": "NeversoftMultitool.Explore.en-US.json",
+            "sha256": "3ce66472030cfc83cd7aefaa12410346d6e620b28b6a5dcbfc851f2f60ead8b9",
+            "bytes": 48744
+          },
+          {
+            "name": "Slfx77.Multitool.Core.Resources.en-US.json",
+            "sha256": "63df80588786a01f337816a4f8eb738d270e37086b0fdaa9fc0b12b1abad033a",
+            "bytes": 37740
+          }
+        ]
+      },
+      "tests-full": {
+        "summary": {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\actual-r1\\tests-full-binding.json",
+          "sha256": "50cfa1f5d1ca0f336c0de4377a209cd8a50e43a5ae83eff9b618cfb8c8280072"
+        },
+        "producerPairs": 1,
+        "verifiedPhysicalSourceDocuments": [
+          1429
+        ],
+        "requiredSourceOccurrences": 8,
+        "embeddedResources": []
+      },
+      "windows-full": {
+        "summary": {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\actual-r1\\windows-full-binding.json",
+          "sha256": "63c32b35610c80fba685c6ce7e6cdfc2e317177fd74428d2336181489b8d6712"
+        },
+        "producerPairs": 9,
+        "verifiedPhysicalSourceDocuments": [
+          2123,
+          930,
+          428,
+          243,
+          44,
+          259,
+          248,
+          149,
+          29
+        ],
+        "requiredSourceOccurrences": 24,
+        "embeddedResources": [
+          {
+            "bytes": 48744,
+            "name": "NeversoftMultitool.Explore.en-US.json",
+            "sha256": "3ce66472030cfc83cd7aefaa12410346d6e620b28b6a5dcbfc851f2f60ead8b9"
+          },
+          {
+            "bytes": 37740,
+            "name": "Slfx77.Multitool.Core.Resources.en-US.json",
+            "sha256": "63df80588786a01f337816a4f8eb738d270e37086b0fdaa9fc0b12b1abad033a"
+          },
+          {
+            "bytes": 36376,
+            "name": "Slfx77.Multitool.WinUI.Direct3D12.Scenes.Scene.hlsl",
+            "sha256": "fa5a44324d0d5472da9b0d2ecd0b66e6c1fcb1e586c34a13ce7fa125c2cc086a"
+          },
+          {
+            "bytes": 1424,
+            "name": "Slfx77.Multitool.WinUI.Direct3D12.Scenes.SceneScreenBackground.hlsl",
+            "sha256": "ee86d45b9b8a810d1ba598b12a89ed0044ea262eed78293b1208046e65163c85"
+          }
+        ]
+      }
+    },
+    "normalCopyLocalDeployments": {
+      "count": 43,
+      "pri": 2,
+      "pngNotices": 3,
+      "source": "Raw qualification.deployments lists exact43 paths/producers/hashes.",
+      "manualBinaryCopy": false
+    },
+    "normalOwnerReturn": {
+      "sevenPhasesExitZeroTerminalOutputClosed": true,
+      "wholeControllerExitCode": 1,
+      "wholeControllerPassedRaw": false,
+      "wholeCallerSeconds": 1084.9442736000055,
+      "supervisorPassedRaw": false,
+      "activationPassedRaw": false,
+      "safeToRelease": true,
+      "matchingHoldRemoved": true,
+      "cleanupFailures": [],
+      "timedOut": false,
+      "killedOwnedTree": false,
+      "finishedUtc": "2026-10-23T20:33:18.1046694+00:00",
+      "rawFailureText": "NMT batch failed; retain phase evidence.",
+      "supervisor": {
+        "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\supervisor-r1\\result.json",
+        "sha256": "5ad1dd7d096e3951dbfb611736d84e53836530a96bf2d73c23c841289492cde6"
+      },
+      "activation": {
+        "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\activation-r1\\result.json",
+        "sha256": "a8da4652c7fb597777aa249c42afdaecdf5cba2a33d2e4219a636e2405b42b25"
+      },
+      "whole": {
+        "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\actual-r1\\whole-batch-result.json",
+        "sha256": "609da92d6f4e4083bfa49fe07a0595d8e0b61c189ac1b074725925d18cc5a435"
+      }
+    },
+    "diagnostics": {
+      "rawDiagnosticReviewPending": true,
+      "rawChangedRangeRows": {
+        "portable-full": [],
+        "tests-full": [],
+        "windows-full": [
+          "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.WinUI.Direct3D12\\Scenes\\SceneDisplaySampler.cs(344,87): warning S1244: Do not check floating point equality with exact values, use a range instead. [C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.WinUI.Direct3D12\\Slfx77.Multitool.WinUI.Direct3D12.csproj]",
+          "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.WinUI.Direct3D12\\Scenes\\SceneTexelWindows.cs(181,29): warning S1244: Do not check floating point equality with exact values, use a range instead. [C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.WinUI.Direct3D12\\Slfx77.Multitool.WinUI.Direct3D12.csproj]"
+        ]
+      },
+      "independentAssessment": {
+        "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\actual-r1-independent-assessment.json",
+        "sha256": "3284467eba29f0f2abc9af9cde9c96c564bcb1bb9f64119e19ec2dc77ff949b3"
+      },
+      "rootAssessment": {
+        "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\root-assessment-r1.json",
+        "sha256": "ee26fa68a45581b351a4763aef0dde73467436be36486e136841c263927b08ad"
+      },
+      "newBlockingFindingCount": 0,
+      "dispositions": [
+        {
+          "pathSuffix": "Scenes/SceneDisplaySampler.cs",
+          "line": 344,
+          "rule": "S1244",
+          "disposition": "EXACT_COMPARISON_REQUIRED",
+          "reason": "Mask coverage optimization requires exactly unit vertex alpha; nearby representable values are deliberately unsafe. alpha.Equals(1f) is a conservative admission guard; epsilon would incorrectly admit non-unit alpha."
+        },
+        {
+          "pathSuffix": "Scenes/SceneTexelWindows.cs",
+          "line": 181,
+          "rule": "S1244",
+          "disposition": "EXACT_COMPARISON_REQUIRED",
+          "reason": "Only the exact included integer UV endpoint wraps to zero; nearby representable coordinates must retain their own point-sampled texels. high.Equals(interval+1) identifies that exact raster boundary; epsilon would widen it incorrectly."
+        }
+      ],
+      "sourceFixOrSuppressionRequired": false,
+      "rerunJustifiedByTheseFindings": false,
+      "warningDebtStillPresent": true
+    },
+    "passedRaw": false,
+    "consumerQualifiedRaw": false,
+    "scopedManagedIntegrationAccepted": true
+  },
+  "sourceBindings": {
+    "ImageWriter": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\Core\\BinaryIO\\ImageWriter.cs",
+      "beforeSha256": "c14502b907bedf0bf3f4316bb8a0bdcdce58ba34ff8bd4a5ecf58674de3253ae",
+      "afterSha256": "140ddaebb3cfa8b6c88bd8d7892c2deac9b60dabae3c7ca65a7fb59aebf2297c",
+      "scope": "Only four-line memory/workspace XML remark; no runtime/API change; native line endings retained."
+    },
+    "inheritedRuntimeCsXamlHlslInputs": 0,
+    "inheritedModifiedTestsCsInputs": 37,
+    "selectedTestFilesGitClean": 8,
+    "selectedTestFilesLfCrlfOnlyDifferences": 4
+  },
+  "qualificationLimits": [
+    "Tests Full compiles 37 inherited modified C# files; a passed filtered run is working-tree test-producer integration, not clean-head Tests Full qualification.",
+    "No acceptance or checkpoint of inherited test, tool, golden or documentation work.",
+    "All actual Shared product/source roots must bind the consumer exact8ff subtree, not canonical Shared.",
+    "No native/GPU, GUI, original-game corpus, wider fidelity, release or whole-consumer acceptance.",
+    "No compressed-byte equality, performance, peak-memory or size-improvement claim."
+  ],
+  "preservation": {
+    "inheritedEntries": 227,
+    "preparedStatusEntries": 229,
+    "readmeSha256": "7084c3610e3e5e9498cf3fe6a68535008b54b7bd13d2c4fdd9403b1efd1b425d",
+    "runtimeCheckpointPaths": [
+      "shared/Multitool.Shared",
+      "src/NeversoftMultitool/Core/BinaryIO/ImageWriter.cs"
+    ],
+    "stagedDiffMustBeEmpty": true,
+    "qualifiedSourceEpoch": "Application runtime sources have no inherited modified C#/XAML/HLSL input; Tests Full is a working-tree producer compiling37 inherited modified C# files.",
+    "preCheckpointSemanticIndexSha256": "db9397af025e65dbf3e739c1eec569564c884cd42b1f5c3929b96726c44d3a1a",
+    "preCheckpointRawIndexSha256": "3ad16026467dbb1b8c16ae3570c003974054ff1fda5b403ae28c67e7d5fd6e87",
+    "preCheckpointGuardsMatchedBeforeCommit": true,
+    "runtimeCheckpointIndexChange": "Intentional only for gitlink+ImageWriter remarks; initial index hashes describe pre-checkpoint preservation, not the post-commit index.",
+    "postCheckpointSemanticIndexSha256": "9050d1b4b127f51d9c6150430458c3ef0a0a55f9851cc5f3af7788907681d0b6",
+    "postCheckpointStatusSha256": "43c81b83dd54f8b2ccfc85513e5bbdf937b51ddc81c720be2a2977e559a4819f",
+    "postCheckpointStatusEntries": 227
+  },
+  "evidence": {
+    "sourcePreparation": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\pin-preparation-r1.json",
+      "sha256": "efeabf6c2e99aeb7f3c72a792a8835ef95d3a6c9f2a852f67a6fdaec6bed69bb"
+    },
+    "sourceCoupling": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\inherited-source-coupling-r1.json",
+      "sha256": "9a76b86c66788883d5c5e1ac8ed5e7a43f0441d5bb358293bb649aaafed541ca"
+    },
+    "rootSealedPlan": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\plan.root-sealed-r1.json",
+      "sha256": "5e72eedf191e4d066cbfca8946aa5e4de1ef14f6c4758f09eb9313774b311ef8"
+    },
+    "executionPlan": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\activation-r1\\plan.execution.json",
+      "sha256": "dca6254b86f181bd8976092937cfe9aa4a4b950583b50e15db9d78bd287d2f4b"
+    },
+    "qualification": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\actual-r1\\qualification.json",
+      "sha256": "c7f4bd6001fce7efc39f9790c191abd73c002f61c08c2b9070f668a9aa90cc3f"
+    },
+    "activationReturn": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\activation-r1\\result.json",
+      "sha256": "a8da4652c7fb597777aa249c42afdaecdf5cba2a33d2e4219a636e2405b42b25"
+    },
+    "supervisorReturn": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\supervisor-r1\\result.json",
+      "sha256": "5ad1dd7d096e3951dbfb611736d84e53836530a96bf2d73c23c841289492cde6"
+    },
+    "caseXml": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\actual-r1\\cases.xml",
+      "sha256": "80f9dec8714550708eb1cbef8be6ad89884ce7b9123031358559ee75192ca77a"
+    },
+    "rootAssessment": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\root-assessment-r1.json",
+      "sha256": "ee26fa68a45581b351a4763aef0dde73467436be36486e136841c263927b08ad"
+    },
+    "independentAssessment": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\actual-r1-independent-assessment.json",
+      "sha256": "3284467eba29f0f2abc9af9cde9c96c564bcb1bb9f64119e19ec2dc77ff949b3"
+    },
+    "runtimeDelivery": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\runtime-delivery-r1.json",
+      "sha256": "0fa96c16cb3a4cb6dd0b6d81e72ef1fb16c8517cc0a34ffad8ddc3827b0939f8"
+    }
+  },
+  "finalization": "Actual execution, exact diagnostic dispositions and two-path runtime delivery are finalized. Raw passed=false, diagnosticReviewPending=true, consumerQualified=false, controller exit1 and raw false owner receipts remain unchanged; scoped acceptance is additive. No consumer-wide/native/GUI/corpus/release acceptance or repeated execution.",
+  "qualifiedUtc": "2026-10-23T20:39:08.5590491+00:00",
+  "runtimeDelivery": {
+    "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-raw8-shared-adoption-20261023\\runtime-delivery-r1.json",
+    "sha256": "0fa96c16cb3a4cb6dd0b6d81e72ef1fb16c8517cc0a34ffad8ddc3827b0939f8",
+    "commit": "caa536d9e890b1adefb02f46b96376b20cbef0ec",
+    "paths": [
+      "shared/Multitool.Shared",
+      "src/NeversoftMultitool/Core/BinaryIO/ImageWriter.cs"
+    ],
+    "recordedSharedPin": "8ff08964ca3803db2b8aff764122e804557354af",
+    "workingSharedPin": "8ff08964ca3803db2b8aff764122e804557354af",
+    "inheritedEntriesPreserved": 227,
+    "stagedDiffEmpty": true,
+    "preservedFilesMatch": true,
+    "rawQualificationUnmodified": true,
+    "noSdkRepeated": true
+  }
+}
