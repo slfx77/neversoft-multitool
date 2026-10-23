@@ -1,5 +1,48 @@
 # Neversoft common-workflow handoff
 
+## Current NDS discovery checkpoint - October 23
+
+Runtime `67282c8d8a3d0765fddf1f4134d65585026b053b` adopts the existing source
+metadata probe for loose SWAV/STRM/HWAS discovery. The public path facade retains
+content-based labels and ordinary I/O diagnostics; the existing Audio scan worker
+passes its token. Failed cursor retirement escapes normalization and remains
+reachable through the existing scan owner before its source lifetime. No decoder,
+player, output-publication policy or public signature changes. Recorded and clean
+working Shared remain exact `8ff08964ca3803db2b8aff764122e804557354af`.
+
+All 50 current distinct cases / 18 methods pass by composition: 47 unchanged R1
+cases plus all three corrected R2 theory variants. The slice adds 16 cases /
+seven methods. R1's 50 executions had 49 passes and one failure because the HWAS
+virtual-length fixture retained a contradictory stored-length field. Only that
+fixture was corrected; production validation and expected labels were preserved.
+R2 ran three cases, giving 53 historical executions: 52 passes and the retained
+old failure, including two previously passing variants run again. R1 retains raw
+passed=false, consumerQualified=false and safeToRelease=false on its failure path;
+its supervisor and activation independently prove normal safe return. R2 passes
+while raw consumerQualified=false remains. Root accepts scoped managed integration.
+
+Four Full builds execute: R1 portable/Tests/Windows with 313/644/293 warnings, then
+R2 Tests with 644. All have zero errors and no affected-file or changed-range
+findings. Current portable and Windows PE/PDB pairs come from R1; current Tests
+comes from R2. Their three bindings verify 5,531 physical source occurrences.
+The 43 current normal deployment paths comprise 30 retained runtime paths and
+13 fresh Tests paths. All child processes, readers, leases and matching scheduling
+markers return normally, last at 21:37:42 UTC, without forced retirement. The
+original 227 outside entries and README/index are preserved. Tests compiles
+37 inherited modified C# files: this qualifies its working-tree producer and
+selected cases, never clean-head Tests Full or those unrelated changes.
+
+Seekable discovery removes the complete encoded-file array, retaining a small
+stream buffer, prefix and container-header work. The three synthetic layouts
+observe 512-580 requested/read bytes and requests no larger than 512 bytes;
+580 is not a universal bound and these do not bound operating-system prefetch.
+Forward-only inputs can still require temporary storage proportional to encoded
+extent. Header admission removes incidental array-size and unread-body I/O
+coverage; it proves neither PCM/decode acceptance nor payload completeness.
+GUI, native/GPU, real corpus, listening, performance/peak memory, wider fidelity
+and release remain open. The [validation and cost record](validation/nds-audio-discovery-20261023.json)
+keeps the exact source epochs and raw failures. Earlier dated sections remain unchanged.
+
 ## Current raw8 Shared adoption - October 23
 
 The deliberate consumer target is exact Shared

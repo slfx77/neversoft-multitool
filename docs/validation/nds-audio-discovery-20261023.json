@@ -1,0 +1,239 @@
+{
+  "schema": "nmt-nds-audio-discovery-validation-v1",
+  "status": "SCOPED_MANAGED_INTEGRATION_ACCEPTED",
+  "runtimeCommit": "67282c8d8a3d0765fddf1f4134d65585026b053b",
+  "recordedAndWorkingShared": "8ff08964ca3803db2b8aff764122e804557354af",
+  "sources": {
+    "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs": "c861e1604028d419ce3d7c21b0813164c8eb8733b07ef7c9325e80e0d9b8f7b7",
+    "src/NeversoftMultitool/Core/FormatProbeAudio.cs": "73587ca4278a111d404ecd145d380767f8bac51553eefbe279e4d56efbbec904",
+    "tests/NeversoftMultitool.Tests/Core/FormatProbeNdsAudioTests.cs": "1f931eed2314acdd14320d96c6be08bf6b64e3be625988592e14a94e93c78112",
+    "tests/NeversoftMultitool.Tests/Core/Formats/Audio/NdsAudioSourceProbeTests.cs": "125d3bcb691d64a5352c85456aed3c047cf14d657f601df76ec1b26aff3fb4f0"
+  },
+  "scope": "Actual loose NDS metadata discovery/path facade and original scan-token dispatch; existing source probe reused. No decoder/player/public signature/output policy change.",
+  "evidence": {
+    "source-complete.json": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\source-complete.json",
+      "sha256": "e5e5b7d5c94590a20b8e5fba6303573ee219cc663e9d4187eb6159853315934d"
+    },
+    "tests-source-complete.json": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\tests-source-complete.json",
+      "sha256": "54e0b4ed4a135d2c80e2b24ac247cdeddc6cb1ea9eeaf43d8e3952ce3e4ea5b0"
+    },
+    "production-review-awe-test-cohort.json": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\production-review-awe-test-cohort.json",
+      "sha256": "6867315a8e5e6b96dccb4c3ffd2ebd55af549b93ab7076c42fe5b8993e91239c"
+    },
+    "independent-source-review-awe-delta.json": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\independent-source-review-awe-delta.json",
+      "sha256": "ebde30bf16eed180fb3087b5583444816030db9d822b349131333a142b6bf701"
+    },
+    "test-fixture-repair-r2.json": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\test-fixture-repair-r2.json",
+      "sha256": "b4c6d9f306b372aca0a018c1c79e0a79e5fefd2c25100db3a12cf7d29c906040"
+    },
+    "actual-r1-independent-assessment.json": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\actual-r1-independent-assessment.json",
+      "sha256": "a9f1994c6458cb59ededb1fe5a9192e114e8ab5d9dedbaa9ea217f87726c94b6"
+    },
+    "actual-r2-independent-assessment.json": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\actual-r2-independent-assessment.json",
+      "sha256": "b3ff3096cc057ed586761f7845464d4f1767c04899a0642598c69c6276fcd51e"
+    },
+    "root-assessment-r2.json": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\root-assessment-r2.json",
+      "sha256": "2b04f3434e14e4f81b5ad429ada61ebd01fc39b899c7625d12243a1dfc5f0ac0"
+    },
+    "runtime-delivery-r2.json": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\runtime-delivery-r2.json",
+      "sha256": "44be753c5f0b97e87f3911316134dfe19b65c9fcd3a0732af04b01f64b82a2c8"
+    }
+  },
+  "qualification": {
+    "scopedManagedIntegrationAccepted": true,
+    "rawR1": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\actual-r1\\qualification.json",
+      "sha256": "4d8c06fb5a7d41401f876643d2f31adce56ddc207ce6c80481df20ab5544521c"
+    },
+    "rawR1Flags": {
+      "passed": false,
+      "consumerQualified": false,
+      "safeToRelease": false
+    },
+    "rawR1Meaning": "Failed test-path flags remain unchanged; actual outer return is independently safe and normal.",
+    "rawR2": {
+      "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\actual-r2\\qualification.json",
+      "sha256": "7dff0c3e96069f380e1410edb3ff6073653541846ba85f949f30ab6744d62eec"
+    },
+    "rawR2Flags": {
+      "passed": true,
+      "consumerQualified": false,
+      "safeToRelease": true
+    },
+    "executedFullBuilds": [
+      {
+        "epoch": "R1",
+        "target": "portable-full",
+        "warnings": 313,
+        "errors": 0,
+        "affectedFileDiagnostics": [],
+        "changedHunkDiagnostics": []
+      },
+      {
+        "epoch": "R1",
+        "target": "tests-full",
+        "warnings": 644,
+        "errors": 0,
+        "affectedFileDiagnostics": [],
+        "changedHunkDiagnostics": []
+      },
+      {
+        "epoch": "R1",
+        "target": "windows-full",
+        "warnings": 293,
+        "errors": 0,
+        "affectedFileDiagnostics": [],
+        "changedHunkDiagnostics": []
+      },
+      {
+        "epoch": "R2",
+        "target": "tests-full",
+        "warnings": 644,
+        "errors": 0,
+        "affectedFileDiagnostics": [],
+        "changedHunkDiagnostics": []
+      }
+    ],
+    "currentBindings": {
+      "portable-full": {
+        "epoch": "R1",
+        "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0\\NeversoftMultitool.dll",
+        "assemblySha256": "5015fd037f3390659ba9374a7bd70849a0ecc878f13df753c3f048d75a67d510",
+        "pdbSha256": "fd124dac384ebd06d448d9cf11d486f979a9e68ab8cac2c9fa9fa42ce93a63ff",
+        "physicalSourceOccurrences": 1978,
+        "sourceProof": {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\actual-r1\\portable-full-consumer-pdb.json",
+          "sha256": "00fa7e71fd9b3dfe36e10c902c1df53eeec201624c8833abd9b6d85a401f9abc"
+        }
+      },
+      "windows-full": {
+        "epoch": "R1",
+        "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\NeversoftMultitool.dll",
+        "assemblySha256": "09330bdd5d32277bcd102540bc6bc003a32a2a3c0725ce0696cc513187434472",
+        "pdbSha256": "dbade616b2a662dca7b2099168f9efe6c8c2061b9c2a68075e3794fc86ce755f",
+        "physicalSourceOccurrences": 2123,
+        "sourceProof": {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\actual-r1\\windows-full-consumer-pdb.json",
+          "sha256": "11604a7c7e4c25912f2d0c9df956be89c6e5eab65ef129ddf4cef8259f8b6eee"
+        }
+      },
+      "tests-full": {
+        "epoch": "R2",
+        "assembly": "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\bin\\Release\\net10.0\\NeversoftMultitool.Tests.dll",
+        "assemblySha256": "a53a1c03bda19f08e0ca1c7016964bd9338ffc8c9f30ea6c001aefc135a3e935",
+        "pdbSha256": "3e654dd0e35a957ef5070dbe9c9ce77e26607c7ca75e7ebd361f5ed1abafedaa",
+        "physicalSourceOccurrences": 1430,
+        "sourceProof": {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\actual-r2\\tests-full-consumer-pdb.json",
+          "sha256": "7895d3d2a8cab519ee97c4760a1595c1768109454920d610d8c5122b471d645f"
+        }
+      }
+    },
+    "currentPhysicalSourceOccurrences": 5531,
+    "normalDeployments": {
+      "currentUniquePaths": 43,
+      "retainedR1Runtime": 30,
+      "freshR2Tests": 13,
+      "normalFileListsAndBytePairsMatched": true
+    },
+    "tests": {
+      "currentDistinctCases": 50,
+      "currentMethods": 18,
+      "retainedUnchangedR1Passes": 47,
+      "freshR2Passes": 3,
+      "newCases": 16,
+      "newMethods": 7,
+      "existingCases": 34,
+      "existingMethods": 11,
+      "historicalExecutions": 53,
+      "historicalPasses": 52,
+      "historicalFailures": 1,
+      "reexecutedPreviouslyPassingVariants": 2,
+      "reexecutedPreviouslyFailingVariants": 1
+    },
+    "fixtureRepair": "Only the HWAS giant virtual-length fixture stored-length field was made consistent with that same declared extent. All three affected variants rerun; no production/parser or expected-Supported assertion weakened.",
+    "normalReturns": {
+      "R1": {
+        "activation": {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\activation-r1\\result.json",
+          "sha256": "06549ce11accd6adaa2abc15e8b88ebd269311148032521d4c6091deba5c8809"
+        },
+        "supervisor": {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\supervisor-r1\\result.json",
+          "sha256": "a350903dde2feb57905f065fd05cd80c6890e48d083e6cc7453fd51af93582b7"
+        },
+        "returnedUtc": "2026-10-23T21:23:55.2916031+00:00",
+        "ownedChildren": 11
+      },
+      "R2": {
+        "activation": {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\activation-r2\\result.json",
+          "sha256": "d58e479ade3b1b45b8627c3fe184d4a93a753a0dde5a785cec5d2d015bfebd11"
+        },
+        "supervisor": {
+          "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\nmt-nds-discovery-20261023\\supervisor-r2\\result.json",
+          "sha256": "025b2008ae26c3bcba9102a163c88e0997c772ae59cc3241951eb0c64350bc05"
+        },
+        "returnedUtc": "2026-10-23T21:37:42.2325091+00:00",
+        "ownedChildren": 5
+      }
+    },
+    "forcedRetirement": false,
+    "cleanupFailures": []
+  },
+  "preservation": {
+    "inheritedOutsideEntries": 227,
+    "inheritedModifiedCSharpCompiledByTests": 37,
+    "meaning": "Current working-tree Tests and selected cases are qualified; clean-head Tests Full and unrelated inherited changes are not.",
+    "sourceBytesMatchDelivery": true,
+    "original227AndGuidanceReadmePreserved": true,
+    "outsideSemanticIndexPreserved": true,
+    "cachedDiffEmptyAtDelivery": true,
+    "exactSharedPinUnchanged": true
+  },
+  "winuiCodeReview": {
+    "reviewedAfterWindowsFull": true,
+    "issuesIntroduced": [],
+    "scope": "Six lines of existing worker dispatch into the Core metadata helper; no XAML/binding/theme/resource/text change.",
+    "checks": [
+      "Existing Task.Run worker keeps synchronous header work off the UI thread.",
+      "Original scan token reaches existing input admission and bounded reads.",
+      "Domain probing stays in Core; code-behind adds dispatch only.",
+      "Marked retirement errors escape normalization into existing retained scan owners.",
+      "No new external process, path deletion or output publication.",
+      "Existing labels and ordinary access diagnostics preserved."
+    ],
+    "repositoryWideQualityAndGuiAcceptanceNotClaimed": true
+  },
+  "costAndLimits": {
+    "facade": "O(1) dispatch/state over the existing metadata reader.",
+    "seekable": "Existing small FileStream buffer,512-byte prefix and container-header work replace the complete encoded array and byte-parser payload copies. Header work depends on authored container metadata.",
+    "syntheticReadObservation": "Only the three virtual layouts observed512-580 bytes and maximum512-byte requests. This is neither a universal580-byte bound nor an operating-system prefetch/physical-I/O bound.",
+    "forwardOnly": "Existing seekable capture may require O(encodedExtent) temporary disk/copy work; this adapter does not bound it to headers.",
+    "intentionalAdmissionChange": "No incidental complete-array ceiling or unread-body I/O validation. Header support does not imply payload completeness, PCM/decode acceptance or decoded-memory bounds.",
+    "ownership": "Original asset/source lifetime remains caller-owned; request cursors/snapshots retire before a settled result. Original read+close or metadata+close failures preserve the exact retry owner through existing hosts.",
+    "measuredPerformanceOrPeakMemory": false
+  },
+  "acceptanceOpen": [
+    "clean-head Tests/full inherited changes",
+    "GUI",
+    "native/GPU",
+    "original-game corpus",
+    "unread-payload IO",
+    "decoded PCM",
+    "listening",
+    "performance/peak memory",
+    "wider fidelity",
+    "platform/release",
+    "whole-consumer acceptance"
+  ]
+}
