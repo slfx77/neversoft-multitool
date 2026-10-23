@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-23T00:59:10.902441+00:00",
+  "status": "OWNED_SOURCE_POLICY_CHECKPOINT_NOT_DISTRIBUTION_CLEARANCE",
+  "baseCommit": "ee9e03bdc434195e19abed2276214769834cb6b2",
+  "scope": "Land the existing owner-authorized0BSD project license and reconcile the project-specific Blender helper SPDX/comment notice. No third-party license or Blender binary term is changed.",
+  "ownedPaths": [
+    {
+      "path": "LICENSE.md",
+      "bytes": 982,
+      "sha256": "aabdada6d2242f9abd72d756e2c6a0bb107bbc5b47003619a56c3bb26181d765"
+    },
+    {
+      "path": "src/NeversoftMultitool/BlenderExporter/import_package.py",
+      "bytes": 167177,
+      "sha256": "770e3dc8bca133f3917a8c158c13dba273d3b6ca1fe7fc0179f892ec8dc2b080"
+    },
+    {
+      "path": "src/NeversoftMultitool/BlenderExporter/LICENSE_NOTICE.txt",
+      "bytes": 530,
+      "sha256": "bfca61219395209b4a12fb1d263b0119b5b1e3c0bb166175c0ed0311e433646c"
+    }
+  ],
+  "reviewedExistingLicenseProposal": {
+    "workingBytesPreserved": true,
+    "previousCommittedLicense": "MIT; original project copyright2021-2026",
+    "rootBlenderDistributionNoticeRetained": true
+  },
+  "changes": {
+    "importerBeforeSha256": "5bfb95d7db101610f506949e6c7e6b9f24e87bf36ce861fe3023447a8125ae50",
+    "importerAfterSha256": "770e3dc8bca133f3917a8c158c13dba273d3b6ca1fe7fc0179f892ec8dc2b080",
+    "pythonASTIdentical": true,
+    "onlyImporterSPDXLineChanged": true,
+    "blenderGPLNoticeTailByteIdentical": true
+  },
+  "protectedFiles": [
+    {
+      "path": "README.md",
+      "bytes": 19569,
+      "sha256": "7084c3610e3e5e9498cf3fe6a68535008b54b7bd13d2c4fdd9403b1efd1b425d"
+    },
+    {
+      "path": "src/NeversoftMultitool/Assets/three/LICENSE",
+      "bytes": 1081,
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+    },
+    {
+      "path": "tools/vendor/gltf-validator/LICENSE",
+      "bytes": 11560,
+      "sha256": "3ddf9be5c28fe27dad143a5dc76eea25222ad1dd68934a047064e56ed2fa40c5"
+    },
+    {
+      "path": "tools/vendor/gltf-validator/NOTICES",
+      "bytes": 22286,
+      "sha256": "933f161ca1e7b3ead5a6cf93ebb3bf6cb67f0e79b38e08d2046f8cdc41cb78a3"
+    }
+  ],
+  "inheritedFourStagedDeletionsPreserved": true,
+  "buildsOrBlenderOrTestsRun": false,
+  "remaining": [
+    "Complete imported-source/dependency notice and distribution-eligibility audit; the project license does not replace genuine imported obligations.",
+    "Resolve the separately recorded Win2D binary-term and Microsoft SDK payload/notice gates before distribution.",
+    "Platform publish, native/GUI and release readiness remain open."
+  ],
+  "releaseReady": false
+}

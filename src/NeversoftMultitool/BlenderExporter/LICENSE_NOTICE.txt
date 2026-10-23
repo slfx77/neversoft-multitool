@@ -1,6 +1,6 @@
 NeversoftMultitool Blender Exporter Notice
 
-The helper script in this folder is MIT licensed as part of NeversoftMultitool.
+The project-owned helper script in this folder is licensed under 0BSD as part of NeversoftMultitool.
 
 Distributions that include a Blender binary in this folder also include Blender
 under the GNU General Public License. See the Blender project license notice at:

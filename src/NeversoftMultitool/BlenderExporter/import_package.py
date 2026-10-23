@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: 0BSD
 """Import a NeversoftMultitool stdin blend export payload and save a .blend file."""
 
 import json
