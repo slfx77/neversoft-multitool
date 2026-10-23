@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-23T10:31:39.214530+00:00",
+  "status": "SCOPED_SOURCE_REVIEW_AND_APP_BUILD_RESOURCE_CORRESPONDENCE_PASSED",
+  "sourceBaseCommit": "d998b3ac6a966fe731274b39b3de84bdcca6f3fe",
+  "sharedPin": "4d4f00b424c1f79152168516f29eab363f6f5585",
+  "scope": "Six Texture scan messages now retain complete resource keys and original source-name/count/error arguments through the existing captured Shared workflow authority. Folder/archive progress remain separate complete sentences; source/cancellation/dialog/parser/count/retirement behavior is unchanged.",
+  "sourceBindings": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureTab.xaml.cs",
+      "bytes": 89254,
+      "sha256": "7bb3df22b30ff4f1dbbe7ede01e1de8a8844b6d0257ba4c222ba0d6b27efd926"
+    },
+    {
+      "path": "src/NeversoftMultitool/Resources/Explore.en-US.json",
+      "bytes": 48488,
+      "sha256": "cb9c210012a28c8f569e0f393541c1037fa1d58ce8f11d3ccf879dea93ec1fe0"
+    }
+  ],
+  "costProfiles": [
+    {
+      "callables": [
+        "LoadExploreFolderAsync(string, BrowserSnapshot?)",
+        "LoadExploreArchiveAsync(string, BrowserSnapshot?)"
+      ],
+      "inputs": "One retained source path and the existing window snapshot.",
+      "time": "The existing Path.GetFileName call remains once per scan; it now supplies an immutable argument instead of an already formatted English prefix.",
+      "space": "Retains the same source-name string and a complete invariant resource key; no additional input, snapshot, owner, worker or timer."
+    },
+    {
+      "callables": [
+        "RunScan",
+        "SetScanIndicator",
+        "ResetExploreAsync"
+      ],
+      "inputs": "P existing scanner progress callbacks, source-name length S, decimal count length D and optional error-message length E; each message has at most two arguments.",
+      "time": "Scanner, enumeration, dialogs, publication, counting and retirement work are unchanged. Each existing status event now captures0-2 arguments; the existing localization owner formats complete messages in O(S+D) or O(E) display work, including a later language refresh.",
+      "space": "Existing Shared WorkflowStatusMessage.Resource copies the fixed0-2 element argument array; count boxing and the rendered message remain small per-event allocations. Source/error arguments are immutable strings, not input owners. No claim of fewer allocations, constant total scan memory or a measured speedup.",
+      "externalCosts": "Existing dispatcher/status publication, catalog formatting/pseudo-localization and unchanged scanners/browser/source cleanup. Progress-event frequency is unchanged."
+    },
+    {
+      "callables": [
+        "ExploreStrings.Create (unchanged loader)"
+      ],
+      "inputs": "Existing embedded Explore catalog with six added messages.",
+      "time": "The existing catalog load/parse is unchanged in structure; no second catalog or localization owner.",
+      "space": "Six additional resource strings within the existing48488-byte catalog; no additional media/model payload or per-file cache."
+    }
+  ],
+  "measurements": {
+    "performanceBenchmarkExecuted": false,
+    "newTestCases": 0,
+    "wholeBatchSeconds": 519.6328414001036,
+    "scope": "Compiler duration is qualification scheduling evidence, not an application performance benchmark."
+  },
+  "qualification": "docs/validation/texture-scan-localization-20261023.json",
+  "qualificationSha256": "aefca3f5e1b5707ef145190890fedd2ddf1a581a657717d10428d1e4e1cfcac0",
+  "remainingGates": [
+    "Live pseudo-localization during folder/archive scan, terminal status and source replacement remains an actual GUI gate.",
+    "No GUI/native/codec/corpus/listening execution occurred; portable compilation excludes TextureTab UI code.",
+    "Full builds retain313/293 warnings, including unavailable NuGet vulnerability metadata; no repository-wide diagnostic or dependency-security clearance follows.",
+    "Quality, platform publishes, licensing/distribution and release readiness remain open."
+  ]
+}
