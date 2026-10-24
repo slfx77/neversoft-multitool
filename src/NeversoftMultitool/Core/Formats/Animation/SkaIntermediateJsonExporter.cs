@@ -2,7 +2,6 @@ using JetBrains.Annotations;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 
 namespace NeversoftMultitool.Core.Formats.Animation;
 
@@ -11,18 +10,10 @@ namespace NeversoftMultitool.Core.Formats.Animation;
 ///     This is deliberately separate from glTF export: the embedded skeleton
 ///     has hierarchy/name tables but no proven neutral pose for skin binding.
 /// </summary>
-internal static class SkaIntermediateJsonExporter
+internal static partial class SkaIntermediateJsonExporter
 {
     internal const string SchemaName = "neversoft.ska.intermediate";
     internal const int CurrentSchemaVersion = 1;
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
-    };
 
     internal static void Write(string outputPath, string sourceFile, SkaAnimation animation)
     {
@@ -104,7 +95,7 @@ internal static class SkaIntermediateJsonExporter
             Bones = bones
         };
 
-        return JsonSerializer.Serialize(manifest, JsonOptions);
+        return JsonSerializer.Serialize(manifest, SkaIntermediateManifestJsonContext.Default.IntermediateManifest);
     }
 
     private static IntermediateRotationKey ToRotationKey(
@@ -140,6 +131,15 @@ internal static class SkaIntermediateJsonExporter
     {
         return value == 0 ? null : QbKey.QbKey.TryResolve(value);
     }
+
+    /// <summary>Roots the complete inspection schema for trimmed CLI publication without reflection.</summary>
+    [JsonSourceGenerationOptions(
+        PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        GenerationMode = JsonSourceGenerationMode.Metadata)]
+    [JsonSerializable(typeof(IntermediateManifest))]
+    private sealed partial class SkaIntermediateManifestJsonContext : JsonSerializerContext;
 
     // Public getters form the JSON manifest and are read by System.Text.Json.
     [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
