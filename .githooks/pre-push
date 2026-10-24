@@ -1,0 +1,69 @@
+#!/bin/sh
+# README.md describes the release. Publish its changes with a new stable tag.
+
+fail() {
+    printf '%s\n' "README release guard: $*" >&2
+    exit 1
+}
+
+is_zero() {
+    case "$1" in
+        ''|*[!0]*) return 1 ;;
+        *) return 0 ;;
+    esac
+}
+
+# Read every ref before checking: Git can report the tag before or after main.
+updates=$(cat) || fail 'Could not read the outgoing ref updates.'
+main_new=
+main_old=
+release_objects=
+while read -r local_ref local_oid remote_ref remote_oid; do
+    [ -n "$remote_ref" ] || continue
+    is_zero "$local_oid" && continue
+    if [ "$remote_ref" = refs/heads/main ]; then
+        main_new=$local_oid
+        main_old=$remote_oid
+    fi
+    if is_zero "$remote_oid" &&
+        printf '%s\n' "$remote_ref" | grep -Eq '^refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+        release_objects="$release_objects $local_oid"
+    fi
+done <<EOF
+$updates
+EOF
+
+[ -n "$main_new" ] || exit 0
+git cat-file -e "$main_new^{commit}" 2>/dev/null ||
+    fail 'The proposed main commit is unavailable locally.'
+
+if is_zero "$main_old"; then
+    # Creating main publishes its entire history, including the initial README.
+    readme_changes=$(git log --format= --name-only --full-history --diff-merges=first-parent --root "$main_new" -- ':(top,literal)README.md') ||
+        fail 'Could not inspect the history being published as main.'
+else
+    git cat-file -e "$main_old^{commit}" 2>/dev/null ||
+        fail 'The remote main baseline is unavailable locally. Fetch the remote, then retry.'
+    # Inspect every outgoing commit, including edits later reverted in this push.
+    # Compare merges to their first parent, so merging a source-only branch that
+    # predates a released README does not mistake the second-parent delta for a
+    # new README edit. Full history still visits edits on the merged branch.
+    readme_changes=$(git log --format= --name-only --full-history --diff-merges=first-parent --root "$main_new" "^$main_old" -- ':(top,literal)README.md') ||
+        fail 'Could not inspect the outgoing main history.'
+    # A forced rewind can change the README without introducing any commits.
+    git diff --quiet --no-ext-diff --no-textconv "$main_old" "$main_new" -- ':(top,literal)README.md'
+    case $? in
+        0) ;;
+        1) readme_changes=tree-change ;;
+        *) fail 'Could not compare the published and proposed README.' ;;
+    esac
+fi
+
+[ -n "$readme_changes" ] || exit 0
+for release_object in $release_objects; do
+    # Peel both annotated and lightweight tags; tags to trees/blobs do not count.
+    release_commit=$(git rev-parse --verify "$release_object^{commit}" 2>/dev/null) || continue
+    [ "$release_commit" = "$main_new" ] && exit 0
+done
+
+fail 'The outgoing main update involves README.md changes. Keep README edits out of ordinary development history. For a planned release, include a NEW vMAJOR.MINOR.PATCH tag at the exact main tip in the same atomic push. See docs/release-policy.md.'
