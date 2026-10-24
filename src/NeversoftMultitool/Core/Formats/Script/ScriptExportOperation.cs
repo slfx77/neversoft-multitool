@@ -10,6 +10,27 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
     /// <summary>The exception-data key carrying a real completed publication suppressed by this operation's existing post-write cancellation check.</summary>
     internal const string PublishedResultDataKey = "ScriptExportOperation.PublishedResult";
 
+    /// <summary>Links an already completed processing failure to the unchanged requested-cancellation exception.</summary>
+    internal const string ProcessingFailureDataKey = "ScriptExportOperation.ProcessingFailure";
+
+    private const string RetirementDataKey = "ScriptExportOperation.Retirement";
+    private static readonly IReadOnlyList<IReadOnlyList<string>> ProcessingRetirementStages =
+    [
+        [StagedStreamExport.OutputRetirementDataKey],
+        [StagedStreamExport.InputRetirementDataKey, "SeekableInputSnapshot.InputRetirement",
+            "PreEntrySnapshot.EncodedInputRetirement", "PreEntrySnapshot.DecodedInputRetirement"]
+    ];
+    private static readonly IReadOnlyList<IReadOnlyList<string>> CompletedRetirementStages = [[RetirementDataKey]];
+    private static readonly IReadOnlyList<string> ProcessingFailureLinks = [ProcessingFailureDataKey];
+
+    /// <summary>Returns only this operation's completed owner, including known aggregates and its explicit cancellation link.</summary>
+    /// <param name="failure">The original script failure or complete captured workflow graph.</param>
+    /// <returns>The same cached ordered owner, or null for ordinary or unrelated staged failures.</returns>
+    /// <remarks>Lookup never cleans up or scans arbitrary wrappers. Aggregate projection deduplicates the exact cached
+    /// owners instead of reopening their raw output/input markers; callers retain this owner before their source lease.</remarks>
+    internal static IAsyncDisposable? GetRetirement(Exception failure) =>
+        AssetInputRetirement.GetRetirement(failure, RetirementDataKey, CompletedRetirementStages, ProcessingFailureLinks);
+
     private readonly Func<string, Func<Stream, CancellationToken, Task>, CancellationToken,
         Task<StagedStreamExportResult>> _publish;
 
@@ -45,7 +66,9 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
     /// <remarks>Existing formatting, overwrite policy and caller-owned input lifetime remain unchanged. Shared owns
     /// only the sibling temporary and publication; a prepublication failure retains any previous output. The original
     /// post-write cancellation check remains. Cancellation after publication still suppresses the ordinary return,
-    /// but its original exception carries a confirmed publication receipt without changing CLI accounting.</remarks>
+    /// but its original exception carries a confirmed publication receipt without changing CLI accounting.
+    /// Failed output/input retirement is nonrecoverable until the host explicitly retries its retained owner;
+    /// requested cancellation still throws the original job-token check and links the completed marked failure.</remarks>
     public async Task<ScriptExportOutcome> ExecuteAsync(ScriptExportRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -82,9 +105,33 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
             }
             return outcome;
         }
-        catch (Exception error) when (error is not OperationCanceledException)
+        catch (Exception error)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            // Classification happens only after the publisher/source has finished attaching its known owners.
+            var retirement = AssetInputRetirement.GetRetirement(error, RetirementDataKey,
+                ProcessingRetirementStages, Array.Empty<string>());
+            if (error is OperationCanceledException)
+            {
+                throw;
+            }
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            catch (OperationCanceledException cancellation)
+            {
+                if (retirement is not null)
+                {
+                    cancellation.Data[ProcessingFailureDataKey] = error;
+                    cancellation.Data[RetirementDataKey] = retirement;
+                }
+                throw;
+            }
+            if (retirement is not null)
+            {
+                // Ordinary failures remain recoverable; unfinished cleanup must reach the existing host owner.
+                throw;
+            }
             return new ScriptExportOutcome(false, error.Message);
         }
     }
