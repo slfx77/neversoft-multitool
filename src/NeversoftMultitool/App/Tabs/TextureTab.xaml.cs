@@ -1686,7 +1686,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                     return;
                 }
             }
-            var paletteLocation = parent.Format == TextureFileFormat.NdsTextureBank
+            var paletteLocation = parent.Format is TextureFileFormat.NdsTextureBank or TextureFileFormat.Psx
                 ? CreatePaletteLocation(source, parent, texture.Index)
                 : null;
             var result = await Task.Run(
@@ -1827,7 +1827,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     /// <summary>Retains the actual bank occurrence and source generation without inventing a palette byte extent.</summary>
     /// <param name="source">The still-current source owner used by the same preview continuation.</param>
     /// <param name="parent">The original bank file, including its nested archive ancestry when applicable.</param>
-    /// <param name="textureIndex">The original zero-based bank record ordinal, independent of sorting or filtering.</param>
+    /// <param name="textureIndex">The original zero-based physical texture record ordinal, independent of name/hash lookup, sorting or filtering.</param>
     /// <returns>Immutable source provenance without retaining a parser, archive handle or additional lease.</returns>
     /// <exception cref="InvalidOperationException">The bank does not belong to an implemented source kind.</exception>
     private static SceneSourceLocation CreatePaletteLocation(ExploreSourceLifetime source, PsxFileEntry parent,
@@ -1845,7 +1845,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         }
         else
         {
-            throw new InvalidOperationException("The DS palette bank has no retained asset occurrence.");
+            throw new InvalidOperationException("The palette bank has no retained asset occurrence.");
         }
         return new SceneSourceLocation(
             string.Create(CultureInfo.InvariantCulture, $"{source.Snapshot.Generation}:{reference.SourceId}"),
