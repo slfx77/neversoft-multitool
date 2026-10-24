@@ -1,21 +1,14 @@
 using JetBrains.Annotations;
 using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
+using System.Text.Json.Serialization;
 
 namespace NeversoftMultitool.Core.Formats.Animation;
 
 /// <summary>Writes a deterministic inspection manifest for THPS2X frontend timelines.</summary>
-internal static class Thps2XFrontendAnimJsonExporter
+internal static partial class Thps2XFrontendAnimJsonExporter
 {
     internal const string SchemaName = "neversoft.thps2x.frontendAnim";
     internal const int CurrentSchemaVersion = 1;
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
-    };
 
     internal static void Write(string outputPath, string sourceFile, Thps2XFrontendAnim animation)
     {
@@ -44,7 +37,7 @@ internal static class Thps2XFrontendAnimJsonExporter
             Roots = animation.Roots.Select(ToManifestNode).ToArray()
         };
 
-        return JsonSerializer.Serialize(manifest, JsonOptions);
+        return JsonSerializer.Serialize(manifest, Thps2XFrontendManifestJsonContext.Default.Manifest);
     }
 
     private static ManifestNode ToManifestNode(Thps2XFrontendAnimNode node)
@@ -67,6 +60,14 @@ internal static class Thps2XFrontendAnimJsonExporter
             ClosingName = node.ClosingName
         };
     }
+
+    /// <summary>Roots the complete inspection schema for trimmed CLI publication without reflection.</summary>
+    [JsonSourceGenerationOptions(
+        PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+        WriteIndented = true,
+        GenerationMode = JsonSourceGenerationMode.Metadata)]
+    [JsonSerializable(typeof(Manifest))]
+    private sealed partial class Thps2XFrontendManifestJsonContext : JsonSerializerContext;
 
     // Public getters form the JSON manifest and are read by System.Text.Json.
     [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]

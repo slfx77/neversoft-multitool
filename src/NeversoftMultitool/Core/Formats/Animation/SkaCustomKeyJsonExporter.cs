@@ -1,7 +1,6 @@
 using JetBrains.Annotations;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 
 namespace NeversoftMultitool.Core.Formats.Animation;
 
@@ -10,18 +9,10 @@ namespace NeversoftMultitool.Core.Formats.Animation;
 ///     are intentionally kept out of glTF animation channels because they are
 ///     engine actions rather than node TRS samples.
 /// </summary>
-internal static class SkaCustomKeyJsonExporter
+internal static partial class SkaCustomKeyJsonExporter
 {
     internal const string SchemaName = "neversoft.ska.customKeys";
     internal const int CurrentSchemaVersion = 1;
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
-    };
 
     internal static void Write(string outputPath, string sourceFile, SkaAnimation animation)
     {
@@ -45,7 +36,7 @@ internal static class SkaCustomKeyJsonExporter
             Keys = animation.CustomKeys.Select(ToManifestKey).ToArray()
         };
 
-        return JsonSerializer.Serialize(manifest, JsonOptions);
+        return JsonSerializer.Serialize(manifest, SkaCustomKeyManifestJsonContext.Default.CustomKeyManifest);
     }
 
     private static CustomKeyManifestEntry ToManifestKey(SkaCustomKey key)
@@ -65,6 +56,15 @@ internal static class SkaCustomKeyJsonExporter
             PayloadHex = !typedPayload || key.Size != 16 ? Convert.ToHexString(key.Payload) : null
         };
     }
+
+    /// <summary>Roots the complete inspection schema for trimmed CLI publication without reflection.</summary>
+    [JsonSourceGenerationOptions(
+        PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        GenerationMode = JsonSourceGenerationMode.Metadata)]
+    [JsonSerializable(typeof(CustomKeyManifest))]
+    private sealed partial class SkaCustomKeyManifestJsonContext : JsonSerializerContext;
 
     // Public getters form the JSON manifest and are read by System.Text.Json.
     [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
