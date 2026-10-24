@@ -1,5 +1,5 @@
 <Project>
-  <PropertyGroup Condition="$(MSBuildProjectName.StartsWith('NeversoftMultitool'))">
+  <PropertyGroup Condition="$(MSBuildProjectName.StartsWith('NeversoftMultitool')) or '$(MSBuildProjectName)' == 'VideoBrowserRetirementProbe'">
     <MultitoolEnableAnalyzerPackages>true</MultitoolEnableAnalyzerPackages>
   </PropertyGroup>
   <Import Project="shared/Multitool.Shared/build/Multitool.Analyzers.props" />
