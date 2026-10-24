@@ -271,6 +271,16 @@ internal static class TextureTabTextureOperations
             token.ThrowIfCancellationRequested();
             return ([new DecodedImage(nds.Entry.Width, nds.Entry.Height, nds.Rgba)], palette);
         }
+        if (format == TextureFileFormat.Psx)
+        {
+            ArgumentNullException.ThrowIfNull(paletteLocation);
+            var preview = PsxLibraryLookup.ExtractPreviewAt(
+                source.ReadBytes(), textureIndex, source.EntryName, paletteLocation);
+            token.ThrowIfCancellationRequested();
+            return preview is { } psx
+                ? ([new DecodedImage(psx.Width, psx.Height, psx.Rgba)], psx.Palette)
+                : null;
+        }
         if (format == TextureFileFormat.StandardImage)
         {
             var standard = GetPreviewTexture(TextureSourceDecoding.ParseStandardImage(source, token), textureIndex);

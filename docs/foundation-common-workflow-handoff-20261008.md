@@ -1,5 +1,26 @@
 # Neversoft common-workflow handoff
 
+## Current PSX palette checkpoint - October 23
+
+The existing texture preview now supplies the selected physical PSX texture's
+palette to Shared inspection. It preserves the first matching CLUT, ordered raw
+16-bit entries, duplicate colors and source identity. Existing preview pixels,
+export behavior and source retirement are unchanged. Direct-color textures do
+not acquire an invented palette; native STP/ABE/ABR interpretation is not added.
+
+All 34 focused cases across 17 methods pass, including 11 new cases across seven
+methods. Portable, Tests and Windows Full builds have zero errors and no findings
+in the changed files; existing warning counts are 313, 642 and 293 respectively.
+The completed R2 records normal child and build-resource retirement. Evidence:
+`TestOutput/next-common-image-inspection-20261024/actual-r2/qualification.json`.
+The failed R1 timeout remains historical and receives no qualification credit.
+
+Exact Shared `8ff08964` is retained. The build used the current working tree,
+including 36 inherited modified test sources; this is scoped integration evidence,
+not clean-checkout or whole-application acceptance. Palette GUI interaction and
+the consolidated application acceptance pass remain open. The 226 inherited
+changes are outside this checkpoint.
+
 ## Current script export checkpoint - October 23
 
 QB/TRG script export keeps declared unfinished output/input owners through the

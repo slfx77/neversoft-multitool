@@ -1,5 +1,7 @@
+using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.Texture.Ps1;
 using NeversoftMultitool.Core.Formats.Texture.Pvr;
+using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Core.Formats.Texture.Psx;
 
@@ -79,6 +81,38 @@ internal static class PsxLibraryLookup
         }
     }
 
+    /// <summary>Decodes one physical texture and snapshots the exact first matching source CLUT in the same parse.</summary>
+    /// <param name="data">The already-read original library; it is neither changed nor retained.</param>
+    /// <param name="textureIndex">The physical record ordinal, independent of its name-table index or name hash.</param>
+    /// <param name="label">The original library display name, not an occurrence identity.</param>
+    /// <param name="paletteLocation">The retained original asset occurrence; unknown CLUT byte extents remain unknown.</param>
+    /// <param name="diagnostics">The existing optional null/rejection diagnostics sink.</param>
+    /// <returns>Unchanged ordinary preview pixels and an immutable palette, or null under the existing lookup failure policy.</returns>
+    /// <remarks>Direct-color textures have no CLUT. Shared receives the reader's declared rules without changing pixels
+    /// or interpreting native STP/ABE/ABR. The legacy pixel-only lookup paths do not construct palette metadata.</remarks>
+    /// <exception cref="ArgumentNullException">The original source location is null.</exception>
+    internal static (byte[] Rgba, int Width, int Height, ScenePalette? Palette)? ExtractPreviewAt(
+        byte[] data, int textureIndex, string label, SceneSourceLocation paletteLocation,
+        List<string>? diagnostics = null)
+    {
+        ArgumentNullException.ThrowIfNull(paletteLocation);
+        try
+        {
+            using var stream = new MemoryStream(data, false);
+            using var reader = new BinaryReader(stream);
+            ScenePalette? palette = null;
+            var decoded = ExtractTextureAtCore(reader, textureIndex, diagnostics, label,
+                preserveRuntimeSemiTransparency: false,
+                acceptPalette: (header, selected) => palette = DescribePalette(header, selected, paletteLocation));
+            return decoded is { } image ? (image.Rgba, image.Width, image.Height, palette) : null;
+        }
+        catch (Exception ex)
+        {
+            diagnostics?.Add($"{label}: {ex.GetType().Name}: {ex.Message}");
+            return null;
+        }
+    }
+
     private static (byte[] Rgba, int Width, int Height)? ExtractTextureByHashCore(
         BinaryReader reader,
         uint targetHash,
@@ -129,7 +163,8 @@ internal static class PsxLibraryLookup
         int textureIndex,
         List<string>? diagnostics,
         string label,
-        bool preserveRuntimeSemiTransparency)
+        bool preserveRuntimeSemiTransparency,
+        Action<PsxTextureHeader, PsxPalette>? acceptPalette = null)
     {
         var magic = reader.ReadBytes(4);
         if (!PsxLibrary.IsValidMagic(magic))
@@ -164,7 +199,8 @@ internal static class PsxLibraryLookup
             palette8Bit,
             diagnostics,
             label,
-            preserveRuntimeSemiTransparency);
+            preserveRuntimeSemiTransparency,
+            acceptPalette);
     }
 
     public static List<(PsxTextureHeader Header, uint NameHash)> EnumerateTextures(string inputFile)
@@ -238,7 +274,8 @@ internal static class PsxLibraryLookup
         List<PsxPalette> palette8Bit,
         List<string>? diagnostics,
         string fileName,
-        bool preserveRuntimeSemiTransparency)
+        bool preserveRuntimeSemiTransparency,
+        Action<PsxTextureHeader, PsxPalette>? acceptPalette = null)
     {
         for (var i = 0; i < textureCount; i++)
         {
@@ -280,11 +317,80 @@ internal static class PsxLibraryLookup
                 ? ColorHelpers.FixPixelData(header.Width, header.Height, pixels)
                 : pixels;
 
+            if (acceptPalette is not null)
+            {
+                AcceptPalette(header, palette4Bit, palette8Bit, acceptPalette);
+            }
+
             return (finalPixels, header.Width, header.Height);
         }
 
         diagnostics?.Add($"{fileName}: target index {targetIndex} not reached in {textureCount} textures");
         return null;
+    }
+
+    /// <summary>Projects the same first TexId match as the already successful indexed decoder.</summary>
+    /// <param name="header">The accepted physical texture header.</param>
+    /// <param name="palette4Bit">Original ordered sixteen-entry CLUT records.</param>
+    /// <param name="palette8Bit">Original ordered 256-entry CLUT records.</param>
+    /// <param name="acceptPalette">The preview-only metadata receiver, never used by pixel-only callers.</param>
+    private static void AcceptPalette(PsxTextureHeader header, List<PsxPalette> palette4Bit,
+        List<PsxPalette> palette8Bit, Action<PsxTextureHeader, PsxPalette> acceptPalette)
+    {
+        var palettes = header.PalSize switch
+        {
+            16 => palette4Bit,
+            256 => palette8Bit,
+            _ => null
+        };
+        if (palettes is null)
+        {
+            return;
+        }
+        // Name hashes and header.Index are separate from the decoder's first TexId occurrence.
+        foreach (var selected in palettes)
+        {
+            if (selected.TexId == header.TexId)
+            {
+                acceptPalette(header, selected);
+                return;
+            }
+        }
+    }
+
+    /// <summary>Snapshots source words and the existing ordinary preview's independent color/key interpretation.</summary>
+    /// <param name="header">The same physical texture record accepted by the decoder.</param>
+    /// <param name="selected">The decoder's first matching CLUT, including its original high bits and repeated colors.</param>
+    /// <param name="location">Original member/generation provenance with no invented CLUT byte range.</param>
+    /// <returns>Bounded immutable metadata without retaining the library, cursor or decoded pixel buffer.</returns>
+    private static ScenePalette DescribePalette(PsxTextureHeader header, PsxPalette selected,
+        SceneSourceLocation location)
+    {
+        var original = new byte[selected.ColorData.Length * 2];
+        var entries = new ScenePaletteEntry[selected.ColorData.Length];
+        var transparent = new List<int>();
+        Span<byte> rgba = stackalloc byte[4];
+        for (var index = 0; index < entries.Length; index++)
+        {
+            var value = selected.ColorData[index];
+            BinaryPrimitives.WriteUInt16LittleEndian(original.AsSpan(index * 2, 2), value);
+            ColorHelpers.Ps1To32Bpp(value, rgba, treatMagentaAsTransparent: false);
+            entries[index] = new ScenePaletteEntry(rgba[0], rgba[1], rgba[2], rgba[3]);
+            if ((value & 0x7FFF) == 0x7C1F)
+            {
+                transparent.Add(index);
+            }
+        }
+
+        return new ScenePalette($"CLUT 0x{header.TexId:X8}", ScenePaletteEncoding.X555,
+            location.SourceIdentity, original, entries,
+            new ScenePaletteRule("psx.bgr555.floor-scale", SceneValueProvenance.ReverseEngineered,
+                "The existing ordinary decoder expands each five-bit RGB component using value * 255 / 31. " +
+                "Bit 15 is retained in the original words and does not alter these opaque expanded colors."),
+            location, transparent,
+            new ScenePaletteRule("psx.preview.magenta-key", SceneValueProvenance.Assumed,
+                "The existing ordinary texture preview/export treats every RGB word 0x7C1F as a transparent hole, " +
+                "regardless of bit 15. This is its color-key policy, not native STP, ABE or ABR behavior."));
     }
 
     private static byte[]? DecodeTexture(
