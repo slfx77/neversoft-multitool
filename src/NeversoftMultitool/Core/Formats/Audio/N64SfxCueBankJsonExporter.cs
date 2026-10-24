@@ -1,7 +1,7 @@
 using JetBrains.Annotations;
 using System.Security.Cryptography;
 using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
+using System.Text.Json.Serialization;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
@@ -10,19 +10,12 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 ///     SFX cue tables. A standalone table is represented by a one-item bank
 ///     array; a supported ROM may produce any number of banks, including zero.
 /// </summary>
-internal static class N64SfxCueBankJsonExporter
+internal static partial class N64SfxCueBankJsonExporter
 {
     internal const string SchemaName = "neversoft.n64.sfxCueBanks";
     internal const int CurrentSchemaVersion = 4;
     internal const string ExplicitFileSelection = "explicitFile";
     internal const string StrictRomStructuralScanSelection = "strictRomStructuralScan";
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
-    };
 
     internal static string Serialize(
         string inputSource,
@@ -157,7 +150,7 @@ internal static class N64SfxCueBankJsonExporter
             Banks = orderedBanks
         };
 
-        return JsonSerializer.Serialize(manifest, JsonOptions);
+        return JsonSerializer.Serialize(manifest, N64SfxCueManifestJsonContext.Default.Manifest);
     }
 
     private static BankManifest ToManifest(
@@ -297,6 +290,14 @@ internal static class N64SfxCueBankJsonExporter
                 : null
         };
     }
+
+    /// <summary>Roots the complete inspection schema for trimmed CLI publication without reflection.</summary>
+    [JsonSourceGenerationOptions(
+        PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+        WriteIndented = true,
+        GenerationMode = JsonSourceGenerationMode.Metadata)]
+    [JsonSerializable(typeof(Manifest))]
+    private sealed partial class N64SfxCueManifestJsonContext : JsonSerializerContext;
 
     // Public getters form the JSON manifest and are read by System.Text.Json.
     [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]

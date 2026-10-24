@@ -1,21 +1,14 @@
 using JetBrains.Annotations;
 using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
+using System.Text.Json.Serialization;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
 /// <summary>Writes the separate ROM-runtime profile manifest.</summary>
-internal static class N64SoundToolsRuntimeProfileJsonExporter
+internal static partial class N64SoundToolsRuntimeProfileJsonExporter
 {
     internal const string SchemaName = "neversoft.n64.soundToolsRuntimeProfile";
     internal const int CurrentSchemaVersion = 1;
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
-    };
 
     internal static string Serialize(
         string inputSource,
@@ -49,8 +42,16 @@ internal static class N64SoundToolsRuntimeProfileJsonExporter
             PlaybackStatus = "notExecuted"
         };
 
-        return JsonSerializer.Serialize(manifest, JsonOptions);
+        return JsonSerializer.Serialize(manifest, N64SoundToolsRuntimeProfileManifestJsonContext.Default.Manifest);
     }
+
+    /// <summary>Roots the complete inspection schema for trimmed CLI publication without reflection.</summary>
+    [JsonSourceGenerationOptions(
+        PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+        WriteIndented = true,
+        GenerationMode = JsonSourceGenerationMode.Metadata)]
+    [JsonSerializable(typeof(Manifest))]
+    private sealed partial class N64SoundToolsRuntimeProfileManifestJsonContext : JsonSerializerContext;
 
     // Public getters form the JSON manifest and are read by System.Text.Json.
     [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]

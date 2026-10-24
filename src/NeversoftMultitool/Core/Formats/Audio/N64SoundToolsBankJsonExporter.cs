@@ -1,21 +1,14 @@
 using JetBrains.Annotations;
 using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
+using System.Text.Json.Serialization;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
 /// <summary>Writes a deterministic, inspection-only manifest for a paired Sound Tools PTR/WBK bank.</summary>
-internal static class N64SoundToolsBankJsonExporter
+internal static partial class N64SoundToolsBankJsonExporter
 {
     internal const string SchemaName = "neversoft.n64.soundToolsBank";
     internal const int CurrentSchemaVersion = 1;
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
-    };
 
     internal static string Serialize(
         string pointerSource,
@@ -110,13 +103,21 @@ internal static class N64SoundToolsBankJsonExporter
             Waves = waves
         };
 
-        return JsonSerializer.Serialize(manifest, JsonOptions);
+        return JsonSerializer.Serialize(manifest, N64SoundToolsBankManifestJsonContext.Default.Manifest);
     }
 
     private static int[] ToNumbers(IEnumerable<byte> bytes)
     {
         return bytes.Select(static value => (int)value).ToArray();
     }
+
+    /// <summary>Roots the complete inspection schema for trimmed CLI publication without reflection.</summary>
+    [JsonSourceGenerationOptions(
+        PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+        WriteIndented = true,
+        GenerationMode = JsonSourceGenerationMode.Metadata)]
+    [JsonSerializable(typeof(Manifest))]
+    private sealed partial class N64SoundToolsBankManifestJsonContext : JsonSerializerContext;
 
     // Public getters form the JSON manifest and are read by System.Text.Json.
     [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
