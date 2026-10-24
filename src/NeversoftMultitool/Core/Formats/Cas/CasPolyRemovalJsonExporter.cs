@@ -1,21 +1,15 @@
 using JetBrains.Annotations;
 using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
+using System.Text.Json.Serialization;
 
 namespace NeversoftMultitool.Core.Formats.Cas;
 
 /// <summary>Writes deterministic schema-v1 inspection JSON for CAS polygon-removal metadata.</summary>
-public static class CasPolyRemovalJsonExporter
+public static partial class CasPolyRemovalJsonExporter
 {
     public const string SchemaName = "neversoft.cas.polyRemoval";
     public const int CurrentSchemaVersion = 1;
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
-    };
 
     public static void Write(string outputPath, string sourceFile, CasPolyRemovalDocument document)
     {
@@ -55,7 +49,7 @@ public static class CasPolyRemovalJsonExporter
             Entries = document.Entries.Select(entry => ToManifestEntry(document.Platform, entry)).ToArray()
         };
 
-        return JsonSerializer.Serialize(manifest, JsonOptions);
+        return JsonSerializer.Serialize(manifest, CasRemovalManifestJsonContext.Default.Manifest);
     }
 
     private static object ToManifestEntry(CasPolyRemovalPlatform platform, CasPolyRemovalEntry entry)
@@ -121,4 +115,14 @@ public static class CasPolyRemovalJsonExporter
         public required uint MeshLoadOrder { get; init; }
         public required ushort[] VertexIndices { get; init; }
     }
+    /// <summary>Roots the complete exported JSON shape without reflection during trimmed CLI publication.</summary>
+    [JsonSourceGenerationOptions(
+        PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+        WriteIndented = true,
+        GenerationMode = JsonSourceGenerationMode.Metadata)]
+    [JsonSerializable(typeof(Manifest))]
+    [JsonSerializable(typeof(Ps2ManifestEntry))]
+    [JsonSerializable(typeof(XboxManifestEntry))]
+    private sealed partial class CasRemovalManifestJsonContext : JsonSerializerContext;
+
 }

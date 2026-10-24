@@ -2,7 +2,6 @@ using JetBrains.Annotations;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Qb;
 using Slfx77.Multitool.Core.IO;
@@ -32,7 +31,7 @@ namespace NeversoftMultitool.Core.Formats.Archives;
 ///     {Version, numObjects, camanimduration, Objects[]}) cross-links objects to sibling
 ///     entries and is exported as a JSON manifest during extraction.
 /// </summary>
-public static class CutArchive
+public static partial class CutArchive
 {
     private const int HeaderSize = 8;
     private const int TocEntrySize = 16;
@@ -87,13 +86,6 @@ public static class CutArchive
         [ExtText] = "placement"
     };
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
-    };
 
     // QbKeys of the cifstruct component names (all field checksums hash lowercased).
     private static readonly uint FieldCamAnimDuration = QbKey.QbKey.HashLower("camanimduration");
@@ -305,7 +297,7 @@ public static class CutArchive
 
         var manifest = BuildManifest(Path.GetFileName(cutPath), input, toc, entries);
         File.WriteAllText(manifestPath,
-            JsonSerializer.Serialize(manifest, JsonOptions));
+            JsonSerializer.Serialize(manifest, CutArchiveManifestJsonContext.Default.CutManifest));
     }
 
     /// <summary>Runs one physical listing with its original handle retained through complete admission and metadata.</summary>
@@ -789,4 +781,13 @@ public static class CutArchive
         public string? AnimFile { get; init; }
         public string? ModelFile { get; init; }
     }
+    /// <summary>Roots the complete exported JSON shape without reflection during trimmed CLI publication.</summary>
+    [JsonSourceGenerationOptions(
+        PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        GenerationMode = JsonSourceGenerationMode.Metadata)]
+    [JsonSerializable(typeof(CutManifest))]
+    private sealed partial class CutArchiveManifestJsonContext : JsonSerializerContext;
+
 }

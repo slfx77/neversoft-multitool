@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 using NeversoftMultitool.Core.BinaryIO;
 
 namespace NeversoftMultitool.Core.Formats.Trg;
@@ -10,17 +9,10 @@ namespace NeversoftMultitool.Core.Formats.Trg;
 ///     Parses Neversoft TRG (trigger/script) files used in Apocalypse, Spider-Man, and THPS series.
 ///     Format: _TRG magic, version 2.0 (Apocalypse/THPS) or 2.1 (Spider-Man), node offset table, typed nodes.
 /// </summary>
-public sealed class TrgFile
+public sealed partial class TrgFile
 {
     private const uint Magic = 0x4752545F; // "_TRG" as little-endian uint32
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
-    };
 
     public string FileName { get; init; } = "";
     public int VersionMajor { get; init; }
@@ -197,7 +189,7 @@ public sealed class TrgFile
 
     public string ToJson()
     {
-        return JsonSerializer.Serialize(this, JsonOptions);
+        return JsonSerializer.Serialize(this, TriggerFileJsonContext.Default.TrgFile);
     }
 
     public void WriteJson(string outputPath)
@@ -205,4 +197,18 @@ public sealed class TrgFile
         var json = ToJson();
         File.WriteAllText(outputPath, json);
     }
+    /// <summary>Roots the complete exported JSON shape without reflection during trimmed CLI publication.</summary>
+    [JsonSourceGenerationOptions(
+        PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        GenerationMode = JsonSourceGenerationMode.Metadata)]
+    [JsonSerializable(typeof(TrgFile))]
+    [JsonSerializable(typeof(string))]
+    [JsonSerializable(typeof(ushort))]
+    [JsonSerializable(typeof(short))]
+    [JsonSerializable(typeof(double))]
+    [JsonSerializable(typeof(object[]))]
+    private sealed partial class TriggerFileJsonContext : JsonSerializerContext;
+
 }
