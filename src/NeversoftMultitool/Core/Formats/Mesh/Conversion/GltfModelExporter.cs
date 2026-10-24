@@ -376,7 +376,7 @@ public sealed class GltfModelExporter : IModelExporter
         if (thps4Collision.Length != 0)
         {
             extras["neversoftThps4Ps2Collision"] = JsonSerializer.SerializeToNode(
-                thps4Collision, BlendPackageManifest.JsonOptions);
+                thps4Collision, BlendPackageManifest.NativeMetadataArrayTypeInfo);
         }
 
         ApplyColourPulseTable(extras, document);
@@ -441,7 +441,7 @@ public sealed class GltfModelExporter : IModelExporter
                                       ?? $"0x{light.CreatedFromVariable:X8}";
             }
 
-            lights.Add(entry);
+            lights.Add((JsonNode)entry);
         }
 
         extras["neversoftLevelLights"] = lights;
@@ -473,16 +473,16 @@ public sealed class GltfModelExporter : IModelExporter
             {
                 var packetKey = channel.PacketKeys[i];
                 var portableKey = channel.PortableKeys[i];
-                keys.Add(new JsonArray(
+                keys.Add((JsonNode)new JsonArray(
                     packetKey.X, packetKey.Y, packetKey.Z, packetKey.W));
-                portable.Add(new JsonArray(
+                portable.Add((JsonNode)new JsonArray(
                     portableKey.X, portableKey.Y, portableKey.Z, portableKey.W));
                 intervalNodes[i] = JsonValue.Create((float)channel.Intervals[i]);
             }
 
             var intervals = new JsonArray(intervalNodes);
 
-            channels.Add(new JsonObject
+            channels.Add((JsonNode)new JsonObject
             {
                 ["keys"] = keys,
                 ["portableKeys"] = portable,
@@ -983,7 +983,7 @@ public sealed class GltfModelExporter : IModelExporter
                 }
 
                 groups ??= [];
-                groups.Add(group);
+                groups.Add((JsonNode)group);
             }
 
             triangleStart += triangleCount;
@@ -1304,7 +1304,7 @@ public sealed class GltfModelExporter : IModelExporter
             {
                 var pspValue = JsonSerializer.SerializeToNode(
                     BlendPackageManifest.ToDictionary(psp),
-                    BlendPackageManifest.JsonOptions);
+                    BlendPackageManifest.NativeMetadataTypeInfo);
                 SetMaterialExtra(builder, "neversoftPspGeMaterial", pspValue);
                 continue;
             }
@@ -1316,7 +1316,7 @@ public sealed class GltfModelExporter : IModelExporter
 
             var value = JsonSerializer.SerializeToNode(
                 BlendPackageManifest.ToDictionary(thawXen),
-                BlendPackageManifest.JsonOptions);
+                BlendPackageManifest.NativeMetadataTypeInfo);
             SetMaterialExtra(builder, "neversoftThawXenMaterial", value);
             break;
         }
