@@ -20,14 +20,15 @@ resharper_parameter_only_used_for_precondition_check_local_highlighting = none
 # for the same reason src/.editorconfig suppresses it.
 dotnet_diagnostic.CA1305.severity = none
 
-# The rules below are off for the same evidenced reasons as in src/.editorconfig;
-# see that file for the per-rule rationale. Repeated here because these two trees
-# share no configuration root.
-dotnet_diagnostic.S3973.severity = warning
-dotnet_diagnostic.S3358.severity = warning
-dotnet_diagnostic.S1244.severity = warning
-dotnet_diagnostic.S3267.severity = warning
-dotnet_diagnostic.S127.severity = warning
+# Match the scope and conditional-expression policy in src/.editorconfig.
+# Repeat the existing schema/static-member dispositions because these trees
+# have separate local configuration; the Shared global baseline applies to both.
+dotnet_diagnostic.IDE0011.severity = warning
+dotnet_diagnostic.IDE0055.severity = warning
+dotnet_diagnostic.RCS1238.severity = warning
+# Former S1244/S127/S3267 coverage remains an explicit source-review obligation:
+# exact floating-point sentinels, loop-counter progress and justified loop shape.
+# See shared/Multitool.Shared/docs/analyzer-profiles.md; these are not waived.
 # CA1822/S2325 want 94 constant-valued members made static. 31 of their 59 distinct
 # names appear as keys in the golden JSON manifests (SourceFrameDivisor in
 # DhjAnimationPoses.json, ExtentPolicy in GbcThps3Audio.json, RomSha256, ClockPolicy,
@@ -36,17 +37,15 @@ dotnet_diagnostic.S127.severity = warning
 # and the golden files pin. The members are DTO surface, not micro-optimisable code.
 # CA1822 is scoped rather than disabled so it still runs where it cannot do that.
 dotnet_code_quality.CA1822.api_surface = private, internal
-dotnet_diagnostic.S2325.severity = none
 
-# S3218 asks for 31 nested-record members to be renamed because an outer type has a
+# The retired S3218 check asked for 31 nested-record members to be renamed because an outer type has a
 # member of the same name. 14 of those names are keys in the golden JSON manifests
 # (Index, Offset, Source, Model, RomOffset, TableSha256, ...), so renaming them would
 # change the published schema; the rest are the same construct -- a nested Level or
 # Palette record carrying its own Index next to the catalog's. Nesting a DTO inside
 # the type that produces it is the shape being described, not accidental shadowing.
-dotnet_diagnostic.S3218.severity = none
 
-dotnet_diagnostic.S101.severity = warning
+dotnet_diagnostic.IDE1006.severity = warning
 
 # CA1822 is scoped to non-public members. 94 of its 97 public hits are domain
 # members on catalog/service objects -- `catalog.RomSha256`, `ChannelStateStride`
@@ -55,5 +54,5 @@ dotnet_diagnostic.S101.severity = warning
 # back the first time one does. It still runs on private and internal members,
 # where it is a free win and cannot cascade.
 
-# S2325 is Sonar's duplicate of CA1822 and offers no api_surface control, so it
-# would re-report exactly the public members CA1822 is deliberately not flagging.
+# The retired S2325 check duplicated CA1822 without its api_surface control.
+# Retain the existing public-member disposition when reviewing the new baseline.

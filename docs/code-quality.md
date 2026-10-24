@@ -2,41 +2,62 @@
 
 This repo keeps code cleanup local-first.
 
-## SonarQube
+## Analyzer Policy
 
-Use the local wrapper in [tools/maintenance/run-sonarqube.ps1](../tools/maintenance/run-sonarqube.ps1).
+Use the [application build wrapper](../tools/scripts/build.ps1) and the
+[analyzer policy in the pinned Shared submodule](../shared/Multitool.Shared/docs/analyzer-profiles.md).
+Owned projects use the .NET SDK analyzers and Roslynator 5.0.0, together with
+compiler, XML documentation and xUnit diagnostics. Sonar is no longer part of
+the required build or IDE analyzer graph.
 
-Prerequisites:
+`Development` enables ordinary code analysis. `Fast` defers build analysis and
+does not establish a quality result. `Full` also runs the trim, single-file and
+AOT analysis requested by each project; publishing and packing require it.
+Analyzer failures `AD0001` and `AD0002` remain errors.
 
-- `dotnet-sonarscanner` is installed and available on `PATH`
-- `SONAR_TOKEN` is set in the environment
-
-Example:
+After the exact Shared pin and affected lock files have been integrated, run
+one Full baseline for a coherent checkpoint:
 
 ```powershell
-$env:SONAR_TOKEN = "..."
-.\tools\maintenance\run-sonarqube.ps1 `
-  -HostUrl "https://sonarqube.example.com" `
-  -ProjectKey "NeversoftMultitool" `
-  -ProjectName "NeversoftMultitool"
+.\tools\scripts\build.ps1 `
+  -Project NeversoftMultitool.slnx `
+  -Configuration Release -AnalyzerProfile Full `
+  -Isolated -MaxNodes 1 -CompilerParallel $false `
+  -Property RestoreLockedMode=true
 ```
 
-Optional inputs:
+The wrapper retains the coordinated build slot and memory admission checks.
+Use `-DryRun` to inspect the command. When analyzer packages or inputs change,
+add `-BuildArgs '-t:Rebuild'` to the affected Full validation so a previously
+compiled assembly cannot bypass analysis. Do not rebuild unchanged targets
+merely to repeat an accepted result. The separate `-Full` switch does not select
+the analyzer profile.
 
-- `-BranchName`
-- `-SolutionPath`
-- `-Configuration`
+The replacement requires a baseline of all enabled SDK and Roslynator findings,
+not just the explicitly configured rules. A passing policy fixture or Shared
+build does not qualify this application's source, restored graph or published
+outputs. Consumer integration and final qualification must be recorded separately.
 
 ## Warning-Clean Target
 
-The cleanup target for `src` and `tests` is a warning-clean `dotnet build NeversoftMultitool.slnx -v minimal`.
+The cleanup target for `src` and `tests` is a warning-clean Full build, with
+source-specific dispositions for justified exceptions. Address demonstrated
+defects first; group nonurgent formatting work into coherent changes rather
+than suppressing whole rule families.
 
 That includes:
 
-- Roslyn/compiler warnings
-- SonarAnalyzer warnings
+- Compiler, SDK and Roslynator warnings
 - XML documentation mismatches
 - xUnit analyzer warnings
+
+Analyzer replacement does not remove the
+[non-equivalent source review obligations](../shared/Multitool.Shared/docs/analyzer-profiles.md):
+exact floating-point comparisons, loop progress and simplification, cognitive
+complexity, coupling, commented-out code, regex execution bounds, retained
+cancellation/resource ownership and test assertion intent. Preserve justified
+parser, schema and naming exceptions. Record review evidence for these obligations;
+absence of a replacement warning is not proof that they pass.
 
 ## Repo Rules
 
