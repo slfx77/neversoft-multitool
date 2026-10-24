@@ -82,7 +82,7 @@ internal static class PspGeMipChainExport
             var levels = new JsonArray();
             foreach (var mip in texture.NativePspMipLevels!)
             {
-                levels.Add(new JsonObject
+                levels.Add((JsonNode)new JsonObject
                 {
                     ["width"] = mip.Width,
                     ["height"] = mip.Height,
@@ -91,7 +91,7 @@ internal static class PspGeMipChainExport
                 });
             }
 
-            chains.Add(new JsonObject { ["id"] = index, ["levels"] = levels });
+            chains.Add((JsonNode)new JsonObject { ["id"] = index, ["levels"] = levels });
         }
 
         extras[LibraryKey] = new JsonObject { ["version"] = 1, ["chains"] = chains };
