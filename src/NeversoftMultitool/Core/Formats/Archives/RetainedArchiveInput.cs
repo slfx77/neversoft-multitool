@@ -337,6 +337,13 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         (failure is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException) &&
         AssetInputRetirement.GetRetirement(failure, "RetainedArchiveInput.ZodiacRetirement", ZodiacRetirementStages, []) is null;
 
+    /// <summary>Preserves DTRZ's old non-archive probe disposition without discarding declared cleanup owners.</summary>
+    /// <param name="failure">The original opening or listing failure with its existing retirement data intact.</param>
+    /// <returns>True only for an ordinary former IsArchive refusal with no retained prerequisite.</returns>
+    internal static bool IsUnrecognizedDtrzFailure(Exception failure) =>
+        (failure is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException) &&
+        AssetInputRetirement.GetRetirement(failure, "RetainedArchiveInput.DtrzRetirement", SnapshotRetirementStages, []) is null;
+
     /// <summary>Captures job ownership before queueing work or replacing the selected input.</summary>
     /// <returns>A child that may finish using the cursor after this root closes admission.</returns>
     internal RetainedArchiveExtractionLease AcquireExtractionLease()

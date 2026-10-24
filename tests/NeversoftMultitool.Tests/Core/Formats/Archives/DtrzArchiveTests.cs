@@ -195,7 +195,7 @@ public class DtrzArchiveTests
         Assert.Throws<InvalidDataException>(() => DtrzArchive.GetFileList(data));
     }
 
-    private static Fixture Build(params (string Name, byte[] Data)[] entries)
+    internal static Fixture Build(params (string Name, byte[] Data)[] entries)
     {
         var compressed = entries.Select(entry =>
         {
@@ -265,5 +265,5 @@ public class DtrzArchiveTests
         }
     }
 
-    private sealed record Fixture(byte[] Data, int AttributesOffset, int LocationsOffset, int PayloadOffset);
+    internal sealed record Fixture(byte[] Data, int AttributesOffset, int LocationsOffset, int PayloadOffset);
 }

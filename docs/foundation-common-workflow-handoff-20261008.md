@@ -1,5 +1,25 @@
 # Neversoft common-workflow handoff
 
+## Current DTRZ CLI checkpoint - October 23
+
+The `.dz` command now retains the original input from its accepted listing through
+extraction and any failed-cleanup retry. It reuses existing command/input owners;
+the parser, decoder, GUI behavior and exact Shared `8ff08964` pin are unchanged.
+Original banners, full verbose names, unsupported-input handling, cancellation
+boundaries and already-published members are preserved.
+
+All 60 focused cases / 42 methods pass, including nine new actual-command cases.
+Portable, Tests and Windows Full builds pass with 313 / 642 / 293 warnings, zero
+errors and no diagnostics in the four changed files. Three current source/PDB
+bindings cover 5,533 physical source occurrences and 43 normal deployment paths.
+Execution and cleanup returned normally at 23:58:50 UTC. Evidence is retained in
+`TestOutput/nmt-dtrz-retained-cli-20261023/actual-r1/qualification.json`.
+
+All 226 inherited entries remain preserved. Tests includes 36 unrelated modified
+C# inputs, so this is scoped working-tree integration, not whole-consumer or
+clean-HEAD acceptance. GUI, corpus, platform and release gates remain open.
+Next: finish the remaining JAR, J2ME RAW and JAMDAT CLI retained-input adoption.
+
 ## Current Zodiac retained-extraction checkpoint - October 23
 
 Runtime `52874667aff28d806d7c8634778e5eaebdc8fbff` commits seven Zodiac paths.
