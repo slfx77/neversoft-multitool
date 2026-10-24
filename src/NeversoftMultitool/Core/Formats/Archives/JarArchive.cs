@@ -3,7 +3,9 @@ using System.IO.Compression;
 using System.IO.Hashing;
 using System.Runtime.ExceptionServices;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -18,6 +20,9 @@ public static class JarArchive
     private const long MaximumExpandedBytes = 512L * 1024 * 1024;
     private const int MaximumEntries = 100_000;
     private const int EntryBufferBytes = 64 * 1024;
+    private static readonly IReadOnlyList<IReadOnlyList<string>> MemberRetirementStages =
+        [[StagedStreamExport.OutputRetirementDataKey], [StreamingMediaProcess.RetirementDataKey],
+            ["SeekableInputSnapshot.InputRetirement"]];
 
     public static bool IsJar(string path)
     {
@@ -263,13 +268,50 @@ public static class JarArchive
     /// existing final files on prepublication failure. Temporary disk is O(largest member), including its snapshot and staged
     /// output; ZIP decoding, two validation passes and copying remain external costs. Failed snapshot retirement retains its
     /// owner under SeekableInputSnapshot.InputRetirement and never replaces an earlier publication exception.
+    /// A pending output/snapshot owner also retains the public facade's original ZIP source under
+    /// StreamingMediaProcess.RetirementDataKey until an explicit retry succeeds.
     /// </remarks>
     public static void ExtractFiles(string path, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        using var archive = ZipFile.OpenRead(path);
-        ExtractFiles(archive, path, outputDir, onFileExtracted, token);
+        var archive = ZipFile.OpenRead(path);
+        var owner = new MediaInputOwner(new ExploreArchiveOwner(archive));
+        try
+        {
+            ExtractFiles(archive, path, outputDir, onFileExtracted, token);
+        }
+        catch (Exception failure)
+        {
+            var pending = AssetInputRetirement.GetRetirement(failure, "JarArchive.SourceRetirement",
+                MemberRetirementStages, []);
+            if (pending is not null)
+            {
+                failure.Data[StreamingMediaProcess.RetirementDataKey] = new MediaInputOwner(pending, owner);
+            }
+            else
+            {
+                try
+                {
+                    AssetInputRetirement.RetireOwner(owner);
+                }
+                catch (Exception cleanupFailure)
+                {
+                    failure.Data["JarArchive.SourceCleanupFailure"] = cleanupFailure;
+                    failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
+                }
+            }
+            throw;
+        }
+        try
+        {
+            AssetInputRetirement.RetireOwner(owner);
+        }
+        catch (Exception failure)
+        {
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
+            throw;
+        }
     }
 
     /// <summary>Extracts from one retained original cursor through the existing complete-member validation and staging.</summary>
@@ -326,22 +368,39 @@ public static class JarArchive
             {
                 failure = error;
             }
-            try
-            {
-                captured.Dispose();
-            }
-            catch (Exception cleanupFailure)
-            {
-                failure ??= cleanupFailure;
-                failure.Data["SeekableInputSnapshot.InputCleanupFailure"] = cleanupFailure;
-                failure.Data["SeekableInputSnapshot.InputRetirement"] = captured;
-            }
+            failure = RetireMemberSnapshot(captured, failure);
             if (failure is not null)
             {
                 ExceptionDispatchInfo.Capture(failure).Throw();
             }
             onFileExtracted?.Invoke(index + 1, entries.Count);
         }
+    }
+
+    /// <summary>Retires a completed member snapshot only after any pending Shared output has finished.</summary>
+    /// <param name="captured">The actual complete private snapshot used by this member's stage writer.</param>
+    /// <param name="failure">The unchanged operation failure, or null after normal publication.</param>
+    /// <returns>The original error with explicit snapshot ownership, an original close failure, or null.</returns>
+    /// <remarks>Lookup never retries output cleanup. Raw output and snapshot markers remain separate so the
+    /// retained caller can compose output-before-snapshot-before-source without duplicating the output owner.</remarks>
+    internal static Exception? RetireMemberSnapshot(SeekableInputSnapshot captured, Exception? failure)
+    {
+        if (failure is not null && StagedStreamExport.GetOutputRetirement(failure) is not null)
+        {
+            failure.Data["SeekableInputSnapshot.InputRetirement"] = captured;
+            return failure;
+        }
+        try
+        {
+            captured.Dispose();
+        }
+        catch (Exception cleanupFailure)
+        {
+            failure ??= cleanupFailure;
+            failure.Data["SeekableInputSnapshot.InputCleanupFailure"] = cleanupFailure;
+            failure.Data["SeekableInputSnapshot.InputRetirement"] = captured;
+        }
+        return failure;
     }
 
     /// <summary>Opens only a borrowed seekable archive, preventing ZipArchive from buffering a forward-only source.</summary>

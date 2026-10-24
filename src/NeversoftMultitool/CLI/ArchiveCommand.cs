@@ -104,23 +104,18 @@ public static class ArchiveCommand
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Pak, verbose, stopwatch,
                             pendingRetirements, cancellationToken);
 
-                    case ".jar" when JarArchive.IsJar(input):
-                        filesExtracted = ExtractMobile(input, output, "JAR", verbose, JarArchive.GetFileList,
-                            ArchiveExtractionFormat.Jar, cancellationToken);
-                        break;
-                    case ".raw" when J2MeResourceArchive.IsArchive(input):
-                        filesExtracted = ExtractMobile(input, output, "J2ME resources", verbose,
-                            J2MeResourceArchive.GetFileList,
-                            ArchiveExtractionFormat.J2meResource, cancellationToken);
-                        break;
+                    case ".jar":
+                        return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Jar, verbose, stopwatch,
+                            pendingRetirements, cancellationToken);
+                    case ".raw":
+                        return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.J2meResource, verbose, stopwatch,
+                            pendingRetirements, cancellationToken);
                     case ".dat":
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Zodiac, verbose, stopwatch,
                             pendingRetirements, cancellationToken);
-                    case ".0" when JamdatArchive.IsArchive(input):
-                        filesExtracted = ExtractMobile(input, output, "JAMDAT split bundle", verbose,
-                            JamdatArchive.GetFileList,
-                            ArchiveExtractionFormat.Jamdat, cancellationToken);
-                        break;
+                    case ".0":
+                        return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Jamdat, verbose, stopwatch,
+                            pendingRetirements, cancellationToken);
                     case ".dz":
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Dtrz, verbose, stopwatch,
                             pendingRetirements, cancellationToken);
@@ -241,7 +236,7 @@ public static class ArchiveCommand
     /// <summary>Lists and extracts one retained input while preserving each CLI route's presentation and cleanup.</summary>
     /// <param name="inputPath">The original naming path, opened once for this command invocation.</param>
     /// <param name="output">The caller's existing output directory.</param>
-    /// <param name="format">The already selected ZIP, PKR, BON, DDX, WAD, PAK, Zodiac, DTRZ or plain/compressed PRE route.</param>
+    /// <param name="format">The already selected ZIP, PKR, BON, DDX, WAD, PAK, Zodiac, DTRZ, JAR, J2ME resources, JAMDAT or plain/compressed PRE route.</param>
     /// <param name="verbose">Whether to print the original ordered entry names.</param>
     /// <param name="stopwatch">The unchanged command timing scope.</param>
     /// <param name="pendingRetirements">Command-owned, drained inputs whose cleanup is still retryable.</param>
@@ -328,6 +323,55 @@ public static class ArchiveCommand
                         AnsiConsole.MarkupLine("[blue]N-Gage DTRZ[/] archive detected");
                     }
                     break;
+                case ArchiveExtractionFormat.Jar:
+                    // The former JAR probe accepts only a nonempty complete listing, with its original catch set.
+                    try
+                    {
+                        input = RetainedArchiveInput.Open(inputPath, format, CancellationToken.None);
+                        canList = input.TryLoadListing(CancellationToken.None) && input.Entries.Count > 0;
+                    }
+                    catch (Exception error) when (RetainedArchiveInput.IsUnrecognizedJarFailure(error))
+                    {
+                        canList = false;
+                    }
+                    if (canList)
+                    {
+                        AnsiConsole.MarkupLine("[blue]JAR[/] archive detected");
+                    }
+                    break;
+                case ArchiveExtractionFormat.J2meResource:
+                    // RAW's filename/index probe precedes the banner; payload-prefix listing still follows it.
+                    canList = J2MeResourceArchive.IsResourceFileName(inputPath);
+                    if (canList)
+                    {
+                        input = RetainedArchiveInput.Open(inputPath, format, CancellationToken.None);
+                        canList = input.TryIsJ2meResourceArchive(CancellationToken.None);
+                    }
+                    if (canList)
+                    {
+                        AnsiConsole.MarkupLine("[blue]J2ME resources[/] archive detected");
+                    }
+                    break;
+                case ArchiveExtractionFormat.Jamdat:
+                    // The original game.0 and each numeric companion are captured by the existing preparation.
+                    canList = JamdatArchive.IsFirstChunk(inputPath);
+                    if (canList)
+                    {
+                        try
+                        {
+                            input = RetainedArchiveInput.Open(inputPath, format, CancellationToken.None);
+                            canList = input.TryLoadListing(CancellationToken.None);
+                        }
+                        catch (Exception error) when (RetainedArchiveInput.IsUnrecognizedJamdatFailure(error))
+                        {
+                            canList = false;
+                        }
+                    }
+                    if (canList)
+                    {
+                        AnsiConsole.MarkupLine("[blue]JAMDAT split bundle[/] archive detected");
+                    }
+                    break;
                 case ArchiveExtractionFormat.Pak:
                     // The historical path probe catches all primary read/decoder failures before the banner.
                     // Keep its retained root reachable, including failed preparation, for normal retirement.
@@ -355,7 +399,7 @@ public static class ArchiveCommand
                 input ??= RetainedArchiveInput.Open(inputPath, format, listingToken);
             }
             // PKR, BON, DDX, CUT, NDS, PAK and PRE finish their synchronous listing after banner-observer cancellation.
-            // Zodiac/DTRZ's already accepted table remains available after banner/count cancellation, before Execute observes it.
+            // Zodiac/DTRZ/JAR/JAMDAT reuse accepted tables; RAW keeps its original payload-prefix listing after the banner.
             // Their original next cancellation boundary is ArchiveExtractionOperations.Execute below.
             listed = canList && input!.TryLoadListing(listingToken);
             if (listed)
@@ -382,7 +426,8 @@ public static class ArchiveCommand
                             var entry = entries[current - 1];
                             var name = format is ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Zip or
                                 ArchiveExtractionFormat.Wad or ArchiveExtractionFormat.Pak or ArchiveExtractionFormat.CompressedPre or
-                                ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Zodiac or ArchiveExtractionFormat.Dtrz
+                                ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Zodiac or ArchiveExtractionFormat.Dtrz or
+                                ArchiveExtractionFormat.Jar or ArchiveExtractionFormat.J2meResource or ArchiveExtractionFormat.Jamdat
                                 ? entry.FullName : entry.Name;
                             AnsiConsole.MarkupLine(format == ArchiveExtractionFormat.Nds
                                 ? $"  [[{current}/{total}]]"
@@ -426,6 +471,9 @@ public static class ArchiveCommand
                 ArchiveExtractionFormat.Pak => "[red]PAK raw data file[/] (no entry table, not an extractable archive)",
                 ArchiveExtractionFormat.Zodiac => "[red]Unsupported archive format:[/] .dat",
                 ArchiveExtractionFormat.Dtrz => "[red]Unsupported archive format:[/] .dz",
+                ArchiveExtractionFormat.Jar => "[red]Unsupported archive format:[/] .jar",
+                ArchiveExtractionFormat.J2meResource => "[red]Unsupported archive format:[/] .raw",
+                ArchiveExtractionFormat.Jamdat => "[red]Unsupported archive format:[/] .0",
                 _ => "[red]Error:[/] The selected input requires the compressed PRE route."
             });
             return 1;
@@ -481,22 +529,4 @@ public static class ArchiveCommand
         return filesExtracted;
     }
 
-    private static int ExtractMobile(string input, string output, string label, bool verbose,
-        Func<string, List<ArchiveEntry>> list,
-        ArchiveExtractionFormat format, CancellationToken cancellationToken)
-    {
-        AnsiConsole.MarkupLine($"[blue]{Markup.Escape(label)}[/] archive detected");
-        var entries = list(input);
-        AnsiConsole.MarkupLine($"Found [green]{entries.Count}[/] files");
-        var count = 0;
-        ArchiveExtractionOperations.Execute(new ArchiveExtractionRequest(input, output, format, entries.Count, (current, total) =>
-        {
-            count = current;
-            if (verbose)
-            {
-                AnsiConsole.MarkupLine($"  [[{current}/{total}]] {Markup.Escape(entries[current - 1].FullName)}");
-            }
-        }), cancellationToken);
-        return count;
-    }
 }

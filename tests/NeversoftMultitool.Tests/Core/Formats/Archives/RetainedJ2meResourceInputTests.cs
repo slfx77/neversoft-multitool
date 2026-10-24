@@ -310,7 +310,7 @@ public sealed class RetainedJ2meResourceInputTests
     /// <summary>Authors one fixed two-record table independently of production parsing, preserving literal IDs and types.</summary>
     /// <param name="first">The exact first uncompressed resource body.</param>
     /// <returns>One strict resource stream with IDs 17 and 66 in that table order.</returns>
-    private static byte[] Build(byte[] first)
+    internal static byte[] Build(byte[] first)
     {
         var bytes = new byte[HeaderLength + first.Length + SecondPayload.Length];
         BinaryPrimitives.WriteUInt32BigEndian(bytes, (uint)bytes.Length - 4);
