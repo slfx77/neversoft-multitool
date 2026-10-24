@@ -9,6 +9,7 @@ using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
+using NeversoftMultitool.Core.Formats.Script;
 using Spectre.Console;
 using Slfx77.Multitool.Media.Models;
 using Slfx77.Multitool.Core.Media;
@@ -114,6 +115,10 @@ internal static class MeshExportCliOptions
                 if (TransactionalOutputFile.GetPendingTextRetirement(failure) is { } textOutput)
                 {
                     pending.TryAdd(textOutput, 0);
+                }
+                if (ScriptExportOperation.GetRetirement(failure) is { } scriptOutput)
+                {
+                    pending.TryAdd(scriptOutput, 0);
                 }
                 throw;
             }

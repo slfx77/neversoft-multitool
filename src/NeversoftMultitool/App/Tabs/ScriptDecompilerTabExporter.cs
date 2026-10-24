@@ -50,7 +50,7 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
             error => _reportStatus("Status.ScriptExportFailed", [error.Message]));
         // Outer admission serializes this error-policy slot; no source or owner is rebound.
         // Cleanup is reported only at the original preterminal trace boundary below.
-        _inputs = RetainedWorkflowOperation.CreateBatchProjected(static _ => null, static () => { },
+        _inputs = RetainedWorkflowOperation.CreateBatchProjected(ScriptExportOperation.GetRetirement, static () => { },
             error => _reportedInputFailure = error, static () => { }, InputMessages);
     }
 
@@ -139,6 +139,7 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
         var processed = 0;
         var failures = 0;
         var outcomes = new ScriptExportOutcome?[entries.Length];
+        var activeIndex = -1;
         SequentialOperationItemResult<ScriptExportRequest, ScriptExportOutcome>? confirmedCanceledItem = null;
         var outcome = OperationJobOutcome.Completed;
         Exception? processingError = null;
@@ -148,118 +149,155 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
         long terminalGeneration = 0;
         Exception? escapedError = null;
         _reportedInputFailure = null;
-        await _inputs.RunAsync(source.AcquireLease, async () =>
+        _cancellation = cancellation;
+        try
         {
-            actionStarted = true;
-            _cancellation = cancellation;
-            generation = ++_jobGeneration;
-            stopwatch.Start();
+            // Keep cancellation registered while prior cleanup fences the next captured source lease.
             try
             {
+                await _inputs.RetryRetainedInputsAsync();
+                cancellation.Token.ThrowIfCancellationRequested();
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+            {
+                if (!_disposed)
+                {
+                    _reportStatus("Status.ScriptExportCanceled", []);
+                }
+                return;
+            }
+            if (_disposed)
+            {
+                return;
+            }
+            await _inputs.RunAsync(source.AcquireLease, async () =>
+            {
+                actionStarted = true;
+                var captureInputFailure = _inputs.CaptureInputFailure();
+                generation = ++_jobGeneration;
+                stopwatch.Start();
                 try
                 {
-                    foreach (var entry in entries)
+                    try
                     {
-                        if (!IsPresentationCurrent(generation, isCurrentSource)) { break; }
-                        entry.Status = ExtractionStatus.Pending;
-                        if (!IsPresentationCurrent(generation, isCurrentSource)) { break; }
-                        entry.ExportError = "";
-                    }
-                    if (IsPresentationCurrent(generation, isCurrentSource))
-                    {
-                        _reportProgress(source, 0);
-                        // The original native callback may replace the source before display admission.
-                        if (presentation is not null && IsPresentationCurrent(generation, isCurrentSource))
+                        foreach (var entry in entries)
                         {
-                            try { displayRevision = presentation.Begin(entries.Length, presentationFailures.Add); }
+                            if (!IsPresentationCurrent(generation, isCurrentSource)) { break; }
+                            entry.Status = ExtractionStatus.Pending;
+                            if (!IsPresentationCurrent(generation, isCurrentSource)) { break; }
+                            entry.ExportError = "";
+                        }
+                        if (IsPresentationCurrent(generation, isCurrentSource))
+                        {
+                            _reportProgress(source, 0);
+                            // The original native callback may replace the source before display admission.
+                            if (presentation is not null && IsPresentationCurrent(generation, isCurrentSource))
+                            {
+                                try { displayRevision = presentation.Begin(entries.Length, presentationFailures.Add); }
+                                catch (Exception error) { presentationFailures.Add(error); }
+                            }
+                        }
+                        cancellation.Token.ThrowIfCancellationRequested();
+                        using var scope = progressStatus.BeginProgress(progressTitle);
+                        var operations = ApplicationOperations.Create();
+                        var request = new SequentialOperationRequest<ScriptExportRequest, ScriptExportOutcome>(requests,
+                            starting: (index, _) =>
+                            {
+                                activeIndex = index;
+                                dispatcher.TryEnqueue(() =>
+                                {
+                                    if (IsPresentationCurrent(generation, isCurrentSource))
+                                    {
+                                        entries[index].Status = ExtractionStatus.Processing;
+                                    }
+                                });
+                            },
+                            completed: item =>
+                            {
+                                outcomes[item.Index] = item.Result;
+                                var done = ++processed;
+                                if (!item.Result.Success)
+                                {
+                                    failures++;
+                                }
+                                scope.Report(done, entries.Length);
+                                if (displayRevision is { } revision)
+                                {
+                                    presentation!.Report(revision, done);
+                                }
+                                dispatcher.TryEnqueue(() =>
+                                {
+                                    if (!IsPresentationCurrent(generation, isCurrentSource)) { return; }
+                                    entries[item.Index].Status = item.Result.Success ? ExtractionStatus.Done : ExtractionStatus.Error;
+                                    if (!IsPresentationCurrent(generation, isCurrentSource)) { return; }
+                                    entries[item.Index].ExportError = item.Result.ErrorMessage ?? "";
+                                    if (displayRevision is null && IsPresentationCurrent(generation, isCurrentSource))
+                                    {
+                                        _reportProgress(source, 100.0 * done / entries.Length);
+                                    }
+                                });
+                            });
+                        await Task.Run(() => operations.ExecuteAsync<SequentialOperationRequest<ScriptExportRequest, ScriptExportOutcome>,
+                            IReadOnlyList<SequentialOperationItemResult<ScriptExportRequest, ScriptExportOutcome>>>(
+                            ScriptExportOperations.BatchId, request, cancellation.Token), cancellation.Token);
+                        // The captured status callback retains job authority independently of the displayed source.
+                        if (!_disposed)
+                        {
+                            _reportStatus("Status.ScriptExportComplete", [processed - failures, failures, stopwatch.Elapsed.TotalSeconds]);
+                        }
+                    }
+                    catch (OperationCanceledException canceled) when (cancellation.IsCancellationRequested)
+                    {
+                        captureInputFailure(canceled);
+                        // A confirmed current item is presentation evidence, separate from original completed-callback accounting.
+                        confirmedCanceledItem = ScriptExportPublishedResult.TryGetConfirmedItem(canceled, requests);
+                        outcome = OperationJobOutcome.Canceled;
+                        if (!_disposed)
+                        {
+                            try { _reportStatus("Status.ScriptExportCanceled", []); }
                             catch (Exception error) { presentationFailures.Add(error); }
                         }
                     }
-                    await _inputs.RetryRetainedInputsAsync();
-                    cancellation.Token.ThrowIfCancellationRequested();
-                    using var scope = progressStatus.BeginProgress(progressTitle);
-                    var operations = ApplicationOperations.Create();
-                    var request = new SequentialOperationRequest<ScriptExportRequest, ScriptExportOutcome>(requests,
-                        starting: (index, _) => dispatcher.TryEnqueue(() =>
-                        {
-                            if (IsPresentationCurrent(generation, isCurrentSource))
-                            {
-                                entries[index].Status = ExtractionStatus.Processing;
-                            }
-                        }),
-                        completed: item =>
-                        {
-                            outcomes[item.Index] = item.Result;
-                            var done = ++processed;
-                            if (!item.Result.Success)
-                            {
-                                failures++;
-                            }
-                            scope.Report(done, entries.Length);
-                            if (displayRevision is { } revision)
-                            {
-                                presentation!.Report(revision, done);
-                            }
-                            dispatcher.TryEnqueue(() =>
-                            {
-                                if (!IsPresentationCurrent(generation, isCurrentSource)) { return; }
-                                entries[item.Index].Status = item.Result.Success ? ExtractionStatus.Done : ExtractionStatus.Error;
-                                if (!IsPresentationCurrent(generation, isCurrentSource)) { return; }
-                                entries[item.Index].ExportError = item.Result.ErrorMessage ?? "";
-                                if (displayRevision is null && IsPresentationCurrent(generation, isCurrentSource))
-                                {
-                                    _reportProgress(source, 100.0 * done / entries.Length);
-                                }
-                            });
-                        });
-                    await Task.Run(() => operations.ExecuteAsync<SequentialOperationRequest<ScriptExportRequest, ScriptExportOutcome>,
-                        IReadOnlyList<SequentialOperationItemResult<ScriptExportRequest, ScriptExportOutcome>>>(
-                        ScriptExportOperations.BatchId, request, cancellation.Token), cancellation.Token);
-                    // The captured status callback retains job authority independently of the displayed source.
-                    if (!_disposed)
+                    catch (Exception error)
                     {
-                        _reportStatus("Status.ScriptExportComplete", [processed - failures, failures, stopwatch.Elapsed.TotalSeconds]);
-                    }
-                }
-                catch (OperationCanceledException canceled) when (cancellation.IsCancellationRequested)
-                {
-                    // A confirmed current item is presentation evidence, separate from original completed-callback accounting.
-                    confirmedCanceledItem = ScriptExportPublishedResult.TryGetConfirmedItem(canceled, requests);
-                    outcome = OperationJobOutcome.Canceled;
-                    if (!_disposed)
-                    {
-                        try { _reportStatus("Status.ScriptExportCanceled", []); }
-                        catch (Exception error) { presentationFailures.Add(error); }
+                        captureInputFailure(error);
+                        outcome = OperationJobOutcome.Faulted;
+                        processingError = error;
+                        if (activeIndex >= 0 && outcomes[activeIndex] is null
+                            && ScriptExportOperation.GetRetirement(error) is not null)
+                        {
+                            // Keep the failed row's original text without fabricating a completed callback or count.
+                            outcomes[activeIndex] = new ScriptExportOutcome(false, error.Message);
+                        }
+                        if (_disposed || !isCurrentSource())
+                        {
+                            Trace.TraceError("Script export failed during source retirement: {0}", error);
+                        }
+                        if (!_disposed)
+                        {
+                            try { _reportStatus("Status.ScriptExportFailed", [error.Message]); }
+                            catch (Exception statusError) { presentationFailures.Add(statusError); }
+                        }
                     }
                 }
                 catch (Exception error)
                 {
-                    outcome = OperationJobOutcome.Faulted;
-                    processingError = error;
-                    if (_disposed || !isCurrentSource())
-                    {
-                        Trace.TraceError("Script export failed during source retirement: {0}", error);
-                    }
-                    if (!_disposed)
-                    {
-                        try { _reportStatus("Status.ScriptExportFailed", [error.Message]); }
-                        catch (Exception statusError) { presentationFailures.Add(statusError); }
-                    }
+                    // Preserve callback failures that previously escaped through the original finally.
+                    // They must not be reclassified as cleanup-only errors by the input owner.
+                    escapedError = error;
                 }
-            }
-            catch (Exception error)
-            {
-                // Preserve callback failures that previously escaped through the original finally.
-                // They must not be reclassified as cleanup-only errors by the input owner.
-                escapedError = error;
-            }
-            finally
-            {
-                _cancellation = null;
-                // Fence queued worker updates before Shared source retirement can yield to the UI.
-                terminalGeneration = ++_jobGeneration;
-            }
-        });
+                finally
+                {
+                    // Fence queued worker updates before Shared source retirement can yield to the UI.
+                    terminalGeneration = ++_jobGeneration;
+                }
+            });
+        }
+        finally
+        {
+            // Covers failed retry, canceled/disposed pre-admission, and actions refused by the input owner.
+            _cancellation = null;
+        }
         var inputFailure = _reportedInputFailure;
         _reportedInputFailure = null;
         if (!actionStarted)

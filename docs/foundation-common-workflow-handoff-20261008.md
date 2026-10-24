@@ -1,5 +1,33 @@
 # Neversoft common-workflow handoff
 
+## Current script export checkpoint - October 23
+
+QB/TRG script export keeps declared unfinished output/input owners through the
+existing GUI action and global CLI retained-command hosts. Ordinary recoverable
+item errors, cancellation tokens, earlier publications and completed callback/count
+semantics remain distinct. GUI retry finishes before new source admission under
+the existing cancellation/dispose fences. No parallel owner framework was added.
+
+All 51 focused cases / 40 methods pass freshly in R2 (nine new owner/host cases
+across six methods plus 42 affected regressions). The retained R1 portable/Tests
+and fresh R2 Windows Full builds have zero errors
+and no findings in any of the four changed files; existing warnings are
+313 /
+642 /
+293.
+Three current bindings cover 5,535 physical source occurrences,
+12 selected occurrences and 43 normal deployment paths. R2 owners, readers, leases
+and matching HOLD returned normally. R1 Windows' 420-second wrapper timeout and
+raw false ownership/qualification flags remain immutable; the separate R1 recovery
+receipt permits continuation and gives no R1 test credit. Raw consumerQualified
+remains false. Composite evidence:
+`TestOutput/nmt-script-export-retirement-next-20261023/actual-r2/qualification.json`.
+
+Exact Shared `8ff08964` and all 226 inherited entries remain preserved, including
+36 unrelated modified compiled Tests sources. GUI wiring is source-reviewed and
+Windows-built; actual GUI cancellation/shutdown, corpus, physical disk-close fault,
+clean-HEAD whole-consumer, performance, platform and release acceptance remain open.
+
 ## Current mobile CLI checkpoint - October 23
 
 JAR, J2ME RAW and JAMDAT CLI extraction now use the existing retained-input and
