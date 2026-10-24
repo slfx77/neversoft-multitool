@@ -130,9 +130,19 @@
     <PackageReference Include="System.IO.Hashing" />
   </ItemGroup>
 
+  <!-- Pfim also ships with the portable CLI; leave its notice beside each single-file publish. -->
+  <ItemGroup>
+    <None Include="../../LICENSES/nuget/pfim/0.11.2/NOTICE.txt"
+          Link="LICENSES/nuget/pfim/0.11.2/NOTICE.txt"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
   <!-- Keep exact Microsoft package texts readable beside Windows outputs and single-file publishes. -->
   <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
     <None Include="../../LICENSES/nuget/**/*"
+          Exclude="../../LICENSES/nuget/pfim/0.11.2/NOTICE.txt"
           Link="LICENSES/nuget/%(RecursiveDir)%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest"
