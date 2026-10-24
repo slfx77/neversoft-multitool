@@ -195,8 +195,7 @@ public sealed class P8PoseAssemblyCorpusTests(TestPaths paths)
             .Where(row => row.GetProperty("status").GetString() == "imported" &&
                           row.GetProperty("title").GetProperty("id").GetString() == "thp8-j2me")
             .ToDictionary(row => row.GetProperty("sha256").GetString()!,
-                row => Path.Combine(paths.SampleBuildsDir!, row.GetProperty("outputPath").GetString()!,
-                    "original.jar"));
+                row => MobileCorpus.PackageIn(Path.Combine(paths.SampleBuildsDir!, row.GetProperty("outputPath").GetString()!)));
     }
 
     private static string Hash(ReadOnlySpan<byte> bytes)

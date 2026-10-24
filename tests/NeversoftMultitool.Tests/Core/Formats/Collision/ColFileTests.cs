@@ -9,7 +9,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Collision;
 
 public sealed class ColFileTests(TestPaths paths)
 {
-    private const string BuildName = "Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)";
+    private const string BuildName = "Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)";
     private const string Thps4Ps2BuildName = "Tony Hawk's Pro Skater 4 (2002-9-30, PS2 - Final)";
 
     // ── Format Detection ──

@@ -9,7 +9,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Cas;
 public sealed class CasPolyRemovalFileTests(TestPaths paths)
 {
     private const string Thps4Ps2Build = "Tony Hawk's Pro Skater 4 (2002-9-30, PS2 - Final)";
-    private const string Thug2XboxBuild = "Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)";
+    private const string Thug2XboxBuild = "Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)";
 
     private static readonly byte[] SyntheticPs2 =
         Convert.FromHexString("02000000000008000100000000000002A4000000");
