@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read-only corpus inspection for N-Gage THPS and Zodiac THPS4.
 
-Reads packages already imported by SampleGenerator. Does not extract files or
+Reads packages already imported into the corpus. Does not extract files or
 execute game applications. Uses only Python's standard library. --entries adds
 all member offsets, lengths and decoded/preserved SHA-256 hashes to JSON stdout.
 """

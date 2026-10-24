@@ -229,7 +229,7 @@ def sky_bindings(native, layout, members):
 def ps1_comparison():
     root = Path(__file__).resolve().parents[3] / "Sample/Builds"
     rows = []
-    for build in ("Tony Hawk's Pro Skater (1999-9-29, PSX - Final)",
+    for build in ("Tony Hawk's Pro Skater (1999-8-22, PSX - Final)",
                   "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)"):
         files = sorted((root / build / "CD").glob("*.trg"))
         census, sources = collections.Counter(), []
