@@ -28,11 +28,11 @@ public sealed class GbcThps3BitmapTextureIntegrationTests(TestPaths paths)
     [Fact]
     public void Thps2TwoMiBCartridgeIsRecognizedAsItsVerifiedSubset()
     {
-        var input = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (GBC - Variants)", "game.gbc");
+        var input = paths.FindGbcRom("Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)");
         Assert.SkipWhen(input == null, "GBC cartridge not available");
         var result = FormatProbe.ProbeTexture(input);
         Assert.Equal(FormatProbe.FormatSupport.PartiallySupported, result.Support);
-        Assert.Equal("THPS2 GBC images (37 backgrounds, 5275 sprite frames)", result.FormatName);
+        Assert.Equal("THPS2 GBC images (37 backgrounds, 5362 sprite frames)", result.FormatName);
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public sealed class GbcThps3BitmapTextureIntegrationTests(TestPaths paths)
 
     private void WithSource([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
-        var source = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
+        var source = paths.FindGbcRom("Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)");
         Assert.SkipWhen(source == null, "THPS3 GBC cartridge not available");
         var rom = File.ReadAllBytes(source);
         var parent = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(paths.SampleBuildsDir!)!)!, "TestOutput");
