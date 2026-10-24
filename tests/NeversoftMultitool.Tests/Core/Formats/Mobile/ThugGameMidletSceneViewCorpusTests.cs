@@ -31,7 +31,7 @@ public sealed class ThugGameMidletSceneViewCorpusTests(TestPaths paths)
         using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         var directories = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(item => item.GetProperty("status").GetString() == "imported" &&
-                           item.GetProperty("title").GetProperty("platform").GetString() == "J2ME")
+                           item.GetProperty("title").GetProperty("id").GetString() == "thug-j2me")
             .SelectMany(item => Directory.GetFiles(Path.Combine(root, item.GetProperty("outputPath").GetString()!),
                 "s.box", SearchOption.AllDirectories))
             .Select(path => Path.GetDirectoryName(path)!).ToArray();

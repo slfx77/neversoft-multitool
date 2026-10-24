@@ -28,8 +28,7 @@ public sealed class PgAnimationTimelineCorpusTests(TestPaths paths)
             var package = binding.GetProperty("package").GetString()!;
             var namedPath = binding.GetProperty("path").GetString()!.Replace('\\', '/');
             Assert.StartsWith("Sample/Builds/", namedPath);
-            var relative = namedPath["Sample/Builds/".Length..];
-            var source = Path.Combine(paths.SampleBuildsDir!, relative);
+            var source = MobileCorpus.Package(paths.SampleBuildsDir, package);
             Assert.Equal(package, Hash(File.ReadAllBytes(source)));
             var file = PgAnimationFile.Read(source, TestContext.Current.CancellationToken);
             Assert.Equal(package, file.Body.Data.Package);

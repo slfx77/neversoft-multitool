@@ -28,7 +28,25 @@ public sealed class NokiaOtaAudioCorpusTests(TestPaths paths)
             foreach (var source in expected.GetProperty("sources").EnumerateArray())
             {
                 locations++;
-                var sourcePath = Path.Combine(root, source.GetProperty("path").GetString()!);
+                string sourcePath;
+                if (source.TryGetProperty("packageSha256", out var package))
+                {
+                    var packageHash = package.GetString()!;
+                    if (source.TryGetProperty("member", out var member))
+                    {
+                        sourcePath = Path.Combine(MobileCorpus.Contents(root, packageHash), member.GetString()!);
+                    }
+                    else
+                    {
+                        sourcePath = source.TryGetProperty("path", out var legacyPath)
+                            ? MobileCorpus.Package(root, packageHash, Path.GetDirectoryName(legacyPath.GetString()!)!)
+                            : MobileCorpus.Package(root, packageHash);
+                    }
+                }
+                else
+                {
+                    sourcePath = Path.Combine(root, source.GetProperty("path").GetString()!);
+                }
                 var bytes = File.ReadAllBytes(sourcePath);
                 if (source.TryGetProperty("bundle", out var bundleName))
                 {

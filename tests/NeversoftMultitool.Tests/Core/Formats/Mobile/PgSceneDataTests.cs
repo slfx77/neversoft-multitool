@@ -102,7 +102,7 @@ public sealed class PgSceneDataTests(TestPaths paths)
 
     private (Dictionary<int, byte[]> Resources, PgSceneBindings Bindings) Read(JsonElement row)
     {
-        var input = Path.Combine(paths.SampleBuildsDir!, row.GetProperty("outputPath").GetString()!, "original.jar");
+        var input = MobileCorpus.Package(paths.SampleBuildsDir, row.GetProperty("package").GetString()!);
         using var stream = File.OpenRead(input);
         Assert.Equal(row.GetProperty("package").GetString(), Convert.ToHexStringLower(SHA256.HashData(stream)));
         stream.Position = 0;

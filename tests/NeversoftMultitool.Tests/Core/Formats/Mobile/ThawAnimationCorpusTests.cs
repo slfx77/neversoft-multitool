@@ -20,7 +20,9 @@ public sealed class ThawAnimationCorpusTests(TestPaths paths)
             JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "ThawAnimation.json")));
         var golden = Assert.Single(goldens.RootElement.EnumerateArray()
 , item => item.GetProperty("profile").GetString() == profile);
-        var directory = FindDirectory(golden.GetProperty("loaderSha256").GetString()!);
+        var directory = FindDirectory(golden.GetProperty("loaderSha256").GetString()!,
+            golden.GetProperty("joinedSha256").GetString()!,
+            golden.GetProperty("callerSha256").GetProperty("THAW.class").GetString()!);
         var originalHashes = Directory.GetFiles(directory)
             .ToDictionary(item => Path.GetFileName(item), item => Hash(File.ReadAllBytes(item)));
         var joined = JamdatArchive.ReadData(Path.Combine(directory, "game.0"));
@@ -232,7 +234,7 @@ public sealed class ThawAnimationCorpusTests(TestPaths paths)
         }
     }
 
-    private string FindDirectory(string loaderHash)
+    private string FindDirectory(string loaderHash, string? joinedHash = null, string? thawClassHash = null)
     {
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
@@ -242,7 +244,9 @@ public sealed class ThawAnimationCorpusTests(TestPaths paths)
             .Where(item => item.GetProperty("status").GetString() == "imported" &&
                            item.GetProperty("title").GetProperty("id").GetString() == "thaw-j2me")
             .Select(item => Path.Combine(root, item.GetProperty("outputPath").GetString()!, "Contents"))
-            .First(item => Hash(File.ReadAllBytes(Path.Combine(item, "i.class"))) == loaderHash);
+            .First(item => Hash(File.ReadAllBytes(Path.Combine(item, "i.class"))) == loaderHash &&
+                           (joinedHash is null || Hash(JamdatArchive.ReadData(Path.Combine(item, "game.0"))) == joinedHash) &&
+                           (thawClassHash is null || Hash(File.ReadAllBytes(Path.Combine(item, "THAW.class"))) == thawClassHash));
     }
 
     private static string Hash(byte[] data)

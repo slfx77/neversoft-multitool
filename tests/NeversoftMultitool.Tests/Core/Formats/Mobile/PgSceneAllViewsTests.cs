@@ -27,8 +27,7 @@ public sealed class PgSceneAllViewsTests(TestPaths paths)
         foreach (var profileRow in golden.RootElement.GetProperty("profiles").EnumerateArray())
         {
             var package = profileRow.GetProperty("package").GetString()!;
-            var source = PgSceneSource.Read(Path.Combine(paths.SampleBuildsDir!,
-                profileRow.GetProperty("outputPath").GetString()!, "original.jar"));
+            var source = PgSceneSource.Read(MobileCorpus.Package(paths.SampleBuildsDir, profileRow.GetProperty("package").GetString()!));
             Assert.Equal(package, source.PackageSha256);
             Assert.True(source.IsKnownOriginalPackage);
             foreach (var view in viewsByPackage[package])
