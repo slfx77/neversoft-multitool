@@ -1,22 +1,15 @@
 using JetBrains.Annotations;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 
 namespace NeversoftMultitool.Core.Formats.Wgt;
 
 /// <summary>Writes deterministic schema-v1 inspection JSON for supported compiled WGT metadata.</summary>
-public static class CutsceneWeightMapJsonExporter
+public static partial class CutsceneWeightMapJsonExporter
 {
     public const string SchemaName = "neversoft.wgt.meshScaling";
     public const int CurrentSchemaVersion = 1;
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
-    };
 
     public static void Write(
         string outputPath,
@@ -106,7 +99,7 @@ public static class CutsceneWeightMapJsonExporter
             Vertices = vertices
         };
 
-        return JsonSerializer.Serialize(manifest, JsonOptions);
+        return JsonSerializer.Serialize(manifest, WeightMapManifestJsonContext.Default.Manifest);
     }
 
     private static string ToHex(uint value)
@@ -141,4 +134,12 @@ public static class CutsceneWeightMapJsonExporter
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Version2UnknownLeadingRawWord { get; init; }
     }
+    /// <summary>Roots the complete exported JSON shape without reflection during trimmed CLI publication.</summary>
+    [JsonSourceGenerationOptions(
+        PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+        WriteIndented = true,
+        GenerationMode = JsonSourceGenerationMode.Metadata)]
+    [JsonSerializable(typeof(Manifest))]
+    private sealed partial class WeightMapManifestJsonContext : JsonSerializerContext;
+
 }

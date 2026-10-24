@@ -1,11 +1,11 @@
 using JetBrains.Annotations;
 using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
+using System.Text.Json.Serialization;
 
 namespace NeversoftMultitool.Core.Formats.Font;
 
 /// <summary>Writes deterministic schema-v1 inspection JSON for PS1-era Neversoft bitmap fonts.</summary>
-public static class FntJsonExporter
+public static partial class FntJsonExporter
 {
     public const string SchemaName = "neversoft.bitmapFont";
     public const int CurrentSchemaVersion = 1;
@@ -16,12 +16,6 @@ public static class FntJsonExporter
         "s2bio.fnt maps glyph 48 to 'a', retail THPS2's puts '_' there and shifts lowercase to " +
         "49). A candidate mapping every glyph is therefore not evidence it is the right one.";
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
-    };
 
     public static string Serialize(
         string sourceFile,
@@ -92,7 +86,7 @@ public static class FntJsonExporter
                 .ToArray()
         };
 
-        return JsonSerializer.Serialize(manifest, JsonOptions);
+        return JsonSerializer.Serialize(manifest, BitmapFontManifestJsonContext.Default.Manifest);
     }
 
     private static string CandidateName(FntCharacterMap.Mode mode)
@@ -262,4 +256,12 @@ public static class FntJsonExporter
         public required int AtlasX { get; init; }
         public required int AtlasY { get; init; }
     }
+    /// <summary>Roots the complete exported JSON shape without reflection during trimmed CLI publication.</summary>
+    [JsonSourceGenerationOptions(
+        PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+        WriteIndented = true,
+        GenerationMode = JsonSourceGenerationMode.Metadata)]
+    [JsonSerializable(typeof(Manifest))]
+    private sealed partial class BitmapFontManifestJsonContext : JsonSerializerContext;
+
 }

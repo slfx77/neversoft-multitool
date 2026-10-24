@@ -2,23 +2,15 @@ using JetBrains.Annotations;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 
 namespace NeversoftMultitool.Core.Formats.Collision;
 
 /// <summary>Writes a deterministic structural inspection manifest for a GameCube collision file.</summary>
-public static class NgcColJsonExporter
+public static partial class NgcColJsonExporter
 {
     public const string SchemaName = "neversoft.ngc.col";
     public const int CurrentSchemaVersion = 1;
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        WriteIndented = true,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
-    };
 
     public static void Write(string outputPath, string sourceFile, NgcColScene scene)
     {
@@ -69,7 +61,7 @@ public static class NgcColJsonExporter
             Objects = scene.Objects.Select(obj => ToManifestObject(obj, scene)).ToArray()
         };
 
-        return JsonSerializer.Serialize(manifest, JsonOptions);
+        return JsonSerializer.Serialize(manifest, NgcCollisionManifestJsonContext.Default.Manifest);
     }
 
     private static ManifestObject ToManifestObject(NgcColObject obj, NgcColScene scene)
@@ -211,4 +203,13 @@ public static class NgcColJsonExporter
         public int? LeafPoolElementOffset { get; init; }
         public ushort[]? FaceIndices { get; init; }
     }
+    /// <summary>Roots the complete exported JSON shape without reflection during trimmed CLI publication.</summary>
+    [JsonSourceGenerationOptions(
+        PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        GenerationMode = JsonSourceGenerationMode.Metadata)]
+    [JsonSerializable(typeof(Manifest))]
+    private sealed partial class NgcCollisionManifestJsonContext : JsonSerializerContext;
+
 }
