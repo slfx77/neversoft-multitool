@@ -15,7 +15,7 @@ public sealed class MobileArchiveCorpusTests(TestPaths paths)
         Assert.SkipWhen(packages.Length == 0, "Imported mobile JAR corpus unavailable.");
         foreach (var directory in packages)
         {
-            using var archive = ArchiveFileSystem.TryOpen(Path.Combine(directory, "original.jar"));
+            using var archive = ArchiveFileSystem.TryOpen(MobileCorpus.PackageIn(directory));
             Assert.NotNull(archive);
             Assert.Equal(ArchiveAssetType.Jar, archive.Type);
             foreach (var entry in archive.Entries)
@@ -41,7 +41,7 @@ public sealed class MobileArchiveCorpusTests(TestPaths paths)
         var otaCount = 0;
         foreach (var directory in packages)
         {
-            using var jar = ArchiveFileSystem.TryOpen(Path.Combine(directory, "original.jar"));
+            using var jar = ArchiveFileSystem.TryOpen(MobileCorpus.PackageIn(directory));
             Assert.NotNull(jar);
             foreach (var entry in jar.Entries.Where(entry => entry.Name.EndsWith(".raw", StringComparison.Ordinal)))
             {

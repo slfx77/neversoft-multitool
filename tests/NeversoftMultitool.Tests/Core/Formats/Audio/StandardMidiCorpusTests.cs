@@ -33,7 +33,7 @@ public sealed class StandardMidiCorpusTests(TestPaths paths)
                 locations++;
                 var package = source.GetProperty("package").GetString()!;
                 var directory = Path.Combine(root, packages[package]);
-                var original = Path.Combine(directory, "original.jar");
+                var original = MobileCorpus.PackageIn(directory);
                 if (validated.Add(package))
                 {
                     Assert.Equal(package, Hash(File.ReadAllBytes(original)));

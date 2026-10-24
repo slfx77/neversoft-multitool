@@ -4,7 +4,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Qb;
 
 public class QbFileTests(TestPaths paths)
 {
-    private const string Thps3Ps2Build = "Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)";
+    private const string Thps3Ps2Build = "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)";
 
     private static long CountOccurrences(string text, string value)
     {
