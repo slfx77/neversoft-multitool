@@ -56,7 +56,7 @@ internal static class BlendPackageWriter
                 colourPulseChannels);
         var manifestEntry = archive.CreateEntry("manifest.json", CompressionLevel.Fastest);
         using var manifestStream = manifestEntry.Open();
-        JsonSerializer.Serialize(manifestStream, manifest, BlendPackageManifest.JsonOptions);
+        JsonSerializer.Serialize(manifestStream, manifest, BlendPackageManifest.TypeInfo);
     }
 
     private static void ValidateCompleteTriangleIndices(ModelPrimitive primitive)

@@ -7,18 +7,19 @@ using NeversoftMultitool.Core.Formats.Mesh.N64;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-internal sealed class BlendPackageManifest
+internal sealed partial class BlendPackageManifest
 {
-    // Project sets PublishTrimmed=true, which disables reflection-based JSON
-    // serialization globally. The Blender package manifest is a small helper
-    // payload consumed only by BlenderExporter/import_package.py, so attach an
-    // explicit resolver for this bounded use.
-    public static JsonSerializerOptions JsonOptions { get; } = new()
-    {
-        WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
-    };
+    // Keep PascalCase DTO names and literal native dictionary keys for import_package.py.
+    public static JsonSerializerOptions JsonOptions => NeversoftBlendPackageJsonContext.Default.Options;
+
+    internal static JsonTypeInfo<BlendPackageManifest> TypeInfo =>
+        NeversoftBlendPackageJsonContext.Default.BlendPackageManifest;
+
+    internal static JsonTypeInfo<Dictionary<string, object?>> NativeMetadataTypeInfo =>
+        NeversoftBlendPackageJsonContext.Default.NativeMetadata;
+
+    internal static JsonTypeInfo<Dictionary<string, object?>[]> NativeMetadataArrayTypeInfo =>
+        NeversoftBlendPackageJsonContext.Default.NativeMetadataArray;
 
     // Written into the Blender package by the JSON serializer.
     [UsedImplicitly(ImplicitUseKindFlags.Access)]
@@ -326,6 +327,28 @@ internal sealed class BlendPackageManifest
 
         return result;
     }
+
+    // ToDictionary is the closed runtime-value boundary. Nullable scalars box as their
+    // underlying type or null; dictionary nulls remain JSON null, unlike null DTO properties.
+    [JsonSourceGenerationOptions(
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        GenerationMode = JsonSourceGenerationMode.Metadata)]
+    [JsonSerializable(typeof(BlendPackageManifest))]
+    [JsonSerializable(typeof(Dictionary<string, object?>), TypeInfoPropertyName = "NativeMetadata")]
+    [JsonSerializable(typeof(Dictionary<string, object?>[]), TypeInfoPropertyName = "NativeMetadataArray")]
+    [JsonSerializable(typeof(List<Dictionary<string, object?>>))]
+    [JsonSerializable(typeof(string))]
+    [JsonSerializable(typeof(bool))]
+    [JsonSerializable(typeof(byte))]
+    [JsonSerializable(typeof(ushort))]
+    [JsonSerializable(typeof(int))]
+    [JsonSerializable(typeof(uint))]
+    [JsonSerializable(typeof(ulong))]
+    [JsonSerializable(typeof(float))]
+    [JsonSerializable(typeof(float[]))]
+    [JsonSerializable(typeof(uint[]))]
+    private sealed partial class NeversoftBlendPackageJsonContext : JsonSerializerContext;
 
     private static float[] ToArray(Vector4 value)
     {

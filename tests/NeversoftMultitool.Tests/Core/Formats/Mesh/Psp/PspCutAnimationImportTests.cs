@@ -60,7 +60,12 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         {
             descriptor = native.ToJson(Enumerable.Range(0, native.BoneCount).ToArray()),
             cases
-        }, BlendPackageManifest.JsonOptions), TestContext.Current.CancellationToken);
+        }, new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+            TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver()
+        }), TestContext.Current.CancellationToken);
         await File.WriteAllTextAsync(script, """
                                              import fs from 'node:fs';
                                              import assert from 'node:assert/strict';
