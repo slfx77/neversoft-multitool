@@ -14,6 +14,19 @@ internal static class MdecTables
     public const long CbToB = 116224; // ~1.772
 
     // ── IDCT constants (simple_idct from FFmpeg, Loeffler algorithm) ──────
+    // W1-W7, RowShift and ColShift accompany the adapted FFmpeg simple_idct
+    // implementation in MdecDecoder.cs. Copyright (c) 2001 Michael Niedermayer
+    // <michaelni@gmx.at>. These adapted portions are free software: you can
+    // redistribute and/or modify them under the GNU Lesser General Public License
+    // as published by the Free Software Foundation, either version 2.1 or (at your
+    // option) any later version. They are distributed WITHOUT ANY WARRANTY;
+    // without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+    // PARTICULAR PURPOSE. See LICENSES/LGPL-2.1-or-later.txt and
+    // THIRD-PARTY-NOTICES.md at the repository root for the license and provenance.
+    // Other constants and tables in this file retain their existing terms.
+    // C# adaptation first recorded on 2026-02-20; extracted here on 2026-02-28.
+    // Exact imported revision is unknown; FFmpeg n0.8 is a comparison reference.
+    // Attribution clarified on 2026-10-24; constant values are unchanged.
 
     public const int W1 = 22725, W2 = 21407, W3 = 19266, W4 = 16383;
     public const int W5 = 12873, W6 = 8867, W7 = 4520;

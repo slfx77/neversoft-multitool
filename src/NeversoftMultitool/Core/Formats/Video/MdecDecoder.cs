@@ -210,6 +210,19 @@ public static class MdecDecoder
     }
 
     // ── IDCT (simple_idct from FFmpeg, LGPL) ─────────────────────────────
+    // The Idct and Idct1D methods in this section adapt FFmpeg's simple_idct.
+    // Copyright (c) 2001 Michael Niedermayer <michaelni@gmx.at>.
+    // These adapted portions are free software: you can redistribute and/or modify
+    // them under the GNU Lesser General Public License as published by the Free
+    // Software Foundation, either version 2.1 or (at your option) any later version.
+    // They are distributed WITHOUT ANY WARRANTY; without even the implied warranty
+    // of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the complete
+    // license in LICENSES/LGPL-2.1-or-later.txt and THIRD-PARTY-NOTICES.md at the
+    // repository root. Other sections of this file retain their existing terms.
+    // C# adaptation first recorded on 2026-02-20: int arrays, one row/column routine,
+    // omitted DC shortcut, and column rounding bias 524288 rather than 524256.
+    // Exact imported revision is unknown; FFmpeg n0.8 is a comparison reference.
+    // Attribution clarified on 2026-10-24; decoder arithmetic is unchanged.
 
     private static void Idct(int[] input, int[] output)
     {

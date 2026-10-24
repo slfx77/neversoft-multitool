@@ -139,6 +139,20 @@
           ExcludeFromSingleFile="true" />
   </ItemGroup>
 
+  <!-- The adapted MDEC IDCT is compiled into both targets; keep its notices readable. -->
+  <ItemGroup>
+    <None Include="../../THIRD-PARTY-NOTICES.md"
+          Link="THIRD-PARTY-NOTICES.md"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+    <None Include="../../LICENSES/LGPL-2.1-or-later.txt"
+          Link="LICENSES/LGPL-2.1-or-later.txt"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
   <!-- Keep exact Microsoft package texts readable beside Windows outputs and single-file publishes. -->
   <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
     <None Include="../../LICENSES/nuget/**/*"
