@@ -1,5 +1,32 @@
 # Neversoft common-workflow handoff
 
+## Current mobile CLI checkpoint - October 23
+
+JAR, J2ME RAW and JAMDAT CLI extraction now use the existing retained-input and
+cleanup-retry owners. Each route preserves its original probe, reporting,
+cancellation and partial-output policy. JAR keeps its original ZIP behind pending
+output/snapshot cleanup. Parser/copy bodies, GUI listing and exact Shared `8ff08964`
+remain unchanged.
+
+Current qualification is 87 distinct cases / 44 methods: 78 retained R1 passes
+across 43 methods plus nine fresh R2 variants of one method. There are 96 historical
+passing case executions. The 32 new cases comprise 30 actual Command cases and two
+internal-probe/public-facade boundary cases across eight methods. R1 Full warnings
+were 313 / 643 / 293 with zero errors; its raw result remains held for one test S6966.
+Only the test fixture's ZIP close changed to awaited DisposeAsync. R2 rebuilt Tests
+Full (642 warnings / zero errors),
+with no affected-file findings, and ran only those nine variants. Production builds
+and their zero-affected-finding proofs are retained from R1.
+
+The current portable/Tests/Windows binding composition covers 5,534
+physical source occurrences, 19 selected source occurrences and 43 normal deployment
+paths (30 retained runtime plus 13 fresh Tests). Both batches returned normally.
+Raw R1 and R2 receipts remain under
+`TestOutput/nmt-mobile-retained-cli-proposal-20261023/actual-r1` and `actual-r2`.
+All 226 inherited entries remain preserved, including 36 unrelated modified compiled
+Tests sources. This is scoped working-tree integration; clean-HEAD whole-consumer,
+GUI, corpus, performance, platform and release acceptance remain open.
+
 ## Current DTRZ CLI checkpoint - October 23
 
 The `.dz` command now retains the original input from its accepted listing through

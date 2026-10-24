@@ -17,7 +17,8 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     private static readonly IReadOnlyList<IReadOnlyList<string>> SnapshotRetirementStages =
         [[StreamingMediaProcess.RetirementDataKey]];
     private static readonly IReadOnlyList<IReadOnlyList<string>> JarRetirementStages =
-        [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]];
+        [[StagedStreamExport.OutputRetirementDataKey], [StreamingMediaProcess.RetirementDataKey],
+            ["SeekableInputSnapshot.InputRetirement"]];
     private static readonly IReadOnlyList<IReadOnlyList<string>> ZodiacRetirementStages =
         [[StagedStreamExport.OutputRetirementDataKey], [StagedStreamExport.InputRetirementDataKey],
             [StreamingMediaProcess.RetirementDataKey],
@@ -255,6 +256,32 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         finally { _cursor.Release(); }
     }
 
+    /// <summary>Runs RAW's original filename/index probe without reading resource prefixes or publishing a listing.</summary>
+    /// <param name="token">Cancels cursor admission and probe completion; the CLI deliberately supplies None.</param>
+    /// <returns>Whether the captured original has the existing resource filename and valid bounded index.</returns>
+    internal bool TryIsJ2meResourceArchive(CancellationToken token = default)
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _closing), this);
+        if (Format != ArchiveExtractionFormat.J2meResource)
+        {
+            throw new InvalidOperationException("Only retained J2ME resources support the resource index probe.");
+        }
+        _cursor.Wait(token);
+        try
+        {
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _closing), this);
+            var recognized = J2MeResourceArchive.IsResourceFileName(InputPath) && J2MeResourceArchive.IsArchive(_source);
+            token.ThrowIfCancellationRequested();
+            return recognized;
+        }
+        catch (Exception failure)
+        {
+            RetainSnapshotPrerequisites(failure);
+            throw;
+        }
+        finally { _cursor.Release(); }
+    }
+
     /// <summary>Probes and lists the same retained cursor before making extraction leases available.</summary>
     /// <param name="token">Cancels admission, bounded CUT/NDS snapshot capture and publication around each existing synchronous grammar.</param>
     /// <returns>False for non-ZIP magic, recognized compressed PRE, raw PAK data or ordinary Zodiac probe refusal; other malformed listings throw.</returns>
@@ -343,6 +370,20 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     internal static bool IsUnrecognizedDtrzFailure(Exception failure) =>
         (failure is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException) &&
         AssetInputRetirement.GetRetirement(failure, "RetainedArchiveInput.DtrzRetirement", SnapshotRetirementStages, []) is null;
+
+    /// <summary>Preserves the exact old JAR probe catch set while keeping declared cleanup failures owned.</summary>
+    /// <param name="failure">The unchanged opening or complete-listing failure.</param>
+    /// <returns>True only for an unmarked old IsJar refusal; UnauthorizedAccessException still propagates.</returns>
+    internal static bool IsUnrecognizedJarFailure(Exception failure) =>
+        (failure is IOException or InvalidDataException or ArgumentException or NotSupportedException) &&
+        AssetInputRetirement.GetRetirement(failure, "RetainedArchiveInput.JarRetirement", JarRetirementStages, JarPreparationKeys) is null;
+
+    /// <summary>Preserves ordinary JAMDAT probe refusal without discarding its output or companion cleanup.</summary>
+    /// <param name="failure">The unchanged opening, companion or listing failure.</param>
+    /// <returns>True only for an ordinary former IsArchive refusal without a pending owner.</returns>
+    internal static bool IsUnrecognizedJamdatFailure(Exception failure) =>
+        (failure is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException) &&
+        AssetInputRetirement.GetRetirement(failure, "RetainedArchiveInput.JamdatRetirement", SnapshotRetirementStages, []) is null;
 
     /// <summary>Captures job ownership before queueing work or replacing the selected input.</summary>
     /// <returns>A child that may finish using the cursor after this root closes admission.</returns>
