@@ -135,7 +135,7 @@ public sealed class PgBodyFileTests(TestPaths paths)
         var cellPixels = 0;
         foreach (var row in golden.RootElement.GetProperty("variants").EnumerateArray())
         {
-            var file = PgBodyFile.Read(Path.Combine(paths.SampleBuildsDir!, row.GetProperty("outputPath").GetString()!),
+            var file = PgBodyFile.Read(MobileCorpus.Package(paths.SampleBuildsDir, row.GetProperty("package").GetString()!),
                 TestContext.Current.CancellationToken);
             Assert.Equal(row.GetProperty("package").GetString(), file.Data.Package);
             Assert.Equal(row.GetProperty("typedSha256").GetString(), CanonicalHash(file.Data));

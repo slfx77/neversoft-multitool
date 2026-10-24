@@ -21,7 +21,7 @@ public sealed class PgPoseRendererCorpusTests(TestPaths paths)
         long cachePixels = 0;
         foreach (var row in document.RootElement.GetProperty("variants").EnumerateArray())
         {
-            var file = PgBodyFile.Read(Path.Combine(paths.SampleBuildsDir!, row.GetProperty("outputPath").GetString()!),
+            var file = PgBodyFile.Read(MobileCorpus.Package(paths.SampleBuildsDir, row.GetProperty("package").GetString()!),
                 TestContext.Current.CancellationToken);
             Assert.Equal(row.GetProperty("package").GetString(), file.Data.Package);
             PgPoseRenderPlan? last = null;

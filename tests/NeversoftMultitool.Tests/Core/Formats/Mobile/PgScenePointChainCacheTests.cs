@@ -127,6 +127,6 @@ public sealed class PgScenePointChainCacheTests(TestPaths paths)
 
     private string Input(JsonElement row)
     {
-        return Path.Combine(paths.SampleBuildsDir!, row.GetProperty("outputPath").GetString()!, "original.jar");
+        return MobileCorpus.Package(paths.SampleBuildsDir, row.GetProperty("package").GetString()!);
     }
 }

@@ -177,7 +177,7 @@ public sealed class PgSceneSourceTests(TestPaths paths)
 
     private string Input(JsonElement row)
     {
-        return Path.Combine(paths.SampleBuildsDir!, row.GetProperty("outputPath").GetString()!, "original.jar");
+        return MobileCorpus.Package(paths.SampleBuildsDir, row.GetProperty("package").GetString()!);
     }
 
     private static int[] Integers(JsonElement row)
