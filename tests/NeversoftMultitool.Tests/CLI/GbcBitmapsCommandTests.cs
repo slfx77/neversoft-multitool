@@ -78,8 +78,8 @@ public sealed class GbcBitmapsCommandTests(TestPaths paths)
             var expectedScreens = golden.RootElement.GetProperty("screens").EnumerateArray()
                 .ToDictionary(screen => screen.GetProperty("mapIndex").GetInt32());
             var rasters = record.GetProperty("rasters").EnumerateArray().ToArray();
-            Assert.Equal(expectedScreens.Count, rasters.Length);
-            foreach (var raster in rasters)
+            Assert.Equal(expectedScreens.Count + 3, rasters.Length);
+            foreach (var raster in rasters.Where(value => value.GetProperty("sourceKind").GetString() == "static-map"))
             {
                 var expected = expectedScreens[raster.GetProperty("sourceIndex").GetInt32()];
                 var path = Path.Combine(output, raster.GetProperty("path").GetString()!);
@@ -104,8 +104,43 @@ public sealed class GbcBitmapsCommandTests(TestPaths paths)
 
             Assert.True(File.Exists(Path.Combine(output, "maps/map_02/map.stored.bin")));
             Assert.False(File.Exists(Path.Combine(output, "screen_02.png")));
+            using var extraGolden = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps1ExtraScrolling.json")));
+            var extra = record.GetProperty("thps1ExtraScrolling");
+            Assert.Equal(3, extra.GetProperty("backgrounds").GetArrayLength());
+            foreach (var context in extraGolden.RootElement.GetProperty("contexts").EnumerateArray())
+            {
+                var index = context.GetProperty("selector").GetInt32();
+                var mapIndex = context.GetProperty("mapIndex").GetInt32();
+                var name = $"scrolling_map_{mapIndex:D2}";
+                var metadata = extra.GetProperty("backgrounds")[index];
+                Assert.Equal(mapIndex, metadata.GetProperty("mapIndex").GetInt32());
+                Assert.Equal(context.GetProperty("nativeC446").GetInt32(), metadata.GetProperty("nativeC446").GetInt32());
+                foreach (var (file, field) in new[]
+                         { ("tiles.bin", "tilesHex"), ("attributes.bin", "attributesHex"),
+                             ("palette.raw.bin", "rawPaletteHex"), ("palette.bin", "effectivePaletteHex") })
+                {
+                    Assert.Equal(Convert.FromHexString(context.GetProperty(field).GetString()!),
+                        File.ReadAllBytes(Path.Combine(output, "extra-scrolling", name, file)));
+                }
+                Assert.Equal(context.GetProperty("vramSha256").GetString(),
+                    Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(output, "extra-scrolling", name, "physical-vram.bin")))));
+                var raster = Assert.Single(rasters, value => value.GetProperty("sourceKind").GetString() == "extra-scrolling" &&
+                    value.GetProperty("sourceIndex").GetInt32() == mapIndex);
+                Assert.Equal(52 + index, raster.GetProperty("index").GetInt32());
+                using var image = Image.Load<Rgba32>(Path.Combine(output, raster.GetProperty("path").GetString()!));
+                var rgba = new byte[512 * 512 * 4];
+                image.CopyPixelDataTo(rgba);
+                Assert.Equal(context.GetProperty("rgbaSha256").GetString(), Convert.ToHexStringLower(SHA256.HashData(rgba)));
+            }
+            foreach (var row in extra.GetProperty("sources").EnumerateArray())
+            {
+                var owned = row.GetProperty("source");
+                var original = bytes.AsSpan(owned.GetProperty("romOffset").GetInt32(), owned.GetProperty("bytes").GetInt32()).ToArray();
+                Assert.Equal(original, File.ReadAllBytes(Path.Combine(output, row.GetProperty("path").GetString()!)));
+                Assert.Equal(owned.GetProperty("sha256").GetString(), Convert.ToHexStringLower(SHA256.HashData(original)));
+            }
             Assert.Equal(bytes, File.ReadAllBytes(input));
-        }, "Tony Hawk's Pro Skater (GBC - Variants)");
+        }, "Tony Hawk's Pro Skater (2000-3, GBC - Final)");
     }
 
     [Fact]
@@ -190,7 +225,7 @@ public sealed class GbcBitmapsCommandTests(TestPaths paths)
             Assert.Equal(132, record.GetProperty("thps2HighColor").GetProperty("paletteChunks").GetArrayLength());
             Assert.Equal(144, record.GetProperty("thps2HighColor").GetProperty("scanlines").GetArrayLength());
             Assert.Equal(bytes, File.ReadAllBytes(input));
-        }, "Tony Hawk's Pro Skater 2 (GBC - Variants)");
+        }, "Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)");
     }
 
     [Fact]
@@ -230,9 +265,9 @@ public sealed class GbcBitmapsCommandTests(TestPaths paths)
     }
 
     private void WithSource(Action<string, string, byte[]> action,
-        string build = "Tony Hawk's Pro Skater 3 (GBC - Variants)")
+        string build = "Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)")
     {
-        var source = paths.FindSampleFile(build, "game.gbc");
+        var source = paths.FindGbcRom(build);
         Assert.SkipWhen(source == null, "GBC cartridge not available");
         var bytes = File.ReadAllBytes(source);
         var parent = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(paths.SampleBuildsDir!)!)!, "TestOutput");

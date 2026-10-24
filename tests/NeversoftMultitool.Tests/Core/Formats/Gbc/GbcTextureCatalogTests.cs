@@ -11,8 +11,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Gbc;
 public sealed class GbcTextureCatalogTests(TestPaths paths)
 {
     [Theory]
-    [InlineData(1, 52, 386, 1564288)]
-    [InlineData(2, 37, 5275, 6237440)]
+    [InlineData(1, 55, 391, 2352256)]
+    [InlineData(2, 37, 5362, 6269837)]
     [InlineData(3, 12, 3392, 2919856)]
     public void CombinedEntriesKeepEveryBitmapAndDefaultSpritePixelWithExactMetadata(int title, int bitmapCount,
         int spriteCount, long pixelCount)
@@ -71,9 +71,9 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
             Assert.Equal(entry.Height, image.Height);
             Assert.Equal(S(expected, "rgbaSha256"), Hash(rgba));
             pixels += (long)image.Width * image.Height;
-            if (entry.Index < bitmapCount)
+            if (entry.BitmapIndex is { } bitmapIndex)
             {
-                var bitmap = catalog.Bitmaps.Entries[entry.Index];
+                var bitmap = catalog.Bitmaps.Entries[bitmapIndex];
                 Assert.Equal(bitmap.Index, entry.BitmapIndex);
                 Assert.Equal("bitmaps/" + bitmap.Name, entry.Name);
                 Assert.Null(entry.ContextIndex);
@@ -109,14 +109,14 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
         Assert.Equal(1, rescanned.Reads);
         var retry = new CountingSource(rom) { Failures = 1 };
         Assert.Throws<IOException>(() => GbcTextureSourceCache.Get(retry, TestContext.Current.CancellationToken));
-        Assert.Equal(438, GbcTextureSourceCache.Get(retry, TestContext.Current.CancellationToken).Entries.Count);
+        Assert.Equal(446, GbcTextureSourceCache.Get(retry, TestContext.Current.CancellationToken).Entries.Count);
         Assert.Equal(2, retry.Reads);
         var cancelledSource = new CountingSource(rom);
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
         Assert.Throws<OperationCanceledException>(() => GbcTextureSourceCache.Get(cancelledSource, cancelled.Token));
         Assert.Equal(0, cancelledSource.Reads);
-        Assert.Equal(438, GbcTextureSourceCache.Get(cancelledSource, TestContext.Current.CancellationToken).Entries.Count);
+        Assert.Equal(446, GbcTextureSourceCache.Get(cancelledSource, TestContext.Current.CancellationToken).Entries.Count);
         Assert.Equal(1, cancelledSource.Reads);
     }
 
@@ -143,7 +143,7 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
         {
             var catalog = GbcTextureCatalog.Load(rom);
             var output = GbcTextureOutput.GetOutputDirectory(root, "nested/game.gbc", true, catalog);
-            Assert.Equal(438, GbcTextureOutput.WritePngs(catalog, output, [input]));
+            Assert.Equal(446, GbcTextureOutput.WritePngs(catalog, output, [input]));
             using var golden = Golden(1);
             foreach (var entry in catalog.Entries)
             {
@@ -153,7 +153,7 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
                 Assert.Equal(S(golden.RootElement.GetProperty("entries")[entry.Index], "rgbaSha256"), Hash(rgba));
             }
 
-            Assert.Equal(438, Directory.GetFiles(output, "*.png", SearchOption.AllDirectories).Length);
+            Assert.Equal(446, Directory.GetFiles(output, "*.png", SearchOption.AllDirectories).Length);
             Assert.Equal(rom, File.ReadAllBytes(input));
         });
     }
@@ -220,8 +220,7 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
 
     private byte[] Rom(int title)
     {
-        var path = paths.FindSampleFile($"Tony Hawk's Pro Skater{(title == 1 ? "" : $" {title}")} (GBC - Variants)",
-            "game.gbc");
+        var path = paths.FindGbcRom(title switch { 1 => "Tony Hawk's Pro Skater (2000-3, GBC - Final)", 2 => "Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)", _ => "Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)" });
         Assert.SkipWhen(path == null, $"THPS{title} GBC cartridge not available");
         return File.ReadAllBytes(path);
     }
