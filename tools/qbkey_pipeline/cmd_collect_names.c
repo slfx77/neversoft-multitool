@@ -785,20 +785,20 @@ static void cn_on_ext_file(const char *filepath, const char *filename, void *ctx
 /* ── Executable list ─────────────────────────────────────────────────── */
 
 static const char *cn_executables[] = {
-    "Apocalypse (1998-11-17, PSX - Final)\\Data\\SLUS_003.73",
+    "Apocalypse (1998-10-13, PSX - Final)\\Data\\SLUS_003.73",
     "Spider-Man (2000-2-4, PSX - Prototype)\\Data\\HARNESS.EXE",
-    "Spider-Man (2000-2-18, PSX - Prototype)\\Data\\PSX.EXE",
+    "Spider-Man (1999-12-15, PSX - Prototype)\\Data\\PSX.EXE",
     "Spider-Man (2000-9-1, PSX - Final)\\Data\\SLUS_008.75",
-    "Spider-Man (2001-2-14, DC - Prototype)\\Data\\1ST_READ.BIN",
-    "Spider-Man (2001-9-17, PC - Final)\\Data\\Setup\\SpideyPC.exe",
+    "Spider-Man (2001-1-16, DC - Prototype)\\Data\\1ST_READ.BIN",
+    "Spider-Man (2001-8-20, PC - Final)\\Data\\Setup\\SpideyPC.exe",
     "Spider-Man 2 - Enter Electro (2001-8-14 - Prototype)\\SLUS_013.78",
     "Spider-Man 2 - Enter Electro (Rev1)\\Data\\SLUS_013.78",
-    "Tony Hawk's Pro Skater (1999-4-9, PSX - Prototype)\\Data\\PSX.EXE",
-    "Tony Hawk's Pro Skater (1999-9-29, PSX - Final)\\Data\\SLUS_008.60",
+    "Tony Hawk's Pro Skater (1999-1-4, PSX - Prototype)\\Data\\PSX.EXE",
+    "Tony Hawk's Pro Skater (1999-8-22, PSX - Final)\\Data\\SLUS_008.60",
     "Tony Hawk's Pro Skater 2 (2000-3-29, PSX - Prototype)\\SLUS_900.86",
     "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)\\SLUS_010.66",
-    "Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)\\1ST_READ.BIN",
-    "Tony Hawk's Pro Skater 2X (2001-11-15, Xbox - Final)\\default.xbe",
+    "Tony Hawk's Pro Skater 2 (2000-10-11, DC - Final)\\1ST_READ.BIN",
+    "Tony Hawk's Pro Skater 2X (2001-11-3, Xbox - Final)\\default.xbe",
     NULL
 };
 
@@ -865,14 +865,14 @@ static int cmd_collect_names(int argc, char **argv)
     {
         char pkr_path[MAX_PATH * 2];
         snprintf(pkr_path, sizeof(pkr_path),
-                 "%s\\Spider-Man (2001-9-17, PC - Final)\\Data\\Setup\\data.pkr", builds);
+                 "%s\\Spider-Man (2001-8-20, PC - Final)\\Data\\Setup\\data.pkr", builds);
         int names = cn_parse_pkr(pkr_path);
         if (names > 0)
             fprintf(stderr, "  data.pkr: %d names\n", names);
 
         /* Also try Spidey.dbd */
         snprintf(pkr_path, sizeof(pkr_path),
-                 "%s\\Spider-Man (2001-9-17, PC - Final)\\Data\\Bin\\Spidey.dbd", builds);
+                 "%s\\Spider-Man (2001-8-20, PC - Final)\\Data\\Bin\\Spidey.dbd", builds);
         names = cn_parse_pkr(pkr_path);
         if (names > 0)
             fprintf(stderr, "  Spidey.dbd (PKR format): %d names\n", names);
