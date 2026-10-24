@@ -509,7 +509,7 @@ internal static class MobileAudioFormatSupport
         cancellationToken.ThrowIfCancellationRequested();
         if (format == "KVAG")
         {
-            return KvagAudio.ConvertToWav(data, stem, outputDirectory);
+            return KvagAudio.ConvertToWav(data, stem, outputDirectory, sampleRateOverride: 0, cancellationToken);
         }
         if (format == "OTA")
         {
