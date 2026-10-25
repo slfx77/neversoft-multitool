@@ -302,7 +302,11 @@ public static class MeshTypeDetector
 
         if (Ps2SceneSuffixes.Contains(suffix))
         {
-            return 32;
+            // THAW and THUG2 precompiled skins share the fixed header. The
+            // owner table distinguishes them and can occupy 32 + 20*8 +
+            // 500*64 = 32,192 bytes under the existing parser limits. This
+            // also includes PakSkin's first-8-KiB VIF signature search.
+            return 32 * 1024;
         }
 
         if (string.Equals(suffix, Thps4PcDatCollisionSuffix, StringComparison.Ordinal))

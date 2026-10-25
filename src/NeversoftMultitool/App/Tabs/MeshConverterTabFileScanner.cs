@@ -1157,7 +1157,9 @@ internal static class MeshConverterTabFileScanner
             if (ThawPs2SkinFile.IsPakSkin(data))
             {
                 subFormat = Ps2SceneSubFormat.PakSkin;
-                format = "PS2 (THAW)";
+                // The VIF fallback also admits THUG2 precompiled skins; it does
+                // not establish THAW provenance or a compatible target rig.
+                format = "PS2 (pre-compiled)";
                 var scene = ThawPs2SkinFile.ParsePakSkin(data);
                 objectCount = scene.MeshGroups.Count;
                 meshCount = scene.MeshGroups.Sum(group => group.Meshes.Count);

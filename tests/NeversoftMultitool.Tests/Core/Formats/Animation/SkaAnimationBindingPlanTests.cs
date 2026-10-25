@@ -69,6 +69,39 @@ public sealed class SkaAnimationBindingPlanTests(TestPaths paths)
         Assert.True(unknown.WithExpectedBoneCount(52).MatchesSkeleton);
     }
 
+    /// <summary>Unknown or empty target rigs keep discovered clips visible but cannot replace a static model with an animation failure.</summary>
+    /// <param name="targetCount">An unresolved or invalid target count, distinct from the clip's inspected count.</param>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void AnimationPreview_UnavailableTargetRetainsStaticFallback(int? targetCount)
+    {
+        var source = new MemoryAssetSource("aircasperflip_idle.ska.ps2", []);
+        var discovered = new AnimationProbe(source, "idle", 0.5f, 48, true)
+            .WithExpectedBoneCount(null);
+
+        Assert.True(discovered.MatchesSkeleton);
+        Assert.False(AnimationPanelOperationControlState.CanPreviewAnimation(targetCount, true));
+        Assert.False(AnimationPanelOperationControlState.CanPreviewAnimation(targetCount, false));
+    }
+
+    /// <summary>A known target admits preview only after any required source rig, without excluding clips whose own count is unknown.</summary>
+    /// <param name="targetCount">A resolved single-element or ordinary character target.</param>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(48)]
+    public void AnimationPreview_KnownTargetPreservesRequiredSourceRig(int targetCount)
+    {
+        var source = new MemoryAssetSource("unknown.ska", []);
+        var discovered = new AnimationProbe(source, "unknown", 1f, null, true)
+            .WithExpectedBoneCount(targetCount);
+
+        Assert.True(discovered.MatchesSkeleton);
+        Assert.False(AnimationPanelOperationControlState.CanPreviewAnimation(targetCount, false));
+        Assert.True(AnimationPanelOperationControlState.CanPreviewAnimation(targetCount, true));
+    }
+
     [Fact]
     public void SkeletonAssetLoader_ParsesSupportedStandaloneLayouts()
     {
