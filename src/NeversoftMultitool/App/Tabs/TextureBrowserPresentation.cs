@@ -169,6 +169,9 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
             .OrderBy(group => group.Key)
             .Select(group => new BrowserTypeFilterOption(group.Key.ToString(),
                 "TextureFilter.Format." + group.Key, group.LongCount())));
+        // A newly accepted catalog has no cached child names, including same-path Refresh.
+        // Layout/expansion changes use Refresh() and retain their current search instead.
+        _toolbar.Query = string.Empty;
         Refresh();
     }
 
