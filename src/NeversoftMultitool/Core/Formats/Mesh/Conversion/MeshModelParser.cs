@@ -1448,7 +1448,8 @@ public sealed class MeshModelParser : IModelParser
         var textureProvider = MeshCompanionResolver.BuildPs2TextureProvider(
             companionTexData,
             request.Ps2SubFormat == Ps2SceneSubFormat.PakMdl);
-        var tex0Resolver = BuildPs2GeomTex0Resolver(companionTexData);
+        var tex0Resolver = BuildPs2GeomTex0Resolver(
+            companionTexData, request.Ps2SubFormat == Ps2SceneSubFormat.PakSkin);
 
         if (request.Ps2SubFormat == Ps2SceneSubFormat.PakMdl)
         {
@@ -1627,16 +1628,20 @@ public sealed class MeshModelParser : IModelParser
     ///     addressed by the GS TEX0 register (TBP/CBP VRAM pointers) embedded in the DMA
     ///     chain. Simulate the engine's LoadTextureGroup VRAM allocation over the
     ///     companion TEX dictionary to map (GroupChecksum, TBP, CBP) back to texture
-    ///     checksums. THUG/THUG2 leaves have non-zero checksums and never consult this.
+    ///     checksums. THUG/THUG2 GEOM leaves have non-zero checksums and never consult this.
+    ///     Precompiled skins also use the resolver and may opt into a unique indexed-layout
+    ///     match when only the CLUT address was relocated; ordinary GEOM callers cannot.
     /// </summary>
-    private static Ps2Tex0ChecksumResolver? BuildPs2GeomTex0Resolver(byte[]? companionTexData)
+    private static Ps2Tex0ChecksumResolver? BuildPs2GeomTex0Resolver(
+        byte[]? companionTexData, bool allowRelocatedSkinClut = false)
     {
         if (companionTexData == null)
         {
             return null;
         }
 
-        var vramMap = Ps2VramAllocator.BuildMapping(companionTexData);
+        Dictionary<ulong, uint>? indexedLayouts = allowRelocatedSkinClut ? [] : null;
+        var vramMap = Ps2VramAllocator.BuildMapping(companionTexData, indexedLayouts);
         if (vramMap.Count == 0)
         {
             var source = new ZoneTextureCatalog.ZoneTexSource(
@@ -1679,7 +1684,15 @@ public sealed class MeshModelParser : IModelParser
                 return checksum;
             }
 
-            return byTbpCbp.GetValueOrDefault((key.Tbp, key.Cbp));
+            if (byTbpCbp.TryGetValue((key.Tbp, key.Cbp), out checksum))
+            {
+                return checksum;
+            }
+
+            // Precompiled skin CLUT addresses can differ from the companion allocator.
+            // Require a unique companion identity with the same authored texture layout;
+            // ordinary GEOM/world callers retain their existing exact-address policy.
+            return indexedLayouts?.GetValueOrDefault(Ps2VramAllocator.DecodeTex0LayoutKey(dmaTex0)) ?? 0;
         };
     }
 
