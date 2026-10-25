@@ -1,12 +1,12 @@
 using System.CommandLine;
 using System.Security.Cryptography;
 using System.Text.Json;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Spectre.Console;
-using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.CLI;
 
@@ -173,10 +173,9 @@ public static class GbcTextCommand
                 {
                     var pixels = new byte[image.Width * image.Height * 4];
                     image.CopyPixelDataTo(pixels);
-                    using var output = new MemoryStream();
-                    PngExporter.WriteImage(image, output, CancellationToken.None);
+                    var png = ImageWriter.WritePngToMemory(image.Width, image.Height, pixels);
                     rasters.Add(new Raster(path, image.Width, image.Height, Hash(pixels), paletteStyle, fontSheet));
-                    return output.ToArray();
+                    return png;
                 }
             }
         }

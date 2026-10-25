@@ -1,12 +1,10 @@
 using System.CommandLine;
 using System.Globalization;
 using System.Security.Cryptography;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using Spectre.Console;
-using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.CLI;
 
@@ -174,10 +172,7 @@ public static class GbcSpriteAnimationCommand
                         .CopyTo(rgba.AsSpan(((y + row) * canvas.Width + x) * 4));
                 }
 
-                using var image = Image.LoadPixelData<Rgba32>(rgba, canvas.Width, canvas.Height);
-                using var encoded = new MemoryStream();
-                PngExporter.WriteImage(image, encoded, CancellationToken.None);
-                var png = encoded.ToArray();
+                var png = ImageWriter.WritePngToMemory(canvas.Width, canvas.Height, rgba);
                 var template = frame.Reference.Template!;
                 var art = frame.Reference.Art!;
                 var path = GetRasterPath(key.Frame, key.Flip);

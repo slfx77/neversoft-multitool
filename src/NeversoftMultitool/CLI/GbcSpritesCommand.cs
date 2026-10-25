@@ -1,11 +1,11 @@
 using System.CommandLine;
 using System.Security.Cryptography;
 using System.Text.Json;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
 using SixLabors.ImageSharp;
 using Spectre.Console;
-using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.CLI;
 
@@ -291,9 +291,7 @@ public static class GbcSpritesCommand
                     using var image = catalog.RenderFrame(context.Index, frame.Index, selection.ClothingIndex, token);
                     var rgba = new byte[image.Width * image.Height * 4];
                     image.CopyPixelDataTo(rgba);
-                    using var encoded = new MemoryStream();
-                    PngExporter.WriteImage(image, encoded, CancellationToken.None);
-                    var png = encoded.ToArray();
+                    var png = ImageWriter.WritePngToMemory(image.Width, image.Height, rgba);
                     rasters.Add(new Raster(context.Index, frame.Index, selection.ClothingIndex, path, image.Width,
                         image.Height,
                         frame.PixelOriginOffsetX, frame.PixelOriginOffsetY, frame.ObjectAnchorX, frame.ObjectAnchorY,
