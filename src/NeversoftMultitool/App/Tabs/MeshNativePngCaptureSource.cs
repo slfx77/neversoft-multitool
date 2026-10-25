@@ -20,11 +20,12 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
     private readonly MediaInputOwner _inputs;
 
     /// <summary>Validates immutable capture facts before acquiring one exact original source lease.</summary>
-    /// <param name="document">The already admitted normalized scene owning its source arrays and encoded images.</param>
+    /// <param name="document">The already admitted scene owning its source arrays and encoded images.</param>
     /// <param name="state">Immutable state copied from the exact acknowledged static native presentation.</param>
     /// <param name="name">The output name captured before any picker or asynchronous work.</param>
     /// <param name="acquireSourceLease">Synchronously acquires the already selected original source, without rebinding.</param>
     /// <param name="drawRouteFactory">Optional resource-free factory creating a fresh draw-route owner for each native capture.</param>
+    /// <param name="useSourceCoordinates">Whether placement and camera values retain the native world's exact source coordinate domain.</param>
     /// <exception cref="ArgumentNullException">The document, captured state or source factory is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The scene ordinal is outside the document.</exception>
     /// <exception cref="ArgumentException">The captured name is null, empty or whitespace, or the state selects animation.</exception>
@@ -32,7 +33,8 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
     /// <exception cref="ObjectDisposedException">The original source has begun retirement.</exception>
     /// <exception cref="OperationCanceledException">Source replacement wins before source acquisition.</exception>
     internal MeshNativePngCaptureSource(SharedModelDocument document, SceneCaptureState state, string name,
-        Func<MediaInputLease> acquireSourceLease, Func<INativeSceneDrawRoute>? drawRouteFactory = null)
+        Func<MediaInputLease> acquireSourceLease, Func<INativeSceneDrawRoute>? drawRouteFactory = null,
+        bool useSourceCoordinates = false)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(state);
@@ -51,6 +53,7 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         State = state;
         Name = name;
         DrawRouteFactory = drawRouteFactory;
+        UsesSourceCoordinates = useSourceCoordinates;
         _inputs = new MediaInputOwner(acquireSourceLease() ??
             throw new InvalidOperationException("The original PNG capture source supplied no lease."));
     }
@@ -60,6 +63,9 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
 
     /// <summary>Gets the exact immutable route factory retained without invoking it or acquiring graphics resources.</summary>
     internal Func<INativeSceneDrawRoute>? DrawRouteFactory { get; }
+
+    /// <summary>Gets whether capture and framing preserve exact world coordinates, including unknown physical units.</summary>
+    internal bool UsesSourceCoordinates { get; }
 
     /// <summary>Gets immutable acknowledged lighting and scene identity; no native pixels or resources are borrowed.</summary>
     internal SceneCaptureState State { get; }
@@ -72,7 +78,7 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
 
     /// <summary>Creates a fresh single-use native input with an independent lease on the same original source.</summary>
     /// <param name="token">The independent export token; later browsing cancellation is not linked.</param>
-    /// <returns>A normalized-coordinate input transferring its lease only after validation succeeds.</returns>
+    /// <returns>An input retaining the captured coordinate policy and transferring its lease only after validation succeeds.</returns>
     /// <exception cref="ObjectDisposedException">Final capture-source retirement has begun.</exception>
     /// <exception cref="OperationCanceledException">The export was canceled before admission.</exception>
     /// <exception cref="AggregateException">Input construction and release both fail; the original failure retains the failed lease.</exception>
@@ -84,6 +90,12 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         var lease = _inputs.AcquireLease();
         try
         {
+            if (UsesSourceCoordinates)
+            {
+                return DrawRouteFactory is { } factory
+                    ? NativeSceneInput.CreateInSourceCoordinates(Document, factory, SceneIndex, lease)
+                    : NativeSceneInput.CreateInSourceCoordinates(Document, SceneIndex, lease);
+            }
             return new NativeSceneInput(Document, SceneIndex, lease) { DrawRouteFactory = DrawRouteFactory };
         }
         catch (Exception failure)

@@ -89,18 +89,23 @@ internal static class MeshConverterTabFileConverter
     /// <param name="preparationSource">Optional same-read thumbnail observer; native identity still comes from the original row.</param>
     /// <param name="encodeCompatibility">Whether a declined native preparation needs an encoded compatibility preview; thumbnails pass false.</param>
     /// <param name="preferNativeWorld">Whether the owning Models, Levels or thumbnail presenter may attempt placed-DDM admission before compatibility encoding.</param>
+    /// <param name="texturePath">Optional existing explicit texture lookup for original-file capture.</param>
+    /// <param name="ddxPath">Optional original DDX directory for original-file capture.</param>
+    /// <param name="ddmTexturePath">Optional extracted DDM texture directory for original-file capture.</param>
     /// <returns>Owned scene arrays and their original document, an encoded preview, or a native-only decline diagnostic.</returns>
     internal static MeshPreviewResult PreparePreview(MeshFileEntry entry,
         WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
         float worldzoneScale = 1f, IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
         bool includeLevelObjects = true, XbxSkeletonSelection? xbxSkeletonSelection = null,
         bool includeCollisionOverlay = false, bool preferNative = true, AssetSource? preparationSource = null,
-        bool encodeCompatibility = true, bool preferNativeWorld = false, CancellationToken cancellationToken = default)
+        bool encodeCompatibility = true, bool preferNativeWorld = false,
+        string? texturePath = null, string? ddxPath = null, string? ddmTexturePath = null,
+        CancellationToken cancellationToken = default)
     {
         var document = Parser.Parse(CreateImportRequest(entry, worldzoneTimeOfDay,
             MeshGuiCoordinateScalePolicy.Resolve(entry.IsPakWorldzone, worldzoneScale),
             visibilityOverrides, includeLevelObjects, xbxSkeletonSelection, includeCollisionOverlay,
-            preparationSource, cancellationToken));
+            preparationSource, texturePath, ddxPath, ddmTexturePath, cancellationToken));
         cancellationToken.ThrowIfCancellationRequested();
         var groups = document.VisibilityGroups.ToArray();
         string? unsupportedReason = null;
@@ -267,6 +272,7 @@ internal static class MeshConverterTabFileConverter
         XbxSkeletonSelection? xbxSkeletonSelection = null,
         bool includeCollisionOverlay = false,
         AssetSource? preparationSource = null,
+        string? texturePath = null, string? ddxPath = null, string? ddmTexturePath = null,
         CancellationToken cancellationToken = default)
     {
         var preparedSkeleton = XbxPreparedSkeletonRequest.Create(
@@ -276,6 +282,9 @@ internal static class MeshConverterTabFileConverter
         {
             CancellationToken = cancellationToken,
             Source = preparationSource ?? entry.Source,
+            TexturePath = texturePath,
+            DdxPath = ddxPath,
+            DdmTexturePath = ddmTexturePath,
             FileName = entry.FileName,
             OutputStem = GetOutputStem(entry),
             SourceKind = GetSourceKind(entry),

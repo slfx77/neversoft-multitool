@@ -7,11 +7,8 @@ using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Rendering;
 using Slfx77.Multitool.Core.Media;
-using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Operations;
-using Slfx77.Multitool.Media.Images;
 using Slfx77.Multitool.Media.Processes;
-using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 
 namespace NeversoftMultitool;
 
@@ -877,129 +874,14 @@ internal sealed class MeshConverterTabBatchRunner(
         }
     }
 
-    /// <summary>Renders the admitted view set without a GLB intermediate, then retires capture before its exact source.</summary>
-    /// <param name="source">The transferred immutable document and pre-picker source root.</param>
-    /// <param name="outputDir">The selected destination.</param>
-    /// <param name="stem">The captured output stem.</param>
-    /// <param name="size">The validated long edge.</param>
-    /// <param name="azimuth">The captured single-view azimuth.</param>
-    /// <param name="elevation">The captured single-view elevation.</param>
-    /// <param name="objectReview">Whether to use the original five-view order and suffixes.</param>
-    /// <param name="onPublished">Records a path immediately after complete PNG publication.</param>
-    /// <param name="cancellationToken">Cancels pose preparation, capture or the next view; an admitted PNG write finishes.</param>
-    /// <returns>Completion after output receipts and native/source cleanup, retaining unresolved input on failure.</returns>
-    private static async Task RenderNativeToPngsOwnedAsync(MeshNativePngCaptureSource source, string outputDir,
+    private static Task RenderNativeToPngsOwnedAsync(MeshNativePngCaptureSource source, string outputDir,
         string stem, int size, float azimuth, float elevation, bool objectReview, Action<string> onPublished,
-        CancellationToken cancellationToken)
-    {
-        const long mebibyte = 1024L * 1024;
-        var inputs = new MediaInputOwner(source);
-        Exception? failure = null;
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var capture = new NativeSceneCapture();
-            inputs = new MediaInputOwner(capture, inputs);
-            var plans = PlanNativePngViews(source, size, azimuth, elevation, objectReview, cancellationToken);
-            foreach (var (view, plan) in plans)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                DecodedImage image;
-                if (plan is null)
-                {
-                    // The original CPU renderer emits a square transparent image for unframeable geometry.
-                    image = new DecodedImage(size, size, new byte[checked(size * size * 4)]);
-                }
-                else
-                {
-                    var state = source.State;
-                    var appearance = new NativeSceneAppearance(plan.Camera.Pose, plan.Camera.Lens,
-                        System.Numerics.Vector3.Zero, state.LightDirection, state.LightIntensity, state.Ambient);
-                    var request = new NativeSceneCaptureRequest(plan.Width, plan.Height, appearance)
-                    {
-                        BackgroundAlpha = 0,
-                        TimeSeconds = 0,
-                        LoopClip = false,
-                        // Four-sample color plus resolve can reach 320 MiB at the existing 4096 maximum.
-                        MaximumTargetBytes = 512 * mebibyte,
-                        MaximumReadbackBytes = 256 * mebibyte
-                    };
-                    image = await capture.CaptureAsync(source.AcquireAsync, request, cancellationToken)
-                        .ConfigureAwait(false);
-                }
-                var suffix = view.Name.Length > 0 ? "_" + view.Name : "";
-                var path = Path.Combine(outputDir, stem + suffix + ".png");
-                await PngExporter.SavePngAsync(image, path, cancellationToken: CancellationToken.None)
-                    .ConfigureAwait(false);
-                onPublished(path);
-            }
-        }
-        catch (Exception error)
-        {
-            failure = error;
-        }
-        failure = await RetireNativePngInputsAsync(inputs, failure).ConfigureAwait(false);
-        if (failure is not null)
-        {
-            // The operation observes this failure only after its retryable ownership markers are complete.
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
-        }
-    }
+        CancellationToken cancellationToken) => MeshNativePngRenderer.RenderOwnedAsync(source, outputDir,
+            stem, size, azimuth, elevation, objectReview, onPublished, cancellationToken);
 
-    /// <summary>Measures indexed rest geometry once per view using existing bounded pose and presentation workspaces.</summary>
-    /// <param name="source">The admitted immutable scene in the native preview's normalized coordinates.</param>
-    /// <param name="size">The selected long edge.</param>
-    /// <param name="azimuth">The selected single-view azimuth.</param>
-    /// <param name="elevation">The selected single-view elevation.</param>
-    /// <param name="objectReview">Whether to retain the original five-view order.</param>
-    /// <param name="cancellationToken">Cancels validation, allocation, sampling and indexed measurements.</param>
-    /// <returns>Small immutable view plans; no pose buffers or preview GPU resources escape this method.</returns>
-    /// <remarks>An admitted draw-route factory retains structurally checked source geometry without invoking the factory.
-    /// Ordinary scenes preserve strict pose admission; material and native capture admission remain independent.</remarks>
-    private static (RenderView View, MeshNativePngCapturePlanResult? Plan)[] PlanNativePngViews(
-        MeshNativePngCaptureSource source, int size, float azimuth, float elevation, bool objectReview,
-        CancellationToken cancellationToken)
-    {
-        const long workspaceBudget = 256L * 1024 * 1024;
-        var evaluator = source.DrawRouteFactory is null
-            ? new ScenePoseEvaluator(source.Document, cancellationToken)
-            : ScenePoseEvaluator.CreateRetainingSourceGeometry(source.Document, cancellationToken: cancellationToken);
-        var pose = evaluator.CreateWorkspace(source.SceneIndex, workspaceBudget, cancellationToken);
-        evaluator.EvaluateRest(pose, cancellationToken);
-        var presentation = ScenePresentationWorkspace.CreateForPose(pose, workspaceBudget, cancellationToken);
-        presentation.Update(pose, null, cancellationToken);
-        var views = MeshGuiRenderPolicy.ResolvePngViews(objectReview, azimuth, elevation);
-        var plans = new (RenderView, MeshNativePngCapturePlanResult?)[views.Count];
-        for (var index = 0; index < views.Count; index++)
-        {
-            var view = views[index];
-            plans[index] = (view, MeshNativePngCapturePlan.Create(pose, presentation, size,
-                view.Azimuth, view.Elevation, cancellationToken));
-        }
-        return plans;
-    }
-
-    /// <summary>Retires ordered native/source ownership while preserving original causes and failed-owner retry.</summary>
-    /// <param name="inputs">The existing composite, ordered native capture before exact source.</param>
-    /// <param name="failure">An original preparation, capture or writer error, or null after successful outputs.</param>
-    /// <returns>The original failure, cleanup failure, their ordered aggregate, or null after successful retirement.</returns>
-    internal static async Task<Exception?> RetireNativePngInputsAsync(MediaInputOwner inputs, Exception? failure)
-    {
-        try
-        {
-            await inputs.DisposeAsync().ConfigureAwait(false);
-        }
-        catch (Exception cleanup)
-        {
-            // Use a private projection key: the workflow's cached projection must see the final marker below.
-            var upstream = AssetInputRetirement.GetRetirement(cleanup, "MeshNativePng.CleanupPrerequisites",
-                [[StreamingMediaProcess.RetirementDataKey]], []);
-            cleanup.Data[StreamingMediaProcess.RetirementDataKey] = upstream is null
-                ? inputs : new MediaInputOwner(inputs, upstream);
-            return failure is null ? cleanup : new AggregateException(failure, cleanup);
-        }
-        return failure;
-    }
+    /// <summary>Retains the GUI's existing retirement seam while sharing the CLI's ordered cleanup.</summary>
+    internal static Task<Exception?> RetireNativePngInputsAsync(MediaInputOwner inputs, Exception? failure)
+        => MeshNativePngRenderer.RetireInputsAsync(inputs, failure);
 
     private static IReadOnlyList<MeshOutputPathPlanner.PlannedOutput> PlanBatchOutputs(
         IReadOnlyList<MeshFileEntry> entries,

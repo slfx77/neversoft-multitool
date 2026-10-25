@@ -25,6 +25,17 @@ namespace NeversoftMultitool;
 
 internal static class MeshConverterTabFileScanner
 {
+    /// <summary>Scans only one original loose input using the same row and companion classification as the GUI.</summary>
+    internal static MeshFileEntry? ScanFile(AssetSource source, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var path = source.FileSystemPath ?? throw new ArgumentException("A loose original source is required.", nameof(source));
+        var entry = TryScanEntry(source, path, Path.GetDirectoryName(Path.GetFullPath(path))!,
+            null, null, null, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return entry;
+    }
+
     private static readonly IComparer<MeshFileEntry> RelativePathComparer =
         Comparer<MeshFileEntry>.Create(static (left, right) =>
             StringComparer.OrdinalIgnoreCase.Compare(left.RelativePath, right.RelativePath));

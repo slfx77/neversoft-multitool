@@ -10,6 +10,45 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 /// <summary>Checks that placed-DDM captures use the interactive world's geometry, offsets and source lifetime.</summary>
 public sealed class DdmThumbnailCompositionTests
 {
+    /// <summary>Headless PNG planning frames both authored placements without inventing units or changing source geometry.</summary>
+    [Fact]
+    public async Task PlacedWorldWithUnknownUnitsFramesEveryAuthoredInstance()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var original = DdmWorldTestFixture.Placed();
+        var primitive = original.Meshes[0].Primitives[0];
+        var expectedPoints = original.Nodes
+            .SelectMany(node => primitive.Vertices.Select(vertex => Vector3.Transform(vertex.Position, node.Transform)))
+            .ToArray();
+        var owner = new DdmWorldTestOwner();
+        await using var source = Create(original, owner, token);
+        var composed = await source.ComposeDefaultSceneAsync(token);
+        Assert.Same(SceneUnits.Unknown, composed.Units);
+        var evaluator = ScenePoseEvaluator.CreateInSourceCoordinates(composed, true, token);
+        var pose = evaluator.CreateWorkspace(composed.DefaultSceneIndex, token);
+        evaluator.EvaluateRest(pose, token);
+        var presentation = ScenePresentationWorkspace.CreateForPose(pose, cancellationToken: token);
+        presentation.Update(pose, null, token);
+
+        var plan = MeshNativePngCapturePlan.Create(pose, presentation, 512, -90, 0, token);
+
+        Assert.NotNull(plan);
+        Assert.Equal(2, pose.Instances.Count);
+        Assert.Equal(512, Math.Max(plan.Width, plan.Height));
+        foreach (var point in expectedPoints)
+        {
+            var clip = Vector4.Transform(new Vector4(point, 1), plan.Camera.ViewProjection);
+            Assert.InRange(clip.X / clip.W, -1.00001f, 1.00001f);
+            Assert.InRange(clip.Y / clip.W, -1.00001f, 1.00001f);
+            Assert.InRange(clip.Z / clip.W, 0, 1);
+        }
+        var center = (expectedPoints.Aggregate(Vector3.Min) + expectedPoints.Aggregate(Vector3.Max)) / 2;
+        var projectedCenter = Vector4.Transform(new Vector4(center, 1), plan.Camera.ViewProjection);
+        Assert.InRange(Math.Abs(projectedCenter.X / projectedCenter.W), 0, 0.00001f);
+        Assert.InRange(Math.Abs(projectedCenter.Y / projectedCenter.W), 0, 0.00001f);
+        Assert.Equal(0, owner.Attempts);
+    }
+
     /// <summary>Ranked repeated meshes retain their offset before authored rotation, placement and source coordinates.</summary>
     [Fact]
     public async Task DefaultCaptureMatchesWorldBoundsAndSharesRepeatedGeometry()

@@ -1,0 +1,194 @@
+using System.CommandLine;
+using System.Globalization;
+using NeversoftMultitool.CLI;
+using Slfx77.Multitool.Media.Processes;
+
+namespace NeversoftMultitool.Tests.CLI;
+
+/// <summary>Exercises the real command schema, platform boundary and publication/retirement reporting without a GPU or UI.</summary>
+public sealed class MeshRenderCommandTests
+{
+    [Fact]
+    public async Task Help_DescribesNativeScopeAndAllOptionsWithoutInvokingCapture()
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        // Help is inherited from the application's RootCommand, as in the actual executable.
+        var root = Program.BuildRootCommand();
+        var command = root.Subcommands.Single(static candidate => candidate.Name == "mesh-render");
+        command.SetAction((_, _) => Task.FromException<int>(new InvalidOperationException("Capture must not run.")));
+        var parsed = root.Parse(["mesh-render", "--help"]);
+        Assert.Empty(parsed.Errors);
+        Assert.Equal(0, await parsed.InvokeAsync(new InvocationConfiguration
+        {
+            Output = output,
+            Error = output,
+            EnableDefaultExceptionHandler = false
+        },
+            TestContext.Current.CancellationToken));
+        var help = output.ToString();
+        Assert.Contains("Windows only", help, StringComparison.Ordinal);
+        Assert.Contains("no GLB", help, StringComparison.Ordinal);
+        foreach (var option in new[] { "--output", "--size", "--azimuth", "--elevation", "--preset", "--tex", "--ddx", "--textures" })
+        {
+            Assert.Contains(option, help, StringComparison.Ordinal);
+        }
+        Assert.NotEmpty(root.Parse(["mesh-render"]).Errors);
+        Assert.NotEmpty(root.Parse(["mesh-render", "original.psx", "--animation", "0"]).Errors);
+    }
+
+    [Fact]
+    public async Task PortableAction_ReturnsExplicitUnsupportedBeforeOpeningInputsOrCreatingOutputs()
+    {
+        using var fixture = new Fixture();
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        var parsed = MeshRenderCommand.Create(null, output).Parse(["missing.ddm", "-o", fixture.Output]);
+        Assert.Empty(parsed.Errors);
+        Assert.Equal(2, await parsed.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false },
+            TestContext.Current.CancellationToken));
+        Assert.Contains(MeshRenderCommand.UnsupportedPlatformMessage, output.ToString(), StringComparison.Ordinal);
+        Assert.False(Directory.Exists(fixture.Output));
+    }
+
+    [Fact]
+    public async Task RegisteredPortableCommand_ReturnsUnsupportedWithoutNativeInitialization()
+    {
+        // This suite references the portable net10.0 application, including when the tests run on Windows.
+        using var fixture = new Fixture();
+        var parsed = Program.BuildRootCommand().Parse(["mesh-render", fixture.Input, "-o", fixture.Output]);
+        Assert.Empty(parsed.Errors);
+        Assert.Equal(2, await parsed.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false },
+            TestContext.Current.CancellationToken));
+        Assert.False(Directory.Exists(fixture.Output));
+    }
+
+    [Fact]
+    public async Task Command_ForwardsOriginalCompanionPathsAndNativeViewOptions()
+    {
+        using var fixture = new Fixture();
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        MeshRenderOptions? received = null;
+        CancellationToken receivedToken = default;
+        var command = MeshRenderCommand.Create((options, publish, token) =>
+        {
+            received = options;
+            receivedToken = token;
+            publish(Path.Combine(fixture.Output, "original_front.png"));
+            return Task.CompletedTask;
+        }, output);
+        var parsed = command.Parse([fixture.Input, "-o", fixture.Output, "--size", "1024", "--azimuth=-25",
+            "--elevation", "45", "--preset", "object-review", "--tex", fixture.Root,
+            "--ddx", fixture.Root, "--textures", fixture.Root]);
+        Assert.Empty(parsed.Errors);
+        using var cancellation = new CancellationTokenSource();
+        Assert.Equal(0, await parsed.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false }, cancellation.Token));
+        Assert.NotNull(received);
+        Assert.Equal(fixture.Input, received.Input);
+        Assert.Equal(fixture.Output, received.Output);
+        Assert.Equal(1024, received.Size);
+        Assert.Equal(-25, received.Azimuth);
+        Assert.Equal(45, received.Elevation);
+        Assert.True(received.ObjectReview);
+        Assert.Equal(fixture.Root, received.TexturePath);
+        Assert.Equal(fixture.Root, received.DdxPath);
+        Assert.Equal(fixture.Root, received.DdmTexturePath);
+        Assert.True(receivedToken.CanBeCanceled);
+        Assert.Contains("1 PNG image(s) rendered", output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("--size", "15")]
+    [InlineData("--size", "4097")]
+    [InlineData("--azimuth", "NaN")]
+    [InlineData("--elevation", "Infinity")]
+    [InlineData("--preset", "unknown")]
+    [InlineData("--tex", "missing-texture-file")]
+    public async Task InvalidOptions_DoNotInvokeCapture(string option, string value)
+    {
+        using var fixture = new Fixture();
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        var invoked = false;
+        var command = MeshRenderCommand.Create((_, _, _) =>
+        {
+            invoked = true;
+            return Task.CompletedTask;
+        }, output);
+        var parsed = command.Parse([fixture.Input, option, value]);
+        var exit = await parsed.InvokeAsync(new InvocationConfiguration
+        {
+            Output = output,
+            Error = output
+        },
+            TestContext.Current.CancellationToken);
+        Assert.NotEqual(0, exit);
+        Assert.False(invoked);
+        Assert.False(Directory.Exists(fixture.Output));
+    }
+
+    [Fact]
+    public async Task Cancellation_DoesNotInvokeCaptureOrCreateOutput()
+    {
+        using var fixture = new Fixture();
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => MeshRenderCommand.ExecuteAsync(fixture.Options,
+            (_, _, _) => throw new InvalidOperationException("Capture must not run."), output, new CancellationToken(true)));
+        Assert.False(Directory.Exists(fixture.Output));
+    }
+
+    [Fact]
+    public async Task CaptureFailure_ReportsCompletedOutputsAndRetiresMarkedInputBeforeReturningFailure()
+    {
+        using var fixture = new Fixture();
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        var retained = new Retirement(false);
+        var failure = new IOException("second view failed");
+        failure.Data[StreamingMediaProcess.RetirementDataKey] = retained;
+        Assert.Equal(1, await MeshRenderCommand.ExecuteAsync(fixture.Options, (_, publish, _) =>
+        {
+            publish("first.png");
+            return Task.FromException(failure);
+        }, output, TestContext.Current.CancellationToken));
+        Assert.Equal(1, retained.Attempts);
+        Assert.Contains("after 1 completed PNG", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("second view failed", output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task FailedRetirement_PreservesOriginalFailureAndCommandOwnerForRetry()
+    {
+        using var fixture = new Fixture();
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        var retained = new Retirement(true);
+        var failure = new IOException("capture failed");
+        failure.Data[StreamingMediaProcess.RetirementDataKey] = retained;
+        var actual = await Assert.ThrowsAsync<IOException>(() => MeshRenderCommand.ExecuteAsync(fixture.Options,
+            (_, _, _) => Task.FromException(failure), output, TestContext.Current.CancellationToken));
+        Assert.Same(failure, actual);
+        Assert.True(MeshExportCliOptions.HasPendingRetirement(actual));
+        Assert.Equal(1, retained.Attempts);
+    }
+
+    private sealed class Retirement(bool fail) : IAsyncDisposable
+    {
+        internal int Attempts { get; private set; }
+        public ValueTask DisposeAsync()
+        {
+            Attempts++;
+            return fail ? ValueTask.FromException(new IOException("retirement failed")) : ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class Fixture : IDisposable
+    {
+        internal string Root { get; } = Path.Combine(Path.GetTempPath(), "NmtMeshRenderTests-" + Guid.NewGuid().ToString("N"));
+        internal string Input => Path.Combine(Root, "original.ddm");
+        internal string Output => Path.Combine(Root, "output");
+        internal MeshRenderOptions Options => new(Input, Output, 512, -90, 10, null, null, null, null);
+
+        internal Fixture()
+        {
+            Directory.CreateDirectory(Root);
+            File.WriteAllBytes(Input, [1]);
+        }
+        public void Dispose() => Directory.Delete(Root, recursive: true);
+    }
+}
