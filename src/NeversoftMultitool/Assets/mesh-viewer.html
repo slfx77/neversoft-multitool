@@ -317,11 +317,12 @@
 
     // ─── Framing / projection ─────────────────────────────────────────────
     function updateCameraFrustum() {
-      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      const viewportAspect = window.innerWidth / window.innerHeight;
+      const aspect = Number.isFinite(viewportAspect) && viewportAspect > 0 ? viewportAspect : 1;
       perspCamera.aspect = aspect;
       perspCamera.updateProjectionMatrix();
 
-      const halfH = framingRadius * 1.15;
+      const halfH = framingRadius * 1.15 / Math.min(1, aspect);
       orthoCamera.left = -halfH * aspect;
       orthoCamera.right = halfH * aspect;
       orthoCamera.top = halfH;
@@ -400,15 +401,21 @@
     }
 
     function orbitDistance() {
-      return projectionMode === 'perspective'
-        ? framingRadius / Math.tan(THREE.MathUtils.degToRad(perspCamera.fov / 2)) * 1.15
-        : framingRadius * 4;
+      if (projectionMode !== 'perspective') return framingRadius * 4;
+      const verticalHalfFov = THREE.MathUtils.degToRad(perspCamera.getEffectiveFOV() / 2);
+      const limitingHalfFov = Math.atan(Math.tan(verticalHalfFov) * Math.min(1, perspCamera.aspect));
+      // Fit the entire sphere through the narrower aperture, including depth.
+      return framingRadius / Math.sin(limitingHalfFov) * 1.15;
     }
 
     function placeCamera(azimuthDeg, elevationDeg) {
       const az = THREE.MathUtils.degToRad(azimuthDeg);
       const el = THREE.MathUtils.degToRad(elevationDeg);
       const r = orbitDistance();
+      // A very narrow viewport can put the fitted sphere beyond the ordinary
+      // far plane. Extend it only for framing/presets, never during manual motion.
+      camera.far = Math.max(camera.far, r + framingRadius * 1.15);
+      camera.updateProjectionMatrix();
       camera.position.set(
         framingCenter.x + r * Math.cos(el) * Math.sin(az),
         framingCenter.y + r * Math.sin(el),

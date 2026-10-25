@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace NeversoftMultitool.Tests.Core.Rendering;
 
 /// <summary>
-///     Executes the actual frameModel function with the shipped Three.js module.
+///     Executes the actual framing and camera placement functions with the shipped Three.js module.
 ///     Numerical bounds/lifecycle coverage, not a WebGL or native appearance claim.
 /// </summary>
 public sealed class ViewerSkinnedFramingTests
@@ -16,22 +16,33 @@ public sealed class ViewerSkinnedFramingTests
                                    const [viewerPath, threePath, group] = process.argv.slice(2);
                                    const THREE = await import('data:text/javascript;base64,' + fs.readFileSync(threePath).toString('base64'));
                                    const source = fs.readFileSync(viewerPath, 'utf8');
-                                   const start = source.indexOf('function frameModel(root)');
-                                   const end = source.indexOf('\n    }', start);
-                                   assert.ok(start >= 0 && end > start);
-                                   const framing = source.slice(start, end + 6);
-                                   // Execute the complete production function; stub only unrelated camera
-                                   // controls/tuning side effects. Bounds and matrices are real Three.js.
-                                   const create = new Function('THREE', 'pspNativePose', `
+                                   function productionFunction(name) {
+                                     const start = source.indexOf('function '+name+'(');
+                                     const end = source.indexOf('\n    }', start);
+                                     assert.ok(start >= 0 && end > start);
+                                     return source.slice(start, end + 6);
+                                   }
+                                   const framing = ['frameModel','updateCameraFrustum','orbitDistance','placeCamera'].map(productionFunction).join('\n');
+                                   // Stub only interaction/tuning side effects. Bounds, camera placement
+                                   // and projection matrices execute the actual viewer functions.
+                                   const create = new Function('THREE', 'pspNativePose', 'viewport', 'mode', `
+                                     const window = {innerWidth:viewport?.[0] ?? 640,innerHeight:viewport?.[1] ?? 480};
                                      let framingRadius = 1, framingCenter = new THREE.Vector3();
-                                     const perspCamera = {}, orthoCamera = {};
+                                     const perspCamera = new THREE.PerspectiveCamera(45,1,.01,100);
+                                     const orthoCamera = new THREE.OrthographicCamera(-1,1,1,-1,.01,100);
+                                     const projectionMode = mode ?? 'perspective';
+                                     const camera = projectionMode === 'perspective' ? perspCamera : orthoCamera;
                                      const controls = {target:new THREE.Vector3(), update() {}};
                                      let controlMode = 'orbit', walkEyeHeightHint = null, isLevelModel = false;
                                      let flySpeed, eyeHeight, walkSpeed, lastGroundY, walkYSettled, walkAirborne, walkVerticalVelocity;
                                      const FLY_SPEED_FACTOR = 1, EYE_HEIGHT_FACTOR = .05, WALK_SPEED_EYE_FACTOR = 1, WALK_SPEED_FACTOR = 1;
-                                     const updateCameraFrustum = () => {}, placeCamera = () => {}, projectionElevation = () => 0;
+                                     const projectionElevation = () => 0;
                                      ${framing}
-                                     return {frame(root) { frameModel(root); return {radius:framingRadius, center:framingCenter.toArray(), near:perspCamera.near}; }};
+                                     return {
+                                       frame(root) { frameModel(root); return {radius:framingRadius, center:framingCenter.toArray(), near:perspCamera.near, camera}; },
+                                       place(azimuth,elevation) { placeCamera(azimuth,elevation); },
+                                       resize(width,height) { window.innerWidth=width;window.innerHeight=height;updateCameraFrustum(); }
+                                     };
                                    `);
                                    let checks = 0;
                                    const near = (a,b,tolerance=1e-6) => { assert.equal(a.length,b.length); a.forEach((v,i)=>assert.ok(Number.isFinite(v)&&Math.abs(v-b[i])<=tolerance, `${v} != ${b[i]}`)); checks++; };
@@ -102,6 +113,40 @@ public sealed class ViewerSkinnedFramingTests
                                      // Preserve the existing fallback when no eligible mesh contributes.
                                      const empty=new THREE.Group();const e=viewer.frame(empty);near(e.center,[0,0,0]);near([e.radius,e.near],[1,.01]);
                                      const skyOnly=new THREE.Group();skyOnly.add(sky);expect(viewer.frame(skyOnly),box([-1000,-1000,-1000],[1000,1000,1000]));
+                                   } else if(group==='viewport-perspective' || group==='viewport-orthographic') {
+                                     const mode=group==='viewport-perspective'?'perspective':'orthographic';
+                                     // Narrow panel layout, square, landscape, and a valid extreme portrait.
+                                     for(const viewport of [[298,647],[640,640],[1280,720],[1,1000]]) {
+                                       const root=new THREE.Group(), s=skin(root), viewer=create(THREE,null,viewport,mode);
+                                       s.bone.position.set(3,-4,5);
+                                       const result=viewer.frame(root), camera=result.camera;
+                                       for(const pose of [[0,0],[45,25],[-135,-20]]) {
+                                         viewer.place(...pose);camera.updateMatrixWorld(true);
+                                         const matrix=new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+                                         const frustum=new THREE.Frustum().setFromProjectionMatrix(matrix);
+                                         // All six frustum planes must contain the whole posed bounding
+                                         // sphere, not just its centre or a set of favourable sample points.
+                                         for(const plane of frustum.planes) {
+                                           const clearance=plane.distanceToPoint(new THREE.Vector3(...result.center));
+                                           assert.ok(Number.isFinite(clearance) && clearance>=result.radius-1e-6, `${mode} ${viewport}: ${clearance} < ${result.radius}`);checks++;
+                                         }
+                                       }
+                                       // Resizing updates the lens but must not reset a manual view.
+                                       camera.position.set(123,456,789);camera.lookAt(2,3,4);
+                                       const position=camera.position.clone(), rotation=camera.quaternion.clone();
+                                       viewer.resize(777,333);
+                                       assert.ok(camera.position.equals(position));assert.ok(camera.quaternion.equals(rotation));checks+=2;
+                                     }
+                                   } else if(group==='viewport-invalid') {
+                                     for(const viewport of [[0,0],[0,500],[500,0],[NaN,500],[500,NaN],[Infinity,500],[-1,500]]) {
+                                       for(const mode of ['perspective','orthographic']) {
+                                         const root=new THREE.Group();skin(root);
+                                         const result=create(THREE,null,viewport,mode).frame(root), camera=result.camera;
+                                         assert.ok(camera.position.toArray().every(Number.isFinite));
+                                         assert.ok(camera.projectionMatrix.elements.every(Number.isFinite));checks+=2;
+                                         if(mode==='perspective') {assert.equal(camera.aspect,1);checks++;}
+                                       }
+                                     }
                                    } else throw new Error('Unknown group '+group);
                                    console.log(JSON.stringify({group,checks}));
                                    """;
@@ -111,6 +156,9 @@ public sealed class ViewerSkinnedFramingTests
     [InlineData("recompute")]
     [InlineData("bindings")]
     [InlineData("inclusion")]
+    [InlineData("viewport-perspective")]
+    [InlineData("viewport-orthographic")]
+    [InlineData("viewport-invalid")]
     public async Task Framing_UsesCurrentPosedBoundsAndPreservesExistingInclusion(string group)
     {
         var node = ResolveNode();
