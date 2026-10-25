@@ -2,10 +2,6 @@ using System.Buffers.Binary;
 using System.IO.Hashing;
 using System.Runtime.InteropServices;
 using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
-using SixLabors.ImageSharp.Formats.Bmp;
-using SixLabors.ImageSharp.Formats.Gif;
-using SixLabors.ImageSharp.Formats.Png;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Media.Images;
 
@@ -15,8 +11,7 @@ namespace NeversoftMultitool.Core.Formats.Texture;
 public static class StandardImageFile
 {
     public const int MaximumEncodedBytes = 64 * 1024 * 1024;
-    private const long MaximumPixels = 16 * 1024 * 1024;
-    private static readonly DecoderOptions Options = new() { SkipMetadata = true, MaxFrames = 1 };
+    private const int MaximumPixels = 16 * 1024 * 1024;
 
     public static bool IsCandidateFileName(string path)
     {
@@ -62,12 +57,10 @@ public static class StandardImageFile
             data.Position = 0;
 
             string format;
-            IImageDecoder decoder;
             if (data.Length >= 8 && header[0] == 0x89 && header.Slice(1, 7).SequenceEqual("PNG\r\n\u001a\n"u8))
             {
                 ValidatePng(data);
                 format = "PNG";
-                decoder = PngDecoder.Instance;
             }
             else if (data.Length >= 26 && header[..2].SequenceEqual("BM"u8))
             {
@@ -79,14 +72,12 @@ public static class StandardImageFile
                 }
 
                 format = "BMP";
-                decoder = BmpDecoder.Instance;
             }
             else if (data.Length >= 13 && (header[..6].SequenceEqual("GIF87a"u8) ||
                                            header[..6].SequenceEqual("GIF89a"u8)))
             {
                 ValidateStaticGif(data, header[10]);
                 format = "GIF";
-                decoder = GifDecoder.Instance;
             }
             else
             {
@@ -94,21 +85,26 @@ public static class StandardImageFile
             }
 
             data.Position = 0;
-            var info = Image.Identify(Options, data);
+            var fits = ImageFrameDecoder.Fits(data, MaximumPixels, int.MaxValue, cancellationToken);
             observed.ThrowIfSourceFailed();
             cancellationToken.ThrowIfCancellationRequested();
-            if (info.Width <= 0 || info.Height <= 0 || (long)info.Width * info.Height > MaximumPixels)
+            if (!fits)
             {
                 return Ps2TexResult.Fail("Image dimensions exceed the 16 megapixel limit.");
             }
 
             data.Position = 0;
-            var image = ImageFrameDecoder.DecodeFirstFrame(data, decoder, Options, cancellationToken);
+            var image = ImageFrameDecoder.DecodeFirstFrame(data, format, validateCompleteImage: false,
+                skipMetadata: true, cancellationToken);
             observed.ThrowIfSourceFailed();
             var pixels = MemoryMarshal.TryGetArray(image.Pixels, out var buffer)
                          && buffer.Offset == 0 && buffer.Array is { } owned && buffer.Count == owned.Length
                 ? owned
                 : image.Pixels.ToArray();
+            if (format == "GIF")
+            {
+                ClearGifTransparentColors(pixels, cancellationToken);
+            }
             cancellationToken.ThrowIfCancellationRequested();
             return new Ps2TexResult([new Ps2Texture(0, image.Width, image.Height, 0, 0, pixels, format)]);
         }
@@ -118,6 +114,28 @@ public static class StandardImageFile
         {
             observed.ThrowIfSourceFailed(ex);
             return Ps2TexResult.Fail($"Invalid standard image: {ex.Message}");
+        }
+    }
+
+    /// <summary>Preserves the legacy GIF convention of zero RGB beneath fully transparent pixels.</summary>
+    /// <param name="pixels">The independently owned decoded GIF pixels in RGBA order, modified in place.</param>
+    /// <param name="cancellationToken">Checked before each block of at most 16,384 pixels.</param>
+    private static void ClearGifTransparentColors(Span<byte> pixels, CancellationToken cancellationToken)
+    {
+        const int blockBytes = 64 * 1024;
+        for (var start = 0; start < pixels.Length; start += blockBytes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var block = pixels.Slice(start, Math.Min(blockBytes, pixels.Length - start));
+            for (var offset = 0; offset < block.Length; offset += 4)
+            {
+                if (block[offset + 3] == 0)
+                {
+                    block[offset] = 0;
+                    block[offset + 1] = 0;
+                    block[offset + 2] = 0;
+                }
+            }
         }
     }
 
