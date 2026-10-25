@@ -164,9 +164,32 @@ public class BitmapFileTests(TestPaths paths)
         Assert.Equal(legacy.RgbaPixels, actual.RgbaPixels);
     }
 
-    /// <summary>Malformed and mislabeled borrowed inputs retain exact legacy decoder diagnostics without sniffing.</summary>
+    /// <summary>The streamed GIF policy returns its complete first frame without traversing a damaged later frame.</summary>
     [Fact]
-    public void ConvertStandard_BorrowedFailuresRetainLegacyErrorText()
+    public void ConvertStandard_BorrowedGifRetainsFirstFrameBeforeMalformedSecondDescriptor()
+    {
+        using var image = new Image<Rgba32>(2, 1);
+        image[0, 0] = new Rgba32(255, 0, 0, 255);
+        image[1, 0] = new Rgba32(0, 0, 255, 255);
+        using var encoded = new MemoryStream();
+        image.Save(encoded, new GifEncoder());
+        var complete = encoded.ToArray();
+        Assert.Equal(0x3B, complete[^1]);
+        using var input = new MemoryStream([0xCC, .. complete[..^1], 0x2C, 0], writable: false);
+        input.Position = 1;
+
+        var actual = BitmapFile.ConvertStandard(input, "first.GIF", TestContext.Current.CancellationToken);
+
+        Assert.True(actual.Success, actual.ErrorMessage);
+        Assert.Equal((2, 1), (actual.Width, actual.Height));
+        Assert.Equal(new byte[] { 255, 0, 0, 255, 0, 0, 255, 255 }, actual.RgbaPixels);
+        Assert.Equal(1, input.Position);
+        Assert.True(input.CanRead);
+    }
+
+    /// <summary>Malformed and mislabeled borrowed inputs retain the public failure category without format sniffing.</summary>
+    [Fact]
+    public void ConvertStandard_BorrowedFailuresRetainPublicErrorCategory()
     {
         var png = EncodeStandardImage("image.png");
         var cases = new[]
@@ -178,15 +201,18 @@ public class BitmapFileTests(TestPaths paths)
         };
         foreach (var item in cases)
         {
-            var legacy = BitmapFile.Convert(item.Bytes, item.Name);
-            using var input = new MemoryStream(item.Bytes, writable: false);
+            Assert.False(BitmapFile.Convert(item.Bytes, item.Name).Success);
+            using var input = new MemoryStream([0xCC, .. item.Bytes], writable: false);
+            input.Position = 1;
 
             var actual = BitmapFile.ConvertStandard(input, item.Name, TestContext.Current.CancellationToken);
 
-            Assert.False(legacy.Success);
             Assert.False(actual.Success);
-            Assert.Equal(legacy.ErrorMessage, actual.ErrorMessage);
-            Assert.Equal(0, input.Position);
+            var prefix = $"Failed to decode {Path.GetExtension(item.Name)}: ";
+            Assert.NotNull(actual.ErrorMessage);
+            Assert.StartsWith(prefix, actual.ErrorMessage);
+            Assert.True(actual.ErrorMessage.Length > prefix.Length);
+            Assert.Equal(1, input.Position);
             Assert.True(input.CanRead);
         }
     }

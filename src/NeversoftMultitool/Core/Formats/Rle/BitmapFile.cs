@@ -65,7 +65,7 @@ public static class BitmapFile
     /// <exception cref="OperationCanceledException">The request is canceled.</exception>
     /// <exception cref="IOException">The retained input fails; this is not normalized into a codec result.</exception>
     /// <remarks>
-    /// PNG and JPEG retain default decoder options, including frame traversal and metadata; GIF retains MaxFrames=1.
+    /// PNG and JPEG retain complete-image validation and metadata; GIF retains first-frame-only decoding.
     /// The existing audio-named observer is reused only to distinguish input failures from codec errors. It owns
     /// no source or lease and closes no borrowed cursor; generic helper extraction is not claimed by this adapter.
     /// </remarks>
@@ -81,23 +81,21 @@ public static class BitmapFile
         using var observed = new AudioSourceReadStream(input, allowSeek: true);
         try
         {
-            IImageDecoder decoder;
+            string format;
             if (name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
             {
-                decoder = PngDecoder.Instance;
+                format = "PNG";
             }
             else if (name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
             {
-                decoder = GifDecoder.Instance;
+                format = "GIF";
             }
             else
             {
-                decoder = JpegDecoder.Instance;
+                format = "JPEG";
             }
-            var options = name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase)
-                ? new DecoderOptions { MaxFrames = 1 }
-                : new DecoderOptions();
-            var image = ImageFrameDecoder.DecodeFirstFrame(observed, decoder, options, cancellationToken);
+            var image = ImageFrameDecoder.DecodeFirstFrame(observed, format, validateCompleteImage: format != "GIF",
+                skipMetadata: false, cancellationToken);
             observed.ThrowIfSourceFailed();
             cancellationToken.ThrowIfCancellationRequested();
             var pixels = MemoryMarshal.TryGetArray(image.Pixels, out var buffer)

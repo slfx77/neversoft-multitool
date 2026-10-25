@@ -111,9 +111,9 @@ public sealed class StandardImageFileTests(TestPaths paths)
         Assert.Equal(expectedPixels, other.Pixels);
     }
 
-    /// <summary>Preserves codec diagnostics after complete PNG validation and successful identification.</summary>
+    /// <summary>Rejects corrupt compressed PNG data after complete container validation.</summary>
     [Fact]
-    public void Parse_PreservesMalformedPngDecoderDiagnostic()
+    public void Parse_RejectsMalformedPngCompressedData()
     {
         var encoded = CreateIndexedPng();
         // This fixture's IHDR, PLTE and tRNS place the IDAT chunk at byte 65.
@@ -123,55 +123,38 @@ public sealed class StandardImageFileTests(TestPaths paths)
         encoded[chunk + 8] = 0; // Invalid zlib header with an otherwise complete, CRC-valid PNG.
         BinaryPrimitives.WriteUInt32BigEndian(encoded.AsSpan(chunk + length + 8),
             Crc32.HashToUInt32(encoded.AsSpan(chunk + 4, length + 4)));
-        AssertCodecDiagnosticPreserved(encoded);
+        AssertMalformedCodecRejected(encoded);
     }
 
-    /// <summary>Preserves the legacy GIF decoder's handling of an invalid code after complete validation and identification.</summary>
+    /// <summary>Rejects an invalid first GIF LZW code even when its container is complete.</summary>
     [Fact]
-    public void Parse_PreservesGifDecoderHandlingOfInvalidCode()
+    public void Parse_RejectsGifInvalidFirstCode()
     {
         var encoded = CreateStaticGif();
         Assert.Equal(8, encoded[43]);
         Assert.Equal(5, encoded[44]);
         encoded[45] = 0xFF; // Invalid first LZW code; descriptor, sub-block extents and trailer remain intact.
-        AssertCodecDiagnosticPreserved(encoded);
+        AssertMalformedCodecRejected(encoded);
     }
 
-    /// <summary>Compares actual post-identification legacy pixels or failures with the public parser.</summary>
-    /// <param name="encoded">Complete, identifiable bytes with altered compressed image data.</param>
-    private static void AssertCodecDiagnosticPreserved(byte[] encoded)
+    /// <summary>Requires malformed-image rejection and its public category while preserving the borrowed source.</summary>
+    /// <param name="encoded">Complete container bytes with independently corrupted compressed image data.</param>
+    private static void AssertMalformedCodecRejected(byte[] encoded)
     {
-        var options = new DecoderOptions { SkipMetadata = true, MaxFrames = 1 };
-        Assert.NotNull(Image.Identify(options, encoded));
-        byte[]? expectedPixels = null;
-        var expectedSize = (Width: 0, Height: 0);
-        var expected = Record.Exception(() =>
-        {
-            using var image = Image.Load<Rgba32>(options, encoded);
-            expectedSize = (image.Width, image.Height);
-            expectedPixels = new byte[checked(image.Width * image.Height * 4)];
-            image.CopyPixelDataTo(expectedPixels);
-        });
-        if (expected is null)
-        {
-            var parsed = StandardImageFile.Parse(encoded);
-            Assert.True(parsed.Success, parsed.ErrorMessage);
-            var image = Assert.Single(parsed.Textures);
-            Assert.Equal(expectedSize, (image.Width, image.Height));
-            Assert.Equal(expectedPixels, image.Pixels);
-        }
-        else if (expected is InvalidImageContentException or UnknownImageFormatException or
-                 InvalidDataException or NotSupportedException or ArgumentException or OverflowException)
-        {
-            var parsed = StandardImageFile.Parse(encoded);
-            Assert.False(parsed.Success);
-            Assert.Equal($"Invalid standard image: {expected.Message}", parsed.ErrorMessage);
-        }
-        else
-        {
-            var actual = Assert.Throws(expected.GetType(), () => StandardImageFile.Parse(encoded));
-            Assert.Equal(expected.Message, actual.Message);
-        }
+        using var source = new ArchiveVideoAdmissionStream([0xCC, .. encoded], chunkBytes: 5);
+        source.Position = 1;
+
+        var parsed = StandardImageFile.Parse(source, TestContext.Current.CancellationToken);
+
+        Assert.False(parsed.Success);
+        Assert.Empty(parsed.Textures);
+        const string prefix = "Invalid standard image: ";
+        Assert.NotNull(parsed.ErrorMessage);
+        Assert.StartsWith(prefix, parsed.ErrorMessage);
+        Assert.True(parsed.ErrorMessage.Length > prefix.Length);
+        Assert.Equal(1, source.Position);
+        Assert.Equal(0, source.DisposeAttempts);
+        Assert.True(source.CanRead);
     }
 
     [Theory]
@@ -441,6 +424,26 @@ public sealed class StandardImageFileTests(TestPaths paths)
         Assert.Contains(diagnostic, result.ErrorMessage);
         Assert.Equal(1, source.Position);
         Assert.Equal(0, source.DisposeAttempts);
+    }
+
+    /// <summary>Header dimensions over the pixel limit retain the policy diagnostic before pixel decoding.</summary>
+    [Fact]
+    public void ParseStream_RejectsOversizedDimensionsAndRestoresBorrowedOrigin()
+    {
+        var encoded = CreateIndexedPng();
+        BinaryPrimitives.WriteUInt32BigEndian(encoded.AsSpan(16), 4097);
+        BinaryPrimitives.WriteUInt32BigEndian(encoded.AsSpan(20), 4096);
+        BinaryPrimitives.WriteUInt32BigEndian(encoded.AsSpan(29), Crc32.HashToUInt32(encoded.AsSpan(12, 17)));
+        using var source = new ArchiveVideoAdmissionStream([0xCC, .. encoded], chunkBytes: 5);
+        source.Position = 1;
+
+        var result = StandardImageFile.Parse(source, TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Equal("Image dimensions exceed the 16 megapixel limit.", result.ErrorMessage);
+        Assert.Equal(1, source.Position);
+        Assert.Equal(0, source.DisposeAttempts);
+        Assert.True(source.CanRead);
     }
 
     /// <summary>Source I/O failures preserve their identity instead of becoming an invalid-image result.</summary>
