@@ -25,6 +25,36 @@ This is a review queue, not a claim that these areas lack implementation or that
 every feature has the same validation status. Preserve detailed evidence and
 remaining limits in the relevant reference document.
 
+## Original mesh PNG capture (unreleased)
+
+The Windows CLI exposes native PNG capture using the Models tab's preparation
+and renderer:
+
+```powershell
+NeversoftMultitool --no-gui mesh-render "path/to/model.ddm" -o "renders" --size 768 --preset object-review
+```
+
+This reads the original mesh and its companions directly, without a GLB
+intermediate. `object-review` produces five named views. Omit the preset to use
+one view with `--azimuth` and `--elevation`; the default long edge is 512 pixels.
+Existing PNGs with the same names are overwritten. Use `mesh-render --help` for
+the format-specific texture options.
+
+The command admits the existing static native profiles for DDM, supported DFF,
+PSX v6 and carved GBA character files. DDM files with a same-stem PSX companion
+use the existing placed-world preparation, preserving authored placements and
+source coordinates. This route retains the native world's material and geometry
+restrictions. A filename alone does not establish support; unsupported inputs
+fail explicitly, without a compatibility-renderer fallback. The current command
+accepts one loose source entry, not archive-member selection, other world formats
+or animation capture. The portable CLI reports that native Direct3D 12 rendering
+requires Windows.
+
+The PS2 parser also retains ordered GS setup writes and complete-packet identity.
+That preserves source information for subsequent native rendering work; it does
+not establish the effective state of a later VU-generated draw or add a PS2
+native actor renderer.
+
 ## Preparing a support claim
 
 For each candidate addition, record the proposed user-facing wording, the game

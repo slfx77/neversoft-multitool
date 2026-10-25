@@ -76,6 +76,7 @@ public static class Program
         VidCommand.Create,
         StrCommand.Create,
         MeshCommand.Create,
+        MeshRenderCommand.Create,
         PsxMeshCommand.Create,
         NgageSceneCommand.Create,
         PsxMeshDumpCommand.Create,

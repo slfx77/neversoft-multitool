@@ -1,0 +1,165 @@
+using System.Numerics;
+using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Detection;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Presentation;
+using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
+using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
+
+namespace NeversoftMultitool;
+
+/// <summary>Prepares a single original loose mesh for the existing static native PNG operation, without UI initialization.</summary>
+internal static class MeshNativeRenderService
+{
+    /// <summary>Retains the original file through preparation, native capture retirement and completed PNG publication.</summary>
+    internal static async Task RenderAsync(MeshRenderOptions options, Action<string> onPublished,
+        CancellationToken cancellationToken)
+    {
+        MeshRenderCommand.Validate(options);
+        cancellationToken.ThrowIfCancellationRequested();
+        var path = Path.GetFullPath(options.Input);
+        var source = new FileSystemAssetSource(path);
+        // The read-shared original handle prevents replacement while scanner, parser and capture own this identity.
+        // Prepared documents own their decoded/encoded companion arrays; no companion is reopened during capture.
+        var inputs = new MediaInputOwner(new ExploreArchiveOwner(source.OpenRead(cancellationToken)));
+        MeshNativePngCaptureSource? pendingCapture = null;
+        Exception? failure = null;
+        try
+        {
+            var outputDirectory = options.Output is null ? Path.GetDirectoryName(path)! : Path.GetFullPath(options.Output);
+            pendingCapture = await PrepareAsync(source, inputs.AcquireLease, options, cancellationToken)
+                .ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            Directory.CreateDirectory(outputDirectory);
+            var rendering = MeshNativePngRenderer.RenderOwnedAsync(pendingCapture, outputDirectory,
+                MeshConverterTabFileScanner.StripCompoundExtension(source.EntryName), options.Size,
+                options.Azimuth, options.Elevation, options.ObjectReview, onPublished, cancellationToken);
+            pendingCapture = null; // RenderOwnedAsync now retires native capture before this source.
+            await rendering.ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            failure = error;
+            if (pendingCapture is not null)
+            {
+                failure = await MeshNativePngRenderer.RetireInputsAsync(new MediaInputOwner(pendingCapture), failure)
+                    .ConfigureAwait(false);
+            }
+            if (DdxCompanionTextureCache.GetRetirement(failure!) is { } pending)
+            {
+                // A failed capture/reader must drain before the final original-file root is released.
+                inputs = new MediaInputOwner(pending, inputs);
+            }
+        }
+        failure = await MeshNativePngRenderer.RetireInputsAsync(inputs, failure).ConfigureAwait(false);
+        if (failure is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
+        }
+    }
+
+    /// <summary>Uses the GUI's exact scanner, parser, adapters and material admission, without a compatibility encode.</summary>
+    internal static async Task<MeshNativePngCaptureSource> PrepareAsync(AssetSource source, Func<MediaInputLease> acquireSourceLease,
+        MeshRenderOptions options, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var kind = MeshTypeDetector.DetectByName(source.EntryName).Kind;
+        if (kind is not (MeshFileKind.Ddm or MeshFileKind.RenderWareDff or MeshFileKind.Psx or MeshFileKind.GbaModel))
+        {
+            throw new NotSupportedException("This original format has no admitted static native mesh capture route. " +
+                "Supported candidates are DDM (including admitted placed DDM), DFF, PSX v6 and carved GBA characters; other map routes are not admitted.");
+        }
+        if (options.TexturePath is not null && kind != MeshFileKind.RenderWareDff)
+        {
+            throw new NotSupportedException("--tex applies only to DFF capture. PSX and GBA use their existing beside-source companions.");
+        }
+        if ((options.DdxPath is not null || options.DdmTexturePath is not null) && kind != MeshFileKind.Ddm)
+        {
+            throw new NotSupportedException("--ddx and --textures apply only to DDM capture.");
+        }
+        var entry = MeshConverterTabFileScanner.ScanFile(source, cancellationToken)
+            ?? throw new NotSupportedException("The original file or its required companions could not be admitted by the mesh scanner.");
+        var placedDdm = kind == MeshFileKind.Ddm && entry.HasPlacedPsxCompanion;
+        if ((entry.IsLevelContent && !placedDdm) || MeshGuiRenderPolicy.RequiresEntryRebuild(entry.IsPakWorldzone,
+                entry.HasSupportedLevelObjectCompanion, entry.SupportsExplicitXbxSkeleton,
+                entry.HasSupportedCollisionOverlayCompanion))
+        {
+            throw new NotSupportedException("Native mesh capture accepts static models and admitted placed DDM; other level companions and rebuilt presentations are not admitted.");
+        }
+        var result = MeshConverterTabFileConverter.PreparePreview(entry, preferNative: true,
+            encodeCompatibility: false, preferNativeWorld: placedDdm, texturePath: options.TexturePath,
+            ddxPath: options.DdxPath, ddmTexturePath: options.DdmTexturePath, cancellationToken: cancellationToken);
+        var sourceCoordinates = placedDdm && result.NativeWorldCandidate;
+        var scene = sourceCoordinates
+            ? await ComposePlacedSceneAsync(result, entry, acquireSourceLease, cancellationToken).ConfigureAwait(false)
+            : result.SharedScene;
+        if (scene is null)
+        {
+            throw new NotSupportedException(result.UnsupportedReason ??
+                "The original mesh is outside the currently admitted static native profile.");
+        }
+        if (scene.Animations.Count != 0)
+        {
+            throw new NotSupportedException("Native mesh PNG capture requires an authored rest scene without animation clips.");
+        }
+        NativeSceneMaterialAdmission.Validate(scene, scene.DefaultSceneIndex, cancellationToken);
+        // Capture reframes each view through MeshNativePngCapturePlan. Only scene identity and these default
+        // Shared presenter lighting values are consumed from this initial state; no viewport pixels are borrowed.
+        var appearance = new NativeSceneAppearance(
+            CameraPose.LookAt(new Vector3(0, 0, -1), Vector3.Zero, Vector3.UnitY),
+            CameraLens.Perspective(MathF.PI / 3, 0.01f, 10), Vector3.Zero,
+            new Vector3(-0.4f, 0.8f, -0.6f), 0.75f, new Vector3(0.2f));
+        var state = new SceneCaptureState(scene.DefaultSceneIndex, options.Size, options.Size,
+            appearance.Camera, appearance.Lens, appearance.Background, appearance.LightDirection,
+            appearance.Ambient, appearance.LightIntensity, false, null, 0, 0);
+        cancellationToken.ThrowIfCancellationRequested();
+        return new MeshNativePngCaptureSource(scene, state, source.EntryName, acquireSourceLease,
+            result.DrawRouteFactory, sourceCoordinates);
+    }
+
+    /// <summary>Composes the native world's exact placements while the command retains the final original-input root.</summary>
+    /// <param name="prepared">The original parser result, without a compatibility encode.</param>
+    /// <param name="entry">The scanned source and its exact companion identity.</param>
+    /// <param name="acquireSourceLease">Acquires a nonfinal lease from the command's still-open input root.</param>
+    /// <param name="cancellationToken">Cancels this command's preparation and world generation.</param>
+    /// <returns>The immutable scene preserving world coordinates, placement order and shared geometry.</returns>
+    private static async Task<SharedModelDocument> ComposePlacedSceneAsync(MeshPreviewResult prepared,
+        MeshFileEntry entry, Func<MediaInputLease> acquireSourceLease, CancellationToken cancellationToken)
+    {
+        if (prepared.SourceDocument is not { } document ||
+            MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is not { } identity)
+        {
+            throw new NotSupportedException("The placed DDM source has no complete native world identity.");
+        }
+        var lease = acquireSourceLease();
+        DdmWorldDocumentSource? world = null;
+        SharedModelDocument? scene = null;
+        Exception? failure = null;
+        try
+        {
+            // One command owns one original generation; no browser or replacement session is manufactured.
+            if (!DdmWorldDocumentSource.TryCreate(document, identity, 1, lease, out world, out var reason,
+                    cancellationToken, cancellationToken))
+            {
+                throw new NotSupportedException(reason ?? "The placed DDM is outside the admitted native world profile.");
+            }
+            scene = await world.ComposeDefaultSceneAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            failure = error;
+        }
+        // As in thumbnail preparation, this lease is never the final input releaser. Preserve any failed
+        // world retirement before RenderAsync can release the original-file root.
+        failure = await MeshNativePngRenderer.RetireInputsAsync(
+            new MediaInputOwner((IAsyncDisposable?)world ?? lease), failure).ConfigureAwait(false);
+        if (failure is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
+        }
+        return scene!;
+    }
+}

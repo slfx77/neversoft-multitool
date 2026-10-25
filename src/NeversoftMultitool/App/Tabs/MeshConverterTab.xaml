@@ -34,8 +34,8 @@
 
     <!-- Shared retained file browser, native/compatibility preview and contextual inspector. -->
     <layout:BrowserWorkspace x:Name="ModelsWorkspace" Grid.Row="1"
-        InitialBrowserWidth="728" BrowserMinimumWidth="360" PreviewMinimumWidth="300"
-        InitialInspectorWidth="400" InspectorMinimumWidth="280"
+        InitialBrowserWidth="360" BrowserMinimumWidth="360" PreviewMinimumWidth="300"
+        InitialInspectorWidth="320" InspectorMinimumWidth="280"
         BrowserSplitterAutomationId="MeshConverterTab.PaneSplitter1"
         InspectorSplitterAutomationId="MeshConverterTab.PaneSplitter2">
       <layout:BrowserWorkspace.BrowserHeader>
