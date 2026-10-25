@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 using NeversoftMultitool.Core.Formats.Texture.Ps2;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.ZoneTex;
 
@@ -9,14 +10,14 @@ internal static class ThawPs2SkinSetupMapping
     internal static GsRegisters ParseDirectBlockRegisters(byte[] data, int directOffset)
     {
         var result = new GsRegisters();
-        if (directOffset + 4 > data.Length)
+        if (directOffset < 0 || (long)directOffset + 4 > data.Length)
         {
             return result;
         }
 
         var qwc = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(directOffset));
         var gifStart = directOffset + 4;
-        var gifEnd = gifStart + (qwc << 4);
+        var gifEnd = (long)gifStart + (qwc << 4);
         if (gifEnd > data.Length || qwc == 0 || gifStart + 16 > data.Length)
         {
             return result;
@@ -37,10 +38,11 @@ internal static class ThawPs2SkinSetupMapping
             return result;
         }
 
+        var writes = new List<Ps2GsRegisterWrite>();
         for (var i = 0; i < nloop; i++)
         {
             var offset = gifStart + 16 + i * 16;
-            if (offset + 16 > data.Length)
+            if (offset + 16 > gifEnd)
             {
                 break;
             }
@@ -48,6 +50,7 @@ internal static class ThawPs2SkinSetupMapping
             var dataVal = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(offset));
             var regHi = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(offset + 8));
             var regAddr = (int)(regHi & 0xFF);
+            writes.Add(new Ps2GsRegisterWrite(regHi, dataVal));
 
             switch (regAddr)
             {
@@ -67,6 +70,9 @@ internal static class ThawPs2SkinSetupMapping
                     break;
             }
         }
+
+        result.SetupState = new Ps2GsSetupState(directOffset, gifLo, gifHi,
+            writes.Count == nloop && gifStart + 16L * (nloop + 1) == gifEnd, writes);
 
         return result;
     }

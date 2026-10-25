@@ -14,6 +14,18 @@ public sealed class Ps2Material
     public int AlphaRef { get; init; }
 
     /// <summary>
+    ///     Original PakSkin DIRECT setup, when available. This is source provenance,
+    ///     not a declaration that the effective draw state is supported by a renderer.
+    /// </summary>
+    public Ps2GsSetupState? GsSetup { get; init; }
+
+    /// <summary>
+    ///     Whether the PakSkin TEX0 resolved to a companion texture checksum. False
+    ///     distinguishes the legacy CBP fallback from an established texture binding.
+    /// </summary>
+    public bool HasResolvedGsTexture { get; init; }
+
+    /// <summary>
     ///     Raw GS WMS/WMT wrap-mode codes per the PS2 GS_CLAMP register:
     ///     0 = REPEAT, 1 = CLAMP, 2 = REGION_CLAMP, 3 = REGION_REPEAT.
     ///     Only values 1 and 2 represent true edge-clamping; 0 and 3 are tiled.
