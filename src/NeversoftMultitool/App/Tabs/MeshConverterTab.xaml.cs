@@ -1074,7 +1074,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                 XamlRoot,
                 catalog.Candidates,
                 cts.Token,
-                "Choose mesh skeleton from archive");
+                "Models.Skeleton.ArchiveTitle");
             if (candidate == null ||
                 !IsCurrentXbxSkeletonOperation(entry, cts, generation))
             {

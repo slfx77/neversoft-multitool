@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.CommandLine;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.ExceptionServices;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats.Archives;
@@ -9,33 +10,36 @@ using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Gob;
 using NeversoftMultitool.Core.Formats.N64;
 using NeversoftMultitool.Core.Formats.Nds;
+using NeversoftMultitool.Core.Settings;
+using Slfx77.Multitool.Core.Localization;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
 
 public static class ArchiveCommand
 {
+    /// <summary>Creates the archive command with localized human-readable messages and unchanged extraction policy.</summary>
+    /// <returns>The existing extraction command with human-readable descriptions from the application catalog.</returns>
     public static Command Create()
     {
+        var catalog = ExploreStrings.Create();
         var inputArgument = new Argument<string>("input")
         {
-            Description =
-                "Path to archive file (WAD, PKR, PRE, PRX, PRD/PRF localized PRE, DDX, BON, PAK, ZIP, JAR, J2ME RAW, JAMDAT, Zodiac DAT, CUT) " +
-                "or supported ROM/disc image (GBA, NDS, N64, ISO, CUE, GDI, IMG+CCD, BIN)"
+            Description = catalog.GetString("CLI.Archive.InputDescription")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for extracted files",
+            Description = catalog.GetString("CLI.Archive.OutputDescription"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = catalog.GetString("CLI.Archive.VerboseDescription")
         };
 
         var command = new Command(
             "archive",
-            "Extract supported archives, ROM asset tables, and disc images");
+            catalog.GetString("CLI.Archive.Description"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
@@ -53,8 +57,7 @@ public static class ArchiveCommand
 
             if (!File.Exists(input))
             {
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] File not found: {Markup.Escape(input)}");
+                WriteMessage(catalog, "CLI.Archive.FileNotFound", Markup.Escape(input));
                 return Task.FromResult(1);
             }
 
@@ -70,19 +73,19 @@ public static class ArchiveCommand
                 {
                     case ".wad":
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Wad, verbose, stopwatch,
-                            pendingRetirements, cancellationToken);
+                            pendingRetirements, catalog, cancellationToken);
 
                     case ".pkr":
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Pkr, verbose, stopwatch,
-                            pendingRetirements, cancellationToken);
+                            pendingRetirements, catalog, cancellationToken);
 
                     case ".ddx":
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Ddx, verbose, stopwatch,
-                            pendingRetirements, cancellationToken);
+                            pendingRetirements, catalog, cancellationToken);
 
                     case ".bon":
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Bon, verbose, stopwatch,
-                            pendingRetirements, cancellationToken);
+                            pendingRetirements, catalog, cancellationToken);
 
                     case ".pre" when CompressedPreArchive.IsCompressedPre(input):
                     case ".prd" when CompressedPreArchive.IsCompressedPre(input):
@@ -90,62 +93,61 @@ public static class ArchiveCommand
                     case ".prg" when CompressedPreArchive.IsCompressedPre(input):
                     case ".prx":
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.CompressedPre, verbose,
-                            stopwatch, pendingRetirements, cancellationToken);
+                            stopwatch, pendingRetirements, catalog, cancellationToken);
 
                     case ".pre":
                     case ".prd":
                     case ".prf":
                     case ".prg":
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Pre, verbose, stopwatch,
-                            pendingRetirements, cancellationToken);
+                            pendingRetirements, catalog, cancellationToken);
 
                     case ".pak":
                     case ".apk":
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Pak, verbose, stopwatch,
-                            pendingRetirements, cancellationToken);
+                            pendingRetirements, catalog, cancellationToken);
 
                     case ".jar":
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Jar, verbose, stopwatch,
-                            pendingRetirements, cancellationToken);
+                            pendingRetirements, catalog, cancellationToken);
                     case ".raw":
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.J2meResource, verbose, stopwatch,
-                            pendingRetirements, cancellationToken);
+                            pendingRetirements, catalog, cancellationToken);
                     case ".dat":
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Zodiac, verbose, stopwatch,
-                            pendingRetirements, cancellationToken);
+                            pendingRetirements, catalog, cancellationToken);
                     case ".0":
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Jamdat, verbose, stopwatch,
-                            pendingRetirements, cancellationToken);
+                            pendingRetirements, catalog, cancellationToken);
                     case ".dz":
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Dtrz, verbose, stopwatch,
-                            pendingRetirements, cancellationToken);
+                            pendingRetirements, catalog, cancellationToken);
 
                     case ".zip":
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Zip, verbose, stopwatch,
-                            pendingRetirements, cancellationToken);
+                            pendingRetirements, catalog, cancellationToken);
 
                     case ".cut" when CutArchive.IsCut(input):
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Cut, verbose, stopwatch,
-                            pendingRetirements, cancellationToken);
+                            pendingRetirements, catalog, cancellationToken);
 
                     case ".cut":
-                        AnsiConsole.MarkupLine("[red]Not a cutscene file library[/] (bad header or layout)");
+                        WriteMessage(catalog, "CLI.Archive.NotCut");
                         return Task.FromResult(1);
 
                     case ".iso" or ".cue" or ".gdi" or ".img" or ".bin"
                         when DiscImageArchive.IsDiscImage(input):
-                        filesExtracted = ExtractDiscImage(input, output, verbose, cancellationToken);
+                        filesExtracted = ExtractDiscImage(input, output, verbose, catalog, cancellationToken);
                         break;
 
                     case ".iso" or ".cue" or ".gdi" or ".img" or ".bin":
-                        AnsiConsole.MarkupLine(
-                            "[red]Not a recognized disc image[/] (no ISO9660/XDVDFS/GCM filesystem found)");
+                        WriteMessage(catalog, "CLI.Archive.NotDisc");
                         return Task.FromResult(1);
 
                     case ".z64" when N64RomArchive.IsN64Rom(input):
-                        AnsiConsole.MarkupLine("[blue]N64 ROM[/] detected (ERZ sub-file packing)");
+                        WriteMessage(catalog, "CLI.Archive.DetectedN64");
                         var romEntries = N64RomArchive.GetFileList(input);
-                        AnsiConsole.MarkupLine($"Found [green]{romEntries.Count}[/] entries");
+                        WriteMessage(catalog, "CLI.Archive.FoundEntries", romEntries.Count);
                         ArchiveExtractionOperations.Execute(new ArchiveExtractionRequest(input, output,
                             ArchiveExtractionFormat.N64, romEntries.Count, (current, total) =>
                         {
@@ -158,41 +160,38 @@ public static class ArchiveCommand
                         break;
 
                     case ".z64":
-                        var classification = N64RomArchive.ClassifyRom(input) ?? "Not an N64 ROM";
+                        var classification = N64RomArchive.ClassifyRom(input) ?? catalog.GetString("CLI.Archive.NotN64");
                         AnsiConsole.MarkupLine(
                             $"[red]{Markup.Escape(classification)}[/]");
                         return Task.FromResult(1);
 
                     case ".nds" when NdsRomArchive.IsNdsRom(input):
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Nds, verbose, stopwatch,
-                            pendingRetirements, cancellationToken);
+                            pendingRetirements, catalog, cancellationToken);
 
                     case ".nds":
-                        AnsiConsole.MarkupLine(
-                            "[red]Not a Nintendo DS ROM[/] (header/logo CRC or FNT/FAT check failed)");
+                        WriteMessage(catalog, "CLI.Archive.NotNds");
                         return Task.FromResult(1);
 
                     case ".gba" when GbaLevelCarver.IsVvLevelRom(input):
-                        AnsiConsole.MarkupLine("[blue]GBA ROM[/] detected (Vicarious Visions level table)");
+                        WriteMessage(catalog, "CLI.Archive.DetectedGba");
                         var gbaEntries = GbaLevelCarver.GetFileList(input);
-                        AnsiConsole.MarkupLine($"Found [green]{gbaEntries.Count}[/] entries");
+                        WriteMessage(catalog, "CLI.Archive.FoundEntries", gbaEntries.Count);
                         ArchiveExtractionOperations.Execute(new ArchiveExtractionRequest(input, output,
                             ArchiveExtractionFormat.Gba, gbaEntries.Count), cancellationToken);
                         filesExtracted = gbaEntries.Count;
                         break;
 
                     case ".gba":
-                        AnsiConsole.MarkupLine(
-                            "[red]Not a supported GBA ROM[/] (no Vicarious Visions level table found)");
+                        WriteMessage(catalog, "CLI.Archive.NotGba");
                         return Task.FromResult(1);
 
                     case ".gob" when GobArchive.IsGobArchive(input):
-                        AnsiConsole.MarkupLine("[blue]GOB container[/] detected (Vicarious Visions DS)");
+                        WriteMessage(catalog, "CLI.Archive.DetectedGob");
                         var gobEntries = GobArchive.GetFileList(input);
                         var namedGob = gobEntries.Count(e => GobNames.TryResolve(e.Crc) != null);
-                        AnsiConsole.MarkupLine(
-                            $"Found [green]{gobEntries.Count}[/] files " +
-                            $"([green]{namedGob}[/] named, [yellow]{gobEntries.Count - namedGob}[/] keyed by hash)");
+                        WriteMessage(catalog, "CLI.Archive.FoundNamedFiles",
+                            gobEntries.Count, namedGob, gobEntries.Count - namedGob);
                         ArchiveExtractionOperations.Execute(new ArchiveExtractionRequest(input, output,
                             ArchiveExtractionFormat.Gob, gobEntries.Count, (current, total) =>
                         {
@@ -206,31 +205,37 @@ public static class ArchiveCommand
                         break;
 
                     case ".gob":
-                        AnsiConsole.MarkupLine(
-                            "[red]Not a GOB container[/] (no companion .gfc index, or it does not describe this file)");
+                        WriteMessage(catalog, "CLI.Archive.NotGob");
                         return Task.FromResult(1);
 
                     default:
-                        AnsiConsole.MarkupLine(
-                            $"[red]Unsupported archive format:[/] {Markup.Escape(ext)}");
+                        WriteMessage(catalog, "CLI.Archive.UnsupportedFormat", Markup.Escape(ext));
                         return Task.FromResult(1);
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] {Markup.Escape(ex.Message)}");
+                WriteMessage(catalog, "CLI.Archive.Error", Markup.Escape(ex.Message));
                 return Task.FromResult(1);
             }
 
             stopwatch.Stop();
-            AnsiConsole.MarkupLine(
-                $"Extracted [green]{filesExtracted}[/] files in {stopwatch.Elapsed.TotalSeconds:F2}s");
+            WriteMessage(catalog, "CLI.Archive.Completed", filesExtracted, stopwatch.Elapsed.TotalSeconds);
 
             return Task.FromResult(0);
         });
 
         return command;
+    }
+
+    /// <summary>Formats one complete authored message with the CLI's original numeric culture.</summary>
+    /// <param name="catalog">The captured application catalog, used only to select display wording.</param>
+    /// <param name="key">The invariant resource key for the complete Spectre markup template.</param>
+    /// <param name="arguments">Original counts or already markup-escaped source names and diagnostics.</param>
+    /// <remarks>Source data is not translated or treated as a format string; no command or owner state changes.</remarks>
+    private static void WriteMessage(IStringCatalog catalog, string key, params object?[] arguments)
+    {
+        AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, catalog.GetString(key), arguments));
     }
 
     /// <summary>Lists and extracts one retained input while preserving each CLI route's presentation and cleanup.</summary>
@@ -240,16 +245,17 @@ public static class ArchiveCommand
     /// <param name="verbose">Whether to print the original ordered entry names.</param>
     /// <param name="stopwatch">The unchanged command timing scope.</param>
     /// <param name="pendingRetirements">Command-owned, drained inputs whose cleanup is still retryable.</param>
+    /// <param name="catalog">The command's captured application catalog for authored display messages only.</param>
     /// <param name="cancellationToken">The original CLI entry-boundary cancellation token.</param>
     /// <returns>The existing success/failure exit code; cancellation retains its original exception behavior.</returns>
     private static async Task<int> ExtractRetainedAsync(string inputPath, string output, ArchiveExtractionFormat format,
         bool verbose, Stopwatch stopwatch,
         ConcurrentDictionary<RetainedArchiveInput, RetainedArchiveExtractionLease?> pendingRetirements,
-        CancellationToken cancellationToken)
+        IStringCatalog catalog, CancellationToken cancellationToken)
     {
         if (await RetireInputsAsync(pendingRetirements) is { } previousFailure)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(previousFailure.Message)}");
+            WriteMessage(catalog, "CLI.Archive.Error", Markup.Escape(previousFailure.Message));
             return 1;
         }
         RetainedArchiveInput? input = null;
@@ -263,28 +269,28 @@ public static class ArchiveCommand
             switch (format)
             {
                 case ArchiveExtractionFormat.Pkr:
-                    AnsiConsole.MarkupLine("[blue]PKR3[/] archive detected");
+                    WriteMessage(catalog, "CLI.Archive.DetectedPkr");
                     break;
                 case ArchiveExtractionFormat.Bon:
-                    AnsiConsole.MarkupLine("[blue]BON[/] model archive detected");
+                    WriteMessage(catalog, "CLI.Archive.DetectedBon");
                     break;
                 case ArchiveExtractionFormat.Ddx:
-                    AnsiConsole.MarkupLine("[blue]DDX[/] texture archive detected");
+                    WriteMessage(catalog, "CLI.Archive.DetectedDdx");
                     break;
                 case ArchiveExtractionFormat.Cut:
-                    AnsiConsole.MarkupLine("[blue]CUT[/] cutscene container detected");
+                    WriteMessage(catalog, "CLI.Archive.DetectedCut");
                     break;
                 case ArchiveExtractionFormat.Nds:
-                    AnsiConsole.MarkupLine("[blue]NDS ROM[/] detected (Nitro filesystem)");
+                    WriteMessage(catalog, "CLI.Archive.DetectedNds");
                     break;
                 case ArchiveExtractionFormat.Pre:
-                    AnsiConsole.MarkupLine("[blue]PRE[/] archive detected");
+                    WriteMessage(catalog, "CLI.Archive.DetectedPre");
                     break;
                 case ArchiveExtractionFormat.CompressedPre:
-                    AnsiConsole.MarkupLine("[blue]PRE v3[/] archive detected (LZSS compressed)");
+                    WriteMessage(catalog, "CLI.Archive.DetectedCompressedPre");
                     break;
                 case ArchiveExtractionFormat.Wad:
-                    AnsiConsole.MarkupLine("[blue]WAD[/] archive detected");
+                    WriteMessage(catalog, "CLI.Archive.DetectedWad");
                     break;
                 case ArchiveExtractionFormat.Zip:
                     cancellationToken.ThrowIfCancellationRequested();
@@ -303,7 +309,7 @@ public static class ArchiveCommand
                     }
                     if (canList)
                     {
-                        AnsiConsole.MarkupLine("[blue]Zodiac THSL[/] archive detected");
+                        WriteMessage(catalog, "CLI.Archive.DetectedZodiac");
                     }
                     break;
                 case ArchiveExtractionFormat.Dtrz:
@@ -320,7 +326,7 @@ public static class ArchiveCommand
                     }
                     if (canList)
                     {
-                        AnsiConsole.MarkupLine("[blue]N-Gage DTRZ[/] archive detected");
+                        WriteMessage(catalog, "CLI.Archive.DetectedDtrz");
                     }
                     break;
                 case ArchiveExtractionFormat.Jar:
@@ -336,7 +342,7 @@ public static class ArchiveCommand
                     }
                     if (canList)
                     {
-                        AnsiConsole.MarkupLine("[blue]JAR[/] archive detected");
+                        WriteMessage(catalog, "CLI.Archive.DetectedJar");
                     }
                     break;
                 case ArchiveExtractionFormat.J2meResource:
@@ -349,7 +355,7 @@ public static class ArchiveCommand
                     }
                     if (canList)
                     {
-                        AnsiConsole.MarkupLine("[blue]J2ME resources[/] archive detected");
+                        WriteMessage(catalog, "CLI.Archive.DetectedJ2me");
                     }
                     break;
                 case ArchiveExtractionFormat.Jamdat:
@@ -369,7 +375,7 @@ public static class ArchiveCommand
                     }
                     if (canList)
                     {
-                        AnsiConsole.MarkupLine("[blue]JAMDAT split bundle[/] archive detected");
+                        WriteMessage(catalog, "CLI.Archive.DetectedJamdat");
                     }
                     break;
                 case ArchiveExtractionFormat.Pak:
@@ -386,7 +392,7 @@ public static class ArchiveCommand
                     }
                     if (canList)
                     {
-                        AnsiConsole.MarkupLine("[blue]PAK[/] archive detected");
+                        WriteMessage(catalog, "CLI.Archive.DetectedPak");
                     }
                     break;
                 default:
@@ -406,16 +412,16 @@ public static class ArchiveCommand
             {
                 if (format == ArchiveExtractionFormat.Zip)
                 {
-                    AnsiConsole.MarkupLine("[blue]QTex ZIP[/] archive detected");
+                    WriteMessage(catalog, "CLI.Archive.DetectedZip");
                 }
                 var entries = input!.Entries;
-                var countNoun = format switch
+                var countKey = format switch
                 {
-                    ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Ddx => "textures",
-                    ArchiveExtractionFormat.Nds => "entries",
-                    _ => "files"
+                    ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Ddx => "CLI.Archive.FoundTextures",
+                    ArchiveExtractionFormat.Nds => "CLI.Archive.FoundEntries",
+                    _ => "CLI.Archive.FoundFiles"
                 };
-                AnsiConsole.MarkupLine($"Found [green]{entries.Count}[/] {countNoun}");
+                WriteMessage(catalog, countKey, entries.Count);
                 job = input.AcquireExtractionLease();
                 ArchiveExtractionOperations.Execute(new ArchiveExtractionRequest(inputPath, output,
                     format, entries.Count, (current, total) =>
@@ -448,7 +454,7 @@ public static class ArchiveCommand
         var cleanupFailure = await RetireInputsAsync(pendingRetirements);
         if (cleanupFailure is not null)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(cleanupFailure.Message)}");
+            WriteMessage(catalog, "CLI.Archive.Error", Markup.Escape(cleanupFailure.Message));
         }
         if (failure is OperationCanceledException)
         {
@@ -456,7 +462,7 @@ public static class ArchiveCommand
         }
         if (failure is not null)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(failure.Message)}");
+            WriteMessage(catalog, "CLI.Archive.Error", Markup.Escape(failure.Message));
             return 1;
         }
         if (cleanupFailure is not null)
@@ -465,21 +471,21 @@ public static class ArchiveCommand
         }
         if (!listed)
         {
-            AnsiConsole.MarkupLine(format switch
+            WriteMessage(catalog, format switch
             {
-                ArchiveExtractionFormat.Zip => "[red]Not a PKZip file[/] (no local file header magic)",
-                ArchiveExtractionFormat.Pak => "[red]PAK raw data file[/] (no entry table, not an extractable archive)",
-                ArchiveExtractionFormat.Zodiac => "[red]Unsupported archive format:[/] .dat",
-                ArchiveExtractionFormat.Dtrz => "[red]Unsupported archive format:[/] .dz",
-                ArchiveExtractionFormat.Jar => "[red]Unsupported archive format:[/] .jar",
-                ArchiveExtractionFormat.J2meResource => "[red]Unsupported archive format:[/] .raw",
-                ArchiveExtractionFormat.Jamdat => "[red]Unsupported archive format:[/] .0",
-                _ => "[red]Error:[/] The selected input requires the compressed PRE route."
+                ArchiveExtractionFormat.Zip => "CLI.Archive.NotZip",
+                ArchiveExtractionFormat.Pak => "CLI.Archive.PakWithoutTable",
+                ArchiveExtractionFormat.Zodiac => "CLI.Archive.UnsupportedDat",
+                ArchiveExtractionFormat.Dtrz => "CLI.Archive.UnsupportedDz",
+                ArchiveExtractionFormat.Jar => "CLI.Archive.UnsupportedJar",
+                ArchiveExtractionFormat.J2meResource => "CLI.Archive.UnsupportedRaw",
+                ArchiveExtractionFormat.Jamdat => "CLI.Archive.UnsupportedChunk",
+                _ => "CLI.Archive.RequiresCompressedPre"
             });
             return 1;
         }
         stopwatch.Stop();
-        AnsiConsole.MarkupLine($"Extracted [green]{filesExtracted}[/] files in {stopwatch.Elapsed.TotalSeconds:F2}s");
+        WriteMessage(catalog, "CLI.Archive.Completed", filesExtracted, stopwatch.Elapsed.TotalSeconds);
         return 0;
     }
 
@@ -509,11 +515,19 @@ public static class ArchiveCommand
         return failure;
     }
 
-    private static int ExtractDiscImage(string input, string output, bool verbose, CancellationToken cancellationToken)
+    /// <summary>Retains disc extraction order and borrowed invocation state while localizing authored output.</summary>
+    /// <param name="input">The original disc path.</param>
+    /// <param name="output">The unchanged extraction directory.</param>
+    /// <param name="verbose">Whether original occurrence names and counts are displayed.</param>
+    /// <param name="catalog">The command's borrowed display catalog.</param>
+    /// <param name="cancellationToken">The original invocation token passed to the extraction operation.</param>
+    /// <returns>The original callback-confirmed extracted count.</returns>
+    private static int ExtractDiscImage(string input, string output, bool verbose, IStringCatalog catalog,
+        CancellationToken cancellationToken)
     {
-        AnsiConsole.MarkupLine("[blue]Disc image[/] detected");
+        WriteMessage(catalog, "CLI.Archive.DetectedDisc");
         var entries = DiscImageArchive.GetFileList(input);
-        AnsiConsole.MarkupLine($"Found [green]{entries.Count}[/] files");
+        WriteMessage(catalog, "CLI.Archive.FoundFiles", entries.Count);
         var filesExtracted = 0;
         ArchiveExtractionOperations.Execute(new ArchiveExtractionRequest(input, output,
             ArchiveExtractionFormat.Disc, entries.Count, (current, total) =>

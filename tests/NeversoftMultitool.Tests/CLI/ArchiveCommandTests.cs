@@ -1,11 +1,99 @@
 using System.CommandLine;
+using System.Globalization;
 using System.IO.Compression;
+using System.Text.RegularExpressions;
 using NeversoftMultitool.CLI;
 
 namespace NeversoftMultitool.Tests.CLI;
 
-public sealed class ArchiveCommandTests
+/// <summary>Checks archive invocation, localized display boundaries and unchanged source/output ownership.</summary>
+/// <param name="paths">The existing test output location for bounded authored ZIP fixtures.</param>
+[Collection(nameof(AudioBatchCommandTests))]
+public sealed class ArchiveCommandTests(TestPaths paths)
 {
+    private static readonly byte[] LocalizedPayload = [0x10, 0x20, 0x30, 0x40];
+
+    /// <summary>Exercises real ZIP output with literal markup characters and a numeric culture distinct from the UI catalog.</summary>
+    /// <param name="cultureName">The existing interpolation culture, preserved by localized message formatting.</param>
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("fr-FR")]
+    public void Command_FormattedOutputPreservesMarkupAndNumericCulture(string cultureName)
+    {
+        var originalCulture = CultureInfo.CurrentCulture;
+        var originalUiCulture = CultureInfo.CurrentUICulture;
+        var root = Path.Combine(paths.TestOutputDir!, $"archive-localization-{Guid.NewGuid():N}");
+        var input = Path.Combine(root, "source.zip");
+        var output = Path.Combine(root, "output");
+        var extracted = Path.Combine(output, "source");
+        const string name = "part[0]{x}.bin";
+        Directory.CreateDirectory(root);
+        try
+        {
+            using (var stream = File.Create(input))
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+            using (var entry = zip.CreateEntry(name, CompressionLevel.NoCompression).Open())
+            {
+                entry.Write(LocalizedPayload);
+            }
+            var originalBytes = File.ReadAllBytes(input);
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            var exitCode = -1;
+            var text = CliConsoleCapture.Run(() => exitCode = Invoke(input, output, true));
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains("QTex ZIP archive detected", text, StringComparison.Ordinal);
+            Assert.Contains("Found 1 files", text, StringComparison.Ordinal);
+            Assert.Contains("  [1/1] " + name, text, StringComparison.Ordinal);
+            Assert.Matches(@"Extracted 1 files in \d+" +
+                Regex.Escape(CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator) + @"\d{2}s", text);
+            Assert.Equal(LocalizedPayload, File.ReadAllBytes(Path.Combine(extracted, name)));
+            Assert.Equal(originalBytes, File.ReadAllBytes(input));
+            Assert.Single(Directory.EnumerateFiles(extracted));
+            Assert.Equal(extracted, Assert.Single(Directory.EnumerateFileSystemEntries(output)));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+            CultureInfo.CurrentUICulture = originalUiCulture;
+            File.Delete(Path.Combine(extracted, name));
+            if (Directory.Exists(extracted))
+            {
+                Directory.Delete(extracted);
+            }
+            if (Directory.Exists(output))
+            {
+                Directory.Delete(output);
+            }
+            File.Delete(input);
+            Directory.Delete(root);
+        }
+    }
+
+    /// <summary>Preserves a raw bracketed path inside the complete localized error without treating its braces as placeholders.</summary>
+    [Fact]
+    public void Command_LocalizedFailuresPreserveRawBracketedPaths()
+    {
+        var root = Path.Combine(paths.TestOutputDir!, $"archive-localization-missing-{Guid.NewGuid():N}");
+        var input = Path.Combine(root, "[missing]{0}.wad");
+        var output = Path.Combine(root, "output");
+        Directory.CreateDirectory(root);
+        try
+        {
+            var exitCode = -1;
+            var text = CliConsoleCapture.Run(() => exitCode = Invoke(input, output, true));
+            Assert.Equal(1, exitCode);
+            Assert.Equal("Error: File not found: " + input, text.TrimEnd('\r', '\n'));
+            Assert.False(Directory.Exists(output));
+            Assert.False(File.Exists(input));
+        }
+        finally
+        {
+            Directory.Delete(root);
+        }
+    }
+
     [Fact]
     public async Task Command_PreCancelledPropagatesBeforeOutputCreationAndPreservesSource()
     {
