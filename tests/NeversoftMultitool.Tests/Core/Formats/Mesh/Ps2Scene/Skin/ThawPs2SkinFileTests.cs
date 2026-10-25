@@ -1,4 +1,7 @@
 using System.Numerics;
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Mesh;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skin;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
@@ -338,6 +341,100 @@ public sealed class ThawPs2SkinFileTests(TestPaths paths)
         Assert.Equal(0, CountStripTriangles(verts));
     }
 
+    /// <summary>
+    ///     Reads authored GS registers at each DIRECT boundary and binds their exact TEX0 values
+    ///     to companion textures, retaining distinct render state and reusing repeated materials.
+    /// </summary>
+    /// <param name="directCommand">The VIF DIRECT or DIRECTHL opcode.</param>
+    [Theory]
+    [InlineData(0x50)]
+    [InlineData(0x51)]
+    public void ParsePakSkin_DirectBoundariesPreserveTextureAndRenderState(int directCommand)
+    {
+        const ulong firstTex0 = (42UL << 37) | 1;
+        const ulong secondTex0 = (42UL << 37) | 2;
+        var setups = new (ulong Tex0, ulong Alpha, byte AlphaRef)[]
+        {
+            (firstTex0, 0x44, 7),
+            (secondTex0, 0x22, 13),
+            (firstTex0, 0x44, 7)
+        };
+        var data = CreatePakSkinSetupStream(directCommand, setups);
+        var original = data.ToArray();
+        var observed = new List<(ulong Tex0, uint Group)>();
+        var scene = ThawPs2SkinFile.ParsePakSkin(data, (tex0, group) =>
+        {
+            observed.Add((tex0, group));
+            return tex0 switch
+            {
+                firstTex0 => 0xAABBCC01u,
+                secondTex0 => 0xAABBCC02u,
+                _ => 0u
+            };
+        });
+
+        Assert.Equal(3, observed.Count);
+        for (var i = 0; i < setups.Length; i++)
+        {
+            Assert.Equal((setups[i].Tex0, 0u), observed[i]);
+        }
+
+        Assert.Collection(scene.Materials,
+            first =>
+            {
+                Assert.Equal(1u, first.Checksum);
+                Assert.Equal(0xAABBCC01u, first.TextureChecksum);
+                Assert.Equal(0x44UL, first.RegAlpha);
+                Assert.Equal(7, first.AlphaRef);
+            },
+            second =>
+            {
+                Assert.Equal(2u, second.Checksum);
+                Assert.Equal(0xAABBCC02u, second.TextureChecksum);
+                Assert.Equal(0x22UL, second.RegAlpha);
+                Assert.Equal(13, second.AlphaRef);
+            });
+        Assert.Equal(original, data);
+    }
+
+    [Theory]
+    [InlineData(0x35DF, -1, true)] // Exact allocator pair keeps priority.
+    [InlineData(0x35DF, 14, true)] // Exact pair wins even when the layout fallback would reject TBW.
+    [InlineData(0x35BF, -1, true)] // Relocated CLUT, unchanged texture layout.
+    [InlineData(0x35BF, 14, false)] // Different TBW.
+    [InlineData(0x35BF, 20, false)] // Different PSM.
+    [InlineData(0x35BF, 26, false)] // Different width.
+    [InlineData(0x35BF, 30, false)] // Different height.
+    [InlineData(0x35BF, 51, false)] // Different CLUT format.
+    [InlineData(0x35BF, 55, false)] // Different CLUT storage mode.
+    [InlineData(0x35BF, 56, false)] // Different CLUT offset.
+    public void ParsePakSkin_CompanionBindingRequiresMatchingTextureLayout(
+        int cbp, int changedBit, bool resolves)
+    {
+        const uint textureChecksum = 0xAABBCC01;
+        var tex0 = CreateIndexedTex0((uint)cbp);
+        if (changedBit >= 0)
+        {
+            tex0 ^= 1UL << changedBit;
+        }
+
+        var native = ParseCompanionSkin(tex0, [textureChecksum]);
+
+        Assert.Equal(resolves ? textureChecksum : (uint)cbp,
+            Assert.Single(native.Scene.Materials).TextureChecksum);
+    }
+
+    [Fact]
+    public void ParsePakSkin_RelocatedClutDoesNotBindAmbiguousReusedTextureAddress()
+    {
+        const uint relocatedCbp = 0x35BF;
+        // The third group reuses the first group's VRAM bank with a different texture.
+        var native = ParseCompanionSkin(CreateIndexedTex0(relocatedCbp),
+            [0xAABBCC01, 0xAABBCC02, 0xAABBCC03]);
+
+        Assert.Equal(relocatedCbp, Assert.Single(native.Scene.Materials).TextureChecksum);
+    }
+
     [Fact]
     public void BuildPakSkinMaterials_DoesNotCollapseDistinctTex0ValuesThatShareCbp()
     {
@@ -378,5 +475,90 @@ public sealed class ThawPs2SkinFileTests(TestPaths paths)
         Assert.Equal(3, setupChecksums.Distinct().Count());
         Assert.All(materials,
             static material => Assert.Equal(0xDEADBEEFu, material.TextureChecksum));
+    }
+
+    private static ulong CreateIndexedTex0(uint cbp)
+    {
+        return 0x2BC0UL | (2UL << 14) | (0x14UL << 20) | (5UL << 26)
+            | (5UL << 30) | ((ulong)cbp << 37) | (2UL << 51);
+    }
+
+    private static Ps2SceneNativeSource ParseCompanionSkin(ulong tex0, uint[] textureChecksums)
+    {
+        var data = CreatePakSkinSetupStream(0x50, [(tex0, 0x44, 7)]);
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write(3u); // TEX v3.
+        writer.Write((uint)textureChecksums.Length);
+        writer.Write((uint)textureChecksums.Length);
+        for (var group = 0; group < textureChecksums.Length; group++)
+        {
+            writer.Write((uint)group + 1);
+            writer.Write(0u); // Group flags.
+            writer.Write(1u); // One texture in each bank.
+            writer.Write(textureChecksums[group]);
+            writer.Write(5u); // 32 pixels wide.
+            writer.Write(5u); // 32 pixels high.
+            writer.Write(0x14u); // PSMT4.
+            writer.Write(2u); // PSMCT16 CLUT.
+            writer.Write(0u); // No mipmaps.
+            while (stream.Position % 16 != 0)
+            {
+                writer.Write((byte)0);
+            }
+
+            writer.Write(new byte[32 + 512]); // CLUT and indexed pixels.
+        }
+
+        var source = new SkinCompanionSource(data, stream.ToArray());
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = source,
+            FileName = source.EntryName,
+            OutputStem = "fixture",
+            SourceKind = ModelSourceKind.Ps2Scene,
+            Ps2SubFormat = Ps2SceneSubFormat.PakSkin
+        });
+        return Assert.IsType<Ps2SceneNativeSource>(document.NativeSource);
+    }
+
+    private static byte[] CreatePakSkinSetupStream(
+        int directCommand, (ulong Tex0, ulong Alpha, byte AlphaRef)[] setups)
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write(0UL); // Two NOPs align the first GIF packet to 16 bytes.
+        foreach (var setup in setups)
+        {
+            writer.Write(0x11000000u); // FLUSHE.
+            writer.Write(((uint)directCommand << 24) | 4u); // Four GIF quadwords.
+            writer.Write((1UL << 60) | 0x8003UL); // PACKED, one register, three loops, EOP.
+            writer.Write(0xEUL); // A+D descriptor.
+            writer.Write(setup.Tex0);
+            writer.Write(0x06UL); // TEX0_1.
+            writer.Write(setup.Alpha);
+            writer.Write(0x42UL); // ALPHA_1.
+            writer.Write(((ulong)setup.AlphaRef << 4) | 1UL);
+            writer.Write(0x47UL); // TEST_1 with alpha testing enabled.
+            writer.Write(0x0300028Cu); // BASE after DIRECT, as in the original Hawk stream.
+            writer.Write(0u); // NOP keeps the next GIF packet aligned.
+        }
+
+        return stream.ToArray();
+    }
+
+    private sealed class SkinCompanionSource(byte[] skin, byte[] companion) : AssetSource
+    {
+        public override string DisplayName => EntryName;
+        public override string EntryName => "fixture.skin.ps2";
+        public override byte[] ReadBytes() => skin;
+        public override bool CompanionExists(string nameWithExtension) => nameWithExtension == "fixture.tex.ps2";
+        public override byte[]? TryReadCompanion(string nameWithExtension) =>
+            CompanionExists(nameWithExtension) ? companion : null;
+
+        public override byte[]? TryReadCompanion(
+            string stem, IReadOnlyList<string> extensions, IReadOnlyList<string>? subdirs = null) =>
+            extensions.Select(extension => TryReadCompanion(stem + extension))
+                .FirstOrDefault(bytes => bytes != null);
     }
 }

@@ -40,6 +40,17 @@ public static class Ps2VramAllocator
     /// </summary>
     public static Dictionary<(uint Group, uint Tbp, uint Cbp), uint> BuildMapping(byte[] data)
     {
+        ArgumentNullException.ThrowIfNull(data);
+        return BuildMapping(data, null);
+    }
+
+    /// <summary>
+    ///     Also records unambiguous indexed texture layouts for skin streams whose CLUT was relocated.
+    ///     A zero value marks a layout shared by different texture checksums.
+    /// </summary>
+    internal static Dictionary<(uint Group, uint Tbp, uint Cbp), uint> BuildMapping(
+        byte[] data, Dictionary<ulong, uint>? indexedLayouts)
+    {
         var mapping = new Dictionary<(uint, uint, uint), uint>();
         if (data.Length < 12)
         {
@@ -247,6 +258,23 @@ public static class Ps2VramAllocator
                 }
 
                 mapping[(groupChecksum, tbp[0], cbp)] = checksum;
+                if (indexedLayouts != null && offset <= data.Length
+                    && psm is (PSMT4 or PSMT8) && cpsm is (PSMCT32 or PSMCT16))
+                {
+                    // texture.cpp emits CSM=0 and CSA=0. Ignore only shading flags,
+                    // CLUT address and CLUT load control; retain every texture-layout field.
+                    var tbw = Math.Max(((1u << (int)tw) + 63) >> 6, 2u);
+                    var layout = tbp[0] | ((ulong)tbw << 14) | ((ulong)psm << 20)
+                        | ((ulong)tw << 26) | ((ulong)th << 30) | ((ulong)cpsm << 51);
+                    if (indexedLayouts.TryGetValue(layout, out var existing) && existing != checksum)
+                    {
+                        indexedLayouts[layout] = 0;
+                    }
+                    else
+                    {
+                        indexedLayouts.TryAdd(layout, checksum);
+                    }
+                }
             }
         }
 
@@ -262,6 +290,12 @@ public static class Ps2VramAllocator
         var tbp = (uint)(tex0 & 0x3FFF);
         var cbp = (uint)((tex0 >> 37) & 0x3FFF);
         return (groupChecksum, tbp, cbp);
+    }
+
+    /// <summary>Extracts TBP, TBW, PSM, dimensions and CLUT format/mode/offset from TEX0.</summary>
+    internal static ulong DecodeTex0LayoutKey(ulong tex0)
+    {
+        return tex0 & 0x1FF80003FFFFFFFFUL;
     }
 
     private static uint GetBitsPerPixel(uint psm)

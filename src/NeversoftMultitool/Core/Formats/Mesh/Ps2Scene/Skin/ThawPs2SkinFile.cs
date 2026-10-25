@@ -394,8 +394,9 @@ public static class ThawPs2SkinFile
 
         for (var setupIndex = 0; setupIndex < setupStarts.Count; setupIndex++)
         {
-            var directOffset = VifNextCode(data, setupStarts[setupIndex], data.Length);
-            setupRegisters[setupIndex] = ThawPs2SkinSetupMapping.ParseDirectBlockRegisters(data, directOffset);
+            // Setup boundaries already point to DIRECT, not its preceding FLUSH.
+            setupRegisters[setupIndex] = ThawPs2SkinSetupMapping.ParseDirectBlockRegisters(
+                data, setupStarts[setupIndex]);
         }
 
         var (materials, setupMaterialChecksums) = BuildPakSkinMaterials(setupRegisters, tex0Resolver);
