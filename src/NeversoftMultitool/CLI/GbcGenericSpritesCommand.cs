@@ -1,10 +1,10 @@
 using System.CommandLine;
 using System.Security.Cryptography;
 using System.Text.Json;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using SixLabors.ImageSharp;
 using Spectre.Console;
-using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.CLI;
 
@@ -74,9 +74,7 @@ public static partial class GbcGenericSpritesCommand
                 using var image = preview.Render(token);
                 var pixels = new byte[image.Width * image.Height * 4];
                 image.CopyPixelDataTo(pixels);
-                using var stream = new MemoryStream();
-                PngExporter.WriteImage(image, stream, CancellationToken.None);
-                var png = stream.ToArray();
+                var png = ImageWriter.WritePngToMemory(image.Width, image.Height, pixels);
                 Add(prefix + "/sprite.png", preview.IsEmpty ? "emptyGeometryPreview" : "normalizedSpritePreview", png);
                 contexts.Add(new Context(preview.Index, preview.FrameIndex, preview.NativeGroup, preview.NativeKind,
                     preview.Family, preview.Character, preview.Clothing, preview.IsEmpty,

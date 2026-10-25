@@ -2,11 +2,11 @@ using System.CommandLine;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
 using SixLabors.ImageSharp;
 using Spectre.Console;
-using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.CLI;
 
@@ -218,9 +218,7 @@ public static partial class GbcBitmapsCommand
                     using var image = catalog.Render(index, token);
                     var rgba = new byte[image.Width * image.Height * 4];
                     image.CopyPixelDataTo(rgba);
-                    using var encoded = new MemoryStream();
-                    PngExporter.WriteImage(image, encoded, CancellationToken.None);
-                    var png = encoded.ToArray();
+                    var png = ImageWriter.WritePngToMemory(image.Width, image.Height, rgba);
                     rasters.Add(new Raster(index, stem + ".png", image.Width, image.Height, Hash(rgba), Hash(png),
                         bitmap.SourceIndex, bitmap.SourceKind));
                     return png;

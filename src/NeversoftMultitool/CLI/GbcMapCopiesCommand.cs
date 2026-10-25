@@ -1,13 +1,13 @@
 using System.Buffers.Binary;
 using System.CommandLine;
 using System.Security.Cryptography;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Spectre.Console;
 using Copies = NeversoftMultitool.Core.Formats.Gbc.GbcThps3MapCopyCatalog;
-using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.CLI;
 
@@ -193,9 +193,7 @@ public static class GbcMapCopiesCommand
                 token.ThrowIfCancellationRequested();
                 var pixels = new byte[image.Width * image.Height * 4];
                 image.CopyPixelDataTo(pixels);
-                using var stream = new MemoryStream();
-                PngExporter.WriteImage(image, stream, CancellationToken.None);
-                var bytes = stream.ToArray();
+                var bytes = ImageWriter.WritePngToMemory(image.Width, image.Height, pixels);
                 Add(path, kind, bytes);
                 return new RasterInfo(path, kind, image.Width, image.Height, Hash(pixels), Hash(bytes));
             }

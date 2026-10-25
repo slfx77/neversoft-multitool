@@ -2,6 +2,7 @@ using NeversoftMultitool.Core.Formats.Texture.Ps2Scene;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.GsDump;
@@ -206,7 +207,11 @@ internal static class GsDumpAuditResolvers
 
     internal static void SaveRgba(string path, byte[] pixels, int width, int height)
     {
-        using var image = Image.LoadPixelData<Rgba32>(pixels, width, height);
-        PngExporter.WriteImage(image, path, CancellationToken.None);
+        ArgumentNullException.ThrowIfNull(pixels);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        var image = new DecodedImage(width, height, pixels.AsMemory(0, checked(width * height * 4)));
+        using var output = File.Create(path);
+        PngExporter.WriteAsync(image, output, CancellationToken.None).GetAwaiter().GetResult();
     }
 }

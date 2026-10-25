@@ -3,7 +3,6 @@ using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
-using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.GsDump.Oracle;
 
@@ -378,8 +377,7 @@ internal sealed class GsTextureOracleComparer(
 
     private static void SavePng(string path, byte[] rgba, int width, int height)
     {
-        using var image = Image.LoadPixelData<Rgba32>(rgba, width, height);
-        PngExporter.WriteImage(image, path, CancellationToken.None);
+        GsDumpAuditResolvers.SaveRgba(path, rgba, width, height);
     }
 
     private static byte[] ScaleAlphaToPngDomain(byte[] rgba)
