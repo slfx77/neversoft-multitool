@@ -1714,8 +1714,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
         else if (loadStaticWhenEmpty)
         {
-            // No matching animations — show the mesh statically so the user
-            // always sees something.
+            // Missing target rigs and unmatched clips retain the static model
+            // route; an animation preflight failure is not a geometry result.
             await LoadStaticPreviewAsync(entry, preserveCamera: preserveCamera);
         }
 
@@ -1875,6 +1875,12 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
             if (!IsCurrentSelectedEntryState(character, expectedTargetRig))
             {
+                return;
+            }
+
+            if (!_animPanel.CanPreviewAnimation)
+            {
+                await LoadStaticPreviewAsync(character, preserveCamera: preserveCamera);
                 return;
             }
 

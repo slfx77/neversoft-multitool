@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Detection;
@@ -67,6 +68,44 @@ public class MeshProbeByteBudgetTests(TestPaths paths)
     public void NgcSceneBudget_CoversTheCompletePayloadNeededToRejectWiiLayouts(string fileName)
     {
         Assert.Equal(int.MaxValue, MeshTypeDetector.GetProbeByteBudget(fileName));
+    }
+
+    /// <summary>The last permitted owner record must distinguish a genuine THAW skin from a precompiled VIF skin.</summary>
+    /// <param name="foreignOwner">Whether the final record belongs to an object absent from the declared object table.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Ps2SceneBudget_ValidatesTheCompleteOwnerTableBeforeChoosingDecoder(bool foreignOwner)
+    {
+        const int objectCount = 20;
+        const int entryCount = 500;
+        var data = new byte[64 * 1024];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, objectCount);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), entryCount);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8), entryCount);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), checked((uint)data.Length - 16));
+        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(28), 1f);
+        for (var index = 0; index < objectCount; index++)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(32 + index * 8), checked((uint)index + 1));
+        }
+
+        var lastOwnerOffset = checked(32 + objectCount * 8 + (entryCount - 1) * 64 + 44);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(lastOwnerOffset), foreignOwner ? 0xDEADBEEFu : 1u);
+        // These words are outside the owner fields and are the ordinary
+        // precompiled-skin FLUSH/DIRECT witness, not a forced parser choice.
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4096), 0x11000000);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4100), 0x50000001);
+
+        var budget = MeshTypeDetector.GetProbeByteBudget("character.skin.ps2");
+        Assert.InRange(budget, checked(lastOwnerOffset + 4), data.Length - 1);
+        var prefix = MeshTypeDetector.DetectFromBytes("character.skin.ps2", data[..budget], data.Length);
+        var complete = MeshTypeDetector.DetectFromBytes("character.skin.ps2", data, data.Length);
+
+        Assert.True(prefix.IsSupported, prefix.UnsupportedReason);
+        Assert.Equal(MeshFileKind.Ps2Scene, prefix.Kind);
+        Assert.Equal(foreignOwner ? Ps2SceneSubFormat.PakSkin : Ps2SceneSubFormat.ThawSkin, prefix.Ps2SubFormat);
+        Assert.Equal(complete, prefix);
     }
 
     [Theory]

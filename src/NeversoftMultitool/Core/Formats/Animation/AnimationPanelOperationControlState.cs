@@ -11,6 +11,13 @@ internal readonly record struct AnimationPanelOperationControlState(
     bool ChooseArchiveSourceRigEnabled,
     bool ClearSourceRigEnabled)
 {
+    /// <summary>Requires a resolved target before a discovered clip can replace the static model preview.</summary>
+    /// <param name="targetElementCount">The resolved target bone, morph-vertex or matrix count; null means unavailable.</param>
+    /// <param name="hasRequiredSourceRig">Whether any format-required explicit animation-source rig is present.</param>
+    /// <returns>True only when both target and required source rig are available; unknown clip counts remain discoverable.</returns>
+    public static bool CanPreviewAnimation(int? targetElementCount, bool hasRequiredSourceRig) =>
+        targetElementCount is > 0 && hasRequiredSourceRig;
+
     /// <summary>Computes which source controls are available for the current character and operation.</summary>
     /// <param name="isEmbeddedOnlyCharacter">
     ///     A character whose clips live only inside its own source (N64 bundles,

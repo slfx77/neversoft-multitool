@@ -95,9 +95,13 @@ internal sealed class MeshConverterTabAnimationPanel(
             Character.ExactXbxAnimationTarget)
         || SourceRig != null;
 
-    /// <summary>The animation to auto-preview after discovery, or null.</summary>
+    /// <summary>Requires a resolved target rig without treating unknown animation counts as discovery failures.</summary>
+    public bool CanPreviewAnimation => AnimationPanelOperationControlState.CanPreviewAnimation(
+        Character?.SkeletonBoneCount, HasRequiredSourceRig);
+
+    /// <summary>The animation to auto-preview after discovery and target-rig admission, or null for static fallback.</summary>
     public AnimationListEntry? FirstMatch =>
-        HasRequiredSourceRig
+        CanPreviewAnimation
             ? Animations.FirstOrDefault(a => a.MatchesSkeleton)
             : null;
 
