@@ -1,7 +1,9 @@
+using System.Buffers.Binary;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skin;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
@@ -422,6 +424,7 @@ public sealed class ThawPs2SkinFileTests(TestPaths paths)
 
         Assert.Equal(resolves ? textureChecksum : (uint)cbp,
             Assert.Single(native.Scene.Materials).TextureChecksum);
+        Assert.Equal(resolves, Assert.Single(native.Scene.Materials).HasResolvedGsTexture);
     }
 
     [Fact]
@@ -475,6 +478,154 @@ public sealed class ThawPs2SkinFileTests(TestPaths paths)
         Assert.Equal(3, setupChecksums.Distinct().Count());
         Assert.All(materials,
             static material => Assert.Equal(0xDEADBEEFu, material.TextureChecksum));
+    }
+
+    [Theory]
+    [InlineData(0x06UL)]
+    [InlineData(0x1000000000000006UL)]
+    public void ParseDirectBlockRegisters_PreservesOrderedWritesAndUnknownVersusZero(ulong tex0Register)
+    {
+        Ps2GsRegisterWrite[] writes =
+        [
+            new(tex0Register, 0x2016B7659940AC40), new(0x42, 0x44), new(0x47, 0x5001B),
+            new(0x08, 5), new(0x08, 0), new(0x3B, 0x123456789ABCDEF0)
+        ];
+        var data = CreateGsSetupPacket(writes);
+        var original = data.ToArray();
+
+        var registers = ThawPs2SkinSetupMapping.ParseDirectBlockRegisters(data, 0);
+        var setup = Assert.IsType<Ps2GsSetupState>(registers.SetupState);
+
+        Assert.True(setup.IsComplete);
+        Assert.Equal(writes, setup.Writes);
+        Assert.Equal(0x2016B7659940AC40UL, setup.Tex0);
+        Assert.Equal(registers.Tex0, setup.Tex0);
+        Assert.Equal(0x44UL, setup.Alpha);
+        Assert.Equal(0x5001BUL, setup.Test);
+        Assert.Equal(0UL, setup.Clamp);
+        Assert.Null(setup.Tex1);
+        Assert.Equal(1, registers.AlphaRef);
+        Assert.Equal(original, data);
+    }
+
+    [Fact]
+    public void ParseDirectBlockRegisters_DoesNotConsumeWritesBeyondDirectPayload()
+    {
+        var data = CreateGsSetupPacket([new(0x42, 0x44), new(0x06, 7), new(0x47, 0x5001B)]);
+        BinaryPrimitives.WriteUInt16LittleEndian(data, 2); // Tag and first write only.
+
+        var registers = ThawPs2SkinSetupMapping.ParseDirectBlockRegisters(data, 0);
+        var setup = Assert.IsType<Ps2GsSetupState>(registers.SetupState);
+
+        Assert.False(setup.IsComplete);
+        Assert.Equal(new Ps2GsRegisterWrite(0x42, 0x44), Assert.Single(setup.Writes));
+        Assert.Null(setup.Tex0);
+        Assert.Null(setup.Test);
+        Assert.Equal(0UL, registers.Tex0);
+        Assert.Equal(0, registers.AlphaRef);
+    }
+
+    [Theory]
+    [InlineData(0x14, 1)] // TEX1 filtering, not previously part of the material key.
+    [InlineData(0x08, 1)] // CLAMP wrapping.
+    [InlineData(0x47, 0x40000)] // TEST depth policy, with the same retained AREF.
+    [InlineData(0x3B, 1)] // Even an as-yet uninterpreted register is part of source state.
+    public void BuildPakSkinMaterials_PreservesCompleteSetupIdentity(int address, int changedBits)
+    {
+        Ps2GsRegisterWrite[] writes =
+        [
+            new(0x06, 7), new(0x42, 0x44), new(0x14, 0x120),
+            new(0x08, 5), new(0x47, 0x5001B), new(0x3B, 0)
+        ];
+        var changed = writes.Select(write => write.Register == (ulong)address
+            ? write with { Value = write.Value ^ (ulong)changedBits }
+            : write).ToArray();
+        GsRegisters[] registers =
+        [
+            ThawPs2SkinSetupMapping.ParseDirectBlockRegisters(CreateGsSetupPacket(writes), 0),
+            ThawPs2SkinSetupMapping.ParseDirectBlockRegisters(CreateGsSetupPacket(changed), 0)
+        ];
+
+        var (materials, checksums) = ThawPs2SkinFile.BuildPakSkinMaterials(registers, static (_, _) => 42);
+
+        Assert.Equal(2, materials.Count);
+        Assert.NotEqual(checksums[0], checksums[1]);
+        Assert.Equal(registers[0].AlphaRef, registers[1].AlphaRef);
+        Assert.All(materials, static material => Assert.True(material.HasResolvedGsTexture));
+        Assert.Same(registers[1].SetupState, materials[1].GsSetup);
+    }
+
+    [Fact]
+    public void BuildPakSkinMaterials_ReusesEqualSetupsAtDifferentSourceOffsets()
+    {
+        var packet = CreateGsSetupPacket([new(0x06, 7), new(0x14, 0xF8000000120), new(0x08, 0)]);
+        var prefixed = new byte[packet.Length + 16];
+        packet.CopyTo(prefixed, 16);
+        var first = ThawPs2SkinSetupMapping.ParseDirectBlockRegisters(packet, 0);
+        var second = ThawPs2SkinSetupMapping.ParseDirectBlockRegisters(prefixed, 16);
+
+        var (materials, checksums) = ThawPs2SkinFile.BuildPakSkinMaterials([first, second]);
+
+        Assert.Single(materials);
+        Assert.Equal(checksums[0], checksums[1]);
+        Assert.Equal(first.SetupState, second.SetupState);
+        Assert.Equal(first.SetupState!.GetHashCode(), second.SetupState!.GetHashCode());
+        Assert.Equal(0xF8000000120UL, second.SetupState.Tex1);
+        Assert.Equal(16, second.SetupState.DirectOffset);
+        Assert.False(materials[0].HasResolvedGsTexture);
+    }
+
+    [Fact]
+    public void GsSetupState_OwnsWritesAndDistinguishesIncompletePackets()
+    {
+        Ps2GsRegisterWrite[] writes = [new(0x08, 0)];
+        var complete = new Ps2GsSetupState(4, 0, 0xE, true, writes);
+        var incomplete = new Ps2GsSetupState(4, 0, 0xE, false, writes);
+        writes[0] = new Ps2GsRegisterWrite(0x08, 5);
+
+        Assert.Equal(0UL, complete.Clamp);
+        Assert.NotEqual(complete, incomplete);
+        Assert.Null(complete.Tex0);
+    }
+
+    [Fact]
+    public void BuildPakSkinMaterials_ResolvedBindingRequiresAuthoredTex0EvenWhenZero()
+    {
+        var absent = ThawPs2SkinSetupMapping.ParseDirectBlockRegisters(
+            CreateGsSetupPacket([new(0x42, 0x44)]), 0);
+        var explicitZero = ThawPs2SkinSetupMapping.ParseDirectBlockRegisters(
+            CreateGsSetupPacket([new(0x42, 0x44), new(0x06, 0)]), 0);
+        var observed = new List<ulong>();
+
+        var (materials, _) = ThawPs2SkinFile.BuildPakSkinMaterials([absent, explicitZero], (tex0, _) =>
+        {
+            observed.Add(tex0);
+            return 42;
+        });
+
+        Assert.Equal(new ulong[] { 0, 0 }, observed); // Preserve the existing resolver contract.
+        Assert.Equal(2, materials.Count);
+        Assert.All(materials, static material => Assert.Equal(42u, material.TextureChecksum));
+        Assert.False(materials[0].HasResolvedGsTexture);
+        Assert.True(materials[1].HasResolvedGsTexture);
+        Assert.Null(materials[0].GsSetup!.Tex0);
+        Assert.Equal(0UL, materials[1].GsSetup!.Tex0);
+    }
+
+    private static byte[] CreateGsSetupPacket(Ps2GsRegisterWrite[] writes)
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write(0x50000000u | checked((uint)writes.Length + 1));
+        writer.Write((1UL << 60) | 0x8000UL | (uint)writes.Length);
+        writer.Write(0xEUL);
+        foreach (var write in writes)
+        {
+            writer.Write(write.Value);
+            writer.Write(write.Register);
+        }
+
+        return stream.ToArray();
     }
 
     private static ulong CreateIndexedTex0(uint cbp)

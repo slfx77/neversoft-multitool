@@ -467,6 +467,7 @@ public static class ThawPs2SkinFile
         {
             var gsRegisters = setupRegisters[setupIndex];
             var textureChecksum = tex0Resolver?.Invoke(gsRegisters.Tex0, 0) ?? 0;
+            var hasResolvedTexture = gsRegisters.SetupState?.Tex0 is not null && textureChecksum != 0;
             if (textureChecksum == 0)
             {
                 textureChecksum = gsRegisters.Tex0Cbp;
@@ -476,7 +477,9 @@ public static class ThawPs2SkinFile
                 gsRegisters.Tex0,
                 textureChecksum,
                 gsRegisters.Alpha1,
-                gsRegisters.AlphaRef);
+                gsRegisters.AlphaRef,
+                gsRegisters.SetupState,
+                hasResolvedTexture);
 
             if (!materialChecksums.TryGetValue(key, out var materialChecksum))
             {
@@ -488,7 +491,9 @@ public static class ThawPs2SkinFile
                     TextureChecksum = textureChecksum,
                     RegAlpha = gsRegisters.Alpha1,
                     Flags = 0,
-                    AlphaRef = gsRegisters.AlphaRef
+                    AlphaRef = gsRegisters.AlphaRef,
+                    GsSetup = gsRegisters.SetupState,
+                    HasResolvedGsTexture = hasResolvedTexture
                 });
             }
 
@@ -538,5 +543,7 @@ public static class ThawPs2SkinFile
         ulong Tex0,
         uint TextureChecksum,
         ulong RegAlpha,
-        byte AlphaRef);
+        byte AlphaRef,
+        Ps2GsSetupState? SetupState,
+        bool HasResolvedTexture);
 }
