@@ -26,16 +26,16 @@ public static class DhjSceneCommand
 
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Extracted Downhill Jam J2ME Contents directory" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.DhjSceneCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
             DefaultValueFactory = _ => "TestOutput/dhj-scenes",
-            Description = "Scene GLB, separate sky GLB and full source manifest directory"
+            Description = CliHelp.Get("CLI.Help.DhjSceneCommand.Create.output.Help")
         };
         var track = new Option<string?>("-t", "--track")
-        { Description = "One input-relative .track member, such as data/3d/cn_01.track; default all tracks" };
+        { Description = CliHelp.Get("CLI.Help.DhjSceneCommand.Create.track.Help") };
         var command = new Command("dhj-scene",
-            "Export all authored Downhill Jam track placements at source frame zero");
+            CliHelp.Get("CLI.Help.DhjSceneCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(track);

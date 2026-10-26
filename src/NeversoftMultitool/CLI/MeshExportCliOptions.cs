@@ -129,7 +129,7 @@ internal static class MeshExportCliOptions
     {
         return new Option<string>("--format")
         {
-            Description = "Output mesh format: glb, blend, or both",
+            Description = CliHelp.Get("CLI.Help.MeshExportCliOptions.CreateFormatOption.Description.Help"),
             DefaultValueFactory = _ => "glb"
         };
     }
@@ -138,8 +138,7 @@ internal static class MeshExportCliOptions
     {
         return new Option<string?>("--blender-helper")
         {
-            Description = "Path to the Blender executable for .blend export " +
-                          "(default: saved app setting, bundled helper, PATH, then standard install folders)"
+            Description = CliHelp.Get("CLI.Help.MeshExportCliOptions.CreateBlenderHelperOption.Description.Help")
         };
     }
 

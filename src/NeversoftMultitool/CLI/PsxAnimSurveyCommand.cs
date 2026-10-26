@@ -17,19 +17,19 @@ public static class PsxAnimSurveyCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Directory to scan recursively (e.g. Sample/Builds)"
+            Description = CliHelp.Get("CLI.Help.PsxAnimSurveyCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "CSV output path (default: TestOutput/psx_anim_survey.csv)"
+            Description = CliHelp.Get("CLI.Help.PsxAnimSurveyCommand.Create.outputOption.Help")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable per-file output"
+            Description = CliHelp.Get("CLI.Help.PsxAnimSurveyCommand.Create.verboseOption.Help")
         };
 
         var command = new Command("psx-anim-survey",
-            "Survey PSX files across a corpus, grouping by version + animation-table layout");
+            CliHelp.Get("CLI.Help.PsxAnimSurveyCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

@@ -11,94 +11,94 @@ public static class GsDumpCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a raw PCSX2 .gs dump or directory of .gs dumps"
+            Description = CliHelp.Get("CLI.Help.GsDumpCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for GS dump audit artifacts",
+            Description = CliHelp.Get("CLI.Help.GsDumpCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => Path.Combine("TestOutput", "gsdump_audit")
         };
         var pngOption = new Option<string?>("--png")
         {
-            Description = "Optional screenshot PNG to compare against. Defaults to a sibling .png."
+            Description = CliHelp.Get("CLI.Help.GsDumpCommand.Create.pngOption.Help")
         };
         var texOption = new Option<string?>("--tex")
         {
-            Description = "Optional THAW PS2 worldzone texture source for TEX0 correlation and fallback sampling"
+            Description = CliHelp.Get("CLI.Help.GsDumpCommand.Create.texOption.Help")
         };
         var maxDumpsOption = new Option<int?>("--max-dumps")
         {
-            Description = "Maximum number of dumps to audit from a directory"
+            Description = CliHelp.Get("CLI.Help.GsDumpCommand.Create.maxDumpsOption.Help")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.GsDumpCommand.Create.verboseOption.Help")
         };
         var jsonOnlyOption = new Option<bool>("--json-only")
         {
-            Description = "Only write JSON reports; skip render and diff PNG output"
+            Description = CliHelp.Get("CLI.Help.GsDumpCommand.Create.jsonOnlyOption.Help")
         };
         var probeXOption = new Option<int?>("--probe-x")
         {
-            Description = "X coordinate of the pixel to trace; pairs with --probe-y"
+            Description = CliHelp.Get("CLI.Help.GsDumpCommand.Create.probeXOption.Help")
         };
         var probeYOption = new Option<int?>("--probe-y")
         {
-            Description = "Y coordinate of the pixel to trace; pairs with --probe-x"
+            Description = CliHelp.Get("CLI.Help.GsDumpCommand.Create.probeYOption.Help")
         };
         var probeOutOption = new Option<string?>("--probe-out")
         {
-            Description = "Optional path for the probe CSV (defaults to {output}/{stem}.probe-X-Y.csv)"
+            Description = CliHelp.Get("CLI.Help.GsDumpCommand.Create.probeOutOption.Help")
         };
         var probeFbpOption = new Option<uint?>("--probe-fbp")
         {
-            Description = "Filter probe to writes targeting this FBP (page address); pairs with --probe-x/y"
+            Description = CliHelp.Get("CLI.Help.GsDumpCommand.Create.probeFbpOption.Help")
         };
         var maxVsyncOption = new Option<int?>("--max-vsync")
         {
-            Description = "Stop replay after N VSync events (1 = first frame only)"
+            Description = CliHelp.Get("CLI.Help.GsDumpCommand.Create.maxVsyncOption.Help")
         };
         var saveRtDirOption = new Option<string?>("--save-rt-dir")
         {
             Description =
-                "Directory to write per-draw render-target snapshots (matches PCSX2 SaveRT). Files: NNNNN_rt_BBBBB_C_NN.png"
+                CliHelp.Get("CLI.Help.GsDumpCommand.Create.saveRtDirOption.Help")
         };
         var saveRtStartOption = new Option<int?>("--save-rt-start")
         {
-            Description = "Start draw index for per-draw RT capture (default 0)"
+            Description = CliHelp.Get("CLI.Help.GsDumpCommand.Create.saveRtStartOption.Help")
         };
         var saveRtCountOption = new Option<int?>("--save-rt-count")
         {
-            Description = "Max number of draws to snapshot (default unlimited)"
+            Description = CliHelp.Get("CLI.Help.GsDumpCommand.Create.saveRtCountOption.Help")
         };
         var saveRtFbpOption = new Option<uint?>("--save-rt-fbp")
         {
-            Description = "Restrict per-draw RT capture to draws targeting this FBP (block address)"
+            Description = CliHelp.Get("CLI.Help.GsDumpCommand.Create.saveRtFbpOption.Help")
         };
         var saveRtOnStateTransitionOption = new Option<bool>("--save-rt-on-state-transition")
         {
             Description =
-                "Capture per-draw RT snapshots ONLY at framebuffer-state (Fbp, Fbw, Psm) transitions. Use to align with PCSX2's per-primitive-batch RT dumps."
+                CliHelp.Get("CLI.Help.GsDumpCommand.Create.saveRtOnStateTransitionOption.Help")
         };
         var dumpVramRegionOption = new Option<string[]>("--dump-vram-region")
         {
             Description =
-                "End-of-frame VRAM region dump. Repeatable. Format 'TBP_HEX:FBW:PSM_HEX:W:H' (e.g. '0x1a40:5:0x31:640:448' for the Z buffer at TBP=0x1A40 PSMZ24).",
+                CliHelp.Get("CLI.Help.GsDumpCommand.Create.dumpVramRegionOption.Help"),
             AllowMultipleArgumentsPerToken = true
         };
         var dumpFbpBuffersOption = new Option<bool>("--dump-fbp-buffers")
         {
             Description =
-                "End-of-frame dump of each per-(FBP, FBW, PSM) screen-space buffer as a PNG. Use to verify per-FBP isolation: HUD overlay (FBP=11200 in THAW) should be visually distinct from main scene (FBP=0). Output: <output>/<stem>.fbp_buffers/fbp_<FBP_HEX>_fbw<FBW>_<PSM_TAG>.png"
+                CliHelp.Get("CLI.Help.GsDumpCommand.Create.dumpFbpBuffersOption.Help")
         };
 
         var dumpVerticesOption = new Option<bool>("--dump-vertices")
         {
             Description =
-                "Write every kicked vertex to <output>/<stem>.vertices.csv (giftag, vsync, TEX0, prim, screen XYZ, STQ, no-kick). Ground-truth extraction for cross-referencing post-VU1 geometry against source meshes."
+                CliHelp.Get("CLI.Help.GsDumpCommand.Create.dumpVerticesOption.Help")
         };
 
-        var command = new Command("gsdump", "Audit raw PCSX2 GS dumps with a pure C# GIF/GS parser and renderer");
+        var command = new Command("gsdump", CliHelp.Get("CLI.Help.GsDumpCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(pngOption);

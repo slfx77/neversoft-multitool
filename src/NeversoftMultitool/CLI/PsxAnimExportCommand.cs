@@ -16,121 +16,103 @@ public static class PsxAnimExportCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a PSX character file"
+            Description = CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Output .glb path (default: {stem}_animated.glb next to input)"
+            Description = CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.outputOption.Help")
         };
         var animOption = new Option<int>("--anim")
         {
-            Description = "Animation slot to embed (default: -1 = all)",
+            Description = CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.animOption.Help"),
             DefaultValueFactory = _ => -1
         };
         var animSourceOption = new Option<string?>("--anim-source")
         {
             Description =
-                "Optional external PSX animation bank to merge with the input character's embedded animations"
+                CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.animSourceOption.Help")
         };
         var fpsOption = new Option<float>("--fps")
         {
             Description =
-                "Frame rate for time-base conversion (default: 30, the engine's native rate — " +
-                "UpdateFrame advances one frame per 30Hz tick at the default mAnimSpeed of 1.0). " +
-                "Lower values slow the preview for inspection.",
+                CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.fpsOption.Help"),
             DefaultValueFactory = _ => new PsxAnimationOptions().Fps
         };
         var nameOption = new Option<string?>("--name")
         {
-            Description = "Override the default anim_N name (only valid with --anim N)"
+            Description = CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.nameOption.Help")
         };
         var noRotOption = new Option<bool>("--no-rot")
         {
-            Description = "Diagnostic: skip rotation tracks (bones keep bind rotation)"
+            Description = CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.noRotOption.Help")
         };
         var noTransOption = new Option<bool>("--no-trans")
         {
             Description =
-                "Diagnostic: skip translation tracks (bones keep bind placement). Translations " +
-                "are emitted by default per the engine fixed-point contract."
+                CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.noTransOption.Help")
         };
         var oneShotOption = new Option<bool>("--one-shot")
         {
             Description =
-                "Expand tween-compressed clips with the RunAnim one-shot end clamp (hold the last " +
-                "keyframe). Default is the CycleAnim loop expansion: the final tween interval blends " +
-                "toward frame 0 for a seamless loop, matching the engine's dominant character-anim mode."
+                CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.oneShotOption.Help")
         };
         var transBonesOption = new Option<string?>("--trans-bones")
         {
             Description =
-                "Diagnostic: only emit translation tracks for this comma/range " +
-                "bone list (for example 16 or 16-18)."
+                CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.transBonesOption.Help")
         };
         var transDivisorScaleOption = new Option<float>("--trans-divisor-scale")
         {
             Description =
-                "Diagnostic: multiply the contract translation divisor (the " +
-                "vertex ScaleDivisor). Default 1 per the engine fixed-point contract — anim s16 " +
-                "translations share the model-vertex unit; use 16 to reproduce the old " +
-                "double-shifted exports.",
+                CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.transDivisorScaleOption.Help"),
             DefaultValueFactory = _ => new PsxAnimationOptions().TranslationDivisorScale
         };
         var transAbsoluteOption = new Option<bool>("--trans-absolute")
         {
             Description =
-                "Emit PSX Tx/Ty/Tz as absolute node translations (default, " +
-                "matching the engine's SMatrix.t). Pass 'false' for the legacy frame-0-anchored " +
-                "bind-delta diagnostic.",
+                CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.transAbsoluteOption.Help"),
             DefaultValueFactory = _ => new PsxAnimationOptions().AbsoluteTranslation
         };
         var transEngineWorldOption = new Option<bool>("--trans-engine-world")
         {
             Description =
-                "Diagnostic: force the explicit engine-world translation path (compose like " +
-                "Decomp_GetAnimTransform, solve back to glTF locals). Engages automatically when " +
-                "an external bank's hierarchy differs from the character's."
+                CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.transEngineWorldOption.Help")
         };
         var rotComposeOption = new Option<string>("--rot-compose")
         {
-            Description = "Quaternion composition order: yxz (default), zxy, xyz, zyx, xzy, yzx",
+            Description = CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.rotComposeOption.Help"),
             DefaultValueFactory = _ => "yxz"
         };
         var rotScaleOption = new Option<float>("--rot-scale")
         {
             Description =
-                "Diagnostic: multiply decoded rotation angles before export (default: 1.0). " +
-                "Use values below 1.0 to test suspected rotation over-amplification.",
+                CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.rotScaleOption.Help"),
             DefaultValueFactory = _ => 1f
         };
         var legacyChainOption = new Option<bool>("--legacy-rot-chain")
         {
             Description =
-                "Diagnostic: emit raw local rotations and let glTF chain them (pre-piecewise-rigid behaviour). " +
-                "Use to A/B compare against the default piecewise-rigid composition that mirrors " +
-                "the THPS2 engine's Decomp_GetAnimTransform."
+                CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.legacyChainOption.Help")
         };
         var flatSkeletonOption = new Option<bool>("--psx-flat-skeleton")
         {
             Description =
-                "Diagnostic: emit PSX character joints as flat world-space body-part matrices instead " +
-                "of a parented glTF skeleton. This better matches the engine's per-part SMatrix renderer."
+                CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.flatSkeletonOption.Help")
         };
         var flatBonesOption = new Option<string?>("--psx-flat-bones")
         {
             Description =
-                "Diagnostic: emit only this comma/range bone list as flat root-side PSX body parts " +
-                "while leaving the rest of the skeleton parented."
+                CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.flatBonesOption.Help")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.verboseOption.Help")
         };
         var formatOption = MeshExportCliOptions.CreateFormatOption();
         var blenderHelperOption = MeshExportCliOptions.CreateBlenderHelperOption();
 
         var command = new Command("psx-anim-export",
-            "Export a PS1 character .psx as an animated .glb (one or all embedded animations)");
+            CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(animOption);

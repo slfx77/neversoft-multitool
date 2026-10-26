@@ -17,18 +17,18 @@ public static class ThugGameMidletCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-        { Description = "THUG GameMIDlet resource directory containing l0.bin–l6.bin, s.box and s.seq" };
+        { Description = CliHelp.Get("CLI.Help.ThugGameMidletCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for embedded PNGs, preserved metadata, skater sprites and animation steps",
+            Description = CliHelp.Get("CLI.Help.ThugGameMidletCommand.Create.output.Help"),
             DefaultValueFactory = _ => "TestOutput/thug-gamemidlet"
         };
         var command = new Command("thug-gamemidlet",
-            "Export THUG GameMIDlet embedded images and directional skater animation");
+            CliHelp.Get("CLI.Help.ThugGameMidletCommand.Create.command.Help"));
         var embeddedAudio = new Option<bool>("--embedded-audio")
         {
             Description =
-                "Also reconstruct original Nokia OTT tones from an audited adjacent h.class, with bytecode provenance"
+                CliHelp.Get("CLI.Help.ThugGameMidletCommand.Create.embeddedAudio.Help")
         };
         command.Arguments.Add(input);
         command.Options.Add(output);

@@ -12,21 +12,21 @@ public static class ColCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a COL collision file (.col.xbx, .col.ps2, .col.xen, *col.dat, .col) or directory"
+            Description = CliHelp.Get("CLI.Help.ColCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for .glb files",
+            Description = CliHelp.Get("CLI.Help.ColCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.ColCommand.Create.verboseOption.Help")
         };
         var formatOption = MeshExportCliOptions.CreateFormatOption();
         var blenderHelperOption = MeshExportCliOptions.CreateBlenderHelperOption();
 
-        var command = new Command("col", "Convert collision (.col) files to glTF (.glb) or Blender (.blend)");
+        var command = new Command("col", CliHelp.Get("CLI.Help.ColCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

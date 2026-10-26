@@ -13,19 +13,19 @@ public static class TrgCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to TRG file or directory containing TRG-like files"
+            Description = CliHelp.Get("CLI.Help.TrgCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for JSON files",
+            Description = CliHelp.Get("CLI.Help.TrgCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output (show per-file node counts and types)"
+            Description = CliHelp.Get("CLI.Help.TrgCommand.Create.verboseOption.Help")
         };
 
-        var command = new Command("trg", "Parse TRG level trigger/script files to JSON");
+        var command = new Command("trg", CliHelp.Get("CLI.Help.TrgCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

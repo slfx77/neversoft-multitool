@@ -15,10 +15,10 @@ public static partial class GbcGenericSpritesCommand
 
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Verified THPS1 or THPS2 GBC cartridge" };
-        var context = new Option<int?>("--context") { Description = "Optional preview context (THPS1: 0..4; THPS2: 0..216; default all)" };
-        var output = new Option<string?>("-o", "--output") { Description = "Output directory (default TestOutput/gbc-generic-sprites)" };
-        var command = new Command("gbc-generic-sprites", "Export source-bound THPS1/2 generic sprites, palette variants and original owners");
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcGenericSpritesCommand.Create.input.Help") };
+        var context = new Option<int?>("--context") { Description = CliHelp.Get("CLI.Help.GbcGenericSpritesCommand.Create.context.Help") };
+        var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.GbcGenericSpritesCommand.Create.output.Help") };
+        var command = new Command("gbc-generic-sprites", CliHelp.Get("CLI.Help.GbcGenericSpritesCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(context);
         command.Options.Add(output);

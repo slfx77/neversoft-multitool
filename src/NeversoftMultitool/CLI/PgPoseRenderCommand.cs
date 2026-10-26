@@ -11,21 +11,21 @@ public static class PgPoseRenderCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Original Proving Ground J2ME JAR" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.PgPoseRenderCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output") { DefaultValueFactory = _ => "TestOutput/pg-pose-render" };
-        var clip = new Option<int>("--clip") { Description = "Clip ID from pg-body" };
+        var clip = new Option<int>("--clip") { Description = CliHelp.Get("CLI.Help.PgPoseRenderCommand.Create.clip.Help") };
         var phase = new Option<int>("--phase")
-        { Description = "Native 16-bit clip phase; looping clips wrap and clamped clips clamp" };
+        { Description = CliHelp.Get("CLI.Help.PgPoseRenderCommand.Create.phase.Help") };
         var mirror = new Option<bool>("--mirror")
-        { Description = "Reflect the evaluated joints before selecting body cells" };
+        { Description = CliHelp.Get("CLI.Help.PgPoseRenderCommand.Create.mirror.Help") };
         var viewport = new Option<bool>("--viewport")
-        { Description = "Use the authored handset canvas; default preserves complete sprite bounds" };
-        var x = new Option<int>("--player-x") { Description = "Source player/path X position" };
-        var y = new Option<int>("--player-y") { Description = "Source player/path Y position" };
-        var cameraX = new Option<int>("--camera-x") { Description = "Source camera X position" };
-        var cameraY = new Option<int>("--camera-y") { Description = "Source camera Y position" };
+        { Description = CliHelp.Get("CLI.Help.PgPoseRenderCommand.Create.viewport.Help") };
+        var x = new Option<int>("--player-x") { Description = CliHelp.Get("CLI.Help.PgPoseRenderCommand.Create.x.Help") };
+        var y = new Option<int>("--player-y") { Description = CliHelp.Get("CLI.Help.PgPoseRenderCommand.Create.y.Help") };
+        var cameraX = new Option<int>("--camera-x") { Description = CliHelp.Get("CLI.Help.PgPoseRenderCommand.Create.cameraX.Help") };
+        var cameraY = new Option<int>("--camera-y") { Description = CliHelp.Get("CLI.Help.PgPoseRenderCommand.Create.cameraY.Help") };
         var command = new Command("pg-pose-render",
-            "Assemble a selected Proving Ground clip phase from original body cells");
+            CliHelp.Get("CLI.Help.PgPoseRenderCommand.Create.command.Help"));
         command.Arguments.Add(input);
         foreach (var option in new Option[] { output, clip, phase, mirror, viewport, x, y, cameraX, cameraY })
         {

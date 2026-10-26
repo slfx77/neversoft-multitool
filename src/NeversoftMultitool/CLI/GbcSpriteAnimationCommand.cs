@@ -26,22 +26,22 @@ public static class GbcSpriteAnimationCommand
 
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Verified THPS3 GBC cartridge" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcSpriteAnimationCommand.Create.input.Help") };
         var clip = new Option<string>("--clip")
-        { Required = true, Description = "Registered bank 5 clip address, decimal or 0x-prefixed hexadecimal" };
+        { Required = true, Description = CliHelp.Get("CLI.Help.GbcSpriteAnimationCommand.Create.clip.Help") };
         var context = new Option<int>("--context")
-        { Required = true, Description = "Explicit source artwork group 0..4; uses its default palette" };
+        { Required = true, Description = CliHelp.Get("CLI.Help.GbcSpriteAnimationCommand.Create.context.Help") };
         var rate = new Option<int>("--rate")
         {
             DefaultValueFactory = _ => 256,
-            Description = "Raw unsigned 8.8 increment 0..65535 per explicit update (default 256); no time unit implied"
+            Description = CliHelp.Get("CLI.Help.GbcSpriteAnimationCommand.Create.rate.Help")
         };
         var steps = new Option<int>("--steps")
-        { DefaultValueFactory = _ => 120, Description = "1..4096 explicit updates (default 120)" };
+        { DefaultValueFactory = _ => 120, Description = CliHelp.Get("CLI.Help.GbcSpriteAnimationCommand.Create.steps.Help") };
         var output = new Option<string?>("-o", "--output")
-        { Description = "Output directory (default TestOutput/gbc-sprite-animation)" };
+        { Description = CliHelp.Get("CLI.Help.GbcSpriteAnimationCommand.Create.output.Help") };
         var command = new Command("gbc-sprite-animation",
-            "Export untimed THPS3 sprite updates and source PNGs on a fixed canvas");
+            CliHelp.Get("CLI.Help.GbcSpriteAnimationCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(clip);
         command.Options.Add(context);

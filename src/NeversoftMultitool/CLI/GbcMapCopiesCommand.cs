@@ -23,10 +23,10 @@ public static class GbcMapCopiesCommand
 
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Verified THPS3 GBC cartridge" };
-        var context = new Option<int?>("--context") { Description = "Optional context 0..20; 0..19 are authored records, 20 is the complete level-2 descriptor sequence" };
-        var output = new Option<string?>("-o", "--output") { Description = "Output directory (default TestOutput/gbc-map-copies)" };
-        var command = new Command("gbc-map-copies", "Export THPS3 map-copy sources, resulting maps and isolated background previews");
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcMapCopiesCommand.Create.input.Help") };
+        var context = new Option<int?>("--context") { Description = CliHelp.Get("CLI.Help.GbcMapCopiesCommand.Create.context.Help") };
+        var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.GbcMapCopiesCommand.Create.output.Help") };
+        var command = new Command("gbc-map-copies", CliHelp.Get("CLI.Help.GbcMapCopiesCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(context);
         command.Options.Add(output);

@@ -12,21 +12,21 @@ public static class WgtCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a compiled v1/v2 .wgt.ps2 or v1 .wgt.xbx file or directory"
+            Description = CliHelp.Get("CLI.Help.WgtCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for inspection JSON files",
+            Description = CliHelp.Get("CLI.Help.WgtCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Show per-file platform and vertex count"
+            Description = CliHelp.Get("CLI.Help.WgtCommand.Create.verboseOption.Help")
         };
 
         var command = new Command(
             "wgt",
-            "Inspect compiled PS2 WGT v1/v2 or Xbox WGT v1 mesh-scaling metadata as JSON (does not alter geometry)");
+            CliHelp.Get("CLI.Help.WgtCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

@@ -11,37 +11,37 @@ public static class DdmCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to directory containing .ddm files, or parent directory with --all"
+            Description = CliHelp.Get("CLI.Help.DdmCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for glTF (.glb) files",
+            Description = CliHelp.Get("CLI.Help.DdmCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput/DDM"
         };
         var texturesOption = new Option<string>("-t", "--textures")
         {
-            Description = "Path to directory with extracted DDX textures (PNG) for material binding"
+            Description = CliHelp.Get("CLI.Help.DdmCommand.Create.texturesOption.Help")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.DdmCommand.Create.verboseOption.Help")
         };
         var ddxOption = new Option<string>("-d", "--ddx")
         {
-            Description = "Path to DDX texture archive directory for material binding"
+            Description = CliHelp.Get("CLI.Help.DdmCommand.Create.ddxOption.Help")
         };
         var allOption = new Option<bool>("--all")
         {
-            Description = "Process all level subdirectories under the given parent directory"
+            Description = CliHelp.Get("CLI.Help.DdmCommand.Create.allOption.Help")
         };
         var psxOption = new Option<string>("-p", "--psx")
         {
-            Description = "Path to PSX layout file or directory for placed level assembly"
+            Description = CliHelp.Get("CLI.Help.DdmCommand.Create.psxOption.Help")
         };
         var formatOption = MeshExportCliOptions.CreateFormatOption();
         var blenderHelperOption = MeshExportCliOptions.CreateBlenderHelperOption();
 
-        var command = new Command("ddm", "Convert DDM mesh files to glTF (.glb) or Blender (.blend)");
+        var command = new Command("ddm", CliHelp.Get("CLI.Help.DdmCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(texturesOption);

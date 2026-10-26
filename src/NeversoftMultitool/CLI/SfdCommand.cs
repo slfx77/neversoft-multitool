@@ -28,20 +28,20 @@ public static class SfdCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to directory containing video files (.sfd, .pss, .bik, .bik.xen, .pmf, .tgr, .smo)"
+            Description = CliHelp.Get("CLI.Help.SfdCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for converted MP4 files",
+            Description = CliHelp.Get("CLI.Help.SfdCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.SfdCommand.Create.verboseOption.Help")
         };
 
         var command = new Command("sfd",
-            "Convert video files to MP4 (SFD/BIK via ffmpeg, PSS with ADS audio extraction)");
+            CliHelp.Get("CLI.Help.SfdCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

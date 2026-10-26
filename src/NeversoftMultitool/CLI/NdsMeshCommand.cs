@@ -23,36 +23,32 @@ public static class NdsMeshCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "A DS cart (.nds) or its GOB container (.gob, beside its .gfc)"
+            Description = CliHelp.Get("CLI.Help.NdsMeshCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Output directory for the converted models"
+            Description = CliHelp.Get("CLI.Help.NdsMeshCommand.Create.outputOption.Help")
         };
         var limitOption = new Option<int>("--limit")
         {
-            Description = "Convert at most this many models (0 = all)",
+            Description = CliHelp.Get("CLI.Help.NdsMeshCommand.Create.limitOption.Help"),
             DefaultValueFactory = _ => 0
         };
-        var verboseOption = new Option<bool>("-v", "--verbose") { Description = "List each model" };
+        var verboseOption = new Option<bool>("-v", "--verbose") { Description = CliHelp.Get("CLI.Help.NdsMeshCommand.Create.verboseOption.Help") };
         var animationsOption = new Option<bool>("--animations")
         {
-            Description = "Bake each model's animation clips (Sk8land's indexed clip library) "
-                          + "into skinned, animated glTF"
+            Description = CliHelp.Get("CLI.Help.NdsMeshCommand.Create.animationsOption.Help")
         };
         var levelsOption = new Option<bool>("--levels")
         {
-            Description = "Composite each multi-piece model set into one level glTF "
-                          + "(pieces are authored in world space and simply merge)"
+            Description = CliHelp.Get("CLI.Help.NdsMeshCommand.Create.levelsOption.Help")
         };
         var collisionOverlayOption = new Option<bool>("--collision-overlay")
         {
-            Description = "With --levels, include each cart-named level's exact same-container "
-                          + "LWC collision world as a translucent debug overlay. Off by default; "
-                          + "missing, ambiguous, malformed, or name/CRC-mismatched peers are ignored."
+            Description = CliHelp.Get("CLI.Help.NdsMeshCommand.Create.collisionOverlayOption.Help")
         };
 
-        var command = new Command("nds-mesh", "Convert Nintendo DS (Vicarious Visions) models to glTF");
+        var command = new Command("nds-mesh", CliHelp.Get("CLI.Help.NdsMeshCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(limitOption);

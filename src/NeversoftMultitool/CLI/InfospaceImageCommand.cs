@@ -12,10 +12,10 @@ public static class InfospaceImageCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-        { Description = "P8/PG J2ME JAR, res*.raw archive, or extracted packed image bank" };
+        { Description = CliHelp.Get("CLI.Help.InfospaceImageCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
-        { Description = "PNG and metadata output directory", DefaultValueFactory = _ => "TestOutput" };
-        var command = new Command("j2me-images", "Extract P8/PG packed indexed image banks as PNG and metadata");
+        { Description = CliHelp.Get("CLI.Help.InfospaceImageCommand.Create.output.Help"), DefaultValueFactory = _ => "TestOutput" };
+        var command = new Command("j2me-images", CliHelp.Get("CLI.Help.InfospaceImageCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.SetAction((result, token) =>

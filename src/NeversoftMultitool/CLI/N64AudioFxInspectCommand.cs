@@ -17,21 +17,21 @@ public static class N64AudioFxInspectCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a Sound Tools BFX file or supported big-endian .z64 ROM"
+            Description = CliHelp.Get("CLI.Help.N64AudioFxInspectCommand.Create.inputArgument.Help")
         };
         var pointerOption = new Option<string?>("--pointer")
         {
-            Description = "Explicit PTR path (required for a standalone BFX input)"
+            Description = CliHelp.Get("CLI.Help.N64AudioFxInspectCommand.Create.pointerOption.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output BFX inspection JSON path",
+            Description = CliHelp.Get("CLI.Help.N64AudioFxInspectCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => Path.Combine("TestOutput", "n64-sound-tools-fx.json")
         };
 
         var command = new Command(
             "n64-audio-fx-inspect",
-            "Inspect N64 Sound Tools BFX initial events and initial-wave-to-PTR bindings as JSON");
+            CliHelp.Get("CLI.Help.N64AudioFxInspectCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(pointerOption);
         command.Options.Add(outputOption);

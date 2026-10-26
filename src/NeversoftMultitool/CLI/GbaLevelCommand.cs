@@ -16,17 +16,17 @@ public static class GbaLevelCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a supported Tony Hawk GBA ROM"
+            Description = CliHelp.Get("CLI.Help.GbaLevelCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Output directory for reconstructed PNGs or Downhill Jam GLBs"
+            Description = CliHelp.Get("CLI.Help.GbaLevelCommand.Create.outputOption.Help")
         };
-        var verboseOption = new Option<bool>("-v", "--verbose") { Description = "List each level" };
+        var verboseOption = new Option<bool>("-v", "--verbose") { Description = CliHelp.Get("CLI.Help.GbaLevelCommand.Create.verboseOption.Help") };
 
         var command = new Command(
             "gba-level",
-            "Reconstruct isometric level PNGs or export Downhill Jam polygon courses to GLB");
+            CliHelp.Get("CLI.Help.GbaLevelCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

@@ -16,11 +16,11 @@ public static class ChkRenameCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Root directory to scan for hash-named *.CHK files"
+            Description = CliHelp.Get("CLI.Help.ChkRenameCommand.Create.inputArgument.Help")
         };
 
         var command = new Command("chk-rename",
-            "Rename Project 8 PS3's hash-named *.CHK files in-place to their proven names");
+            CliHelp.Get("CLI.Help.ChkRenameCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
 
         command.SetAction((parseResult, cancellationToken) =>

@@ -10,21 +10,21 @@ public static class PsxMeshCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a PSX file or directory containing PSX files"
+            Description = CliHelp.Get("CLI.Help.PsxMeshCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for glTF (.glb) files",
+            Description = CliHelp.Get("CLI.Help.PsxMeshCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput/PsxMesh"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.PsxMeshCommand.Create.verboseOption.Help")
         };
         var formatOption = MeshExportCliOptions.CreateFormatOption();
         var blenderHelperOption = MeshExportCliOptions.CreateBlenderHelperOption();
 
-        var command = new Command("psx-mesh", "Convert PSX model files to glTF (.glb) or Blender (.blend)");
+        var command = new Command("psx-mesh", CliHelp.Get("CLI.Help.PsxMeshCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

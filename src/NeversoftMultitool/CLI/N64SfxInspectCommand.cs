@@ -22,17 +22,17 @@ public static class N64SfxInspectCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a raw N64 SFX cue table or supported big-endian .z64 ROM"
+            Description = CliHelp.Get("CLI.Help.N64SfxInspectCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output aggregate raw-cue inspection JSON path",
+            Description = CliHelp.Get("CLI.Help.N64SfxInspectCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => Path.Combine("TestOutput", "n64-sfx-cues.json")
         };
 
         var command = new Command(
             "n64-sfx-inspect",
-            "Inspect strict raw N64 SFX cue tables as JSON (exact compiled THPS2/THPS3/Spider-Man alias targets and state choices where proven; no playback)");
+            CliHelp.Get("CLI.Help.N64SfxInspectCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.SetAction((parseResult, cancellationToken) =>

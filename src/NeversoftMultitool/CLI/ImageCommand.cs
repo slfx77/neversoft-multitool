@@ -11,15 +11,15 @@ public static class ImageCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "PNG/BMP/static GIF file, folder, or game archive" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ImageCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
-            Description = "Output directory; preserves source folders and nested archive names",
+            Description = CliHelp.Get("CLI.Help.ImageCommand.Create.output.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
-        var verbose = new Option<bool>("-v", "--verbose") { Description = "Show each exported image" };
+        var verbose = new Option<bool>("-v", "--verbose") { Description = CliHelp.Get("CLI.Help.ImageCommand.Create.verbose.Help") };
         var command = new Command("image",
-            "Decode PNG/BMP/static GIF images and export them as PNG, including images inside JAR resource bundles");
+            CliHelp.Get("CLI.Help.ImageCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(verbose);

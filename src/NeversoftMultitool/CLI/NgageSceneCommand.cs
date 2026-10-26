@@ -16,18 +16,18 @@ public static class NgageSceneCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-        { Description = "N-Gage game_data.dz or its extracted resource directory" };
+        { Description = CliHelp.Get("CLI.Help.NgageSceneCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output") { DefaultValueFactory = _ => "TestOutput/ngage-scenes" };
         var root = new Option<string?>("--root")
-        { Description = "Available geometry member, such as SkVen_2.psx; default all 22 regions" };
+        { Description = CliHelp.Get("CLI.Help.NgageSceneCommand.Create.root.Help") };
         var players = new Option<int>("--players")
-        { DefaultValueFactory = _ => 1, Description = "Explicit native player count, 1 or 2" };
+        { DefaultValueFactory = _ => 1, Description = CliHelp.Get("CLI.Help.NgageSceneCommand.Create.players.Help") };
         var mode = new Option<int>("--mode")
         {
             DefaultValueFactory = _ => 0,
-            Description = "Raw native mode value; mode 10 uses AUTOEXEC even with two players"
+            Description = CliHelp.Get("CLI.Help.NgageSceneCommand.Create.mode.Help")
         };
-        var command = new Command("ngage-scene", "Export N-Gage authored scenes with explicit startup-bank state");
+        var command = new Command("ngage-scene", CliHelp.Get("CLI.Help.NgageSceneCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(root);

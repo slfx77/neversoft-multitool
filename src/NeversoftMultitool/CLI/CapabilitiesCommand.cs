@@ -1,6 +1,5 @@
 using System.CommandLine;
 using NeversoftMultitool.Core;
-using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.CLI;
@@ -21,7 +20,7 @@ public static class CapabilitiesCommand
     /// <remarks>The action leaves either destination open and forwards the original invocation token.</remarks>
     internal static Command Create(Stream? output)
     {
-        var catalog = ExploreStrings.Create();
+        var catalog = CliHelp.Catalog;
         var command = new Command(CommandName, catalog.GetString("CLI.Capabilities.Description"));
         command.SetAction((_, cancellationToken) => RunAsync(output, cancellationToken));
         return command;

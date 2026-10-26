@@ -10,13 +10,13 @@ public static class P8PoseCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Original Project 8 J2ME JAR" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.P8PoseCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
             DefaultValueFactory = _ => "TestOutput/p8-poses",
-            Description = "Packed poses, clip keys, path timing/motion and original resources"
+            Description = CliHelp.Get("CLI.Help.P8PoseCommand.Create.output.Help")
         };
-        var command = new Command("p8-poses", "Export Project 8 joint codes, clips and authored path timing/motion");
+        var command = new Command("p8-poses", CliHelp.Get("CLI.Help.P8PoseCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.SetAction((result, token) =>

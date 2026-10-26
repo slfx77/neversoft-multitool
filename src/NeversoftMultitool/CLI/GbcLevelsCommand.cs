@@ -15,10 +15,10 @@ public static class GbcLevelsCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Verified Tony Hawk GBC cartridge" };
-        var output = new Option<string?>("-o", "--output") { Description = "Output directory" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.input.Help") };
+        var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.output.Help") };
         var command = new Command("gbc-levels",
-            "Export initial GBC level backgrounds and native sources; THPS3 also includes collision diagnostics");
+            CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.SetAction((result, token) =>

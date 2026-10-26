@@ -18,21 +18,21 @@ public static class N64AudioInspectCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a Sound Tools PTR file or supported big-endian .z64 ROM"
+            Description = CliHelp.Get("CLI.Help.N64AudioInspectCommand.Create.inputArgument.Help")
         };
         var waveOption = new Option<string?>("--wave")
         {
-            Description = "Explicit paired WBK path (required for a standalone PTR input)"
+            Description = CliHelp.Get("CLI.Help.N64AudioInspectCommand.Create.waveOption.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output inspection JSON path",
+            Description = CliHelp.Get("CLI.Help.N64AudioInspectCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => Path.Combine("TestOutput", "n64-sound-tools.json")
         };
 
         var command = new Command(
             "n64-audio-inspect",
-            "Inspect a paired N64 Sound Tools PTR/WBK bank as JSON (no audio decode)");
+            CliHelp.Get("CLI.Help.N64AudioInspectCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(waveOption);
         command.Options.Add(outputOption);

@@ -15,10 +15,10 @@ public static partial class GbcBitmapsCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Supported THPS1, THPS2 or THPS3 GBC cartridge" };
-        var output = new Option<string?>("-o", "--output") { Description = "Output directory" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcBitmapsCommand.Create.input.Help") };
+        var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.GbcBitmapsCommand.Create.output.Help") };
         var command = new Command("gbc-bitmaps",
-            "Export source-proven GBC bitmap backgrounds as PNG with native graphics and metadata");
+            CliHelp.Get("CLI.Help.GbcBitmapsCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.SetAction((result, token) =>

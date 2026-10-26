@@ -22,23 +22,23 @@ public static class ZodiacModelCommand
 
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "THSL.dat, modldata.lvc or its decoded .bin bank" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ZodiacModelCommand.Create.input.Help") };
         var output = new Option<string?>("-o", "--output")
-        { Description = "Output directory for GLB, S3D payloads and manifest" };
-        var index = new Option<int?>("--index") { Description = "One model index; default exports every model" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacModelCommand.Create.output.Help") };
+        var index = new Option<int?>("--index") { Description = CliHelp.Get("CLI.Help.ZodiacModelCommand.Create.index.Help") };
         var clip = new Option<int?>("--clip")
-        { Description = "Export one animation clip; defaults to model 0 when --index is omitted" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacModelCommand.Create.clip.Help") };
         var fps = new Option<float>("--fps")
-        { Description = "Animation ticks per second (export policy; default 60)", DefaultValueFactory = _ => 60f };
+        { Description = CliHelp.Get("CLI.Help.ZodiacModelCommand.Create.fps.Help"), DefaultValueFactory = _ => 60f };
         var textures = new Option<string?>("--textures")
-        { Description = "Companion textures.lvc or decoded bank; THSL.dat supplies it automatically" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacModelCommand.Create.textures.Help") };
         var outfit = new Option<int?>("--outfit")
-        { Description = "Native full-outfit record 0..35 for rider model 0; default 0 (Hawk)" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacModelCommand.Create.outfit.Help") };
         var board = new Option<int?>("--board")
-        { Description = "Native board record 0..189 (owner*10 + local index); default 0 (Hawk board 1)" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacModelCommand.Create.board.Help") };
         var pages = new Option<bool>("--texture-pages")
-        { Description = "Also export 64x64 indexed pages and 128x128 direct-colour overlays as PNG" };
-        var command = new Command("zodiac-model", "Export Zodiac THPS4 models and morph animation clips to GLB");
+        { Description = CliHelp.Get("CLI.Help.ZodiacModelCommand.Create.pages.Help") };
+        var command = new Command("zodiac-model", CliHelp.Get("CLI.Help.ZodiacModelCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(index);

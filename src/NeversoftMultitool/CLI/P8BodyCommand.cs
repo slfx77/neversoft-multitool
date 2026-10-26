@@ -11,14 +11,14 @@ public static class P8BodyCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Original Project 8 J2ME JAR" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.P8BodyCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
             DefaultValueFactory = _ => "TestOutput/p8-sprites",
-            Description = "Body-part atlases, inclusive cropped cells and selection/anchor metadata output directory"
+            Description = CliHelp.Get("CLI.Help.P8BodyCommand.Create.output.Help")
         };
         var command = new Command("p8-sprites",
-            "Export Project 8 J2ME body-part sprite cells and their native rotation anchors");
+            CliHelp.Get("CLI.Help.P8BodyCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.SetAction((result, token) =>

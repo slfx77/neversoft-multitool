@@ -14,29 +14,29 @@ public static class MascotModelCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "An MBAC model or a directory of extracted models" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.MascotModelCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
             DefaultValueFactory = _ => "TestOutput/mascot-models",
-            Description = "GLB and raw source metadata directory"
+            Description = CliHelp.Get("CLI.Help.MascotModelCommand.Create.output.Help")
         };
         var texture = new Option<string?>("--texture")
-        { Description = "Explicit 8-bit BMP texture for one model; no filename binding is inferred" };
+        { Description = CliHelp.Get("CLI.Help.MascotModelCommand.Create.texture.Help") };
         var mask = new Option<uint>("--pattern-mask")
         {
             DefaultValueFactory = _ => 0,
-            Description = "Visible pattern bits; 0 keeps the unconditional pattern, bit i enables pattern i"
+            Description = CliHelp.Get("CLI.Help.MascotModelCommand.Create.mask.Help")
         };
         var action = new Option<string?>("--action")
-        { Description = "Explicit MTRA binding for one model; export one source-frame pose" };
+        { Description = CliHelp.Get("CLI.Help.MascotModelCommand.Create.action.Help") };
         var actionIndex = new Option<int>("--action-index")
-        { DefaultValueFactory = _ => 0, Description = "MTRA action index (default 0)" };
+        { DefaultValueFactory = _ => 0, Description = CliHelp.Get("CLI.Help.MascotModelCommand.Create.actionIndex.Help") };
         var frame = new Option<double?>("--frame")
         {
-            Description = "Inclusive MTRA source-frame position, including fractions (default 0); this is not seconds"
+            Description = CliHelp.Get("CLI.Help.MascotModelCommand.Create.frame.Help")
         };
         var command = new Command("mascot-model",
-            "Export Mascot Capsule MBAC models or explicit MTRA poses in source model coordinates");
+            CliHelp.Get("CLI.Help.MascotModelCommand.Create.command.Help"));
         command.Arguments.Add(input);
         foreach (var option in new Option[] { output, texture, mask, action, actionIndex, frame })
         {

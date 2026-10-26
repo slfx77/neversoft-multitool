@@ -20,20 +20,20 @@ public static class GbaLevelEntitiesCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a Tony Hawk's Pro Skater 2 GBA ROM"
+            Description = CliHelp.Get("CLI.Help.GbaLevelEntitiesCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Output path for the inspection JSON"
+            Description = CliHelp.Get("CLI.Help.GbaLevelEntitiesCommand.Create.outputOption.Help")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "List each level's record and count"
+            Description = CliHelp.Get("CLI.Help.GbaLevelEntitiesCommand.Create.verboseOption.Help")
         };
 
         var command = new Command(
             "gba-level-entities",
-            "Inspect THPS2 GBA's per-level entity tables (structure only, not decoded)");
+            CliHelp.Get("CLI.Help.GbaLevelEntitiesCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

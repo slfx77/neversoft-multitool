@@ -11,19 +11,19 @@ public static class PvrCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a .pvr file or directory containing .pvr files"
+            Description = CliHelp.Get("CLI.Help.PvrCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for converted PNG files",
+            Description = CliHelp.Get("CLI.Help.PvrCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.PvrCommand.Create.verboseOption.Help")
         };
 
-        var command = new Command("pvr", "Convert Dreamcast PVR texture files to PNG");
+        var command = new Command("pvr", CliHelp.Get("CLI.Help.PvrCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

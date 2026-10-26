@@ -13,19 +13,19 @@ public static class QbCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to QB file or directory containing QB-like files"
+            Description = CliHelp.Get("CLI.Help.QbCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for decompiled .q files",
+            Description = CliHelp.Get("CLI.Help.QbCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output (show per-file script/global counts)"
+            Description = CliHelp.Get("CLI.Help.QbCommand.Create.verboseOption.Help")
         };
 
-        var command = new Command("qb", "Decompile QB compiled script files to source text (.q)");
+        var command = new Command("qb", CliHelp.Get("CLI.Help.QbCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

@@ -11,45 +11,45 @@ public static class GbcCollisionCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Verified THPS3 GBC cartridge" };
-        var level = new Option<int>("--level") { Required = true, Description = "Native level selector 0..8" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcCollisionCommand.Create.input.Help") };
+        var level = new Option<int>("--level") { Required = true, Description = CliHelp.Get("CLI.Help.GbcCollisionCommand.Create.level.Help") };
         var x = new Option<int>("--x")
         {
             Required = true,
-            Description = "16-bit x, 0..65535: map coordinates by default, world coordinates with --vertical"
+            Description = CliHelp.Get("CLI.Help.GbcCollisionCommand.Create.x.Help")
         };
         var y = new Option<int>("--y")
         {
             Required = true,
-            Description = "16-bit y, 0..65535: map coordinates by default, world coordinates with --vertical"
+            Description = CliHelp.Get("CLI.Help.GbcCollisionCommand.Create.y.Help")
         };
         var vertical = new Option<bool>("--vertical")
         {
-            Description = "Run original 6619 vertical search from world coordinates, clearing its native sticky flags"
+            Description = CliHelp.Get("CLI.Help.GbcCollisionCommand.Create.vertical.Help")
         };
         var spanPosition = new Option<bool>("--span-position")
         {
             Description =
-                "Evaluate original span position from the vertical-search anchor and explicit world x/y; requires --vertical, does not advance movement"
+                CliHelp.Get("CLI.Help.GbcCollisionCommand.Create.spanPosition.Help")
         };
         var maxSteps = new Option<int?>("--max-steps")
-        { Description = "Vertical search lookup/mask limit, 1..4096 (default 512); requires --vertical" };
+        { Description = CliHelp.Get("CLI.Help.GbcCollisionCommand.Create.maxSteps.Help") };
         var height = new Option<int?>("--height-reduction")
-        { Description = "Native D812 u16: lookup ymax=height*16-1-D812; default 0 queries the full initial map" };
+        { Description = CliHelp.Get("CLI.Help.GbcCollisionCommand.Create.height.Help") };
         var plane = new Option<int?>("--active-plane")
-        { Description = "Native D7D0 byte, 0..255; classifier compares its low 2 bits; default 0" };
-        var cc = new Option<int?>("--flag-cc") { Description = "Input sticky D7CC byte, 0..255; default 0" };
-        var cd = new Option<int?>("--flag-cd") { Description = "Input sticky D7CD byte, 0..255; default 0" };
+        { Description = CliHelp.Get("CLI.Help.GbcCollisionCommand.Create.plane.Help") };
+        var cc = new Option<int?>("--flag-cc") { Description = CliHelp.Get("CLI.Help.GbcCollisionCommand.Create.cc.Help") };
+        var cd = new Option<int?>("--flag-cd") { Description = CliHelp.Get("CLI.Help.GbcCollisionCommand.Create.cd.Help") };
         var ce = new Option<int?>("--flag-ce")
         {
             Description =
-                "Input sticky D7CE byte, 0..255; default 0; query does not apply 6619's separate initial latch"
+                CliHelp.Get("CLI.Help.GbcCollisionCommand.Create.ce.Help")
         };
-        var d1 = new Option<int?>("--flag-d1") { Description = "Input sticky D7D1 byte, 0..255; default 0" };
+        var d1 = new Option<int?>("--flag-d1") { Description = CliHelp.Get("CLI.Help.GbcCollisionCommand.Create.d1.Help") };
         var output = new Option<string?>("-o", "--output")
-        { Description = "JSON output file (default TestOutput/gbc-collision/gbc-collision.json)" };
+        { Description = CliHelp.Get("CLI.Help.GbcCollisionCommand.Create.output.Help") };
         var command = new Command("gbc-collision",
-            "Inspect THPS3 GBC collision queries or vertical searches with source metadata and span anchors");
+            CliHelp.Get("CLI.Help.GbcCollisionCommand.Create.command.Help"));
         command.Arguments.Add(input);
         foreach (var option in new Option[]
                      { level, x, y, height, plane, cc, cd, ce, d1, vertical, maxSteps, spanPosition, output })

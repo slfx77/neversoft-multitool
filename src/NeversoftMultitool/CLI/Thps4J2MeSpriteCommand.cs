@@ -12,14 +12,14 @@ public static class Thps4J2MeSpriteCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "THPS4 J2ME BOX file or its resource directory" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.Thps4J2MeSpriteCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for sprites, animation frames and metadata",
+            Description = CliHelp.Get("CLI.Help.Thps4J2MeSpriteCommand.Create.output.Help"),
             DefaultValueFactory = _ => "TestOutput/thps4-j2me-sprites"
         };
         var command = new Command("thps4-j2me-sprites",
-            "Export THPS4 J2ME BOX/SEQ sprites and ordered animation frames");
+            CliHelp.Get("CLI.Help.Thps4J2MeSpriteCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.SetAction((result, token) =>

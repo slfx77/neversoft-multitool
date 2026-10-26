@@ -14,15 +14,15 @@ public static class ZodiacNativeCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Tony Hawk 4.prc from the Zodiac release" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ZodiacNativeCommand.Create.input.Help") };
         var output = new Option<string?>("-o", "--output")
-        { Description = "Output directory for native records, masks and source manifest" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacNativeCommand.Create.output.Help") };
         var sceneArt = new Option<string?>("--scene-art")
         {
-            Description = "Optional matching THSL.dat: export eight original scene PNGs with source-projected rail SVGs"
+            Description = CliHelp.Get("CLI.Help.ZodiacNativeCommand.Create.sceneArt.Help")
         };
         var command = new Command("zodiac-native",
-            "Export verified Zodiac collision/rail data and occlusion masks from its PRC");
+            CliHelp.Get("CLI.Help.ZodiacNativeCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(sceneArt);

@@ -12,21 +12,21 @@ public static class ThawGraphCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-        { Description = "THAW J2ME game.0 with every numeric companion alongside it" };
+        { Description = CliHelp.Get("CLI.Help.ThawGraphCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for original members, graph provenance and supported PNG/media payloads",
+            Description = CliHelp.Get("CLI.Help.ThawGraphCommand.Create.output.Help"),
             DefaultValueFactory = _ => "TestOutput/thaw-graph"
         };
         var resolve = new Option<bool>("--resolve")
-        { Description = "Resolve exact external root tables using the adjacent audited i.class profile" };
+        { Description = CliHelp.Get("CLI.Help.ThawGraphCommand.Create.resolve.Help") };
         var language = new Option<int>("--language-code")
         {
-            Description = "Native language selector 3–8 for resolved tables (7 selects members 10/11)",
+            Description = CliHelp.Get("CLI.Help.ThawGraphCommand.Create.language.Help"),
             DefaultValueFactory = _ => 7
         };
         var command = new Command("thaw-graph",
-            "Export supported THAW J2ME graphs and retain explicit unresolved-member reports");
+            CliHelp.Get("CLI.Help.ThawGraphCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(resolve);

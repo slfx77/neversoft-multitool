@@ -22,74 +22,74 @@ public static class PsxAnimTraceCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to the target PSX character file"
+            Description = CliHelp.Get("CLI.Help.PsxAnimTraceCommand.Create.inputArgument.Help")
         };
         var animSourceOption = new Option<string?>("--anim-source")
         {
-            Description = "Optional external PSX animation bank"
+            Description = CliHelp.Get("CLI.Help.PsxAnimTraceCommand.Create.animSourceOption.Help")
         };
         var animOption = new Option<int>("--anim")
         {
-            Description = "Animation slot to decode",
+            Description = CliHelp.Get("CLI.Help.PsxAnimTraceCommand.Create.animOption.Help"),
             DefaultValueFactory = _ => 0
         };
         var frameOption = new Option<int>("--frame")
         {
-            Description = "Frame to trace",
+            Description = CliHelp.Get("CLI.Help.PsxAnimTraceCommand.Create.frameOption.Help"),
             DefaultValueFactory = _ => 0
         };
         var fpsOption = new Option<float>("--fps")
         {
-            Description = "Frame rate used to map frame to GLB time",
+            Description = CliHelp.Get("CLI.Help.PsxAnimTraceCommand.Create.fpsOption.Help"),
             DefaultValueFactory = _ => PsxAnimationBank.DefaultPreviewFps
         };
         var bonesOption = new Option<string?>("--bones")
         {
-            Description = "Comma/range bone list to print (default: 0,1,4,16-18)"
+            Description = CliHelp.Get("CLI.Help.PsxAnimTraceCommand.Create.bonesOption.Help")
         };
         var glbOption = new Option<string?>("--glb")
         {
-            Description = "Optional exported GLB to sample at the same frame time"
+            Description = CliHelp.Get("CLI.Help.PsxAnimTraceCommand.Create.glbOption.Help")
         };
         var glbAnimOption = new Option<int>("--glb-anim")
         {
-            Description = "GLB animation index to sample",
+            Description = CliHelp.Get("CLI.Help.PsxAnimTraceCommand.Create.glbAnimOption.Help"),
             DefaultValueFactory = _ => 0
         };
         var transDivisorScaleOption = new Option<float>("--trans-divisor-scale")
         {
             Description =
-                "Exporter translation divisor multiplier to trace. Defaults to the current PSX animation option.",
+                CliHelp.Get("CLI.Help.PsxAnimTraceCommand.Create.transDivisorScaleOption.Help"),
             DefaultValueFactory = _ => new PsxAnimationOptions().TranslationDivisorScale
         };
         var rotComposeOption = new Option<string>("--rot-compose")
         {
-            Description = "Quaternion composition order: yxz (default), zxy, xyz, zyx, xzy, yzx",
+            Description = CliHelp.Get("CLI.Help.PsxAnimTraceCommand.Create.rotComposeOption.Help"),
             DefaultValueFactory = _ => "yxz"
         };
         var rotScaleOption = new Option<float>("--rot-scale")
         {
-            Description = "Diagnostic multiplier applied to decoded rotation angles",
+            Description = CliHelp.Get("CLI.Help.PsxAnimTraceCommand.Create.rotScaleOption.Help"),
             DefaultValueFactory = _ => 1f
         };
         var flatSkeletonOption = new Option<bool>("--psx-flat-skeleton")
         {
             Description =
-                "Trace against the diagnostic flat PSX skeleton representation used by psx-anim-export."
+                CliHelp.Get("CLI.Help.PsxAnimTraceCommand.Create.flatSkeletonOption.Help")
         };
         var flatBonesOption = new Option<string?>("--psx-flat-bones")
         {
             Description =
-                "Trace against a partial-flat PSX skeleton using this comma/range bone list."
+                CliHelp.Get("CLI.Help.PsxAnimTraceCommand.Create.flatBonesOption.Help")
         };
         var vertexBoundsOption = new Option<bool>("--vertex-bounds")
         {
             Description =
-                "Print per-bone mesh vertex bounds for GLB skinning and PSX-style body-part transforms."
+                CliHelp.Get("CLI.Help.PsxAnimTraceCommand.Create.vertexBoundsOption.Help")
         };
 
         var command = new Command("psx-anim-trace",
-            "Trace PSX animation bone transforms against exporter and optional GLB output");
+            CliHelp.Get("CLI.Help.PsxAnimTraceCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(animSourceOption);
         command.Options.Add(animOption);

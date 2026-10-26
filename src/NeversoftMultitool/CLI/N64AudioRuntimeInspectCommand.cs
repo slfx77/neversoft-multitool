@@ -17,19 +17,18 @@ public static class N64AudioRuntimeInspectCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to an evidence-matched audited big-endian Edge of Reality .z64 ROM"
+            Description = CliHelp.Get("CLI.Help.N64AudioRuntimeInspectCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output ROM-global Sound Tools runtime profile JSON path",
+            Description = CliHelp.Get("CLI.Help.N64AudioRuntimeInspectCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => Path.Combine(
                 "TestOutput", "n64-sound-tools-runtime-profile.json")
         };
 
         var command = new Command(
             "n64-audio-runtime-inspect",
-            "Inspect the ROM-global Sound Tools mixer/output profile as JSON " +
-            "(not a per-wave or cue rate)");
+            CliHelp.Get("CLI.Help.N64AudioRuntimeInspectCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.SetAction((parseResult, cancellationToken) =>

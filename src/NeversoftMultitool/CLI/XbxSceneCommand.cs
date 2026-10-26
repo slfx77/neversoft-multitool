@@ -11,32 +11,32 @@ public static class XbxSceneCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to an Xbox/PC scene file (.skin.xbx, .mdl.xbx) or directory"
+            Description = CliHelp.Get("CLI.Help.XbxSceneCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for exported mesh files",
+            Description = CliHelp.Get("CLI.Help.XbxSceneCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var texPathOption = new Option<string?>("--tex")
         {
-            Description = "Explicit TEX file or directory to use for texture lookup"
+            Description = CliHelp.Get("CLI.Help.XbxSceneCommand.Create.texPathOption.Help")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.XbxSceneCommand.Create.verboseOption.Help")
         };
         var coordinateScaleOption = new Option<float>("--coordinate-scale", "--scale")
         {
             Description =
-                "Multiply exported coordinates by this positive scale. Use 0.01 for scaled worldzone Blender inspection.",
+                CliHelp.Get("CLI.Help.XbxSceneCommand.Create.coordinateScaleOption.Help"),
             DefaultValueFactory = _ => 1f
         };
         var formatOption = MeshExportCliOptions.CreateFormatOption();
         var blenderHelperOption = MeshExportCliOptions.CreateBlenderHelperOption();
 
         var command = new Command("xbxscene",
-            "Convert Xbox/PC scene files (SKIN/MDL) to glTF (.glb) or Blender (.blend) - THUG2 + THAW");
+            CliHelp.Get("CLI.Help.XbxSceneCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(texPathOption);

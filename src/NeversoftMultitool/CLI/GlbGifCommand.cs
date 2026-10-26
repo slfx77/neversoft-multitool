@@ -12,67 +12,66 @@ public static class GlbGifCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to an animated .glb file or directory"
+            Description = CliHelp.Get("CLI.Help.GlbGifCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Output directory for .gif files (default: next to input)"
+            Description = CliHelp.Get("CLI.Help.GlbGifCommand.Create.outputOption.Help")
         };
         var sizeOption = new Option<int>("-s", "--size")
         {
-            Description = "Long edge of output image in pixels",
+            Description = CliHelp.Get("CLI.Help.GlbGifCommand.Create.sizeOption.Help"),
             DefaultValueFactory = _ => 512
         };
         var fpsOption = new Option<int>("--fps")
         {
-            Description = "Frames per second (higher = smoother but larger file)",
+            Description = CliHelp.Get("CLI.Help.GlbGifCommand.Create.fpsOption.Help"),
             DefaultValueFactory = _ => 15
         };
         var animIndexOption = new Option<int?>("--anim-index")
         {
-            Description = "Animation index inside the GLB to render (default: first animation)"
+            Description = CliHelp.Get("CLI.Help.GlbGifCommand.Create.animIndexOption.Help")
         };
         var azimuthOption = new Option<float>("--azimuth")
         {
-            Description = "Camera azimuth in degrees (0=front, 90=right side)",
+            Description = CliHelp.Get("CLI.Help.GlbGifCommand.Create.azimuthOption.Help"),
             DefaultValueFactory = _ => -90f
         };
         var elevationOption = new Option<float>("--elevation")
         {
-            Description = "Camera elevation in degrees above horizontal",
+            Description = CliHelp.Get("CLI.Help.GlbGifCommand.Create.elevationOption.Help"),
             DefaultValueFactory = _ => 10f
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.GlbGifCommand.Create.verboseOption.Help")
         };
         var cameraEyeOption = new Option<string?>(ViewPose.EyeOptionName)
         {
             Description =
-                "Camera position as X,Y,Z. Selects a fixed perspective view at that point " +
-                "instead of azimuth/elevation framing. Press P in the app's viewer to copy one"
+                CliHelp.Get("CLI.Help.GlbGifCommand.Create.cameraEyeOption.Help")
         };
         var cameraYawOption = new Option<float>(ViewPose.YawOptionName)
         {
-            Description = "Camera yaw in degrees (0 looks down -Z)",
+            Description = CliHelp.Get("CLI.Help.GlbGifCommand.Create.cameraYawOption.Help"),
             DefaultValueFactory = _ => ViewPose.Unsupplied
         };
         var cameraPitchOption = new Option<float>(ViewPose.PitchOptionName)
         {
-            Description = "Camera pitch in degrees (positive looks up)",
+            Description = CliHelp.Get("CLI.Help.GlbGifCommand.Create.cameraPitchOption.Help"),
             DefaultValueFactory = _ => ViewPose.Unsupplied
         };
         var cameraFovOption = new Option<float>(ViewPose.FovOptionName)
         {
-            Description = $"Vertical field of view in degrees (default {ViewPose.DefaultFovDegrees})",
+            Description = CliHelp.Format("CLI.Help.GlbGifCommand.Create.cameraFovOption.Help", ViewPose.DefaultFovDegrees),
             DefaultValueFactory = _ => ViewPose.Unsupplied
         };
         var cameraSizeOption = new Option<string?>(ViewPose.SizeOptionName)
         {
-            Description = "Output size as WxH; aspect must match the view being reproduced"
+            Description = CliHelp.Get("CLI.Help.GlbGifCommand.Create.cameraSizeOption.Help")
         };
 
-        var command = new Command("glb-gif", "Render animated .glb files to .gif images");
+        var command = new Command("glb-gif", CliHelp.Get("CLI.Help.GlbGifCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(sizeOption);

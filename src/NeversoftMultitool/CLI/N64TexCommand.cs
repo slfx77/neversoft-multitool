@@ -21,21 +21,21 @@ public static class N64TexCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to an N64 texture record (.tex.n64/.img.n64) or directory containing them"
+            Description = CliHelp.Get("CLI.Help.N64TexCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for converted PNG files",
+            Description = CliHelp.Get("CLI.Help.N64TexCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.N64TexCommand.Create.verboseOption.Help")
         };
 
         var command = new Command(
             "n64tex",
-            "Convert carved N64 texture records and their stored mip levels to PNG");
+            CliHelp.Get("CLI.Help.N64TexCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

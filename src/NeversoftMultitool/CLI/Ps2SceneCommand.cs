@@ -15,62 +15,62 @@ public static class Ps2SceneCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a PS2 scene file (.mdl.ps2, .skin.ps2, .iskin.ps2) or directory"
+            Description = CliHelp.Get("CLI.Help.Ps2SceneCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for converted mesh files",
+            Description = CliHelp.Get("CLI.Help.Ps2SceneCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var texPathOption = new Option<string?>("--tex")
         {
-            Description = "Explicit TEX file or directory to use for texture lookup"
+            Description = CliHelp.Get("CLI.Help.Ps2SceneCommand.Create.texPathOption.Help")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.Ps2SceneCommand.Create.verboseOption.Help")
         };
         var skeletonOption = new Option<string?>("--ske")
         {
             Description =
-                "Skeleton file (.ske.ps2 or .ske) or directory. Auto-discovered for .skin.ps2 files if not specified."
+                CliHelp.Get("CLI.Help.Ps2SceneCommand.Create.skeletonOption.Help")
         };
         var worldzoneOption = new Option<bool>("--worldzone")
         {
             Description =
-                "Treat the input .pak.ps2 as a THAW worldzone and place every .mdl entry at the positions recovered from its paired .91E1028D placement entry."
+                CliHelp.Get("CLI.Help.Ps2SceneCommand.Create.worldzoneOption.Help")
         };
         var worldzoneCombinedOption = new Option<bool>("--worldzone-combined")
         {
             Description =
-                "Compatibility flag. THAW worldzones are always emitted as one combined ModelDocument."
+                CliHelp.Get("CLI.Help.Ps2SceneCommand.Create.worldzoneCombinedOption.Help")
         };
         var worldzoneDebugTexturesOption = new Option<bool>("--worldzone-debug-textures")
         {
             Description =
-                "Legacy worldzone debug artifact flag. Not available in the ModelDocument-only worldzone path."
+                CliHelp.Get("CLI.Help.Ps2SceneCommand.Create.worldzoneDebugTexturesOption.Help")
         };
         var worldzoneDebugLeafColorsOption = new Option<bool>("--worldzone-debug-leaf-colors")
         {
             Description =
-                "Legacy worldzone debug leaf-color flag. Not available in the ModelDocument-only worldzone path."
+                CliHelp.Get("CLI.Help.Ps2SceneCommand.Create.worldzoneDebugLeafColorsOption.Help")
         };
         var worldzoneTimeOfDayOption = new Option<string>("--worldzone-time-of-day")
         {
             Description =
-                "When --worldzone is set, choose which time-of-day layers to export: all, day, or night.",
+                CliHelp.Get("CLI.Help.Ps2SceneCommand.Create.worldzoneTimeOfDayOption.Help"),
             DefaultValueFactory = _ => "all"
         };
         var worldzoneScaleOption = new Option<float>("--worldzone-scale")
         {
             Description =
-                "When --worldzone is set, multiply exported coordinates by this positive scale. Use 0.01 for Blender-friendly viewing while preserving relative layout.",
+                CliHelp.Get("CLI.Help.Ps2SceneCommand.Create.worldzoneScaleOption.Help"),
             DefaultValueFactory = _ => 1f
         };
         var formatOption = MeshExportCliOptions.CreateFormatOption();
         var blenderHelperOption = MeshExportCliOptions.CreateBlenderHelperOption();
 
-        var command = new Command("ps2scene", "Convert PS2 scene files (MDL/SKIN) to glTF (.glb) or Blender (.blend)");
+        var command = new Command("ps2scene", CliHelp.Get("CLI.Help.Ps2SceneCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(texPathOption);

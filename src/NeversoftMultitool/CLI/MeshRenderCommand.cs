@@ -25,45 +25,45 @@ public static class MeshRenderCommand
     {
         var input = new Argument<string>("input")
         {
-            Description = "One original static mesh file (DDM including admitted placed DDM, supported DFF, source-unlit PSX v3/v6, or carved GBA character); companions resolve beside the source"
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.input.Help")
         };
         var destination = new Option<string?>("-o", "--output")
         {
-            Description = "Output directory (default: beside the input); existing PNGs are overwritten"
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.destination.Help")
         };
         var size = new Option<int>("-s", "--size")
         {
-            Description = "PNG long edge in pixels (16..4096)",
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.size.Help"),
             DefaultValueFactory = _ => 512
         };
         var azimuth = new Option<float>("--azimuth")
         {
-            Description = "Orbit azimuth in degrees",
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.azimuth.Help"),
             DefaultValueFactory = _ => -90
         };
         var elevation = new Option<float>("--elevation")
         {
-            Description = "Orbit elevation in degrees",
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.elevation.Help"),
             DefaultValueFactory = _ => 10
         };
         var preset = new Option<string?>("--preset")
         {
-            Description = "Use object-review for the existing five named views"
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.preset.Help")
         };
         var texture = new Option<string?>("--tex")
         {
-            Description = "Explicit texture file or directory for supported DFF texture lookup"
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.texture.Help")
         };
         var ddx = new Option<string?>("--ddx")
         {
-            Description = "DDX texture archive directory for DDM files"
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.ddx.Help")
         };
         var textures = new Option<string?>("-t", "--textures")
         {
-            Description = "Directory with extracted DDX texture PNGs for DDM files"
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.textures.Help")
         };
         var command = new Command("mesh-render",
-            "Render an admitted original static mesh or placed DDM to PNG using native Direct3D 12 (Windows only); placed DDM uses opaque source-domain output; no GLB conversion or fallback");
+            CliHelp.Get("CLI.Help.MeshRenderCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(destination);
         command.Options.Add(size);

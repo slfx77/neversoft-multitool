@@ -16,25 +16,25 @@ public static class Ps2TexCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a PS2 TEX/IMG file or directory containing them"
+            Description = CliHelp.Get("CLI.Help.Ps2TexCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for extracted PNG files",
+            Description = CliHelp.Get("CLI.Help.Ps2TexCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.Ps2TexCommand.Create.verboseOption.Help")
         };
         var gifQwordOrderOption = new Option<string>("--gif-qword-order")
         {
             Description =
-                "Diagnostic: reorder 32-bit words inside each 16-byte GIF IMAGE qword before CT32/CT16 writes. Use a 4-digit permutation such as 0123 or 2031.",
+                CliHelp.Get("CLI.Help.Ps2TexCommand.Create.gifQwordOrderOption.Help"),
             DefaultValueFactory = _ => "0123"
         };
 
-        var command = new Command("ps2tex", "Extract textures from PS2 TEX/IMG files to PNG");
+        var command = new Command("ps2tex", CliHelp.Get("CLI.Help.Ps2TexCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

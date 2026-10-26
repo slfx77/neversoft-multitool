@@ -14,25 +14,25 @@ public static class VidCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to directory containing VID1 video files (.vid)"
+            Description = CliHelp.Get("CLI.Help.VidCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for converted MP4 or PNG files",
+            Description = CliHelp.Get("CLI.Help.VidCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.VidCommand.Create.verboseOption.Help")
         };
         var framesOption = new Option<bool>("--frames")
         {
-            Description = "Write native decoded PNG frames instead of MP4 files"
+            Description = CliHelp.Get("CLI.Help.VidCommand.Create.framesOption.Help")
         };
 
         var command = new Command(
             "vid",
-            "Convert THAW GameCube VID1 video files to MP4 or decoded PNG frames");
+            CliHelp.Get("CLI.Help.VidCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

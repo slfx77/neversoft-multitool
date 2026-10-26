@@ -10,20 +10,20 @@ public static class PgSceneCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Original Proving Ground J2ME JAR" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.PgSceneCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
             DefaultValueFactory = _ => "TestOutput/pg-scene",
-            Description = "Scene images, native draw calls and original-resource metadata output"
+            Description = CliHelp.Get("CLI.Help.PgSceneCommand.Create.output.Help")
         };
         var area = new Option<int>("--area")
-        { DefaultValueFactory = _ => -1, Description = "Area index, or -1 for every area" };
-        var x = new Option<int>("--camera-x") { Description = "Native camera X in source world units" };
-        var y = new Option<int>("--camera-y") { Description = "Native camera Y in source world units" };
+        { DefaultValueFactory = _ => -1, Description = CliHelp.Get("CLI.Help.PgSceneCommand.Create.area.Help") };
+        var x = new Option<int>("--camera-x") { Description = CliHelp.Get("CLI.Help.PgSceneCommand.Create.x.Help") };
+        var y = new Option<int>("--camera-y") { Description = CliHelp.Get("CLI.Help.PgSceneCommand.Create.y.Help") };
         var dataOnly = new Option<bool>("--data-only")
-        { Description = "Export typed placements, source images and resources without native scene rendering" };
+        { Description = CliHelp.Get("CLI.Help.PgSceneCommand.Create.dataOnly.Help") };
         var command = new Command("pg-scene",
-            "Export Proving Ground J2ME authored scenes and original placement/image data");
+            CliHelp.Get("CLI.Help.PgSceneCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(area);

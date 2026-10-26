@@ -16,11 +16,11 @@ public static class ZodiacFontsCommand
 
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Verified Tony Hawk 4.prc" };
-        var archive = new Argument<string>("archive") { Description = "Matching THSL.dat font/icon carrier" };
-        var output = new Option<string?>("-o", "--output") { Description = "Output directory" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ZodiacFontsCommand.Create.input.Help") };
+        var archive = new Argument<string>("archive") { Description = CliHelp.Get("CLI.Help.ZodiacFontsCommand.Create.archive.Help") };
+        var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.ZodiacFontsCommand.Create.output.Help") };
         var command = new Command("zodiac-fonts",
-            "Export Zodiac bitmap fonts and icons with source character maps and native advances");
+            CliHelp.Get("CLI.Help.ZodiacFontsCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Arguments.Add(archive);
         command.Options.Add(output);

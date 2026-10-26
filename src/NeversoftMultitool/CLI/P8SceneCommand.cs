@@ -24,27 +24,27 @@ public static class P8SceneCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-        { Description = "Original Project 8 J2ME JAR with the supported five-level resource family" };
+        { Description = CliHelp.Get("CLI.Help.P8SceneCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
             DefaultValueFactory = _ => "TestOutput/p8-scene",
-            Description = "PNG layers, logical images and scene metadata output directory"
+            Description = CliHelp.Get("CLI.Help.P8SceneCommand.Create.output.Help")
         };
         var level = new Option<int>("--level")
-        { DefaultValueFactory = _ => -1, Description = "Level index 0–4, or -1 for every level" };
+        { DefaultValueFactory = _ => -1, Description = CliHelp.Get("CLI.Help.P8SceneCommand.Create.level.Help") };
         var x = new Option<int>("--x")
-        { Description = "Crop origin X in projected scene pixels; requires --width and --height" };
-        var y = new Option<int>("--y") { Description = "Crop origin Y in projected scene pixels" };
+        { Description = CliHelp.Get("CLI.Help.P8SceneCommand.Create.x.Help") };
+        var y = new Option<int>("--y") { Description = CliHelp.Get("CLI.Help.P8SceneCommand.Create.y.Help") };
         var width = new Option<int>("--width")
-        { Description = "Crop output width 1–2048; omit for a full authored-scene overview" };
-        var height = new Option<int>("--height") { Description = "Crop output height 1–2048" };
+        { Description = CliHelp.Get("CLI.Help.P8SceneCommand.Create.width.Help") };
+        var height = new Option<int>("--height") { Description = CliHelp.Get("CLI.Help.P8SceneCommand.Create.height.Help") };
         var scale = new Option<int>("--scale")
         {
             DefaultValueFactory = _ => 1,
-            Description = "Integer nearest-sampling step for a crop; 1 retains native pixels"
+            Description = CliHelp.Get("CLI.Help.P8SceneCommand.Create.scale.Help")
         };
         var command = new Command("p8-scene",
-            "Export Project 8 J2ME authored level layers, logical sprites and placement/path metadata");
+            CliHelp.Get("CLI.Help.P8SceneCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(level);

@@ -10,15 +10,15 @@ public static class PsxMeshDumpCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a PSX file"
+            Description = CliHelp.Get("CLI.Help.PsxMeshDumpCommand.Create.inputArgument.Help")
         };
         var jsonOption = new Option<string>("--json")
         {
-            Description = "Output JSON file path",
+            Description = CliHelp.Get("CLI.Help.PsxMeshDumpCommand.Create.jsonOption.Help"),
             Required = true
         };
 
-        var command = new Command("psx-mesh-dump", "Dump PSX mesh parse diagnostics to JSON");
+        var command = new Command("psx-mesh-dump", CliHelp.Get("CLI.Help.PsxMeshDumpCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(jsonOption);
 

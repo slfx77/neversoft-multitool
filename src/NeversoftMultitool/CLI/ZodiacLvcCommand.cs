@@ -12,10 +12,10 @@ public static class ZodiacLvcCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "A Zodiac .lvc file or THSL.dat container" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ZodiacLvcCommand.Create.input.Help") };
         var output = new Option<string?>("-o", "--output")
-        { Description = "Output directory for decoded .bin files and manifest" };
-        var command = new Command("zodiac-lvc", "Decompress Zodiac THPS4 LVC resources to binary files");
+        { Description = CliHelp.Get("CLI.Help.ZodiacLvcCommand.Create.output.Help") };
+        var command = new Command("zodiac-lvc", CliHelp.Get("CLI.Help.ZodiacLvcCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.SetAction((result, token) =>

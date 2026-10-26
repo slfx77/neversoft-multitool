@@ -13,79 +13,77 @@ public static class GlbRenderCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a .glb file or directory containing .glb files"
+            Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for .png files (default: next to input)"
+            Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.outputOption.Help")
         };
         var sizeOption = new Option<int>("-s", "--size")
         {
-            Description = "Long edge of output image in pixels (short edge from model aspect ratio)",
+            Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.sizeOption.Help"),
             DefaultValueFactory = _ => 512
         };
         var azimuthOption = new Option<float>("--azimuth")
         {
-            Description = "Camera azimuth in degrees (0=front, 90=right side)",
+            Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.azimuthOption.Help"),
             DefaultValueFactory = _ => -90f
         };
         var elevationOption = new Option<float>("--elevation")
         {
-            Description = "Camera elevation in degrees above horizontal",
+            Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.elevationOption.Help"),
             DefaultValueFactory = _ => 10f
         };
         var presetOption = new Option<string?>("--preset")
         {
-            Description = "Named camera preset. object-review renders five fixed views for placement checks"
+            Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.presetOption.Help")
         };
         var animIndexOption = new Option<int?>("--anim-index")
         {
-            Description = "Animation index inside the GLB to render as a still frame"
+            Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.animIndexOption.Help")
         };
         var timeOption = new Option<float?>("--time")
         {
-            Description = "Animation time in seconds to render with --anim-index (default: 0)"
+            Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.timeOption.Help")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.verboseOption.Help")
         };
         var cameraEyeOption = new Option<string?>(ViewPose.EyeOptionName)
         {
             Description =
-                "Camera position as X,Y,Z. Selects a perspective view at that exact point " +
-                "instead of azimuth/elevation framing. Press P in the app's viewer to copy " +
-                "a ready-made camera line. Renders geometry and depth, not PS1 appearance"
+                CliHelp.Get("CLI.Help.GlbRenderCommand.Create.cameraEyeOption.Help")
         };
         var cameraYawOption = new Option<float>(ViewPose.YawOptionName)
         {
-            Description = "Camera yaw in degrees (0 looks down -Z)",
+            Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.cameraYawOption.Help"),
             DefaultValueFactory = _ => ViewPose.Unsupplied
         };
         var cameraPitchOption = new Option<float>(ViewPose.PitchOptionName)
         {
-            Description = "Camera pitch in degrees (positive looks up)",
+            Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.cameraPitchOption.Help"),
             DefaultValueFactory = _ => ViewPose.Unsupplied
         };
         var cameraFovOption = new Option<float>(ViewPose.FovOptionName)
         {
-            Description = $"Vertical field of view in degrees (default {ViewPose.DefaultFovDegrees})",
+            Description = CliHelp.Format("CLI.Help.GlbRenderCommand.Create.cameraFovOption.Help", ViewPose.DefaultFovDegrees),
             DefaultValueFactory = _ => ViewPose.Unsupplied
         };
         var cameraSizeOption = new Option<string?>(ViewPose.SizeOptionName)
         {
-            Description = "Output size as WxH; aspect must match the view being reproduced"
+            Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.cameraSizeOption.Help")
         };
         var probeOption = new Option<bool>("--probe")
         {
-            Description = "List every surface along the centre ray with the gap between them"
+            Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.probeOption.Help")
         };
         var probeAtOption = new Option<string?>("--probe-at")
         {
-            Description = "Probe through pixel X,Y instead of the centre of the frame"
+            Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.probeAtOption.Help")
         };
 
-        var command = new Command("glb-render", "Render .glb files to .png images");
+        var command = new Command("glb-render", CliHelp.Get("CLI.Help.GlbRenderCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(sizeOption);

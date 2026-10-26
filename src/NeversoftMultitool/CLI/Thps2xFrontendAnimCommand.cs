@@ -12,21 +12,21 @@ public static class Thps2XFrontendAnimCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a THPS2X frontend .ANIM file or directory"
+            Description = CliHelp.Get("CLI.Help.Thps2xFrontendAnimCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for inspection JSON files",
+            Description = CliHelp.Get("CLI.Help.Thps2xFrontendAnimCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Show per-file root, node, and key counts"
+            Description = CliHelp.Get("CLI.Help.Thps2xFrontendAnimCommand.Create.verboseOption.Help")
         };
 
         var command = new Command(
             "thps2x-anim",
-            "Inspect THPS2X frontend UI .ANIM timelines as JSON (not skeletal animation)");
+            CliHelp.Get("CLI.Help.Thps2xFrontendAnimCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
