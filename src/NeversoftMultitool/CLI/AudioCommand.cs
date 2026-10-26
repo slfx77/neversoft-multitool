@@ -1,7 +1,9 @@
 using System.CommandLine;
 using System.Diagnostics;
+using System.Globalization;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
+using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Operations;
 using Spectre.Console;
 
@@ -27,8 +29,11 @@ public static class AudioCommand
         ".ogg", ".amr", ".kvag", ".mp3", ".ott", ".mid", ".midi", ".mmf", ".smaf"
     ];
 
+    /// <summary>Creates the existing audio command and retains its presentation catalog for later invocation.</summary>
+    /// <returns>The command with unchanged arguments, defaults and conversion behavior.</returns>
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description =
@@ -64,18 +69,27 @@ public static class AudioCommand
         command.Options.Add(midiFont);
 
         command.SetAction((parseResult, cancellationToken) =>
-            Task.FromResult(Execute(
+            Task.FromResult(ExecuteCore(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(outputOption)!,
                 parseResult.GetValue(verboseOption),
                 parseResult.GetValue(sampleRateOption),
-                cancellationToken: cancellationToken, midiOptions: new MidiRenderOptions(
+                catalog: catalog, cancellationToken: cancellationToken, midiOptions: new MidiRenderOptions(
                     parseResult.GetValue(midiLibrary) ?? MidiRenderOptions.FromSettings().LibraryPath,
                     parseResult.GetValue(midiFont) ?? MidiRenderOptions.FromSettings().SoundFontPath))));
 
         return command;
     }
 
+    /// <summary>Runs the existing audio batch with the current application catalog and unchanged conversion policy.</summary>
+    /// <param name="input">The original input directory.</param>
+    /// <param name="output">The existing output directory policy.</param>
+    /// <param name="verbose">Whether to report individual file results.</param>
+    /// <param name="sampleRate">The unchanged command-line rate override.</param>
+    /// <param name="midiOptions">Optional existing MIDI rendering settings.</param>
+    /// <param name="cancellationToken">The original discovery and conversion cancellation token.</param>
+    /// <returns>Zero for an empty or successful batch; one for missing input or conversion failures.</returns>
+    /// <exception cref="OperationCanceledException">The existing batch cancellation boundary is reached.</exception>
     internal static int Execute(
         string input,
         string output,
@@ -85,11 +99,27 @@ public static class AudioCommand
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        return ExecuteCore(input, output, verbose, sampleRate, midiOptions, CliHelp.Catalog, cancellationToken);
+    }
+
+    /// <summary>Retains the command's catalog while running its existing discovery, preflight and conversion flow.</summary>
+    /// <param name="input">The original input directory.</param>
+    /// <param name="output">The existing output directory policy.</param>
+    /// <param name="verbose">Whether to report individual file results.</param>
+    /// <param name="sampleRate">The unchanged command-line rate override.</param>
+    /// <param name="midiOptions">Optional existing MIDI rendering settings.</param>
+    /// <param name="catalog">The catalog captured when the command or direct invocation was admitted.</param>
+    /// <param name="cancellationToken">The original discovery and conversion cancellation token.</param>
+    /// <returns>The unchanged empty, success and failure exit codes.</returns>
+    /// <exception cref="OperationCanceledException">The existing batch cancellation boundary is reached.</exception>
+    private static int ExecuteCore(string input, string output, bool verbose, int sampleRate,
+        MidiRenderOptions? midiOptions, IStringCatalog catalog, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (!Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Directory not found: {Markup.Escape(input)}");
+            WriteMessage(catalog, "CLI.Audio.DirectoryNotFound", Markup.Escape(input));
             return 1;
         }
 
@@ -107,7 +137,7 @@ public static class AudioCommand
 
         if (audioFiles.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No supported audio files found in the specified directory.[/]");
+            WriteMessage(catalog, "CLI.Audio.NoFiles");
             return 0;
         }
 
@@ -135,7 +165,7 @@ public static class AudioCommand
             catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
                                            or ArgumentException)
             {
-                AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+                WriteMessage(catalog, "CLI.Audio.Error", Markup.Escape(ex.Message));
                 return 1;
             }
         }
@@ -157,7 +187,7 @@ public static class AudioCommand
             catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
                                            or ArgumentException)
             {
-                AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+                WriteMessage(catalog, "CLI.Audio.Error", Markup.Escape(ex.Message));
                 return 1;
             }
         }
@@ -175,7 +205,7 @@ public static class AudioCommand
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
             {
-                AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+                WriteMessage(catalog, "CLI.Audio.Error", Markup.Escape(ex.Message));
                 return 1;
             }
         }
@@ -183,13 +213,11 @@ public static class AudioCommand
         Directory.CreateDirectory(output);
         if (extensionlessFiles.Count > 0)
         {
-            AnsiConsole.MarkupLine(
-                $"Found [green]{audioFiles.Count}[/] audio file(s) " +
-                $"({extensionlessFiles.Count} detected as headerless audio)");
+            WriteMessage(catalog, "CLI.Audio.FoundWithHeaderless", audioFiles.Count, extensionlessFiles.Count);
         }
         else
         {
-            AnsiConsole.MarkupLine($"Found [green]{audioFiles.Count}[/] audio file(s)");
+            WriteMessage(catalog, "CLI.Audio.Found", audioFiles.Count);
         }
 
         var stopwatch = Stopwatch.StartNew();
@@ -228,7 +256,7 @@ public static class AudioCommand
 
             if (verbose)
             {
-                ReportFile(filename, result);
+                ReportFile(filename, result, catalog);
             }
 
             if (result.Notice != null)
@@ -251,22 +279,45 @@ public static class AudioCommand
 
         stopwatch.Stop();
         AnsiConsole.MarkupLine(
-            $"Converted [green]{totalConverted}[/]/{audioFiles.Count} files " +
-            $"({totalSamples} WAV files, {failed} failed) in {stopwatch.Elapsed.TotalSeconds:F2}s" +
-            (skipped == 0 ? string.Empty : $" ([yellow]{skipped} not this format[/])"));
+            FormatMessage(catalog, "CLI.Audio.ConvertedSummary", totalConverted, audioFiles.Count, totalSamples, failed,
+                stopwatch.Elapsed.TotalSeconds) +
+            (skipped == 0 ? string.Empty : FormatMessage(catalog, "CLI.Audio.SkippedSummarySuffix", skipped)));
 
         return failed == 0 ? 0 : 1;
     }
 
-    private static void ReportFile(string filename, AudioConvertResult result)
+    /// <summary>Formats authored presentation using the original numeric culture and escapes pseudo-localization delimiters.</summary>
+    /// <param name="catalog">The catalog captured for this invocation.</param>
+    /// <param name="key">The composite-format resource key.</param>
+    /// <param name="arguments">Original values, with any untrusted markup already escaped.</param>
+    /// <returns>The localized markup without changing values or machine identifiers.</returns>
+    private static string FormatMessage(IStringCatalog catalog, string key, params object?[] arguments)
+    {
+        var text = string.Format(CultureInfo.CurrentCulture, catalog.GetString(key), arguments);
+        return catalog is StringCatalog { PseudoLocalize: true } ? "[" + text + "]" : text;
+    }
+
+    /// <summary>Writes one localized human-readable message to the existing console.</summary>
+    /// <param name="catalog">The catalog captured for this invocation.</param>
+    /// <param name="key">The composite-format resource key.</param>
+    /// <param name="arguments">Original values, with any untrusted markup already escaped.</param>
+    private static void WriteMessage(IStringCatalog catalog, string key, params object?[] arguments) =>
+        AnsiConsole.MarkupLine(FormatMessage(catalog, key, arguments));
+
+    /// <summary>Localizes result captions while preserving the decoder's own diagnostics and notices.</summary>
+    /// <param name="filename">The original display filename, escaped before console rendering.</param>
+    /// <param name="result">The unchanged conversion result.</param>
+    /// <param name="catalog">The catalog retained by the admitted command.</param>
+    private static void ReportFile(string filename, AudioConvertResult result, IStringCatalog catalog)
     {
         var detail = result switch
         {
-            { Success: true, SamplesWritten: > 1 } => $"[green]{result.SamplesWritten} samples[/]",
-            { Success: true } => "[green]OK[/]",
+            { Success: true, SamplesWritten: > 1 } => "[green]" + Markup.Escape(string.Format(
+                CultureInfo.CurrentCulture, catalog.GetString("CLI.Audio.Samples"), result.SamplesWritten)) + "[/]",
+            { Success: true } => $"[green]{Markup.Escape(catalog.GetString("CLI.Audio.Success"))}[/]",
             { Skipped: true } =>
-                $"[yellow]{Markup.Escape(result.ErrorMessage ?? "Not this format")}[/]",
-            _ => $"[red]{Markup.Escape(result.ErrorMessage ?? "Unknown error")}[/]"
+                $"[yellow]{Markup.Escape(result.ErrorMessage ?? catalog.GetString("CLI.Audio.NotThisFormat"))}[/]",
+            _ => $"[red]{Markup.Escape(result.ErrorMessage ?? catalog.GetString("CLI.Audio.UnknownError"))}[/]"
         };
 
         AnsiConsole.MarkupLine($"  {Markup.Escape(filename)}: {detail}");

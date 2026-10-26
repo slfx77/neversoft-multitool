@@ -1485,5 +1485,16 @@
   "CLI.Video.Vid.ExportedFramesFailedSummary": "Exported frames from [green]{0}[/]/{1} files, [red]{3} failed[/] in {2:F2}s",
   "CLI.Video.Sfd.NoFiles": "[yellow]No video files (.sfd, .pss, .bik, .bik.xen, .pmf, .tgr, .smo) found in the specified directory.[/]",
   "CLI.Video.Sfd.DuplicateStem": "[red]Error:[/] Multiple video inputs map to output stem [green]{0}[/]",
-  "CLI.Video.Sfd.Found": "Found [green]{0}[/] video file(s)"
+  "CLI.Video.Sfd.Found": "Found [green]{0}[/] video file(s)",
+  "CLI.Audio.DirectoryNotFound": "[red]Error:[/] Directory not found: {0}",
+  "CLI.Audio.NoFiles": "[yellow]No supported audio files found in the specified directory.[/]",
+  "CLI.Audio.Error": "[red]Error:[/] {0}",
+  "CLI.Audio.FoundWithHeaderless": "Found [green]{0}[/] audio file(s) ({1} detected as headerless audio)",
+  "CLI.Audio.Found": "Found [green]{0}[/] audio file(s)",
+  "CLI.Audio.ConvertedSummary": "Converted [green]{0}[/]/{1} files ({2} WAV files, {3} failed) in {4:F2}s",
+  "CLI.Audio.SkippedSummarySuffix": " ([yellow]{0} not this format[/])",
+  "CLI.Audio.Samples": "{0} samples",
+  "CLI.Audio.Success": "OK",
+  "CLI.Audio.NotThisFormat": "Not this format",
+  "CLI.Audio.UnknownError": "Unknown error"
 }
