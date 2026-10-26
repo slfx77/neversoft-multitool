@@ -277,7 +277,7 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
                     }
                     dispatcher.TryEnqueue(() => ApplyProgress(actionTask, () =>
                     {
-                        items[completed.Index].Status = completed.Result.Success ? ExtractionStatus.Done : ExtractionStatus.Error;
+                        items[completed.Index].Status = GetResultStatus(completed.Result, _cancellationRequested);
                     }));
                 });
             if (_disposed || _cancellationRequested)
@@ -351,8 +351,8 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
                     {
                         foreach (var completed in result.Results)
                         {
-                            items[completed.Index].Status = completed.Result.Success
-                                ? ExtractionStatus.Done : ExtractionStatus.Error;
+                            items[completed.Index].Status = GetResultStatus(completed.Result,
+                                result.CancellationRequested || _cancellationRequested);
                         }
                     }
                     // Shared collapses terminal progress; this workflow keeps its final batch position visible.
@@ -374,6 +374,20 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
         {
             throw new AggregateException("Video conversion and cleanup failed.", failures);
         }
+    }
+
+    /// <summary>Leaves a clean canceled conversion retryable without hiding successful outputs or real failures.</summary>
+    /// <param name="result">The converter's unchanged normal return, including its existing cancellation marker.</param>
+    /// <param name="cancellationRequested">Whether this batch actually observed cancellation.</param>
+    /// <returns>The neutral pending state only for confirmed cancellation; otherwise the original success or error state.</returns>
+    private static ExtractionStatus GetResultStatus(SfdConvertResult result, bool cancellationRequested)
+    {
+        if (result.Success)
+        {
+            return ExtractionStatus.Done;
+        }
+        return cancellationRequested && string.Equals(result.ErrorMessage, "Cancelled", StringComparison.Ordinal)
+            ? ExtractionStatus.Pending : ExtractionStatus.Error;
     }
 
     /// <summary>Rejects worker and queued progress after cancellation, retirement or replacement of the caller action.</summary>
