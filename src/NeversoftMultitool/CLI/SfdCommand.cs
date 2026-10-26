@@ -1,8 +1,10 @@
 using System.CommandLine;
 using System.Diagnostics;
+using System.Globalization;
 using NeversoftMultitool.Core.Formats.Video;
 using Spectre.Console;
 using NeversoftMultitool.Core.Formats;
+using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.CLI;
@@ -26,6 +28,7 @@ public static class SfdCommand
     internal static Command Create(Func<string, string, CancellationToken, SfdConvertResult>? convertOverride,
         Func<string, CancellationToken, SfdProbeResult?>? probeOverride)
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.SfdCommand.Create.inputArgument.Help")
@@ -52,7 +55,7 @@ public static class SfdCommand
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
             var verbose = parseResult.GetValue(verboseOption);
-            return ExecuteCore(input, output, verbose, convertOverride, probeOverride, cancellationToken);
+            return ExecuteCore(input, output, verbose, convertOverride, probeOverride, catalog, cancellationToken);
         }, cancellationToken));
 
         return command;
@@ -72,7 +75,10 @@ public static class SfdCommand
         bool verbose,
         Func<string, string, CancellationToken, SfdConvertResult>? convertOverride = null,
         CancellationToken cancellationToken = default)
-        => ExecuteCore(input, output, verbose, convertOverride, null, cancellationToken);
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return ExecuteCore(input, output, verbose, convertOverride, null, CliHelp.Catalog, cancellationToken);
+    }
 
     /// <summary>Preserves existing batch execution and includes verbose metadata callbacks inside the retirement boundary.</summary>
     /// <param name="input">The original top-level input directory.</param>
@@ -80,18 +86,19 @@ public static class SfdCommand
     /// <param name="verbose">Enables the unchanged completed-item metadata reporting.</param>
     /// <param name="convertOverride">Optional existing converter seam.</param>
     /// <param name="probeOverride">Optional completed-item probe seam; no format or playback policy is changed.</param>
+    /// <param name="catalog">The human-output catalog captured when this command was constructed.</param>
     /// <param name="cancellationToken">The exact invocation token checked before admission and after execution.</param>
     /// <returns>The original empty/success/failure exit convention.</returns>
     private static int ExecuteCore(string input, string output, bool verbose,
         Func<string, string, CancellationToken, SfdConvertResult>? convertOverride,
-        Func<string, CancellationToken, SfdProbeResult?>? probeOverride, CancellationToken cancellationToken)
+        Func<string, CancellationToken, SfdProbeResult?>? probeOverride, IStringCatalog catalog,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         if (!Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Directory not found: {Markup.Escape(input)}");
+            WriteMessage("CLI.Video.DirectoryNotFound", Markup.Escape(input));
             return 1;
         }
 
@@ -101,8 +108,7 @@ public static class SfdCommand
 
         if (sfdFiles.Length == 0)
         {
-            AnsiConsole.MarkupLine(
-                "[yellow]No video files (.sfd, .pss, .bik, .bik.xen, .pmf, .tgr, .smo) found in the specified directory.[/]");
+            WriteMessage("CLI.Video.Sfd.NoFiles");
             return 0;
         }
 
@@ -113,9 +119,7 @@ public static class SfdCommand
             foreach (var stem in duplicateStems)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] Multiple video inputs map to output stem " +
-                    $"[green]{Markup.Escape(stem)}[/]");
+                WriteMessage("CLI.Video.Sfd.DuplicateStem", Markup.Escape(stem));
             }
 
             return 1;
@@ -127,9 +131,7 @@ public static class SfdCommand
             cancellationToken.ThrowIfCancellationRequested();
             if (ffmpegPath == null)
             {
-                AnsiConsole.MarkupLine(
-                    "[red]Error:[/] ffmpeg not found on PATH. " +
-                    "Install ffmpeg ([link]https://ffmpeg.org[/]) and ensure it's accessible.");
+                WriteMessage("CLI.Video.FfmpegNotFound");
                 return 1;
             }
         }
@@ -137,7 +139,7 @@ public static class SfdCommand
         cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(output);
         cancellationToken.ThrowIfCancellationRequested();
-        AnsiConsole.MarkupLine($"Found [green]{sfdFiles.Length}[/] video file(s)");
+        WriteMessage("CLI.Video.Sfd.Found", sfdFiles.Length);
 
         var stopwatch = Stopwatch.StartNew();
         var totalConverted = 0;
@@ -168,7 +170,7 @@ public static class SfdCommand
                     cancellationToken.ThrowIfCancellationRequested();
                     var info = probe != null
                         ? $"{probe.ResolutionDisplay}, {probe.DurationDisplay}"
-                        : "OK";
+                        : catalog.GetString("CLI.Video.Success");
                     AnsiConsole.MarkupLine(
                         $"  {filename}: [green]{Markup.Escape(info)}[/]");
                 }
@@ -178,7 +180,7 @@ public static class SfdCommand
                 totalFailed++;
                 if (verbose)
                 {
-                    var error = result.ErrorMessage ?? "Conversion failed";
+                    var error = result.ErrorMessage ?? catalog.GetString("CLI.Video.ConversionFailed");
                     AnsiConsole.MarkupLine(
                         $"  {filename}: [red]{Markup.Escape(error)}[/]");
                 }
@@ -191,13 +193,26 @@ public static class SfdCommand
 
         cancellationToken.ThrowIfCancellationRequested();
         stopwatch.Stop();
-        var failureInfo = totalFailed > 0 ? $", [red]{totalFailed} failed[/]" : "";
-        AnsiConsole.MarkupLine(
-            $"Converted [green]{totalConverted}[/]/{sfdFiles.Length} files{failureInfo} " +
-            $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+        WriteMessage(
+            totalFailed > 0 ? "CLI.Video.ConvertedFailedSummary" : "CLI.Video.ConvertedSummary",
+            totalConverted, sfdFiles.Length, stopwatch.Elapsed.TotalSeconds, totalFailed);
 
         cancellationToken.ThrowIfCancellationRequested();
         return totalFailed > 0 ? 1 : 0;
+
+        string FormatMessage(string key, params object?[] arguments) =>
+            string.Format(CultureInfo.CurrentCulture, catalog.GetString(key), arguments);
+
+        void WriteMessage(string key, params object?[] arguments)
+        {
+            var text = FormatMessage(key, arguments);
+            // Escape the catalog's literal outer brackets while keeping authored markup active.
+            if (catalog is StringCatalog { PseudoLocalize: true })
+            {
+                text = "[" + text + "]";
+            }
+            AnsiConsole.MarkupLine(text);
+        }
     }
 
     /// <summary>Retries a marked conversion or reporting failure before preserving its original CLI error.</summary>

@@ -1,7 +1,9 @@
 using System.CommandLine;
 using System.Diagnostics;
+using System.Globalization;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Video;
+using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Operations;
 using Spectre.Console;
 
@@ -24,6 +26,7 @@ public static class StrCommand
     /// <returns>A command whose own failed inputs remain reachable across exception normalization.</returns>
     internal static Command Create(Func<string, string, CancellationToken, SfdConvertResult>? convertOverride)
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.StrCommand.Create.inputArgument.Help")
@@ -49,7 +52,7 @@ public static class StrCommand
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
             var verbose = parseResult.GetValue(verboseOption);
-            return Execute(input, output, verbose, convertOverride, cancellationToken);
+            return ExecuteCore(input, output, verbose, convertOverride, catalog, cancellationToken);
         }, cancellationToken));
 
         return command;
@@ -72,11 +75,22 @@ public static class StrCommand
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        return ExecuteCore(input, output, verbose, convertOverride, CliHelp.Catalog, cancellationToken);
+    }
+
+    private static int ExecuteCore(
+        string input,
+        string output,
+        bool verbose,
+        Func<string, string, CancellationToken, SfdConvertResult>? convertOverride,
+        IStringCatalog catalog,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (!Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Directory not found: {Markup.Escape(input)}");
+            WriteMessage("CLI.Video.DirectoryNotFound", Markup.Escape(input));
             return 1;
         }
 
@@ -88,7 +102,7 @@ public static class StrCommand
 
         if (strFiles.Length == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No .str files found in the specified directory.[/]");
+            WriteMessage("CLI.Video.Str.NoFiles");
             return 0;
         }
 
@@ -99,9 +113,7 @@ public static class StrCommand
             foreach (var stem in duplicateOutputStems)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] Multiple STR inputs map to output stem " +
-                    $"[green]{Markup.Escape(stem)}[/]");
+                WriteMessage("CLI.Video.Str.DuplicateStem", Markup.Escape(stem));
             }
 
             return 1;
@@ -113,9 +125,7 @@ public static class StrCommand
             cancellationToken.ThrowIfCancellationRequested();
             if (ffmpegPath == null)
             {
-                AnsiConsole.MarkupLine(
-                    "[red]Error:[/] ffmpeg not found on PATH. " +
-                    "Install ffmpeg ([link]https://ffmpeg.org[/]) and ensure it's accessible.");
+                WriteMessage("CLI.Video.FfmpegNotFound");
                 return 1;
             }
         }
@@ -125,7 +135,7 @@ public static class StrCommand
         cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(output);
         cancellationToken.ThrowIfCancellationRequested();
-        AnsiConsole.MarkupLine($"Found [green]{strFiles.Length}[/] STR file(s)");
+        WriteMessage("CLI.Video.Str.Found", strFiles.Length);
 
         var stopwatch = Stopwatch.StartNew();
         var totalConverted = 0;
@@ -142,9 +152,9 @@ public static class StrCommand
                 var probeInfo = string.Empty;
                 if (probe != null)
                 {
-                    var audioInfo = probe.HasAudio ? ", audio" : string.Empty;
-                    probeInfo = $": {probe.ResolutionDisplay}, {probe.FrameCount} frames, " +
-                                $"{probe.DurationDisplay}{audioInfo}";
+                    probeInfo = FormatMessage(
+                        probe.HasAudio ? "CLI.Video.Str.ProbeWithAudio" : "CLI.Video.Str.Probe",
+                        probe.ResolutionDisplay, probe.FrameCount, probe.DurationDisplay);
                 }
 
                 AnsiConsole.MarkupLine($"  {filename}{Markup.Escape(probeInfo)}");
@@ -165,13 +175,11 @@ public static class StrCommand
                 {
                     // Say it even without --verbose: the substitution is
                     // invisible in the output file, which just looks black.
-                    AnsiConsole.MarkupLine(
-                        $"    [yellow]{result.BlackFramesSubstituted}[/] frames failed to decode " +
-                        "and were written black");
+                    WriteMessage("CLI.Video.Str.BlackFrames", result.BlackFramesSubstituted);
                 }
                 else if (verbose)
                 {
-                    AnsiConsole.MarkupLine("    → [green]OK[/]");
+                    AnsiConsole.MarkupLine($"    → [green]{Markup.Escape(catalog.GetString("CLI.Video.Success"))}[/]");
                 }
             }
             else
@@ -179,7 +187,7 @@ public static class StrCommand
                 totalFailed++;
                 if (verbose)
                 {
-                    var error = result.ErrorMessage ?? "Conversion failed";
+                    var error = result.ErrorMessage ?? catalog.GetString("CLI.Video.ConversionFailed");
                     AnsiConsole.MarkupLine($"    → [red]{Markup.Escape(error)}[/]");
                 }
             }
@@ -191,13 +199,26 @@ public static class StrCommand
 
         cancellationToken.ThrowIfCancellationRequested();
         stopwatch.Stop();
-        var failureInfo = totalFailed > 0 ? $", [red]{totalFailed} failed[/]" : "";
-        AnsiConsole.MarkupLine(
-            $"Converted [green]{totalConverted}[/]/{strFiles.Length} files{failureInfo} " +
-            $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+        WriteMessage(
+            totalFailed > 0 ? "CLI.Video.ConvertedFailedSummary" : "CLI.Video.ConvertedSummary",
+            totalConverted, strFiles.Length, stopwatch.Elapsed.TotalSeconds, totalFailed);
 
         cancellationToken.ThrowIfCancellationRequested();
         return totalFailed > 0 ? 1 : 0;
+
+        string FormatMessage(string key, params object?[] arguments) =>
+            string.Format(CultureInfo.CurrentCulture, catalog.GetString(key), arguments);
+
+        void WriteMessage(string key, params object?[] arguments)
+        {
+            var text = FormatMessage(key, arguments);
+            // Escape the catalog's literal outer brackets while keeping authored markup active.
+            if (catalog is StringCatalog { PseudoLocalize: true })
+            {
+                text = "[" + text + "]";
+            }
+            AnsiConsole.MarkupLine(text);
+        }
 
         bool IsCandidate(string file)
         {
