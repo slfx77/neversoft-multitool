@@ -7,6 +7,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
   xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls"
+  xmlns:tables="using:Slfx77.Multitool.WinUI.Tables"
   xmlns:maps="using:Slfx77.Multitool.WinUI.Maps"
   xmlns:local="using:NeversoftMultitool"
   xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
@@ -33,9 +34,9 @@
 
     <!-- Main content: level list | view surface | tabbed panel -->
     <layout:BrowserWorkspace x:Name="LevelsWorkspace" Grid.Row="1"
-                             InitialBrowserWidth="560" BrowserMinimumWidth="320"
+                             InitialBrowserWidth="360" BrowserMinimumWidth="320"
                              PreviewMinimumWidth="300"
-                             InitialInspectorWidth="380" InspectorMinimumWidth="280"
+                             InitialInspectorWidth="320" InspectorMinimumWidth="280"
                              BrowserSplitterAutomationId="LevelsTab.PaneSplitter1"
                              InspectorSplitterAutomationId="LevelsTab.PaneSplitter2">
       <layout:BrowserWorkspace.BrowserHeader>
@@ -62,13 +63,15 @@
             VerticalAlignment="Stretch"
             Visibility="Collapsed">
             <Grid VerticalAlignment="Stretch" RowSpacing="8">
-              <Grid x:Name="FilesTableHost" local:FileTableBehavior.IsEnabled="True">
+              <Grid x:Name="FilesTableHost" local:FileTableBehavior.IsEnabled="True"
+                    tables:FileTableBehavior.Header="{x:Bind LevelsTableHeader, Mode=OneTime}"
+                    tables:FileTableBehavior.ItemsView="{x:Bind LevelsGallery.ItemsView, Mode=OneTime}">
                 <browsing:ThumbnailGallery x:Name="LevelsGallery" AutomationProperties.AutomationId="Levels.Browser">
                   <browsing:ThumbnailGallery.ListHeader>
-                    <Grid Style="{StaticResource ColumnHeaderGridStyle}">
+                    <Grid x:Name="LevelsTableHeader" Style="{StaticResource ColumnHeaderGridStyle}">
                       <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="32" />
-                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" MinWidth="200" />
                         <ColumnDefinition Width="80" />
                         <ColumnDefinition Width="70" />
                         <ColumnDefinition Width="80" />
@@ -109,7 +112,7 @@
                             AutomationProperties.Name="{x:Bind PresentationMetadata, Mode=OneWay}">
                         <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="32" />
-                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="*" MinWidth="200" />
                           <ColumnDefinition Width="80" />
                           <ColumnDefinition Width="70" />
                           <ColumnDefinition Width="80" />
@@ -136,6 +139,7 @@
                           VerticalAlignment="Center"
                           HorizontalAlignment="Center"
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                          TextTrimming="CharacterEllipsis"
                           Text="{x:Bind FormatDisplay, Mode=OneWay}" />
                         <TextBlock
                           Grid.Column="3"
@@ -151,6 +155,7 @@
                           Grid.Column="5"
                           VerticalAlignment="Center"
                           Foreground="{x:Bind StatusColor, Mode=OneWay}"
+                          TextTrimming="CharacterEllipsis"
                           Text="{x:Bind StatusDisplay, Mode=OneWay}" />
                       </Grid>
                     </DataTemplate>
