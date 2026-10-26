@@ -6,12 +6,10 @@
     </shell:ApplicationShell.IconSource>
     <shell:ApplicationShell.ToolItems>
       <NavigationViewItemHeader loc:LiveText.Keys="Content=Navigation.Tools"/>
-      <NavigationViewItem Tag="Archives" loc:LiveText.Keys="Content=UI.ArchiveExtractor;ToolTip=UI.ArchiveExtractor">
-        <NavigationViewItem.ContentTemplate>
-          <DataTemplate>
-            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-          </DataTemplate>
-        </NavigationViewItem.ContentTemplate>
+      <NavigationViewItem Tag="Archives" loc:LiveText.Keys="AutomationProperties.Name=UI.ArchiveExtractor;ToolTip=UI.ArchiveExtractor">
+        <NavigationViewItem.Content>
+          <TextBlock loc:LiveText.Keys="Text=UI.ArchiveExtractor" TextWrapping="Wrap" />
+        </NavigationViewItem.Content>
         <NavigationViewItem.Icon>
           <FontIcon Glyph=""/>
         </NavigationViewItem.Icon>
