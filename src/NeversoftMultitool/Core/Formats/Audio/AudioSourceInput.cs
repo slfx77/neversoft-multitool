@@ -132,7 +132,9 @@ internal static class AudioSourceInput
         ArgumentOutOfRangeException.ThrowIfNegative(maximumInputBytes);
         cancellationToken.ThrowIfCancellationRequested();
         var input = source.OpenRead(cancellationToken);
+#pragma warning disable CA2000 // RetireComponent disposes this observer, or the deferred prerequisite owner retains it until upstream retirement.
         var observed = new AudioSourceReadStream(input, allowSeek: true);
+#pragma warning restore CA2000
         BorrowedReadOnlyRangeStream? range = null;
         SeekableInputSnapshot? snapshot = null;
         TResult result = default!;
@@ -155,12 +157,16 @@ internal static class AudioSourceInput
                     throw new IOException($"The audio source exceeds its {maximumInputBytes}-byte input limit.");
                 }
 
+#pragma warning disable CA2000 // RetireComponent disposes this range, or the deferred prerequisite owner retains it until upstream retirement.
                 range = new BorrowedReadOnlyRangeStream(observed, position, length - position, cancellationToken);
+#pragma warning restore CA2000
                 operationInput = range;
             }
             else if (requireSeekable)
             {
+#pragma warning disable CA2000 // RetireComponent disposes this snapshot, or the deferred prerequisite owner retains it until upstream retirement.
                 snapshot = SeekableInputSnapshot.Create(observed, maximumInputBytes, cancellationToken);
+#pragma warning restore CA2000
                 operationInput = snapshot.Stream;
             }
             else
@@ -198,7 +204,9 @@ internal static class AudioSourceInput
                 }
                 prerequisites.Add(new ExploreArchiveOwner(observed));
                 prerequisites.Add(new ExploreArchiveOwner(input));
+#pragma warning disable CA2000 // Transferred to the process marker or prepared-storage marker below; inputs must survive upstream retirement.
                 var inputs = new MediaInputOwner([.. prerequisites]);
+#pragma warning restore CA2000
                 if (!AudioProcessRetirement.RetainPrerequisite(failure, inputs))
                 {
                     RetainPreparedPrerequisite(failure, inputs);
@@ -270,7 +278,9 @@ internal static class AudioSourceInput
             failure = preparationFailure;
         }
 
+#pragma warning disable CA2000 // The adapter is retained behind prepared storage, or input is disposed directly below; it owns no separate resource.
         if (failure is null || !RetainPreparedPrerequisite(failure, new ExploreArchiveOwner(input)))
+#pragma warning restore CA2000
         {
             try
             {
@@ -327,12 +337,18 @@ internal static class AudioSourceInput
         if (failure is not null && AudioProcessRetirement.HasRetirement(failure))
         {
             var pendingPreparation = GetPreparedRetirement(failure);
+#pragma warning disable CA2000 // Transferred to the established process owner below, directly or through the combined prerequisite owner.
             IAsyncDisposable retiredSnapshot = new ExploreArchiveOwner(snapshot);
+#pragma warning restore CA2000
+#pragma warning disable CA2000 // The combined owner is retained in the process exception marker, preserving preparation-before-snapshot retirement.
             AudioProcessRetirement.RetainPrerequisite(failure, pendingPreparation is null
                 ? retiredSnapshot : new MediaInputOwner(pendingPreparation, retiredSnapshot));
+#pragma warning restore CA2000
             return;
         }
+#pragma warning disable CA2000 // The adapter is retained behind prepared storage, or snapshot is disposed directly below; no separate resource is owned.
         if (failure is not null && RetainPreparedPrerequisite(failure, new ExploreArchiveOwner(snapshot)))
+#pragma warning restore CA2000
         {
             return;
         }
@@ -529,7 +545,9 @@ internal static class AudioSourceInput
         {
             if (!asynchronousList.Any(owner => ReferenceEquals(owner, component)))
             {
+#pragma warning disable CA2000 // The adapter is stored in the exception owner array below and retired through the cached GetRetirement projection.
                 IAsyncDisposable retained = component as IAsyncDisposable ?? new ExploreArchiveOwner(component);
+#pragma warning restore CA2000
                 failure.Data[key] = (IAsyncDisposable[])[.. asynchronousList, retained];
             }
         }
