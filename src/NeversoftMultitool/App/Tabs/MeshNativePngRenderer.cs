@@ -3,6 +3,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Rendering;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.Media.Images;
 using Slfx77.Multitool.Media.Processes;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
@@ -49,7 +50,9 @@ internal static class MeshNativePngRenderer
                 {
                     var state = source.State;
                     var appearance = new NativeSceneAppearance(plan.Camera.Pose, plan.Camera.Lens,
-                        System.Numerics.Vector3.Zero, state.LightDirection, state.LightIntensity, state.Ambient);
+                        source.ColorDomain == NativeSceneColorDomain.DisplaySrgbOpaque
+                            ? state.Background : System.Numerics.Vector3.Zero,
+                        state.LightDirection, state.LightIntensity, state.Ambient);
                     var request = new NativeSceneCaptureRequest(plan.Width, plan.Height, appearance)
                     {
                         BackgroundAlpha = source.ColorDomain == NativeSceneColorDomain.DisplaySrgbOpaque ? 1 : 0,
@@ -118,7 +121,8 @@ internal static class MeshNativePngRenderer
         var pose = evaluator.CreateWorkspace(source.SceneIndex, workspaceBudget, cancellationToken);
         evaluator.EvaluateRest(pose, cancellationToken);
         var presentation = ScenePresentationWorkspace.CreateForPose(pose, workspaceBudget, cancellationToken);
-        presentation.Update(pose, null, cancellationToken);
+        presentation.Update(pose, presentation.RequiresCamera
+            ? new CameraFrame(source.State.Camera, source.State.Lens, 1) : null, cancellationToken);
         var views = MeshGuiRenderPolicy.ResolvePngViews(objectReview, azimuth, elevation);
         var plans = new (RenderView, MeshNativePngCapturePlanResult?)[views.Count];
         for (var index = 0; index < views.Count; index++)

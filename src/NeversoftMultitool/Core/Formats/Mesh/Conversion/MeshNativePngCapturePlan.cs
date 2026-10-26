@@ -22,7 +22,7 @@ internal static class MeshNativePngCapturePlan
     /// <exception cref="NotSupportedException">Presentation requires a camera-dependent geometry effect.</exception>
     /// <exception cref="ArithmeticException">Geometry or the requested camera cannot be represented by finite camera matrices.</exception>
     /// <exception cref="OperationCanceledException">Measurement was canceled; no partial plan escapes.</exception>
-    /// <remarks>A null result requires the caller to emit the original long-edge-square transparent background;
+    /// <remarks>Camera-relative sky is excluded from framing; non-sky billboards remain unsupported. A null result requires the caller to emit the original long-edge-square transparent background;
     /// it never means to omit an output. The actual CPU margin is 1.0, not the stale ten-percent comment.
     /// The short edge is truncated with a minimum of one pixel. No bounding-sphere or unused-vertex padding is added.</remarks>
     internal static MeshNativePngCapturePlanResult? Create(ScenePoseWorkspace pose,
@@ -46,9 +46,9 @@ internal static class MeshNativePngCapturePlan
         {
             throw new InvalidOperationException("Native PNG framing requires the exact current sampled presentation.");
         }
-        if (presentation.RequiresCamera)
+        if (pose.Instances.Any(instance => !presentation.IsSky(instance.NodeIndex) && presentation.IsBillboard(instance.NodeIndex)))
         {
-            throw new NotSupportedException("Native PNG framing does not admit camera-dependent presentation.");
+            throw new NotSupportedException("Native PNG framing does not admit camera-dependent world geometry.");
         }
         var poseVersion = pose.Version;
         var presentationVersion = presentation.Version;
@@ -151,7 +151,7 @@ internal static class MeshNativePngCapturePlan
         {
             cancellationToken.ThrowIfCancellationRequested();
             var instance = pose.Instances[instanceIndex];
-            if (!presentation.IsVisible(instance.NodeIndex))
+            if (!presentation.IsVisible(instance.NodeIndex) || presentation.IsSky(instance.NodeIndex))
             {
                 continue;
             }

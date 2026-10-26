@@ -49,7 +49,7 @@ public sealed class DdmThumbnailCompositionTests
         Assert.Equal(0, owner.Attempts);
     }
 
-    /// <summary>Ranked repeated meshes retain their offset before authored rotation, placement and source coordinates.</summary>
+    /// <summary>Repeated meshes retain authored local geometry before parent rotation and placement, without invented depth state.</summary>
     [Fact]
     public async Task DefaultCaptureMatchesWorldBoundsAndSharesRepeatedGeometry()
     {
@@ -61,7 +61,11 @@ public sealed class DdmThumbnailCompositionTests
         parent.ChildNodeIndices.Add(3);
         var offset = new Vector3(0.25f, -0.5f, 0.75f);
         var primitive = original.Meshes[0].Primitives[0];
-        primitive.NativeMetadata.Add(new MeshDrawOrderMetadata(3, 3, 0, offset.X, offset.Y, offset.Z));
+        for (var index = 0; index < primitive.Vertices.Length; index++)
+        {
+            var vertex = primitive.Vertices[index];
+            primitive.Vertices[index] = vertex with { Position = vertex.Position + offset };
+        }
         var originalTransforms = original.Nodes.Select(static node => node.Transform).ToArray();
         var originalVertices = primitive.Vertices.ToArray();
         var owner = new DdmWorldTestOwner();
@@ -78,11 +82,7 @@ public sealed class DdmThumbnailCompositionTests
         var retainedPrimitive = source.Scene.Meshes[0].Primitives[0];
         Assert.Same(retainedPrimitive.Vertices, capturedPrimitive.Vertices);
         Assert.Same(retainedPrimitive.Indices, capturedPrimitive.Indices);
-        var renderState = Assert.IsType<SceneRenderState>(composed.Materials[capturedPrimitive.MaterialIndex!.Value].RenderState);
-        Assert.Equal(3, renderState.DrawOrder!.Priority);
-        var depth = Assert.IsType<SceneViewDepthOffset>(renderState.ViewDepthOffset);
-        Assert.Equal(1 - 3 * 0.0002, depth.PerspectiveScale);
-        Assert.Equal(-3 * 0.0002, depth.PerspectiveOffset);
+        Assert.Null(composed.Materials[capturedPrimitive.MaterialIndex!.Value].RenderState);
         var evaluator = ScenePoseEvaluator.CreateInSourceCoordinates(composed, true, token);
         var pose = evaluator.CreateWorkspace(composed.DefaultSceneIndex, token);
         evaluator.EvaluateRest(pose, token);
@@ -92,8 +92,8 @@ public sealed class DdmThumbnailCompositionTests
         AssertVector(presentation.Document.Bounds.Minimum, bounds.Minimum);
         AssertVector(presentation.Document.Bounds.Maximum, bounds.Maximum);
 
-        var firstTransform = Matrix4x4.CreateTranslation(offset) * original.Nodes[1].Transform * parent.Transform;
-        var repeatedTransform = Matrix4x4.CreateTranslation(offset) * secondTransform * parent.Transform;
+        var firstTransform = original.Nodes[1].Transform * parent.Transform;
+        var repeatedTransform = secondTransform * parent.Transform;
         var expectedPoints = originalVertices.Select(static vertex => vertex.Position)
             .SelectMany(point => new[] { Vector3.Transform(point, firstTransform), Vector3.Transform(point, repeatedTransform) })
             .ToArray();
