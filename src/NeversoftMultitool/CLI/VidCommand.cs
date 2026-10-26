@@ -1,8 +1,10 @@
 using System.CommandLine;
 using System.Diagnostics;
+using System.Globalization;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Vid1;
 using NeversoftMultitool.Core.Formats.Video;
+using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Operations;
 using Spectre.Console;
 
@@ -12,6 +14,7 @@ public static class VidCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.VidCommand.Create.inputArgument.Help")
@@ -46,12 +49,15 @@ public static class VidCommand
             var verbose = parseResult.GetValue(verboseOption);
             var writeFrames = parseResult.GetValue(framesOption);
 
-            return Task.FromResult(Execute(
+            return Task.FromResult(ExecuteCore(
                 input,
                 output,
                 verbose,
                 writeFrames,
-                cancellationToken: cancellationToken));
+                null,
+                null,
+                catalog,
+                cancellationToken));
         });
 
         return command;
@@ -67,11 +73,25 @@ public static class VidCommand
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        return ExecuteCore(input, output, verbose, writeFrames, probeOverride, convertOverride, CliHelp.Catalog,
+            cancellationToken);
+    }
+
+    private static int ExecuteCore(
+        string input,
+        string output,
+        bool verbose,
+        bool writeFrames,
+        Func<string, Vid1VideoProbeResult?>? probeOverride,
+        Func<string, string, bool, CancellationToken, SfdConvertResult>? convertOverride,
+        IStringCatalog catalog,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (!Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Directory not found: {Markup.Escape(input)}");
+            WriteMessage("CLI.Video.DirectoryNotFound", Markup.Escape(input));
             return 1;
         }
 
@@ -94,7 +114,7 @@ public static class VidCommand
 
         if (vidFiles.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No valid .vid files found in the specified directory.[/]");
+            WriteMessage("CLI.Video.Vid.NoFiles");
             return 0;
         }
 
@@ -106,9 +126,7 @@ public static class VidCommand
             foreach (var stem in duplicateOutputStems)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] Multiple VID inputs map to output stem " +
-                    $"[green]{Markup.Escape(stem)}[/]");
+                WriteMessage("CLI.Video.Vid.DuplicateStem", Markup.Escape(stem));
             }
 
             return 1;
@@ -120,9 +138,7 @@ public static class VidCommand
             cancellationToken.ThrowIfCancellationRequested();
             if (ffmpegPath == null)
             {
-                AnsiConsole.MarkupLine(
-                    "[red]Error:[/] ffmpeg not found on PATH. " +
-                    "Install ffmpeg ([link]https://ffmpeg.org[/]) and ensure it's accessible.");
+                WriteMessage("CLI.Video.FfmpegNotFound");
                 return 1;
             }
         }
@@ -132,7 +148,7 @@ public static class VidCommand
         cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(output);
         cancellationToken.ThrowIfCancellationRequested();
-        AnsiConsole.MarkupLine($"Found [green]{vidFiles.Count}[/] VID1 file(s)");
+        WriteMessage("CLI.Video.Vid.Found", vidFiles.Count);
 
         var stopwatch = Stopwatch.StartNew();
         var totalConverted = 0;
@@ -146,11 +162,10 @@ public static class VidCommand
             if (verbose)
             {
                 var probe = probes[file];
-                var audioInfo = probe.HasAudio
-                    ? $", {probe.AudioSampleRate} Hz, {probe.AudioChannels} ch"
-                    : string.Empty;
-                var probeInfo = $"{probe.ResolutionDisplay}, {probe.DurationDisplay}, " +
-                                $"{probe.VariantDisplay}{audioInfo}";
+                var probeInfo = probe.HasAudio
+                    ? FormatMessage("CLI.Video.Vid.ProbeWithAudio", probe.ResolutionDisplay, probe.DurationDisplay,
+                        probe.VariantDisplay, probe.AudioSampleRate, probe.AudioChannels)
+                    : $"{probe.ResolutionDisplay}, {probe.DurationDisplay}, {probe.VariantDisplay}";
                 AnsiConsole.MarkupLine($"  {fileName}: {Markup.Escape(probeInfo)}");
             }
 
@@ -167,7 +182,7 @@ public static class VidCommand
                 totalConverted++;
                 if (verbose)
                 {
-                    AnsiConsole.MarkupLine("    → [green]OK[/]");
+                    AnsiConsole.MarkupLine($"    → [green]{Markup.Escape(catalog.GetString("CLI.Video.Success"))}[/]");
                 }
             }
             else
@@ -175,7 +190,7 @@ public static class VidCommand
                 totalFailed++;
                 if (verbose)
                 {
-                    var error = result.ErrorMessage ?? "Conversion failed";
+                    var error = result.ErrorMessage ?? catalog.GetString("CLI.Video.ConversionFailed");
                     AnsiConsole.MarkupLine($"    → [red]{Markup.Escape(error)}[/]");
                 }
             }
@@ -186,14 +201,32 @@ public static class VidCommand
 
         cancellationToken.ThrowIfCancellationRequested();
         stopwatch.Stop();
-        var failureInfo = totalFailed > 0 ? $", [red]{totalFailed} failed[/]" : "";
-        AnsiConsole.MarkupLine(
-            $"{(writeFrames ? "Exported frames from" : "Converted")} " +
-            $"[green]{totalConverted}[/]/{vidFiles.Count} files{failureInfo} " +
-            $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+        var summaryKey = (writeFrames, totalFailed > 0) switch
+        {
+            (true, true) => "CLI.Video.Vid.ExportedFramesFailedSummary",
+            (true, false) => "CLI.Video.Vid.ExportedFramesSummary",
+            (false, true) => "CLI.Video.ConvertedFailedSummary",
+            _ => "CLI.Video.ConvertedSummary"
+        };
+        WriteMessage(summaryKey,
+            totalConverted, vidFiles.Count, stopwatch.Elapsed.TotalSeconds, totalFailed);
 
         cancellationToken.ThrowIfCancellationRequested();
         return totalFailed > 0 ? 1 : 0;
+
+        string FormatMessage(string key, params object?[] arguments) =>
+            string.Format(CultureInfo.CurrentCulture, catalog.GetString(key), arguments);
+
+        void WriteMessage(string key, params object?[] arguments)
+        {
+            var text = FormatMessage(key, arguments);
+            // Escape the catalog's literal outer brackets while keeping authored markup active.
+            if (catalog is StringCatalog { PseudoLocalize: true })
+            {
+                text = "[" + text + "]";
+            }
+            AnsiConsole.MarkupLine(text);
+        }
     }
 
     internal static string[] SelectCandidatePaths(IEnumerable<string> paths)
