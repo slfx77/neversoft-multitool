@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.CommandLine.Invocation;
 using System.Collections.Concurrent;
+using System.Globalization;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
@@ -13,6 +14,7 @@ using NeversoftMultitool.Core.Formats.Script;
 using Spectre.Console;
 using Slfx77.Multitool.Media.Models;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Localization;
 
 namespace NeversoftMultitool.CLI;
 
@@ -296,7 +298,9 @@ internal static class MeshExportCliOptions
     /// <param name="file">Original source name for the existing status line.</param>
     /// <param name="output">Root destination used for relative paths.</param>
     /// <param name="publishedPaths">Copied paths from normally returned writers, retained in publication order.</param>
-    internal static void ReportRetainedOutputs(string file, string output, List<string> publishedPaths)
+    /// <param name="catalog">The invoking command's catalog, or the current CLI catalog for existing callers.</param>
+    internal static void ReportRetainedOutputs(string file, string output, List<string> publishedPaths,
+        IStringCatalog? catalog = null)
     {
         if (publishedPaths.Count == 0)
         {
@@ -304,8 +308,10 @@ internal static class MeshExportCliOptions
         }
         var paths = string.Join(", ", publishedPaths.Distinct(StringComparer.Ordinal)
             .Select(path => Path.GetRelativePath(output, path)));
-        AnsiConsole.MarkupLine(
-            $"  [yellow]retained[/] {Markup.Escape(Path.GetFileName(file))} -> {Markup.Escape(paths)}");
+        catalog ??= CliHelp.Catalog;
+        var text = string.Format(CultureInfo.CurrentCulture, catalog.GetString("CLI.MeshExport.RetainedOutputs"),
+            Markup.Escape(Path.GetFileName(file)), Markup.Escape(paths));
+        AnsiConsole.MarkupLine(catalog is StringCatalog { PseudoLocalize: true } ? "[" + text + "]" : text);
     }
 
     /// <summary>Imports one original source and runs its selected writers, or the existing per-clip GBA operation.</summary>
@@ -555,14 +561,21 @@ internal static class MeshExportCliOptions
         return MeshTypeDetector.GetStem(file);
     }
 
-    public static bool ValidateFormat(string? value, out MeshOutputFormat format)
+    /// <summary>Validates unchanged machine format tokens and localizes only the existing refusal.</summary>
+    /// <param name="value">The original command-line format token.</param>
+    /// <param name="format">The unchanged parsed format, or GLB on failure.</param>
+    /// <param name="catalog">The invoking command's catalog, or the current CLI catalog for existing callers.</param>
+    /// <returns>True for glb, blend or both; otherwise false after reporting the original refusal.</returns>
+    public static bool ValidateFormat(string? value, out MeshOutputFormat format, IStringCatalog? catalog = null)
     {
         if (TryParseFormat(value, out format))
         {
             return true;
         }
 
-        AnsiConsole.MarkupLine("[red]Error:[/] --format must be one of: glb, blend, both");
+        catalog ??= CliHelp.Catalog;
+        var text = catalog.GetString("CLI.MeshExport.InvalidFormat");
+        AnsiConsole.MarkupLine(catalog is StringCatalog { PseudoLocalize: true } ? "[" + text + "]" : text);
         return false;
     }
 }

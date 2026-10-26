@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Diagnostics;
+using System.Globalization;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -7,6 +8,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
+using Slfx77.Multitool.Core.Localization;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -15,6 +17,7 @@ public static class MeshCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.MeshCommand.Create.inputArgument.Help")
@@ -168,7 +171,7 @@ public static class MeshCommand
                     ? pspSelected
                     : null
             };
-            if (!MeshExportCliOptions.ValidateFormat(parseResult.GetValue(formatOption), out var format))
+            if (!MeshExportCliOptions.ValidateFormat(parseResult.GetValue(formatOption), out var format, catalog))
             {
                 return Task.FromResult(1);
             }
@@ -177,7 +180,7 @@ public static class MeshCommand
 
             if (!float.IsFinite(scale) || scale <= 0f)
             {
-                AnsiConsole.MarkupLine("[red]Error:[/] --scale must be a finite positive number");
+                WriteMessage(catalog, "CLI.Mesh.InvalidScale");
                 return Task.FromResult(1);
             }
 
@@ -185,8 +188,7 @@ public static class MeshCommand
                     parseResult.GetValue(worldzoneTimeOfDayOption),
                     out var worldzoneTimeOfDay))
             {
-                AnsiConsole.MarkupLine(
-                    "[red]Error:[/] --worldzone-time-of-day must be one of: all, day, night");
+                WriteMessage(catalog, "CLI.Mesh.InvalidWorldzoneTimeOfDay");
                 return Task.FromResult(1);
             }
 
@@ -194,9 +196,8 @@ public static class MeshCommand
             if (!string.IsNullOrWhiteSpace(psxLight)
                 && PsxEngineLight.FromName(psxLight) == null)
             {
-                AnsiConsole.MarkupLine(
-                    "[red]Error:[/] --psx-light must be one of: "
-                    + string.Join(", ", PsxEngineLight.Presets.Keys));
+                WriteMessage(catalog, "CLI.Mesh.InvalidPsxLight",
+                    Markup.Escape(string.Join(", ", PsxEngineLight.Presets.Keys)));
                 return Task.FromResult(1);
             }
 
@@ -217,7 +218,7 @@ public static class MeshCommand
                 animationOptions,
                 cancellationToken,
                 parseResult.GetValue(worldzoneDebugDirOption),
-                parseResult.GetValue(collisionOverlayOption)));
+                parseResult.GetValue(collisionOverlayOption), catalog));
         });
 
         return command;
@@ -240,9 +241,11 @@ public static class MeshCommand
         MeshAnimationExportOptions animationOptions,
         CancellationToken cancellationToken,
         string? worldzoneDebugDirectory = null,
-        bool includeCollisionOverlay = false)
+        bool includeCollisionOverlay = false,
+        IStringCatalog? catalog = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        catalog ??= CliHelp.Catalog;
         if (IsPhysicalPspArchive(input))
         {
             return ExecutePspArchive(
@@ -256,18 +259,19 @@ public static class MeshCommand
                 blenderHelperPath,
                 cancellationToken: cancellationToken,
                 includeCollisionOverlay: includeCollisionOverlay,
-                animationOptions: animationOptions);
+                animationOptions: animationOptions,
+                catalog: catalog);
         }
 
         if (animationOptions.IncludeAllPspCutAnimations
             || animationOptions.PspCutAnimationIndices is { Count: > 0 })
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] PSP CUT animations require one physical .cut.psp input.");
+            WriteMessage(catalog, "CLI.Mesh.PspCutInputRequired");
             return 1;
         }
 
         var isSingleFile = File.Exists(input);
-        var files = CollectInputFiles(input);
+        var files = CollectInputFiles(input, catalog);
         if (files == null)
         {
             return 1;
@@ -278,19 +282,19 @@ public static class MeshCommand
         foreach (var file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (TryDetect(file, psxPath, out var candidate, out var reason))
+            if (TryDetect(file, psxPath, out var candidate, out var reason, catalog))
             {
                 candidates.Add(candidate);
             }
             else if (File.Exists(file))
             {
-                skipped.Add((file, reason ?? "Unsupported mesh format"));
+                skipped.Add((file, reason ?? catalog.GetString("CLI.Mesh.UnsupportedFormat")));
             }
         }
 
         if (candidates.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No supported mesh files found.[/]");
+            WriteMessage(catalog, "CLI.Mesh.NoSupportedFiles");
             if (files.Count == 1 && skipped.Count == 1)
             {
                 AnsiConsole.MarkupLine(
@@ -303,15 +307,15 @@ public static class MeshCommand
         cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(output);
         AnsiConsole.MarkupLine(
-            $"Found [green]{candidates.Count}[/] mesh file(s)" +
-            (skipped.Count > 0 ? $" ([yellow]{skipped.Count} skipped[/])" : ""));
+            FormatMessage(catalog, "CLI.Mesh.FoundFiles", candidates.Count) +
+            (skipped.Count > 0 ? FormatMessage(catalog, "CLI.Mesh.SkippedSuffix", skipped.Count) : ""));
 
         if (verbose && skipped.Count > 0)
         {
             foreach (var (file, reason) in skipped)
             {
-                AnsiConsole.MarkupLine(
-                    $"  [yellow]skip[/] {Markup.Escape(Path.GetFileName(file))}: {Markup.Escape(reason)}");
+                WriteMessage(catalog, "CLI.Mesh.SkippedFile", Markup.Escape(Path.GetFileName(file)),
+                    Markup.Escape(reason));
             }
         }
 
@@ -331,9 +335,7 @@ public static class MeshCommand
         var relocated = plan.Count(static p => p.Subdirectory.Length > 0);
         if (relocated > 0)
         {
-            AnsiConsole.MarkupLine(
-                $"[yellow]{relocated}[/] file(s) share an output name; " +
-                "mirroring their source folders so none are overwritten.");
+            WriteMessage(catalog, "CLI.Mesh.RelocatedFiles", relocated);
         }
 
         foreach (var (file, subdirectory, exportStem) in plan)
@@ -370,7 +372,7 @@ public static class MeshCommand
 
                 if (result.OutputPaths.Count == 0)
                 {
-                    throw new InvalidDataException("Mesh export produced no output.");
+                    throw new InvalidDataException(catalog.GetString("CLI.Mesh.NoOutput"));
                 }
 
                 converted++;
@@ -379,37 +381,36 @@ public static class MeshCommand
                 {
                     var paths = result.OutputPaths.Count > 0
                         ? string.Join(", ", result.OutputPaths.Select(Path.GetFileName))
-                        : "no output";
-                    AnsiConsole.MarkupLine(
-                        $"  [green]ok[/] {Markup.Escape(Path.GetFileName(candidate.File))} " +
-                        $"({Markup.Escape(candidate.DisplayFormat)}): {result.Triangles:N0} triangles -> {Markup.Escape(paths)}");
+                        : catalog.GetString("CLI.Mesh.NoOutputLabel");
+                    WriteMessage(catalog, "CLI.Mesh.ConvertedFile", Markup.Escape(Path.GetFileName(candidate.File)),
+                        Markup.Escape(candidate.DisplayFormat), result.Triangles, Markup.Escape(paths));
                 }
             }
             catch (OperationCanceledException)
             {
-                MeshExportCliOptions.ReportRetainedOutputs(candidate.File, output, publishedPaths);
+                MeshExportCliOptions.ReportRetainedOutputs(candidate.File, output, publishedPaths, catalog);
                 throw;
             }
             catch (Exception ex) when (MeshExportCliOptions.HasPendingRetirement(ex))
             {
-                MeshExportCliOptions.ReportRetainedOutputs(candidate.File, output, publishedPaths);
+                MeshExportCliOptions.ReportRetainedOutputs(candidate.File, output, publishedPaths, catalog);
                 throw;
             }
             catch (Exception ex) when (ex is not OperationCanceledException &&
                                        !MeshExportCliOptions.HasPendingRetirement(ex))
             {
                 failed++;
-                AnsiConsole.MarkupLine(
-                    $"  [red]error[/] {Markup.Escape(Path.GetFileName(candidate.File))}: {Markup.Escape(ex.Message)}");
-                MeshExportCliOptions.ReportRetainedOutputs(candidate.File, output, publishedPaths);
+                WriteMessage(catalog, "CLI.Mesh.FileError", Markup.Escape(Path.GetFileName(candidate.File)),
+                    Markup.Escape(ex.Message));
+                MeshExportCliOptions.ReportRetainedOutputs(candidate.File, output, publishedPaths, catalog);
             }
         }
 
         stopwatch.Stop();
         AnsiConsole.MarkupLine(
-            $"Converted [green]{converted}[/]/{candidates.Count} files " +
-            $"({totalTriangles:N0} triangles) in {stopwatch.Elapsed.TotalSeconds:F1}s" +
-            (failed > 0 ? $", [red]{failed} failed[/]" : ""));
+            FormatMessage(catalog, "CLI.Mesh.Summary", converted, candidates.Count, totalTriangles,
+                stopwatch.Elapsed.TotalSeconds) +
+            (failed > 0 ? FormatMessage(catalog, "CLI.Mesh.FailedSuffix", failed) : ""));
         return failed > 0 ? 1 : 0;
     }
 
@@ -433,7 +434,8 @@ public static class MeshCommand
         string? blenderHelperPath,
         bool includeCollisionOverlay,
         MeshAnimationExportOptions animationOptions,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IStringCatalog catalog)
     {
         var isCut = Path.GetFileName(input).EndsWith(".cut.psp", StringComparison.OrdinalIgnoreCase);
         var suffix = isCut ? ".cut.psp" : ".pak.psp";
@@ -441,25 +443,20 @@ public static class MeshCommand
         if (!isCut && (animationOptions.IncludeAllPspCutAnimations
                        || animationOptions.PspCutAnimationIndices is { Count: > 0 }))
         {
-            AnsiConsole.MarkupLine(
-                "[red]Error:[/] PSP animation attachment is currently proven only for Remix CUT owners.");
+            WriteMessage(catalog, "CLI.Mesh.PspAnimationOwnerRequired");
             return 1;
         }
 
         if (!string.IsNullOrWhiteSpace(skeletonPath))
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] --ske cannot be used with a {suffix} input; " +
-                "authored ownership selects each exact archive-local skeleton.");
+            WriteMessage(catalog, "CLI.Mesh.PspExternalSkeletonRejected", suffix);
             return 1;
         }
 
         if (BitConverter.SingleToInt32Bits(coordinateScale)
             != BitConverter.SingleToInt32Bits(1f))
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] {suffix} authored skinning requires --scale 1; " +
-                "a scaled PSP mesh cannot retain its exact skin binding.");
+            WriteMessage(catalog, "CLI.Mesh.PspScaleRejected", suffix);
             return 1;
         }
 
@@ -474,9 +471,7 @@ public static class MeshCommand
                 || backend.Type != (isCut ? ArchiveAssetType.Cut : ArchiveAssetType.Pak)
                 || backend.FileSystem.NestingDepth != 0)
             {
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] {Markup.Escape(Path.GetFileName(input))} " +
-                    $"is not a valid root PSP {suffix} archive.");
+                WriteMessage(catalog, "CLI.Mesh.InvalidPspArchive", Markup.Escape(Path.GetFileName(input)), suffix);
                 return 1;
             }
 
@@ -487,9 +482,7 @@ public static class MeshCommand
                 : PspPakSkinRigResolver.TryRead(backend, out pakMap) && pakMap != null;
             if (!hasOwnership)
             {
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] {Markup.Escape(Path.GetFileName(input))} " +
-                    $"has no valid authored PSP {archiveKind} ownership table.");
+                WriteMessage(catalog, "CLI.Mesh.MissingPspOwnership", Markup.Escape(Path.GetFileName(input)), archiveKind);
                 return 1;
             }
 
@@ -502,9 +495,7 @@ public static class MeshCommand
                     binding.SkinSize, binding.SkeletonEntryName)).ToArray();
             if (bindings.Length == 0)
             {
-                AnsiConsole.MarkupLine(
-                    $"[yellow]No authored PSP skin/skeleton bindings found in " +
-                    $"{Markup.Escape(Path.GetFileName(input))}.[/]");
+                WriteMessage(catalog, "CLI.Mesh.NoPspBindings", Markup.Escape(Path.GetFileName(input)));
                 return 1;
             }
 
@@ -526,9 +517,7 @@ public static class MeshCommand
                 if (matchingEntries.Length != 1)
                 {
                     failed++;
-                    AnsiConsole.MarkupLine(
-                        $"  [red]error[/] {Markup.Escape(binding.SkinEntryName)}: " +
-                        "authored skin entry is not unique");
+                    WriteMessage(catalog, "CLI.Mesh.AmbiguousPspSkin", Markup.Escape(binding.SkinEntryName));
                     continue;
                 }
 
@@ -540,9 +529,7 @@ public static class MeshCommand
                         || mesh == null)
                     {
                         failed++;
-                        AnsiConsole.MarkupLine(
-                            $"  [red]error[/] {Markup.Escape(skinEntry.Name)}: " +
-                            "invalid PSP GE skin payload");
+                        WriteMessage(catalog, "CLI.Mesh.InvalidPspSkin", Markup.Escape(skinEntry.Name));
                         continue;
                     }
 
@@ -569,9 +556,7 @@ public static class MeshCommand
                     if (skeleton == null)
                     {
                         failed++;
-                        AnsiConsole.MarkupLine(
-                            $"  [red]error[/] {Markup.Escape(skinEntry.Name)}: " +
-                            "authored skeleton is invalid or incompatible");
+                        WriteMessage(catalog, "CLI.Mesh.IncompatiblePspSkeleton", Markup.Escape(skinEntry.Name));
                         continue;
                     }
 
@@ -586,25 +571,21 @@ public static class MeshCommand
                                        !MeshExportCliOptions.HasPendingRetirement(ex))
                 {
                     failed++;
-                    AnsiConsole.MarkupLine(
-                        $"  [red]error[/] {Markup.Escape(skinEntry.Name)}: " +
-                        Markup.Escape(ex.Message));
+                    WriteMessage(catalog, "CLI.Mesh.FileError", Markup.Escape(skinEntry.Name), Markup.Escape(ex.Message));
                 }
             }
 
             if (candidates.Count == 0)
             {
-                AnsiConsole.MarkupLine(
-                    $"[yellow]No exportable authored PSP skin/skeleton pairs found in " +
-                    $"{Markup.Escape(Path.GetFileName(input))}.[/]");
+                WriteMessage(catalog, "CLI.Mesh.NoPspPairs", Markup.Escape(Path.GetFileName(input)));
                 return 1;
             }
 
             cancellationToken.ThrowIfCancellationRequested();
             Directory.CreateDirectory(output);
             AnsiConsole.MarkupLine(
-                $"Found [green]{candidates.Count}[/] authored PSP skin/skeleton pair(s)" +
-                (failed > 0 ? $" ([red]{failed} invalid[/])" : ""));
+                FormatMessage(catalog, "CLI.Mesh.FoundPspPairs", candidates.Count) +
+                (failed > 0 ? FormatMessage(catalog, "CLI.Mesh.InvalidPspSuffix", failed) : ""));
 
             var byFile = candidates.ToDictionary(
                 static candidate => candidate.VirtualPath,
@@ -616,9 +597,7 @@ public static class MeshCommand
             var relocated = plan.Count(static planned => planned.Subdirectory.Length > 0);
             if (relocated > 0)
             {
-                AnsiConsole.MarkupLine(
-                    $"[yellow]{relocated}[/] entry/entries share an output name; " +
-                    "separating them so none are overwritten.");
+                WriteMessage(catalog, "CLI.Mesh.RelocatedPspEntries", relocated);
             }
 
             var converted = 0;
@@ -658,7 +637,7 @@ public static class MeshCommand
 
                     if (result.OutputPaths.Count == 0)
                     {
-                        throw new InvalidDataException("Mesh export produced no output.");
+                        throw new InvalidDataException(catalog.GetString("CLI.Mesh.NoOutput"));
                     }
 
                     converted++;
@@ -666,37 +645,33 @@ public static class MeshCommand
                     if (verbose)
                     {
                         var paths = string.Join(", ", result.OutputPaths.Select(Path.GetFileName));
-                        AnsiConsole.MarkupLine(
-                            $"  [green]ok[/] {Markup.Escape(candidate.Source.EntryName)} " +
-                            $"(PSP {archiveKind} authored rig): {result.Triangles:N0} triangles -> " +
-                            Markup.Escape(paths));
+                        WriteMessage(catalog, "CLI.Mesh.ConvertedPspFile", Markup.Escape(candidate.Source.EntryName),
+                            archiveKind, result.Triangles, Markup.Escape(paths));
                     }
                 }
                 catch (OperationCanceledException)
                 {
-                    MeshExportCliOptions.ReportRetainedOutputs(candidate.Source.EntryName, output, publishedPaths);
+                    MeshExportCliOptions.ReportRetainedOutputs(candidate.Source.EntryName, output, publishedPaths, catalog);
                     throw;
                 }
                 catch (Exception ex) when (MeshExportCliOptions.HasPendingRetirement(ex))
                 {
-                    MeshExportCliOptions.ReportRetainedOutputs(candidate.Source.EntryName, output, publishedPaths);
+                    MeshExportCliOptions.ReportRetainedOutputs(candidate.Source.EntryName, output, publishedPaths, catalog);
                     throw;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException &&
                                        !MeshExportCliOptions.HasPendingRetirement(ex))
                 {
                     failed++;
-                    AnsiConsole.MarkupLine(
-                        $"  [red]error[/] {Markup.Escape(candidate.Source.EntryName)}: " +
+                    WriteMessage(catalog, "CLI.Mesh.FileError", Markup.Escape(candidate.Source.EntryName),
                         Markup.Escape(ex.Message));
-                    MeshExportCliOptions.ReportRetainedOutputs(candidate.Source.EntryName, output, publishedPaths);
+                    MeshExportCliOptions.ReportRetainedOutputs(candidate.Source.EntryName, output, publishedPaths, catalog);
                 }
             }
 
             AnsiConsole.MarkupLine(
-                $"Converted [green]{converted}[/]/{bindings.Length} authored PSP pairs " +
-                $"({totalTriangles:N0} triangles)" +
-                (failed > 0 ? $", [red]{failed} failed[/]" : ""));
+                FormatMessage(catalog, "CLI.Mesh.PspSummary", converted, bindings.Length, totalTriangles) +
+                (failed > 0 ? FormatMessage(catalog, "CLI.Mesh.FailedSuffix", failed) : ""));
             return failed > 0 ? 1 : 0;
         }
         catch (Exception failure) when (MeshExportCliOptions.HasPendingRetirement(failure))
@@ -716,8 +691,7 @@ public static class MeshCommand
                                        or ObjectDisposedException
                                        or NotSupportedException)
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Unable to read {Markup.Escape(Path.GetFileName(input))}: " +
+            WriteMessage(catalog, "CLI.Mesh.ArchiveReadError", Markup.Escape(Path.GetFileName(input)),
                 Markup.Escape(ex.Message));
             return 1;
         }
@@ -734,7 +708,7 @@ public static class MeshCommand
                    || Path.GetFileName(input).EndsWith(".pak.psp", StringComparison.OrdinalIgnoreCase));
     }
 
-    private static List<string>? CollectInputFiles(string input)
+    private static List<string>? CollectInputFiles(string input, IStringCatalog catalog)
     {
         if (File.Exists(input))
         {
@@ -743,7 +717,7 @@ public static class MeshCommand
 
         if (!Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Path not found: {Markup.Escape(input)}");
+            WriteMessage(catalog, "CLI.Mesh.PathNotFound", Markup.Escape(input));
             return null;
         }
 
@@ -763,13 +737,14 @@ public static class MeshCommand
         string file,
         string? psxPath,
         out MeshCandidate candidate,
-        out string? reason)
+        out string? reason,
+        IStringCatalog catalog)
     {
         candidate = default;
         var route = MeshTypeDetector.Detect(file);
         if (!route.IsSupported)
         {
-            reason = route.UnsupportedReason ?? "Unrecognized mesh extension";
+            reason = route.UnsupportedReason ?? catalog.GetString("CLI.Mesh.UnrecognizedExtension");
             return false;
         }
 
@@ -827,6 +802,24 @@ public static class MeshCommand
                 return false;
         }
     }
+
+    /// <summary>Formats authored captions using the original numeric culture and safe pseudo-localization delimiters.</summary>
+    /// <param name="catalog">The catalog captured for this command invocation.</param>
+    /// <param name="key">The existing presentation resource key.</param>
+    /// <param name="arguments">Original values, with untrusted markup already escaped.</param>
+    /// <returns>Localized markup without changing paths, diagnostics or machine identifiers.</returns>
+    private static string FormatMessage(IStringCatalog catalog, string key, params object?[] arguments)
+    {
+        var text = string.Format(CultureInfo.CurrentCulture, catalog.GetString(key), arguments);
+        return catalog is StringCatalog { PseudoLocalize: true } ? "[" + text + "]" : text;
+    }
+
+    /// <summary>Writes one localized caption through the existing console.</summary>
+    /// <param name="catalog">The catalog captured for this command invocation.</param>
+    /// <param name="key">The composite-format resource key.</param>
+    /// <param name="arguments">Original values, with untrusted markup already escaped.</param>
+    private static void WriteMessage(IStringCatalog catalog, string key, params object?[] arguments) =>
+        AnsiConsole.MarkupLine(FormatMessage(catalog, key, arguments));
 
     private readonly record struct MeshCandidate(
         string File,
