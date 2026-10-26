@@ -202,11 +202,11 @@
         <FontIcon FontSize="64"
                   Glyph="&#xE71C;"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-        <TextBlock
+        <TextBlock x:Name="EmptyStateHeading"
           FontSize="18"
           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
           TextAlignment="Center"  loc:LiveText.Keys="Text=UI.NoCandidatesLoaded" />
-        <TextBlock
+        <TextBlock x:Name="EmptyStateDescription"
           Foreground="{ThemeResource TextFillColorTertiaryBrush}"
           TextAlignment="Center"  loc:LiveText.Keys="Text=UI.LoadAReviewCandidatesJsonFileAndSetTheBuildsDirectoryToBegin" />
       </StackPanel>

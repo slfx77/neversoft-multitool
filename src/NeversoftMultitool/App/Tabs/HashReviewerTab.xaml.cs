@@ -348,6 +348,19 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         {
             HashDetails.Clear();
             UpdateCandidatesPage();
+            var queueComplete = _allEntries.Count > 0 && _reviewQueue.Count == 0;
+            WindowServices.Localization.Bind(EmptyStateHeading, TextBlock.TextProperty,
+                queueComplete ? "HashReviewer.QueueComplete" : "UI.NoCandidatesLoaded");
+            if (queueComplete)
+            {
+                WindowServices.Localization.Bind(EmptyStateDescription, TextBlock.TextProperty, "HashReviewer.Progress",
+                    _session.Confirmed.Count, _session.Confirmed.Count + _session.Skipped.Count, _allEntries.Count);
+            }
+            else
+            {
+                WindowServices.Localization.Bind(EmptyStateDescription, TextBlock.TextProperty,
+                    "UI.LoadAReviewCandidatesJsonFileAndSetTheBuildsDirectoryToBegin");
+            }
             EmptyStatePanel.Visibility = Visibility.Visible;
             ReviewCard.Visibility = Visibility.Collapsed;
             ReviewProgress.Visibility = Visibility.Collapsed;
@@ -867,6 +880,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
 
         SaveSession();
         NavigateToCurrentHash();
+        UpdateUiState();
     }
 
     private void SkipHash_Click(object sender, RoutedEventArgs e)

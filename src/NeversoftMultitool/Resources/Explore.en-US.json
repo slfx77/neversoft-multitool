@@ -512,6 +512,7 @@
   "Status.UnpackOperationFailed": "Error: {0}",
   "UnpackBrowser.Progress": "Unpacking archives",
   "HashReviewer.Progress": "Confirmed: {0} | Reviewed: {1} / {2}",
+  "HashReviewer.QueueComplete": "No hashes left to review",
   "HashReviewer.DetailsTitle": "Hash details",
   "HashReviewer.HashLabel": "Hash",
   "HashReviewer.TypeLabel": "Type",
