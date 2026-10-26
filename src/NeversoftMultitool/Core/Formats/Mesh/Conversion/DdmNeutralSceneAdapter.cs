@@ -13,7 +13,7 @@ internal static class DdmNeutralSceneAdapter
 {
     /// <summary>Reuses the complete geometry-domain admission independently of a native material program.</summary>
     internal static string? SourceGeometryUnsupportedReason(ModelDocument document, CancellationToken token) =>
-        UnsupportedReason(document, true, token, DffNativePreviewKind.None, false);
+        UnsupportedReason(document, true, token, DffNativePreviewKind.None, false, allowDdmBackground: true);
 
     /// <summary>Returns a complete neutral snapshot or the exact native capability requiring the existing writer.</summary>
     internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SharedModelDocument? scene,
@@ -595,7 +595,7 @@ internal static class DdmNeutralSceneAdapter
     /// <exception cref="InvalidDataException">A primitive has incomplete or invalid triangle indices.</exception>
     /// <exception cref="OperationCanceledException">Source-domain inspection is canceled.</exception>
     private static string? UnsupportedReason(ModelDocument document, bool forPlacedWorld, CancellationToken cancellationToken,
-        DffNativePreviewKind dffPreview = DffNativePreviewKind.None, bool forDffExport = false)
+        DffNativePreviewKind dffPreview = DffNativePreviewKind.None, bool forDffExport = false, bool allowDdmBackground = false)
     {
         var forStaticDff = dffPreview != DffNativePreviewKind.None;
         var skinned = dffPreview == DffNativePreviewKind.SkinnedRest;
@@ -620,7 +620,7 @@ internal static class DdmNeutralSceneAdapter
         {
             return "Skin, animation and camera domains retain the native exporter.";
         }
-        if (document.NativeMetadata.Count > 0 || document.VisibilityGroups.Count > 0 ||
+        if (document.NativeMetadata.Any(metadata => !allowDdmBackground || metadata is not PsxSkyBackdropMetadata) || document.VisibilityGroups.Count > 0 ||
             document.Nodes.Any(static node => node.NativeMetadata.Count > 0))
         {
             return "Native scene, visibility and node behavior retain the native exporter.";
@@ -661,7 +661,7 @@ internal static class DdmNeutralSceneAdapter
                     return "Unresolved DFF material occurrences retain the compatibility writer's separate fallback and normal groups.";
                 }
                 if ((!skinned && primitive.Skin is not null) || primitive.MorphTargets is { Count: > 0 } ||
-                    primitive.NativeMetadata.Count != 0)
+                    primitive.NativeMetadata.Any(metadata => !allowDdmBackground || metadata is not PsxSkyRenderMetadata))
                 {
                     return forStaticDff
                         ? "Skin, morph and native primitive data retain the DFF compatibility viewer."

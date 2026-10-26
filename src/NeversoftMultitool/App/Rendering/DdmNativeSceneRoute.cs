@@ -116,7 +116,8 @@ internal sealed class DdmNativeSceneRoute : IDirect3D12NativeSceneDrawRoute
         _attempted = true;
         _thread = Environment.CurrentManagedThreadId;
         _samples = sampleCount;
-        _pipelines = new ShaderPipelineResources(context.Device, Variants * Modes * 4);
+        var hasBackground = Document.Nodes.Any(static node => node.Presentation?.IsSky == true);
+        _pipelines = new ShaderPipelineResources(context.Device, Variants * Modes * (hasBackground ? 8 : 4));
         _pipelines.Initialize(new VersionedRootSignatureDescription(new RootSignatureDescription1(
             RootSignatureFlags.AllowInputAssemblerInputLayout,
             [
@@ -130,7 +131,7 @@ internal sealed class DdmNativeSceneRoute : IDirect3D12NativeSceneDrawRoute
         var pick = ShaderCompiler.CompileSource(source, "PSInspection", "ps_5_1");
         for (var mode = 0; mode < Modes; mode++)
         {
-            for (var variant = 0; variant < Variants; variant++)
+            for (var variant = 0; variant < Variants * (hasBackground ? 2 : 1); variant++)
             {
                 for (var bias = 0; bias < 2; bias++)
                 {
@@ -176,7 +177,8 @@ internal sealed class DdmNativeSceneRoute : IDirect3D12NativeSceneDrawRoute
         new RootDescriptorTable1(new DescriptorRange1(type, 1, register)), ShaderVisibility.Pixel);
 
     private static int Index(int mode, int variant, bool bias, bool inspection) =>
-        mode * Variants + variant + (bias ? Modes * Variants : 0) + (inspection ? Modes * Variants * 2 : 0);
+        mode * Variants + (variant & 7) + (bias ? Modes * Variants : 0) + (inspection ? Modes * Variants * 2 : 0) +
+        ((variant & 8) != 0 ? Modes * Variants * 4 : 0);
 
     private GraphicsPipelineStateDescription Pipeline(byte[] vertex, byte[] pixel, int mode, int variant,
         bool bias, uint samples, bool inspection)
@@ -209,7 +211,7 @@ internal sealed class DdmNativeSceneRoute : IDirect3D12NativeSceneDrawRoute
             DepthStencilState = new DepthStencilDescription
             {
                 DepthEnable = true, DepthWriteMask = inspection || !transparent ? DepthWriteMask.All : DepthWriteMask.Zero,
-                DepthFunc = ComparisonFunction.LessEqual, StencilEnable = false
+                DepthFunc = (variant & 8) != 0 ? ComparisonFunction.Less : ComparisonFunction.LessEqual, StencilEnable = false
             },
             InputLayout = new InputLayoutDescription(InputElements), PrimitiveTopologyType = PrimitiveTopologyType.Triangle,
             RenderTargetFormats = [inspection ? Format.R32G32B32A32_UInt : Format.B8G8R8A8_UNorm],
@@ -233,7 +235,8 @@ internal sealed class DdmNativeSceneRoute : IDirect3D12NativeSceneDrawRoute
         var materialIndex = context.Primitive.MaterialIndex!.Value;
         var material = Document.Materials[materialIndex];
         var state = _materials[materialIndex];
-        var variant = (context.WindingClockwise ? 1 : 0) | (material.DoubleSided ? 2 : 0) | (context.Wireframe ? 4 : 0);
+        var variant = (context.WindingClockwise ? 1 : 0) | (material.DoubleSided ? 2 : 0) | (context.Wireframe ? 4 : 0) |
+            (Document.Nodes[context.Instance.NodeIndex].Presentation?.IsSky == true ? 8 : 0);
         var commands = context.Commands;
         commands.SetPipelineState(_pipelines!.GetPipeline(Index((int)state.Alpha - 1, variant, state.PolygonOffset, inspection)));
         commands.SetGraphicsRootSignature(_pipelines.RootSignature);

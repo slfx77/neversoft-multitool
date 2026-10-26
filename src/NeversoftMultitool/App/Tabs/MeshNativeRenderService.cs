@@ -115,7 +115,8 @@ internal static class MeshNativeRenderService
         // Shared presenter lighting values are consumed from this initial state; no viewport pixels are borrowed.
         var appearance = new NativeSceneAppearance(
             CameraPose.LookAt(new Vector3(0, 0, -1), Vector3.Zero, Vector3.UnitY),
-            CameraLens.Perspective(MathF.PI / 3, 0.01f, 10), Vector3.Zero,
+            CameraLens.Perspective(MathF.PI / 3, 0.01f, 10),
+            sourceCoordinates ? DdmNativeSceneAdapter.Background(scene) ?? Vector3.Zero : Vector3.Zero,
             new Vector3(-0.4f, 0.8f, -0.6f), 0.75f, new Vector3(0.2f));
         var state = new SceneCaptureState(scene.DefaultSceneIndex, options.Size, options.Size,
             appearance.Camera, appearance.Lens, appearance.Background, appearance.LightDirection,

@@ -54,6 +54,7 @@ internal sealed class NativeLevelPreview : IAsyncDisposable
                 DrawRouteFactory = static document => new Rendering.DdmNativeSceneRoute(document),
                 DrawScheduleFactory = Rendering.DdmNativeSceneProgram.CreateSchedule,
                 ApplicationTexturesFactory = Rendering.DdmNativeSceneProgram.CreateTextures,
+                BackgroundFactory = DdmNativeSceneAdapter.Background,
                 AuthoredFilteringRequired = true
             });
         _presenter.StateChanged += OnStateChanged;

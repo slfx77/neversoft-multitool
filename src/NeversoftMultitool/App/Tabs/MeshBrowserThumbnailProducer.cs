@@ -26,7 +26,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private const int MaximumPixels = 1024;
     private const long Mebibyte = 1024L * 1024;
     private const string Recipe = "nmt-ddm-native-preview-smoothing-materials-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
-    private const string PlacedRecipe = "nmt-ddm-source-display-detail-authored-mips-sphere-queue-d24-v2;front:-Z;up:+Y;lower-left;opaque";
+    private const string PlacedRecipe = "nmt-ddm-source-display-detail-authored-mips-sphere-queue-d24-background-v3;front:-Z;up:+Y;lower-left;opaque";
     private const string StaticDffRecipe = "nmt-dff-native-static-single-morph-inactive-gs-declared-sampler-observed-companions-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string StaticPsxRecipe = "nmt-psx-v6-native-static-source-unlit-display-modulation-opaque-mask-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string PacketPsxRecipe = "nmt-psx-v3-native-static-source-unlit-packet-5bit-dither-nearest-opaque-mask-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
@@ -177,7 +177,8 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     }
                     var key = observed.Complete(reference, recipe + ";" + PortraitFraming.RecipeVersion, pixels);
                     var request = CreateRequest(pixels, isThps3Rest ? Vector3.UnitZ : -Vector3.UnitZ,
-                        prepared.NativeWorldCandidate, schedule?.Digest, textures?.Digest);
+                        prepared.NativeWorldCandidate, schedule?.Digest, textures?.Digest,
+                        prepared.NativeWorldCandidate ? DdmNativeSceneAdapter.Background(scene) : null);
                     nativePending = true;
                     DecodedImage image;
                     try
@@ -353,12 +354,13 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <param name="sourceDdm">Whether the source program requires opaque display-domain output and integer D24.</param>
     /// <param name="scheduleDigest">The exact declared transparent queue identity.</param>
     /// <param name="textureDigest">The exact selected base/detail binding identity.</param>
+    /// <param name="background">Retained authored linear framebuffer clear, or the existing artwork background.</param>
     /// <returns>Static/rest model artwork or opaque source-domain DDM artwork, with no engine-idle or actor-headshot claim.</returns>
     private static NativeSceneCaptureRequest CreateRequest(int pixels, Vector3 front, bool sourceDdm,
-        string? scheduleDigest, string? textureDigest)
+        string? scheduleDigest, string? textureDigest, Vector3? background)
     {
         var appearance = new NativeSceneAppearance(new CameraPose(new(0, 0, -5), Vector3.UnitZ, Vector3.UnitY),
-            CameraLens.Orthographic(2, .01f, 100), new Vector3(.04f), Vector3.UnitY, 1, Vector3.One);
+            CameraLens.Orthographic(2, .01f, 100), background ?? new Vector3(.04f), Vector3.UnitY, 1, Vector3.One);
         return new NativeSceneCaptureRequest(pixels, pixels, appearance)
         {
             BackgroundAlpha = sourceDdm ? 1 : 0,

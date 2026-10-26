@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
+using System.Text.Json.Nodes;
 using Slfx77.Multitool.Core.Maps;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models;
@@ -37,16 +38,17 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
     /// <param name="inputOwner">The exact input lease, accepted only after every descriptor has been constructed.</param>
     /// <param name="placements">Per-scene original node identities and complete world transforms.</param>
     /// <param name="bounds">Finite indexed geometry bounds for every original scene.</param>
+    /// <param name="sourceNative">Whether materials retain the original Xbox base/detail program.</param>
     /// <param name="sourceCancellation">The source lifetime token; cancellation never relinquishes ownership.</param>
     /// <param name="cancellationToken">Cancels descriptor construction before ownership transfers.</param>
     private DdmWorldDocumentSource(SharedModelDocument scene, long sourceGeneration, IAsyncDisposable inputOwner,
-        WorldSceneInstance[][] placements, Bounds3[] bounds, CancellationToken sourceCancellation,
+        WorldSceneInstance[][] placements, Bounds3[] bounds, bool sourceNative, CancellationToken sourceCancellation,
         CancellationToken cancellationToken)
     {
         Scene = scene;
         _sourceGeneration = sourceGeneration;
         _sourceCancellation = sourceCancellation;
-        _models = CreateModels(scene, cancellationToken);
+        _models = CreateModels(scene, sourceNative, cancellationToken);
         var coordinates = new MapCoordinateSpace(scene.SourceIdentity!, null, "DDM preview coordinates");
         var entries = new WorldEntry[scene.Scenes.Count];
         for (var index = 0; index < entries.Length; index++)
@@ -165,7 +167,7 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
                 }
             }
             preparation.Token.ThrowIfCancellationRequested();
-            source = new DdmWorldDocumentSource(scene, sourceGeneration, inputOwner, placements, bounds,
+            source = new DdmWorldDocumentSource(scene, sourceGeneration, inputOwner, placements, bounds, sourceNative,
                 sourceCancellation, preparation.Token);
             unsupportedReason = null;
             return true;
@@ -314,22 +316,112 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
 
     /// <summary>Creates one lightweight model document per mesh while preserving shared immutable surfaces and geometry.</summary>
     /// <param name="scene">The complete neutral source hierarchy.</param>
+    /// <param name="sourceNative">Whether original Xbox detail bindings accompany the base textures.</param>
     /// <param name="token">Cancels descriptor preparation.</param>
     /// <returns>Ordinal-keyed reusable content with no per-placement vertex copies.</returns>
-    private static Dictionary<string, SharedModelDocument> CreateModels(SharedModelDocument scene,
+    private static Dictionary<string, SharedModelDocument> CreateModels(SharedModelDocument scene, bool sourceNative,
         CancellationToken token)
     {
         var models = new Dictionary<string, SharedModelDocument>(scene.Meshes.Count, StringComparer.Ordinal);
         for (var index = 0; index < scene.Meshes.Count; index++)
         {
             token.ThrowIfCancellationRequested();
-            var mesh = scene.Meshes[index];
-            models.Add(ModelKey(index), new SharedModelDocument(scene.SourceFormat, mesh.Name,
-                [new SceneDefinition(mesh.Name, [0])],
-                [new SceneNode(mesh.Name, Matrix4x4.Identity, meshIndex: 0)],
-                [mesh], scene.Materials, scene.Images, scene.Samplers, sourceIdentity: scene.SourceIdentity));
+            models.Add(ModelKey(index), CreateModel(scene, scene.Meshes[index], index, sourceNative, token));
         }
         return models;
+    }
+
+    /// <summary>Retains one mesh's used resources without repeating the complete world's material metadata.</summary>
+    /// <param name="scene">The immutable scene produced by one of the two admitted DDM adapters.</param>
+    /// <param name="mesh">The reusable source mesh whose primitive order and geometry remain unchanged.</param>
+    /// <param name="meshIndex">Original mesh identity used to retain its native presentation and framebuffer clear.</param>
+    /// <param name="sourceNative">Whether source-relative detail bindings require rebasing with the base binding.</param>
+    /// <param name="token">Cancels between primitives and resource declarations.</param>
+    /// <returns>A compact model sharing every original geometry and image payload.</returns>
+    private static SharedModelDocument CreateModel(SharedModelDocument scene, SceneMesh mesh, int meshIndex, bool sourceNative,
+        CancellationToken token)
+    {
+        var materials = new List<SceneMaterial>();
+        var images = new List<SceneImage>();
+        var samplers = new List<SceneSampler>();
+        var materialIndices = new Dictionary<int, int>();
+        var imageIndices = new Dictionary<int, int>();
+        var samplerIndices = new Dictionary<int, int>();
+        var primitives = new ScenePrimitive[mesh.Primitives.Count];
+        var unchangedMesh = true;
+        for (var index = 0; index < primitives.Length; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            var primitive = mesh.Primitives[index];
+            var materialIndex = primitive.MaterialIndex is { } material ? Material(material) : (int?)null;
+            primitives[index] = materialIndex == primitive.MaterialIndex
+                ? primitive : primitive.WithMaterialIndex(materialIndex);
+            unchangedMesh &= ReferenceEquals(primitives[index], primitive);
+        }
+        var subset = unchangedMesh ? mesh : new SceneMesh(mesh.Name, primitives, mesh.ExtrasJson, mesh.MorphWeights);
+        var sourceNode = scene.Nodes.FirstOrDefault(node => node.MeshIndex == meshIndex);
+        return new SharedModelDocument(scene.SourceFormat, mesh.Name,
+            [new SceneDefinition(mesh.Name, [0])],
+            [new SceneNode(mesh.Name, Matrix4x4.Identity, meshIndex: 0, extrasJson: sourceNode?.ExtrasJson,
+                presentation: sourceNode?.Presentation)],
+            [subset], materials, images, samplers, sourceIdentity: scene.SourceIdentity);
+
+        int Material(int originalIndex)
+        {
+            token.ThrowIfCancellationRequested();
+            if (materialIndices.TryGetValue(originalIndex, out var existing))
+            {
+                return existing;
+            }
+            var original = scene.Materials[originalIndex];
+            var binding = original.Texture is { } basis ? Binding(basis) : (SceneTextureBinding?)null;
+            var extras = original.ExtrasJson;
+            if (sourceNative && DdmNativeMaterial.Read(scene, original).Detail is { } originalDetail)
+            {
+                var detail = Binding(originalDetail);
+                var json = JsonNode.Parse(extras!)!.AsObject();
+                var program = json["ddmNative"]!.AsObject();
+                var imageOffset = detail.ImageIndex - binding!.Value.ImageIndex;
+                var samplerOffset = detail.SamplerIndex - binding.Value.SamplerIndex;
+                if (program["detailImageOffset"]!.GetValue<int>() != imageOffset ||
+                    program["detailSamplerOffset"]!.GetValue<int>() != samplerOffset)
+                {
+                    program["detailImageOffset"] = imageOffset;
+                    program["detailSamplerOffset"] = samplerOffset;
+                    extras = SceneJson.Serialize(json);
+                }
+            }
+            // Both DDM adapters supply base-texture materials, with optional native JSON and typed raster state.
+            var material = binding == original.Texture && extras == original.ExtrasJson ? original
+                : new SceneMaterial(original.Name, original.BaseColor, binding, original.AlphaMode,
+                original.AlphaCutoff, original.DoubleSided, original.Unlit, extras)
+            {
+                LightingModel = original.LightingModel,
+                RenderState = original.RenderState
+            };
+            var mapped = materials.Count;
+            materials.Add(material);
+            materialIndices.Add(originalIndex, mapped);
+            return mapped;
+        }
+
+        SceneTextureBinding Binding(SceneTextureBinding original)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!imageIndices.TryGetValue(original.ImageIndex, out var image))
+            {
+                image = images.Count;
+                images.Add(scene.Images[original.ImageIndex]);
+                imageIndices.Add(original.ImageIndex, image);
+            }
+            if (!samplerIndices.TryGetValue(original.SamplerIndex, out var sampler))
+            {
+                sampler = samplers.Count;
+                samplers.Add(scene.Samplers[original.SamplerIndex]);
+                samplerIndices.Add(original.SamplerIndex, sampler);
+            }
+            return original with { ImageIndex = image, SamplerIndex = sampler };
+        }
     }
 
     /// <summary>Measures indexed geometry using the authored placement matrices without fabricated separation.</summary>
@@ -350,6 +442,8 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
         foreach (var instance in pose.Instances)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (pose.Document.Nodes[instance.NodeIndex].Presentation?.IsSky == true)
+                continue;
             var primitive = pose.Document.Meshes[instance.MeshIndex].Primitives[instance.PrimitiveIndex];
             var transform = pose.WorldMatrices.Span[instance.NodeIndex];
             for (var index = 0; index < primitive.Indices.Count; index++)

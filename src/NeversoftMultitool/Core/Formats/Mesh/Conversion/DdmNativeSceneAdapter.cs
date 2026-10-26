@@ -22,9 +22,9 @@ internal static class DdmNativeSceneAdapter
         {
             return false;
         }
-        if (source.Nodes.Any(static node => node.Name.StartsWith("sky__", StringComparison.OrdinalIgnoreCase)))
+        reason = BackgroundUnsupportedReason(source, out var skyMesh, out var backdrop);
+        if (reason is not null)
         {
-            reason = "The original DDM sky program is not admitted by the static map surface route.";
             return false;
         }
         var images = new List<SceneImage>();
@@ -107,7 +107,10 @@ internal static class DdmNativeSceneAdapter
                 NeutralSceneCopy.Vertices(primitive, index, null, token), primitive.Indices, primitive.MaterialIndex,
                 SceneColorEncoding.UnsignedByteNormalized)))).ToArray();
         scene = new SharedModelDocument("DDM", source.Name, NeutralSceneCopy.Scenes(source),
-            source.Nodes.Select(static node => new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex)),
+            source.Nodes.Select(node => new SceneNode(node.Name, skyMesh is not null && node.MeshIndex == skyMesh ? Matrix4x4.Identity : node.Transform,
+                node.ChildNodeIndices, node.MeshIndex, backdrop is { } color
+                    ? SceneJson.Serialize(new JsonObject { ["ddmBackdrop"] = color }) : null,
+                presentation: skyMesh is not null && node.MeshIndex == skyMesh ? new SceneNodePresentation(isSky: true) : null)),
             meshes, materials, images, samplers, sourceIdentity: identity);
         _ = ScenePoseEvaluator.CreateRetainingSourceGeometry(scene, cancellationToken: token);
         return true;
@@ -123,6 +126,61 @@ internal static class DdmNativeSceneAdapter
             images.Add(DdmNativeTexture.Decode(name, bytes, token));
             imageIndices.Add(key, index);
             return index;
+        }
+    }
+
+    /// <summary>Admits only one complete authored background object, independently of display names.</summary>
+    private static string? BackgroundUnsupportedReason(ModelDocument source, out int? skyMesh, out uint? backdrop)
+    {
+        skyMesh = null;
+        backdrop = null;
+        var colors = source.NativeMetadata.OfType<PsxSkyBackdropMetadata>().ToArray();
+        if (colors.Length > 1 || colors.Any(static value => value.SkyColor > 0xffffff))
+            return "The DDM framebuffer-clear declaration is ambiguous or outside RGB24.";
+        backdrop = colors.FirstOrDefault()?.SkyColor;
+        for (var meshIndex = 0; meshIndex < source.Meshes.Count; meshIndex++)
+        {
+            var mesh = source.Meshes[meshIndex];
+            var tagged = mesh.Primitives.Where(static primitive => primitive.NativeMetadata.OfType<PsxSkyRenderMetadata>().Any()).ToArray();
+            if (tagged.Length == 0)
+                continue;
+            if (skyMesh is not null || tagged.Length != mesh.Primitives.Count)
+                return "The native DDM background requires one complete authored layer.";
+            foreach (var primitive in tagged)
+            {
+                var declarations = primitive.NativeMetadata.OfType<PsxSkyRenderMetadata>().ToArray();
+                if (declarations.Length != 1 || declarations[0].LayerIndex != 0 ||
+                    declarations[0].SkyColor is { } color && (color > 0xffffff || backdrop != color))
+                    return "The DDM background rank or clear color is incomplete or inconsistent.";
+            }
+            var nodes = source.Nodes.Select((node, index) => (node, index)).Where(row => row.node.MeshIndex == meshIndex).ToArray();
+            if (nodes.Length != 1 || nodes[0].node.ChildNodeIndices.Count != 0 ||
+                source.Nodes.Any(node => node.ChildNodeIndices.Contains(nodes[0].index)))
+                return "The native DDM background requires one root placement without children.";
+            skyMesh = meshIndex;
+        }
+        return null;
+    }
+
+    /// <summary>Reads the retained original framebuffer clear and converts its display RGB to linear capture input.</summary>
+    internal static Vector3? Background(SharedModelDocument document)
+    {
+        uint? color = null;
+        foreach (var node in document.Nodes)
+        {
+            if (node.ExtrasJson is null || JsonNode.Parse(node.ExtrasJson)?["ddmBackdrop"] is not { } value)
+                continue;
+            var next = value.GetValue<uint>();
+            if (next > 0xffffff || color is { } previous && previous != next)
+                throw new InvalidDataException("The composed DDM framebuffer-clear declarations disagree.");
+            color = next;
+        }
+        return color is { } rgb ? new Vector3(Linear((rgb >> 16) & 255), Linear((rgb >> 8) & 255), Linear(rgb & 255)) : null;
+
+        static float Linear(uint channel)
+        {
+            var value = channel / 255f;
+            return value <= 0.04045f ? value / 12.92f : MathF.Pow((value + 0.055f) / 1.055f, 2.4f);
         }
     }
 

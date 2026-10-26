@@ -46,11 +46,14 @@ internal static class DdmNativeSceneProgram
         var pose = evaluator.CreateWorkspace(document.DefaultSceneIndex);
         evaluator.EvaluateRest(pose);
         var entries = new List<NativeSceneDrawScheduleEntry>();
+        var background = new List<int>();
         // The original draw loop visits placements forward and each object's material splits backward.
         foreach (var group in pose.Instances.Select((instance, index) => (instance, index)).GroupBy(static row => row.instance.NodeIndex))
         {
             foreach (var row in group.Reverse())
             {
+                if (document.Nodes[row.instance.NodeIndex].Presentation?.IsSky == true)
+                    background.Add(row.index);
                 var primitive = document.Meshes[row.instance.MeshIndex].Primitives[row.instance.PrimitiveIndex];
                 var material = document.Materials[primitive.MaterialIndex!.Value];
                 if (material.AlphaMode is not (SceneAlphaMode.Blend or SceneAlphaMode.Additive))
@@ -69,7 +72,8 @@ internal static class DdmNativeSceneProgram
                     Vector3.Transform(state.SphereCenter, matrix), state.SphereRadius * MathF.Abs(scale.X), entries.Count));
             }
         }
-        return entries.Count == 0 ? null : new NativeSceneDrawSchedule(document, document.DefaultSceneIndex, entries);
+        return entries.Count == 0 && background.Count == 0 ? null
+            : new NativeSceneDrawSchedule(document, document.DefaultSceneIndex, entries, background);
     }
 }
 #endif
