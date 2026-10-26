@@ -14,34 +14,34 @@ public static class ZodiacActorSceneCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Verified Tony Hawk 4.prc" };
-        var archive = new Argument<string>("archive") { Description = "Matching THSL.dat scene/model/texture carrier" };
-        var output = new Option<string?>("-o", "--output") { Description = "Output directory" };
-        var level = new Option<int?>("--level") { Description = "Gameplay level 0..6 or 8; default exports all eight" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ZodiacActorSceneCommand.Create.input.Help") };
+        var archive = new Argument<string>("archive") { Description = CliHelp.Get("CLI.Help.ZodiacActorSceneCommand.Create.archive.Help") };
+        var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.ZodiacActorSceneCommand.Create.output.Help") };
+        var level = new Option<int?>("--level") { Description = CliHelp.Get("CLI.Help.ZodiacActorSceneCommand.Create.level.Help") };
         var mask = new Option<uint>("--start-mask")
         {
             DefaultValueFactory = _ => 1,
-            Description = "First authored start matching mask (native initializer uses 1 or 2)"
+            Description = CliHelp.Get("CLI.Help.ZodiacActorSceneCommand.Create.mask.Help")
         };
         var start = new Option<int?>("--start-index")
-        { Description = "Explicit record index in the authored level start table" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacActorSceneCommand.Create.start.Help") };
         var position = new Option<string?>("--position")
-        { Description = "Explicit signed raw X,Y,Z; requires --heading and --level" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacActorSceneCommand.Create.position.Help") };
         var heading = new Option<int?>("--heading")
-        { Description = "Override source heading byte 0..255; heading-only adjusted orientation" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacActorSceneCommand.Create.heading.Help") };
         var frame = new Option<int>("--frame")
-        { Description = "Explicit source pose frame; default 0 is an export choice, with no FPS implied" };
-        var outfit = new Option<int>("--outfit") { Description = "Native full outfit 0..35" };
-        var board = new Option<int>("--board") { Description = "Native board 0..189" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacActorSceneCommand.Create.frame.Help") };
+        var outfit = new Option<int>("--outfit") { Description = CliHelp.Get("CLI.Help.ZodiacActorSceneCommand.Create.outfit.Help") };
+        var board = new Option<int>("--board") { Description = CliHelp.Get("CLI.Help.ZodiacActorSceneCommand.Create.board.Help") };
         var state = new Option<int>("--actor-state")
         {
             Description =
-                "Explicit actor byte for visual offset and depth only; default 0, no later state rotations simulated"
+                CliHelp.Get("CLI.Help.ZodiacActorSceneCommand.Create.state.Help")
         };
         var gates = new Option<string?>("--gates")
-        { Description = "Literal overrides of initializer gates, e.g. 4=1,5=0; indices 0..31" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacActorSceneCommand.Create.gates.Help") };
         var command = new Command("zodiac-actor-scene",
-            "Export authored Zodiac rider placement, native mask decisions and 64px texture previews");
+            CliHelp.Get("CLI.Help.ZodiacActorSceneCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Arguments.Add(archive);
         foreach (var option in new Option[]

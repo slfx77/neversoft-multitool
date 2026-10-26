@@ -1,6 +1,8 @@
 using System.CommandLine;
 using System.Text;
 using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.Settings;
+using Slfx77.Multitool.Core.Localization;
 using Spectre.Console;
 
 namespace NeversoftMultitool;
@@ -136,31 +138,37 @@ public static class Program
     private static int RunCli(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
-        var parseResult = BuildRootCommand().Parse(args);
+        var catalog = ExploreStrings.Create();
+        var parseResult = BuildRootCommand(catalog).Parse(args);
 
         if (parseResult.CommandResult.Command.Name != CapabilitiesCommand.CommandName)
         {
             AnsiConsole.Write(
                 new FigletText("Neversoft Multitool")
                     .Color(Color.Green));
-            AnsiConsole.MarkupLine("[grey]Neversoft Game Data Extraction Utilities - CLI Mode[/]");
+            AnsiConsole.MarkupLine($"[grey]{Markup.Escape(catalog.GetString("CLI.Help.Program.Banner"))}[/]");
             AnsiConsole.WriteLine();
         }
 
         return parseResult.Invoke();
     }
 
-    internal static RootCommand BuildRootCommand()
+    /// <summary>Constructs the unchanged command grammar with one shared application help catalog.</summary>
+    /// <param name="catalog">An optional display snapshot; ordinary callers use the existing application fallback.</param>
+    /// <returns>The complete command tree with resolved help and unchanged command actions.</returns>
+    internal static RootCommand BuildRootCommand(IStringCatalog? catalog = null)
     {
-        var rootCommand = new RootCommand("Neversoft Game Data Extraction Utilities");
+        catalog ??= ExploreStrings.Create();
+        using var helpScope = CliHelp.Use(catalog);
+        var rootCommand = new RootCommand(CliHelp.Get("CLI.Help.Program.BuildRootCommand.rootCommand.Help"));
 
         var noGuiOption = new Option<bool>("-n", "--no-gui")
         {
-            Description = "Run in command-line mode without GUI (Windows only)"
+            Description = CliHelp.Get("CLI.Help.Program.BuildRootCommand.noGuiOption.Help")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.Program.BuildRootCommand.verboseOption.Help")
         };
 
         rootCommand.Options.Add(noGuiOption);
@@ -174,7 +182,7 @@ public static class Program
         rootCommand.SetAction((parseResult, cancellationToken) =>
         {
             _ = cancellationToken;
-            PrintUsage(rootCommand);
+            PrintUsage(rootCommand, catalog);
             return Task.FromResult(0);
         });
 
@@ -182,12 +190,12 @@ public static class Program
         return rootCommand;
     }
 
-    private static void PrintUsage(RootCommand rootCommand)
+    private static void PrintUsage(RootCommand rootCommand, IStringCatalog catalog)
     {
-        AnsiConsole.MarkupLine("[bold]Usage:[/]");
+        AnsiConsole.MarkupLine($"[bold]{Markup.Escape(catalog.GetString("CLI.Help.Program.UsageHeading"))}[/]");
         AnsiConsole.MarkupLine("  NeversoftMultitool [green]<command>[/] [[options]]");
         AnsiConsole.WriteLine();
-        AnsiConsole.MarkupLine("[bold]Commands:[/]");
+        AnsiConsole.MarkupLine($"[bold]{Markup.Escape(catalog.GetString("CLI.Help.Program.CommandsHeading"))}[/]");
         var commandNameWidth = rootCommand.Subcommands.Max(static command => command.Name.Length);
         foreach (var command in rootCommand.Subcommands)
         {
@@ -197,7 +205,7 @@ public static class Program
         }
 #if WINDOWS_GUI
         AnsiConsole.WriteLine();
-        AnsiConsole.MarkupLine("[bold]For GUI mode:[/]");
+        AnsiConsole.MarkupLine($"[bold]{Markup.Escape(catalog.GetString("CLI.Help.Program.GuiHeading"))}[/]");
         AnsiConsole.MarkupLine("  NeversoftMultitool");
 #endif
     }

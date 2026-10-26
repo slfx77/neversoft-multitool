@@ -22,17 +22,17 @@ public static class GbcSpriteOamCommand
 
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Verified THPS1 or THPS2 GBC cartridge" };
-        var wram = Required("--wram", "8192 mapped bytes from C000..DFFF");
-        var hram = Required("--hram", "Five scratch bytes from FFFA..FFFE");
-        var vram = Required("--vram", "16384 physical VRAM bytes, bank 0 then bank 1");
-        var palette = Required("--palette", "64 raw OBJ palette bytes");
-        var bank = new Option<int>("--wram-bank") { Required = true, Description = "Explicit mapped physical WRAM bank; this command requires 1" };
-        var hardware = new Option<string?>("--hardware-oam") { Description = "Optional separate 160-byte hardware OAM snapshot" };
-        var obj = new Option<string?>("--object") { Description = "THPS2 only: call 40A6 for this object address, using already-adjusted coordinates" };
-        var cursor = new Option<string>("--cursor") { DefaultValueFactory = _ => "0xDE00", Description = "THPS2 input DE cursor, decimal or 0x-prefixed hexadecimal (default 0xDE00)" };
-        var output = new Option<string?>("-o", "--output") { Description = "Output directory (default TestOutput/gbc-sprite-oam)" };
-        var command = new Command("gbc-sprite-oam", "Export one explicit THPS1/THPS2 OAM call and physical-memory sprite planes");
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcSpriteOamCommand.Create.input.Help") };
+        var wram = Required("--wram", CliHelp.Get("CLI.Help.GbcSpriteOamCommand.Create.wram.Help"));
+        var hram = Required("--hram", CliHelp.Get("CLI.Help.GbcSpriteOamCommand.Create.hram.Help"));
+        var vram = Required("--vram", CliHelp.Get("CLI.Help.GbcSpriteOamCommand.Create.vram.Help"));
+        var palette = Required("--palette", CliHelp.Get("CLI.Help.GbcSpriteOamCommand.Create.palette.Help"));
+        var bank = new Option<int>("--wram-bank") { Required = true, Description = CliHelp.Get("CLI.Help.GbcSpriteOamCommand.Create.bank.Help") };
+        var hardware = new Option<string?>("--hardware-oam") { Description = CliHelp.Get("CLI.Help.GbcSpriteOamCommand.Create.hardware.Help") };
+        var obj = new Option<string?>("--object") { Description = CliHelp.Get("CLI.Help.GbcSpriteOamCommand.Create.obj.Help") };
+        var cursor = new Option<string>("--cursor") { DefaultValueFactory = _ => "0xDE00", Description = CliHelp.Get("CLI.Help.GbcSpriteOamCommand.Create.cursor.Help") };
+        var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.GbcSpriteOamCommand.Create.output.Help") };
+        var command = new Command("gbc-sprite-oam", CliHelp.Get("CLI.Help.GbcSpriteOamCommand.Create.command.Help"));
         command.Arguments.Add(input);
         foreach (var option in new Option[] { wram, hram, vram, palette, bank, hardware, obj, cursor, output })
         {

@@ -23,33 +23,31 @@ public static class FntCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a Neversoft .fnt bitmap font or a directory to search"
+            Description = CliHelp.Get("CLI.Help.FntCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for the glyph atlas and metrics JSON",
+            Description = CliHelp.Get("CLI.Help.FntCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var charMapOption = new Option<int?>("--charmap")
         {
             Description =
-                "Label glyphs using Font::CharMap mode 0 (standard), 1 (numeric), or 2 " +
-                "(lowercase-first). The mode is runtime state the file does not record, so " +
-                "glyphs stay unlabelled unless you state it"
+                CliHelp.Get("CLI.Help.FntCommand.Create.charMapOption.Help")
         };
         var atlasWidthOption = new Option<int>("--atlas-width")
         {
-            Description = "Width the atlas packer wraps at, in pixels",
+            Description = CliHelp.Get("CLI.Help.FntCommand.Create.atlasWidthOption.Help"),
             DefaultValueFactory = _ => FntAtlasBuilder.DefaultMaxWidth
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Show per-file layout, glyph count, and atlas size"
+            Description = CliHelp.Get("CLI.Help.FntCommand.Create.verboseOption.Help")
         };
 
         var command = new Command(
             "fnt",
-            "Convert Neversoft bitmap fonts (.fnt) to a PNG glyph atlas plus metrics JSON");
+            CliHelp.Get("CLI.Help.FntCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(charMapOption);

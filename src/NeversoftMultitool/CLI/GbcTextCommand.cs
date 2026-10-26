@@ -16,16 +16,16 @@ public static class GbcTextCommand
 
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Verified THPS3 GBC cartridge" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcTextCommand.Create.input.Help") };
         var first = new Option<string?>("--first")
-        { Description = "Optional first text line (ASCII 0x20..0x5F, at most 31 characters)" };
-        var second = new Option<string?>("--second") { Description = "Optional second text line" };
+        { Description = CliHelp.Get("CLI.Help.GbcTextCommand.Create.first.Help") };
+        var second = new Option<string?>("--second") { Description = CliHelp.Get("CLI.Help.GbcTextCommand.Create.second.Help") };
         var style = new Option<int>("--style")
-        { Description = "Composed text palette style 0..3 (default 0); all font styles are exported" };
+        { Description = CliHelp.Get("CLI.Help.GbcTextCommand.Create.style.Help") };
         var output = new Option<string?>("-o", "--output")
-        { Description = "Output directory (default TestOutput/gbc-text)" };
+        { Description = CliHelp.Get("CLI.Help.GbcTextCommand.Create.output.Help") };
         var command = new Command("gbc-text",
-            "Export THPS3 source fonts and optionally compose its original two-line text sprite");
+            CliHelp.Get("CLI.Help.GbcTextCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(first);
         command.Options.Add(second);

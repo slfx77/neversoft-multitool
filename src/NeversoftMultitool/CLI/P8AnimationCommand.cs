@@ -12,25 +12,25 @@ public static class P8AnimationCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Original Project 8 J2ME JAR" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.P8AnimationCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output") { DefaultValueFactory = _ => "TestOutput/p8-animation" };
-        var level = new Option<int>("--level") { Required = true, Description = "Authored level index from p8-poses" };
-        var strip = new Option<int>("--strip") { Required = true, Description = "Explicit authored path strip index" };
+        var level = new Option<int>("--level") { Required = true, Description = CliHelp.Get("CLI.Help.P8AnimationCommand.Create.level.Help") };
+        var strip = new Option<int>("--strip") { Required = true, Description = CliHelp.Get("CLI.Help.P8AnimationCommand.Create.strip.Help") };
         var segment = new Option<int>("--segment")
-        { Required = true, Description = "Explicit ordinary clip segment index within the strip" };
+        { Required = true, Description = CliHelp.Get("CLI.Help.P8AnimationCommand.Create.segment.Help") };
         var milliseconds = new Option<string>("--milliseconds")
         {
             DefaultValueFactory = _ => "0",
-            Description = "Ordered comma-separated native path milliseconds relative to this segment; no FPS inferred"
+            Description = CliHelp.Get("CLI.Help.P8AnimationCommand.Create.milliseconds.Help")
         };
         var viewport = new Option<bool>("--viewport")
-        { Description = "Crop to the original handset viewport; default preserves full sprite bounds" };
+        { Description = CliHelp.Get("CLI.Help.P8AnimationCommand.Create.viewport.Help") };
         var cameraX = new Option<int>("--camera-x")
-        { Description = "Explicit source camera X; the authored player position is retained" };
+        { Description = CliHelp.Get("CLI.Help.P8AnimationCommand.Create.cameraX.Help") };
         var cameraY = new Option<int>("--camera-y")
-        { Description = "Explicit source camera Y; the authored player position is retained" };
+        { Description = CliHelp.Get("CLI.Help.P8AnimationCommand.Create.cameraY.Help") };
         var command = new Command("p8-animation",
-            "Export a selected Project 8 authored path-segment timeline and timed sprites");
+            CliHelp.Get("CLI.Help.P8AnimationCommand.Create.command.Help"));
         command.Arguments.Add(input);
         foreach (var option in new Option[] { output, level, strip, segment, milliseconds, viewport, cameraX, cameraY })
         {

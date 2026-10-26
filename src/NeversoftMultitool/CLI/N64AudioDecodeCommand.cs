@@ -23,45 +23,45 @@ public static class N64AudioDecodeCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a Sound Tools PTR file or supported big-endian .z64 ROM"
+            Description = CliHelp.Get("CLI.Help.N64AudioDecodeCommand.Create.inputArgument.Help")
         };
         var waveOption = new Option<string?>("--wave")
         {
-            Description = "Explicit paired WBK path (required for a standalone PTR input)"
+            Description = CliHelp.Get("CLI.Help.N64AudioDecodeCommand.Create.waveOption.Help")
         };
         var indexOption = new Option<int?>("--index")
         {
-            Description = "Zero-based stored wave index (requires --sample-rate)"
+            Description = CliHelp.Get("CLI.Help.N64AudioDecodeCommand.Create.indexOption.Help")
         };
         var effectOption = new Option<int?>("--effect")
         {
             Description =
-                "Zero-based BFX effect index from an audited .z64 ROM (derives source-backed mixer/static-pitch/loop metadata)"
+                CliHelp.Get("CLI.Help.N64AudioDecodeCommand.Create.effectOption.Help")
         };
         var cueBankOption = new Option<string?>("--cue-bank")
         {
             Description =
-                "Exact carved cue-bank source reported by n64-sfx-inspect (requires --cue-index and an audited .z64 ROM)"
+                CliHelp.Get("CLI.Help.N64AudioDecodeCommand.Create.cueBankOption.Help")
         };
         var cueIndexOption = new Option<int?>("--cue-index")
         {
             Description =
-                "Zero-based record index within --cue-bank (renders only a single executable-pinned alias target)"
+                CliHelp.Get("CLI.Help.N64AudioDecodeCommand.Create.cueIndexOption.Help")
         };
         var sampleRateOption = new Option<int?>("--sample-rate")
         {
             Description =
-                "Caller-supplied WAV playback rate in Hz for --index (PTR/WBK contains no rate; policy range 1..192000)"
+                CliHelp.Get("CLI.Help.N64AudioDecodeCommand.Create.sampleRateOption.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output PCM16 WAV path (stored waves mono; rendered effects stereo)",
+            Description = CliHelp.Get("CLI.Help.N64AudioDecodeCommand.Create.outputOption.Help"),
             Required = true
         };
 
         var command = new Command(
             "n64-audio-decode",
-            "Decode a stored N64 Sound Tools wave, or render an audited-ROM BFX effect/fixed cue reference with source-derived controls");
+            CliHelp.Get("CLI.Help.N64AudioDecodeCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(waveOption);
         command.Options.Add(indexOption);

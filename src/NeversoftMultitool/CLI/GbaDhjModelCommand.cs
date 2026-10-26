@@ -17,39 +17,39 @@ public static class GbaDhjModelCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a Tony Hawk's Downhill Jam GBA ROM"
+            Description = CliHelp.Get("CLI.Help.GbaDhjModelCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Output directory for the rider GLBs"
+            Description = CliHelp.Get("CLI.Help.GbaDhjModelCommand.Create.outputOption.Help")
         };
         var indexOption = new Option<int?>("--index")
         {
-            Description = "Export only one zero-based rider/model variant"
+            Description = CliHelp.Get("CLI.Help.GbaDhjModelCommand.Create.indexOption.Help")
         };
         var clipOption = new Option<int>("--clip")
         {
-            Description = "Pose clip index from the ROM animation directory",
+            Description = CliHelp.Get("CLI.Help.GbaDhjModelCommand.Create.clipOption.Help"),
             DefaultValueFactory = _ => RuntimeVerifiedClipIndex
         };
         var frameOption = new Option<int>("--frame")
         {
-            Description = "Zero-based pose frame within --clip",
+            Description = CliHelp.Get("CLI.Help.GbaDhjModelCommand.Create.frameOption.Help"),
             DefaultValueFactory = _ => 0
         };
         var animateOption = new Option<bool>("--animate")
         {
             Description =
-                "Export the whole --clip as morph-target animation instead of one pose"
+                CliHelp.Get("CLI.Help.GbaDhjModelCommand.Create.animateOption.Help")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "List each mesh and its source banks"
+            Description = CliHelp.Get("CLI.Help.GbaDhjModelCommand.Create.verboseOption.Help")
         };
 
         var command = new Command(
             "gba-dhj-model",
-            "Export Downhill Jam GBA's pose-assembled 3D rider meshes to GLB");
+            CliHelp.Get("CLI.Help.GbaDhjModelCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(indexOption);

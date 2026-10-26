@@ -13,25 +13,25 @@ public static class ThawSceneCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-        { Description = "THAW game.0 with every numeric companion and audited i.class alongside it" };
+        { Description = CliHelp.Get("CLI.Help.ThawSceneCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
             Description =
-                "Directory for authored level PNGs, sprite frame crops, original members and graph provenance",
+                CliHelp.Get("CLI.Help.ThawSceneCommand.Create.output.Help"),
             DefaultValueFactory = _ => "TestOutput/thaw-scene"
         };
         var language = new Option<int>("--language-code")
         {
-            Description = "Native language selector 3–8 (7 selects members 10/11)",
+            Description = CliHelp.Get("CLI.Help.ThawSceneCommand.Create.language.Help"),
             DefaultValueFactory = _ => 7
         };
         var time = new Option<int?>("--milliseconds")
         {
             Description =
-                "Sample authored scene sprite actions at this signed millisecond time; default keeps serialized frames"
+                CliHelp.Get("CLI.Help.ThawSceneCommand.Create.time.Help")
         };
         var command = new Command("thaw-scene",
-            "Export THAW authored containers and sprite frame crops with exact draw metadata");
+            CliHelp.Get("CLI.Help.ThawSceneCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(language);

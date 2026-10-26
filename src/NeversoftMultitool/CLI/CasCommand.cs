@@ -12,21 +12,21 @@ public static class CasCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a .cas.ps2/.cas.xbx file or directory"
+            Description = CliHelp.Get("CLI.Help.CasCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for inspection JSON files",
+            Description = CliHelp.Get("CLI.Help.CasCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Show per-file platform, removal mask, and entry count"
+            Description = CliHelp.Get("CLI.Help.CasCommand.Create.verboseOption.Help")
         };
 
         var command = new Command(
             "cas",
-            "Inspect PS2/Xbox CAS polygon-removal metadata as JSON (does not alter geometry)");
+            CliHelp.Get("CLI.Help.CasCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

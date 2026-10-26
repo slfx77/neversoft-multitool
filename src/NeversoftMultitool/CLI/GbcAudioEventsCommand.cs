@@ -20,23 +20,23 @@ public static class GbcAudioEventsCommand
 
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Verified THPS1, THPS2 or THPS3 GBC cartridge" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcAudioEventsCommand.Create.input.Help") };
         var music = new Option<int>("--music")
         {
             Required = true,
-            Description = "THPS1/2: music slot 0..14 (0 stops); THPS3: bank3F primary slot 0..6 (0 initializes)"
+            Description = CliHelp.Get("CLI.Help.GbcAudioEventsCommand.Create.music.Help")
         };
         var effect = new Option<int?>("--effect")
-        { Description = "Optional native effect slot (THPS1: 0..28; THPS2/3: 0..31)" };
+        { Description = CliHelp.Get("CLI.Help.GbcAudioEventsCommand.Create.effect.Help") };
         var vblanks = new Option<int>("--steps", "--vblanks")
         {
             DefaultValueFactory = _ => 120,
-            Description = "1..3600 explicit steps: THPS1/2 enqueue/drain; THPS3 untimed driver updates (default 120)"
+            Description = CliHelp.Get("CLI.Help.GbcAudioEventsCommand.Create.vblanks.Help")
         };
         var output = new Option<string?>("-o", "--output")
-        { Description = "Output directory (default TestOutput/gbc-audio-events)" };
+        { Description = CliHelp.Get("CLI.Help.GbcAudioEventsCommand.Create.output.Help") };
         var command = new Command("gbc-audio-events",
-            "Inspect THPS1/2/3 GBC audio selections, untimed register events and native driver state");
+            CliHelp.Get("CLI.Help.GbcAudioEventsCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(music);
         command.Options.Add(effect);

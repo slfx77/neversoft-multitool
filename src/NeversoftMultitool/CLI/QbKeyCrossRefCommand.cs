@@ -13,35 +13,35 @@ internal static class QbKeyCrossRefCommand
     {
         var ddmDirArg = new Argument<string>("ddm-dir")
         {
-            Description = "Path to directory containing DDM files"
+            Description = CliHelp.Get("CLI.Help.QbKeyCrossRefCommand.CreateCommand.ddmDirArg.Help")
         };
         var psxDirArg = new Argument<string>("psx-dir")
         {
-            Description = "Path to directory containing PSX files"
+            Description = CliHelp.Get("CLI.Help.QbKeyCrossRefCommand.CreateCommand.psxDirArg.Help")
         };
         var exportOption = new Option<string?>("-e", "--export")
         {
-            Description = "Export merged mappings to file (name=0xHASH format, can replace QbKeyNames.txt)"
+            Description = CliHelp.Get("CLI.Help.QbKeyCrossRefCommand.CreateCommand.exportOption.Help")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Show per-file match details"
+            Description = CliHelp.Get("CLI.Help.QbKeyCrossRefCommand.CreateCommand.verboseOption.Help")
         };
         var unmatchedOption = new Option<bool>("--show-unmatched")
         {
-            Description = "Show unmatched DDM names and PSX hashes"
+            Description = CliHelp.Get("CLI.Help.QbKeyCrossRefCommand.CreateCommand.unmatchedOption.Help")
         };
         var scanArchivesOption = new Option<string?>("--scan-archives")
         {
-            Description = "Scan archive filenames (WAD/PRE/BON/PKR/DDX) under this builds path for texture hash matches"
+            Description = CliHelp.Get("CLI.Help.QbKeyCrossRefCommand.CreateCommand.scanArchivesOption.Help")
         };
         var scanPshOption = new Option<string?>("--scan-psh")
         {
-            Description = "Scan .psh header files under this builds path for mesh part names"
+            Description = CliHelp.Get("CLI.Help.QbKeyCrossRefCommand.CreateCommand.scanPshOption.Help")
         };
 
         var crossRefCmd = new Command("cross-ref",
-            "Cross-reference DDM plaintext names against PSX hashes");
+            CliHelp.Get("CLI.Help.QbKeyCrossRefCommand.CreateCommand.crossRefCmd.Help"));
         crossRefCmd.Arguments.Add(ddmDirArg);
         crossRefCmd.Arguments.Add(psxDirArg);
         crossRefCmd.Options.Add(exportOption);

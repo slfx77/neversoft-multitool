@@ -15,12 +15,12 @@ public static class ZodiacSceneCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-        { Description = "THSL.dat, one scene .lvc, or its decoded .bin bank" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacSceneCommand.Create.input.Help") };
         var output = new Option<string?>("-o", "--output")
-        { Description = "Output directory for scene PNGs and manifest" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacSceneCommand.Create.output.Help") };
         var planes = new Option<bool>("--planes")
-        { Description = "Also export each source map plane as a separate PNG" };
-        var command = new Command("zodiac-scene", "Render Zodiac THPS4 baked scene art to PNG with source metadata");
+        { Description = CliHelp.Get("CLI.Help.ZodiacSceneCommand.Create.planes.Help") };
+        var command = new Command("zodiac-scene", CliHelp.Get("CLI.Help.ZodiacSceneCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(planes);

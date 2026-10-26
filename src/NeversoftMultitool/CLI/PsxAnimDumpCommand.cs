@@ -11,40 +11,40 @@ public static class PsxAnimDumpCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a PSX character file"
+            Description = CliHelp.Get("CLI.Help.PsxAnimDumpCommand.Create.inputArgument.Help")
         };
         var bytesOption = new Option<int>("--bytes")
         {
-            Description = "Hex-dump window size after the mesh boundary",
+            Description = CliHelp.Get("CLI.Help.PsxAnimDumpCommand.Create.bytesOption.Help"),
             DefaultValueFactory = _ => 256
         };
         var animOption = new Option<int>("--anim")
         {
-            Description = "Animation index to fully decompress in layer 4",
+            Description = CliHelp.Get("CLI.Help.PsxAnimDumpCommand.Create.animOption.Help"),
             DefaultValueFactory = _ => 0
         };
         var boneOption = new Option<int>("--bone")
         {
-            Description = "Bone index within the animation to print frame-by-frame",
+            Description = CliHelp.Get("CLI.Help.PsxAnimDumpCommand.Create.boneOption.Help"),
             DefaultValueFactory = _ => 0
         };
         var rankBoneOption = new Option<int?>("--rank-bone")
         {
             Description =
-                "Diagnostic: decode all animation slots and rank them by this bone's translation span"
+                CliHelp.Get("CLI.Help.PsxAnimDumpCommand.Create.rankBoneOption.Help")
         };
         var rankTopOption = new Option<int>("--rank-top")
         {
-            Description = "Number of ranked animation slots to print with --rank-bone",
+            Description = CliHelp.Get("CLI.Help.PsxAnimDumpCommand.Create.rankTopOption.Help"),
             DefaultValueFactory = _ => 12
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Print every layer in full"
+            Description = CliHelp.Get("CLI.Help.PsxAnimDumpCommand.Create.verboseOption.Help")
         };
 
         var command = new Command("psxanim",
-            "Probe a PS1 character .psx file for animation data (research diagnostic)");
+            CliHelp.Get("CLI.Help.PsxAnimDumpCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(bytesOption);
         command.Options.Add(animOption);

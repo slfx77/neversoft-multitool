@@ -10,14 +10,14 @@ public static class PgBodyCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Original Proving Ground J2ME JAR" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.PgBodyCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
             DefaultValueFactory = _ => "TestOutput/pg-body",
-            Description = "Original body resources, joint/clip/order metadata, atlases and cropped cells"
+            Description = CliHelp.Get("CLI.Help.PgBodyCommand.Create.output.Help")
         };
         var command = new Command("pg-body",
-            "Export Proving Ground J2ME rider sprites, packed poses and authored clips");
+            CliHelp.Get("CLI.Help.PgBodyCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.SetAction((result, token) =>

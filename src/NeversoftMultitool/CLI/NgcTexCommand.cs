@@ -18,19 +18,19 @@ public static class NgcTexCommand
         var inputArgument = new Argument<string>("input")
         {
             Description =
-                "Path to a GameCube texture file (.tex.ngc/.img.ngc/.stex.ngc) or directory containing them"
+                CliHelp.Get("CLI.Help.NgcTexCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for extracted PNG files",
+            Description = CliHelp.Get("CLI.Help.NgcTexCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.NgcTexCommand.Create.verboseOption.Help")
         };
 
-        var command = new Command("ngctex", "Extract textures from GameCube TEX/IMG/STEX files to PNG");
+        var command = new Command("ngctex", CliHelp.Get("CLI.Help.NgcTexCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

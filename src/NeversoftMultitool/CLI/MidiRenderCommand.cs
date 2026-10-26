@@ -12,20 +12,20 @@ public static class MidiRenderCommand
     /// <returns>The command bound to the existing synchronous conversion boundary.</returns>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Standard MIDI File to render" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.MidiRenderCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
             DefaultValueFactory = _ => "TestOutput/midi",
-            Description = "WAV and full MIDI/provenance manifest directory"
+            Description = CliHelp.Get("CLI.Help.MidiRenderCommand.Create.output.Help")
         };
         var library = new Option<string>("--library")
-        { Required = true, Description = "FluidSynth 2.x native library beside its dependencies" };
+        { Required = true, Description = CliHelp.Get("CLI.Help.MidiRenderCommand.Create.library.Help") };
         var font = new Option<string>("--soundfont")
-        { Required = true, Description = "SoundFont bank defining the audition instruments" };
+        { Required = true, Description = CliHelp.Get("CLI.Help.MidiRenderCommand.Create.font.Help") };
         var sequence = new Option<int?>("--sequence-index")
-        { Description = "Independent sequence selection for format-2 MIDI" };
+        { Description = CliHelp.Get("CLI.Help.MidiRenderCommand.Create.sequence.Help") };
         var command = new Command("midi-render",
-            "Render MIDI events and complete instrument releases to WAV using a selected SoundFont");
+            CliHelp.Get("CLI.Help.MidiRenderCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(library);

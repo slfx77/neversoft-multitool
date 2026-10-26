@@ -12,27 +12,27 @@ public static class PsxCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to directory containing .psx files"
+            Description = CliHelp.Get("CLI.Help.PsxCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for extracted textures",
+            Description = CliHelp.Get("CLI.Help.PsxCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var subdirsOption = new Option<bool>("--subdirs")
         {
-            Description = "Create subdirectories for each .psx file"
+            Description = CliHelp.Get("CLI.Help.PsxCommand.Create.subdirsOption.Help")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.PsxCommand.Create.verboseOption.Help")
         };
         var noDdsOption = new Option<bool>("--no-dds")
         {
-            Description = "Skip DDS output for 16-bit textures (PNG only)"
+            Description = CliHelp.Get("CLI.Help.PsxCommand.Create.noDdsOption.Help")
         };
 
-        var command = new Command("psx", "Extract textures from PSX model files");
+        var command = new Command("psx", CliHelp.Get("CLI.Help.PsxCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(subdirsOption);

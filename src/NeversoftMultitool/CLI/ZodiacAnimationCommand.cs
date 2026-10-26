@@ -22,37 +22,37 @@ public static class ZodiacAnimationCommand
 
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Verified Tony Hawk 4.prc" };
-        var archive = new Argument<string>("archive") { Description = "Matching THSL.dat model/texture carrier" };
-        var output = new Option<string?>("-o", "--output") { Description = "Output directory" };
-        var index = new Option<int>("--index") { Required = true, Description = "Explicit source model index 0..5" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.input.Help") };
+        var archive = new Argument<string>("archive") { Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.archive.Help") };
+        var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.output.Help") };
+        var index = new Option<int>("--index") { Required = true, Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.index.Help") };
         var clip = new Option<int>("--clip")
-        { Required = true, Description = "Explicit nonempty native clip index; source initial rider clip is 146" };
+        { Required = true, Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.clip.Help") };
         var updates = new Option<string>("--updates")
         {
             Required = true,
-            Description = "1..4096 comma-separated nondecreasing native update counts within 0..65536; no FPS implied"
+            Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.updates.Help")
         };
         var mode = new Option<int>("--mode")
-        { DefaultValueFactory = _ => 1, Description = "Native mode 0..3: hold, clamp/turn, loop, reverse" };
+        { DefaultValueFactory = _ => 1, Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.mode.Help") };
         var step = new Option<int>("--step")
-        { DefaultValueFactory = _ => 128, Description = "Explicit 8.8 cursor increment per update; default 128" };
+        { DefaultValueFactory = _ => 128, Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.step.Help") };
         var start = new Option<int>("--start")
-        { Description = "Start tick; a negative value selects the clip's final tick" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.start.Help") };
         var end = new Option<int>("--end")
-        { DefaultValueFactory = _ => -1, Description = "End tick; default -1 selects the clip's final tick" };
+        { DefaultValueFactory = _ => -1, Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.end.Help") };
         var turn = new Option<int>("--turn")
-        { DefaultValueFactory = _ => -1, Description = "Optional source turn tick; default -1" };
+        { DefaultValueFactory = _ => -1, Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.turn.Help") };
         var target = new Option<int?>("--counter-target")
-        { Description = "Optional transition to native mode 4 with this target tick" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.target.Help") };
         var origin = new Option<int?>("--counter-origin")
-        { Description = "Literal global counter at transition setup; required with target" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.origin.Help") };
         var counters = new Option<string?>("--counters")
-        { Description = "Literal global counter for every requested sample; required with target" };
-        var outfit = new Option<int?>("--outfit") { Description = "Rider-only full outfit 0..35; default 0" };
-        var board = new Option<int?>("--board") { Description = "Rider-only board 0..189; default 0" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.counters.Help") };
+        var outfit = new Option<int?>("--outfit") { Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.outfit.Help") };
+        var board = new Option<int?>("--board") { Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.board.Help") };
         var command = new Command("zodiac-animation",
-            "Export native Zodiac animation update states and their distinct static pose GLBs");
+            CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Arguments.Add(archive);
         foreach (var option in new Option[]

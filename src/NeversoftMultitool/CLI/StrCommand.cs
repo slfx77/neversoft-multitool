@@ -26,19 +26,19 @@ public static class StrCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to directory containing STR video files (.str)"
+            Description = CliHelp.Get("CLI.Help.StrCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for converted MP4 files",
+            Description = CliHelp.Get("CLI.Help.StrCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.StrCommand.Create.verboseOption.Help")
         };
 
-        var command = new Command("str", "Convert PS1 STR (MDEC) video files to MP4");
+        var command = new Command("str", CliHelp.Get("CLI.Help.StrCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

@@ -28,19 +28,19 @@ public static class XbxTexCommand
         var inputArgument = new Argument<string>("input")
         {
             Description =
-                "Path to an Xbox/PC/next-gen TEX/IMG file (.tex.xbx, .img.xbx, .tex.wpc, .img.wpc, *tex.dat, *img.dat, .stex, .tex.xen, .img.xen, .tex.ps3, .img.ps3, extracted .tex) or directory"
+                CliHelp.Get("CLI.Help.XbxTexCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for extracted PNG files",
+            Description = CliHelp.Get("CLI.Help.XbxTexCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.XbxTexCommand.Create.verboseOption.Help")
         };
 
-        var command = new Command("xbxtex", "Extract textures from Xbox/PC TEX/IMG files to PNG");
+        var command = new Command("xbxtex", CliHelp.Get("CLI.Help.XbxTexCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

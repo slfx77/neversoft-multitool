@@ -19,20 +19,20 @@ public static class GbcSpritesCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-        { Description = "Verified Tony Hawk GBC cartridge with a source sprite catalog" };
+        { Description = CliHelp.Get("CLI.Help.GbcSpritesCommand.Create.input.Help") };
         var context = new Option<int?>("--context")
-        { Description = "Optional source character/art/group context ID (default all contexts)" };
+        { Description = CliHelp.Get("CLI.Help.GbcSpritesCommand.Create.context.Help") };
         var frame = new Option<int?>("--frame")
-        { Description = "Optional source frame ID within --context; requires --context" };
+        { Description = CliHelp.Get("CLI.Help.GbcSpritesCommand.Create.frame.Help") };
         var clothing = new Option<int>("--clothing")
         {
             Description =
-                "Source clothing choice (default 0; THPS2 0..2, THPS1 depends on context; THPS3 accepts only 0 and uses its default group palette)"
+                CliHelp.Get("CLI.Help.GbcSpritesCommand.Create.clothing.Help")
         };
         var output = new Option<string?>("-o", "--output")
-        { Description = "Output directory (default TestOutput/gbc-sprites)" };
+        { Description = CliHelp.Get("CLI.Help.GbcSpritesCommand.Create.output.Help") };
         var command = new Command("gbc-sprites",
-            "Export authored GBC sprite PNGs, original anchors and native source records");
+            CliHelp.Get("CLI.Help.GbcSpritesCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(context);
         command.Options.Add(frame);

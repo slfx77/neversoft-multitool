@@ -12,28 +12,28 @@ public static class GbaDhjLevelCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a Tony Hawk's Downhill Jam GBA ROM"
+            Description = CliHelp.Get("CLI.Help.GbaDhjLevelCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Output directory for course and collision GLBs"
+            Description = CliHelp.Get("CLI.Help.GbaDhjLevelCommand.Create.outputOption.Help")
         };
         var indexOption = new Option<int?>("--index")
         {
-            Description = "Export only one zero-based course"
+            Description = CliHelp.Get("CLI.Help.GbaDhjLevelCommand.Create.indexOption.Help")
         };
         var noCollisionOption = new Option<bool>("--no-collision")
         {
-            Description = "Skip the paired-edge and collision-polyline viewer GLBs"
+            Description = CliHelp.Get("CLI.Help.GbaDhjLevelCommand.Create.noCollisionOption.Help")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "List every source bank and exported course"
+            Description = CliHelp.Get("CLI.Help.GbaDhjLevelCommand.Create.verboseOption.Help")
         };
 
         var command = new Command(
             "gba-dhj-level",
-            "Export Downhill Jam GBA polygon courses and collision to GLB");
+            CliHelp.Get("CLI.Help.GbaDhjLevelCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(indexOption);

@@ -23,15 +23,15 @@ public static class NdsTextureCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "A DS cart (.nds) or its GOB container (.gob, beside its .gfc)"
+            Description = CliHelp.Get("CLI.Help.NdsTextureCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Output directory for the decoded PNG textures"
+            Description = CliHelp.Get("CLI.Help.NdsTextureCommand.Create.outputOption.Help")
         };
-        var verboseOption = new Option<bool>("-v", "--verbose") { Description = "List each texture" };
+        var verboseOption = new Option<bool>("-v", "--verbose") { Description = CliHelp.Get("CLI.Help.NdsTextureCommand.Create.verboseOption.Help") };
 
-        var command = new Command("nds-texture", "Decode Nintendo DS (Vicarious Visions) textures to PNG");
+        var command = new Command("nds-texture", CliHelp.Get("CLI.Help.NdsTextureCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

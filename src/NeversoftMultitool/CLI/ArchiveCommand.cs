@@ -10,7 +10,6 @@ using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Gob;
 using NeversoftMultitool.Core.Formats.N64;
 using NeversoftMultitool.Core.Formats.Nds;
-using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Localization;
 using Spectre.Console;
 
@@ -22,7 +21,7 @@ public static class ArchiveCommand
     /// <returns>The existing extraction command with human-readable descriptions from the application catalog.</returns>
     public static Command Create()
     {
-        var catalog = ExploreStrings.Create();
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = catalog.GetString("CLI.Archive.InputDescription")

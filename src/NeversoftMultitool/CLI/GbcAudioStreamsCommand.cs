@@ -25,13 +25,13 @@ public static class GbcAudioStreamsCommand
 
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Verified THPS3 GBC cartridge" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcAudioStreamsCommand.Create.input.Help") };
         var stream = new Option<int?>("--stream")
-        { Description = "Optional packed wave resource 0..7 (default all eight)" };
+        { Description = CliHelp.Get("CLI.Help.GbcAudioStreamsCommand.Create.stream.Help") };
         var output = new Option<string?>("-o", "--output")
-        { Description = "Output directory (default TestOutput/gbc-audio-streams)" };
+        { Description = CliHelp.Get("CLI.Help.GbcAudioStreamsCommand.Create.output.Help") };
         var command = new Command("gbc-audio-streams",
-            "Inspect THPS3 GBC audio selectors, packed wave resources and untimed timer writes");
+            CliHelp.Get("CLI.Help.GbcAudioStreamsCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(stream);
         command.Options.Add(output);

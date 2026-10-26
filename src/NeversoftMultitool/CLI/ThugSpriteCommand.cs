@@ -11,13 +11,13 @@ public static class ThugSpriteCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "THUG Screen anim.anm, or its resource directory" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ThugSpriteCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for sprite PNGs, animation tick PNGs and JSON",
+            Description = CliHelp.Get("CLI.Help.ThugSpriteCommand.Create.output.Help"),
             DefaultValueFactory = _ => "TestOutput/thug-sprites"
         };
-        var command = new Command("thug-sprites", "Decode THUG/Level Pack J2ME Screen sprites and animation programs");
+        var command = new Command("thug-sprites", CliHelp.Get("CLI.Help.ThugSpriteCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.SetAction((result, cancellationToken) => Task.FromResult(

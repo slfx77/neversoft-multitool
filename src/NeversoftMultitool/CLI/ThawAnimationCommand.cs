@@ -13,21 +13,21 @@ public static class ThawAnimationCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-        { Description = "THAW game.0 beside all numeric companions and its audited i.class" };
+        { Description = CliHelp.Get("CLI.Help.ThawAnimationCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
-            Description = "Directory for exact key tables, original graphs and numbered skater pose PNGs",
+            Description = CliHelp.Get("CLI.Help.ThawAnimationCommand.Create.output.Help"),
             DefaultValueFactory = _ => "TestOutput/thaw-animation"
         };
         var sequence = new Option<int?>("--sequence-index")
-        { Description = "One native skater sequence 0–31; default exports all 32" };
+        { Description = CliHelp.Get("CLI.Help.ThawAnimationCommand.Create.sequence.Help") };
         var time = new Option<int?>("--milliseconds")
         {
             Description =
-                "Sample this signed millisecond time; default exports every authored key in both native directions"
+                CliHelp.Get("CLI.Help.ThawAnimationCommand.Create.time.Help")
         };
         var command = new Command("thaw-animation",
-            "Export THAW millisecond animation tables and isolated seven-track skater poses");
+            CliHelp.Get("CLI.Help.ThawAnimationCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(sequence);

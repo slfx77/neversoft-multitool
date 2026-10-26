@@ -22,47 +22,44 @@ public static class SkaCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a SKA animation file or directory"
+            Description = CliHelp.Get("CLI.Help.SkaCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory",
+            Description = CliHelp.Get("CLI.Help.SkaCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.SkaCommand.Create.verboseOption.Help")
         };
         var skelOption = new Option<string?>("--ske")
         {
             Description =
-                "Target skeleton file (.ske, .ske.ps2, .ske.ngc, .ske.xen, or later .ske.ps3) for animation export"
+                CliHelp.Get("CLI.Help.SkaCommand.Create.skelOption.Help")
         };
         var animationSkelOption = new Option<string?>("--animation-ske")
         {
             Description =
-                "Source skeleton whose bone order the SKA tracks use; accepts exact .ske.xen/.ske.ps3, " +
-                "requires --ske, and binds by exact QbKey"
+                CliHelp.Get("CLI.Help.SkaCommand.Create.animationSkelOption.Help")
         };
         var skinOption = new Option<string?>("--skin")
         {
             Description =
-                "Skin mesh file (.skin.ps2, .iskin.ps2, exact THAW/later .skin.xen, " +
-                "or exact Project 8 .skin.ps3) " +
-                "for combined mesh+animation export"
+                CliHelp.Get("CLI.Help.SkaCommand.Create.skinOption.Help")
         };
         var texOption = new Option<string?>("--tex")
         {
-            Description = "Texture file (.tex.ps2) for embedding textures in export output"
+            Description = CliHelp.Get("CLI.Help.SkaCommand.Create.texOption.Help")
         };
         var sknOption = new Option<string?>("--skn")
         {
-            Description = "RenderWare DFF file (.SKN) for THPS3 PS2 skeleton + mesh"
+            Description = CliHelp.Get("CLI.Help.SkaCommand.Create.sknOption.Help")
         };
         var formatOption = MeshExportCliOptions.CreateFormatOption();
         var blenderHelperOption = MeshExportCliOptions.CreateBlenderHelperOption();
 
-        var command = new Command("ska", "Parse SKA animation files and optionally export to glTF or Blender");
+        var command = new Command("ska", CliHelp.Get("CLI.Help.SkaCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

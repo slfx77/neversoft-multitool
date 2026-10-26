@@ -19,16 +19,16 @@ public static class ThugSceneCommand
 
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "THUG Screen levels.lvl, or its resource directory" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ThugSceneCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for tile, backdrop, object and composite PNGs plus placement JSON",
+            Description = CliHelp.Get("CLI.Help.ThugSceneCommand.Create.output.Help"),
             DefaultValueFactory = _ => "TestOutput/thug-scene"
         };
         var tick = new Option<int>("--tick")
-        { Description = "Isolated animation update index, 0–4095; no frame rate is assumed" };
+        { Description = CliHelp.Get("CLI.Help.ThugSceneCommand.Create.tick.Help") };
         var command = new Command("thug-scene",
-            "Export THUG/Level Pack J2ME Screen authored level layers and object placements");
+            CliHelp.Get("CLI.Help.ThugSceneCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(tick);

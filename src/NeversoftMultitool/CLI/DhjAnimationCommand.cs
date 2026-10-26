@@ -28,37 +28,37 @@ public static class DhjAnimationCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-        { Description = "Extracted DHJ Contents directory containing original source classes" };
+        { Description = CliHelp.Get("CLI.Help.DhjAnimationCommand.Create.input.Help") };
         var model = new Option<string>("--model")
-        { Required = true, Description = "Input-relative MBAC model; the native same-stem MTRA is required" };
+        { Required = true, Description = CliHelp.Get("CLI.Help.DhjAnimationCommand.Create.model.Help") };
         var caller = new Option<string>("--caller")
-        { Required = true, Description = "Explicit source clock: prop (30 units/tick) or rider (80 units/tick)" };
+        { Required = true, Description = CliHelp.Get("CLI.Help.DhjAnimationCommand.Create.caller.Help") };
         var ticks = new Option<string>("--ticks")
         {
             DefaultValueFactory = _ => "0",
-            Description = "Ordered nonnegative simulation tick history, comma separated; no seconds or FPS are inferred"
+            Description = CliHelp.Get("CLI.Help.DhjAnimationCommand.Create.ticks.Help")
         };
         var first = new Option<int>("--first")
-        { DefaultValueFactory = _ => 0, Description = "Inclusive native clip start" };
-        var last = new Option<int?>("--last") { Description = "Inclusive native clip end; default authored endpoint" };
+        { DefaultValueFactory = _ => 0, Description = CliHelp.Get("CLI.Help.DhjAnimationCommand.Create.first.Help") };
+        var last = new Option<int?>("--last") { Description = CliHelp.Get("CLI.Help.DhjAnimationCommand.Create.last.Help") };
         var mode = new Option<int>("--mode")
         {
             DefaultValueFactory = _ => 2,
-            Description = "Native mode1 clamps/stops; mode2 loops and discards update overshoot"
+            Description = CliHelp.Get("CLI.Help.DhjAnimationCommand.Create.mode.Help")
         };
-        var texture = new Option<string?>("--texture") { Description = "Explicit input-relative indexed BMP texture" };
+        var texture = new Option<string?>("--texture") { Description = CliHelp.Get("CLI.Help.DhjAnimationCommand.Create.texture.Help") };
         var mask = new Option<uint>("--pattern-mask")
         {
             DefaultValueFactory = _ => 0,
-            Description = "Initial native pattern mask, before authored dynamic-pattern keys"
+            Description = CliHelp.Get("CLI.Help.DhjAnimationCommand.Create.mask.Help")
         };
         var output = new Option<string>("-o", "--output")
         {
             DefaultValueFactory = _ => "TestOutput/dhj-animation",
-            Description = "Numbered GLB poses and complete source/timing manifest"
+            Description = CliHelp.Get("CLI.Help.DhjAnimationCommand.Create.output.Help")
         };
         var command = new Command("dhj-animation",
-            "Export Downhill Jam source-tick animation history and selected poses");
+            CliHelp.Get("CLI.Help.DhjAnimationCommand.Create.command.Help"));
         command.Arguments.Add(input);
         foreach (var option in new Option[] { model, caller, ticks, first, last, mode, texture, mask, output })
         {

@@ -19,15 +19,15 @@ public static class GbaImageCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a GBA ROM (Vicarious Visions Tony Hawk line)"
+            Description = CliHelp.Get("CLI.Help.GbaImageCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Output directory for the extracted PNG images"
+            Description = CliHelp.Get("CLI.Help.GbaImageCommand.Create.outputOption.Help")
         };
-        var verboseOption = new Option<bool>("-v", "--verbose") { Description = "List each extracted image" };
+        var verboseOption = new Option<bool>("-v", "--verbose") { Description = CliHelp.Get("CLI.Help.GbaImageCommand.Create.verboseOption.Help") };
 
-        var command = new Command("gba-image", "Extract full-screen BIOS-LZ77 images from a GBA ROM to PNG");
+        var command = new Command("gba-image", CliHelp.Get("CLI.Help.GbaImageCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

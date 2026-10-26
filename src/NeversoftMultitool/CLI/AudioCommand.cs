@@ -32,30 +32,30 @@ public static class AudioCommand
         var inputArgument = new Argument<string>("input")
         {
             Description =
-                "Path to directory containing supported audio files, including Nokia OTA tones, Zodiac KVAG, N-Gage Ogg DAT, AMR, THAW XMA DAT/WAD pairs, FSB3 banks, THPS4 PC DEE/SMO, PSP PMF soundtracks, late .wav.ps3/.wav.xen, and extensionless Wii DSP-ADPCM (.ott, .adx, .xa, .vab, .vag, .kvag, .amr, .kat, .sfx, .pcm, .snd, .dee, .smo, .pss, .pmf, .vid, .fsb, .fsb.ps3, .fsb.xen, .wav.ps3, .wav.xen, .at3, .ogg, .dat, .swav, .strm, .hwas, .wav, .wma)"
+                CliHelp.Get("CLI.Help.AudioCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for converted WAV files",
+            Description = CliHelp.Get("CLI.Help.AudioCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.AudioCommand.Create.verboseOption.Help")
         };
         var sampleRateOption = new Option<int>("-r", "--sample-rate")
         {
-            Description = "Sample rate override for VAB (default: 11025) / VAG (default: 22050)",
+            Description = CliHelp.Get("CLI.Help.AudioCommand.Create.sampleRateOption.Help"),
             DefaultValueFactory = _ => 0
         };
 
         var command = new Command(
             "audio",
-            "Convert Neversoft, THPS4 PC DEE/SMO, PSP PMF, late PS3/X360, THAW XMA/FSB3, handheld (including Wii DSP), MIDI, SMAF, WAV, and WMA audio files to WAV");
+            CliHelp.Get("CLI.Help.AudioCommand.Create.command.Help"));
         var midiLibrary = new Option<string?>("--midi-library")
-        { Description = "FluidSynth 2.x native library for MIDI audition (defaults to saved Settings path)" };
+        { Description = CliHelp.Get("CLI.Help.AudioCommand.Create.midiLibrary.Help") };
         var midiFont = new Option<string?>("--midi-soundfont")
-        { Description = "SoundFont instrument bank for MIDI audition (defaults to saved Settings path)" };
+        { Description = CliHelp.Get("CLI.Help.AudioCommand.Create.midiFont.Help") };
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

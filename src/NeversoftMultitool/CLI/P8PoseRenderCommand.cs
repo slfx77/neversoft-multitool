@@ -11,22 +11,22 @@ public static class P8PoseRenderCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Original Project 8 J2ME JAR" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.P8PoseRenderCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output") { DefaultValueFactory = _ => "TestOutput/p8-pose-render" };
         var clip = new Option<int>("--clip")
-        { DefaultValueFactory = _ => 3, Description = "Native clip ID from p8-poses" };
+        { DefaultValueFactory = _ => 3, Description = CliHelp.Get("CLI.Help.P8PoseRenderCommand.Create.clip.Help") };
         var phase = new Option<int>("--phase")
-        { Description = "Native 16-bit clip phase (looping clips wrap; clamped clips clamp)" };
+        { Description = CliHelp.Get("CLI.Help.P8PoseRenderCommand.Create.phase.Help") };
         var mirror = new Option<bool>("--mirror")
-        { Description = "Reflect evaluated joints horizontally before component selection" };
+        { Description = CliHelp.Get("CLI.Help.P8PoseRenderCommand.Create.mirror.Help") };
         var viewport = new Option<bool>("--viewport")
-        { Description = "Clip to the authored handset canvas; default preserves full sprite bounds" };
-        var playerX = new Option<int>("--player-x") { Description = "Source player/path X position" };
-        var playerY = new Option<int>("--player-y") { Description = "Source player/path Y position" };
-        var cameraX = new Option<int>("--camera-x") { Description = "Source camera X position" };
-        var cameraY = new Option<int>("--camera-y") { Description = "Source camera Y position" };
+        { Description = CliHelp.Get("CLI.Help.P8PoseRenderCommand.Create.viewport.Help") };
+        var playerX = new Option<int>("--player-x") { Description = CliHelp.Get("CLI.Help.P8PoseRenderCommand.Create.playerX.Help") };
+        var playerY = new Option<int>("--player-y") { Description = CliHelp.Get("CLI.Help.P8PoseRenderCommand.Create.playerY.Help") };
+        var cameraX = new Option<int>("--camera-x") { Description = CliHelp.Get("CLI.Help.P8PoseRenderCommand.Create.cameraX.Help") };
+        var cameraY = new Option<int>("--camera-y") { Description = CliHelp.Get("CLI.Help.P8PoseRenderCommand.Create.cameraY.Help") };
         var command = new Command("p8-pose-render",
-            "Assemble a selected Project 8 clip phase from its original body cells");
+            CliHelp.Get("CLI.Help.P8PoseRenderCommand.Create.command.Help"));
         command.Arguments.Add(input);
         foreach (var option in new Option[]
                      { output, clip, phase, mirror, viewport, playerX, playerY, cameraX, cameraY })

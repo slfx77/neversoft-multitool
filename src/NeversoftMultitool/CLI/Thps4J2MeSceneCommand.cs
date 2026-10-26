@@ -12,24 +12,24 @@ public static class Thps4J2MeSceneCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-        { Description = "Verified THPS4 J2ME Contents directory, including original classes" };
+        { Description = CliHelp.Get("CLI.Help.Thps4J2MeSceneCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
             DefaultValueFactory = _ => "TestOutput/thps4-j2me-scene",
-            Description = "Directory for authored background/rider layers, composites and scene JSON"
+            Description = CliHelp.Get("CLI.Help.Thps4J2MeSceneCommand.Create.output.Help")
         };
-        var scene = new Option<int?>("--scene") { Description = "0=alc, 1=cal; default exports both backgrounds" };
+        var scene = new Option<int?>("--scene") { Description = CliHelp.Get("CLI.Help.Thps4J2MeSceneCommand.Create.scene.Help") };
         var facing = new Option<int>("--facing")
-        { DefaultValueFactory = _ => 1, Description = "Normal rider direction: 0=tl, 1=tr" };
+        { DefaultValueFactory = _ => 1, Description = CliHelp.Get("CLI.Help.Thps4J2MeSceneCommand.Create.facing.Help") };
         var sequence = new Option<int>("--sequence")
-        { DefaultValueFactory = _ => 1, Description = "Authored normal-rider sequence index" };
+        { DefaultValueFactory = _ => 1, Description = CliHelp.Get("CLI.Help.Thps4J2MeSceneCommand.Create.sequence.Help") };
         var step = new Option<int>("--step")
         {
             DefaultValueFactory = _ => 0,
-            Description = "Exact sequence step at the fixed authored reset position; no FPS is inferred"
+            Description = CliHelp.Get("CLI.Help.Thps4J2MeSceneCommand.Create.step.Help")
         };
         var command = new Command("thps4-j2me-scene",
-            "Export THPS4 J2ME authored scenes and inspect normal rider poses");
+            CliHelp.Get("CLI.Help.Thps4J2MeSceneCommand.Create.command.Help"));
         command.Arguments.Add(input);
         foreach (var option in new Option[] { output, scene, facing, sequence, step })
         {

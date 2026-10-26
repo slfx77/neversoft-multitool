@@ -19,20 +19,20 @@ public static class GbaMusicCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a GAX Sound Engine GBA ROM"
+            Description = CliHelp.Get("CLI.Help.GbaMusicCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Output directory for the rendered WAV songs"
+            Description = CliHelp.Get("CLI.Help.GbaMusicCommand.Create.outputOption.Help")
         };
         var songOption = new Option<int>("--song")
         {
-            Description = "Render only this song index (default: all songs)",
+            Description = CliHelp.Get("CLI.Help.GbaMusicCommand.Create.songOption.Help"),
             DefaultValueFactory = _ => -1
         };
-        var verboseOption = new Option<bool>("-v", "--verbose") { Description = "List each song" };
+        var verboseOption = new Option<bool>("-v", "--verbose") { Description = CliHelp.Get("CLI.Help.GbaMusicCommand.Create.verboseOption.Help") };
 
-        var command = new Command("gba-music", "Render GAX Sound Engine songs from a GBA ROM to WAV");
+        var command = new Command("gba-music", CliHelp.Get("CLI.Help.GbaMusicCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(songOption);

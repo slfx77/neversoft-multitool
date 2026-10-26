@@ -15,24 +15,24 @@ public static class RleCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to directory containing Neversoft or standard bitmap files"
+            Description = CliHelp.Get("CLI.Help.RleCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for converted PNG files",
+            Description = CliHelp.Get("CLI.Help.RleCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var widthOption = new Option<int>("-w", "--width")
         {
-            Description = "Image width in pixels for RLE/BMR (0 = auto-detect; ignored for self-described images)",
+            Description = CliHelp.Get("CLI.Help.RleCommand.Create.widthOption.Help"),
             DefaultValueFactory = _ => 0
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.RleCommand.Create.verboseOption.Help")
         };
 
-        var command = new Command("rle", "Convert Neversoft and standard bitmap files to PNG");
+        var command = new Command("rle", CliHelp.Get("CLI.Help.RleCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(widthOption);

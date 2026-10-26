@@ -12,26 +12,26 @@ public static class PgAnimationCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Original Proving Ground J2ME JAR" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.PgAnimationCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output") { DefaultValueFactory = _ => "TestOutput/pg-animation" };
-        var area = new Option<int>("--area") { Required = true, Description = "Explicit authored graph area index" };
+        var area = new Option<int>("--area") { Required = true, Description = CliHelp.Get("CLI.Help.PgAnimationCommand.Create.area.Help") };
         var node = new Option<int>("--node")
-        { Required = true, Description = "Explicit node index within the selected graph area" };
+        { Required = true, Description = CliHelp.Get("CLI.Help.PgAnimationCommand.Create.node.Help") };
         var speed = new Option<int>("--speed")
-        { DefaultValueFactory = _ => 1, Description = "Explicit native speed stat, 1 through 5" };
+        { DefaultValueFactory = _ => 1, Description = CliHelp.Get("CLI.Help.PgAnimationCommand.Create.speed.Help") };
         var milliseconds = new Option<string>("--milliseconds")
         {
             DefaultValueFactory = _ => "0",
-            Description = "Ordered comma-separated native path milliseconds relative to this action; no FPS inferred"
+            Description = CliHelp.Get("CLI.Help.PgAnimationCommand.Create.milliseconds.Help")
         };
         var viewport = new Option<bool>("--viewport")
-        { Description = "Crop to the original handset viewport; default preserves full sprite bounds" };
+        { Description = CliHelp.Get("CLI.Help.PgAnimationCommand.Create.viewport.Help") };
         var cameraX = new Option<int>("--camera-x")
-        { Description = "Explicit source camera X; the authored player position is retained" };
+        { Description = CliHelp.Get("CLI.Help.PgAnimationCommand.Create.cameraX.Help") };
         var cameraY = new Option<int>("--camera-y")
-        { Description = "Explicit source camera Y; the authored player position is retained" };
+        { Description = CliHelp.Get("CLI.Help.PgAnimationCommand.Create.cameraY.Help") };
         var command = new Command("pg-animation",
-            "Export a selected Proving Ground authored action timeline and timed sprites");
+            CliHelp.Get("CLI.Help.PgAnimationCommand.Create.command.Help"));
         command.Arguments.Add(input);
         foreach (var option in new Option[] { output, area, node, speed, milliseconds, viewport, cameraX, cameraY })
         {

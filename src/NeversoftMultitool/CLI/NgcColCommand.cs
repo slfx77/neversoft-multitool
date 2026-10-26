@@ -17,21 +17,21 @@ public static class NgcColCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a GameCube .col.ngc collision file or directory"
+            Description = CliHelp.Get("CLI.Help.NgcColCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for inspection JSON files",
+            Description = CliHelp.Get("CLI.Help.NgcColCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Show per-file object, face, and BSP counts"
+            Description = CliHelp.Get("CLI.Help.NgcColCommand.Create.verboseOption.Help")
         };
 
         var command = new Command(
             "ngccol",
-            "Inspect GameCube collision (.col.ngc) structure as JSON (no vertex positions exist to convert)");
+            CliHelp.Get("CLI.Help.NgcColCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);

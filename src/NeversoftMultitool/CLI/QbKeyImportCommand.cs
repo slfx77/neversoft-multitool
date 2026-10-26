@@ -10,19 +10,19 @@ internal static class QbKeyImportCommand
     {
         var namesFileArg = new Argument<string>("names-file")
         {
-            Description = "Text file with candidate names (one per line)"
+            Description = CliHelp.Get("CLI.Help.QbKeyImportCommand.CreateCommand.namesFileArg.Help")
         };
         var psxDirOption = new Option<string?>("--psx-dir")
         {
-            Description = "PSX directory to check matches against"
+            Description = CliHelp.Get("CLI.Help.QbKeyImportCommand.CreateCommand.psxDirOption.Help")
         };
         var exportOption = new Option<string?>("-e", "--export")
         {
-            Description = "Export merged mappings to file (name=0xHASH format)"
+            Description = CliHelp.Get("CLI.Help.QbKeyImportCommand.CreateCommand.exportOption.Help")
         };
 
         var importCmd = new Command("import",
-            "Import candidate names from C pipeline output and check against PSX hashes");
+            CliHelp.Get("CLI.Help.QbKeyImportCommand.CreateCommand.importCmd.Help"));
         importCmd.Arguments.Add(namesFileArg);
         importCmd.Options.Add(psxDirOption);
         importCmd.Options.Add(exportOption);

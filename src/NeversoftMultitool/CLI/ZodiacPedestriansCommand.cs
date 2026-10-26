@@ -13,25 +13,25 @@ public static class ZodiacPedestriansCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Verified Tony Hawk 4.prc" };
-        var archive = new Argument<string>("archive") { Description = "Matching THSL.dat pedestrian carrier" };
-        var output = new Option<string?>("-o", "--output") { Description = "Output directory" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ZodiacPedestriansCommand.Create.input.Help") };
+        var archive = new Argument<string>("archive") { Description = CliHelp.Get("CLI.Help.ZodiacPedestriansCommand.Create.archive.Help") };
+        var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.ZodiacPedestriansCommand.Create.output.Help") };
         var config = new Option<int?>("--config")
-        { Description = "Optional source configuration 0..30; default exports all" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacPedestriansCommand.Create.config.Help") };
         var clip = new Option<int?>("--clip")
-        { Description = "Explicit clip in the selected configuration; requires --updates" };
+        { Description = CliHelp.Get("CLI.Help.ZodiacPedestriansCommand.Create.clip.Help") };
         var updates = new Option<string?>("--updates")
         {
             Description =
-                "1..4096 nondecreasing native update counts in 0..65536, comma-separated; requires --config and --clip"
+                CliHelp.Get("CLI.Help.ZodiacPedestriansCommand.Create.updates.Help")
         };
         var step = new Option<int?>("--step")
         {
             Description =
-                "Optional signed 16-bit cursor increment for explicit clip samples; default uses the authored step"
+                CliHelp.Get("CLI.Help.ZodiacPedestriansCommand.Create.step.Help")
         };
         var command = new Command("zodiac-pedestrians",
-            "Export Zodiac pedestrian sprites, source clips and authored placements");
+            CliHelp.Get("CLI.Help.ZodiacPedestriansCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Arguments.Add(archive);
         foreach (var option in new Option[] { output, config, clip, updates, step })

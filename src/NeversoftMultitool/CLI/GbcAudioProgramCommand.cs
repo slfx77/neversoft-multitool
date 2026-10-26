@@ -37,13 +37,13 @@ public static partial class GbcAudioProgramCommand
 
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Verified THPS3 GBC cartridge" };
-        var state = new Option<string>("--state") { Required = true, Description = "154 bytes: C400..C46E followed by C974..C99E" };
-        var bank = new Option<string>("--mapped-bank") { Required = true, Description = "Current ROM bank 0..63, decimal or 0x-prefixed hexadecimal" };
-        var operations = new Option<string>("--operations") { Required = true, Description = "Strict version1 JSON operation list; every operation supplies NR51/IE/IF" };
-        var ordinal = new Option<ulong>("--write-ordinal") { DefaultValueFactory = _ => 0, Description = "Initial emitted-write ordinal (default 0)" };
-        var output = new Option<string?>("-o", "--output") { Description = "Output directory (default TestOutput/gbc-audio-program)" };
-        var command = new Command("gbc-audio-program", "Export explicit restored THPS3 audio requests, queue drains, driver changes and timer services");
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcAudioProgramCommand.Create.input.Help") };
+        var state = new Option<string>("--state") { Required = true, Description = CliHelp.Get("CLI.Help.GbcAudioProgramCommand.Create.state.Help") };
+        var bank = new Option<string>("--mapped-bank") { Required = true, Description = CliHelp.Get("CLI.Help.GbcAudioProgramCommand.Create.bank.Help") };
+        var operations = new Option<string>("--operations") { Required = true, Description = CliHelp.Get("CLI.Help.GbcAudioProgramCommand.Create.operations.Help") };
+        var ordinal = new Option<ulong>("--write-ordinal") { DefaultValueFactory = _ => 0, Description = CliHelp.Get("CLI.Help.GbcAudioProgramCommand.Create.ordinal.Help") };
+        var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.GbcAudioProgramCommand.Create.output.Help") };
+        var command = new Command("gbc-audio-program", CliHelp.Get("CLI.Help.GbcAudioProgramCommand.Create.command.Help"));
         command.Arguments.Add(input);
         foreach (var option in new Option[] { state, bank, operations, ordinal, output })
         {

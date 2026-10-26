@@ -13,26 +13,26 @@ public static class Ps2GeomCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a PS2 GEOM file (.geom.ps2) or directory"
+            Description = CliHelp.Get("CLI.Help.Ps2GeomCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for .glb files",
+            Description = CliHelp.Get("CLI.Help.Ps2GeomCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var texPathOption = new Option<string?>("--tex")
         {
-            Description = "Explicit TEX file or directory to use for texture lookup"
+            Description = CliHelp.Get("CLI.Help.Ps2GeomCommand.Create.texPathOption.Help")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.Ps2GeomCommand.Create.verboseOption.Help")
         };
         var formatOption = MeshExportCliOptions.CreateFormatOption();
         var blenderHelperOption = MeshExportCliOptions.CreateBlenderHelperOption();
 
         var command = new Command("ps2geom",
-            "Convert PS2 GEOM files (level geometry) to glTF (.glb) or Blender (.blend)");
+            CliHelp.Get("CLI.Help.Ps2GeomCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(texPathOption);

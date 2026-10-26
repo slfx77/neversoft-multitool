@@ -17,137 +17,107 @@ public static class MeshCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a supported mesh file, authored PSP .cut.psp/.pak.psp archive, or directory"
+            Description = CliHelp.Get("CLI.Help.MeshCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for exported mesh files",
+            Description = CliHelp.Get("CLI.Help.MeshCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var texPathOption = new Option<string?>("--tex")
         {
-            Description = "Explicit texture file or directory to use for texture lookup"
+            Description = CliHelp.Get("CLI.Help.MeshCommand.Create.texPathOption.Help")
         };
         var skeletonOption = new Option<string?>("--ske")
         {
             Description =
-                "Skeleton file or directory for PS2, Xbox, PC, GameCube, and exact THAW " +
-                "Xbox 360 skin weights when compatible; Project 8/Proving Ground Xbox 360 " +
-                "skins require one explicitly named exact .ske.xen file, and Project 8 PS3 " +
-                "skins require one explicitly named exact .ske.ps3 file; .cut.psp/.pak.psp inputs use " +
-                "their authored archive-local skeletons and reject this option"
+                CliHelp.Get("CLI.Help.MeshCommand.Create.skeletonOption.Help")
         };
         var ddxOption = new Option<string?>("--ddx")
         {
-            Description = "DDX texture archive directory for DDM files"
+            Description = CliHelp.Get("CLI.Help.MeshCommand.Create.ddxOption.Help")
         };
         var psxOption = new Option<string?>("--psx")
         {
-            Description = "PSX layout file or directory for placed DDM assembly"
+            Description = CliHelp.Get("CLI.Help.MeshCommand.Create.psxOption.Help")
         };
         var ddmTexturesOption = new Option<string?>("-t", "--textures")
         {
-            Description = "Directory with extracted DDX texture PNGs for DDM files"
+            Description = CliHelp.Get("CLI.Help.MeshCommand.Create.ddmTexturesOption.Help")
         };
         var scaleOption = new Option<float>("--scale", "--coordinate-scale", "--worldzone-scale")
         {
-            Description = "Multiply exported coordinates by this positive scale for formats that support it.",
+            Description = CliHelp.Get("CLI.Help.MeshCommand.Create.scaleOption.Help"),
             DefaultValueFactory = _ => 1f
         };
         var worldzoneTimeOfDayOption = new Option<string>("--worldzone-time-of-day")
         {
-            Description = "For THAW PS2 worldzones, choose which time-of-day layers to export: all, day, or night.",
+            Description = CliHelp.Get("CLI.Help.MeshCommand.Create.worldzoneTimeOfDayOption.Help"),
             DefaultValueFactory = _ => "all"
         };
         var worldzoneDebugDirOption = new Option<string?>("--worldzone-debug-dir")
         {
             Description =
-                "For THAW PS2 worldzones, write triage diagnostics into this directory: "
-                + "per-leaf rejection reasons ({stem}.rejections.csv), emitted-leaf GS state "
-                + "with texture-resolution tags ({stem}.materials.csv), and the texture "
-                + "catalog debug dump. Conversion output is unchanged."
+                CliHelp.Get("CLI.Help.MeshCommand.Create.worldzoneDebugDirOption.Help")
         };
         var psxLightOption = new Option<string?>("--psx-light")
         {
             Description =
-                "Shade PS1 engine-lit faces with a named light rig extracted from the game "
-                + "binaries (item-default, skater, skater-mars). Omitted, those faces keep their "
-                + "authored colours for the viewer to light â€” the file records WHICH faces the "
-                + "engine lights but never WHICH light, so the rig cannot be inferred."
+                CliHelp.Get("CLI.Help.MeshCommand.Create.psxLightOption.Help")
         };
         var collisionOverlayOption = new Option<bool>("--collision-overlay")
         {
             Description =
-                "Include a proven collision surface in supported level exports (inline PSX-lineage "
-                + "level faces, THPS3 BSP triangle flags, exact-stem COL, authored THPS2X "
-                + "DDM/PSX pairs, or structurally bound NGC pools including unique typed PAK "
-                + "peers). Strictly gated world-scale N64 inputs can also expose their inline "
-                + "collision/trigger surfaces. Off by default; ambiguous, malformed, and "
-                + "structurally incompatible sources are ignored."
+                CliHelp.Get("CLI.Help.MeshCommand.Create.collisionOverlayOption.Help")
         };
         var n64AnimationsOption = new Option<bool>("--n64-animations")
         {
             Description =
-                "Embed every direct 0x2A or compressed 0x2C clip for conservatively eligible "
-                + "N64 models. Off by default because character banks can contain hundreds of clips "
-                + "(use --n64-animation <n> to pick individual slots); direct tween endings default "
-                + "to the PSX CycleAnim export policy, selectable with --one-shot, while N64 timing "
-                + "and loop/clamp behavior remain unproven."
+                CliHelp.Get("CLI.Help.MeshCommand.Create.n64AnimationsOption.Help")
         };
         var pspCutAnimationsOption = new Option<bool>("--psp-cut-animations")
         {
-            Description = "For a physical Remix .cut.psp, embed every authored skin's exact camera-segment clips. "
-                          + "Each segment is rebased to a local timeline; this does not stitch a cinematic. Off by default."
+            Description = CliHelp.Get("CLI.Help.MeshCommand.Create.pspCutAnimationsOption.Help")
         };
         var pspCutAnimationOption = new Option<int[]>("--psp-cut-animation")
         {
-            Description = "For a physical Remix .cut.psp, embed selected numeric camera segments for their exact "
-                          + "skin/rig owners. Missing object slots remain absent. Repeat to select several segments.",
+            Description = CliHelp.Get("CLI.Help.MeshCommand.Create.pspCutAnimationOption.Help"),
             Arity = ArgumentArity.OneOrMore,
             AllowMultipleArgumentsPerToken = true
         };
         var n64AnimationOption = new Option<int[]>("--n64-animation")
         {
             Description =
-                "Embed one specific N64 animation slot by index. Repeat the option to select "
-                + "several. Unlike --n64-animations this does not pull in a character bank's "
-                + "hundreds of clips. Out-of-range and undecodable slots are skipped.",
+                CliHelp.Get("CLI.Help.MeshCommand.Create.n64AnimationOption.Help"),
             Arity = ArgumentArity.OneOrMore,
             AllowMultipleArgumentsPerToken = true
         };
         var oneShotOption = new Option<bool>("--one-shot")
         {
             Description =
-                "Expand tween-compressed N64 clips with the RunAnim one-shot clamp (hold the last "
-                + "keyframe) instead of the default CycleAnim wrap toward frame 0. Applies to N64 "
-                + "DIRECT (0x2A) clips only: `mesh` emits no PSX animation tracks (use "
-                + "psx-anim-export --one-shot for those), and compressed 0x2C slots store every "
-                + "frame, so they have no end-of-clip branch to select."
+                CliHelp.Get("CLI.Help.MeshCommand.Create.oneShotOption.Help")
         };
         var gbaAnimationsOption = new Option<bool>("--gba-animations")
         {
             Description =
-                "Embed every non-empty GBA skater clip (THPS2 carries 217) in the exported model "
-                + "as a bone-per-vertex rig with per-tick translation keys. Off by default; the "
-                + "60 ticks/s cadence is an explicit export policy (GBA video runs 59.7275 Hz)."
+                CliHelp.Get("CLI.Help.MeshCommand.Create.gbaAnimationsOption.Help")
         };
         var gbaAnimationOption = new Option<int[]>("--gba-animation")
         {
             Description =
-                "Embed one specific GBA clip by index. Repeat the option to select several. "
-                + "Out-of-range and authored-empty clips are skipped.",
+                CliHelp.Get("CLI.Help.MeshCommand.Create.gbaAnimationOption.Help"),
             Arity = ArgumentArity.OneOrMore,
             AllowMultipleArgumentsPerToken = true
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.MeshCommand.Create.verboseOption.Help")
         };
         var formatOption = MeshExportCliOptions.CreateFormatOption();
         var blenderHelperOption = MeshExportCliOptions.CreateBlenderHelperOption();
 
         var command = new Command("mesh",
-            "Auto-detect and convert supported mesh files to glTF (.glb) or Blender (.blend)");
+            CliHelp.Get("CLI.Help.MeshCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(texPathOption);

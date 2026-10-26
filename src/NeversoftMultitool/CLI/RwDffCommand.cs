@@ -11,26 +11,26 @@ public static class RwDffCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a RenderWare DFF file (.SKN) or directory"
+            Description = CliHelp.Get("CLI.Help.RwDffCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for .glb files",
+            Description = CliHelp.Get("CLI.Help.RwDffCommand.Create.outputOption.Help"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var texPathOption = new Option<string?>("--tex")
         {
-            Description = "Explicit TEX file or directory to use for texture lookup"
+            Description = CliHelp.Get("CLI.Help.RwDffCommand.Create.texPathOption.Help")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.RwDffCommand.Create.verboseOption.Help")
         };
         var formatOption = MeshExportCliOptions.CreateFormatOption();
         var blenderHelperOption = MeshExportCliOptions.CreateBlenderHelperOption();
 
         var command = new Command("rwdff",
-            "Convert RenderWare DFF mesh files (.SKN) to glTF (.glb) or Blender (.blend)");
+            CliHelp.Get("CLI.Help.RwDffCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(texPathOption);

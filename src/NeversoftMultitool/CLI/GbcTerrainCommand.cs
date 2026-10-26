@@ -17,10 +17,10 @@ public static partial class GbcTerrainCommand
 
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Verified THPS1 or THPS2 GBC cartridge" };
-        var level = new Option<int?>("--level") { Description = "Optional global level selector: THPS1 0..4 or THPS2 0..6; default exports all levels" };
-        var output = new Option<string?>("-o", "--output") { Description = "Output directory (default TestOutput/gbc-terrain)" };
-        var command = new Command("gbc-terrain", "Export THPS1/THPS2 terrain words, coordinate records and exact cartridge sources");
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcTerrainCommand.Create.input.Help") };
+        var level = new Option<int?>("--level") { Description = CliHelp.Get("CLI.Help.GbcTerrainCommand.Create.level.Help") };
+        var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.GbcTerrainCommand.Create.output.Help") };
+        var command = new Command("gbc-terrain", CliHelp.Get("CLI.Help.GbcTerrainCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(level);
         command.Options.Add(output);

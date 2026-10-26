@@ -20,20 +20,20 @@ public static class GbaGaxCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a GBA ROM using the GAX Sound Engine"
+            Description = CliHelp.Get("CLI.Help.GbaGaxCommand.Create.inputArgument.Help")
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Output directory for the extracted WAV samples"
+            Description = CliHelp.Get("CLI.Help.GbaGaxCommand.Create.outputOption.Help")
         };
         var rateOption = new Option<int>("--rate")
         {
-            Description = "WAV playback sample rate (GAX rate is engine-global; default is an inspection rate)",
+            Description = CliHelp.Get("CLI.Help.GbaGaxCommand.Create.rateOption.Help"),
             DefaultValueFactory = _ => GbaGaxAudio.DefaultSampleRate
         };
-        var verboseOption = new Option<bool>("-v", "--verbose") { Description = "List each extracted sample" };
+        var verboseOption = new Option<bool>("-v", "--verbose") { Description = CliHelp.Get("CLI.Help.GbaGaxCommand.Create.verboseOption.Help") };
 
-        var command = new Command("gba-audio", "Extract GAX Sound Engine samples from a GBA ROM to WAV");
+        var command = new Command("gba-audio", CliHelp.Get("CLI.Help.GbaGaxCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(rateOption);

@@ -11,15 +11,15 @@ public static class UnpackCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Root directory to scan for archives"
+            Description = CliHelp.Get("CLI.Help.UnpackCommand.Create.inputArgument.Help")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Enable verbose output"
+            Description = CliHelp.Get("CLI.Help.UnpackCommand.Create.verboseOption.Help")
         };
 
         var command = new Command("unpack",
-            "Recursively extract all archives in-place (WAD/PRE/PRX/PRD/PRF/PKR/DDX/BON/PAK)");
+            CliHelp.Get("CLI.Help.UnpackCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(verboseOption);
 

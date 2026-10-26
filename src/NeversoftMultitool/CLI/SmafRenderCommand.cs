@@ -12,14 +12,14 @@ public static class SmafRenderCommand
     /// <returns>The command bound to the existing synchronous conversion boundary.</returns>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Original HandyPhone SMAF score" };
+        var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.SmafRenderCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
             DefaultValueFactory = _ => "TestOutput/smaf",
-            Description = "WAV and complete score/synthesis manifest directory"
+            Description = CliHelp.Get("CLI.Help.SmafRenderCommand.Create.output.Help")
         };
         var command = new Command("smaf-render",
-            "Render SMAF voices and timed controls using the portable FM audition model");
+            CliHelp.Get("CLI.Help.SmafRenderCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.SetAction((result, token) =>
