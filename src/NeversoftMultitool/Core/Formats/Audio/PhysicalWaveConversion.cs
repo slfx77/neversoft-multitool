@@ -40,7 +40,9 @@ internal static class PhysicalWaveConversion
         Exception? failure = null;
         try
         {
+#pragma warning disable CA2000 // The finally block calls RetireSnapshot, which disposes the snapshot or retains it behind pending upstream retirement.
             snapshot = AudioSourceInput.PrepareSnapshot(new FileSystemAssetSource(inputPath), Array.MaxLength);
+#pragma warning restore CA2000
             result = convert(snapshot.Stream);
         }
         catch (Exception error)
