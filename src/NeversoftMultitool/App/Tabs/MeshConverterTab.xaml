@@ -209,7 +209,7 @@
         </Grid>
       </layout:BrowserWorkspace.PreviewContent>
       <layout:BrowserWorkspace.InspectorHeader>
-        <SelectorBar x:Name="PanelSelector"
+        <layout:ResponsiveSelectorBar x:Name="PanelSelector"
                      Margin="4,0,4,4"
                      AutomationProperties.AutomationId="Models.Panels"
                      loc:LiveText.Keys="AutomationProperties.Name=UI.Options"
@@ -220,7 +220,7 @@
                            loc:LiveText.Keys="Text=UI.DisplaySettings;AutomationProperties.Name=UI.DisplaySettings" />
           <SelectorBarItem x:Name="ExportPanelItem" AutomationProperties.AutomationId="ExportPanelItem"
                            loc:LiveText.Keys="Text=UI.BatchExport;AutomationProperties.Name=UI.BatchExport" />
-        </SelectorBar>
+        </layout:ResponsiveSelectorBar>
       </layout:BrowserWorkspace.InspectorHeader>
       <layout:BrowserWorkspace.InspectorContent>
         <Grid>
