@@ -250,12 +250,22 @@ def _metadata_blend_hint(metadata):
             if _ps2_alpha_test_discards_color(test_fields) and alpha_ref not in (None, 0):
                 hint = "mask"
         elif kind == "ddm_blend":
-            blend_mode = str(item.get("blendMode") or "").lower()
-            if "add" in blend_mode or blend_mode in ("1", "3"):
+            # The old blendMode key contains raw DDM flags. Bit 1 disables
+            # culling; it is not a blend/cutoff declaration. Keep old packages
+            # readable while preferring the source state in current packages.
+            source_alpha = item.get("sourceAlphaMode")
+            blend_mode = str(item.get("flags", item.get("blendMode")) or "").lower()
+            if source_alpha == "Additive" or "add" in blend_mode or blend_mode in ("1", "3"):
                 return "additive", alpha_ref
-            if "sub" in blend_mode:
+            if source_alpha == "Cutout":
+                hint, alpha_ref = "mask", 149.0 / 255.0
+            elif source_alpha == "AlphaBlend":
+                hint = "blend"
+            elif source_alpha == "Opaque":
+                hint = "opaque"
+            elif "sub" in blend_mode:
                 return "subtractive", alpha_ref
-            if blend_mode not in ("", "0", "opaque", "none"):
+            elif blend_mode not in ("", "0", "2", "opaque", "none"):
                 hint = "blend"
         elif kind == "xbx_material":
             # PC/Xbox sort and alpha-cutoff fields are not sufficient evidence

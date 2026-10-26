@@ -142,7 +142,7 @@ public sealed class DdmFile
         var bboxExtentX = reader.ReadSingle();
         var bboxExtentY = reader.ReadSingle();
         var bboxExtentZ = reader.ReadSingle();
-        reader.ReadSingle(); // sphere radius
+        var sphereRadius = reader.ReadSingle();
 
         var materialCount = reader.ReadUInt32();
         var vertexCount = reader.ReadUInt32();
@@ -166,9 +166,10 @@ public sealed class DdmFile
             var nx = reader.ReadSingle();
             var ny = reader.ReadSingle();
             var nz = reader.ReadSingle();
-            var r = reader.ReadByte();
-            var g = reader.ReadByte();
+            // The original vertex declaration is D3DCOLOR (AARRGGBB), stored little-endian BGRA.
             var b = reader.ReadByte();
+            var g = reader.ReadByte();
+            var r = reader.ReadByte();
             var a = reader.ReadByte();
             var u = reader.ReadSingle();
             var v = reader.ReadSingle();
@@ -206,6 +207,7 @@ public sealed class DdmFile
             BBoxExtentX = bboxExtentX,
             BBoxExtentY = bboxExtentY,
             BBoxExtentZ = bboxExtentZ,
+            SphereRadius = sphereRadius,
             Materials = materials,
             Vertices = vertices,
             Indices = indices,
@@ -221,7 +223,7 @@ public sealed class DdmFile
         var textureNameBytes = reader.ReadBytes(64);
         var textureName = Encoding.ASCII.GetString(textureNameBytes).TrimEnd('\0');
 
-        var drawOrder = reader.ReadUInt32();
+        var psxTextureIndex = reader.ReadUInt32();
         var diffuseR = reader.ReadByte();
         var diffuseG = reader.ReadByte();
         var diffuseB = reader.ReadByte();
@@ -229,13 +231,13 @@ public sealed class DdmFile
         var emissive = reader.ReadSingle();
         var specularLevel = reader.ReadSingle();
         var glossiness = reader.ReadSingle();
-        var blendMode = reader.ReadUInt32();
+        var flags = reader.ReadUInt32();
 
         return new DdmMaterial
         {
             Name = materialName,
             TextureName = textureName,
-            DrawOrder = drawOrder,
+            PsxTextureIndex = psxTextureIndex,
             DiffuseR = diffuseR,
             DiffuseG = diffuseG,
             DiffuseB = diffuseB,
@@ -243,7 +245,7 @@ public sealed class DdmFile
             Emissive = emissive,
             SpecularLevel = specularLevel,
             Glossiness = glossiness,
-            BlendMode = blendMode
+            Flags = flags
         };
     }
 }

@@ -8,6 +8,7 @@ internal sealed class MeshThumbnailIdentityFixtureSource : AssetSource
     internal byte[] Primary { get; set; } = [1];
     internal byte[]? Ddx { get; set; }
     internal byte[]? Lit { get; set; }
+    internal byte[]? Psx { get; set; }
     internal List<string> Reads { get; } = [];
     public override string DisplayName => "sample.ddm";
     public override string EntryName => "sample.ddm";
@@ -21,7 +22,7 @@ internal sealed class MeshThumbnailIdentityFixtureSource : AssetSource
     }
 
     /// <summary>Returns the original companion array through the exact-name DDM lookup route.</summary>
-    /// <param name="nameWithExtension">Expected DDX or LIT basename.</param>
+    /// <param name="nameWithExtension">Expected DDX, LIT or PSX basename.</param>
     /// <returns>The current companion array, or null when missing.</returns>
     public override byte[]? TryReadCompanion(string nameWithExtension)
     {
@@ -30,6 +31,7 @@ internal sealed class MeshThumbnailIdentityFixtureSource : AssetSource
         {
             "sample.ddx" => Ddx,
             "sample.lit" => Lit,
+            "sample.psx" => Psx,
             _ => throw new InvalidOperationException("Unexpected thumbnail companion lookup.")
         };
     }

@@ -30,8 +30,10 @@ internal static class MeshNativeRenderService
         try
         {
             var outputDirectory = options.Output is null ? Path.GetDirectoryName(path)! : Path.GetFullPath(options.Output);
+#pragma warning disable CA2000 // RenderOwnedAsync accepts the capture; earlier failures retire pendingCapture below, retaining failed cleanup for retry.
             pendingCapture = await PrepareAsync(source, inputs.AcquireLease, options, cancellationToken)
                 .ConfigureAwait(false);
+#pragma warning restore CA2000
             cancellationToken.ThrowIfCancellationRequested();
             Directory.CreateDirectory(outputDirectory);
             var rendering = MeshNativePngRenderer.RenderOwnedAsync(pendingCapture, outputDirectory,
@@ -70,7 +72,7 @@ internal static class MeshNativeRenderService
         if (kind is not (MeshFileKind.Ddm or MeshFileKind.RenderWareDff or MeshFileKind.Psx or MeshFileKind.GbaModel))
         {
             throw new NotSupportedException("This original format has no admitted static native mesh capture route. " +
-                "Supported candidates are DDM (including admitted placed DDM), DFF, PSX v6 and carved GBA characters; other map routes are not admitted.");
+                "Supported candidates are DDM (including admitted placed DDM), DFF, PSX v6, rigid unlit PSX v3 opaque/cutout meshes and carved GBA characters; other map routes are not admitted.");
         }
         if (options.TexturePath is not null && kind != MeshFileKind.RenderWareDff)
         {
@@ -83,7 +85,7 @@ internal static class MeshNativeRenderService
         var entry = MeshConverterTabFileScanner.ScanFile(source, cancellationToken)
             ?? throw new NotSupportedException("The original file or its required companions could not be admitted by the mesh scanner.");
         var placedDdm = kind == MeshFileKind.Ddm && entry.HasPlacedPsxCompanion;
-        if ((entry.IsLevelContent && !placedDdm) || MeshGuiRenderPolicy.RequiresEntryRebuild(entry.IsPakWorldzone,
+        if ((entry.IsLevelContent && !placedDdm) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
                 entry.HasSupportedLevelObjectCompanion, entry.SupportsExplicitXbxSkeleton,
                 entry.HasSupportedCollisionOverlayCompanion))
         {
@@ -105,7 +107,10 @@ internal static class MeshNativeRenderService
         {
             throw new NotSupportedException("Native mesh PNG capture requires an authored rest scene without animation clips.");
         }
-        NativeSceneMaterialAdmission.Validate(scene, scene.DefaultSceneIndex, cancellationToken);
+        if (!sourceCoordinates)
+        {
+            NativeSceneMaterialAdmission.Validate(scene, scene.DefaultSceneIndex, cancellationToken);
+        }
         // Capture reframes each view through MeshNativePngCapturePlan. Only scene identity and these default
         // Shared presenter lighting values are consumed from this initial state; no viewport pixels are borrowed.
         var appearance = new NativeSceneAppearance(
@@ -117,7 +122,11 @@ internal static class MeshNativeRenderService
             appearance.Ambient, appearance.LightIntensity, false, null, 0, 0);
         cancellationToken.ThrowIfCancellationRequested();
         return new MeshNativePngCaptureSource(scene, state, source.EntryName, acquireSourceLease,
-            result.DrawRouteFactory, sourceCoordinates);
+            sourceCoordinates ? () => new Rendering.DdmNativeSceneRoute(scene) : result.DrawRouteFactory, sourceCoordinates,
+            sourceCoordinates ? NativeSceneColorDomain.DisplaySrgbOpaque : NativeSceneColorDomain.LinearLightSrgb,
+            sourceCoordinates ? Rendering.DdmNativeSceneProgram.CreateSchedule(scene) : null,
+            sourceCoordinates ? NativeSceneDepthFormat.D24UnormS8 : NativeSceneDepthFormat.D32Float,
+            sourceCoordinates ? Rendering.DdmNativeSceneProgram.CreateTextures(scene) : null);
     }
 
     /// <summary>Composes the native world's exact placements while the command retains the final original-input root.</summary>
@@ -141,11 +150,13 @@ internal static class MeshNativeRenderService
         try
         {
             // One command owns one original generation; no browser or replacement session is manufactured.
-            if (!DdmWorldDocumentSource.TryCreate(document, identity, 1, lease, out world, out var reason,
+#pragma warning disable CA2000 // The world (or untransferred lease) is retired below through MediaInputOwner; failed retirement retains that exact owner for retry.
+            if (!DdmWorldDocumentSource.TryCreateSourceNative(document, identity, 1, lease, out world, out var reason,
                     cancellationToken, cancellationToken))
             {
                 throw new NotSupportedException(reason ?? "The placed DDM is outside the admitted native world profile.");
             }
+#pragma warning restore CA2000
             scene = await world.ComposeDefaultSceneAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception error)

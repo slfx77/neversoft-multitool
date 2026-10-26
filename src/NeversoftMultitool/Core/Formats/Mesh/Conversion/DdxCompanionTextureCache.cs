@@ -8,7 +8,7 @@ using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Owns captured DDX texture ranges and materializes only requested, first-wins entries.</summary>
+/// <summary>Owns original DDX slots and lazily serves exact ordinals or legacy first-wins names.</summary>
 /// <remarks>
 /// The existing caller retains the asset/archive lease through preparation. Source capture, texture reads and
 /// retirement are synchronous and serialized. This owner must not escape DDM material preparation;
@@ -31,6 +31,8 @@ internal sealed class DdxCompanionTextureCache : IReadOnlyDictionary<string, byt
     private readonly SeekableInputSnapshot _snapshot;
     private readonly Dictionary<string, ArchiveEntry> _entries = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, byte[]> _materialized = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ArchiveEntry[] _ordinalEntries;
+    private readonly Dictionary<int, byte[]> _materializedOrdinals = [];
     private readonly CancellationToken _cancellationToken;
     private bool _readAdmissionClosed;
     private bool _disposed;
@@ -45,7 +47,7 @@ internal sealed class DdxCompanionTextureCache : IReadOnlyDictionary<string, byt
 
     /// <summary>Retains the completed snapshot and indexes all original table slots without allocating payload arrays.</summary>
     /// <param name="snapshot">The completed, privately owned original archive or packed retained payloads.</param>
-    /// <param name="entries">First-wins range descriptors from the original catalog or completed packed capture.</param>
+    /// <param name="entries">All original table-slot descriptors from the catalog or completed packed capture.</param>
     /// <param name="cancellationToken">The original preparation lifetime.</param>
     /// <exception cref="OverflowException">An original entry cannot have an Int32-indexed payload array.</exception>
     private DdxCompanionTextureCache(SeekableInputSnapshot snapshot, IEnumerable<ArchiveEntry> entries,
@@ -53,7 +55,8 @@ internal sealed class DdxCompanionTextureCache : IReadOnlyDictionary<string, byt
     {
         _snapshot = snapshot;
         _cancellationToken = cancellationToken;
-        foreach (var entry in entries)
+        _ordinalEntries = entries.ToArray();
+        foreach (var entry in _ordinalEntries)
         {
             cancellationToken.ThrowIfCancellationRequested();
             // Eager reads attempted allocation for duplicate and unused slots too. Retain representability
@@ -79,7 +82,7 @@ internal sealed class DdxCompanionTextureCache : IReadOnlyDictionary<string, byt
     public byte[] this[string key] => TryGetValue(key, out var value) ? value : throw new KeyNotFoundException(key);
 
     /// <summary>Gets how many unique encoded texture arrays preparation has actually requested.</summary>
-    internal int MaterializedCount => _materialized.Count;
+    internal int MaterializedCount => _materialized.Count + _materializedOrdinals.Count;
 
     /// <summary>Captures the original eager-read input scope and closes its cursor before publishing a lazy dictionary.</summary>
     /// <param name="ownedInput">The cursor whose ownership transfers immediately, even on failure.</param>
@@ -91,7 +94,7 @@ internal sealed class DdxCompanionTextureCache : IReadOnlyDictionary<string, byt
     /// <exception cref="IOException">Source reading, private storage or input retirement fails.</exception>
     /// <remarks>
     /// Loose files validate the complete catalog first, then drain every slot in original TOC order, including
-    /// duplicates, while appending only first-wins payloads to a generated snapshot. Their unread gaps and tails
+    /// duplicates, while appending every original slot to a generated snapshot. Their unread gaps and tails
     /// remain unread. Archive/byte-only sources capture the complete original input before parsing, matching
     /// their existing whole-entry read readiness. Original-source close failures retain their former using-scope
     /// precedence; any earlier preparation exception remains under Data["DdxCompanionTextureCache.InputPreparationFailure"].
@@ -151,12 +154,12 @@ internal sealed class DdxCompanionTextureCache : IReadOnlyDictionary<string, byt
         return DdxArchive.GetFileList(catalog);
     }
 
-    /// <summary>Captures first-wins entries while reading every original slot exactly once in the existing TOC order.</summary>
+    /// <summary>Captures every original slot exactly once in the existing TOC order.</summary>
     /// <param name="input">The owned loose cursor after the existing complete catalog validation.</param>
     /// <param name="originalEntries">Original offsets, sizes and names in table order.</param>
     /// <param name="capturedEntries">Receives private packed offsets only after each retained payload completes.</param>
     /// <param name="cancellationToken">Cancels read/write boundaries without publishing partial capture.</param>
-    /// <returns>The completed append-only Shared snapshot, with duplicates drained but not stored twice.</returns>
+    /// <returns>The completed append-only Shared snapshot, with distinct duplicate-name slots retained for ordinal lookup.</returns>
     private static SeekableInputSnapshot CaptureOrderedEntries(Stream input, IEnumerable<ArchiveEntry> originalEntries,
         List<ArchiveEntry> capturedEntries, CancellationToken cancellationToken)
         => SeekableInputSnapshot.CreateGenerated((output, token) =>
@@ -164,14 +167,11 @@ internal sealed class DdxCompanionTextureCache : IReadOnlyDictionary<string, byt
             var buffer = ArrayPool<byte>.Shared.Rent(ReadChunkSize);
             try
             {
-                var capturedStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var entry in originalEntries)
                 {
                     token.ThrowIfCancellationRequested();
                     input.Seek(entry.Offset, SeekOrigin.Begin);
                     var remaining = checked((int)entry.Size);
-                    var stem = Path.GetFileNameWithoutExtension(entry.Name);
-                    var retain = capturedStems.Add(stem);
                     var capturedOffset = output.Length;
                     while (remaining > 0)
                     {
@@ -179,16 +179,10 @@ internal sealed class DdxCompanionTextureCache : IReadOnlyDictionary<string, byt
                         var requested = Math.Min(ReadChunkSize, remaining);
                         input.ReadExactly(buffer.AsSpan(0, requested));
                         token.ThrowIfCancellationRequested();
-                        if (retain)
-                        {
-                            output.Write(buffer.AsSpan(0, requested));
-                        }
+                        output.Write(buffer.AsSpan(0, requested));
                         remaining -= requested;
                     }
-                    if (retain)
-                    {
-                        capturedEntries.Add(new ArchiveEntry { Name = entry.Name, Offset = capturedOffset, Size = entry.Size });
-                    }
+                    capturedEntries.Add(new ArchiveEntry { Name = entry.Name, Offset = capturedOffset, Size = entry.Size });
                 }
             }
             finally { ArrayPool<byte>.Shared.Return(buffer, clearArray: true); }
@@ -233,6 +227,31 @@ internal sealed class DdxCompanionTextureCache : IReadOnlyDictionary<string, byt
     /// <returns>True when a first-wins entry exists.</returns>
     public bool ContainsKey(string key) { ThrowIfUnavailable(); return _entries.ContainsKey(key); }
 
+    /// <summary>Resolves an original physical table slot without substituting a logical index or first-wins duplicate.</summary>
+    /// <param name="ordinal">Physical DDX ordinal paired with the original PSX texture-header ordinal.</param>
+    /// <returns>The original slot's name and independently owned encoded bytes, materialized only on demand.</returns>
+    /// <exception cref="InvalidDataException">The slot is outside the retained original table.</exception>
+    internal KeyValuePair<string, byte[]> GetOriginalEntry(int ordinal)
+    {
+        ThrowIfUnavailable();
+        if ((uint)ordinal >= (uint)_ordinalEntries.Length)
+        {
+            throw new InvalidDataException("The original DDX texture ordinal is outside the retained table.");
+        }
+        var entry = _ordinalEntries[ordinal];
+        var key = Path.GetFileNameWithoutExtension(entry.Name);
+        if (ReferenceEquals(entry, _entries[key]))
+        {
+            return new KeyValuePair<string, byte[]>(key, this[key]);
+        }
+        if (!_materializedOrdinals.TryGetValue(ordinal, out var bytes))
+        {
+            bytes = ReadEntry(entry);
+            _materializedOrdinals.Add(ordinal, bytes);
+        }
+        return new KeyValuePair<string, byte[]>(key, bytes);
+    }
+
     /// <summary>Materializes one validated range in bounded read requests, retaining the same encoded array on repeated lookup.</summary>
     /// <param name="key">The case-insensitive original texture stem.</param>
     /// <param name="value">The independently owned entry bytes, or null when the stem is absent.</param>
@@ -249,6 +268,17 @@ internal sealed class DdxCompanionTextureCache : IReadOnlyDictionary<string, byt
             value = null!;
             return false;
         }
+        var bytes = ReadEntry(entry);
+        _materialized.Add(key, bytes);
+        value = bytes;
+        return true;
+    }
+
+    /// <summary>Materializes exactly one already validated private range without reopening its source.</summary>
+    /// <param name="entry">The retained original slot or first-wins descriptor.</param>
+    /// <returns>Independently owned encoded bytes.</returns>
+    private byte[] ReadEntry(ArchiveEntry entry)
+    {
         var bytes = new byte[checked((int)entry.Size)];
         using var range = new BorrowedReadOnlyRangeStream(_snapshot.Stream, entry.Offset, entry.Size, _cancellationToken);
         var copied = 0;
@@ -264,9 +294,7 @@ internal sealed class DdxCompanionTextureCache : IReadOnlyDictionary<string, byt
             copied += read;
         }
         _cancellationToken.ThrowIfCancellationRequested();
-        _materialized.Add(key, bytes);
-        value = bytes;
-        return true;
+        return bytes;
     }
 
     /// <summary>Enumerates original first-wins pairs, requesting each value only when enumeration reaches it.</summary>
@@ -296,6 +324,7 @@ internal sealed class DdxCompanionTextureCache : IReadOnlyDictionary<string, byt
         _snapshot.Dispose();
         _disposed = true;
         _materialized.Clear();
+        _materializedOrdinals.Clear();
     }
 
     /// <summary>Rejects reads after retirement starts or the caller's source generation is canceled.</summary>

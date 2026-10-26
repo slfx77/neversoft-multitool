@@ -11,16 +11,16 @@ using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
-/// <summary>Checks ranked DDM presentation through the production geometry writer and source-owning world adapter.</summary>
+/// <summary>Checks source-ordered DDM presentation through the production geometry writer and source-owning world adapter.</summary>
 public sealed class DdmRankedWorldAdapterTests
 {
-    /// <summary>Used draw values are ranked per object, while an unused lower material cannot shift those ranks.</summary>
+    /// <summary>Texture indices do not reorder or split geometry, including sparse indices and an unused lower index.</summary>
     [Fact]
-    public void UsedMaterialRanksRetainPrimitiveOrderAndSourceSurfaceValues()
+    public void TextureIndicesRetainPrimitiveOrderAndSourceSurfaceValues()
     {
         var token = TestContext.Current.CancellationToken;
         var original = RankedDocument(false, false);
-        Assert.Equal(2, original.Meshes.Count);
+        Assert.Single(original.Meshes);
         Assert.True(DdmNeutralSceneAdapter.TryAdaptForNativeWorld(original, "ranked.ddm", out var scene,
             out var reason, token), reason);
 
@@ -44,27 +44,19 @@ public sealed class DdmRankedWorldAdapterTests
                 Assert.Equal(sourceMaterial.BaseColor, material.BaseColor);
                 Assert.Equal(sourceMaterial.DoubleSided, material.DoubleSided);
                 Assert.Equal(sourceMaterial.Unlit, material.Unlit);
-                if (meshIndex == 0)
-                {
-                    Assert.Null(material.RenderState);
-                }
-                else
-                {
-                    Assert.Equal(1, material.RenderState!.DrawOrder!.Priority);
-                    AssertDepth(material, 1);
-                }
+                Assert.Null(material.RenderState);
             }
         }
-        Assert.Equal(37u, original.Materials[0].NativeMetadata.OfType<DdmBlendRenderMetadata>().Single().DrawOrder);
-        Assert.Equal(4_000_000_000u, original.Materials[1].NativeMetadata.OfType<DdmBlendRenderMetadata>().Single().DrawOrder);
+        Assert.Equal(37u, original.Materials[0].NativeMetadata.OfType<DdmBlendRenderMetadata>().Single().PsxTextureIndex);
+        Assert.Equal(4_000_000_000u, original.Materials[1].NativeMetadata.OfType<DdmBlendRenderMetadata>().Single().PsxTextureIndex);
     }
 
-    /// <summary>A uniform raw priority becomes zero unless the original flat-object policy forces an effective rank.</summary>
-    /// <param name="flat">Whether the original object bounds trigger the existing flat-decal rule.</param>
+    /// <summary>Flat object bounds never manufacture a draw rank or alter source geometry.</summary>
+    /// <param name="flat">Whether the object has a small bounding-box extent.</param>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void UniformRawPriorityUsesExistingEffectiveRank(bool flat)
+    public void FlatBoundsNeverInventRenderOrdering(bool flat)
     {
         var original = RankedDocument(true, flat);
         Assert.True(DdmNeutralSceneAdapter.TryAdaptForNativeWorld(original, "uniform.ddm", out var scene,
@@ -73,69 +65,16 @@ public sealed class DdmRankedWorldAdapterTests
         foreach (var primitive in mesh.Primitives)
         {
             var material = scene.Materials[primitive.MaterialIndex!.Value];
-            if (flat)
-            {
-                Assert.Equal(1, material.RenderState!.DrawOrder!.Priority);
-                AssertDepth(material, 1);
-            }
-            else
-            {
-                Assert.Null(material.RenderState);
-            }
+            Assert.Null(material.RenderState);
         }
     }
 
-    /// <summary>Mesh ordering uses its first declaration while separation independently uses its first nonzero offset.</summary>
+    /// <summary>World content retains authored placements and child transforms without offsetting meshes or changing pick identities.</summary>
     [Fact]
-    public async Task FirstMeshDeclarationAndFirstNonzeroOffsetMatchCompatibilitySemantics()
-    {
-        var token = TestContext.Current.CancellationToken;
-        var original = DdmWorldTestFixture.Placed();
-        var first = original.Meshes[0].Primitives[0];
-        first.NativeMetadata.Add(new MeshDrawOrderMetadata(2, 2, 0));
-        var second = CopyPrimitive(first, "second");
-        second.NativeMetadata.Add(new MeshDrawOrderMetadata(5, 5, 0, 0.2f, 0.3f, 0.4f));
-        var third = CopyPrimitive(first, "third");
-        third.NativeMetadata.Add(new MeshDrawOrderMetadata(7, 7, 0, 10, 20, 30));
-        original.Meshes[0].Primitives.AddRange([second, third]);
-        var other = new ModelMesh { Name = "other rank using the same source material" };
-        var otherPrimitive = CopyPrimitive(first, "other");
-        otherPrimitive.NativeMetadata.Add(new MeshDrawOrderMetadata(20, 20, 1));
-        other.Primitives.Add(otherPrimitive);
-        original.Meshes.Add(other);
-        original.Nodes.Add(new ModelNode { Name = "other", MeshIndex = 1 });
-        var owner = new DdmWorldTestOwner();
-        Assert.True(DdmWorldDocumentSource.TryCreate(original, "ranked.ddm", 4, owner, out var source,
-            out var reason, sourceCancellation: token, cancellationToken: token), reason);
-        await using var retained = source;
-        var presentation = Assert.IsType<WorldScenePresentation>(await source.LoadSceneAsync(source.DefaultEntry, token));
-        var firstModel = Assert.IsType<SharedModelDocument>(
-            await source.LoadModelAsync(presentation.Document.Instances[0].ModelKey, token));
-        Assert.Equal(new Vector3(0.2f, 0.3f, 0.4f), Assert.Single(firstModel.Nodes).LocalTransform.Translation);
-        Assert.Same(firstModel, await source.LoadModelAsync(presentation.Document.Instances[1].ModelKey, token));
-        var firstIndex = firstModel.Meshes[0].Primitives[0].MaterialIndex;
-        Assert.All(firstModel.Meshes[0].Primitives, primitive => Assert.Equal(firstIndex, primitive.MaterialIndex));
-        Assert.Equal(2, firstModel.Materials[firstIndex!.Value].RenderState!.DrawOrder!.Priority);
-        AssertDepth(firstModel.Materials[firstIndex.Value], 2);
-        var otherIndex = source.Scene.Meshes[1].Primitives[0].MaterialIndex!.Value;
-        Assert.NotEqual(firstIndex.Value, otherIndex);
-        Assert.Equal(20, source.Scene.Materials[otherIndex].RenderState!.DrawOrder!.Priority);
-        AssertDepth(source.Scene.Materials[otherIndex], 8);
-        Assert.Null(source.Scene.Materials[0].RenderState);
-        Assert.Equal(original.Nodes.Select(static node => node.Transform), source.Scene.Nodes.Select(static node => node.LocalTransform));
-        Assert.Equal(first.Vertices.Select(static vertex => vertex.Position),
-            firstModel.Meshes[0].Primitives[0].Vertices.Select(static vertex => vertex.Position));
-    }
-
-    /// <summary>Presentation offsets affect a mesh once without moving descendants or changing source pick identities.</summary>
-    [Fact]
-    public async Task IsolatedOffsetsPreserveAuthoredHierarchyAndPresentedBounds()
+    public async Task SourcePlacementsPreserveAuthoredHierarchyAndPresentedBounds()
     {
         var token = TestContext.Current.CancellationToken;
         var original = DdmWorldTestFixture.Nested();
-        var offset = new Vector3(0.25f, -0.5f, 0.75f);
-        original.Meshes[0].Primitives[0].NativeMetadata.Add(new MeshDrawOrderMetadata(1, 1, 0,
-            offset.X, offset.Y, offset.Z));
         var unranked = new ModelMesh { Name = "child geometry" };
         unranked.Primitives.Add(CopyPrimitive(original.Meshes[0].Primitives[0], "child"));
         original.Meshes.Add(unranked);
@@ -159,7 +98,7 @@ public sealed class DdmRankedWorldAdapterTests
             var model = Assert.IsType<SharedModelDocument>(await source.LoadModelAsync(instance.ModelKey, token));
             Assert.True(source.TryGetNodeIndex(source.DefaultEntry, instance.Id, out var nodeIndex));
             Assert.Equal((ulong)nodeIndex + 1, instance.Id);
-            Assert.Equal(nodeIndex == 0 ? Matrix4x4.CreateTranslation(offset) : Matrix4x4.Identity,
+            Assert.Equal(Matrix4x4.Identity,
                 Assert.Single(model.Nodes).LocalTransform);
             placements.Add(new ModelScenePlacement(instance.Id.ToString(CultureInfo.InvariantCulture), model, instance.Transform));
         }
@@ -184,7 +123,7 @@ public sealed class DdmRankedWorldAdapterTests
             var instanceIndex = pose.Instances.ToList().FindIndex(item => item.NodeIndex == picker.NodeIndices[index]);
             Assert.True(instanceIndex >= 0);
             var point = pose.GetWorldPositions(instanceIndex).Span[0];
-            var expectedTransform = placement == 0 ? Matrix4x4.CreateTranslation(offset) * parent.Transform
+            var expectedTransform = placement == 0 ? parent.Transform
                 : child.Transform * parent.Transform;
             var expected = Vector3.Transform(original.Meshes[placement].Primitives[0].Vertices[0].Position, expectedTransform);
             Assert.Equal(expected, point);
@@ -193,9 +132,9 @@ public sealed class DdmRankedWorldAdapterTests
         Assert.Equal(child.Transform, source.Scene.Nodes[1].LocalTransform);
     }
 
-    /// <summary>Recognizing draw metadata never admits an unrelated primitive extension or alters ordinary export admission.</summary>
+    /// <summary>Legacy fabricated draw metadata remains refused rather than silently restoring the removed offset policy.</summary>
     [Fact]
-    public void RankedWorldSupportKeepsOtherMetadataAndOrdinaryPathsExcluded()
+    public void FabricatedMetadataIsRefusedByEveryDdmNativeRoute()
     {
         var token = TestContext.Current.CancellationToken;
         var original = DdmWorldTestFixture.Placed();
@@ -208,7 +147,7 @@ public sealed class DdmRankedWorldAdapterTests
         Assert.False(string.IsNullOrWhiteSpace(reason));
     }
 
-    /// <summary>A malformed declaration is refused even when a valid later declaration could otherwise replace it.</summary>
+    /// <summary>Any legacy ordering declaration is refused and never transfers source ownership, even with a later finite value.</summary>
     /// <param name="drawIndex">The first declaration's authored ordering priority.</param>
     /// <param name="passIndex">The first declaration's depth-bias rank.</param>
     /// <param name="x">The local X separation component.</param>
@@ -223,7 +162,7 @@ public sealed class DdmRankedWorldAdapterTests
     [InlineData(0, 0, float.PositiveInfinity, 0f, 0f)]
     [InlineData(0, 0, 0f, float.NegativeInfinity, 0f)]
     [InlineData(0, 0, 0f, 0f, float.PositiveInfinity)]
-    public async Task MalformedOrderingRetainsCallerOwnership(int drawIndex, int passIndex, float x, float y, float z)
+    public async Task LegacyOrderingRetainsCallerOwnership(int drawIndex, int passIndex, float x, float y, float z)
     {
         var token = TestContext.Current.CancellationToken;
         var original = DdmWorldTestFixture.Placed();
@@ -235,29 +174,25 @@ public sealed class DdmRankedWorldAdapterTests
         Assert.False(DdmWorldDocumentSource.TryCreate(original, "invalid-rank.ddm", 4, owner, out var source,
             out var reason, sourceCancellation: token, cancellationToken: token));
         Assert.Null(source);
-        Assert.Contains("nonnegative ranks and finite separation offsets", reason, StringComparison.Ordinal);
+        Assert.Contains("native primitive data", reason, StringComparison.Ordinal);
         Assert.Equal(0, owner.Attempts);
         Assert.False(owner.Released);
     }
 
-    /// <summary>An explicit zero-priority declaration retains its source order without inventing a depth adjustment.</summary>
+    /// <summary>Even a zero-rank extension is fabricated DDM state and is not silently admitted.</summary>
     [Fact]
-    public void ExplicitZeroRankRemainsValidWithoutDepthOffset()
+    public void ExplicitZeroRankIsNotAuthoredDdmState()
     {
         var original = DdmWorldTestFixture.Placed();
         original.Meshes[0].Primitives[0].NativeMetadata.Add(new MeshDrawOrderMetadata(0, 0, 0));
-        Assert.True(DdmNeutralSceneAdapter.TryAdaptForNativeWorld(original, "zero-rank.ddm", out var scene,
-            out var reason, TestContext.Current.CancellationToken), reason);
-        var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
-        var renderState = Assert.IsType<SceneRenderState>(scene.Materials[primitive.MaterialIndex!.Value].RenderState);
-        Assert.Equal(0, renderState.DrawOrder!.Priority);
-        Assert.Null(renderState.ViewDepthOffset);
+        Assert.False(DdmNeutralSceneAdapter.TryAdaptForNativeWorld(original, "zero-rank.ddm", out _,
+            out _, TestContext.Current.CancellationToken));
     }
 
-    /// <summary>Builds the existing parser-to-geometry stage with sparse raw priorities and an unused lower value.</summary>
-    /// <param name="uniform">Whether both used material priorities are equal.</param>
-    /// <param name="flat">Whether source bounds trigger the established effective-rank floor.</param>
-    /// <returns>The actual placed geometry writer's authored mesh/rank output.</returns>
+    /// <summary>Builds the actual geometry writer with sparse texture indices and an unused lower value.</summary>
+    /// <param name="uniform">Whether both logical texture indices are equal.</param>
+    /// <param name="flat">Whether source bounds are flat.</param>
+    /// <returns>The actual placed geometry writer's source-ordered output.</returns>
     private static ModelDocument RankedDocument(bool uniform, bool flat)
     {
         var source = new DdmFile
@@ -280,12 +215,12 @@ public sealed class DdmRankedWorldAdapterTests
         return document;
     }
 
-    /// <summary>Creates an opaque, untextured source material with one explicit raw priority.</summary>
+    /// <summary>Creates an untextured source material with one explicit companion texture index.</summary>
     /// <param name="priority">The exact original material value.</param>
     /// <returns>A DDM material without external image dependencies.</returns>
     private static DdmMaterial Material(uint priority) => new()
     {
-        Name = $"material {priority}", TextureName = "No_Texture_Map", DrawOrder = priority,
+        Name = $"material {priority}", TextureName = "No_Texture_Map", PsxTextureIndex = priority,
         DiffuseR = 127, DiffuseG = 63, DiffuseB = 31, DiffuseA = 255
     };
 
@@ -298,15 +233,4 @@ public sealed class DdmRankedWorldAdapterTests
         Name = name, MaterialIndex = source.MaterialIndex, Vertices = source.Vertices, Indices = source.Indices
     };
 
-    /// <summary>Checks the compatibility policy's clamped view-distance and independent orthographic terms.</summary>
-    /// <param name="material">The neutral ranked material variant.</param>
-    /// <param name="clampedRank">The expected rank after the existing viewer's cap of eight.</param>
-    private static void AssertDepth(SceneMaterial material, int clampedRank)
-    {
-        var offset = Assert.IsType<SceneViewDepthOffset>(material.RenderState!.ViewDepthOffset);
-        var bias = clampedRank * 0.0002;
-        Assert.Equal(1 - bias, offset.PerspectiveScale);
-        Assert.Equal(-bias, offset.PerspectiveOffset);
-        Assert.Equal(-0.05 * bias, offset.OrthographicOffset);
-    }
 }

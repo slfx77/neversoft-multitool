@@ -52,7 +52,12 @@ internal static class MeshNativePngRenderer
                         System.Numerics.Vector3.Zero, state.LightDirection, state.LightIntensity, state.Ambient);
                     var request = new NativeSceneCaptureRequest(plan.Width, plan.Height, appearance)
                     {
-                        BackgroundAlpha = 0,
+                        BackgroundAlpha = source.ColorDomain == NativeSceneColorDomain.DisplaySrgbOpaque ? 1 : 0,
+                        IgnoreOutputAlpha = source.ColorDomain == NativeSceneColorDomain.DisplaySrgbOpaque,
+                        ColorDomain = source.ColorDomain,
+                        DepthFormat = source.DepthFormat,
+                        DrawScheduleDigest = source.DrawSchedule?.Digest,
+                        ApplicationTextureDigest = source.ApplicationTextures?.Digest,
                         TimeSeconds = 0,
                         LoopClip = false,
                         // Four-sample color plus resolve can reach 320 MiB at the existing 4096 maximum.
@@ -96,11 +101,20 @@ internal static class MeshNativePngRenderer
         CancellationToken cancellationToken)
     {
         const long workspaceBudget = 256L * 1024 * 1024;
-        var evaluator = source.DrawRouteFactory is not null
-            ? ScenePoseEvaluator.CreateRetainingSourceGeometry(source.Document, source.UsesSourceCoordinates, cancellationToken)
-            : source.UsesSourceCoordinates
-                ? ScenePoseEvaluator.CreateInSourceCoordinates(source.Document, true, cancellationToken)
-                : new ScenePoseEvaluator(source.Document, cancellationToken);
+        ScenePoseEvaluator evaluator;
+        if (source.DrawRouteFactory is not null)
+        {
+            evaluator = ScenePoseEvaluator.CreateRetainingSourceGeometry(source.Document,
+                source.UsesSourceCoordinates, cancellationToken);
+        }
+        else if (source.UsesSourceCoordinates)
+        {
+            evaluator = ScenePoseEvaluator.CreateInSourceCoordinates(source.Document, true, cancellationToken);
+        }
+        else
+        {
+            evaluator = new ScenePoseEvaluator(source.Document, cancellationToken);
+        }
         var pose = evaluator.CreateWorkspace(source.SceneIndex, workspaceBudget, cancellationToken);
         evaluator.EvaluateRest(pose, cancellationToken);
         var presentation = ScenePresentationWorkspace.CreateForPose(pose, workspaceBudget, cancellationToken);

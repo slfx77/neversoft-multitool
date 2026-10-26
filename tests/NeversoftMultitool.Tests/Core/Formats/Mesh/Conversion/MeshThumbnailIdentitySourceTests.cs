@@ -10,7 +10,7 @@ public sealed class MeshThumbnailIdentitySourceTests
 {
     /// <summary>The production DDM parser reads every current companion through the observer and finalization reopens nothing.</summary>
     [Fact]
-    public void RealDdmPreparation_ObservesPrimaryAndBothCompanionsExactlyOnce()
+    public void RealDdmPreparation_ObservesPrimaryAndAllCompanionsExactlyOnce()
     {
         var source = new MeshThumbnailIdentityFixtureSource { Primary = EmptyDdm() };
         using var observed = new MeshThumbnailIdentitySource(source, TestContext.Current.CancellationToken);
@@ -22,44 +22,45 @@ public sealed class MeshThumbnailIdentitySourceTests
         Assert.IsType<DdmNativeSource>(document.NativeSource);
         var key = observed.Complete(new AssetReference("source", "sample.ddm", "nested:0/leaf:0"), "recipe", 96);
         Assert.NotNull(key);
-        Assert.Equal(["primary", "sample.ddx", "sample.lit"], source.Reads);
+        Assert.Equal(["primary", "sample.ddx", "sample.lit", "sample.psx"], source.Reads);
     }
 
     /// <summary>Changing any same-length input invalidates artwork without relying on timestamps or path changes.</summary>
-    /// <param name="changed">Primary, DDX or LIT content to replace.</param>
+    /// <param name="changed">Primary, DDX, LIT or PSX content to replace.</param>
     [Theory]
     [InlineData("primary")]
     [InlineData("ddx")]
     [InlineData("lit")]
+    [InlineData("psx")]
     public void EveryConsumedPayload_ChangesPersistenceIdentity(string changed)
     {
-        var source = new MeshThumbnailIdentityFixtureSource { Primary = [1], Ddx = [2], Lit = [3] };
+        var source = new MeshThumbnailIdentityFixtureSource { Primary = [1], Ddx = [2], Lit = [3], Psx = [4] };
         var first = CreateKey(source);
         switch (changed)
         {
             case "primary": source.Primary = [9]; break;
             case "ddx": source.Ddx = [9]; break;
             case "lit": source.Lit = [9]; break;
+            case "psx": source.Psx = [9]; break;
         }
         Assert.NotEqual(first, CreateKey(source));
     }
 
     /// <summary>Absent and present-empty companions differ, allowing newly available companions to invalidate old artwork.</summary>
-    /// <param name="ddx">Uses DDX rather than LIT for the changed availability.</param>
+    /// <param name="companion">DDX, LIT or PSX companion whose availability changes.</param>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void MissingAndPresentCompanions_HaveDifferentIdentities(bool ddx)
+    [InlineData("ddx")]
+    [InlineData("lit")]
+    [InlineData("psx")]
+    public void MissingAndPresentCompanions_HaveDifferentIdentities(string companion)
     {
         var source = new MeshThumbnailIdentityFixtureSource();
         var absent = CreateKey(source);
-        if (ddx)
+        switch (companion)
         {
-            source.Ddx = [];
-        }
-        else
-        {
-            source.Lit = [];
+            case "ddx": source.Ddx = []; break;
+            case "lit": source.Lit = []; break;
+            case "psx": source.Psx = []; break;
         }
         Assert.NotEqual(absent, CreateKey(source));
     }
@@ -68,18 +69,20 @@ public sealed class MeshThumbnailIdentitySourceTests
     [Fact]
     public void FinalizationDoesNotReopenInputs_AndPreservesSameReadArrays()
     {
-        var source = new MeshThumbnailIdentityFixtureSource { Primary = [1], Ddx = [2], Lit = [3] };
+        var source = new MeshThumbnailIdentityFixtureSource { Primary = [1], Ddx = [2], Lit = [3], Psx = [4] };
         var expected = CreateKey(source);
         source.Reads.Clear();
         using var observed = new MeshThumbnailIdentitySource(source, TestContext.Current.CancellationToken);
         Assert.Same(source.Primary, observed.ReadBytes());
         Assert.Same(source.Ddx, observed.TryReadCompanion("sample.ddx"));
         Assert.Same(source.Lit, observed.TryReadCompanion("sample.lit"));
+        Assert.Same(source.Psx, observed.TryReadCompanion("sample.psx"));
         source.Primary = [11];
         source.Ddx = [22];
         source.Lit = [33];
+        source.Psx = [44];
         Assert.Equal(expected, observed.Complete(DefaultReference(), "recipe", 96));
-        Assert.Equal(["primary", "sample.ddx", "sample.lit"], source.Reads);
+        Assert.Equal(["primary", "sample.ddx", "sample.lit", "sample.psx"], source.Reads);
     }
 
     /// <summary>Source, nested ancestor/leaf occurrence, path, recipe and output extent independently identify artwork.</summary>
@@ -136,7 +139,7 @@ public sealed class MeshThumbnailIdentitySourceTests
     /// <param name="reference">Optional exact occurrence, otherwise the duplicate-path baseline.</param>
     /// <param name="recipe">Invariant renderer/adapter recipe.</param>
     /// <param name="pixels">Output extent.</param>
-    /// <returns>The complete key after primary and both companion reads.</returns>
+    /// <returns>The complete key after primary and all companion reads.</returns>
     private static ThumbnailCacheKey CreateKey(MeshThumbnailIdentityFixtureSource source,
         AssetReference? reference = null, string recipe = "recipe", int pixels = 96)
     {
@@ -144,6 +147,7 @@ public sealed class MeshThumbnailIdentitySourceTests
         observed.ReadBytes();
         observed.TryReadCompanion("sample.ddx");
         observed.TryReadCompanion("sample.lit");
+        observed.TryReadCompanion("sample.psx");
         return Assert.IsType<ThumbnailCacheKey>(observed.Complete(reference ?? DefaultReference(), recipe, pixels));
     }
 

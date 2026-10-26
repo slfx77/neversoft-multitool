@@ -133,7 +133,7 @@ public sealed class MeshModelParser : IModelParser
     /// <exception cref="InvalidDataException">The DDM, DDX catalog or an original payload range is malformed.</exception>
     /// <exception cref="OperationCanceledException">The retained source lifetime is canceled.</exception>
     /// <remarks>The original DDX cursor closes before LIT lookup and material preparation. Used texture bytes
-    /// are decoded within the snapshot scope; unused encoded payload arrays are no longer retained as native metadata.</remarks>
+    /// are decoded within the snapshot scope; only bound original DDS payloads are retained for authored mip/stage use.</remarks>
     private static ModelDocument ParseDdm(MeshImportRequest request)
     {
         var ddm = DdmFile.Parse(request.Source.ReadBytes());
@@ -148,19 +148,15 @@ public sealed class MeshModelParser : IModelParser
 
             foreach (var material in ddm.Objects.SelectMany(static obj => obj.Materials))
             {
-                var renderMaterial = new RenderMaterial { Name = material.Name };
-                renderMaterial.NativeMetadata.Add(new DdmBlendRenderMetadata(
-                    material.BlendMode,
-                    material.DrawOrder,
-                    material.TextureName,
-                    material.DiffuseR,
-                    material.DiffuseG,
-                    material.DiffuseB,
-                    material.DiffuseA));
-                document.Materials.Add(renderMaterial);
+                document.Materials.Add(new RenderMaterial { Name = material.Name });
             }
-
-            DdmGeometryWriter.PopulateDdm(document, ddm, ddxTextures, textureDirs);
+            var explicitPsx = MeshCompanionResolver.ResolveExplicitPath(request.PsxPath, request.OutputStem, [".psx"], []);
+            var companion = explicitPsx != null
+                ? new FileSystemAssetSource(explicitPsx).ReadBytes()
+                : request.Source.TryReadCompanion(request.OutputStem + ".psx");
+            var textureSource = explicitPsx != null ? new FileSystemAssetSource(explicitPsx) : request.Source;
+            var textureStates = DdmTextureSourceCatalog.Read(companion, textureSource, request.CancellationToken);
+            DdmGeometryWriter.PopulateDdm(document, ddm, ddxTextures, textureDirs, textureStates: textureStates);
             return document;
         }, request.DdxPath, request.CancellationToken);
     }
@@ -235,16 +231,30 @@ public sealed class MeshModelParser : IModelParser
                 document.NativeMetadata.Add(new PsxSkyBackdropMetadata(skyColor));
             }
 
-            DdmGeometryWriter.PopulateDdmPlacedLevel(
-                document,
-                levelDdm,
-                levelPsx,
-                objectDdm,
-                objectPsx,
-                ddxTextures,
-                textureDirs,
-                objectSky);
-            return document;
+            // A file override identifies the base bank only; the object's distinct same-directory bank
+            // must be resolved by its own stem rather than reusing the base file for every ordinal.
+            var objectDdxPath = File.Exists(request.DdxPath) ? Path.GetDirectoryName(request.DdxPath) : request.DdxPath;
+            return objectDdm is null ? Populate(null) : MeshCompanionResolver.WithDdxCompanion(
+                request.Source, request.OutputStem + "_o", Populate, objectDdxPath, request.CancellationToken);
+
+            ModelDocument Populate(IReadOnlyDictionary<string, byte[]>? objectTextures)
+            {
+                DdmGeometryWriter.PopulateDdmPlacedLevel(
+                    document,
+                    levelDdm,
+                    levelPsx,
+                    objectDdm,
+                    objectPsx,
+                    ddxTextures,
+                    textureDirs,
+                    objectSky,
+                    levelTextureStates: DdmTextureSourceCatalog.Read(levelPsxBytes,
+                        explicitPsx != null ? new FileSystemAssetSource(explicitPsx) : request.Source, request.CancellationToken),
+                    objectTextureStates: DdmTextureSourceCatalog.Read(objectPsxBytes,
+                        explicitObjectPsx != null ? new FileSystemAssetSource(explicitObjectPsx) : request.Source, request.CancellationToken),
+                    objectDdxTextures: objectTextures ?? new Dictionary<string, byte[]>());
+                return document;
+            }
         }, request.DdxPath, request.CancellationToken);
     }
 

@@ -134,12 +134,12 @@ public sealed class DdmNativePreviewAdapterTests
         Assert.Equal(Vector3.UnitX, preview.Meshes[1].Primitives[0].Vertices[0].Normal);
     }
 
-    /// <summary>Opaque authored draw ranks do not trigger a blanket rejection of ordinary DDM models.</summary>
+    /// <summary>Companion texture indices do not imply a rendering order or a blend effect.</summary>
     [Theory]
     [InlineData(0u)]
     [InlineData(1u)]
     [InlineData(2u)]
-    public void OpaqueDrawRanksRemainEligible(uint drawOrder)
+    public void TextureIndicesDoNotImplyDrawRanks(uint drawOrder)
     {
         var source = Surface(0, drawOrder, string.Empty);
         Assert.True(DdmNeutralSceneAdapter.TryAdaptForNativePreview(source, out var preview, out var reason,
@@ -150,7 +150,6 @@ public sealed class DdmNativePreviewAdapterTests
     /// <summary>Blend-specific materials retain compatibility preview without changing the established export admission.</summary>
     [Theory]
     [InlineData(1u)]
-    [InlineData(2u)]
     [InlineData(3u)]
     [InlineData(99u)]
     public void BlendEffectsRejectOnlyNativePreview(uint blendMode)
@@ -159,7 +158,7 @@ public sealed class DdmNativePreviewAdapterTests
         Assert.False(DdmNeutralSceneAdapter.TryAdaptForNativePreview(source, out var preview, out var reason,
             TestContext.Current.CancellationToken));
         Assert.Null(preview);
-        Assert.Contains("blend", reason, StringComparison.Ordinal);
+        Assert.False(string.IsNullOrWhiteSpace(reason));
         Assert.True(DdmNeutralSceneAdapter.TryAdapt(source, out _, out reason, TestContext.Current.CancellationToken), reason);
     }
 
@@ -179,7 +178,7 @@ public sealed class DdmNativePreviewAdapterTests
         Assert.True(DdmNeutralSceneAdapter.TryAdapt(source, out _, out reason, TestContext.Current.CancellationToken), reason);
     }
 
-    /// <summary>A resolved named PNG remains eligible and retains its exact source binding and bytes.</summary>
+    /// <summary>A named texture with independently declared source alpha retains its binding and bytes.</summary>
     [Fact]
     public void ResolvedNamedTextureRemainsEligible()
     {
@@ -190,6 +189,14 @@ public sealed class DdmNativePreviewAdapterTests
         var bytes = encoded.ToArray();
         source.Textures.Add(new ModelTexture { Name = "resolved-texture", PngBytes = bytes });
         source.Materials[0].TextureIndex = 0;
+        Assert.False(DdmNeutralSceneAdapter.TryAdaptForNativePreview(source, out _, out var missingState,
+            TestContext.Current.CancellationToken));
+        Assert.Contains("alpha state", missingState, StringComparison.Ordinal);
+        var metadata = Assert.IsType<DdmBlendRenderMetadata>(Assert.Single(source.Materials[0].NativeMetadata));
+        source.Materials[0].NativeMetadata[0] = metadata with
+        {
+            SourceAlphaMode = DdmSourceAlphaMode.Opaque, SourceAlphaBits = 0, PsxTextureFlags = 0
+        };
 
         Assert.True(DdmNeutralSceneAdapter.TryAdaptForNativePreview(source, out var preview, out var reason,
             TestContext.Current.CancellationToken), reason);

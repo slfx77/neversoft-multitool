@@ -77,6 +77,40 @@ public sealed class DdmFileTests
         Assert.Throws<InvalidDataException>(() => DdmFile.Parse(data));
     }
 
+    [Fact]
+    public void Parse_MaterialRetainsLogicalTextureIndexRawFlagsAndRgba()
+    {
+        var data = CreateEmptyObjectDdm(ObjectHeaderSize + 152, ObjectHeaderSize + 152);
+        WriteUInt32(data, ObjectOffset + 120, 1);
+        var materialOffset = ObjectOffset + ObjectHeaderSize;
+        WriteUInt32(data, materialOffset + 128, 0xFEDCBA98);
+        WriteUInt32(data, materialOffset + 132, 0x7F402010);
+        WriteUInt32(data, materialOffset + 148, 0x80000003);
+
+        var material = Assert.Single(Assert.Single(DdmFile.Parse(data).Objects).Materials);
+        Assert.Equal(0xFEDCBA98u, material.PsxTextureIndex);
+        Assert.Equal(material.PsxTextureIndex, material.DrawOrder);
+        Assert.Equal(0x80000003u, material.Flags);
+        Assert.Equal(material.Flags, material.BlendMode);
+        Assert.Equal((16, 32, 64, 127), ((int)material.DiffuseR, (int)material.DiffuseG,
+            (int)material.DiffuseB, (int)material.DiffuseA));
+    }
+
+    /// <summary>D3DCOLOR bytes decode as BGRA, while the authored sphere remains independent of the vertex bounds.</summary>
+    [Fact]
+    public void Parse_VertexBgraAndAuthoredSphereAreRetained()
+    {
+        var data = CreateEmptyObjectDdm(ObjectHeaderSize + 36, ObjectHeaderSize + 36);
+        WriteUInt32(data, ObjectOffset + 124, 1);
+        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(ObjectOffset + 116), 123.5f);
+        WriteUInt32(data, ObjectOffset + ObjectHeaderSize + 24, 0x7F402010);
+
+        var obj = Assert.Single(DdmFile.Parse(data).Objects);
+        var vertex = Assert.Single(obj.Vertices);
+        Assert.Equal((64, 32, 16, 127), ((int)vertex.R, (int)vertex.G, (int)vertex.B, (int)vertex.A));
+        Assert.Equal(123.5f, obj.SphereRadius);
+    }
+
     private static byte[] CreateEmptyObjectDdm(int declaredObjectSize, int backingObjectSize = ObjectHeaderSize)
     {
         var data = new byte[ObjectOffset + backingObjectSize];

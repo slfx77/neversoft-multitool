@@ -45,6 +45,12 @@ public sealed class BlendPackageJsonMetadataTests
         Assert.Equal(JsonValueKind.Null, rows[0].GetProperty("test").ValueKind);
         Assert.Equal(JsonValueKind.Null, rows[0].GetProperty("source").ValueKind);
         Assert.Equal("literal-ddm", rows[1].GetProperty("textureName").GetString());
+        Assert.Equal(9u, rows[1].GetProperty("flags").GetUInt32());
+        Assert.Equal(10u, rows[1].GetProperty("psxTextureIndex").GetUInt32());
+        Assert.Equal(9u, rows[1].GetProperty("blendMode").GetUInt32());
+        Assert.Equal(10u, rows[1].GetProperty("drawOrder").GetUInt32());
+        Assert.Equal("Unknown", rows[1].GetProperty("sourceAlphaMode").GetString());
+        Assert.Equal(JsonValueKind.Null, rows[1].GetProperty("psxTextureFlags").ValueKind);
         Assert.Equal(255, rows[1].GetProperty("diffuseR").GetInt32());
         Assert.Equal(128, rows[1].GetProperty("diffuseG").GetInt32());
         Assert.Equal(0, rows[1].GetProperty("diffuseA").GetInt32());

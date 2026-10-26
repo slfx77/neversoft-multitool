@@ -45,6 +45,34 @@ public abstract class AssetSource
     /// <summary>Read companion bytes by exact basename, or null if missing.</summary>
     public abstract byte[]? TryReadCompanion(string nameWithExtension);
 
+    /// <summary>Reads one exact path relative to this asset's owning directory, with no basename or ancestor fallback.</summary>
+    /// <param name="relativePath">A child path using either separator; rooted, empty and traversal segments are refused.</param>
+    /// <returns>The original bytes, or null when unsupported, absent, invalid or ambiguous under case-insensitive matching.</returns>
+    /// <remarks>Custom sources must explicitly implement this ownership contract. The default never delegates to a
+    /// potentially archive-wide basename resolver. Callers retain the original source lease throughout the read.</remarks>
+    public virtual byte[]? TryReadRelativeCompanion(string relativePath) => null;
+
+    /// <summary>Validates an owner-relative child path consistently for loose files and archive entries.</summary>
+    /// <param name="relativePath">The untrusted relative path to normalize.</param>
+    /// <returns>A slash-separated path, or null for rooted, traversal, empty or filesystem-alias segments.</returns>
+    internal static string? NormalizeRelativeCompanionPath(string relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath))
+        {
+            return null;
+        }
+        var normalized = relativePath.Replace('\\', '/');
+        foreach (var part in normalized.Split('/'))
+        {
+            if (part.Length == 0 || part is "." or ".." || part.EndsWith('.') || part.EndsWith(' ') ||
+                part.Any(static value => char.IsControl(value) || value is ':' or '*' or '?' or '"' or '<' or '>' or '|'))
+            {
+                return null;
+            }
+        }
+        return normalized;
+    }
+
     /// <summary>
     ///     Read companion bytes by stem + list of extensions to try, checking sibling
     ///     subdirectories as well. Filesystem sources honour <paramref name="subdirs" />;

@@ -37,17 +37,16 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
     /// <param name="inputOwner">The exact input lease, accepted only after every descriptor has been constructed.</param>
     /// <param name="placements">Per-scene original node identities and complete world transforms.</param>
     /// <param name="bounds">Finite indexed geometry bounds for every original scene.</param>
-    /// <param name="meshOffsets">Compatibility presentation offsets, applied only to isolated content roots.</param>
     /// <param name="sourceCancellation">The source lifetime token; cancellation never relinquishes ownership.</param>
     /// <param name="cancellationToken">Cancels descriptor construction before ownership transfers.</param>
     private DdmWorldDocumentSource(SharedModelDocument scene, long sourceGeneration, IAsyncDisposable inputOwner,
-        WorldSceneInstance[][] placements, Bounds3[] bounds, Vector3[] meshOffsets, CancellationToken sourceCancellation,
+        WorldSceneInstance[][] placements, Bounds3[] bounds, CancellationToken sourceCancellation,
         CancellationToken cancellationToken)
     {
         Scene = scene;
         _sourceGeneration = sourceGeneration;
         _sourceCancellation = sourceCancellation;
-        _models = CreateModels(scene, meshOffsets, cancellationToken);
+        _models = CreateModels(scene, cancellationToken);
         var coordinates = new MapCoordinateSpace(scene.SourceIdentity!, null, "DDM preview coordinates");
         var entries = new WorldEntry[scene.Scenes.Count];
         for (var index = 0; index < entries.Length; index++)
@@ -104,7 +103,22 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
     internal static bool TryCreate(ModelDocument document, string sourceIdentity, long sourceGeneration,
         IAsyncDisposable inputOwner, [NotNullWhen(true)] out DdmWorldDocumentSource? source,
         out string? unsupportedReason, CancellationToken sourceCancellation = default,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        TryCreateCore(document, sourceIdentity, sourceGeneration, inputOwner, out source, out unsupportedReason,
+            false, sourceCancellation, cancellationToken);
+
+    /// <summary>Uses original Xbox texture stages while retaining the same world and source-lifetime composition.</summary>
+    internal static bool TryCreateSourceNative(ModelDocument document, string sourceIdentity, long sourceGeneration,
+        IAsyncDisposable inputOwner, [NotNullWhen(true)] out DdmWorldDocumentSource? source,
+        out string? unsupportedReason, CancellationToken sourceCancellation = default,
+        CancellationToken cancellationToken = default) =>
+        TryCreateCore(document, sourceIdentity, sourceGeneration, inputOwner, out source, out unsupportedReason,
+            true, sourceCancellation, cancellationToken);
+
+    private static bool TryCreateCore(ModelDocument document, string sourceIdentity, long sourceGeneration,
+        IAsyncDisposable inputOwner, [NotNullWhen(true)] out DdmWorldDocumentSource? source,
+        out string? unsupportedReason, bool sourceNative, CancellationToken sourceCancellation,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceIdentity);
@@ -117,19 +131,15 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
         using var preparation = CancellationTokenSource.CreateLinkedTokenSource(sourceCancellation, cancellationToken);
         try
         {
-            if (!DdmNeutralSceneAdapter.TryAdaptForNativeWorld(document, sourceIdentity,
-                    out var scene, out unsupportedReason, preparation.Token))
+            var admitted = sourceNative
+                ? DdmNativeSceneAdapter.TryAdapt(document, sourceIdentity, out var scene, out unsupportedReason, preparation.Token)
+                : DdmNeutralSceneAdapter.TryAdaptForNativeWorld(document, sourceIdentity, out scene, out unsupportedReason, preparation.Token);
+            if (!admitted || scene is null)
             {
                 return false;
             }
             var placements = new WorldSceneInstance[scene.Scenes.Count][];
             var bounds = new Bounds3[scene.Scenes.Count];
-            var meshOffsets = new Vector3[scene.Meshes.Count];
-            for (var index = 0; index < meshOffsets.Length; index++)
-            {
-                preparation.Token.ThrowIfCancellationRequested();
-                meshOffsets[index] = DdmNeutralSceneAdapter.GetNativeWorldMeshOffset(document.Meshes[index], preparation.Token);
-            }
             var evaluator = ScenePoseEvaluator.CreateRetainingSourceMaterials(scene, preparation.Token);
             for (var sceneIndex = 0; sceneIndex < scene.Scenes.Count; sceneIndex++)
             {
@@ -144,7 +154,7 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
                 }
                 var pose = evaluator.CreateWorkspace(sceneIndex, preparation.Token);
                 evaluator.EvaluateRest(pose, preparation.Token);
-                bounds[sceneIndex] = MeasurePresentedBounds(pose, meshOffsets, preparation.Token);
+                bounds[sceneIndex] = MeasurePresentedBounds(pose, preparation.Token);
                 placements[sceneIndex] = new WorldSceneInstance[nodes.Count];
                 for (var index = 0; index < nodes.Count; index++)
                 {
@@ -155,7 +165,7 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
                 }
             }
             preparation.Token.ThrowIfCancellationRequested();
-            source = new DdmWorldDocumentSource(scene, sourceGeneration, inputOwner, placements, bounds, meshOffsets,
+            source = new DdmWorldDocumentSource(scene, sourceGeneration, inputOwner, placements, bounds,
                 sourceCancellation, preparation.Token);
             unsupportedReason = null;
             return true;
@@ -218,8 +228,7 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
     /// <remarks>
     ///     The caller retains this source through composition and its underlying inputs through capture retirement.
     ///     The returned immutable document remains usable after this source's API is closed. Each distinct cached
-    ///     model is resolved once. Its isolated local offset precedes the authored world placement, matching
-    ///     the interactive world presenter; the original authored hierarchy is never modified. Shared's existing
+    ///     model is resolved once. Its content root is identity and its authored world placement is unchanged. Shared's existing
     ///     composer owns graph remapping and bounded admission, so repeated placements share immutable geometry.
     /// </remarks>
     internal async ValueTask<SharedModelDocument> ComposeDefaultSceneAsync(CancellationToken cancellationToken = default)
@@ -305,11 +314,10 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
 
     /// <summary>Creates one lightweight model document per mesh while preserving shared immutable surfaces and geometry.</summary>
     /// <param name="scene">The complete neutral source hierarchy.</param>
-    /// <param name="meshOffsets">Local offsets retained separately from authored source nodes and geometry.</param>
     /// <param name="token">Cancels descriptor preparation.</param>
     /// <returns>Ordinal-keyed reusable content with no per-placement vertex copies.</returns>
     private static Dictionary<string, SharedModelDocument> CreateModels(SharedModelDocument scene,
-        Vector3[] meshOffsets, CancellationToken token)
+        CancellationToken token)
     {
         var models = new Dictionary<string, SharedModelDocument>(scene.Meshes.Count, StringComparer.Ordinal);
         for (var index = 0; index < scene.Meshes.Count; index++)
@@ -318,24 +326,22 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
             var mesh = scene.Meshes[index];
             models.Add(ModelKey(index), new SharedModelDocument(scene.SourceFormat, mesh.Name,
                 [new SceneDefinition(mesh.Name, [0])],
-                [new SceneNode(mesh.Name, Matrix4x4.CreateTranslation(meshOffsets[index]), meshIndex: 0)],
+                [new SceneNode(mesh.Name, Matrix4x4.Identity, meshIndex: 0)],
                 [mesh], scene.Materials, scene.Images, scene.Samplers, sourceIdentity: scene.SourceIdentity));
         }
         return models;
     }
 
-    /// <summary>Measures displayed indexed geometry with each mesh's rigid compatibility offset applied exactly once.</summary>
+    /// <summary>Measures indexed geometry using the authored placement matrices without fabricated separation.</summary>
     /// <param name="pose">The complete authored rest pose supplying unchanged placement matrices.</param>
-    /// <param name="meshOffsets">The first nonzero local offset of each original mesh.</param>
     /// <param name="cancellationToken">Cancels between instances and within large index streams.</param>
     /// <returns>Finite bounds in the same coordinates as the composed content and native picking.</returns>
     /// <exception cref="InvalidDataException">The selected scene contains no indexed geometry.</exception>
     /// <remarks>
-    ///     Offsets affect only the referenced mesh, never children of its authored node. The matrix product matches
-    ///     the isolated content root followed by the world placement; geometry remains shared and unchanged.
+    ///     Content roots are identity; geometry remains shared and unchanged.
     ///     Work is linear in indexed corners with constant measurement storage.
     /// </remarks>
-    private static Bounds3 MeasurePresentedBounds(ScenePoseWorkspace pose, Vector3[] meshOffsets,
+    private static Bounds3 MeasurePresentedBounds(ScenePoseWorkspace pose,
         CancellationToken cancellationToken)
     {
         var minimum = new Vector3(float.PositiveInfinity);
@@ -345,8 +351,7 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
         {
             cancellationToken.ThrowIfCancellationRequested();
             var primitive = pose.Document.Meshes[instance.MeshIndex].Primitives[instance.PrimitiveIndex];
-            var transform = Matrix4x4.CreateTranslation(meshOffsets[instance.MeshIndex]) *
-                pose.WorldMatrices.Span[instance.NodeIndex];
+            var transform = pose.WorldMatrices.Span[instance.NodeIndex];
             for (var index = 0; index < primitive.Indices.Count; index++)
             {
                 if ((index & 4095) == 0)

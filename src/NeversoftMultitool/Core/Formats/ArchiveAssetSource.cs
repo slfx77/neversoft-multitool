@@ -49,6 +49,22 @@ public sealed class ArchiveAssetSource(ArchiveAssetBackend backend, ArchiveEntry
         return companionEntry == null ? null : Backend.ReadEntryBytes(companionEntry);
     }
 
+    /// <inheritdoc />
+    public override byte[]? TryReadRelativeCompanion(string relativePath)
+    {
+        var normalized = NormalizeRelativeCompanionPath(relativePath);
+        if (normalized is null)
+        {
+            return null;
+        }
+        var directory = GetEntryDirectory(Entry);
+        var wanted = directory.Length == 0 ? normalized : directory + "/" + normalized;
+        var matches = Backend.FindAllByName(GetEntryBasename(normalized))
+            .Where(candidate => candidate.FullName.Replace('\\', '/').Equals(wanted, StringComparison.OrdinalIgnoreCase))
+            .Take(2).ToArray();
+        return matches.Length == 1 ? Backend.ReadEntryBytes(matches[0]) : null;
+    }
+
     public override byte[]? TryReadCompanion(
         string stem,
         IReadOnlyList<string> extensions,

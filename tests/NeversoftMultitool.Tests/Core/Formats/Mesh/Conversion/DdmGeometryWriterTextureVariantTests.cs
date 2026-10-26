@@ -24,6 +24,10 @@ public sealed class DdmGeometryWriterTextureVariantTests
         Assert.Equal("shared", document.Textures[additiveIndex].Name);
         AssertPixel(document.Textures[rawIndex].PngBytes, SourcePixel);
         AssertPixel(document.Textures[additiveIndex].PngBytes, AdditivePixel);
+        var source = Assert.IsType<DdmBlendRenderMetadata>(Assert.Single(document.Materials[1].NativeMetadata));
+        AssertPixel(source.OriginalTexturePng, SourcePixel);
+        Assert.Equal(DdmSourceAlphaMode.Additive, source.SourceAlphaMode);
+        Assert.Contains("approximated", source.PortableApproximation, StringComparison.Ordinal);
     }
 
     [Fact]

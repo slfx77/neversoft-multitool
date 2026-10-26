@@ -17,7 +17,20 @@ internal static class PsxHashEnumerator
     {
         using var stream = File.OpenRead(inputFile);
         using var reader = new BinaryReader(stream);
+        return EnumerateAllHashes(reader);
+    }
 
+    /// <summary>Reads the same name tables from retained loose/archive bytes without extraction.</summary>
+    internal static PsxHashEnumeration? EnumerateAllHashes(byte[] data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        using var stream = new MemoryStream(data, false);
+        using var reader = new BinaryReader(stream);
+        return EnumerateAllHashes(reader);
+    }
+
+    private static PsxHashEnumeration? EnumerateAllHashes(BinaryReader reader)
+    {
         var magic = reader.ReadBytes(4);
         if (!PsxLibrary.IsValidMagic(magic))
         {

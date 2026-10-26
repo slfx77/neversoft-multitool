@@ -116,7 +116,25 @@ internal sealed partial class BlendPackageManifest
                 break;
             case DdmBlendRenderMetadata ddm:
                 result["blendMode"] = ddm.BlendMode;
-                result["drawOrder"] = ddm.DrawOrder;
+                result["drawOrder"] = ddm.DrawOrder; // Legacy key: companion index, never draw priority.
+                result["flags"] = ddm.Flags;
+                result["psxTextureIndex"] = ddm.PsxTextureIndex;
+                result["psxTextureFlags"] = ddm.PsxTextureFlags;
+                result["sourceAlphaBits"] = ddm.SourceAlphaBits;
+                result["sourceAlphaMode"] = ddm.SourceAlphaMode.ToString();
+                result["portableApproximation"] = ddm.PortableApproximation;
+                result["detailIndex"] = ddm.TextureState?.DetailIndex;
+                result["textureDeclarationUnresolved"] = ddm.TextureDeclarationUnresolved;
+                result["detailName"] = ddm.TextureState?.DetailName;
+                result["detailUvScale"] = ddm.TextureState?.DetailUvScale;
+                result["detailDdsResolved"] = ddm.TextureState?.DetailDds is { Length: > 0 };
+                result["clampU"] = ddm.TextureState?.ClampU;
+                result["clampV"] = ddm.TextureState?.ClampV;
+                result["linearMipFilter"] = ddm.TextureState?.LinearMipFilter;
+                result["sourcePolygonOffsetFactor"] = ddm.TextureState?.PolygonOffsetFactor;
+                result["sourcePolygonOffsetUnits"] = ddm.TextureState?.PolygonOffsetUnits;
+                result["sourceSphereCenter"] = new[] { ddm.SourceSphereCenter.X, ddm.SourceSphereCenter.Y, ddm.SourceSphereCenter.Z };
+                result["sourceSphereRadius"] = ddm.SourceSphereRadius;
                 result["textureName"] = ddm.TextureName;
                 result["diffuseR"] = ddm.DiffuseR;
                 result["diffuseG"] = ddm.DiffuseG;
