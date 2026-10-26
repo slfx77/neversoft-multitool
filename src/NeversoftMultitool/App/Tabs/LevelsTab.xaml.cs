@@ -383,6 +383,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             _items.Clear();
             _visibilityEntry = null;
             _visibilityOverrides.Clear();
+            PopulateVisibilityGroups(null);
             ConfigureTwoDimensionalMode(null);
             UpdateDisplaySettingsVisibility(null);
             UpdateUiState();
@@ -1596,6 +1597,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         {
             _visibilityEntry = entry;
             _visibilityOverrides.Clear();
+            PopulateVisibilityGroups(null);
         }
 
         if (entry == null)
@@ -1691,6 +1693,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     {
         VisibilityGroupsList.ItemsSource = null;
         var hasGroups = groups is { Count: > 0 };
+        Localization.Bind(DisplayEmptyText, TextBlock.TextProperty, _visibilityEntry is null
+            ? "UI.SelectALevelToSeeItsDisplayOptions"
+            : "Models.VisibilityGroups.Empty");
         DisplayEmptyText.Visibility = hasGroups ? Visibility.Collapsed : Visibility.Visible;
         if (!hasGroups)
         {
