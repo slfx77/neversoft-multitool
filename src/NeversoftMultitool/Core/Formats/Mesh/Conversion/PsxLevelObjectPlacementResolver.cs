@@ -386,7 +386,7 @@ internal static class PsxLevelObjectPlacementResolver
     ///     become visibility groups in a future pass); MANIPOB nodes carry it
     ///     in the parsed node record.
     /// </summary>
-    private static uint GetNodeModelChecksum(TrgNode node)
+    internal static uint GetNodeModelChecksum(TrgNode node)
     {
         if (node is { SubType: PlatformSubType, Script: not null })
         {
@@ -429,7 +429,7 @@ internal static class PsxLevelObjectPlacementResolver
         return transform;
     }
 
-    private static Quaternion CreateNativeYxzRotation(TrgAngles angles)
+    internal static Quaternion CreateNativeYxzRotation(TrgAngles angles)
     {
         var rx = ToRadians(angles.RawX);
         var ry = ToRadians(angles.RawY);
@@ -585,7 +585,7 @@ internal static class PsxLevelObjectPlacementResolver
             hasDisplayOnOutsideWhatIf);
     }
 
-    private static bool IsConditionalStart(string opcode)
+    internal static bool IsConditionalStart(string opcode)
     {
         // 0x4122 opens the else block of the preceding C_IF_* (its body runs
         // only when the if condition failed) and closes with its own C_ENDIF.

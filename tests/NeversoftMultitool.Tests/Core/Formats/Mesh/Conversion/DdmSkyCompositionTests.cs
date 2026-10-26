@@ -252,6 +252,292 @@ public sealed class DdmSkyCompositionTests(TestPaths paths)
             node => Assert.Equal(expectedAnchor, node.Transform.Translation));
     }
 
+    [Fact]
+    public void ExplicitModelBank_ExcludesLibraryHomesAndRetainsInstancesRotationAndSky()
+    {
+        var bank = new DdmFile { Objects = [CreateTriangle("box"), CreateTriangle("unused"), CreateTriangle("sky")] };
+        var layout = new PsxLayoutFile
+        {
+            MeshNameHashes = [QbKey.Hash("box"), QbKey.Hash("unused"), QbKey.Hash("sky")],
+            Objects = [new PsxLayoutObject { MeshIndex = 0, RawX = -20_480_000 },
+                new PsxLayoutObject { MeshIndex = 1, RawX = -24_576_000 },
+                new PsxLayoutObject { MeshIndex = 2, RawX = -28_672_000 }]
+        };
+        var first = Platform(113, "box", 100, 200, 300, 1024);
+        var second = Platform(114, "box", 400, 500, 600, 0);
+        var trigger = ModelBankTrigger(first, second,
+            new TrgNode { Index = 99, Position = new TrgPosition { RawX = 12 }, Commands = [Background(QbKey.Hash("sky"))] });
+        var sky = Assert.IsType<DdmSkyClassifier.Result>(DdmSkyClassifier.Classify(bank, trigger));
+        var document = new ModelDocument { Name = "placed", SourceKind = ModelSourceKind.DdmPlacedLevel };
+
+        DdmGeometryWriter.PopulateDdmPlacedLevel(document, new DdmFile { Objects = [] }, null,
+            bank, layout, null, objectSky: sky, objectTrigger: trigger, objectBankName: "sample_o");
+
+        Assert.Equal(3, document.Nodes.Count);
+        Assert.Equal(2, document.Meshes.Count);
+        var firstNode = Assert.Single(document.Nodes, static node => node.Name == "objects_box_initial_trg_0113");
+        var secondNode = Assert.Single(document.Nodes, static node => node.Name == "objects_box_initial_trg_0114");
+        Assert.Equal(firstNode.MeshIndex, secondNode.MeshIndex);
+        Assert.Equal(new Vector3(-100, -200, 300), firstNode.Transform.Translation);
+        Assert.Equal(new Vector3(-400, -500, 600), secondNode.Transform.Translation);
+        Assert.True(Vector3.Distance(-Vector3.UnitZ,
+            Vector3.TransformNormal(-Vector3.UnitX, firstNode.Transform)) < 0.00001f);
+        Assert.DoesNotContain(document.Nodes, static node => node.Name.Contains("unused", StringComparison.Ordinal));
+        Assert.Single(document.Nodes, static node => node.Name.StartsWith("sky__", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void DefaultRestart_OnlyCreationPulsesReachModelsAndRetainStateIdentity()
+    {
+        var initial = Platform(10, "box", 1, 2, 3, 0);
+        var reachable = Platform(11, "box", 4, 5, 6, 0);
+        reachable.BaddyFlags = [0, 2];
+        var killed = Platform(12, "absent", 7, 8, 9, 0);
+        killed.BaddyFlags = [0, 2];
+        var otherRestart = Platform(13, "absent", 10, 11, 12, 0);
+        otherRestart.BaddyFlags = [0, 2];
+        var unreachable = Platform(14, "absent", 13, 14, 15, 0);
+        unreachable.BaddyFlags = [0, 2];
+        var trigger = ModelBankTrigger(initial, reachable, killed, otherRestart, unreachable,
+            new TrgNode { Index = 20, TypeId = 8, Name = "chosen", Links = [30, 31], Commands = [new TrgCommand { Opcode = 3 }] },
+            new TrgNode { Index = 21, TypeId = 8, Name = "other", Links = [13], Commands = [new TrgCommand { Opcode = 3 }] },
+            PulsePoint(30, 11, 32), PulsePoint(32, 30),
+            new TrgNode { Index = 31, TypeId = 6, Links = [12], Commands = [new TrgCommand { Opcode = 12 }] });
+        // Every one-player AUTOEXEC runs in order; the last SetRestart wins.
+        trigger.Nodes[0].Commands!.Add(new TrgCommand { Opcode = 0x8C, Args = ["other"] });
+        trigger.Nodes[0].Commands!.Add(new TrgCommand { Opcode = 0x8C, Args = ["chosen"] });
+        trigger.Nodes[0].Commands!.Add(new TrgCommand { Opcode = 0xB2, Args = ["other"] });
+        var document = new ModelDocument { Name = "placed", SourceKind = ModelSourceKind.DdmPlacedLevel };
+
+        DdmGeometryWriter.PopulateDdmPlacedLevel(document, new DdmFile { Objects = [] }, null,
+            new DdmFile { Objects = [CreateTriangle("box")] }, null, null,
+            objectTrigger: trigger, objectBankName: "sample_o");
+
+        Assert.Equal(2, document.Nodes.Count);
+        Assert.Single(document.Nodes, static node => node.Name == "objects_box_initial_trg_0010");
+        var created = Assert.Single(document.Nodes, static node => node.Name == "objects_box_restart_0020_chosen_trg_0011");
+        Assert.Equal(new Vector3(-4, -5, 6), created.Transform.Translation);
+        Assert.Single(document.Meshes);
+    }
+
+    [Theory]
+    [InlineData("missing-model")]
+    [InlineData("conditional")]
+    [InlineData("pulse-count")]
+    [InlineData("missing-link")]
+    [InlineData("script-pulse")]
+    [InlineData("missing-restart")]
+    [InlineData("mixed-commands")]
+    [InlineData("unknown-intermediate")]
+    [InlineData("bank-switch")]
+    [InlineData("bank-retirement")]
+    [InlineData("bank-clear")]
+    public void DefaultRestart_UnresolvedReachableCreationRefuses(string failure)
+    {
+        var target = Platform(11, failure == "missing-model" ? "absent" : "box", 1, 2, 3, 0);
+        target.BaddyFlags = [0, 2];
+        var point = PulsePoint(30, failure == "missing-link" ? 999 : 11);
+        if (failure == "conditional")
+        {
+            point.Commands!.Insert(0, new TrgCommand { Opcode = 0x94, Args = [(ushort)1] });
+        }
+        else if (failure == "pulse-count")
+        {
+            point.Commands!.Insert(0, new TrgCommand { Opcode = 0x86, Args = [(ushort)2] });
+        }
+        else if (failure == "script-pulse")
+        {
+            target.Script!.Add(new TrgScriptOp { Opcode = "0x42B4" });
+        }
+        else if (failure == "mixed-commands")
+        {
+            point.Commands!.Add(new TrgCommand { Opcode = 12 });
+        }
+        else if (failure == "unknown-intermediate")
+        {
+            point = new TrgNode { Index = 30, TypeId = 1000, Links = [11] };
+        }
+        else if (failure is "bank-switch" or "bank-retirement" or "bank-clear")
+        {
+            point.Commands!.Insert(0, new TrgCommand
+            {
+                Opcode = failure switch { "bank-switch" => 0x8E, "bank-retirement" => 0x7F, _ => 0x6E },
+                Args = ["other_o"]
+            });
+        }
+        var trigger = ModelBankTrigger(target, point,
+            new TrgNode { Index = 20, TypeId = 8, Name = "chosen", Links = [30], Commands = [new TrgCommand { Opcode = 3 }] });
+        trigger.Nodes[0].Commands!.Add(new TrgCommand { Opcode = 0x8C, Args = [failure == "missing-restart" ? "absent" : "chosen"] });
+        var document = new ModelDocument { Name = "placed", SourceKind = ModelSourceKind.DdmPlacedLevel };
+
+        Assert.Throws<NotSupportedException>(() => DdmGeometryWriter.PopulateDdmPlacedLevel(document,
+            new DdmFile { Objects = [] }, null, new DdmFile { Objects = [CreateTriangle("box")] }, null, null,
+            objectTrigger: trigger, objectBankName: "sample_o"));
+        Assert.Empty(document.Nodes);
+    }
+
+    [Theory]
+    [InlineData("malformed")]
+    [InlineData("missing-angles")]
+    [InlineData("conditional")]
+    [InlineData("missing-model")]
+    [InlineData("manipob")]
+    public void ExplicitModelBank_UninterpretedPlacementsRefusePrototypeFallback(string failure)
+    {
+        var bank = new DdmFile { Objects = [CreateTriangle("box")] };
+        var node = Platform(12, "box", 1, 2, 3, 0);
+        if (failure == "malformed")
+        {
+            node.RawHex = "0100";
+        }
+        else if (failure == "missing-angles")
+        {
+            node.Angles = null;
+        }
+        else if (failure == "conditional")
+        {
+            node.Script!.Insert(0, new TrgScriptOp { Opcode = "0x4117" });
+        }
+        else if (failure == "missing-model")
+        {
+            node.Script![0].Value = QbKey.Hash("missing");
+        }
+        else
+        {
+            node.SubType = 401;
+            node.ModelChecksum = QbKey.Hash("box");
+        }
+        var document = new ModelDocument { Name = "placed", SourceKind = ModelSourceKind.DdmPlacedLevel };
+
+        Assert.Throws<NotSupportedException>(() => DdmGeometryWriter.PopulateDdmPlacedLevel(document,
+            new DdmFile { Objects = [] }, null, bank, null, null,
+            objectTrigger: ModelBankTrigger(node), objectBankName: "sample_o"));
+        Assert.Empty(document.Nodes);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ExplicitNoBank_DoesNotInventLibraryGeometryOrDiscardRegisteredSky(bool hasSky)
+    {
+        var bank = new DdmFile { Objects = [CreateTriangle("sky")] };
+        var trigger = new TrgFile
+        {
+            Nodes = [new TrgNode { TypeId = 4, Commands = [] }]
+        };
+        if (hasSky)
+        {
+            trigger.Nodes.Add(new TrgNode { Position = new TrgPosition(), Commands = [Background(QbKey.Hash("sky"))] });
+        }
+        var sky = DdmSkyClassifier.Classify(bank, trigger);
+        var document = new ModelDocument { Name = "placed", SourceKind = ModelSourceKind.DdmPlacedLevel };
+        void Populate() => DdmGeometryWriter.PopulateDdmPlacedLevel(document,
+            new DdmFile { Objects = [] }, null, bank, null, null,
+            objectSky: sky, objectTrigger: trigger, objectBankName: "sample_o");
+
+        if (hasSky)
+        {
+            Assert.Throws<NotSupportedException>(Populate);
+        }
+        else
+        {
+            Populate();
+        }
+        Assert.Empty(document.Nodes);
+    }
+
+    [CorpusFact]
+    public void Warehouse_OriginalModelBankPlacesThirtyPropsWithoutLibraryHomes()
+    {
+        var path = paths.FindSampleFile(Build, "skware.DDM");
+        Assert.SkipWhen(path == null, "THPS2X Warehouse originals are not available");
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = new FileSystemAssetSource(path), FileName = Path.GetFileName(path), OutputStem = "skware",
+            SourceKind = ModelSourceKind.Ddm, HasPlacedPsxCompanion = true
+        });
+
+        var instances = document.Nodes.Where(static node => node.Name.StartsWith("objects_", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(30, instances.Length);
+        Assert.Equal(6, instances.Count(static node => node.Name.StartsWith("objects_Obj_SkWare_Barrier01_", StringComparison.Ordinal)));
+        Assert.Equal(24, instances.Count(static node => node.Name.StartsWith("objects_Obj_Box_", StringComparison.Ordinal)));
+        Assert.All(instances, static node => Assert.Contains("_restart_0074_Re_Start_Skate_trg_", node.Name, StringComparison.Ordinal));
+        Assert.Equal(2, instances.Select(static node => node.MeshIndex).Distinct().Count());
+        Assert.All(instances, static node => Assert.InRange(node.Transform.Translation.X, -10_100, -2_100));
+        var barrier = Assert.Single(instances, static node => node.Name.EndsWith("_trg_0113", StringComparison.Ordinal));
+        Assert.Equal(new Vector3(-3138, 81, 10922), barrier.Transform.Translation);
+        var authoredYaw = 3243d * (2d * Math.PI / 4096d);
+        Assert.InRange(Math.Abs(barrier.Transform.M11 - Math.Cos(authoredYaw)), 0d, 0.000001d);
+        Assert.InRange(Math.Abs(barrier.Transform.M13 - Math.Sin(authoredYaw)), 0d, 0.000001d);
+        var original = Assert.IsType<DdmPlacedLevelNativeSource>(document.NativeSource);
+        Assert.Equal(path, original.LevelDdmPath);
+        Assert.Equal(Path.Combine(Path.GetDirectoryName(path)!, "skware_o.ddm"), original.ObjectsDdmPath, ignoreCase: true);
+    }
+
+    [CorpusFact]
+    public void Vans_OriginalLevelBuildingsAndExplicitSkyRemainPresent()
+    {
+        var path = paths.FindSampleFile(Build, "skvans.DDM");
+        Assert.SkipWhen(path == null, "THPS2X Vans originals are not available");
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = new FileSystemAssetSource(path), FileName = Path.GetFileName(path), OutputStem = "skvans",
+            SourceKind = ModelSourceKind.Ddm, HasPlacedPsxCompanion = true
+        });
+
+        // Independent original DDM table / PSX layout records: the JOW prefix spans
+        // more than the detached structures. Slots 0..8 are the nine buildings/tanks;
+        // four later slots are distinct authored graffiti, not duplicate placements.
+        (string Name, int Slot, Vector3 Translation)[] authored =
+        [
+            ("SkVans_JOW_Build01", 0, new Vector3(8137, 1020, 1219)),
+            ("SkVans_JOW_Tank01", 1, new Vector3(-10190, 1020, 1071)),
+            ("SkVans_JOW_Build02", 2, new Vector3(1, 1020, 7291)),
+            ("SkVans_JOW_Tank03", 3, new Vector3(4346, 1020, 8327)),
+            ("SkVans_JOW_Tank04", 4, new Vector3(-4289, 1020, 8327)),
+            ("SkVans_JOW_Build03", 5, new Vector3(6691, 1020, -6267)),
+            ("SkVans_JOW_Build04", 6, new Vector3(1629, 1020, -8123)),
+            ("SkVans_JOW_Tank05", 7, new Vector3(-5890, 1020, -7352)),
+            ("SkVans_JOW_Build05", 8, new Vector3(-8364, 1020, -2813)),
+            ("SkVans_JOW_Graffiti02", 106, new Vector3(-5425, 605, 2255)),
+            ("SkVans_JOW_Graffiti03", 107, new Vector3(5432, 611, 3176)),
+            ("SkVans_JOW_Graffiti04", 108, new Vector3(-5431, 710, -3076)),
+            ("SkVans_JOW_Graffiti01", 218, new Vector3(5430, 587, 497))
+        ];
+        Assert.Equal(authored.Select(static item => $"level_{item.Name}_{item.Slot:D4}").Order(),
+            document.Nodes.Where(static node => node.Name.StartsWith("level_SkVans_JOW_", StringComparison.Ordinal))
+                .Select(static node => node.Name).Order());
+        foreach (var item in authored)
+        {
+            var node = Assert.Single(document.Nodes, node => node.Name == $"level_{item.Name}_{item.Slot:D4}");
+            Assert.Equal(item.Name, document.Meshes[Assert.IsType<int>(node.MeshIndex)].Name);
+            Assert.Equal(Matrix4x4.CreateTranslation(item.Translation), node.Transform);
+        }
+        var skyNode = Assert.Single(document.Nodes, static node => node.Name.StartsWith("sky__", StringComparison.Ordinal));
+        var sky = document.Meshes[Assert.IsType<int>(skyNode.MeshIndex)];
+        Assert.Equal(6, sky.Primitives.Count);
+        Assert.All(sky.Primitives, static primitive => Assert.Single(primitive.NativeMetadata.OfType<PsxSkyRenderMetadata>()));
+    }
+
+    private static TrgFile ModelBankTrigger(params TrgNode[] instances) => new()
+    {
+        Nodes = [new TrgNode { TypeId = 4, Commands = [new TrgCommand { Opcode = 0x8E, Args = ["sample_o"] }] }, .. instances]
+    };
+
+    private static TrgNode Platform(int index, string name, int x, int y, int z, short yaw) => new()
+    {
+        Index = index, TypeId = 1, SubType = 402, BaddyFlags = [1, 2],
+        Position = new TrgPosition { RawX = x, RawY = y, RawZ = z },
+        Angles = new TrgAngles { RawY = yaw },
+        Script = [new TrgScriptOp { Opcode = "0x212F", Value = QbKey.Hash(name) }]
+    };
+
+    private static TrgNode PulsePoint(int index, params int[] links) => new()
+    {
+        Index = index, TypeId = 6, Links = [.. links],
+        Commands = [new TrgCommand { Opcode = 0x86, Args = [(ushort)1] }, new TrgCommand { Opcode = 3 }]
+    };
+
     private static TrgCommand Background(uint checksum)
     {
         return new TrgCommand

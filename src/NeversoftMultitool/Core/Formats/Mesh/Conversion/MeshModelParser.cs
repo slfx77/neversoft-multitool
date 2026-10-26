@@ -252,7 +252,9 @@ public sealed class MeshModelParser : IModelParser
                         explicitPsx != null ? new FileSystemAssetSource(explicitPsx) : request.Source, request.CancellationToken),
                     objectTextureStates: DdmTextureSourceCatalog.Read(objectPsxBytes,
                         explicitObjectPsx != null ? new FileSystemAssetSource(explicitObjectPsx) : request.Source, request.CancellationToken),
-                    objectDdxTextures: objectTextures ?? new Dictionary<string, byte[]>());
+                    objectDdxTextures: objectTextures ?? new Dictionary<string, byte[]>(),
+                    objectTrigger: trigger,
+                    objectBankName: request.OutputStem + "_o");
                 return document;
             }
         }, request.DdxPath, request.CancellationToken);

@@ -150,7 +150,7 @@ internal static class PsxPlacedTrafficResolver
         return result;
     }
 
-    private static bool HasOnePulseSend(List<TrgCommand>? commands)
+    internal static bool HasOnePulseSend(List<TrgCommand>? commands)
     {
         if (commands == null)
         {
