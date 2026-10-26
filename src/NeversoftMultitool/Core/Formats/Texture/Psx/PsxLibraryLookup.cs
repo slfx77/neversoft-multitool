@@ -217,6 +217,80 @@ internal static class PsxLibraryLookup
         return EnumerateTexturesCore(reader);
     }
 
+    /// <summary>Reads Xbox companion headers at their authored pointers, including detail-stage declarations.</summary>
+    /// <remarks>This dialect is selected only by DDM consumers; PS1/Dreamcast pixel readers keep their existing layouts.</remarks>
+    internal static List<PsxTextureHeader> EnumerateXboxTextureHeaders(byte[] data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (PsxHashEnumerator.EnumerateAllHashes(data) is null)
+        {
+            throw new InvalidDataException("Xbox texture name/pointer tables are incomplete.");
+        }
+        using var stream = new MemoryStream(data, false);
+        using var reader = new BinaryReader(stream);
+        if (!reader.ReadBytes(4).AsSpan().SequenceEqual(new byte[] { 6, 0, 2, 0 }))
+        {
+            throw new InvalidDataException("Xbox DDM texture declarations require a version 6 PSX companion.");
+        }
+        PsxHashEnumerator.ReadModelDataWithHashes(reader);
+        PsxLibrary.ReadTextureInfo(reader);
+        PsxLibrary.ReadPalettes(reader, 16);
+        PsxLibrary.ReadPalettes(reader, 256);
+        var count = ReadTextureCount(reader);
+        if (count > (stream.Length - stream.Position) / sizeof(uint))
+        {
+            throw new InvalidDataException("Xbox texture pointer table is truncated.");
+        }
+        var pointers = new uint[checked((int)count)];
+        for (var index = 0; index < pointers.Length; index++)
+        {
+            pointers[index] = reader.ReadUInt32();
+        }
+        var payloadStart = stream.Position;
+        var result = new List<PsxTextureHeader>(pointers.Length);
+        foreach (var pointer in pointers)
+        {
+            if (pointer < payloadStart || pointer > stream.Length - 20)
+            {
+                throw new InvalidDataException("Xbox texture header pointer is outside its payload.");
+            }
+            stream.Position = pointer;
+            var header = new PsxTextureHeader
+            {
+                Offset = pointer,
+                Unk = reader.ReadUInt32(),
+                PalSize = reader.ReadUInt32(),
+                TexId = reader.ReadUInt32(),
+                Index = reader.ReadUInt32(),
+                Width = reader.ReadUInt16(),
+                Height = reader.ReadUInt16()
+            };
+            if ((header.Unk & 0x200) != 0)
+            {
+                header.DetailIndex = reader.ReadUInt32();
+                header.DetailUvScale = reader.ReadSingle();
+            }
+            // Retain the actual start of pixels without interpreting unsupported cube/animation fields.
+            if ((header.Unk & 0x400) != 0)
+            {
+                reader.ReadUInt32();
+                reader.ReadSingle();
+            }
+            if ((header.Unk & 0x800) != 0)
+            {
+                reader.ReadUInt32();
+                reader.ReadUInt32();
+            }
+            if ((header.Unk & 0x1000) != 0)
+            {
+                reader.ReadUInt32();
+            }
+            header.TextureOffset = stream.Position;
+            result.Add(header);
+        }
+        return result;
+    }
+
     private static List<(PsxTextureHeader Header, uint NameHash)> EnumerateTexturesCore(BinaryReader reader)
     {
         var magic = reader.ReadBytes(4);

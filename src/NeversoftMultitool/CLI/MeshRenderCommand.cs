@@ -25,7 +25,7 @@ public static class MeshRenderCommand
     {
         var input = new Argument<string>("input")
         {
-            Description = "One original static mesh file (DDM including admitted placed DDM, supported DFF, PSX v6, or carved GBA character); companions resolve beside the source"
+            Description = "One original static mesh file (DDM including admitted placed DDM, supported DFF, source-unlit PSX v3/v6, or carved GBA character); companions resolve beside the source"
         };
         var destination = new Option<string?>("-o", "--output")
         {
@@ -63,7 +63,7 @@ public static class MeshRenderCommand
             Description = "Directory with extracted DDX texture PNGs for DDM files"
         };
         var command = new Command("mesh-render",
-            "Render an admitted original static mesh or placed DDM to transparent PNG using native Direct3D 12 (Windows only); no GLB conversion or fallback");
+            "Render an admitted original static mesh or placed DDM to PNG using native Direct3D 12 (Windows only); placed DDM uses opaque source-domain output; no GLB conversion or fallback");
         command.Arguments.Add(input);
         command.Options.Add(destination);
         command.Options.Add(size);

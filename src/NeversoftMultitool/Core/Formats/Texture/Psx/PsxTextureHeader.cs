@@ -12,4 +12,8 @@ public sealed class PsxTextureHeader
     public uint Size { get; set; }
     public long Offset { get; set; }
     public long TextureOffset { get; set; }
+    /// <summary>Xbox detail-table index when source flag 0x200 is present.</summary>
+    public uint? DetailIndex { get; set; }
+    /// <summary>Xbox detail-stage UV multiplier, retained without normalization.</summary>
+    public float? DetailUvScale { get; set; }
 }

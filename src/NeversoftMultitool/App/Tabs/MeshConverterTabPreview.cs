@@ -642,7 +642,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         DdmWorldDocumentSource? source;
         try
         {
-            source = await Task.Run(() => DdmWorldDocumentSource.TryCreate(document, identity,
+            source = await Task.Run(() => DdmWorldDocumentSource.TryCreateSourceNative(document, identity,
                 request.Snapshot!.Generation, lease, out var admitted, out _, request.Lifetime.Token, token)
                     ? admitted : null, token);
         }

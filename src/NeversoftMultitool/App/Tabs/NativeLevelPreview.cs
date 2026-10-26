@@ -46,7 +46,16 @@ internal sealed class NativeLevelPreview : IAsyncDisposable
         _settingsHost = settingsHost;
         _navigateSource = navigateSource;
         _presenter = new NativeWorldScenePresenter(graphics,
-            new NativeWorldScenePresenterOptions { InitialMode = initialMode });
+            new NativeWorldScenePresenterOptions
+            {
+                InitialMode = initialMode,
+                ColorDomain = NativeSceneColorDomain.DisplaySrgbOpaque,
+                DepthFormat = NativeSceneDepthFormat.D24UnormS8,
+                DrawRouteFactory = static document => new Rendering.DdmNativeSceneRoute(document),
+                DrawScheduleFactory = Rendering.DdmNativeSceneProgram.CreateSchedule,
+                ApplicationTexturesFactory = Rendering.DdmNativeSceneProgram.CreateTextures,
+                AuthoredFilteringRequired = true
+            });
         _presenter.StateChanged += OnStateChanged;
         _inspection.SetLocalization(window.Localization);
         _settingsHost.Content = _presenter.SettingsPanel;

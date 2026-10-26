@@ -11,6 +11,10 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Copies admitted DDM and static DFF geometry after the native parser has prepared coordinates, materials and PNGs.</summary>
 internal static class DdmNeutralSceneAdapter
 {
+    /// <summary>Reuses the complete geometry-domain admission independently of a native material program.</summary>
+    internal static string? SourceGeometryUnsupportedReason(ModelDocument document, CancellationToken token) =>
+        UnsupportedReason(document, true, token, DffNativePreviewKind.None, false);
+
     /// <summary>Returns a complete neutral snapshot or the exact native capability requiring the existing writer.</summary>
     internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SharedModelDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
@@ -229,6 +233,10 @@ internal static class DdmNeutralSceneAdapter
                 }
                 binding = new SceneTextureBinding(image, samplerIndex);
             }
+            var ddmState = forNativePreview && !forStaticDff
+                ? material.NativeMetadata.OfType<DdmBlendRenderMetadata>().FirstOrDefault() : null;
+            var cutout = ddmState?.SourceAlphaMode == DdmSourceAlphaMode.Cutout;
+            var disableCulling = ddmState is not null && (ddmState.Flags & 2) != 0;
             materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding, Alpha(material.AlphaMode),
                 material.AlphaCutoff, material.DoubleSided, material.Unlit,
                 MaterialExtras(material, forStaticDff, dffTextureMaterials?[materialIndex]))
@@ -236,7 +244,13 @@ internal static class DdmNeutralSceneAdapter
                 // The generic DFF GLB writer explicitly uses dielectric roughness-one PBR for lit surfaces.
                 // Existing DDM preview lighting remains unchanged.
                 LightingModel = forStaticDff && !material.Unlit
-                    ? SceneLightingModel.MetallicRoughness : SceneLightingModel.Lambert
+                    ? SceneLightingModel.MetallicRoughness : SceneLightingModel.Lambert,
+                RenderState = cutout || disableCulling
+                    ? new SceneRenderState(
+                        alphaTest: cutout
+                            ? new SceneAlphaTest(SceneCompareFunction.Greater, 149d / 255d, 149) : null,
+                        cull: disableCulling ? SceneCullMode.None : null)
+                    : null
             });
         }
         var fallbackIndex = materials.Count;
@@ -252,8 +266,6 @@ internal static class DdmNeutralSceneAdapter
             cancellationToken.ThrowIfCancellationRequested();
             var mesh = document.Meshes[meshIndex];
             var dffOrder = dffOrders?[meshIndex];
-            var drawOrder = forPlacedWorld ? GetNativeWorldDrawOrder(mesh, cancellationToken) : null;
-            var materialVariants = drawOrder is null ? null : new Dictionary<int, int>();
             var primitives = new List<ScenePrimitive>(mesh.Primitives.Count);
             var smoothing = (forNativePreview || forDffExport) && !document.PreserveVertexNormals
                 ? DdmNormalSmoothing.Create(mesh, document.Materials.Count, cancellationToken) : null;
@@ -265,16 +277,6 @@ internal static class DdmNeutralSceneAdapter
                 var vertices = NeutralSceneCopy.Vertices(primitive, primitiveIndex, smoothing, cancellationToken);
                 var material = (uint)primitive.MaterialIndex < (uint)document.Materials.Count
                     ? primitive.MaterialIndex : fallbackIndex;
-                if (drawOrder is not null)
-                {
-                    if (!materialVariants!.TryGetValue(material, out var variant))
-                    {
-                        variant = materials.Count;
-                        materials.Add(CreateNativeWorldMaterial(materials[material], drawOrder));
-                        materialVariants.Add(material, variant);
-                    }
-                    material = variant;
-                }
                 primitives.Add(new ScenePrimitive(primitive.Name, vertices, dffOrder?[outputIndex].Indices ?? primitive.Indices, material,
                     SceneColorEncoding.UnsignedShortNormalized, skinInfluences: skinned
                         ? DffSkinnedSceneAdapter.CopyInfluences(primitive.Skin!, cancellationToken) : null));
@@ -301,63 +303,6 @@ internal static class DdmNeutralSceneAdapter
             SceneValidation.Validate(scene, cancellationToken);
         }
         return true;
-    }
-
-    /// <summary>Reads the first mesh-level ordering declaration used by the existing GLB compatibility viewer.</summary>
-    /// <param name="mesh">The parser's rank-grouped mesh, without modifying its primitive order.</param>
-    /// <param name="cancellationToken">Cancels metadata traversal.</param>
-    /// <returns>The first nonnegative draw declaration, or null for an ordinary unranked mesh.</returns>
-    private static MeshDrawOrderMetadata? GetNativeWorldDrawOrder(ModelMesh mesh, CancellationToken cancellationToken)
-    {
-        foreach (var primitive in mesh.Primitives)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            foreach (var metadata in primitive.NativeMetadata.OfType<MeshDrawOrderMetadata>())
-            {
-                if (metadata.DrawIndex >= 0)
-                {
-                    return metadata;
-                }
-            }
-        }
-        return null;
-    }
-
-    /// <summary>Retains the existing viewer's first nonzero mesh-local separation without baking vertices or hierarchy.</summary>
-    /// <param name="mesh">The parser's stable mesh containing per-split presentation metadata.</param>
-    /// <param name="cancellationToken">Cancels traversal before publishing the offset.</param>
-    /// <returns>The first qualifying local offset, or zero when no rigid separation was declared.</returns>
-    internal static Vector3 GetNativeWorldMeshOffset(ModelMesh mesh, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(mesh);
-        foreach (var primitive in mesh.Primitives)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            foreach (var metadata in primitive.NativeMetadata.OfType<MeshDrawOrderMetadata>())
-            {
-                var offset = new Vector3(metadata.BlendOffsetX, metadata.BlendOffsetY, metadata.BlendOffsetZ);
-                if (metadata.DrawIndex >= 0 && offset.LengthSquared() > 1e-12f)
-                {
-                    return offset;
-                }
-            }
-        }
-        return Vector3.Zero;
-    }
-
-    /// <summary>Copies one portable surface into the rank group used by its exact source mesh.</summary>
-    /// <param name="material">The unchanged source material summary and texture binding.</param>
-    /// <param name="order">Mesh-level priority and view-depth rank from the existing compatibility path.</param>
-    /// <returns>A material variant retaining the original surface values and explicit presentation ordering.</returns>
-    private static SceneMaterial CreateNativeWorldMaterial(SceneMaterial material, MeshDrawOrderMetadata order)
-    {
-        var bias = Math.Min(order.PassIndex, 8) * 0.0002;
-        return new SceneMaterial(material.Name, material.BaseColor, material.Texture, material.AlphaMode,
-            material.AlphaCutoff, material.DoubleSided, material.Unlit, material.ExtrasJson)
-        {
-            RenderState = new SceneRenderState(drawOrder: new SceneDrawOrder(order.DrawIndex),
-                viewDepthOffset: bias > 0 ? new SceneViewDepthOffset(1 - bias, -bias, -0.05 * bias) : null)
-        };
     }
 
     /// <summary>Matches native smoothing votes without welding or reindexing the neutral output.</summary>
@@ -406,22 +351,45 @@ internal static class DdmNeutralSceneAdapter
         foreach (var material in document.Materials)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (forPlacedWorld && material.AlphaMode != ModelAlphaMode.Opaque)
+            var sourceStates = material.NativeMetadata.OfType<DdmBlendRenderMetadata>().ToArray();
+            if (forPlacedWorld && material.AlphaMode != ModelAlphaMode.Opaque &&
+                !sourceStates.Any(static state => state.SourceAlphaMode == DdmSourceAlphaMode.Cutout))
             {
-                return "Nonopaque placed-DDM surfaces retain the compatibility viewer.";
+                return "Nonopaque placed-DDM surfaces without an admitted source alpha test retain the compatibility viewer.";
             }
-            foreach (var metadata in material.NativeMetadata.OfType<DdmBlendRenderMetadata>())
+            foreach (var metadata in sourceStates)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (metadata.BlendMode != 0)
+                if ((metadata.Flags & ~3u) != 0)
                 {
-                    return "DDM blend effects retain the compatibility viewer.";
+                    return "Unknown DDM material flag bits retain the compatibility viewer.";
                 }
-                if (!string.IsNullOrWhiteSpace(metadata.TextureName) &&
-                    !(forPlacedWorld && metadata.TextureName.Equals("No_Texture_Map", StringComparison.OrdinalIgnoreCase)) &&
+                if (metadata.TextureState is { HasDetail: true } || (metadata.PsxTextureFlags.GetValueOrDefault() & 0x200) != 0)
+                {
+                    return "DDM detail-texture modulation requires its native texture-stage implementation; it retains the compatibility viewer.";
+                }
+                if (metadata.TextureState is { HasPolygonOffset: true } || (metadata.PsxTextureFlags.GetValueOrDefault() & 0x10) != 0)
+                {
+                    return "DDM authored polygon offset requires a proven matching depth domain; it retains the compatibility viewer.";
+                }
+                if ((metadata.Flags & 1) != 0 || metadata.SourceAlphaMode is DdmSourceAlphaMode.Additive or DdmSourceAlphaMode.AlphaBlend)
+                {
+                    return "DDM display-domain blend effects require a native output-domain implementation; they retain the compatibility viewer.";
+                }
+                var namedTexture = !string.IsNullOrWhiteSpace(metadata.TextureName) &&
+                    !metadata.TextureName.Equals("No_Texture_Map", StringComparison.OrdinalIgnoreCase);
+                if (namedTexture && metadata.TextureDeclarationUnresolved)
+                {
+                    return "DDM companion texture-stage declarations are missing or ambiguous; they retain the compatibility viewer.";
+                }
+                if (namedTexture &&
                     (material.TextureIndex is not { } textureIndex || (uint)textureIndex >= (uint)document.Textures.Count))
                 {
                     return "An unresolved named DDM texture retains the compatibility viewer.";
+                }
+                if (namedTexture && metadata.SourceAlphaMode == DdmSourceAlphaMode.Unknown)
+                {
+                    return "DDM texture alpha state requires its original DDS format and companion flags; it retains the compatibility viewer.";
                 }
             }
         }
@@ -693,24 +661,11 @@ internal static class DdmNeutralSceneAdapter
                     return "Unresolved DFF material occurrences retain the compatibility writer's separate fallback and normal groups.";
                 }
                 if ((!skinned && primitive.Skin is not null) || primitive.MorphTargets is { Count: > 0 } ||
-                    primitive.NativeMetadata.Any(metadata => !forPlacedWorld || metadata is not MeshDrawOrderMetadata))
+                    primitive.NativeMetadata.Count != 0)
                 {
                     return forStaticDff
                         ? "Skin, morph and native primitive data retain the DFF compatibility viewer."
                         : "Skin, morph and native primitive data are outside the ordinary DDM pilot.";
-                }
-                if (forPlacedWorld)
-                {
-                    foreach (var order in primitive.NativeMetadata.OfType<MeshDrawOrderMetadata>())
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        if (order.DrawIndex < 0 || order.PassIndex < 0 ||
-                            !float.IsFinite(order.BlendOffsetX) || !float.IsFinite(order.BlendOffsetY) ||
-                            !float.IsFinite(order.BlendOffsetZ))
-                        {
-                            return "DDM ordering requires nonnegative ranks and finite separation offsets.";
-                        }
-                    }
                 }
                 if (primitive.Topology != ModelPrimitiveTopology.Triangles || primitive.Indices.Length == 0)
                 {
@@ -836,6 +791,25 @@ internal static class DdmNeutralSceneAdapter
                     ["kind"] = metadata.Kind,
                     ["blendMode"] = metadata.BlendMode,
                     ["drawOrder"] = metadata.DrawOrder,
+                    ["flags"] = metadata.Flags,
+                    ["psxTextureIndex"] = metadata.PsxTextureIndex,
+                    ["legacyFieldMeaning"] = "blendMode is flags; drawOrder is the PSX texture-name index, never draw priority",
+                    ["psxTextureFlags"] = metadata.PsxTextureFlags,
+                    ["sourceAlphaBits"] = metadata.SourceAlphaBits,
+                    ["sourceAlphaMode"] = metadata.SourceAlphaMode.ToString(),
+                    ["portableApproximation"] = metadata.PortableApproximation,
+                    ["detailIndex"] = metadata.TextureState?.DetailIndex,
+                    ["textureDeclarationUnresolved"] = metadata.TextureDeclarationUnresolved,
+                    ["detailName"] = metadata.TextureState?.DetailName,
+                    ["detailUvScale"] = metadata.TextureState?.DetailUvScale,
+                    ["detailDdsResolved"] = metadata.TextureState?.DetailDds is { Length: > 0 },
+                    ["clampU"] = metadata.TextureState?.ClampU,
+                    ["clampV"] = metadata.TextureState?.ClampV,
+                    ["linearMipFilter"] = metadata.TextureState?.LinearMipFilter,
+                    ["sourcePolygonOffsetFactor"] = metadata.TextureState?.PolygonOffsetFactor,
+                    ["sourcePolygonOffsetUnits"] = metadata.TextureState?.PolygonOffsetUnits,
+                    ["sourceSphereCenter"] = new JsonArray(metadata.SourceSphereCenter.X, metadata.SourceSphereCenter.Y, metadata.SourceSphereCenter.Z),
+                    ["sourceSphereRadius"] = metadata.SourceSphereRadius,
                     ["textureName"] = metadata.TextureName,
                     ["diffuseR"] = metadata.DiffuseR,
                     ["diffuseG"] = metadata.DiffuseG,
@@ -843,7 +817,7 @@ internal static class DdmNeutralSceneAdapter
                     ["diffuseA"] = metadata.DiffuseA
                 });
         }
-        return SceneJson.Serialize(new JsonObject { ["neversoftDdmBlend"] = new JsonObject { ["version"] = 1, ["records"] = records } });
+        return SceneJson.Serialize(new JsonObject { ["neversoftDdmBlend"] = new JsonObject { ["version"] = 2, ["records"] = records } });
     }
 
     /// <summary>Maps portable surface alpha without changing native fallback policy.</summary>

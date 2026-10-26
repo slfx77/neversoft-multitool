@@ -18,48 +18,35 @@ public sealed class MeshDrawOrderConversionTests
     // ---------------------------------------------------------------- DDM
 
     [Fact]
-    public void DdmPlacedLevel_SplitsRankedDecalsIntoPassMeshes_WithoutDisplacement()
+    public void DdmPlacedLevel_TextureIndicesDoNotSplitOrDisplaceSourceGeometry()
     {
-        var ddm = CreateDdmFile(0, 5);
+        var ddm = CreateDdmFile(5, 0);
         var document = new ModelDocument { Name = "ddm_test", SourceKind = ModelSourceKind.DdmPlacedLevel };
         DdmGeometryWriter.PopulateDdmPlacedLevel(document, ddm, null, null, null, null);
 
-        Assert.Equal(2, document.Meshes.Count);
-        var baseMesh = Assert.Single(document.Meshes, static m => m.Name == "ddm_quad");
-        var passMesh = Assert.Single(document.Meshes, static m => m.Name == "ddm_quad__pass1");
-
-        // The decal split carries draw-order metadata whose separation vector
-        // equals the old bake (rank 1 x 0.1 along the split's average normal,
-        // +Z in glTF space for the fixture's (0,0,1) normals).
-        Assert.Empty(baseMesh.Primitives.Single().NativeMetadata.OfType<MeshDrawOrderMetadata>());
-        var metadata = Assert.Single(
-            passMesh.Primitives.Single().NativeMetadata.OfType<MeshDrawOrderMetadata>());
-        Assert.Equal(1, metadata.DrawIndex);
-        Assert.Equal(1, metadata.PassIndex);
-        Assert.Equal(0f, metadata.BlendOffsetX, 6);
-        Assert.Equal(0f, metadata.BlendOffsetY, 6);
-        Assert.Equal(0.1f, metadata.BlendOffsetZ, 6);
-
-        // No displacement anywhere: every emitted vertex must sit on the
-        // authored Z = 0 plane (the old writer pushed decal verts to Z = 0.1).
-        var allVertices = document.Meshes
-            .SelectMany(static m => m.Primitives)
-            .SelectMany(static p => p.Vertices);
-        Assert.All(allVertices, static vertex => Assert.Equal(0f, vertex.Position.Z, 6));
+        var mesh = Assert.Single(document.Meshes);
+        Assert.Equal("ddm_quad", mesh.Name);
+        Assert.Equal([0, 1], mesh.Primitives.Select(static primitive => primitive.MaterialIndex));
+        Assert.Equal(["split_000", "split_001"], mesh.Primitives.Select(static primitive => primitive.Name));
+        Assert.All(mesh.Primitives, static primitive =>
+        {
+            Assert.Empty(primitive.NativeMetadata);
+            Assert.All(primitive.Vertices, static vertex => Assert.Equal(0f, vertex.Position.Z, 6));
+        });
     }
 
     [Fact]
-    public void DdmPlacedLevel_FlatObjectDecalsLadderToPassOne()
+    public void DdmPlacedLevel_FlatBoundsDoNotInventAnOffsetOrPass()
     {
-        // Flat objects (min half-extent < 1.5) used to get the unconditional
-        // 0.1 lift even at rank 0 — they now ladder to pass 1 instead.
         var ddm = CreateDdmFile(0, 0, 0.5f);
         var document = new ModelDocument { Name = "ddm_flat", SourceKind = ModelSourceKind.DdmPlacedLevel };
         DdmGeometryWriter.PopulateDdmPlacedLevel(document, ddm, null, null, null, null);
 
-        var passMesh = Assert.Single(document.Meshes, static m => m.Name == "ddm_quad__pass1");
-        Assert.Equal(2, passMesh.Primitives.Count);
-        Assert.DoesNotContain(document.Meshes, static m => m.Name == "ddm_quad");
+        var mesh = Assert.Single(document.Meshes);
+        Assert.Equal("ddm_quad", mesh.Name);
+        Assert.Equal(2, mesh.Primitives.Count);
+        Assert.All(mesh.Primitives, static primitive => Assert.Empty(primitive.NativeMetadata));
+        Assert.Equal(Matrix4x4.Identity, Assert.Single(document.Nodes).Transform);
     }
 
     // ---------------------------------------------------------------- PSX

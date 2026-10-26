@@ -23,7 +23,7 @@ public sealed class DdmObservedSourceParserTests
         Assert.Equal(new Vector3(-2, 0, -160), document.Nodes[0].Transform.Translation);
         Assert.Equal(new Vector3(4, -3, 5), document.Nodes[1].Transform.Translation);
         Assert.Equal(["primary", "sample.psx", "sample_o.ddm", "sample_o.psx", "sample.ddx",
-            "sample_t.trg", "sample_T.trg", "sample_t.TRG", "sample_T.TRG", "sample_t.trg", "SAMPLE_T.TRG"], source.Reads);
+            "sample_t.trg", "sample_T.trg", "sample_t.TRG", "sample_T.TRG", "sample_t.trg", "SAMPLE_T.TRG", "sample_o.ddx"], source.Reads);
         var native = Assert.IsType<DdmPlacedLevelNativeSource>(document.NativeSource);
         Assert.Equal(source.DisplayName, native.LevelDdmPath);
         Assert.Equal(source.DisplayName + "::companion:sample.psx", native.LevelPsxPath);

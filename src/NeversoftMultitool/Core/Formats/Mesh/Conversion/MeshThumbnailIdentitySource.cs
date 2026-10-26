@@ -84,6 +84,25 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
         }
     }
 
+    /// <summary>Observes exact owner-relative detail reads without exposing a path or changing source-specific resolution.</summary>
+    /// <param name="relativePath">The original relative request, including its authored detail filename.</param>
+    /// <returns>The same array fingerprinted here, or the recorded missing/ambiguous result.</returns>
+    public override byte[]? TryReadRelativeCompanion(string relativePath)
+    {
+        EnsureReading();
+        try
+        {
+            var bytes = _source.TryReadRelativeCompanion(relativePath);
+            Record("relative-companion", relativePath, bytes);
+            return bytes;
+        }
+        catch
+        {
+            _readFailed = true;
+            throw;
+        }
+    }
+
     /// <summary>Observes one original ordered companion search and the exact array returned to preparation.</summary>
     /// <param name="stem">Original requested basename without its candidate suffix.</param>
     /// <param name="extensions">Ordered suffixes, copied before source discovery.</param>

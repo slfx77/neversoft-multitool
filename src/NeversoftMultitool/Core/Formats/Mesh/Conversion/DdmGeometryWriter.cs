@@ -5,18 +5,18 @@ using NeversoftMultitool.Core.Formats.Mesh.Psx;
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-///     Xbox DDM meshes and PSX-layout-placed DDM levels: split strips, draw-order
-///     decal offsets, and DDX texture materials.
+///     Xbox DDM meshes and PSX-layout-placed DDM levels: source-ordered split strips
+///     and original DDX texture materials.
 /// </summary>
 internal static class DdmGeometryWriter
 {
-    private const float DdmDecalNormalOffset = 0.1f;
-
     public static void PopulateDdm(
         ModelDocument document,
         DdmFile ddm,
         IReadOnlyDictionary<string, byte[]>? ddxTextures,
-        List<string>? textureDirs = null)
+        List<string>? textureDirs = null,
+        IReadOnlyDictionary<uint, uint?>? psxTextureFlags = null,
+        IReadOnlyDictionary<uint, DdmTextureSourceState?>? textureStates = null)
     {
         textureDirs ??= [];
         var materialBase = 0;
@@ -35,7 +35,7 @@ internal static class DdmGeometryWriter
                 var materialIndex = materialBase + split.MaterialIndex;
                 if (materialIndex >= 0 && materialIndex < document.Materials.Count)
                 {
-                    ApplyDdmMaterial(document, document.Materials[materialIndex], material, ddxTextures, textureDirs);
+                    ApplyDdmMaterial(document, document.Materials[materialIndex], material, obj, ddxTextures, textureDirs, psxTextureFlags, textureStates);
                 }
 
                 var vertices = new List<ModelVertex>();
@@ -86,14 +86,19 @@ internal static class DdmGeometryWriter
         PsxLayoutFile? objectsPsx,
         IReadOnlyDictionary<string, byte[]>? ddxTextures,
         List<string>? textureDirs = null,
-        DdmSkyClassifier.Result? objectSky = null)
+        DdmSkyClassifier.Result? objectSky = null,
+        IReadOnlyDictionary<uint, uint?>? levelTextureFlags = null,
+        IReadOnlyDictionary<uint, uint?>? objectTextureFlags = null,
+        IReadOnlyDictionary<uint, DdmTextureSourceState?>? levelTextureStates = null,
+        IReadOnlyDictionary<uint, DdmTextureSourceState?>? objectTextureStates = null,
+        IReadOnlyDictionary<string, byte[]>? objectDdxTextures = null)
     {
         textureDirs ??= [];
-        PopulateDdmWithLayout(document, levelDdm, levelPsx, ddxTextures, textureDirs, "level");
+        PopulateDdmWithLayout(document, levelDdm, levelPsx, ddxTextures, textureDirs, "level", textureFlags: levelTextureFlags, textureStates: levelTextureStates);
         if (objectsDdm != null)
         {
             PopulateDdmWithLayout(
-                document, objectsDdm, objectsPsx, ddxTextures, textureDirs, "objects", objectSky);
+                document, objectsDdm, objectsPsx, objectDdxTextures ?? ddxTextures, textureDirs, "objects", objectSky, objectTextureFlags, objectTextureStates);
         }
 
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
@@ -103,58 +108,130 @@ internal static class DdmGeometryWriter
         ModelDocument document,
         RenderMaterial renderMaterial,
         DdmMaterial material,
+        DdmObject sourceObject,
         IReadOnlyDictionary<string, byte[]>? ddxTextures,
-        List<string> textureDirs)
+        List<string> textureDirs,
+        IReadOnlyDictionary<uint, uint?>? textureFlags,
+        IReadOnlyDictionary<uint, DdmTextureSourceState?>? textureStates)
     {
-        renderMaterial.BaseColor = new Vector4(
-            material.DiffuseR / 255f,
-            material.DiffuseG / 255f,
-            material.DiffuseB / 255f,
-            material.DiffuseA / 255f);
+        // geom.xvu passes vertex diffuse directly; the stored material RGBA is not a shader multiplier.
+        renderMaterial.BaseColor = Vector4.One;
 
-        var isAdditive = material.BlendMode is 1 or 3;
-        if (!material.TextureName.Equals("No_Texture_Map", StringComparison.OrdinalIgnoreCase))
+        var isAdditive = (material.Flags & 1) != 0;
+        var textureState = textureStates?.GetValueOrDefault(material.PsxTextureIndex);
+        var psxFlags = textureStates is not null ? textureState?.Flags : textureFlags?.GetValueOrDefault(material.PsxTextureIndex);
+        byte? alphaBits = null;
+        byte[]? originalPng = null;
+        byte[]? originalDds = null;
+        var textureName = material.TextureName;
+        var ordinalResolved = false;
+        if (textureState?.TextureOrdinal is { } ordinal && ddxTextures is DdxCompanionTextureCache cache)
         {
-            var loaded = MeshTextureHelper.LoadTexture(textureDirs, material.TextureName, ddxTextures);
+            var entry = cache.GetOriginalEntry(ordinal);
+            textureName = entry.Key;
+            originalDds = entry.Value;
+            ordinalResolved = true;
+        }
+        if (ordinalResolved || !textureName.Equals("No_Texture_Map", StringComparison.OrdinalIgnoreCase))
+        {
+            if (originalDds is not null || ddxTextures != null && ddxTextures.TryGetValue(textureName, out originalDds))
+            {
+                alphaBits = DdmSourceMaterialState.ReadAlphaBits(originalDds);
+            }
+            // A duplicate display name may refer to different physical DDS slots. Keep portable
+            // decoding on the same exact payload retained for the native program.
+            var texturePayloads = ordinalResolved
+                ? new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase) { [textureName] = originalDds! }
+                : ddxTextures;
+            var loaded = MeshTextureHelper.LoadTexture(textureDirs, textureName, texturePayloads);
             if (loaded != null)
             {
+                originalPng = loaded.Value.Bytes;
                 var pngBytes = isAdditive
-                    ? MeshTextureHelper.ConvertLuminanceToAlpha(loaded.Value.Bytes)
-                    : loaded.Value.Bytes;
-                renderMaterial.TextureIndex ??=
-                    AddDdmTexture(document, material.TextureName, pngBytes);
-                if (isAdditive || loaded.Value.HasAlpha)
-                {
-                    renderMaterial.AlphaMode = ModelAlphaMode.Blend;
-                }
-                else if (material.BlendMode == 2)
-                {
-                    renderMaterial.AlphaMode = ModelAlphaMode.Mask;
-                }
-                else
-                {
-                    renderMaterial.AlphaMode = ModelAlphaMode.Opaque;
-                }
+                    ? MeshTextureHelper.ConvertLuminanceToAlpha(originalPng)
+                    : originalPng;
+                renderMaterial.TextureIndex ??= AddDdmTexture(document, textureName, pngBytes, textureState);
+                // This fallback is only a portable summary. Pixel transparency cannot prove original GPU state.
+                renderMaterial.AlphaMode = isAdditive || loaded.Value.HasAlpha
+                    ? ModelAlphaMode.Blend : ModelAlphaMode.Opaque;
             }
         }
 
-        if (isAdditive)
+        var sourceAlpha = DdmSourceMaterialState.Resolve(material.Flags, alphaBits, psxFlags);
+        if (sourceAlpha == DdmSourceAlphaMode.Cutout)
+        {
+            renderMaterial.AlphaMode = ModelAlphaMode.Mask;
+            renderMaterial.AlphaCutoff = 149f / 255f;
+        }
+        else if (sourceAlpha == DdmSourceAlphaMode.Opaque)
+        {
+            renderMaterial.AlphaMode = ModelAlphaMode.Opaque;
+        }
+        else if (isAdditive || sourceAlpha == DdmSourceAlphaMode.AlphaBlend)
         {
             renderMaterial.AlphaMode = ModelAlphaMode.Blend;
         }
-        else if (material.BlendMode == 2)
+        if ((material.Flags & 2) != 0)
         {
-            renderMaterial.AlphaMode = ModelAlphaMode.Mask;
+            renderMaterial.DoubleSided = true;
         }
+
+        renderMaterial.NativeMetadata.RemoveAll(static metadata => metadata is DdmBlendRenderMetadata);
+        renderMaterial.NativeMetadata.Add(new DdmBlendRenderMetadata(material.Flags, material.PsxTextureIndex,
+            textureName, material.DiffuseR, material.DiffuseG, material.DiffuseB, material.DiffuseA)
+        {
+            PsxTextureFlags = psxFlags,
+            SourceAlphaBits = alphaBits,
+            SourceAlphaMode = sourceAlpha,
+            OriginalTexturePng = originalPng,
+            OriginalTextureDds = originalDds,
+            TextureState = textureState,
+            TextureDeclarationUnresolved = textureStates is not null && textureState is null ||
+                textureState?.TextureOrdinal is not null && !ordinalResolved,
+            SourceSphereCenter = new Vector3(sourceObject.BBoxCenterX, sourceObject.BBoxCenterY, sourceObject.BBoxCenterZ),
+            SourceSphereRadius = sourceObject.SphereRadius,
+            PortableApproximation = DescribePortableLoss(textureState, originalDds, sourceAlpha switch
+            {
+                DdmSourceAlphaMode.Additive => "Additive display-domain blending is approximated by white RGB and luminance-derived alpha.",
+                DdmSourceAlphaMode.AlphaBlend => "Display-domain source-alpha blending is represented by portable alpha blending.",
+                DdmSourceAlphaMode.Cutout => "Portable alpha cutoff cannot declare the original strict GREATER comparison.",
+                DdmSourceAlphaMode.Unknown => "Original alpha state is unresolved; portable alpha is inferred from decoded pixels.",
+                _ => null
+            })
+        });
     }
 
-    private static int AddDdmTexture(ModelDocument document, string name, byte[] pngBytes)
+    private static string? DescribePortableLoss(DdmTextureSourceState? state, byte[]? originalDds, string? alphaLoss)
     {
+        var losses = new List<string>();
+        if (alphaLoss is not null)
+        {
+            losses.Add(alphaLoss);
+        }
+        if (originalDds is not null)
+        {
+            losses.Add("Portable PNG uses the base surface; the original DDS mip chain is not embedded in portable outputs.");
+        }
+        if (state?.HasDetail == true)
+        {
+            losses.Add("The source MODULATE2X detail stage and UV scale are retained but not applied to portable materials.");
+        }
+        if (state?.HasPolygonOffset == true)
+        {
+            losses.Add("Authored polygon-offset units are retained but not mapped to a different depth format.");
+        }
+        return losses.Count > 0 ? string.Join(" ", losses) : null;
+    }
+
+    private static int AddDdmTexture(ModelDocument document, string name, byte[] pngBytes, DdmTextureSourceState? state)
+    {
+        var wrapU = state?.ClampU == true ? ModelTextureWrap.ClampToEdge : ModelTextureWrap.Repeat;
+        var wrapV = state?.ClampV == true ? ModelTextureWrap.ClampToEdge : ModelTextureWrap.Repeat;
         for (var i = 0; i < document.Textures.Count; i++)
         {
             var texture = document.Textures[i];
             if (string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase) &&
-                texture.PngBytes is { } existingBytes &&
+                texture.WrapU == wrapU && texture.WrapV == wrapV && texture.PngBytes is { } existingBytes &&
                 existingBytes.AsSpan().SequenceEqual(pngBytes))
             {
                 return i;
@@ -164,7 +241,9 @@ internal static class DdmGeometryWriter
         document.Textures.Add(new ModelTexture
         {
             Name = name,
-            PngBytes = pngBytes
+            PngBytes = pngBytes,
+            WrapU = wrapU,
+            WrapV = wrapV
         });
         return document.Textures.Count - 1;
     }
@@ -176,7 +255,9 @@ internal static class DdmGeometryWriter
         IReadOnlyDictionary<string, byte[]>? ddxTextures,
         List<string> textureDirs,
         string nodePrefix,
-        DdmSkyClassifier.Result? sky = null)
+        DdmSkyClassifier.Result? sky = null,
+        IReadOnlyDictionary<uint, uint?>? textureFlags = null,
+        IReadOnlyDictionary<uint, DdmTextureSourceState?>? textureStates = null)
     {
         if (psx == null)
         {
@@ -185,7 +266,7 @@ internal static class DdmGeometryWriter
                 var obj = ddm.Objects[objectIndex];
                 AddDdmObjectMeshNodes(
                     document,
-                    BuildDdmObjectMeshes(document, obj, objectIndex, ddxTextures, textureDirs, sky),
+                    BuildDdmObjectMeshes(document, obj, objectIndex, ddxTextures, textureDirs, sky, textureFlags, textureStates),
                     BuildNodeName(nodePrefix, obj.Name, null, sky?.ObjectIndices.Contains(objectIndex) == true),
                     sky?.ObjectIndices.Contains(objectIndex) == true
                         ? sky.AnchorTransform
@@ -220,7 +301,7 @@ internal static class DdmGeometryWriter
             {
                 meshIndices = [];
                 foreach (var mesh in BuildDdmObjectMeshes(
-                             document, ddm.Objects[ddmIndex], ddmIndex, ddxTextures, textureDirs, sky))
+                             document, ddm.Objects[ddmIndex], ddmIndex, ddxTextures, textureDirs, sky, textureFlags, textureStates))
                 {
                     var addedIndex = ModelDocumentGeometryAdapter.AddMesh(document, mesh);
                     if (addedIndex.HasValue)
@@ -257,7 +338,7 @@ internal static class DdmGeometryWriter
             var isSky = sky?.ObjectIndices.Contains(objectIndex) == true;
             AddDdmObjectMeshNodes(
                 document,
-                BuildDdmObjectMeshes(document, obj, objectIndex, ddxTextures, textureDirs, sky),
+                BuildDdmObjectMeshes(document, obj, objectIndex, ddxTextures, textureDirs, sky, textureFlags, textureStates),
                 BuildNodeName(nodePrefix, obj.Name, null, isSky),
                 isSky ? sky!.AnchorTransform : Matrix4x4.Identity);
         }
@@ -286,30 +367,20 @@ internal static class DdmGeometryWriter
     {
         foreach (var mesh in meshes)
         {
-            var passIndex = mesh.Name.IndexOf("__pass", StringComparison.Ordinal);
-            var nodeName = passIndex >= 0 ? baseNodeName + mesh.Name[passIndex..] : baseNodeName;
-            ModelDocumentGeometryAdapter.AddMeshNode(document, nodeName, mesh, transform);
+            ModelDocumentGeometryAdapter.AddMeshNode(document, baseNodeName, mesh, transform);
         }
     }
 
-    /// <summary>
-    ///     Build the object's meshes grouped by decal draw rank. The engine draws
-    ///     splits in DdmMaterial.DrawOrder rank order (coplanar decal layers over
-    ///     their base surface); vertices export at their AUTHORED positions — the
-    ///     pre-conversion writer baked rank*0.1 (or a flat/blended 0.1) along the
-    ///     vertex normals instead, corrupting every placed level's decal geometry.
-    ///     Each rank &gt; 0 group becomes its own mesh carrying draw-order
-    ///     metadata: glTF viewers order it via mesh extras / renderOrder, the
-    ///     Blender importer separates it with a removable object-level offset
-    ///     equal to the old bake.
-    /// </summary>
+    /// <summary>Builds one mesh with source-ordered splits; companion indices and flat bounds do not imply decal ranks.</summary>
     private static List<ModelMesh> BuildDdmObjectMeshes(
         ModelDocument document,
         DdmObject obj,
         int objectIndex,
         IReadOnlyDictionary<string, byte[]>? ddxTextures,
         List<string> textureDirs,
-        DdmSkyClassifier.Result? sky = null)
+        DdmSkyClassifier.Result? sky = null,
+        IReadOnlyDictionary<uint, uint?>? textureFlags = null,
+        IReadOnlyDictionary<uint, DdmTextureSourceState?>? textureStates = null)
     {
         var isSky = sky?.ObjectIndices.Contains(objectIndex) == true;
         var skyLayer = isSky ? sky!.LayerOrder.GetValueOrDefault(objectIndex) : 0;
@@ -320,12 +391,7 @@ internal static class DdmGeometryWriter
             return [baseMesh];
         }
 
-        var materialIndices = AddDdmObjectMaterials(document, obj, ddxTextures, textureDirs);
-        var minExtent = Math.Min(obj.BBoxExtentX, Math.Min(obj.BBoxExtentY, obj.BBoxExtentZ));
-        var isFlat = minExtent < 1.5f;
-        var drawOrderRanks = BuildDdmDrawOrderRanks(obj);
-        var meshesByRank = new SortedDictionary<int, ModelMesh> { [0] = baseMesh };
-
+        var materialIndices = AddDdmObjectMaterials(document, obj, ddxTextures, textureDirs, textureFlags, textureStates);
         for (var splitIndex = 0; splitIndex < obj.Splits.Count; splitIndex++)
         {
             var split = obj.Splits[splitIndex];
@@ -334,87 +400,35 @@ internal static class DdmGeometryWriter
                 continue;
             }
 
-            var mat = obj.Materials[split.MaterialIndex];
-            var rank = drawOrderRanks.GetValueOrDefault(mat.DrawOrder);
-            // The old bake was max(rank*0.1, flat-or-blended 0.1) — i.e. an
-            // effective rank of max(rank, 1) for flat/blended splits with no
-            // authored draw order (cross-object decal-on-wall coplanarity).
-            var effectiveRank = Math.Max(rank, isFlat || mat.BlendMode != 0 ? 1 : 0);
-
-            if (!meshesByRank.TryGetValue(effectiveRank, out var mesh))
-            {
-                mesh = new ModelMesh { Name = $"{meshName}__pass{effectiveRank}" };
-                meshesByRank[effectiveRank] = mesh;
-            }
-
             var primitive = AddDdmStripPrimitive(
-                mesh,
+                baseMesh,
                 $"split_{splitIndex:D3}",
                 materialIndices[split.MaterialIndex],
                 obj,
                 split);
-            if (primitive != null && effectiveRank > 0)
-            {
-                var offset = ComputeDdmSplitAverageNormal(obj, split) *
-                             (effectiveRank * DdmDecalNormalOffset);
-                primitive.NativeMetadata.Add(new MeshDrawOrderMetadata(
-                    effectiveRank,
-                    effectiveRank,
-                    objectIndex,
-                    offset.X,
-                    offset.Y,
-                    offset.Z));
-            }
-
             if (primitive != null && isSky)
             {
                 primitive.NativeMetadata.Add(new PsxSkyRenderMetadata(sky!.SkyColor, skyLayer));
             }
         }
 
-        return [.. meshesByRank.Values];
-    }
-
-    private static Vector3 ComputeDdmSplitAverageNormal(DdmObject obj, DdmSplit split)
-    {
-        var sum = Vector3.Zero;
-        var end = Math.Min(obj.Indices.Length, split.IndexOffset + split.IndexCount);
-        for (var i = split.IndexOffset; i < end; i++)
-        {
-            var vertexIndex = obj.Indices[i];
-            if (vertexIndex >= obj.Vertices.Count)
-            {
-                continue;
-            }
-
-            var vertex = obj.Vertices[vertexIndex];
-            sum += ModelDocumentGeometryAdapter.NormalizeOrDefault(
-                new Vector3(-vertex.NX, -vertex.NY, vertex.NZ));
-        }
-
-        return ModelDocumentGeometryAdapter.NormalizeOrDefault(sum);
+        return [baseMesh];
     }
 
     private static int[] AddDdmObjectMaterials(
         ModelDocument document,
         DdmObject obj,
         IReadOnlyDictionary<string, byte[]>? ddxTextures,
-        List<string> textureDirs)
+        List<string> textureDirs,
+        IReadOnlyDictionary<uint, uint?>? textureFlags,
+        IReadOnlyDictionary<uint, DdmTextureSourceState?>? textureStates)
     {
         var materialIndices = new int[obj.Materials.Count];
         for (var i = 0; i < obj.Materials.Count; i++)
         {
             var material = obj.Materials[i];
             var renderMaterial = new RenderMaterial { Name = material.Name };
-            renderMaterial.NativeMetadata.Add(new DdmBlendRenderMetadata(
-                material.BlendMode,
-                material.DrawOrder,
-                material.TextureName,
-                material.DiffuseR,
-                material.DiffuseG,
-                material.DiffuseB,
-                material.DiffuseA));
-            ApplyDdmMaterial(document, renderMaterial, material, ddxTextures, textureDirs);
+            ApplyDdmMaterial(document, renderMaterial, material, obj, ddxTextures, textureDirs, textureFlags, textureStates);
             materialIndices[i] = ModelDocumentGeometryAdapter.AddMaterial(document, renderMaterial);
         }
 
@@ -459,22 +473,6 @@ internal static class DdmGeometryWriter
         }
 
         return ModelDocumentGeometryAdapter.AddPrimitive(mesh, name, materialIndex, vertices, indices);
-    }
-
-    private static Dictionary<uint, int> BuildDdmDrawOrderRanks(DdmObject obj)
-    {
-        var ranks = new Dictionary<uint, int>();
-        foreach (var drawOrder in obj.Splits
-                     .Select(split => split.MaterialIndex)
-                     .Where(materialIndex => materialIndex < obj.Materials.Count)
-                     .Select(materialIndex => obj.Materials[materialIndex].DrawOrder)
-                     .Distinct()
-                     .Order())
-        {
-            ranks.Add(drawOrder, ranks.Count);
-        }
-
-        return ranks;
     }
 
     private static ModelVertex MakeDdmVertex(DdmVertex vertex)

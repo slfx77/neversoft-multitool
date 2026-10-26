@@ -5,6 +5,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ddm;
 /// </summary>
 public sealed class DdmObject
 {
+    /// <summary>The authored object sphere radius, independent of triangle-derived bounds.</summary>
+    public float SphereRadius { get; init; }
     public required string Name { get; init; }
     public uint Checksum { get; init; }
     public uint Flags { get; init; }

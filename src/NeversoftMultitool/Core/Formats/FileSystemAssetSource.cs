@@ -45,6 +45,44 @@ public sealed class FileSystemAssetSource(string filePath) : AssetSource
         return path != null ? File.ReadAllBytes(path) : null;
     }
 
+    /// <inheritdoc />
+    public override byte[]? TryReadRelativeCompanion(string relativePath)
+    {
+        var normalized = NormalizeRelativeCompanionPath(relativePath);
+        if (normalized is null)
+        {
+            return null;
+        }
+        var parts = normalized.Split('/');
+        var directory = _directory;
+        for (var index = 0; index < parts.Length; index++)
+        {
+            if (!Directory.Exists(directory))
+            {
+                return null;
+            }
+            var isFile = index == parts.Length - 1;
+            var matches = (isFile ? Directory.EnumerateFiles(directory) : Directory.EnumerateDirectories(directory))
+                .Where(candidate => Path.GetFileName(candidate).Equals(parts[index], StringComparison.OrdinalIgnoreCase))
+                .Take(2).ToArray();
+            if (matches.Length != 1)
+            {
+                return null;
+            }
+            // An authored child path must not escape its owner through a directory or file link.
+            if ((File.GetAttributes(matches[0]) & FileAttributes.ReparsePoint) != 0)
+            {
+                return null;
+            }
+            if (isFile)
+            {
+                return File.ReadAllBytes(matches[0]);
+            }
+            directory = matches[0];
+        }
+        return null;
+    }
+
     public override byte[]? TryReadCompanion(
         string stem,
         IReadOnlyList<string> extensions,

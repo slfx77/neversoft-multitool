@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Globalization;
 using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Tests.CLI;
@@ -8,6 +9,34 @@ namespace NeversoftMultitool.Tests.CLI;
 /// <summary>Exercises the real command schema, platform boundary and publication/retirement reporting without a GPU or UI.</summary>
 public sealed class MeshRenderCommandTests
 {
+    /// <summary>Optional collision availability cannot reject an otherwise admitted placed map; required rebuilds stay refused.</summary>
+    /// <param name="placed">Whether the original is a placed DDM.</param>
+    /// <param name="worldzone">Whether worldzone rebuilding is required.</param>
+    /// <param name="objects">Whether an unsupported level-object companion requires rebuilding.</param>
+    /// <param name="skeleton">Whether explicit skeleton selection is required.</param>
+    /// <param name="collision">Whether an optional collision overlay exists.</param>
+    /// <param name="refused">Whether native preparation must refuse the entry.</param>
+    [Theory]
+    [InlineData(true, false, false, false, true, false)]
+    [InlineData(true, false, false, false, false, false)]
+    [InlineData(false, false, false, false, true, true)]
+    [InlineData(true, true, false, false, true, true)]
+    [InlineData(true, false, true, false, true, true)]
+    [InlineData(true, false, false, true, true, true)]
+    [InlineData(false, false, true, false, false, true)]
+    [InlineData(false, false, false, false, false, false)]
+    public void NativePreparation_PreservesRequiredRebuildsAndAllowsUnrequestedPlacedCollision(
+        bool placed, bool worldzone, bool objects, bool skeleton, bool collision, bool refused)
+    {
+        Assert.Equal(refused, MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(
+            placed, worldzone, objects, skeleton, collision));
+        // Existing GUI export reuse still rebuilds for available overlay settings.
+        if (collision)
+        {
+            Assert.True(MeshGuiRenderPolicy.RequiresEntryRebuild(worldzone, objects, skeleton, collision));
+        }
+    }
+
     [Fact]
     public async Task Help_DescribesNativeScopeAndAllOptionsWithoutInvokingCapture()
     {

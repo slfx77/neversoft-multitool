@@ -50,6 +50,21 @@ accepts one loose source entry, not archive-member selection, other world format
 or animation capture. The portable CLI reports that native Direct3D 12 rendering
 requires Windows.
 
+The source-state DDM map route under development uses opaque PNG output so that
+source-alpha and additive surfaces blend against the selected background in the
+original display color domain. It retains authored base/detail texture levels,
+filtering, vertex colors, cutout threshold, culling and transparent object-sphere
+ordering. It selects the original normal-startup antialiasing profile and integer
+24-bit depth. Original Warehouse and Vans map captures and picking still require
+native qualification before these changes are advertised as verified support.
+
+This route does not claim bit-identical original GPU interpolation or depth
+rounding, alternate runtime antialiasing overrides, or the opaque draw order that
+depended on texture pointers in the original process. Unsupported sky, dynamic,
+cube and auxiliary texture programs remain explicit refusals. GLB and Blender
+exports retain their separately reported portable compositing limitations; the
+native map work does not qualify their output.
+
 The PS2 parser also retains ordered GS setup writes and complete-packet identity.
 That preserves source information for subsequent native rendering work; it does
 not establish the effective state of a later VU-generated draw or add a PS2

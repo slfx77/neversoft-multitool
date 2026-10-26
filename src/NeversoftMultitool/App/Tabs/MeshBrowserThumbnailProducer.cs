@@ -13,7 +13,7 @@ using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool;
 
-/// <summary>Captures admitted DDM, static DFF/PSX v6 and prepared THPS3 rider rest artwork on bounded Shared native workers.</summary>
+/// <summary>Captures admitted DDM, static DFF/PSX v3/v6 and prepared THPS3 rider rest artwork on bounded Shared native workers.</summary>
 /// <remarks>
 ///     Native admission, normal smoothing and material preparation are the same as the existing Models preview.
 ///     Placed DDMs use the same retained world composition as Models. Unsupported formats remain diagnostic-only;
@@ -26,9 +26,10 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private const int MaximumPixels = 1024;
     private const long Mebibyte = 1024L * 1024;
     private const string Recipe = "nmt-ddm-native-preview-smoothing-materials-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
-    private const string PlacedRecipe = "nmt-ddm-placed-native-smoothing-ranked-offsets-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
+    private const string PlacedRecipe = "nmt-ddm-source-display-detail-authored-mips-sphere-queue-d24-v2;front:-Z;up:+Y;lower-left;opaque";
     private const string StaticDffRecipe = "nmt-dff-native-static-single-morph-inactive-gs-declared-sampler-observed-companions-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string StaticPsxRecipe = "nmt-psx-v6-native-static-source-unlit-display-modulation-opaque-mask-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
+    private const string PacketPsxRecipe = "nmt-psx-v3-native-static-source-unlit-packet-5bit-dither-nearest-opaque-mask-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string Thps3RestRecipe = "nmt-gba-thps3-native-parser-rest-first-body-deck-row0-choice0-prepared-page-declared-sampler-v4;rest-artwork-not-engine-idle;front:+Z;up:+Y;lower-left;transparent";
     private readonly ApplicationThumbnailCache? _cache;
     private NativeSceneThumbnailProducer _producer;
@@ -156,7 +157,8 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     var recipe = entry.IsRwDff ? StaticDffRecipe : Recipe;
                     if (entry.IsPsx)
                     {
-                        recipe = StaticPsxRecipe;
+                        recipe = prepared.SourceDocument?.NativeSource is PsxNativeSource { File.Version: 3 }
+                            ? PacketPsxRecipe : StaticPsxRecipe;
                     }
                     if (prepared.NativeWorldCandidate)
                     {
@@ -167,15 +169,23 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     {
                         recipe = Thps3RestRecipe;
                     }
+                    var schedule = prepared.NativeWorldCandidate ? Rendering.DdmNativeSceneProgram.CreateSchedule(scene) : null;
+                    var textures = prepared.NativeWorldCandidate ? Rendering.DdmNativeSceneProgram.CreateTextures(scene) : null;
+                    if (prepared.NativeWorldCandidate)
+                    {
+                        recipe += ";textures:" + DdmNativeMaterial.TextureDigest(scene);
+                    }
                     var key = observed.Complete(reference, recipe + ";" + PortraitFraming.RecipeVersion, pixels);
-                    var request = CreateRequest(pixels, isThps3Rest ? Vector3.UnitZ : -Vector3.UnitZ);
+                    var request = CreateRequest(pixels, isThps3Rest ? Vector3.UnitZ : -Vector3.UnitZ,
+                        prepared.NativeWorldCandidate, schedule?.Digest, textures?.Digest);
                     nativePending = true;
                     DecodedImage image;
                     try
                     {
                         image = await _producer.GetAsync(key,
                             captureToken => AcquireAsync(scene, inputs, prepared.NativeWorldCandidate,
-                                prepared.DrawRouteFactory, captureToken),
+                                prepared.NativeWorldCandidate ? () => new Rendering.DdmNativeSceneRoute(scene) : prepared.DrawRouteFactory,
+                                schedule, textures, captureToken),
                             request, token).ConfigureAwait(false);
                     }
                     catch (OperationCanceledException)
@@ -254,7 +264,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         DdmWorldDocumentSource? source = null;
         try
         {
-            if (!DdmWorldDocumentSource.TryCreate(document, identity, owner.Snapshot.Generation, lease,
+            if (!DdmWorldDocumentSource.TryCreateSourceNative(document, identity, owner.Snapshot.Generation, lease,
                     out source, out var reason, owner.Snapshot.CancellationToken, token))
             {
                 return (null, reason);
@@ -299,10 +309,13 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <param name="inputs">Outer root retained until proven native retirement.</param>
     /// <param name="sourceCoordinates">Whether composed placements retain the world presenter's source coordinate policy.</param>
     /// <param name="drawRouteFactory">Optional resource-free application shader factory retained without invocation.</param>
+    /// <param name="schedule">Optional original transparent queue bound to the exact composition.</param>
+    /// <param name="textures">Optional exact base/detail uses requiring authored filtering.</param>
     /// <param name="token">Current native acquisition cancellation.</param>
     /// <returns>A native input owning the child lease; the outer root retains cleanup responsibility.</returns>
     private static async Task<NativeSceneInput> AcquireAsync(SharedModelDocument scene, MediaInputOwner inputs,
-        bool sourceCoordinates, Func<INativeSceneDrawRoute>? drawRouteFactory, CancellationToken token)
+        bool sourceCoordinates, Func<INativeSceneDrawRoute>? drawRouteFactory, NativeSceneDrawSchedule? schedule,
+        NativeSceneTextureDeclarations? textures, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var lease = inputs.AcquireLease();
@@ -312,7 +325,8 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             {
                 return drawRouteFactory is null
                     ? NativeSceneInput.CreateInSourceCoordinates(scene, scene.DefaultSceneIndex, lease)
-                    : NativeSceneInput.CreateInSourceCoordinates(scene, drawRouteFactory, scene.DefaultSceneIndex, lease);
+                    : NativeSceneInput.CreateInSourceCoordinates(scene, drawRouteFactory, scene.DefaultSceneIndex,
+                        NativeSceneColorDomain.DisplaySrgbOpaque, lease, schedule, NativeSceneDepthFormat.D24UnormS8, textures);
             }
             return new NativeSceneInput(scene, scene.DefaultSceneIndex, lease) { DrawRouteFactory = drawRouteFactory };
         }
@@ -336,14 +350,23 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <summary>Uses Shared's orthographic model framing and explicit native preparation/allocation bounds.</summary>
     /// <param name="pixels">Bounded square image extent.</param>
     /// <param name="front">The admitted source family's normalized front; other static routes retain negative Z.</param>
-    /// <returns>Transparent static/rest model artwork, with no engine-idle or actor-headshot claim.</returns>
-    private static NativeSceneCaptureRequest CreateRequest(int pixels, Vector3 front)
+    /// <param name="sourceDdm">Whether the source program requires opaque display-domain output and integer D24.</param>
+    /// <param name="scheduleDigest">The exact declared transparent queue identity.</param>
+    /// <param name="textureDigest">The exact selected base/detail binding identity.</param>
+    /// <returns>Static/rest model artwork or opaque source-domain DDM artwork, with no engine-idle or actor-headshot claim.</returns>
+    private static NativeSceneCaptureRequest CreateRequest(int pixels, Vector3 front, bool sourceDdm,
+        string? scheduleDigest, string? textureDigest)
     {
         var appearance = new NativeSceneAppearance(new CameraPose(new(0, 0, -5), Vector3.UnitZ, Vector3.UnitY),
             CameraLens.Orthographic(2, .01f, 100), new Vector3(.04f), Vector3.UnitY, 1, Vector3.One);
         return new NativeSceneCaptureRequest(pixels, pixels, appearance)
         {
-            BackgroundAlpha = 0,
+            BackgroundAlpha = sourceDdm ? 1 : 0,
+            IgnoreOutputAlpha = sourceDdm,
+            ColorDomain = sourceDdm ? NativeSceneColorDomain.DisplaySrgbOpaque : NativeSceneColorDomain.LinearLightSrgb,
+            DepthFormat = sourceDdm ? NativeSceneDepthFormat.D24UnormS8 : NativeSceneDepthFormat.D32Float,
+            DrawScheduleDigest = scheduleDigest,
+            ApplicationTextureDigest = textureDigest,
             TimeSeconds = 0,
             LoopClip = false,
             FrameCamera = (bounds, aspect) => PortraitFraming.Create(

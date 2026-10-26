@@ -26,6 +26,10 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
     /// <param name="acquireSourceLease">Synchronously acquires the already selected original source, without rebinding.</param>
     /// <param name="drawRouteFactory">Optional resource-free factory creating a fresh draw-route owner for each native capture.</param>
     /// <param name="useSourceCoordinates">Whether placement and camera values retain the native world's exact source coordinate domain.</param>
+    /// <param name="colorDomain">The retained source blend/output domain.</param>
+    /// <param name="drawSchedule">Optional authored transparent ordering bound to the same document.</param>
+    /// <param name="depthFormat">The source depth format used by color and inspection.</param>
+    /// <param name="applicationTextures">Selected original image/sampler uses prepared before native acquisition.</param>
     /// <exception cref="ArgumentNullException">The document, captured state or source factory is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The scene ordinal is outside the document.</exception>
     /// <exception cref="ArgumentException">The captured name is null, empty or whitespace, or the state selects animation.</exception>
@@ -34,7 +38,9 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
     /// <exception cref="OperationCanceledException">Source replacement wins before source acquisition.</exception>
     internal MeshNativePngCaptureSource(SharedModelDocument document, SceneCaptureState state, string name,
         Func<MediaInputLease> acquireSourceLease, Func<INativeSceneDrawRoute>? drawRouteFactory = null,
-        bool useSourceCoordinates = false)
+        bool useSourceCoordinates = false, NativeSceneColorDomain colorDomain = NativeSceneColorDomain.LinearLightSrgb,
+        NativeSceneDrawSchedule? drawSchedule = null, NativeSceneDepthFormat depthFormat = NativeSceneDepthFormat.D32Float,
+        NativeSceneTextureDeclarations? applicationTextures = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(state);
@@ -54,6 +60,10 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         Name = name;
         DrawRouteFactory = drawRouteFactory;
         UsesSourceCoordinates = useSourceCoordinates;
+        ColorDomain = colorDomain;
+        DrawSchedule = drawSchedule;
+        DepthFormat = depthFormat;
+        ApplicationTextures = applicationTextures;
         _inputs = new MediaInputOwner(acquireSourceLease() ??
             throw new InvalidOperationException("The original PNG capture source supplied no lease."));
     }
@@ -66,6 +76,15 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
 
     /// <summary>Gets whether capture and framing preserve exact world coordinates, including unknown physical units.</summary>
     internal bool UsesSourceCoordinates { get; }
+
+    /// <summary>Gets the exact color and blend domain.</summary>
+    internal NativeSceneColorDomain ColorDomain { get; }
+    /// <summary>Gets the immutable authored transparent queue.</summary>
+    internal NativeSceneDrawSchedule? DrawSchedule { get; }
+    /// <summary>Gets the exact depth target format.</summary>
+    internal NativeSceneDepthFormat DepthFormat { get; }
+    /// <summary>Gets source-bound base/detail texture uses without native resources.</summary>
+    internal NativeSceneTextureDeclarations? ApplicationTextures { get; }
 
     /// <summary>Gets immutable acknowledged lighting and scene identity; no native pixels or resources are borrowed.</summary>
     internal SceneCaptureState State { get; }
@@ -93,10 +112,11 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
             if (UsesSourceCoordinates)
             {
                 return DrawRouteFactory is { } factory
-                    ? NativeSceneInput.CreateInSourceCoordinates(Document, factory, SceneIndex, lease)
+                    ? NativeSceneInput.CreateInSourceCoordinates(Document, factory, SceneIndex, ColorDomain, lease, DrawSchedule, DepthFormat, ApplicationTextures)
                     : NativeSceneInput.CreateInSourceCoordinates(Document, SceneIndex, lease);
             }
-            return new NativeSceneInput(Document, SceneIndex, lease) { DrawRouteFactory = DrawRouteFactory };
+            return new NativeSceneInput(Document, SceneIndex, lease)
+                { DrawRouteFactory = DrawRouteFactory, ColorDomain = ColorDomain, DrawSchedule = DrawSchedule, DepthFormat = DepthFormat, ApplicationTextures = ApplicationTextures };
         }
         catch (Exception failure)
         {
