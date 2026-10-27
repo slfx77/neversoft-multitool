@@ -1,7 +1,9 @@
 using System.CommandLine;
+using System.Globalization;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Texture;
+using Slfx77.Multitool.Core.Localization;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -9,8 +11,11 @@ namespace NeversoftMultitool.CLI;
 /// <summary>Exports standard images from files, folders, or nested game archives.</summary>
 public static class ImageCommand
 {
+    /// <summary>Creates the image command with a presentation catalog retained for its later invocation.</summary>
+    /// <returns>The command with its existing arguments, defaults and export policy.</returns>
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ImageCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
@@ -23,12 +28,34 @@ public static class ImageCommand
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(verbose);
-        command.SetAction((result, token) => Task.FromResult(Execute(
-            result.GetValue(input)!, result.GetValue(output)!, result.GetValue(verbose), token)));
+        command.SetAction((result, token) => Task.FromResult(ExecuteCore(
+            result.GetValue(input)!, result.GetValue(output)!, result.GetValue(verbose), catalog, token)));
         return command;
     }
 
+    /// <summary>Runs the existing image export with the current application catalog.</summary>
+    /// <param name="input">The original file, directory or archive.</param>
+    /// <param name="output">The existing output directory policy.</param>
+    /// <param name="verbose">Whether to report each successfully exported image.</param>
+    /// <param name="token">The original discovery and conversion cancellation token.</param>
+    /// <returns>Zero for successful conversion; one for an empty batch or any reported failure.</returns>
+    /// <exception cref="OperationCanceledException">The original cancellation boundary is reached.</exception>
     internal static int Execute(string input, string output, bool verbose, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        return ExecuteCore(input, output, verbose, CliHelp.Catalog, token);
+    }
+
+    /// <summary>Retains one presentation catalog while preserving the existing discovery and export behavior.</summary>
+    /// <param name="input">The original file, directory or archive.</param>
+    /// <param name="output">The existing output directory policy.</param>
+    /// <param name="verbose">Whether to report each successfully exported image.</param>
+    /// <param name="catalog">The catalog captured for this invocation.</param>
+    /// <param name="token">The original discovery and conversion cancellation token.</param>
+    /// <returns>The unchanged success, empty and failure exit codes.</returns>
+    /// <exception cref="OperationCanceledException">The original cancellation boundary is reached.</exception>
+    private static int ExecuteCore(string input, string output, bool verbose, IStringCatalog catalog,
+        CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var written = 0;
@@ -64,24 +91,24 @@ public static class ImageCommand
                 using var archive = ArchiveFileSystem.TryOpen(input);
                 if (archive == null)
                 {
-                    throw new InvalidDataException("Input is not a readable image or supported archive.");
+                    throw new InvalidDataException(catalog.GetString("CLI.Image.UnsupportedInput"));
                 }
 
                 Visit(archive, Path.GetFileName(input));
             }
             else
             {
-                throw new FileNotFoundException("Input file or directory was not found.", input);
+                throw new FileNotFoundException(catalog.GetString("CLI.Image.InputNotFound"), input);
             }
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                        or ArgumentException or NotSupportedException)
         {
-            AnsiConsole.MarkupLine($"[red]Image export failed:[/] {Markup.Escape(ex.Message)}");
+            WriteMessage(catalog, "CLI.Image.ExportFailed", Markup.Escape(ex.Message));
             return 1;
         }
 
-        AnsiConsole.MarkupLine($"Exported [green]{written}[/] image(s); [yellow]{failures}[/] failed.");
+        WriteMessage(catalog, "CLI.Image.Summary", written, failures);
         return written == 0 || failures != 0 ? 1 : 0;
 
         void Visit(IArchiveFileSystem archive, string prefix)
@@ -116,15 +143,16 @@ public static class ImageCommand
             if (!parsed.Success)
             {
                 failures++;
-                AnsiConsole.MarkupLine(
-                    $"[yellow]Invalid image:[/] {Markup.Escape(relativePath)}: {Markup.Escape(parsed.ErrorMessage ?? "decode failed")}");
+                WriteMessage(catalog, "CLI.Image.InvalidImage", Markup.Escape(relativePath),
+                    Markup.Escape(parsed.ErrorMessage ?? catalog.GetString("CLI.Image.DecodeFailed")));
                 return;
             }
 
             var destination = StandardImagePaths.GetOutputPath(output, relativePath);
             if (!destinations.Add(destination))
             {
-                throw new InvalidDataException($"Images map to the same output: {relativePath}");
+                throw new InvalidDataException(string.Format(CultureInfo.CurrentCulture,
+                    catalog.GetString("CLI.Image.OutputCollision"), relativePath));
             }
 
             var image = parsed.Textures[0];
@@ -142,8 +170,19 @@ public static class ImageCommand
             written++;
             if (verbose)
             {
-                AnsiConsole.MarkupLine($"[green]OK[/] {Markup.Escape(relativePath)} ({image.Width}x{image.Height})");
+                WriteMessage(catalog, "CLI.Image.ConvertedImage", Markup.Escape(relativePath), image.Width,
+                    image.Height);
             }
         }
+    }
+
+    /// <summary>Writes localized captions while preserving numeric culture and escaped original values.</summary>
+    /// <param name="catalog">The catalog captured for this invocation.</param>
+    /// <param name="key">The composite-format resource key.</param>
+    /// <param name="arguments">Original values, with any untrusted markup already escaped.</param>
+    private static void WriteMessage(IStringCatalog catalog, string key, params object?[] arguments)
+    {
+        var text = string.Format(CultureInfo.CurrentCulture, catalog.GetString(key), arguments);
+        AnsiConsole.MarkupLine(catalog is StringCatalog { PseudoLocalize: true } ? "[" + text + "]" : text);
     }
 }

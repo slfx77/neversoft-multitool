@@ -1532,5 +1532,13 @@
   "CLI.Mesh.PspSummary": "Converted [green]{0}[/]/{1} authored PSP pairs ({2:N0} triangles)",
   "CLI.Mesh.ArchiveReadError": "[red]Error:[/] Unable to read {0}: {1}",
   "CLI.MeshExport.InvalidFormat": "[red]Error:[/] --format must be one of: glb, blend, both",
-  "CLI.MeshExport.RetainedOutputs": "  [yellow]retained[/] {0} -> {1}"
+  "CLI.MeshExport.RetainedOutputs": "  [yellow]retained[/] {0} -> {1}",
+  "CLI.Image.UnsupportedInput": "Input is not a readable image or supported archive.",
+  "CLI.Image.InputNotFound": "Input file or directory was not found.",
+  "CLI.Image.ExportFailed": "[red]Image export failed:[/] {0}",
+  "CLI.Image.Summary": "Exported [green]{0}[/] image(s); [yellow]{1}[/] failed.",
+  "CLI.Image.InvalidImage": "[yellow]Invalid image:[/] {0}: {1}",
+  "CLI.Image.DecodeFailed": "decode failed",
+  "CLI.Image.OutputCollision": "Images map to the same output: {0}",
+  "CLI.Image.ConvertedImage": "[green]OK[/] {0} ({1}x{2})"
 }
