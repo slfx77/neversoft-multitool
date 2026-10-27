@@ -11,6 +11,7 @@ public static class ThawGraphCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input")
         { Description = CliHelp.Get("CLI.Help.ThawGraphCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
@@ -31,8 +32,12 @@ public static class ThawGraphCommand
         command.Options.Add(output);
         command.Options.Add(resolve);
         command.Options.Add(language);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
-            token: token, resolve: result.GetValue(resolve), languageCode: result.GetValue(language))));
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
+            token: token, resolve: result.GetValue(resolve), languageCode: result.GetValue(language)));
+        });
         return command;
     }
 
@@ -156,8 +161,7 @@ public static class ThawGraphCommand
             }
 
             var supported = summaries.Count(item => item.Complete);
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{supported}[/]/{entries.Count} complete THAW graphs, [green]{images}[/] PNGs and [green]{media}[/] media payloads. Preserved all members; [yellow]{entries.Count - supported}[/] unresolved members are recorded in bundle.json.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ThawGraph.Completed", supported, entries.Count, images, media, entries.Count - supported));
             return 0;
 
             void PlanJson(string path, byte[] json)
@@ -178,7 +182,7 @@ public static class ThawGraphCommand
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
                                        or ArgumentException or NotSupportedException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]THAW graph export failed:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ThawGraph.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
     }

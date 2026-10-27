@@ -15,6 +15,7 @@ public static class NgageSceneCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input")
         { Description = CliHelp.Get("CLI.Help.NgageSceneCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output") { DefaultValueFactory = _ => "TestOutput/ngage-scenes" };
@@ -33,8 +34,12 @@ public static class NgageSceneCommand
         command.Options.Add(root);
         command.Options.Add(players);
         command.Options.Add(mode);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
-            result.GetValue(root), result.GetValue(players), result.GetValue(mode), token)));
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
+            result.GetValue(root), result.GetValue(players), result.GetValue(mode), token));
+        });
         return command;
     }
 
@@ -205,10 +210,8 @@ public static class NgageSceneCommand
                     temporary => File.WriteAllBytes(temporary, plan.Bytes), token);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{roots.Length}[/] N-Gage regions, {totalTriangles:N0} saved triangles; players={players}, native mode={mode}.");
-            AnsiConsole.MarkupLine(
-                "[grey]Authored placement overview with explicit startup bank selection. Event visibility and gameplay are not simulated; raw triggers, flags and source bindings are preserved.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.NgageScene.Completed", roots.Length, totalTriangles, players, mode));
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.NgageScene.Guidance"));
             return 0;
 
             void Add(string name, byte[] bytes)
@@ -250,7 +253,7 @@ public static class NgageSceneCommand
                                        or ArgumentException
                                        or InvalidOperationException or NotSupportedException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]N-Gage scene export failed:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.NgageScene.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
         finally

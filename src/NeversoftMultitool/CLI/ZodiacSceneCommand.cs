@@ -14,6 +14,7 @@ public static class ZodiacSceneCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input")
         { Description = CliHelp.Get("CLI.Help.ZodiacSceneCommand.Create.input.Help") };
         var output = new Option<string?>("-o", "--output")
@@ -24,8 +25,12 @@ public static class ZodiacSceneCommand
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(planes);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!,
-            result.GetValue(output), result.GetValue(planes), token)));
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!,
+            result.GetValue(output), result.GetValue(planes), token));
+        });
         return command;
     }
 
@@ -93,10 +98,8 @@ public static class ZodiacSceneCommand
 
             SourceSafeOutputFile.WriteTransactionally(manifestPath, [input],
                 temporary => File.WriteAllBytes(temporary, manifest), token);
-            AnsiConsole.MarkupLine(
-                $"Rendered [green]{scenes.Count}[/] Zodiac scenes to [green]{Markup.Escape(root)}[/]");
-            AnsiConsole.MarkupLine(
-                "[grey]These are authored two-dimensional tile surfaces. Runtime model placements, collision, occlusion and sky bindings remain separate work.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ZodiacScene.Completed", scenes.Count, Markup.Escape(root)));
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ZodiacScene.Guidance"));
             return 0;
 
             void AddOutput(string relative, ZodiacScene.Scene scene, int? plane)
@@ -114,7 +117,7 @@ public static class ZodiacSceneCommand
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
                                        or ArgumentException or NotSupportedException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

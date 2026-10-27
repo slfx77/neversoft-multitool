@@ -23,6 +23,7 @@ public static class GbcMapCopiesCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcMapCopiesCommand.Create.input.Help") };
         var context = new Option<int?>("--context") { Description = CliHelp.Get("CLI.Help.GbcMapCopiesCommand.Create.context.Help") };
         var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.GbcMapCopiesCommand.Create.output.Help") };
@@ -30,8 +31,12 @@ public static class GbcMapCopiesCommand
         command.Arguments.Add(input);
         command.Options.Add(context);
         command.Options.Add(output);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(context),
-            result.GetValue(output), token)));
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(context),
+            result.GetValue(output), token));
+        });
         return command;
     }
 
@@ -149,7 +154,7 @@ public static class GbcMapCopiesCommand
             foreach (var file in files)
                 SourceSafeOutputFile.WriteTransactionally(file.Path, protection,
                     temporary => File.WriteAllBytes(temporary, file.Bytes), token);
-            AnsiConsole.MarkupLine($"Exported [green]{contexts.Count}[/] map-copy contexts and [green]{contexts.Count * 2}[/] previews to [green]{Markup.Escape(root)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcMapCopies.Completed", contexts.Count, contexts.Count * 2, Markup.Escape(root)));
             return 0;
 
             SourceFile LevelSource(GbcThps3LevelCatalog.Source source, byte[] bytes) =>
@@ -201,7 +206,7 @@ public static class GbcMapCopiesCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or
                                        UnauthorizedAccessException or NotSupportedException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

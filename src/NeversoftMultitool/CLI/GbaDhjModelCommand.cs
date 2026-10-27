@@ -15,6 +15,7 @@ public static class GbaDhjModelCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.GbaDhjModelCommand.Create.inputArgument.Help")
@@ -59,6 +60,7 @@ public static class GbaDhjModelCommand
         command.Options.Add(verboseOption);
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var catalogScope = CliHelp.Use(strings);
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
@@ -85,7 +87,7 @@ public static class GbaDhjModelCommand
     {
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.FileNotFound", Markup.Escape(input)));
             return 1;
         }
 
@@ -96,21 +98,21 @@ public static class GbaDhjModelCommand
         }
         catch (IOException ex)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
 
         var models = GbaDhjModel.FindModels(rom);
         if (models.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No Downhill Jam rider model bank found[/] in this ROM");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaDhjModel.EmptyInput"));
             return 0;
         }
 
         var poseLibraries = GbaDhjModel.FindPoseLibraries(rom);
         if (Validate(models, poseLibraries, selectedIndex, clipIndex, frameIndex, animate) is { } problem)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(problem)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(problem)));
             return 1;
         }
 
@@ -133,8 +135,7 @@ public static class GbaDhjModelCommand
                 // Fail closed. --animate is refused rather than quietly answered
                 // with the single-pose export, which would present an undecoded or
                 // otherwise unusable clip as a decoded animation.
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] Pose clip {clipIndex} cannot be exported as animation");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaDhjModel.InvalidInput", clipIndex));
                 return 1;
             }
 
@@ -252,20 +253,11 @@ public static class GbaDhjModelCommand
         int frameIndex,
         bool animate)
     {
-        AnsiConsole.MarkupLine(
-            $"Exported [green]{written}[/] pose-assembled Downhill Jam rider meshes to "
-            + $"[green]{Markup.Escape(dir)}[/]");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaDhjModel.Completed", written, Markup.Escape(dir)));
         var applied = animate
-            ? $"Applied all {poseLibrary.ClipFrameCounts[clipIndex]} pose records of clip {clipIndex} "
-              + $"as morph targets at an exported {GbaDhjAnimatedModelWriter.PoseRecordsPerSecond:0} "
-              + "records/second (an export policy: the retained trace shows the engine consuming one "
-              + "record every 2-3 video frames, so real playback is slower and its rule is not decoded)."
-            : $"Applied clip {clipIndex}, frame {frameIndex} with the engine's 13-part transform.";
-        AnsiConsole.MarkupLine(
-            $"[grey]{Markup.Escape(applied)} "
-            + "Each rider wears the skin paired with its model: a 32x32 page bound to the faces "
-            + "whose shade byte draws through it, and the skin's own 48 colours on the faces that "
-            + "draw flat. A create-a-skater body keeps the nine placeholder colours its profile "
-            + "fills at load, and a face indexing past the skin's colours is left unbound.[/]");
+            ? CliHelp.Format(CliHelp.Catalog, "CLI.Mobile.GbaDhjModel.AppliedAnimation",
+                poseLibrary.ClipFrameCounts[clipIndex], clipIndex, GbaDhjAnimatedModelWriter.PoseRecordsPerSecond)
+            : CliHelp.Format(CliHelp.Catalog, "CLI.Mobile.GbaDhjModel.AppliedPose", clipIndex, frameIndex);
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaDhjModel.Guidance", Markup.Escape(applied)));
     }
 }

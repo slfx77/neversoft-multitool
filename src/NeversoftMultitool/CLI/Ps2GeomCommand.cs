@@ -11,6 +11,7 @@ public static class Ps2GeomCommand
 
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.Ps2GeomCommand.Create.inputArgument.Help")
@@ -42,6 +43,7 @@ public static class Ps2GeomCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             cancellationToken.ThrowIfCancellationRequested();
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
@@ -80,17 +82,17 @@ public static class Ps2GeomCommand
         }
         else
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Path not found: {input}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Geom.ErrorPathNotFound", Markup.Escape(input)));
             return 1;
         }
 
         if (files.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No PS2 GEOM files found.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Geom.NoPS2GEOMFilesFound"));
             return 0;
         }
 
-        AnsiConsole.MarkupLine($"Found [green]{files.Count}[/] PS2 GEOM file(s)");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Geom.FoundPS2GEOMFileS", files.Count));
         return MeshExportCliOptions.ExportFiles(
             files,
             output,

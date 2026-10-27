@@ -8,6 +8,7 @@ internal static class QbKeyImportCommand
 {
     public static Command CreateCommand()
     {
+        var strings = CliHelp.Catalog;
         var namesFileArg = new Argument<string>("names-file")
         {
             Description = CliHelp.Get("CLI.Help.QbKeyImportCommand.CreateCommand.namesFileArg.Help")
@@ -30,6 +31,7 @@ internal static class QbKeyImportCommand
         importCmd.SetAction((parseResult, cancellationToken) =>
         {
             cancellationToken.ThrowIfCancellationRequested();
+            using var presentation = CliHelp.Use(strings);
 
             var namesFile = parseResult.GetValue(namesFileArg)!;
             var psxDir = parseResult.GetValue(psxDirOption);
@@ -43,10 +45,11 @@ internal static class QbKeyImportCommand
 
     private static int ExecuteImport(string namesFile, string? psxDir, string? export)
     {
+        using var presentation = CliHelp.Use(CliHelp.Catalog);
         if (!File.Exists(namesFile))
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Names file not found: {Markup.Escape(namesFile)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyImport.MissingNames",
+                Markup.Escape(namesFile)));
             return 1;
         }
 
@@ -56,9 +59,8 @@ internal static class QbKeyImportCommand
             .Where(l => l.Length > 0 && !l.StartsWith('#'))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        AnsiConsole.MarkupLine(
-            $"Loaded [green]{names.Count}[/] candidate names from " +
-            Markup.Escape(Path.GetFileName(namesFile)));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyImport.Loaded",
+            names.Count, Markup.Escape(Path.GetFileName(namesFile))));
 
         // Hash all names and check against existing dictionary
         var newMappings = new Dictionary<uint, string>();
@@ -76,16 +78,16 @@ internal static class QbKeyImportCommand
             }
         }
 
-        AnsiConsole.MarkupLine(
-            $"  Already known: [dim]{knownCount}[/], New hashes: [green]{newMappings.Count}[/]");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyImport.KnownSummary",
+            knownCount, newMappings.Count));
 
         // Check against PSX hashes if directory provided
         if (!string.IsNullOrEmpty(psxDir))
         {
             if (!Directory.Exists(psxDir))
             {
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] PSX directory not found: {Markup.Escape(psxDir)}");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyImport.MissingPsxDirectory",
+                    Markup.Escape(psxDir)));
                 return 1;
             }
 
@@ -128,10 +130,10 @@ internal static class QbKeyImportCommand
             }
         }
 
-        AnsiConsole.MarkupLine(
-            $"  PSX texture matches: [green]{textureMatches.Count}[/] / {textureHashes.Count}");
-        AnsiConsole.MarkupLine(
-            $"  PSX mesh matches:    [green]{meshMatches.Count}[/] / {meshHashes.Count}");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyImport.TextureSummary",
+            textureMatches.Count, textureHashes.Count));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyImport.MeshSummary",
+            meshMatches.Count, meshHashes.Count));
 
         DisplayImportMatchTable("Texture", textureMatches);
         DisplayImportMatchTable("Mesh", meshMatches);

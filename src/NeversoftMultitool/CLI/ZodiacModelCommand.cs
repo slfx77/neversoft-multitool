@@ -22,6 +22,7 @@ public static class ZodiacModelCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ZodiacModelCommand.Create.input.Help") };
         var output = new Option<string?>("-o", "--output")
         { Description = CliHelp.Get("CLI.Help.ZodiacModelCommand.Create.output.Help") };
@@ -48,10 +49,14 @@ public static class ZodiacModelCommand
         command.Options.Add(pages);
         command.Options.Add(outfit);
         command.Options.Add(board);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!,
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!,
             result.GetValue(output), result.GetValue(index), result.GetValue(clip), result.GetValue(fps),
             result.GetValue(textures), result.GetValue(pages), token: token, outfitIndex: result.GetValue(outfit),
-            boardIndex: result.GetValue(board))));
+            boardIndex: result.GetValue(board)));
+        });
         return command;
     }
 
@@ -187,17 +192,14 @@ public static class ZodiacModelCommand
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{selected.Length}[/] Zodiac models to [green]{Markup.Escape(root)}[/]");
-            AnsiConsole.MarkupLine(
-                "[grey]Audited Zodiac payloads apply native rigid rotations and signed XYZ frame anchors. " +
-                "Native outfit masks select authored face variants. Morph animation retains generated base-pose normals; playback rate and appearance remain explicit export choices.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ZodiacModel.Completed", selected.Length, Markup.Escape(root)));
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ZodiacModel.Guidance"));
             return 0;
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
                                        or ArgumentException or NotSupportedException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

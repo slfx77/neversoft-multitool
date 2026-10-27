@@ -11,6 +11,7 @@ public static class ThugSpriteCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ThugSpriteCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
@@ -20,8 +21,12 @@ public static class ThugSpriteCommand
         var command = new Command("thug-sprites", CliHelp.Get("CLI.Help.ThugSpriteCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
-        command.SetAction((result, cancellationToken) => Task.FromResult(
-            Execute(result.GetValue(input)!, result.GetValue(output)!, cancellationToken)));
+        command.SetAction((result, cancellationToken) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(
+            Execute(result.GetValue(input)!, result.GetValue(output)!, cancellationToken));
+        });
         return command;
     }
 
@@ -76,8 +81,7 @@ public static class ThugSpriteCommand
                 "Zero-size sprites are retained in this manifest. FC may preserve an unknown caller sprite; those preview ticks are transparent. Gameplay events and camera/depth are not simulated.");
             File.WriteAllText(Path.Combine(output, "sprites.json"),
                 JsonSerializer.Serialize(spritesManifest, ThugSpriteJsonContext.Default.ThugSpriteManifest));
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{spriteCount}[/] sprite PNGs and [green]{animations.Length}[/] animation programs ({tickCount} tick PNGs).");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ThugSprite.Completed", spriteCount, animations.Length, tickCount));
             return 0;
         }
         catch (OperationCanceledException)
@@ -87,7 +91,7 @@ public static class ThugSpriteCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException
                                        or ArgumentException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]THUG sprite export failed:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ThugSprite.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
     }

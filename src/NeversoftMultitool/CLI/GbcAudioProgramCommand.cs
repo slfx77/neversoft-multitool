@@ -37,6 +37,7 @@ public static partial class GbcAudioProgramCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcAudioProgramCommand.Create.input.Help") };
         var state = new Option<string>("--state") { Required = true, Description = CliHelp.Get("CLI.Help.GbcAudioProgramCommand.Create.state.Help") };
         var bank = new Option<string>("--mapped-bank") { Required = true, Description = CliHelp.Get("CLI.Help.GbcAudioProgramCommand.Create.bank.Help") };
@@ -49,8 +50,12 @@ public static partial class GbcAudioProgramCommand
         {
             command.Options.Add(option);
         }
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(state)!,
-            result.GetValue(bank)!, result.GetValue(operations)!, result.GetValue(ordinal), result.GetValue(output), token)));
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(state)!,
+            result.GetValue(bank)!, result.GetValue(operations)!, result.GetValue(ordinal), result.GetValue(output), token));
+        });
         return command;
     }
 
@@ -159,7 +164,7 @@ public static partial class GbcAudioProgramCommand
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources,
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
             }
-            AnsiConsole.MarkupLine($"Exported [green]{requests.Count}[/] explicit THPS3 audio operations and [green]{eventCount}[/] untimed writes to [green]{Markup.Escape(root)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcAudioProgram.Completed", requests.Count, eventCount, Markup.Escape(root)));
             return 0;
 
             byte[] Read(string path, int minimum, int maximum)
@@ -208,7 +213,7 @@ public static partial class GbcAudioProgramCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or
                                        UnauthorizedAccessException or NotSupportedException or OverflowException or JsonException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
         finally

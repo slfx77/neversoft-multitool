@@ -12,6 +12,7 @@ public static class P8AnimationCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.P8AnimationCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output") { DefaultValueFactory = _ => "TestOutput/p8-animation" };
         var level = new Option<int>("--level") { Required = true, Description = CliHelp.Get("CLI.Help.P8AnimationCommand.Create.level.Help") };
@@ -39,6 +40,7 @@ public static class P8AnimationCommand
 
         command.SetAction((result, token) =>
         {
+            using var catalogScope = CliHelp.Use(strings);
             try
             {
                 var selected = new Options(result.GetValue(level), result.GetValue(strip), result.GetValue(segment),
@@ -49,7 +51,7 @@ public static class P8AnimationCommand
             catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException
                                            or InvalidDataException)
             {
-                AnsiConsole.MarkupLine($"[red]P8 animation failed:[/] {Markup.Escape(ex.Message)}");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.P8Animation.Failure", Markup.Escape(ex.Message)));
                 return Task.FromResult(1);
             }
         });
@@ -183,8 +185,7 @@ public static class P8AnimationCommand
                 json.Position = 0;
                 json.CopyTo(destination);
             }, token);
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{frames.Count}[/] timed P8 sprites with authored path positions and complete native timing metadata.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.P8Animation.Completed", frames.Count));
             return 0;
         }
         catch (OperationCanceledException)
@@ -194,7 +195,7 @@ public static class P8AnimationCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                        or NotSupportedException or ArgumentException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]P8 animation failed:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.P8Animation.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
     }

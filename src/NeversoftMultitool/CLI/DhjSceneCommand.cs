@@ -26,6 +26,7 @@ public static class DhjSceneCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.DhjSceneCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
@@ -40,7 +41,10 @@ public static class DhjSceneCommand
         command.Options.Add(output);
         command.Options.Add(track);
         command.SetAction((result, token) =>
-            Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, result.GetValue(track), token)));
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, result.GetValue(track), token));
+        });
         return command;
     }
 
@@ -132,10 +136,8 @@ public static class DhjSceneCommand
                     temporary => File.WriteAllBytes(temporary, item.Data), token);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{tracks.Length}[/] DHJ tracks: {placements:N0} authored placements, {triangles:N0} saved world triangles, and separate skies.");
-            AnsiConsole.MarkupLine(
-                "[grey]Source-frame-zero poses, start-cell-relative world coordinates; native material effects remain portable previews. Full source bindings and omitted triangles are retained in scene.json.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.DhjScene.Completed", tracks.Length, placements, triangles));
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.DhjScene.Guidance"));
             return 0;
 
             byte[]? Read(string member)
@@ -179,7 +181,7 @@ public static class DhjSceneCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                        or ArgumentException or NotSupportedException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]DHJ scene export failed:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.DhjScene.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
     }

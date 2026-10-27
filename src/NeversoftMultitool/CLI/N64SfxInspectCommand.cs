@@ -20,6 +20,7 @@ public static class N64SfxInspectCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.N64SfxInspectCommand.Create.inputArgument.Help")
@@ -38,6 +39,7 @@ public static class N64SfxInspectCommand
         command.SetAction((parseResult, cancellationToken) =>
         {
             cancellationToken.ThrowIfCancellationRequested();
+            using var presentation = CliHelp.Use(strings);
             return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(outputOption)!,
@@ -59,9 +61,11 @@ public static class N64SfxInspectCommand
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        using var presentation = CliHelp.Use(CliHelp.Catalog);
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64SfxInspect.MissingInput",
+                Markup.Escape(input)));
             return 1;
         }
 
@@ -90,24 +94,23 @@ public static class N64SfxInspectCommand
             {
                 var mappingSummary = N64SfxCueMappingSummary.Create(sources.Banks, aliasMap);
                 AnsiConsole.MarkupLine(
-                    $"Wrote [green]{sources.Banks.Count}[/] raw N64 SFX cue banks " +
-                    $"([green]{recordCount}[/] records) to [green]{Markup.Escape(outputPath)}[/]; " +
-                    $"the exact build-pinned compiled alias table resolved " +
-                    $"[green]{mappingSummary.ResolvedTargetCount}[/] BFX targets, with " +
-                    $"{mappingSummary.ExplicitlyUnmappedCount} explicit no-target, " +
-                    $"{mappingSummary.ExhaustiveStateDependentCount} state-dependent with exhaustive " +
-                    $"outcome sets, {mappingSummary.StateDependentUnknownCount} state-dependent " +
-                    $"retaining an unestablished outcome, and " +
-                    $"{mappingSummary.OutsidePinnedTableCount} outside-table records " +
-                    "(falloff and cue volume remain raw/not applied; routing and playback were not executed)");
+                    CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64SfxInspect.MappedComplete",
+                        sources.Banks.Count,
+                        recordCount,
+                        Markup.Escape(outputPath),
+                        mappingSummary.ResolvedTargetCount,
+                        mappingSummary.ExplicitlyUnmappedCount,
+                        mappingSummary.ExhaustiveStateDependentCount,
+                        mappingSummary.StateDependentUnknownCount,
+                        mappingSummary.OutsidePinnedTableCount));
             }
             else
             {
                 AnsiConsole.MarkupLine(
-                    $"Wrote [green]{sources.Banks.Count}[/] raw N64 SFX cue banks " +
-                    $"([green]{recordCount}[/] records) to [green]{Markup.Escape(outputPath)}[/] " +
-                    "(no independently proven compiled cue alias map for this build; " +
-                    "falloff/volume were not applied and routing/playback were not executed)");
+                    CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64SfxInspect.Complete",
+                        sources.Banks.Count,
+                        recordCount,
+                        Markup.Escape(outputPath)));
             }
 
             return 0;
@@ -119,7 +122,8 @@ public static class N64SfxInspectCommand
                                        or ArgumentException
                                        or NotSupportedException))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64SfxInspect.Error",
+                Markup.Escape(ex.Message)));
             return 1;
         }
     }

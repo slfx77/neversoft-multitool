@@ -8,6 +8,7 @@ public static class PsxMeshDumpCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.PsxMeshDumpCommand.Create.inputArgument.Help")
@@ -24,6 +25,7 @@ public static class PsxMeshDumpCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var presentation = CliHelp.Use(strings);
             var input = parseResult.GetValue(inputArgument)!;
             var jsonPath = parseResult.GetValue(jsonOption)!;
             return Task.FromResult(Execute(input, jsonPath, cancellationToken));
@@ -38,10 +40,12 @@ public static class PsxMeshDumpCommand
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        using var presentation = CliHelp.Use(CliHelp.Catalog);
 
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxMeshDump.MissingInput",
+                Markup.Escape(input)));
             return 1;
         }
 
@@ -61,13 +65,14 @@ public static class PsxMeshDumpCommand
 
             cancellationToken.ThrowIfCancellationRequested();
             File.WriteAllText(jsonPath, json);
-            AnsiConsole.MarkupLine(
-                $"Wrote [green]{snapshot.Meshes.Count}[/] mesh snapshots to [green]{Markup.Escape(jsonPath)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxMeshDump.Complete",
+                snapshot.Meshes.Count, Markup.Escape(jsonPath)));
             return 0;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxMeshDump.Error",
+                Markup.Escape(ex.Message)));
             return 1;
         }
     }

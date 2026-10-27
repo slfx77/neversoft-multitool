@@ -11,6 +11,7 @@ public static class InfospaceImageCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input")
         { Description = CliHelp.Get("CLI.Help.InfospaceImageCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
@@ -19,7 +20,10 @@ public static class InfospaceImageCommand
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.SetAction((result, token) =>
-            Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, token)));
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, token));
+        });
         return command;
     }
 
@@ -46,8 +50,7 @@ public static class InfospaceImageCommand
                 Export(File.ReadAllBytes(input), Path.GetFileName(input), false);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{images}[/] images from [green]{banks}[/] packed banks; {otherResources} other binary resources.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.InfospaceImage.Completed", images, banks, otherResources));
             return banks == 0 ? 1 : 0;
 
             void Visit(IArchiveFileSystem current, string prefix)
@@ -106,7 +109,7 @@ public static class InfospaceImageCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                        or ArgumentException)
         {
-            AnsiConsole.MarkupLine($"[red]Packed image export failed:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.InfospaceImage.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
     }

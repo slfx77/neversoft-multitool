@@ -21,6 +21,7 @@ public static class NdsMeshCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.NdsMeshCommand.Create.inputArgument.Help")
@@ -58,6 +59,7 @@ public static class NdsMeshCommand
         command.Options.Add(collisionOverlayOption);
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
@@ -80,15 +82,14 @@ public static class NdsMeshCommand
     {
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Input not found:[/] {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NdsMesh.InputNotFound", Markup.Escape(input)));
             return 1;
         }
 
         using var container = NdsContainer.Open(input);
         if (container == null)
         {
-            AnsiConsole.MarkupLine(
-                "[red]No GOB container found.[/] Pass a DS cart (.nds) or a .gob beside its .gfc.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NdsMesh.NoGOBContainerFoundPassA"));
             return 1;
         }
 
@@ -159,11 +160,13 @@ public static class NdsMeshCommand
             }
         }
 
-        AnsiConsole.MarkupLine(
-            $"Converted [green]{converted}[/] models ([green]{triangles}[/] triangles), "
-            + $"[green]{textured}[/] with resolved textures"
-            + (animated > 0 ? $", [green]{animated}[/] animated ({clipCount} clips)" : "")
-            + (empty > 0 ? $", [yellow]{empty}[/] with no geometry" : ""));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.NdsMesh.ConvertedModelsTrianglesWithResolvedTextures",
+            converted,
+            triangles,
+            textured,
+            animated > 0 ? CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NdsMesh.AnimatedClips", animated, clipCount) : "",
+            empty > 0 ? CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NdsMesh.WithNoGeometry", empty) : ""));
         return converted > 0 ? 0 : 1;
     }
 
@@ -246,23 +249,29 @@ public static class NdsMeshCommand
             triangles += composed.Document.TriangleCount;
             if (verbose)
             {
-                AnsiConsole.MarkupLine(
-                    $"  {name} [grey]{composed.Pieces} pieces, {composed.Document.TriangleCount} tris, "
-                    + $"{composed.LiftedDecals} decals lifted"
-                    + (composed.Entities > 0 ? $", {composed.Entities} entities placed" : "") + "[/]"
-                    + (result.OutputPaths.Count > 0 ? "" : " [red]export failed[/]"));
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                    "CLI.Console.NdsMesh.PiecesTrisDecalsLifted",
+                    name,
+                    composed.Pieces,
+                    composed.Document.TriangleCount,
+                    composed.LiftedDecals,
+                    composed.Entities > 0 ? CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NdsMesh.EntitiesPlaced", composed.Entities) : "",
+                    result.OutputPaths.Count > 0 ? "" : CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NdsMesh.ExportFailed")));
             }
         }
 
         if (entities > 0)
         {
-            AnsiConsole.MarkupLine($"Placed [green]{entities}[/] gameplay entities.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NdsMesh.PlacedGameplayEntities", entities));
         }
 
-        AnsiConsole.MarkupLine(
-            $"Composited [green]{exported}[/] model sets — [green]{worlds}[/] world-scale "
-            + $"([green]{pieces}[/] pieces, [green]{triangles}[/] triangles, "
-            + $"[green]{authored}[/] named)");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.NdsMesh.CompositedModelSetsWorldScalePieces",
+            exported,
+            worlds,
+            pieces,
+            triangles,
+            authored));
         return 0;
     }
 
@@ -354,10 +363,13 @@ public static class NdsMeshCommand
     private static void Report(ModelDocument model, bool exported)
     {
         var source = (NdsGeometryNativeSource)model.NativeSource!;
-        AnsiConsole.MarkupLine(
-            $"  {Markup.Escape(model.Name)} [grey]{model.TriangleCount} tris, "
-            + $"{source.Groups.Count} groups, joints {source.File.JointCount}, "
-            + $"{model.Textures.Count} textures[/]"
-            + (exported ? "" : " [red]export failed[/]"));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.NdsMesh.TrisGroupsJointsTextures",
+            Markup.Escape(model.Name),
+            model.TriangleCount,
+            source.Groups.Count,
+            source.File.JointCount,
+            model.Textures.Count,
+            exported ? "" : CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NdsMesh.ExportFailed")));
     }
 }

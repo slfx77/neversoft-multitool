@@ -20,6 +20,7 @@ public static class PsxAnimTraceCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.PsxAnimTraceCommand.Create.inputArgument.Help")
@@ -107,6 +108,7 @@ public static class PsxAnimTraceCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var presentation = CliHelp.Use(strings);
             var input = parseResult.GetValue(inputArgument)!;
             var animSource = parseResult.GetValue(animSourceOption);
             var anim = parseResult.GetValue(animOption);
@@ -148,10 +150,12 @@ public static class PsxAnimTraceCommand
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        using var presentation = CliHelp.Use(CliHelp.Catalog);
 
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimTrace.MissingInput",
+                Markup.Escape(input)));
             return 1;
         }
 
@@ -162,14 +166,14 @@ public static class PsxAnimTraceCommand
         cancellationToken.ThrowIfCancellationRequested();
         if (psxFile == null)
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] PSX file has no parseable mesh data.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimTrace.NoMesh"));
             return 1;
         }
 
         var targetBoneCount = psxFile.Objects.Count;
         if (targetBoneCount == 0)
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] PSX file has no object/bone table.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimTrace.NoObjects"));
             return 1;
         }
 
@@ -179,8 +183,8 @@ public static class PsxAnimTraceCommand
         {
             if (!File.Exists(animSourcePath))
             {
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] Animation source not found: {Markup.Escape(animSourcePath)}");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimTrace.MissingAnimationSource",
+                    Markup.Escape(animSourcePath)));
                 return 1;
             }
 
@@ -192,15 +196,15 @@ public static class PsxAnimTraceCommand
         cancellationToken.ThrowIfCancellationRequested();
         if (bank == null)
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] No recognizable PSX animation table in {Markup.Escape(bankSource.DisplayName)}.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimTrace.NoAnimationTable",
+                Markup.Escape(bankSource.DisplayName)));
             return 1;
         }
 
         if (!bank.MatchesTargetBoneCount)
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Animation bank has {bank.BoneCount} bones; character has {targetBoneCount}.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimTrace.BoneCountMismatch",
+                bank.BoneCount, targetBoneCount));
             return 1;
         }
 
@@ -214,8 +218,8 @@ public static class PsxAnimTraceCommand
         cancellationToken.ThrowIfCancellationRequested();
         if (selected.Count == 0)
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Animation index {animIndex} out of range (0..{bank.AnimFile.Entries.Count - 1}).");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimTrace.AnimationRange",
+                animIndex, bank.AnimFile.Entries.Count - 1));
             return 1;
         }
 
@@ -224,7 +228,8 @@ public static class PsxAnimTraceCommand
         if (decoded.Animations.Count != 1)
         {
             var error = (decoded.Diagnostics.Count > 0 ? decoded.Diagnostics[0].Error : null) ?? "decode failed";
-            AnsiConsole.MarkupLine($"[red]Error:[/] Could not decode animation: {Markup.Escape(error)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimTrace.DecodeFailure",
+                Markup.Escape(error)));
             return 1;
         }
 
@@ -243,7 +248,7 @@ public static class PsxAnimTraceCommand
         cancellationToken.ThrowIfCancellationRequested();
         if (animation.FrameCount == 0)
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] Animation has no frames.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimTrace.NoFrames"));
             return 1;
         }
 
@@ -266,7 +271,7 @@ public static class PsxAnimTraceCommand
         cancellationToken.ThrowIfCancellationRequested();
         if (document.Skeletons.Count == 0)
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] Parsed character has no skeleton.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimTrace.NoSkeleton"));
             return 1;
         }
 
@@ -275,7 +280,7 @@ public static class PsxAnimTraceCommand
         var bones = ResolveBones(bonesSpec, boneCount);
         if (bones.Count == 0)
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] Bone filter selected no valid bones.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimTrace.EmptyBoneFilter"));
             return 1;
         }
 

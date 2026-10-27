@@ -14,6 +14,7 @@ public static class GbaLevelCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.GbaLevelCommand.Create.inputArgument.Help")
@@ -32,6 +33,7 @@ public static class GbaLevelCommand
         command.Options.Add(verboseOption);
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var catalogScope = CliHelp.Use(strings);
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
@@ -47,7 +49,7 @@ public static class GbaLevelCommand
     {
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.FileNotFound", Markup.Escape(input)));
             return 1;
         }
 
@@ -58,7 +60,7 @@ public static class GbaLevelCommand
         }
         catch (IOException ex)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
 
@@ -82,7 +84,7 @@ public static class GbaLevelCommand
                 : ExecuteLaterCart(rom, input, outputDir, verbose, cancellationToken);
         }
 
-        AnsiConsole.MarkupLine($"Found [green]{levels.Count}[/] levels");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaLevel.Found", levels.Count));
         var dir = outputDir ?? Path.Combine("TestOutput", Path.GetFileNameWithoutExtension(input) + "-gba-levels");
         Directory.CreateDirectory(dir);
 
@@ -96,12 +98,8 @@ public static class GbaLevelCommand
             }
         }
 
-        AnsiConsole.MarkupLine($"Reconstructed [green]{written}[/] level images to [green]{Markup.Escape(dir)}[/]");
-        AnsiConsole.MarkupLine(
-            "[grey]Each level: the full-colour isometric surface (level_NN_colour, the actual "
-            + "game appearance), the tile-detail render (level_NN), the geometry heightfield "
-            + "(level_NN_iso), the collision drawn over the art at the stored origin "
-            + "(level_NN_overlay), and the palette (level_NN_palette).[/]");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaLevel.Completed", written, Markup.Escape(dir)));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaLevel.Guidance"));
         return 0;
     }
 
@@ -110,7 +108,7 @@ public static class GbaLevelCommand
         byte[] rom, List<GbaThps3LevelArt.Thps3Level> levels,
         string input, string? outputDir, bool verbose, CancellationToken cancellationToken)
     {
-        AnsiConsole.MarkupLine($"Found [green]{levels.Count}[/] levels");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaLevel.Found", levels.Count));
         var dir = outputDir ?? Path.Combine("TestOutput", Path.GetFileNameWithoutExtension(input) + "-gba-levels");
         Directory.CreateDirectory(dir);
 
@@ -124,11 +122,8 @@ public static class GbaLevelCommand
             }
         }
 
-        AnsiConsole.MarkupLine($"Reconstructed [green]{written}[/] level images to [green]{Markup.Escape(dir)}[/]");
-        AnsiConsole.MarkupLine(
-            "[grey]Each level_NN is THPS3's full-colour authored tile surface; "
-            + "level_NN_collision is its ROM-evaluated 3D collision surface, and "
-            + "level_NN_palette is its 256-colour source palette.[/]");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaLevel.Completed", written, Markup.Escape(dir)));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaLevel.Guidance2"));
         return 0;
     }
 
@@ -185,11 +180,11 @@ public static class GbaLevelCommand
         var levels = GbaLaterLevelArt.FindLevels(rom);
         if (levels.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No isometric level table found[/] in this ROM");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaLevel.EmptyInput"));
             return 0;
         }
 
-        AnsiConsole.MarkupLine($"Found [green]{levels.Count}[/] levels");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaLevel.Found", levels.Count));
         var dir = outputDir ?? Path.Combine("TestOutput", Path.GetFileNameWithoutExtension(input) + "-gba-levels");
         Directory.CreateDirectory(dir);
 
@@ -203,12 +198,8 @@ public static class GbaLevelCommand
             }
         }
 
-        AnsiConsole.MarkupLine($"Reconstructed [green]{written}[/] level images to [green]{Markup.Escape(dir)}[/]");
-        AnsiConsole.MarkupLine(
-            "[grey]Each level_NN is the full-colour tile surface. The one-bit foreground "
-            + "coverage asset is exported separately as level_NN_occlusion; level_NN_collision "
-            + "is the ROM-evaluated 3D collision surface, with the "
-            + "256-colour source palette as level_NN_palette.[/]");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaLevel.Completed", written, Markup.Escape(dir)));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaLevel.Guidance3"));
         return 0;
     }
 

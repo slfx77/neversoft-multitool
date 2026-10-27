@@ -9,6 +9,7 @@ public static class RwBspCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.RwBspCommand.Create.inputArgument.Help")
@@ -39,6 +40,7 @@ public static class RwBspCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             cancellationToken.ThrowIfCancellationRequested();
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
@@ -78,8 +80,7 @@ public static class RwBspCommand
         }
         else
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Path not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.RwBsp.ErrorPathNotFound", Markup.Escape(input)));
             return 1;
         }
 
@@ -87,7 +88,7 @@ public static class RwBspCommand
 
         if (files.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No BSP files found.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.RwBsp.NoBSPFilesFound"));
             return 0;
         }
 
@@ -96,9 +97,11 @@ public static class RwBspCommand
         cancellationToken.ThrowIfCancellationRequested();
         if (unsupported.Count > 0)
         {
-            AnsiConsole.MarkupLine(
-                $"Found [green]{files.Count}[/] files " +
-                $"([green]{supported.Count}[/] supported, [yellow]{unsupported.Count}[/] unsupported)");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.RwBsp.FoundFilesSupportedUnsupported",
+                files.Count,
+                supported.Count,
+                unsupported.Count));
             foreach (var (fileName, reason) in unsupported)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -111,11 +114,11 @@ public static class RwBspCommand
         cancellationToken.ThrowIfCancellationRequested();
         if (files.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No supported BSP files to process.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.RwBsp.NoSupportedBSPFilesToProcess"));
             return isSingleFile ? 1 : 0;
         }
 
-        AnsiConsole.MarkupLine($"Found [green]{files.Count}[/] BSP file(s)");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.RwBsp.FoundBSPFileS", files.Count));
         cancellationToken.ThrowIfCancellationRequested();
         return MeshExportCliOptions.ExportFiles(
             files,

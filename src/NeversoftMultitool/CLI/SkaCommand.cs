@@ -20,6 +20,7 @@ public static class SkaCommand
 
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.SkaCommand.Create.inputArgument.Help")
@@ -73,6 +74,7 @@ public static class SkaCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
             var verbose = parseResult.GetValue(verboseOption);
@@ -105,13 +107,13 @@ public static class SkaCommand
 
         if (animationSkePath != null && skePath == null)
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] --animation-ske requires --ske as the target skeleton");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ska.ErrorAnimationSkeRequiresSkeAs"));
             return 1;
         }
 
         if (animationSkePath != null && sknPath != null)
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] --animation-ske cannot be combined with --skn");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ska.ErrorAnimationSkeCannotBeCombined"));
             return 1;
         }
 
@@ -120,9 +122,10 @@ public static class SkaCommand
         if (skePath != null)
         {
             skeleton = LoadSkeleton(skePath);
-            AnsiConsole.MarkupLine(
-                $"Loaded skeleton: [green]{skeleton.Bones.Length}[/] bones from " +
-                Markup.Escape(Path.GetFileName(skePath)));
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.Ska.LoadedSkeletonBonesFrom",
+                skeleton.Bones.Length,
+                Markup.Escape(Path.GetFileName(skePath))));
         }
 
         SkaQbKeyBoneMap? qbKeyBoneMap = null;
@@ -130,11 +133,12 @@ public static class SkaCommand
         {
             var animationSkeleton = LoadSkeleton(animationSkePath);
             qbKeyBoneMap = SkaQbKeyBoneMap.Create(animationSkeleton, skeleton!);
-            AnsiConsole.MarkupLine(
-                $"Loaded animation skeleton: [green]{animationSkeleton.Bones.Length}[/] bones from " +
-                $"{Markup.Escape(Path.GetFileName(animationSkePath))}; exact QbKey map binds " +
-                $"[green]{qbKeyBoneMap.MappedBoneCount}[/] and skips " +
-                $"[yellow]{qbKeyBoneMap.SourceBoneCount - qbKeyBoneMap.MappedBoneCount}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.Ska.LoadedAnimationSkeletonBonesFromExact",
+                animationSkeleton.Bones.Length,
+                Markup.Escape(Path.GetFileName(animationSkePath)),
+                qbKeyBoneMap.MappedBoneCount,
+                qbKeyBoneMap.SourceBoneCount - qbKeyBoneMap.MappedBoneCount));
         }
 
         // Load skin mesh if provided (enables combined mesh+animation export)
@@ -173,19 +177,14 @@ public static class SkaCommand
                 };
                 if (!targetRigMatches)
                 {
-                    throw new InvalidDataException(
-                        "An exact native Xbox 360/PS3 skin requires an explicit "
-                        + "platform-matching exact target rig.");
+                    throw new InvalidDataException(CliHelp.Format(CliHelp.Catalog, "CLI.Console.Ska.AnExactNativeXbox360PS3"));
                 }
 
                 if (isLaterXenSkin || isLaterPs3Skin)
                 {
                     if (animationSkePath == null)
                     {
-                        AnsiConsole.MarkupLine(
-                            "[red]Error:[/] A later native skin using Project 8 animation "
-                            + "requires --animation-ske; "
-                            + "target-rig track-count matching is not accepted.");
+                        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ska.ErrorALaterNativeSkinUsing"));
                         return 1;
                     }
 
@@ -202,20 +201,13 @@ public static class SkaCommand
                         : sourceRigIsExactLaterPs3 && !sourceRigIsExactLaterXen;
                     if (!sourceRigMatches)
                     {
-                        throw new InvalidDataException(
-                            "A later native target using Project 8 animation requires a "
-                            + "platform-matching exact "
-                            + "later --animation-ske source rig.");
+                        throw new InvalidDataException(CliHelp.Format(CliHelp.Catalog, "CLI.Console.Ska.ALaterNativeTargetUsingProject2"));
                     }
 
                     if (qbKeyBoneMap == null
                         || qbKeyBoneMap.MappedBoneCount != qbKeyBoneMap.SourceBoneCount)
                     {
-                        throw new InvalidDataException(
-                            "A later native target using Project 8 animation requires every "
-                            + "animation-source QbKey "
-                            + "and parent edge to map to the target rig; partial retargeting "
-                            + "is not accepted.");
+                        throw new InvalidDataException(CliHelp.Format(CliHelp.Catalog, "CLI.Console.Ska.ALaterNativeTargetUsingProject"));
                     }
                 }
 
@@ -225,16 +217,13 @@ public static class SkaCommand
             {
                 if (nextGenRoute != null)
                 {
-                    throw new InvalidDataException(
-                        "The selected next-generation scene did not pass an exact native-skin gate.");
+                    throw new InvalidDataException(CliHelp.Format(CliHelp.Catalog, "CLI.Console.Ska.TheSelectedNextGenerationSceneDid"));
                 }
 
                 var skeletonName = Path.GetFileName(skePath!);
                 if (!SkeletonAssetLoader.IsExplicitMeshSkeletonFileName(skeletonName))
                 {
-                    AnsiConsole.MarkupLine(
-                        "[red]Error:[/] A legacy skin cannot use an Xbox 360/PS3 " +
-                        "skeleton; select a compatible legacy target rig.");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ska.ErrorALegacySkinCannotUse"));
                     return 1;
                 }
 
@@ -242,9 +231,10 @@ public static class SkaCommand
                 meshCount = skinScene.MeshGroups.Sum(static group => group.Meshes.Count);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Loaded skin: [green]{meshCount}[/] meshes from " +
-                Markup.Escape(Path.GetFileName(skinPath)));
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.Ska.LoadedSkinMeshesFrom",
+                meshCount,
+                Markup.Escape(Path.GetFileName(skinPath))));
         }
 
         // Load THPS3 RW DFF .SKN (has embedded skeleton + skinned mesh in one file).
@@ -259,9 +249,11 @@ public static class SkaCommand
                 .Select(a => a.SkinData?.NumBones ?? 0)
                 .DefaultIfEmpty(0)
                 .Max();
-            AnsiConsole.MarkupLine(
-                $"Loaded RW DFF: [green]{rwClump.Geometries.Length}[/] geometries, " +
-                $"[green]{rwBoneCount}[/] bones from {Markup.Escape(Path.GetFileName(sknPath))}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.Ska.LoadedRWDFFGeometriesBonesFrom",
+                rwClump.Geometries.Length,
+                rwBoneCount,
+                Markup.Escape(Path.GetFileName(sknPath))));
         }
 
         // Texture summary (the per-anim parser handles actual embedding).
@@ -270,9 +262,10 @@ public static class SkaCommand
             var textureCache = Ps2TextureLoader.BuildTextureCache([], texPath, verbose);
             if (textureCache.Count > 0)
             {
-                AnsiConsole.MarkupLine(
-                    $"Loaded [green]{textureCache.Count}[/] textures from " +
-                    Markup.Escape(Path.GetFileName(texPath)));
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                    "CLI.Console.Ska.LoadedTexturesFrom",
+                    textureCache.Count,
+                    Markup.Escape(Path.GetFileName(texPath))));
             }
         }
 
@@ -292,17 +285,17 @@ public static class SkaCommand
         }
         else
         {
-            AnsiConsole.MarkupLine("[red]Input path does not exist[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ska.InputPathDoesNotExist"));
             return 1;
         }
 
         if (files.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No SKA files found[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ska.NoSKAFilesFound"));
             return 0;
         }
 
-        AnsiConsole.MarkupLine($"Found [green]{files.Count}[/] SKA files");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ska.FoundSKAFiles", files.Count));
 
         // Repeated animation names are common across build revisions and
         // character directories. Preserve the historical flat layout for
@@ -325,10 +318,9 @@ public static class SkaCommand
                         : SkaFile.Parse(defaultData, table);
                     if (!IsUsableDefaultPose(defaultAnim))
                     {
-                        AnsiConsole.MarkupLine(
-                            $"[yellow]Found default anim {Markup.Escape(Path.GetFileName(defaultSkaPath))} " +
-                            "but it is an " +
-                            "INTERMEDIATE authoring stream; skipping bind-pose enrichment[/]");
+                        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                            "CLI.Console.Ska.FoundDefaultAnimButItIs",
+                            Markup.Escape(Path.GetFileName(defaultSkaPath))));
                     }
                     else if (defaultAnim.BoneTracks.Length == skeleton.Bones.Length)
                     {
@@ -336,22 +328,23 @@ public static class SkaCommand
                         var relPath = Path.Combine(
                             Path.GetFileName(Path.GetDirectoryName(defaultSkaPath)) ?? string.Empty,
                             Path.GetFileName(defaultSkaPath));
-                        AnsiConsole.MarkupLine(
-                            $"Enriched V1 skeleton bind pose from [green]{Markup.Escape(relPath)}[/]");
+                        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                            "CLI.Console.Ska.EnrichedV1SkeletonBindPoseFrom",
+                            Markup.Escape(relPath)));
                     }
                     else
                     {
-                        AnsiConsole.MarkupLine(
-                            $"[yellow]Found default anim {Markup.Escape(Path.GetFileName(defaultSkaPath))} " +
-                            "but bone counts differ" +
-                            $" ({defaultAnim.BoneTracks.Length} vs {skeleton.Bones.Length}); skipping enrichment[/]");
+                        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                            "CLI.Console.Ska.FoundDefaultAnimButBoneCounts",
+                            Markup.Escape(Path.GetFileName(defaultSkaPath)),
+                            defaultAnim.BoneTracks.Length,
+                            skeleton.Bones.Length));
                     }
                 }
             }
             else
             {
-                AnsiConsole.MarkupLine(
-                    "[yellow]V1 skeleton with no default animation found; bind pose will be identity (mesh may be distorted)[/]");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ska.V1SkeletonWithNoDefaultAnimation"));
             }
         }
 
@@ -377,9 +370,9 @@ public static class SkaCommand
                 {
                     if (verbose)
                     {
-                        AnsiConsole.MarkupLine(
-                            $"  [grey]{Markup.Escape(Path.GetFileName(file))}: " +
-                            "not a valid SKA file[/]");
+                        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                            "CLI.Console.Ska.NotAValidSKAFile",
+                            Markup.Escape(Path.GetFileName(file))));
                     }
 
                     failed++;
@@ -419,9 +412,10 @@ public static class SkaCommand
                     SkaCustomKeyJsonExporter.Write(customKeyPath, file, anim);
                     if (verbose)
                     {
-                        AnsiConsole.MarkupLine(
-                            $"    → [blue]{Markup.Escape(customKeyPath)}[/] " +
-                            $"({customCount} custom events)");
+                        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                            "CLI.Console.Ska.CustomEvents",
+                            Markup.Escape(customKeyPath),
+                            customCount));
                     }
                 }
 
@@ -435,9 +429,9 @@ public static class SkaCommand
                     SkaIntermediateJsonExporter.Write(inspectionPath, file, anim);
                     if (verbose)
                     {
-                        AnsiConsole.MarkupLine(
-                            $"    → [blue]{Markup.Escape(inspectionPath)}[/] " +
-                            "(intermediate authoring keys; no 3D export)");
+                        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                            "CLI.Console.Ska.IntermediateAuthoringKeysNo3DExport",
+                            Markup.Escape(inspectionPath)));
                     }
 
                     continue;
@@ -445,9 +439,10 @@ public static class SkaCommand
 
                 if (qbKeyBoneMap != null && boneCount != qbKeyBoneMap.SourceBoneCount)
                 {
-                    throw new InvalidDataException(
-                        $"SKA has {boneCount} tracks but --animation-ske has " +
-                        $"{qbKeyBoneMap.SourceBoneCount} bones; exact QbKey binding was not applied.");
+                    throw new InvalidDataException(CliHelp.Format(CliHelp.Catalog,
+                        "CLI.Console.Ska.SKAHasTracksButAnimationSke",
+                        boneCount,
+                        qbKeyBoneMap.SourceBoneCount));
                 }
 
                 // THPS3 path: RW DFF .SKN as skeleton + mesh source.
@@ -460,13 +455,14 @@ public static class SkaCommand
                     {
                         if (result.Triangles > 0)
                         {
-                            AnsiConsole.MarkupLine(
-                                $"    → [blue]{FormatOutputPaths(result)}[/] " +
-                                $"(RW skinned, {result.Triangles} triangles)");
+                            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                                "CLI.Console.Ska.RWSkinnedTriangles",
+                                FormatOutputPaths(result),
+                                result.Triangles));
                         }
                         else
                         {
-                            AnsiConsole.MarkupLine("    [yellow]skipped (bone count or clump not skinned)[/]");
+                            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ska.SkippedBoneCountOrClumpNot"));
                         }
                     }
                 }
@@ -485,9 +481,10 @@ public static class SkaCommand
                         cancellationToken);
                     if (verbose)
                     {
-                        AnsiConsole.MarkupLine(
-                            $"    → [blue]{FormatOutputPaths(meshResult)}[/] " +
-                            $"(skinned, {meshResult.Triangles} triangles)");
+                        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                            "CLI.Console.Ska.SkinnedTriangles",
+                            FormatOutputPaths(meshResult),
+                            meshResult.Triangles));
                     }
                 }
                 else if (skeleton != null &&
@@ -501,9 +498,10 @@ public static class SkaCommand
                     if (verbose)
                     {
                         var channelCount = document.Animations.Sum(a => a.Channels.Count);
-                        AnsiConsole.MarkupLine(
-                            $"    → [blue]{FormatOutputPaths(result)}[/] " +
-                            $"({channelCount} channels)");
+                        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                            "CLI.Console.Ska.Channels",
+                            FormatOutputPaths(result),
+                            channelCount));
                     }
                 }
                 else if (skeleton == null && anim is { IsThawFormat: true, IsPlatformFormat: true } && boneCount > 0)
@@ -519,10 +517,13 @@ public static class SkaCommand
                     if (verbose)
                     {
                         var channelCount = document.Animations.Sum(a => a.Channels.Count);
-                        var kind = anim.IsCameraData ? "camera" : "object";
-                        AnsiConsole.MarkupLine(
-                            $"    → [blue]{FormatOutputPaths(result)}[/] " +
-                            $"({kind} rig, {channelCount} channels)");
+                        var kind = anim.IsCameraData ? CliHelp.Markup(CliHelp.Catalog,
+                            "CLI.Console.Ska.Camera") : CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ska.Object");
+                        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                            "CLI.Console.Ska.RigChannels",
+                            FormatOutputPaths(result),
+                            kind,
+                            channelCount));
                     }
                 }
             }
@@ -541,12 +542,17 @@ public static class SkaCommand
 
         sw.Stop();
 
-        AnsiConsole.MarkupLine(
-            $"\nParsed [green]{success}[/] animations " +
-            $"([red]{failed}[/] failed) in {sw.Elapsed.TotalSeconds:F2}s");
-        AnsiConsole.MarkupLine(
-            $"Total: {totalQKeys:N0} rotation keys + {totalTKeys:N0} translation keys " +
-            $"+ {totalCustomKeys:N0} custom events across {totalBones:N0} bone tracks");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.Ska.ParsedAnimationsFailedInS",
+            success,
+            failed,
+            sw.Elapsed.TotalSeconds));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.Ska.TotalRotationKeysTranslationKeysCustom",
+            totalQKeys,
+            totalTKeys,
+            totalCustomKeys,
+            totalBones));
 
         return failed > 0 ? 1 : 0;
     }
@@ -616,8 +622,10 @@ public static class SkaCommand
                 relativeInput.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ||
                 relativeInput.StartsWith($"..{Path.AltDirectorySeparatorChar}", StringComparison.Ordinal))
             {
-                throw new InvalidDataException(
-                    $"SKA sidecar input '{file}' is outside directory root '{inputDirectoryRoot}'");
+                throw new InvalidDataException(CliHelp.Format(CliHelp.Catalog,
+                    "CLI.Console.Ska.SKASidecarInputIsOutsideDirectory",
+                    file,
+                    inputDirectoryRoot));
             }
 
             relativeOutput = Path.Combine(
@@ -634,8 +642,10 @@ public static class SkaCommand
             : StringComparison.Ordinal;
         if (!outputPath.StartsWith(outputRootPrefix, pathComparison))
         {
-            throw new InvalidDataException(
-                $"SKA sidecar path '{outputPath}' escapes output directory '{outputDirectory}'");
+            throw new InvalidDataException(CliHelp.Format(CliHelp.Catalog,
+                "CLI.Console.Ska.SKASidecarPathEscapesOutputDirectory",
+                outputPath,
+                outputDirectory));
         }
 
         return outputPath;
@@ -905,7 +915,7 @@ public static class SkaCommand
     private static string FormatOutputPaths(MeshExportResult result)
     {
         var paths = result.OutputPaths.Count == 0
-            ? "no output"
+            ? CliHelp.Format(CliHelp.Catalog, "CLI.Console.Ska.NoOutput")
             : string.Join(", ", result.OutputPaths.Select(Path.GetFileName));
         return Markup.Escape(paths);
     }

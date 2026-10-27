@@ -10,6 +10,7 @@ public static class Thps2XFrontendAnimCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.Thps2xFrontendAnimCommand.Create.inputArgument.Help")
@@ -31,11 +32,14 @@ public static class Thps2XFrontendAnimCommand
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
         command.SetAction((parseResult, cancellationToken) =>
-            Task.FromResult(Execute(
+        {
+            using var localization = CliHelp.Use(catalog);
+            return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(outputOption)!,
                 parseResult.GetValue(verboseOption),
-                cancellationToken)));
+                cancellationToken));
+        });
 
         return command;
     }
@@ -50,15 +54,16 @@ public static class Thps2XFrontendAnimCommand
 
         if (!File.Exists(input) && !Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Input not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.Thps2xFrontendAnim.ErrorInputNotFound",
+                Markup.Escape(input)));
             return 1;
         }
 
         var files = FindFiles(input);
         if (files.Length == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No THPS2X frontend .ANIM files found.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Thps2xFrontendAnim.NoTHPS2XFrontendANIMFilesFound"));
             return 0;
         }
 
@@ -98,10 +103,14 @@ public static class Thps2XFrontendAnimCommand
         }
 
         stopwatch.Stop();
-        AnsiConsole.MarkupLine(
-            $"Parsed [green]{parsed}[/]/{files.Length} frontend timelines " +
-            $"({totalNodes} nodes, {totalKeys} keys) in {stopwatch.Elapsed.TotalSeconds:F2}s" +
-            (errors == 0 ? string.Empty : $" ([red]{errors} errors[/])"));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.Thps2xFrontendAnim.ParsedFrontendTimelinesNodesKeysIn",
+            parsed,
+            files.Length,
+            totalNodes,
+            totalKeys,
+            stopwatch.Elapsed.TotalSeconds,
+            errors == 0 ? string.Empty : CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Thps2xFrontendAnim.Errors", errors)));
         return errors == 0 ? 0 : 1;
     }
 
@@ -137,8 +146,10 @@ public static class Thps2XFrontendAnimCommand
                 || relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
                 || relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
             {
-                throw new InvalidOperationException(
-                    $"Frontend ANIM input '{filePath}' is outside input root '{inputRoot}'");
+                throw new InvalidOperationException(CliHelp.Format(CliHelp.Catalog,
+                    "CLI.Console.Thps2xFrontendAnim.FrontendANIMInputIsOutsideInput",
+                    filePath,
+                    inputRoot));
             }
         }
         else
@@ -160,8 +171,10 @@ public static class Thps2XFrontendAnimCommand
             || outputRelative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
             || outputRelative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
         {
-            throw new InvalidOperationException(
-                $"Frontend ANIM output '{candidate}' escapes output root '{outputRoot}'");
+            throw new InvalidOperationException(CliHelp.Format(CliHelp.Catalog,
+                "CLI.Console.Thps2xFrontendAnim.FrontendANIMOutputEscapesOutputRoot",
+                candidate,
+                outputRoot));
         }
 
         return candidate;

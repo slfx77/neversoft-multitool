@@ -20,6 +20,7 @@ public static class GbcAudioEventsCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcAudioEventsCommand.Create.input.Help") };
         var music = new Option<int>("--music")
         {
@@ -42,9 +43,13 @@ public static class GbcAudioEventsCommand
         command.Options.Add(effect);
         command.Options.Add(vblanks);
         command.Options.Add(output);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!,
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!,
             result.GetValue(music), result.GetValue(effect), result.GetValue(vblanks), result.GetValue(output),
-            token)));
+            token));
+        });
         return command;
     }
 
@@ -178,8 +183,7 @@ public static class GbcAudioEventsCommand
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{eventCount}[/] untimed GBC register events over [green]{vblanks}[/] enqueue/drain steps to [green]{Markup.Escape(root)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcAudioEvents.Completed", eventCount, vblanks, Markup.Escape(root)));
             return 0;
 
             void Add(string name, byte[] bytes)
@@ -198,7 +202,7 @@ public static class GbcAudioEventsCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException
                                        or UnauthorizedAccessException or NotSupportedException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

@@ -15,6 +15,7 @@ public static class NgcColCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.NgcColCommand.Create.inputArgument.Help")
@@ -36,11 +37,14 @@ public static class NgcColCommand
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
         command.SetAction((parseResult, cancellationToken) =>
-            Task.FromResult(Execute(
+        {
+            using var localization = CliHelp.Use(catalog);
+            return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(outputOption)!,
                 parseResult.GetValue(verboseOption),
-                cancellationToken)));
+                cancellationToken));
+        });
 
         return command;
     }
@@ -51,14 +55,14 @@ public static class NgcColCommand
 
         if (!File.Exists(input) && !Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Input does not exist: {Markup.Escape(input)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NgcCol.InputDoesNotExist", Markup.Escape(input)));
             return 1;
         }
 
         var files = FindFiles(input);
         if (files.Length == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No GameCube .col.ngc files found.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NgcCol.NoGameCubeColNgcFilesFound"));
             return 0;
         }
 
@@ -97,10 +101,14 @@ public static class NgcColCommand
         }
 
         stopwatch.Stop();
-        AnsiConsole.MarkupLine(
-            $"Parsed [green]{parsed}[/]/{files.Length} GameCube collision files " +
-            $"({totalObjects} objects, {totalFaces} faces) in {stopwatch.Elapsed.TotalSeconds:F2}s" +
-            (errors == 0 ? string.Empty : $" ([red]{errors} errors[/])"));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.NgcCol.ParsedGameCubeCollisionFilesObjectsFaces",
+            parsed,
+            files.Length,
+            totalObjects,
+            totalFaces,
+            stopwatch.Elapsed.TotalSeconds,
+            errors == 0 ? string.Empty : CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NgcCol.Errors", errors)));
         return errors == 0 ? 0 : 1;
     }
 
@@ -135,8 +143,10 @@ public static class NgcColCommand
                 || relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
                 || relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
             {
-                throw new InvalidOperationException(
-                    $"NGC COL input '{filePath}' is outside input root '{inputRoot}'");
+                throw new InvalidOperationException(CliHelp.Format(CliHelp.Catalog,
+                    "CLI.Console.NgcCol.NGCCOLInputIsOutsideInput",
+                    filePath,
+                    inputRoot));
             }
         }
         else
@@ -159,8 +169,10 @@ public static class NgcColCommand
             || outputRelative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
             || outputRelative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
         {
-            throw new InvalidOperationException(
-                $"NGC COL output '{candidate}' escapes output root '{outputRoot}'");
+            throw new InvalidOperationException(CliHelp.Format(CliHelp.Catalog,
+                "CLI.Console.NgcCol.NGCCOLOutputEscapesOutputRoot",
+                candidate,
+                outputRoot));
         }
 
         return candidate;

@@ -16,6 +16,7 @@ public static class ThugGameMidletCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input")
         { Description = CliHelp.Get("CLI.Help.ThugGameMidletCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
@@ -33,9 +34,13 @@ public static class ThugGameMidletCommand
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(embeddedAudio);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
             token: token,
-            embeddedAudio: result.GetValue(embeddedAudio))));
+            embeddedAudio: result.GetValue(embeddedAudio)));
+        });
         return command;
     }
 
@@ -194,8 +199,7 @@ public static class ThugGameMidletCommand
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources, item.Write, token);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{embeddedCount}[/] embedded PNGs, [green]{sprites.Sprites.Count}[/] skater sprites and [green]{animations.Count}[/] directional programs ({stepCount} step PNGs).");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ThugGameMidlet.Completed", embeddedCount, sprites.Sprites.Count, animations.Count, stepCount));
             return 0;
 
             void AddJson(string path, string json)
@@ -210,7 +214,7 @@ public static class ThugGameMidletCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException
                                        or ArgumentException or OverflowException or UnauthorizedAccessException)
         {
-            AnsiConsole.MarkupLine($"[red]THUG GameMIDlet export failed:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ThugGameMidlet.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
     }

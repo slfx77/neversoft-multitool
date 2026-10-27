@@ -11,6 +11,7 @@ public static class P8PoseRenderCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.P8PoseRenderCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output") { DefaultValueFactory = _ => "TestOutput/p8-pose-render" };
         var clip = new Option<int>("--clip")
@@ -34,11 +35,15 @@ public static class P8PoseRenderCommand
             command.Options.Add(option);
         }
 
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
             new P8PoseRenderRequest(result.GetValue(clip), result.GetValue(phase), result.GetValue(mirror),
                 result.GetValue(viewport),
                 result.GetValue(playerX), result.GetValue(playerY), result.GetValue(cameraX), result.GetValue(cameraY)),
-            token)));
+            token));
+        });
         return command;
     }
 
@@ -86,8 +91,7 @@ public static class P8PoseRenderCommand
                 json.Position = 0;
                 json.CopyTo(destination);
             }, token);
-            AnsiConsole.MarkupLine(
-                $"Rendered P8 clip [green]{request.ClipId}[/], phase [green]{plan.Pose.Phase}[/], [green]{plan.View.Width}×{plan.View.Height}[/].");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.P8PoseRender.Completed", request.ClipId, plan.Pose.Phase, plan.View.Width, plan.View.Height));
             return 0;
         }
         catch (OperationCanceledException)
@@ -97,7 +101,7 @@ public static class P8PoseRenderCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                        or NotSupportedException or ArgumentException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]P8 pose rendering failed:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.P8PoseRender.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
     }

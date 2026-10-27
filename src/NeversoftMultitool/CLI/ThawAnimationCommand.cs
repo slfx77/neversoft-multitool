@@ -12,6 +12,7 @@ public static class ThawAnimationCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input")
         { Description = CliHelp.Get("CLI.Help.ThawAnimationCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
@@ -32,8 +33,12 @@ public static class ThawAnimationCommand
         command.Options.Add(output);
         command.Options.Add(sequence);
         command.Options.Add(time);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
-            result.GetValue(sequence), result.GetValue(time), token)));
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
+            result.GetValue(sequence), result.GetValue(time), token));
+        });
         return command;
     }
 
@@ -126,8 +131,7 @@ public static class ThawAnimationCommand
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources, item.Write, token);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{animations.Tables.Count}[/] THAW key tables and [green]{poses.Count}[/] numbered skater poses from [green]{sequences.Length}[/] native sequences.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ThawAnimation.Completed", animations.Tables.Count, poses.Count, sequences.Length));
             return 0;
 
             void PlanJson(string name, byte[] bytes)
@@ -149,7 +153,7 @@ public static class ThawAnimationCommand
                                               or UnauthorizedAccessException or
                                               ArgumentException or NotSupportedException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]THAW animation export failed:[/] {Markup.Escape(exception.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ThawAnimation.Failure", Markup.Escape(exception.Message)));
             return 1;
         }
     }

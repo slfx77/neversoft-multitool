@@ -15,6 +15,7 @@ public static partial class GbcGenericSpritesCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcGenericSpritesCommand.Create.input.Help") };
         var context = new Option<int?>("--context") { Description = CliHelp.Get("CLI.Help.GbcGenericSpritesCommand.Create.context.Help") };
         var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.GbcGenericSpritesCommand.Create.output.Help") };
@@ -22,8 +23,12 @@ public static partial class GbcGenericSpritesCommand
         command.Arguments.Add(input);
         command.Options.Add(context);
         command.Options.Add(output);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(context),
-            result.GetValue(output), token)));
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(context),
+            result.GetValue(output), token));
+        });
         return command;
     }
 
@@ -97,7 +102,7 @@ public static partial class GbcGenericSpritesCommand
             foreach (var file in files)
                 SourceSafeOutputFile.WriteTransactionally(file.Path, protection,
                     temporary => File.WriteAllBytes(temporary, file.Bytes), token);
-            AnsiConsole.MarkupLine($"Exported [green]{contexts.Count}[/] generic sprite previews to [green]{Markup.Escape(root)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcGenericSprites.Completed", contexts.Count, Markup.Escape(root)));
             return 0;
 
             void Add(string relative, string kind, byte[] bytes, bool describe = true)
@@ -119,7 +124,7 @@ public static partial class GbcGenericSpritesCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or
                                        UnauthorizedAccessException or NotSupportedException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

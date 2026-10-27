@@ -15,6 +15,7 @@ public static class NgcTexCommand
 
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description =
@@ -37,6 +38,7 @@ public static class NgcTexCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
             var verbose = parseResult.GetValue(verboseOption);
@@ -67,22 +69,24 @@ public static class NgcTexCommand
         }
         else
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Path not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NgcTex.ErrorPathNotFound", Markup.Escape(input)));
             return 1;
         }
 
         if (files.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No GameCube texture files found.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NgcTex.NoGameCubeTextureFilesFound"));
             return 0;
         }
 
         var (supported, unsupported) = FormatProbe.PartitionFiles(files, FormatProbe.ProbeTexture);
         if (unsupported.Count > 0)
         {
-            AnsiConsole.MarkupLine(
-                $"Found [green]{files.Count}[/] files " +
-                $"([green]{supported.Count}[/] supported, [yellow]{unsupported.Count}[/] unsupported)");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.NgcTex.FoundFilesSupportedUnsupported",
+                files.Count,
+                supported.Count,
+                unsupported.Count));
             foreach (var (fileName, reason) in unsupported)
             {
                 AnsiConsole.MarkupLine($"  [yellow]\u26a0[/] {Markup.Escape(fileName)}: {Markup.Escape(reason)}");
@@ -91,13 +95,13 @@ public static class NgcTexCommand
 
         if (supported.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No supported GameCube texture files to process.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NgcTex.NoSupportedGameCubeTextureFilesTo"));
             return 0;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(output);
-        AnsiConsole.MarkupLine($"Processing [green]{supported.Count}[/] GameCube texture file(s)");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NgcTex.ProcessingGameCubeTextureFileS", supported.Count));
 
         // Directory.GetFiles preserves the caller's relative/absolute path form.
         // Keep the root in that same form so mirrored collision paths are truly
@@ -135,7 +139,8 @@ public static class NgcTexCommand
                     {
                         AnsiConsole.MarkupLine(
                             $"  {Markup.Escape(fileName)}: " +
-                            $"[red]{Markup.Escape(result.ErrorMessage ?? "Unknown error")}[/]");
+                            $"[red]{Markup.Escape(result.ErrorMessage ?? CliHelp.Format(CliHelp.Catalog,
+                                "CLI.Console.NgcTex.UnknownError"))}[/]");
                     }
 
                     continue;
@@ -147,9 +152,11 @@ public static class NgcTexCommand
 
                 if (verbose)
                 {
-                    AnsiConsole.MarkupLine(
-                        $"  {Markup.Escape(fileName)}: " +
-                        $"[green]{result.TotalTextures} textures, {written} PNGs[/]");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                        "CLI.Console.NgcTex.TexturesPNGs",
+                        Markup.Escape(fileName),
+                        result.TotalTextures,
+                        written));
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -164,10 +171,13 @@ public static class NgcTexCommand
         }
 
         stopwatch.Stop();
-        AnsiConsole.MarkupLine(
-            $"Converted [green]{converted}[/]/{supported.Count} files " +
-            $"({totalTextures:N0} textures, {failed} failed) " +
-            $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.NgcTex.ConvertedFilesTexturesFailedInS",
+            converted,
+            supported.Count,
+            totalTextures,
+            failed,
+            stopwatch.Elapsed.TotalSeconds));
 
         return failed == 0 ? 0 : 1;
     }

@@ -10,6 +10,7 @@ public static class ColCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.ColCommand.Create.inputArgument.Help")
@@ -35,6 +36,7 @@ public static class ColCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
             var verbose = parseResult.GetValue(verboseOption);
@@ -77,14 +79,13 @@ public static class ColCommand
         }
         else
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Path not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Col.ErrorPathNotFound", Markup.Escape(input)));
             return 1;
         }
 
         if (files.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No COL files found.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Col.NoCOLFilesFound"));
             return 0;
         }
 
@@ -92,9 +93,11 @@ public static class ColCommand
         var (supported, unsupported) = FormatProbe.PartitionFiles(files, FormatProbe.ProbeMesh);
         if (unsupported.Count > 0)
         {
-            AnsiConsole.MarkupLine(
-                $"Found [green]{files.Count}[/] files " +
-                $"([green]{supported.Count}[/] supported, [yellow]{unsupported.Count}[/] unsupported)");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.Col.FoundFilesSupportedUnsupported",
+                files.Count,
+                supported.Count,
+                unsupported.Count));
             foreach (var (fileName, reason) in unsupported)
             {
                 AnsiConsole.MarkupLine($"  [yellow]\u26a0[/] {Markup.Escape(fileName)}: {Markup.Escape(reason)}");
@@ -105,11 +108,11 @@ public static class ColCommand
 
         if (files.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No supported COL files to process.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Col.NoSupportedCOLFilesToProcess"));
             return isSingleFile ? 1 : 0;
         }
 
-        AnsiConsole.MarkupLine($"Found [green]{files.Count}[/] COL file(s)");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Col.FoundCOLFileS", files.Count));
         return MeshExportCliOptions.ExportFiles(
             files,
             output,

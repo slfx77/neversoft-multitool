@@ -9,6 +9,7 @@ public static class PsxAnimDumpCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.PsxAnimDumpCommand.Create.inputArgument.Help")
@@ -55,6 +56,7 @@ public static class PsxAnimDumpCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var presentation = CliHelp.Use(strings);
             var input = parseResult.GetValue(inputArgument)!;
             var bytes = parseResult.GetValue(bytesOption);
             var anim = parseResult.GetValue(animOption);
@@ -87,10 +89,12 @@ public static class PsxAnimDumpCommand
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        using var presentation = CliHelp.Use(CliHelp.Catalog);
 
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimDump.MissingInput",
+                Markup.Escape(input)));
             return 1;
         }
 
@@ -111,15 +115,14 @@ public static class PsxAnimDumpCommand
             // this is the one place the PSX format carries animation names.
             if (PsxMeshFile.TryGetChunk(data, PsxMeshFile.SpriteAnimChunkTag, out var spriteOffset, out _))
             {
-                AnsiConsole.MarkupLine(
-                    "[grey]No mesh data; walking the tagged 0x45 sprite/effect anim table.[/]");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimDump.WalkingSpriteTable"));
                 AnsiConsole.MarkupLine(
                     "\n[bold underline]Layer 2[/] [grey]— named anim packet (chunk 0x45)[/]");
                 PsxAnimDumpWalker.TryWalkAnimPacket(data, spriteOffset, 0, true);
                 return 0;
             }
 
-            AnsiConsole.MarkupLine("[red]No mesh data — cannot locate post-mesh region.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimDump.NoMeshRegion"));
             return 1;
         }
 
@@ -150,7 +153,8 @@ public static class PsxAnimDumpCommand
         cancellationToken.ThrowIfCancellationRequested();
         if (boundary <= 0 || boundary >= data.Length)
         {
-            AnsiConsole.MarkupLine($"[red]Boundary detection failed (= {boundary}).[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimDump.BoundaryFailure",
+                boundary));
             return 1;
         }
 
@@ -160,7 +164,7 @@ public static class PsxAnimDumpCommand
 
         if (trailing < 16)
         {
-            AnsiConsole.MarkupLine("[yellow]Less than 16 trailing bytes — likely no anim block in this file.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimDump.ShortTrailingRegion"));
             return 0;
         }
 
@@ -197,8 +201,8 @@ public static class PsxAnimDumpCommand
         {
             if ((uint)animIndex >= (uint)hierResult.NumStreams)
             {
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] Animation index {animIndex} is outside 0..{hierResult.NumStreams - 1}.");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimDump.AnimationRange",
+                    animIndex, hierResult.NumStreams - 1));
                 return 1;
             }
 
@@ -209,11 +213,11 @@ public static class PsxAnimDumpCommand
         }
         else
         {
-            AnsiConsole.MarkupLine("\n[yellow]Layer 4 skipped: hierarchy not located.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimDump.HierarchyNotLocated"));
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        AnsiConsole.MarkupLine("\n[grey]Done. Iterate the heuristic if any layer looks wrong.[/]");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimDump.Complete"));
         cancellationToken.ThrowIfCancellationRequested();
         return 0;
     }

@@ -37,7 +37,9 @@ internal static class PsxAnimExportRunner
 
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.PsxAnimExportRunner.ErrorFileNotFound",
+                Markup.Escape(input)));
             return 1;
         }
 
@@ -48,15 +50,13 @@ internal static class PsxAnimExportRunner
         cancellationToken.ThrowIfCancellationRequested();
         if (psxFile == null)
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] PSX file has no parseable mesh data.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.PsxAnimExportRunner.ErrorPSXFileHasNoParseable"));
             return 1;
         }
 
         if (!psxFile.HasHierarchy)
         {
-            AnsiConsole.MarkupLine(
-                "[yellow]Warning:[/] PSX file is not a hierarchical character - " +
-                "animations are only valid for character models.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.PsxAnimExportRunner.WarningPSXFileIsNotA"));
         }
 
         FileSystemAssetSource? externalSource = null;
@@ -64,8 +64,9 @@ internal static class PsxAnimExportRunner
         {
             if (!File.Exists(animSourcePath))
             {
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] Animation source not found: {Markup.Escape(animSourcePath)}");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                    "CLI.Console.PsxAnimExportRunner.ErrorAnimationSourceNotFound",
+                    Markup.Escape(animSourcePath)));
                 return 1;
             }
 
@@ -77,15 +78,13 @@ internal static class PsxAnimExportRunner
         cancellationToken.ThrowIfCancellationRequested();
         if ((embeddedBank == null || embeddedBank.AnimFile.Entries.Count == 0) && externalSource == null)
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] No recognizable animation table in this PSX file.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.PsxAnimExportRunner.ErrorNoRecognizableAnimationTableIn"));
             return 1;
         }
 
         if (!string.IsNullOrWhiteSpace(animName) && externalSource != null)
         {
-            AnsiConsole.MarkupLine(
-                "[yellow]Warning:[/] --name is ignored when --anim-source is used; " +
-                "bank prefixes are required to avoid duplicate animation names.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.PsxAnimExportRunner.WarningNameIsIgnoredWhenAnim"));
         }
 
         var banks =
@@ -105,17 +104,19 @@ internal static class PsxAnimExportRunner
             cancellationToken.ThrowIfCancellationRequested();
             if (externalBank == null)
             {
-                AnsiConsole.MarkupLine(
-                    "[red]Error:[/] No recognizable animation table in animation source: " +
-                    Markup.Escape(animSourcePath!));
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                    "CLI.Console.PsxAnimExportRunner.ErrorNoRecognizableAnimationTableIn2",
+                    Markup.Escape(animSourcePath!)));
                 return 1;
             }
 
             if (!externalBank.MatchesTargetBoneCount)
             {
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] Animation source has {externalBank.BoneCount} bones; " +
-                    $"character has {targetBoneCount}: {Markup.Escape(animSourcePath!)}");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                    "CLI.Console.PsxAnimExportRunner.ErrorAnimationSourceHasBonesCharacter",
+                    externalBank.BoneCount,
+                    targetBoneCount,
+                    Markup.Escape(animSourcePath!)));
                 return 1;
             }
 
@@ -124,14 +125,15 @@ internal static class PsxAnimExportRunner
             cancellationToken.ThrowIfCancellationRequested();
             if (remap is { IsIdentity: false })
             {
-                AnsiConsole.MarkupLine(
-                    $"[grey]external bone remap:[/] {remap.RemappedCount} " +
-                    "source PSH slot(s) reordered for target character.");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                    "CLI.Console.PsxAnimExportRunner.ExternalBoneRemapSourcePSHSlot",
+                    remap.RemappedCount));
             }
             else if (verbose && remap == null && remapDiagnostic != null)
             {
-                AnsiConsole.MarkupLine(
-                    $"[grey]external bone remap:[/] not applied ({Markup.Escape(remapDiagnostic)}).");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                    "CLI.Console.PsxAnimExportRunner.ExternalBoneRemapNotApplied",
+                    Markup.Escape(remapDiagnostic)));
             }
 
             var translationParents = PsxAnimationBank.TryBuildSourceParentIndices(
@@ -139,9 +141,8 @@ internal static class PsxAnimExportRunner
             cancellationToken.ThrowIfCancellationRequested();
             if (verbose)
             {
-                AnsiConsole.MarkupLine(translationParents != null
-                    ? "[grey]source hierarchy:[/] bank parent table attached for translation composition."
-                    : $"[grey]source hierarchy:[/] unavailable for {Markup.Escape(externalBank.Source.DisplayName)}.");
+                AnsiConsole.MarkupLine(translationParents != null ? CliHelp.Markup(CliHelp.Catalog,
+                    "CLI.Console.PsxAnimExportRunner.SourceHierarchyBankParentTableAttached") : CliHelp.Markup(CliHelp.Catalog, "CLI.Console.PsxAnimExportRunner.SourceHierarchyUnavailableFor", Markup.Escape(externalBank.Source.DisplayName)));
             }
 
             banks.Add((
@@ -190,10 +191,9 @@ internal static class PsxAnimExportRunner
         cancellationToken.ThrowIfCancellationRequested();
         if (decoded.Count == 0)
         {
-            AnsiConsole.MarkupLine(
-                animIndex >= 0
-                    ? $"[red]Error:[/] Animation index {animIndex} out of range for all active banks."
-                    : "[red]Error:[/] No animations decoded successfully.");
+            AnsiConsole.MarkupLine(animIndex >= 0 ? CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.PsxAnimExportRunner.ErrorAnimationIndexOutOfRange",
+                animIndex) : CliHelp.Markup(CliHelp.Catalog, "CLI.Console.PsxAnimExportRunner.ErrorNoAnimationsDecodedSuccessfully"));
             return 1;
         }
 
@@ -231,7 +231,7 @@ internal static class PsxAnimExportRunner
 
         if (result.OutputPaths.Count == 0)
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] Animation export produced no output.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.PsxAnimExportRunner.ErrorAnimationExportProducedNoOutput"));
             return 1;
         }
 
@@ -263,14 +263,19 @@ internal static class PsxAnimExportRunner
             transMode = opts.AbsoluteTranslation ? "absolute" : "delta";
         }
 
-        AnsiConsole.MarkupLine(
-            $"[green]Wrote[/] {Markup.Escape(emittedPaths)}  " +
-            $"triangles={result.Triangles:N0}  animations={decoded.Count}  fps={opts.Fps:F1}  " +
-            $"compose={opts.RotationCompose}  rot={(opts.SkipRotation ? "off" : "on")}  " +
-            $"trans={transStatus}  transDivScale={opts.TranslationDivisorScale:F3}  " +
-            $"transMode={transMode}  " +
-            $"skeleton={FormatSkeletonMode(flatSkeleton, flatBoneFilter)}  " +
-            $"rotScale={opts.RotationScale:F3}");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.PsxAnimExportRunner.WroteTrianglesAnimationsFpsComposeRot",
+            Markup.Escape(emittedPaths),
+            result.Triangles,
+            decoded.Count,
+            opts.Fps,
+            opts.RotationCompose,
+            (opts.SkipRotation ? "off" : "on"),
+            transStatus,
+            opts.TranslationDivisorScale,
+            transMode,
+            FormatSkeletonMode(flatSkeleton, flatBoneFilter),
+            opts.RotationScale));
 
         cancellationToken.ThrowIfCancellationRequested();
         return 0;
@@ -287,10 +292,7 @@ internal static class PsxAnimExportRunner
 
         if (bank.AnimFile.Layout == PsxAnimLayoutVariant.DirectMatrix)
         {
-            AnsiConsole.MarkupLine(
-                "[grey]Note:[/] v1 (0x2A) char files store rotation matrices directly. " +
-                "Some prototype/test files (e.g. hawk2.psx) ship rest poses rotated ~180 degrees from " +
-                "the obj.Position bind - pass [bold]--no-rot[/] to preview the bind pose only.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.PsxAnimExportRunner.NoteV10x2ACharFilesStore"));
         }
     }
 
@@ -313,9 +315,10 @@ internal static class PsxAnimExportRunner
                 continue;
             }
 
-            AnsiConsole.MarkupLine(
-                $"  [yellow]{Markup.Escape(diagnostic.Name)}: decode failed " +
-                $"({Markup.Escape(diagnostic.Error ?? "unknown error")})[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.PsxAnimExportRunner.DecodeFailed",
+                Markup.Escape(diagnostic.Name),
+                Markup.Escape(diagnostic.Error ?? CliHelp.Format(CliHelp.Catalog, "CLI.Console.PsxAnimExportRunner.UnknownError"))));
         }
     }
 

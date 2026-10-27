@@ -12,6 +12,7 @@ public static class PgAnimationCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.PgAnimationCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output") { DefaultValueFactory = _ => "TestOutput/pg-animation" };
         var area = new Option<int>("--area") { Required = true, Description = CliHelp.Get("CLI.Help.PgAnimationCommand.Create.area.Help") };
@@ -40,6 +41,7 @@ public static class PgAnimationCommand
 
         command.SetAction((result, token) =>
         {
+            using var catalogScope = CliHelp.Use(strings);
             try
             {
                 var selected = new Options(result.GetValue(area), result.GetValue(node), result.GetValue(speed),
@@ -50,7 +52,7 @@ public static class PgAnimationCommand
             catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException
                                            or InvalidDataException)
             {
-                AnsiConsole.MarkupLine($"[red]PG animation failed:[/] {Markup.Escape(ex.Message)}");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.PgAnimation.Failure", Markup.Escape(ex.Message)));
                 return Task.FromResult(1);
             }
         });
@@ -209,8 +211,7 @@ public static class PgAnimationCommand
                 json.Position = 0;
                 json.CopyTo(destination);
             }, token);
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{frames.Count}[/] timed PG sprites with authored path positions and complete native timing metadata.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.PgAnimation.Completed", frames.Count));
             return 0;
         }
         catch (OperationCanceledException)
@@ -220,7 +221,7 @@ public static class PgAnimationCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                        or NotSupportedException or ArgumentException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]PG animation failed:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.PgAnimation.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
     }

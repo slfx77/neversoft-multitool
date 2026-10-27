@@ -22,6 +22,7 @@ public static class ZodiacAnimationCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.input.Help") };
         var archive = new Argument<string>("archive") { Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.archive.Help") };
         var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.ZodiacAnimationCommand.Create.output.Help") };
@@ -63,12 +64,16 @@ public static class ZodiacAnimationCommand
             command.Options.Add(option);
         }
 
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(archive)!,
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(archive)!,
             result.GetValue(output), result.GetValue(index), result.GetValue(clip), result.GetValue(updates)!,
             result.GetValue(mode), result.GetValue(step), result.GetValue(start), result.GetValue(end),
             result.GetValue(turn),
             result.GetValue(target), result.GetValue(origin), result.GetValue(counters), result.GetValue(outfit),
-            result.GetValue(board), token)));
+            result.GetValue(board), token));
+        });
         return command;
     }
 
@@ -229,10 +234,8 @@ public static class ZodiacAnimationCommand
                 return JsonSerializer.SerializeToUtf8Bytes(manifest, ZodiacAnimationJsonContext.Default.Manifest);
             });
             ZodiacActorSceneCommand.PublishOutputs(planned, protectedSources, token);
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{timeline.Samples.Length}[/] native update samples and [green]{distinct.Length}[/] distinct pose GLBs to [green]{Markup.Escape(root)}[/]");
-            AnsiConsole.MarkupLine(
-                "[grey]Sample order and source 8.8 update states are in the manifest; no wall-clock playback rate is assigned.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ZodiacAnimation.Completed", timeline.Samples.Length, distinct.Length, Markup.Escape(root)));
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ZodiacAnimation.Guidance"));
             return 0;
 
             void Add(string relative, Func<byte[]> content)
@@ -250,7 +253,7 @@ public static class ZodiacAnimationCommand
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
                                        or ArgumentException or NotSupportedException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

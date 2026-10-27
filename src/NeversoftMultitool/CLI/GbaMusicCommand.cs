@@ -17,6 +17,7 @@ public static class GbaMusicCommand
     /// <returns>The command bound to portable song conversion.</returns>
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.GbaMusicCommand.Create.inputArgument.Help")
@@ -39,6 +40,7 @@ public static class GbaMusicCommand
         command.Options.Add(verboseOption);
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var catalogScope = CliHelp.Use(strings);
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
@@ -65,7 +67,7 @@ public static class GbaMusicCommand
     {
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.FileNotFound", Markup.Escape(input)));
             return 1;
         }
 
@@ -76,14 +78,14 @@ public static class GbaMusicCommand
         }
         catch (IOException ex)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
 
         var banner = GbaGaxMusic.GetBanner(rom);
         if (banner == null)
         {
-            AnsiConsole.MarkupLine("[red]Not a GAX Sound Engine ROM[/] (engine signature not found)");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaMusic.InvalidInput"));
             return 1;
         }
 
@@ -91,11 +93,11 @@ public static class GbaMusicCommand
         var headers = GbaGaxMusic.FindSongHeaders(rom);
         if (headers.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No structurally valid GAX songs found[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaMusic.EmptyInput"));
             return 0;
         }
 
-        AnsiConsole.MarkupLine($"Found [green]{headers.Count}[/] songs");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaMusic.Found", headers.Count));
         var dir = outputDir ?? Path.Combine("TestOutput", Path.GetFileNameWithoutExtension(input) + "-gax-music");
         Directory.CreateDirectory(dir);
 
@@ -136,11 +138,8 @@ public static class GbaMusicCommand
             }
         }, cancellationToken);
 
-        AnsiConsole.MarkupLine($"Rendered [green]{rendered}[/] songs to [green]{Markup.Escape(dir)}[/]");
-        AnsiConsole.MarkupLine(
-            "[grey]Source timbre: instrument PCM waves, envelopes, vibrato and the songs' own tempo. "
-            + "The GAX 1.99 path is frame/reference validated; GAX 2/3 are structurally "
-            + "ported and have not yet been emulator-byte-compared.[/]");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaMusic.Completed", rendered, Markup.Escape(dir)));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaMusic.Guidance"));
         return 0;
     }
 }

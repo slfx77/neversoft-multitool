@@ -18,6 +18,7 @@ public static class GbaLevelEntitiesCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.GbaLevelEntitiesCommand.Create.inputArgument.Help")
@@ -39,6 +40,7 @@ public static class GbaLevelEntitiesCommand
         command.Options.Add(verboseOption);
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var catalogScope = CliHelp.Use(strings);
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
@@ -52,7 +54,7 @@ public static class GbaLevelEntitiesCommand
     {
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.FileNotFound", Markup.Escape(input)));
             return 1;
         }
 
@@ -63,14 +65,14 @@ public static class GbaLevelEntitiesCommand
         }
         catch (IOException ex)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
 
         var records = GbaLevelEntityTable.FindLevelRecordOffsets(rom);
         if (records.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No THPS2 GBA level/entity table found in this ROM.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaLevelEntities.EmptyInput"));
             return 0;
         }
 
@@ -175,12 +177,8 @@ public static class GbaLevelEntitiesCommand
 
         File.WriteAllText(target, json);
 
-        AnsiConsole.MarkupLine(
-            $"Inspected {records.Count} level record(s), {total} entity record(s) "
-            + $"→ {Markup.Escape(target)}");
-        AnsiConsole.MarkupLine(
-            "[grey]Structure only: the record fields are read, not decoded, and no "
-            + "geometry is emitted from them.[/]");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaLevelEntities.Completed", records.Count, total, Markup.Escape(target)));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaLevelEntities.Guidance"));
         return 0;
     }
 }

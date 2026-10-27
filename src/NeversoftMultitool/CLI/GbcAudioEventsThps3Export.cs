@@ -139,8 +139,7 @@ internal static class GbcAudioEventsThps3Export
                 temporary => File.WriteAllBytes(temporary, file.Bytes), token);
         }
 
-        AnsiConsole.MarkupLine(
-            $"Exported [green]{eventCount}[/] untimed THPS3 register events over [green]{updates}[/] explicit driver updates to [green]{Markup.Escape(root)}[/]");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcAudioEventsThps3Export.Completed", eventCount, updates, Markup.Escape(root)));
         return 0;
 
         void Add(string name, byte[] bytes)

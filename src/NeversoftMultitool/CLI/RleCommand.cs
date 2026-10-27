@@ -13,6 +13,7 @@ public static class RleCommand
     /// <returns>The unchanged CLI contract with command-scoped cleanup retry before a subsequent invocation.</returns>
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.RleCommand.Create.inputArgument.Help")
@@ -43,6 +44,7 @@ public static class RleCommand
         var pendingRetirements = new ConcurrentDictionary<IAsyncDisposable, byte>(ReferenceEqualityComparer.Instance);
         command.SetAction(async (parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             await RetryPendingRetirementsAsync(pendingRetirements, cancellationToken).ConfigureAwait(false);
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
@@ -77,8 +79,7 @@ public static class RleCommand
 
         if (!Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Directory not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Rle.ErrorDirectoryNotFound", Markup.Escape(input)));
             return 1;
         }
 
@@ -88,8 +89,7 @@ public static class RleCommand
 
         if (rleFiles.Length == 0)
         {
-            AnsiConsole.MarkupLine(
-                "[yellow]No supported bitmap files found in the specified directory.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Rle.NoSupportedBitmapFilesFoundIn"));
             return 0;
         }
 
@@ -99,9 +99,9 @@ public static class RleCommand
 
         Directory.CreateDirectory(output);
         var autoDetect = width == 0;
-        AnsiConsole.MarkupLine(autoDetect
-            ? $"Found [green]{rleFiles.Length}[/] bitmap file(s), width=auto"
-            : $"Found [green]{rleFiles.Length}[/] bitmap file(s), width={width}px");
+        AnsiConsole.MarkupLine(autoDetect ? CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.Rle.FoundBitmapFileSWidthAuto",
+            rleFiles.Length) : CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Rle.FoundBitmapFileSWidthPx", rleFiles.Length, width));
 
         var stopwatch = Stopwatch.StartNew();
         var converted = 0;
@@ -123,8 +123,10 @@ public static class RleCommand
 
                 if (verbose)
                 {
-                    var autoTag = result.WidthAutoDetected ? " (auto)" : "";
-                    var mipTag = result.LevelsWritten > 1 ? $" +{result.LevelsWritten - 1} mip" : "";
+                    var autoTag = result.WidthAutoDetected ? CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Rle.Auto") : "";
+                    var mipTag = result.LevelsWritten > 1 ? CliHelp.Markup(CliHelp.Catalog,
+                        "CLI.Console.Rle.Mip",
+                        result.LevelsWritten - 1) : "";
                     AnsiConsole.MarkupLine(
                         $"  {Markup.Escape(filename)}: " +
                         $"[green]{result.Width}x{result.Height}[/]{autoTag}{mipTag}");
@@ -135,16 +137,20 @@ public static class RleCommand
                 failed++;
                 if (verbose)
                 {
-                    AnsiConsole.MarkupLine(
-                        $"  {Markup.Escape(filename)}: " +
-                        $"[red]error: {Markup.Escape(result.ErrorMessage ?? string.Empty)}[/]");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                        "CLI.Console.Rle.Error",
+                        Markup.Escape(filename),
+                        Markup.Escape(result.ErrorMessage ?? string.Empty)));
                 }
             }
         }
 
         stopwatch.Stop();
-        AnsiConsole.MarkupLine(
-            $"Converted [green]{converted}[/]/{rleFiles.Length} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.Rle.ConvertedFilesInS",
+            converted,
+            rleFiles.Length,
+            stopwatch.Elapsed.TotalSeconds));
 
         return failed > 0 ? 1 : 0;
     }

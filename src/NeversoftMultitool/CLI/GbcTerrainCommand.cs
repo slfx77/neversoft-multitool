@@ -17,6 +17,7 @@ public static partial class GbcTerrainCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcTerrainCommand.Create.input.Help") };
         var level = new Option<int?>("--level") { Description = CliHelp.Get("CLI.Help.GbcTerrainCommand.Create.level.Help") };
         var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.GbcTerrainCommand.Create.output.Help") };
@@ -24,8 +25,12 @@ public static partial class GbcTerrainCommand
         command.Arguments.Add(input);
         command.Options.Add(level);
         command.Options.Add(output);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(level),
-            result.GetValue(output), token)));
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(level),
+            result.GetValue(output), token));
+        });
         return command;
     }
 
@@ -75,13 +80,13 @@ public static partial class GbcTerrainCommand
             plan.Add("gbc-terrain-manifest.json", GbcAudioEventsCommand.SerializeBounded(manifest,
                 GbcTerrainJsonContext.Default.Manifest, ExportByteLimit - plan.TotalBytes));
             plan.Publish();
-            AnsiConsole.MarkupLine($"Exported [green]{levels.Count}[/] terrain levels and [green]{plan.Sources.Count}[/] source ranges to [green]{Markup.Escape(root)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcTerrain.Completed", levels.Count, plan.Sources.Count, Markup.Escape(root)));
             return 0;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or
                                        UnauthorizedAccessException or NotSupportedException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

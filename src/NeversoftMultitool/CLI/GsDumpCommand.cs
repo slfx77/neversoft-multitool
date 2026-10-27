@@ -9,6 +9,7 @@ public static class GsDumpCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.GsDumpCommand.Create.inputArgument.Help")
@@ -121,7 +122,9 @@ public static class GsDumpCommand
         command.Options.Add(dumpVerticesOption);
 
         command.SetAction((parseResult, cancellationToken) =>
-            Task.FromResult(Execute(
+        {
+            using var presentation = CliHelp.Use(strings);
+            return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(outputOption)!,
                 parseResult.GetValue(pngOption),
@@ -142,7 +145,8 @@ public static class GsDumpCommand
                 parseResult.GetValue(dumpVramRegionOption),
                 parseResult.GetValue(dumpFbpBuffersOption),
                 parseResult.GetValue(dumpVerticesOption),
-                cancellationToken)));
+                cancellationToken));
+        });
 
         return command;
     }
@@ -171,11 +175,12 @@ public static class GsDumpCommand
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        using var presentation = CliHelp.Use(CliHelp.Catalog);
 
         if (!File.Exists(input) && !Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Input not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.GsDump.MissingInput",
+                Markup.Escape(input)));
             return 1;
         }
 
@@ -184,32 +189,31 @@ public static class GsDumpCommand
         cancellationToken.ThrowIfCancellationRequested();
         if (files.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No raw .gs dump files found.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.GsDump.NoDumps"));
             return 0;
         }
 
         if (pngPath != null && files.Count > 1)
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] --png can only be used when auditing a single dump.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.GsDump.PngSingleInput"));
             return 1;
         }
 
         if (maxDumps is <= 0)
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] --max-dumps must be positive when provided.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.GsDump.PositiveMaximum"));
             return 1;
         }
 
         if (!probeFbp.HasValue && probeX.HasValue != probeY.HasValue)
         {
-            AnsiConsole.MarkupLine(
-                "[red]Error:[/] --probe-x and --probe-y must both be provided unless --probe-fbp is set.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.GsDump.ProbePair"));
             return 1;
         }
 
         if ((probeX.HasValue || probeY.HasValue || probeFbp.HasValue || probeOut != null) && files.Count > 1)
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] probe options require auditing a single dump.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.GsDump.ProbeSingleInput"));
             return 1;
         }
 
@@ -225,9 +229,8 @@ public static class GsDumpCommand
             foreach (var stem in duplicateStems)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] Multiple GS dump inputs map to output stem " +
-                    $"[green]{Markup.Escape(stem)}[/]");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.GsDump.DuplicateStem",
+                    Markup.Escape(stem)));
             }
 
             return 1;
@@ -235,7 +238,8 @@ public static class GsDumpCommand
 
         cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(output);
-        AnsiConsole.MarkupLine($"Found [green]{files.Count}[/] raw GS dump(s)");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.GsDump.Found",
+            files.Count));
 
         var failed = 0;
         foreach (var file in files)
@@ -281,13 +285,16 @@ public static class GsDumpCommand
         cancellationToken.ThrowIfCancellationRequested();
         if (failed == 0)
         {
-            AnsiConsole.MarkupLine(
-                $"GS dump audit complete: [green]{files.Count}[/] succeeded -> {Markup.Escape(output)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.GsDump.Complete",
+                files.Count, Markup.Escape(output)));
             return 0;
         }
 
         AnsiConsole.MarkupLine(
-            $"GS dump audit complete: [green]{files.Count - failed}[/] succeeded, [red]{failed}[/] failed -> {Markup.Escape(output)}");
+            CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.GsDump.PartialComplete",
+                files.Count - failed,
+                failed,
+                Markup.Escape(output)));
         return 1;
     }
 
@@ -471,8 +478,8 @@ public static class GsDumpCommand
             var parts = spec.Split(':');
             if (parts.Length != 5)
             {
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] --dump-vram-region spec '{Markup.Escape(spec)}' must be TBP:FBW:PSM:W:H");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.GsDump.VramRegionFormat",
+                    Markup.Escape(spec)));
                 continue;
             }
 
@@ -480,8 +487,8 @@ public static class GsDumpCommand
                 !TryParseUInt(parts[2], out var psm) || !int.TryParse(parts[3], out var w) ||
                 !int.TryParse(parts[4], out var h))
             {
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] --dump-vram-region spec '{Markup.Escape(spec)}' has invalid numeric fields");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.GsDump.VramRegionNumbers",
+                    Markup.Escape(spec)));
                 continue;
             }
 

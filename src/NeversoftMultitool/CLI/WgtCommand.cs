@@ -10,6 +10,7 @@ public static class WgtCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.WgtCommand.Create.inputArgument.Help")
@@ -31,11 +32,14 @@ public static class WgtCommand
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
         command.SetAction((parseResult, cancellationToken) =>
-            Task.FromResult(Execute(
+        {
+            using var localization = CliHelp.Use(catalog);
+            return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(outputOption)!,
                 parseResult.GetValue(verboseOption),
-                cancellationToken)));
+                cancellationToken));
+        });
 
         return command;
     }
@@ -50,7 +54,7 @@ public static class WgtCommand
 
         if (!File.Exists(input) && !Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Input does not exist: {Markup.Escape(input)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Wgt.InputDoesNotExist", Markup.Escape(input)));
             return 1;
         }
 
@@ -61,13 +65,13 @@ public static class WgtCommand
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            AnsiConsole.MarkupLine($"[red]Failed to enumerate WGT input: {Markup.Escape(ex.Message)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Wgt.FailedToEnumerateWGTInput", Markup.Escape(ex.Message)));
             return 1;
         }
 
         if (files.Length == 0)
         {
-            AnsiConsole.MarkupLine("[red]No supported .wgt.ps2 or .wgt.xbx files found.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Wgt.NoSupportedWgtPs2OrWgt"));
             return 1;
         }
 
@@ -83,7 +87,7 @@ public static class WgtCommand
             {
                 if (!TryGetPlatform(file, out var platform))
                 {
-                    throw new InvalidDataException("Unsupported WGT platform suffix");
+                    throw new InvalidDataException(CliHelp.Format(CliHelp.Catalog, "CLI.Console.Wgt.UnsupportedWGTPlatformSuffix"));
                 }
 
                 var document = CutsceneWeightMapFile.Parse(File.ReadAllBytes(file), platform);
@@ -110,10 +114,13 @@ public static class WgtCommand
         }
 
         stopwatch.Stop();
-        AnsiConsole.MarkupLine(
-            $"Parsed [green]{parsed}[/]/{files.Length} WGT files " +
-            $"({totalVertices} mesh-scaling vertices) in {stopwatch.Elapsed.TotalSeconds:F2}s" +
-            (errors == 0 ? string.Empty : $" ([red]{errors} errors[/])"));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.Wgt.ParsedWGTFilesMeshScalingVertices",
+            parsed,
+            files.Length,
+            totalVertices,
+            stopwatch.Elapsed.TotalSeconds,
+            errors == 0 ? string.Empty : CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Wgt.Errors", errors)));
         return errors == 0 ? 0 : 1;
     }
 
@@ -172,8 +179,10 @@ public static class WgtCommand
                 || relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
                 || relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
             {
-                throw new InvalidOperationException(
-                    $"WGT input '{filePath}' is outside input root '{inputRoot}'");
+                throw new InvalidOperationException(CliHelp.Format(CliHelp.Catalog,
+                    "CLI.Console.Wgt.WGTInputIsOutsideInputRoot",
+                    filePath,
+                    inputRoot));
             }
         }
         else
@@ -195,8 +204,10 @@ public static class WgtCommand
             || outputRelative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
             || outputRelative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
         {
-            throw new InvalidOperationException(
-                $"WGT output '{candidate}' escapes output root '{outputRoot}'");
+            throw new InvalidOperationException(CliHelp.Format(CliHelp.Catalog,
+                "CLI.Console.Wgt.WGTOutputEscapesOutputRoot",
+                candidate,
+                outputRoot));
         }
 
         return candidate;

@@ -21,6 +21,7 @@ public static class NdsTextureCommand
     /// <returns>The command whose handler retains cancellation at each container-entry boundary.</returns>
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.NdsTextureCommand.Create.inputArgument.Help")
@@ -37,6 +38,7 @@ public static class NdsTextureCommand
         command.Options.Add(verboseOption);
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
@@ -60,15 +62,14 @@ public static class NdsTextureCommand
     {
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Input not found:[/] {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NdsTexture.InputNotFound", Markup.Escape(input)));
             return 1;
         }
 
         using var container = NdsContainer.Open(input);
         if (container == null)
         {
-            AnsiConsole.MarkupLine(
-                "[red]No GOB container found.[/] Pass a DS cart (.nds) or a .gob beside its .gfc.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NdsTexture.NoGOBContainerFoundPassA"));
             return 1;
         }
 
@@ -123,7 +124,10 @@ public static class NdsTextureCommand
         {
             if (verbose)
             {
-                AnsiConsole.MarkupLine($"  [yellow]skip[/] {texture.PixelId:x8}: {Markup.Escape(error.Message)}");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                    "CLI.Console.NdsTexture.Skip",
+                    texture.PixelId,
+                    Markup.Escape(error.Message)));
             }
         }
 
@@ -159,10 +163,12 @@ public static class NdsTextureCommand
             skipped += result.Unsupported;
         }
 
-        AnsiConsole.MarkupLine(
-            $"Decoded [green]{written}[/] textures from [green]{banks}[/] banks" +
-            (missing > 0 ? $", [yellow]{missing}[/] missing texel blobs" : "") +
-            (skipped > 0 ? $", [yellow]{skipped}[/] unsupported" : ""));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.NdsTexture.DecodedTexturesFromBanks",
+            written,
+            banks,
+            missing > 0 ? CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NdsTexture.MissingTexelBlobs", missing) : "",
+            skipped > 0 ? CliHelp.Markup(CliHelp.Catalog, "CLI.Console.NdsTexture.Unsupported", skipped) : ""));
         return written > 0 ? 0 : 1;
     }
 }

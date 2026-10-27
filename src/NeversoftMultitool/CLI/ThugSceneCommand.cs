@@ -19,6 +19,7 @@ public static class ThugSceneCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ThugSceneCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
@@ -32,8 +33,12 @@ public static class ThugSceneCommand
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(tick);
-        command.SetAction((result, cancellationToken) => Task.FromResult(
-            Execute(result.GetValue(input)!, result.GetValue(output)!, result.GetValue(tick), cancellationToken)));
+        command.SetAction((result, cancellationToken) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(
+            Execute(result.GetValue(input)!, result.GetValue(output)!, result.GetValue(tick), cancellationToken));
+        });
         return command;
     }
 
@@ -71,8 +76,7 @@ public static class ThugSceneCommand
                     JsonSerializer.Serialize(manifest, ThugSceneJsonContext.Default.ThugSceneManifest));
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{file.Levels.Count}[/] authored level scenes with [green]{file.Levels.Sum(level => level.Objects.Count)}[/] object records. See scene.json for preview limits.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ThugScene.Completed", file.Levels.Count, file.Levels.Sum(level => level.Objects.Count)));
             return 0;
         }
         catch (OperationCanceledException)
@@ -82,7 +86,7 @@ public static class ThugSceneCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException
                                        or ArgumentException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]THUG scene export failed:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ThugScene.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
     }

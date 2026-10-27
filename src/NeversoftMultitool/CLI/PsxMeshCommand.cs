@@ -8,6 +8,7 @@ public static class PsxMeshCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.PsxMeshCommand.Create.inputArgument.Help")
@@ -33,6 +34,7 @@ public static class PsxMeshCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             cancellationToken.ThrowIfCancellationRequested();
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
@@ -72,19 +74,18 @@ public static class PsxMeshCommand
         }
         else
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Path not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.PsxMesh.ErrorPathNotFound", Markup.Escape(input)));
             return 1;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
         if (psxFiles.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No .psx files found.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.PsxMesh.NoPsxFilesFound"));
             return 0;
         }
 
-        AnsiConsole.MarkupLine($"Found [green]{psxFiles.Count}[/] PSX file(s)");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.PsxMesh.FoundPSXFileS", psxFiles.Count));
         cancellationToken.ThrowIfCancellationRequested();
         return MeshExportCliOptions.ExportFiles(
             psxFiles,
