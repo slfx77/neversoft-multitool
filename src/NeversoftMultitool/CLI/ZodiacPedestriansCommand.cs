@@ -13,6 +13,7 @@ public static class ZodiacPedestriansCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ZodiacPedestriansCommand.Create.input.Help") };
         var archive = new Argument<string>("archive") { Description = CliHelp.Get("CLI.Help.ZodiacPedestriansCommand.Create.archive.Help") };
         var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.ZodiacPedestriansCommand.Create.output.Help") };
@@ -39,9 +40,13 @@ public static class ZodiacPedestriansCommand
             command.Options.Add(option);
         }
 
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(archive)!,
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(archive)!,
             result.GetValue(output), result.GetValue(config), result.GetValue(clip), result.GetValue(updates),
-            result.GetValue(step), token)));
+            result.GetValue(step), token));
+        });
         return command;
     }
 
@@ -178,8 +183,7 @@ public static class ZodiacPedestriansCommand
                 return bytes;
             });
             ZodiacActorSceneCommand.PublishOutputs(planned, sources, token, 128L * 1024 * 1024);
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{images.Count}[/] pedestrian sprites and [green]{timeline?.Samples.Count ?? 0}[/] explicit update samples to [green]{Markup.Escape(root)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ZodiacPedestrians.Completed", images.Count, timeline?.Samples.Count ?? 0, Markup.Escape(root)));
             return 0;
 
             void Add(string relative, Func<byte[]> content)
@@ -197,7 +201,7 @@ public static class ZodiacPedestriansCommand
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
                                        or ArgumentException or NotSupportedException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

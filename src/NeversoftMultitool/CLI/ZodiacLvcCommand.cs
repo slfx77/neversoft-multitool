@@ -12,6 +12,7 @@ public static class ZodiacLvcCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ZodiacLvcCommand.Create.input.Help") };
         var output = new Option<string?>("-o", "--output")
         { Description = CliHelp.Get("CLI.Help.ZodiacLvcCommand.Create.output.Help") };
@@ -19,7 +20,10 @@ public static class ZodiacLvcCommand
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.SetAction((result, token) =>
-            Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output), token)));
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output), token));
+        });
         return command;
     }
 
@@ -75,15 +79,13 @@ public static class ZodiacLvcCommand
 
             SourceSafeOutputFile.WriteTransactionally(manifestPath, [input],
                 temporary => File.WriteAllBytes(temporary, manifest), token);
-            AnsiConsole.MarkupLine($"Decoded [green]{outputs.Count}[/] Zodiac LVC resources " +
-                                   $"([green]{outputs.Sum(output => (long)output.Data.Length):N0}[/] bytes) " +
-                                   $"to [green]{Markup.Escape(outputRoot)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ZodiacLvc.Completed", outputs.Count, outputs.Sum(output => (long)output.Data.Length), Markup.Escape(outputRoot)));
             return 0;
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
                                        or ArgumentException or NotSupportedException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

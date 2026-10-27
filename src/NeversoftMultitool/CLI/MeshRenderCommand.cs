@@ -23,6 +23,7 @@ public static class MeshRenderCommand
     internal static Command Create(Func<MeshRenderOptions, Action<string>, CancellationToken, Task>? render,
         TextWriter output)
     {
+        var catalog = CliHelp.Catalog;
         var input = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.input.Help")
@@ -73,10 +74,15 @@ public static class MeshRenderCommand
         command.Options.Add(texture);
         command.Options.Add(ddx);
         command.Options.Add(textures);
-        command.SetAction((parsed, token) => ExecuteAsync(new MeshRenderOptions(
-            parsed.GetValue(input)!, parsed.GetValue(destination), parsed.GetValue(size),
-            parsed.GetValue(azimuth), parsed.GetValue(elevation), parsed.GetValue(preset),
-            parsed.GetValue(texture), parsed.GetValue(ddx), parsed.GetValue(textures)), render, output, token));
+        command.SetAction(async (parsed, token) =>
+        {
+            using var localization = CliHelp.Use(catalog);
+            return await ExecuteAsync(new MeshRenderOptions(
+                parsed.GetValue(input)!, parsed.GetValue(destination), parsed.GetValue(size),
+                parsed.GetValue(azimuth), parsed.GetValue(elevation), parsed.GetValue(preset),
+                parsed.GetValue(texture), parsed.GetValue(ddx), parsed.GetValue(textures)), render, output, token)
+                .ConfigureAwait(false);
+        });
         return command;
     }
 
@@ -87,7 +93,8 @@ public static class MeshRenderCommand
         cancellationToken.ThrowIfCancellationRequested();
         if (render is null)
         {
-            await output.WriteLineAsync(UnsupportedPlatformMessage).ConfigureAwait(false);
+            await output.WriteLineAsync(CliHelp.Format(CliHelp.Catalog,
+                "CLI.Console.MeshRender.NativeMeshRenderingRequiresTheWindows")).ConfigureAwait(false);
             return 2;
         }
         var published = 0;
@@ -97,9 +104,11 @@ public static class MeshRenderCommand
             await render(options, path =>
             {
                 published++;
-                output.WriteLine($"Rendered: {path}");
+                output.WriteLine(CliHelp.Format(CliHelp.Catalog, "CLI.Console.MeshRender.Rendered", path));
             }, cancellationToken).ConfigureAwait(false);
-            await output.WriteLineAsync($"Done: {published} PNG image(s) rendered.").ConfigureAwait(false);
+            await output.WriteLineAsync(CliHelp.Format(CliHelp.Catalog,
+                "CLI.Console.MeshRender.DonePNGImageSRendered",
+                published)).ConfigureAwait(false);
             return 0;
         }
         catch (Exception failure)
@@ -122,7 +131,10 @@ public static class MeshRenderCommand
             {
                 throw;
             }
-            await output.WriteLineAsync($"Native mesh render failed after {published} completed PNG image(s): {failure.Message}")
+            await output.WriteLineAsync(CliHelp.Format(CliHelp.Catalog,
+                "CLI.Console.MeshRender.NativeMeshRenderFailedAfterCompleted",
+                published,
+                failure.Message))
                 .ConfigureAwait(false);
             return 1;
         }
@@ -132,25 +144,30 @@ public static class MeshRenderCommand
     {
         if (options.Size is < 16 or > 4096)
         {
-            throw new ArgumentOutOfRangeException(nameof(options), "--size must be between 16 and 4096.");
+            throw new ArgumentOutOfRangeException(nameof(options), CliHelp.Format(CliHelp.Catalog,
+                "CLI.Console.MeshRender.SizeMustBeBetween16And"));
         }
         if (!float.IsFinite(options.Azimuth) || !float.IsFinite(options.Elevation))
         {
-            throw new ArgumentException("--azimuth and --elevation must be finite numbers.", nameof(options));
+            throw new ArgumentException(CliHelp.Format(CliHelp.Catalog,
+                "CLI.Console.MeshRender.AzimuthAndElevationMustBeFinite"), nameof(options));
         }
         if (!string.IsNullOrWhiteSpace(options.Preset) && !options.ObjectReview)
         {
-            throw new ArgumentException("Unknown --preset; supported: object-review.", nameof(options));
+            throw new ArgumentException(CliHelp.Format(CliHelp.Catalog,
+                "CLI.Console.MeshRender.UnknownPresetSupportedObjectReview"), nameof(options));
         }
         if (!File.Exists(options.Input))
         {
-            throw new FileNotFoundException("Input must be one existing original mesh file.", options.Input);
+            throw new FileNotFoundException(CliHelp.Format(CliHelp.Catalog,
+                "CLI.Console.MeshRender.InputMustBeOneExistingOriginal"), options.Input);
         }
         foreach (var path in new[] { options.TexturePath, options.DdxPath, options.DdmTexturePath })
         {
             if (path is not null && !File.Exists(path) && !Directory.Exists(path))
             {
-                throw new FileNotFoundException("Texture companion path does not exist.", path);
+                throw new FileNotFoundException(CliHelp.Format(CliHelp.Catalog,
+                    "CLI.Console.MeshRender.TextureCompanionPathDoesNotExist"), path);
             }
         }
     }

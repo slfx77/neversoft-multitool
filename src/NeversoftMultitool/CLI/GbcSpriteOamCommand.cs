@@ -22,6 +22,7 @@ public static class GbcSpriteOamCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcSpriteOamCommand.Create.input.Help") };
         var wram = Required("--wram", CliHelp.Get("CLI.Help.GbcSpriteOamCommand.Create.wram.Help"));
         var hram = Required("--hram", CliHelp.Get("CLI.Help.GbcSpriteOamCommand.Create.hram.Help"));
@@ -39,9 +40,13 @@ public static class GbcSpriteOamCommand
             command.Options.Add(option);
         }
 
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(wram)!,
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(wram)!,
             result.GetValue(hram)!, result.GetValue(vram)!, result.GetValue(palette)!, result.GetValue(bank),
-            result.GetValue(hardware), result.GetValue(obj), result.GetValue(cursor)!, result.GetValue(output), token)));
+            result.GetValue(hardware), result.GetValue(obj), result.GetValue(cursor)!, result.GetValue(output), token));
+        });
         return command;
 
         static Option<string> Required(string name, string description) => new(name) { Required = true, Description = description };
@@ -233,7 +238,7 @@ public static class GbcSpriteOamCommand
                     temporary => File.WriteAllBytes(temporary, file.Bytes), token);
             }
 
-            AnsiConsole.MarkupLine($"Exported [green]{emissions.Count}[/] OAM emissions and [green]{rasters.Count}[/] explicit sprite planes to [green]{Markup.Escape(root)}[/]; outcome {Markup.Escape(outcome)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcSpriteOam.Completed", emissions.Count, rasters.Count, Markup.Escape(root), Markup.Escape(outcome)));
             return 0;
 
             Artifact Add(string name, string kind, byte[] bytes)
@@ -311,7 +316,7 @@ public static class GbcSpriteOamCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or
                                        UnauthorizedAccessException or NotSupportedException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
         finally

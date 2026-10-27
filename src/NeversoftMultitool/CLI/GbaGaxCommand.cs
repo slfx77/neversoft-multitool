@@ -18,6 +18,7 @@ public static class GbaGaxCommand
     /// <returns>The command bound to portable sample conversion.</returns>
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.GbaGaxCommand.Create.inputArgument.Help")
@@ -40,6 +41,7 @@ public static class GbaGaxCommand
         command.Options.Add(verboseOption);
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var catalogScope = CliHelp.Use(strings);
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
@@ -66,7 +68,7 @@ public static class GbaGaxCommand
     {
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.FileNotFound", Markup.Escape(input)));
             return 1;
         }
 
@@ -77,14 +79,14 @@ public static class GbaGaxCommand
         }
         catch (IOException ex)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
 
         var banner = GbaGaxAudio.GetVersionBanner(rom);
         if (banner == null)
         {
-            AnsiConsole.MarkupLine("[red]Not a GAX Sound Engine ROM[/] (engine signature not found)");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaGax.InvalidInput"));
             return 1;
         }
 
@@ -92,13 +94,11 @@ public static class GbaGaxCommand
         var waveSets = GbaGaxAudio.FindWaveSets(rom);
         if (waveSets.Count == 0)
         {
-            AnsiConsole.MarkupLine("[red]No GAX wave set found[/] (no structurally valid sample table)");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaGax.InvalidInput2"));
             return 1;
         }
 
-        AnsiConsole.MarkupLine(
-            $"Found [green]{waveSets.Count}[/] wave sets with "
-            + $"[green]{waveSets.Sum(set => set.Samples.Count)}[/] populated samples");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaGax.Found", waveSets.Count, waveSets.Sum(set => set.Samples.Count)));
 
         var dir = outputDir ?? Path.Combine("TestOutput", Path.GetFileNameWithoutExtension(input) + "-gax");
         Directory.CreateDirectory(dir);
@@ -145,7 +145,7 @@ public static class GbaGaxCommand
             }, cancellationToken);
         }
 
-        AnsiConsole.MarkupLine($"Extracted [green]{written}[/] WAV samples to [green]{Markup.Escape(dir)}[/]");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaGax.Completed", written, Markup.Escape(dir)));
         return 0;
     }
 

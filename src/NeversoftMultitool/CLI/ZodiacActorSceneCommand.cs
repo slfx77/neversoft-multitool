@@ -14,6 +14,7 @@ public static class ZodiacActorSceneCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ZodiacActorSceneCommand.Create.input.Help") };
         var archive = new Argument<string>("archive") { Description = CliHelp.Get("CLI.Help.ZodiacActorSceneCommand.Create.archive.Help") };
         var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.ZodiacActorSceneCommand.Create.output.Help") };
@@ -50,10 +51,14 @@ public static class ZodiacActorSceneCommand
             command.Options.Add(option);
         }
 
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(archive)!,
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(archive)!,
             result.GetValue(output), result.GetValue(level), result.GetValue(mask), result.GetValue(start),
             result.GetValue(position), result.GetValue(heading), result.GetValue(frame), result.GetValue(outfit),
-            result.GetValue(board), result.GetValue(state), result.GetValue(gates), token)));
+            result.GetValue(board), result.GetValue(state), result.GetValue(gates), token));
+        });
         return command;
     }
 
@@ -137,10 +142,8 @@ public static class ZodiacActorSceneCommand
             PublishOutputs(outputs, protectedSources, token);
             var unavailable = actors.Count(actor =>
                 actor.Metadata.Occlusion.Status.StartsWith("unavailable", StringComparison.Ordinal));
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{actors.Length}[/] authored actor states with separate layers to [green]{Markup.Escape(root)}[/]");
-            AnsiConsole.MarkupLine(
-                $"[grey]Explicit source frame {frame}; authored 64px texture preview. {unavailable} mask decisions are unavailable and remain unoccluded; see manifest for source state and rendering policy.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ZodiacActorScene.Completed", actors.Length, Markup.Escape(root)));
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ZodiacActorScene.Guidance", frame, unavailable));
             return 0;
 
             void Add(string relative, Func<byte[]> content)
@@ -158,7 +161,7 @@ public static class ZodiacActorSceneCommand
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
                                        or ArgumentException or NotSupportedException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

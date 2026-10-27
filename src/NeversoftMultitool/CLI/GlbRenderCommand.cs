@@ -11,6 +11,7 @@ public static class GlbRenderCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.inputArgument.Help")
@@ -103,6 +104,7 @@ public static class GlbRenderCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption);
             var size = parseResult.GetValue(sizeOption);
@@ -123,7 +125,7 @@ public static class GlbRenderCommand
                     out var pose,
                     out var poseError))
             {
-                AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(poseError!)}");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.GlbRender.Error", Markup.Escape(poseError!)));
                 return Task.FromResult(1);
             }
 
@@ -134,7 +136,7 @@ public static class GlbRenderCommand
                     out var probe,
                     out var probeError))
             {
-                AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(probeError!)}");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.GlbRender.Error", Markup.Escape(probeError!)));
                 return Task.FromResult(1);
             }
 
@@ -167,7 +169,7 @@ public static class GlbRenderCommand
 
         if (pose is not { } camera)
         {
-            error = $"--probe requires a camera; pass {ViewPose.EyeOptionName}=X,Y,Z.";
+            error = CliHelp.Format(CliHelp.Catalog, "CLI.Console.GlbRender.ProbeRequiresACameraPassX", ViewPose.EyeOptionName);
             return false;
         }
 
@@ -184,13 +186,13 @@ public static class GlbRenderCommand
             !int.TryParse(parts[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture,
                 out var y))
         {
-            error = "--probe-at must be two comma-separated pixel coordinates, e.g. --probe-at=725,450";
+            error = CliHelp.Format(CliHelp.Catalog, "CLI.Console.GlbRender.ProbeAtMustBeTwoComma");
             return false;
         }
 
         if (x < 0 || y < 0 || x >= camera.Width || y >= camera.Height)
         {
-            error = $"--probe-at must lie inside the {camera.Width}x{camera.Height} frame.";
+            error = CliHelp.Format(CliHelp.Catalog, "CLI.Console.GlbRender.ProbeAtMustLieInsideThe", camera.Width, camera.Height);
             return false;
         }
 
@@ -223,26 +225,27 @@ public static class GlbRenderCommand
             files = SelectCandidatePaths(
                     Directory.EnumerateFiles(input, "*", SearchOption.AllDirectories))
                 .ToList();
-            AnsiConsole.MarkupLine($"Found [green]{files.Count}[/] .glb files");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.GlbRender.FoundGlbFiles", files.Count));
         }
         else
         {
-            AnsiConsole.MarkupLine($"[red]Input not found:[/] {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.GlbRender.InputNotFound", Markup.Escape(input)));
             return 1;
         }
 
         if (!TryGetViews(preset, azimuth, elevation, out var views))
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Unknown preset:[/] {Markup.Escape(preset!)} ([grey]supported: object-review[/])");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.GlbRender.UnknownPresetSupportedObjectReview",
+                Markup.Escape(preset!)));
             return 1;
         }
 
         if (pose != null && !string.IsNullOrWhiteSpace(preset))
         {
-            AnsiConsole.MarkupLine(
-                "[red]Error:[/] --preset renders fixed orbit views and cannot be combined " +
-                $"with {ViewPose.EyeOptionName}.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.GlbRender.ErrorPresetRendersFixedOrbitViews",
+                ViewPose.EyeOptionName));
             return 1;
         }
 
@@ -256,9 +259,9 @@ public static class GlbRenderCommand
                 foreach (var duplicateOutput in duplicateOutputs)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    AnsiConsole.MarkupLine(
-                        $"[red]Error:[/] Multiple GLB inputs map to beside-source output " +
-                        $"[green]{Markup.Escape(duplicateOutput + ".png")}[/]");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                        "CLI.Console.GlbRender.ErrorMultipleGLBInputsMapTo",
+                        Markup.Escape(duplicateOutput + ".png")));
                 }
 
                 return 1;
@@ -307,10 +310,12 @@ public static class GlbRenderCommand
                     var angleLabel = pose is { } camera
                         ? $"eye={camera.Eye.X:0.##},{camera.Eye.Y:0.##},{camera.Eye.Z:0.##}"
                         : $"az={view.Azimuth:0.##}, el={view.Elevation:0.##}";
-                    AnsiConsole.MarkupLine(
-                        $"Rendering [cyan]{Markup.Escape(Path.GetFileName(file))}[/] " +
-                        $"({Markup.Escape(view.Name)}, {angleLabel}) -> " +
-                        $"[cyan]{Markup.Escape(pngPath)}[/]");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                        "CLI.Console.GlbRender.Rendering",
+                        Markup.Escape(Path.GetFileName(file)),
+                        Markup.Escape(view.Name),
+                        angleLabel,
+                        Markup.Escape(pngPath)));
                 }
 
                 try
@@ -321,9 +326,11 @@ public static class GlbRenderCommand
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    AnsiConsole.MarkupLine(
-                        $"[red]FAIL[/] {Markup.Escape(Path.GetFileName(file))} " +
-                        $"({Markup.Escape(view.Name)}): {Markup.Escape(ex.Message)}");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                        "CLI.Console.GlbRender.FAIL",
+                        Markup.Escape(Path.GetFileName(file)),
+                        Markup.Escape(view.Name),
+                        Markup.Escape(ex.Message)));
                     fail++;
                 }
             }
@@ -342,17 +349,21 @@ public static class GlbRenderCommand
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    AnsiConsole.MarkupLine(
-                        $"[red]Probe failed[/] {Markup.Escape(Path.GetFileName(file))}: " +
-                        Markup.Escape(ex.Message));
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                        "CLI.Console.GlbRender.ProbeFailed",
+                        Markup.Escape(Path.GetFileName(file)),
+                        Markup.Escape(ex.Message)));
                     fail++;
                 }
             }
         }
 
         sw.Stop();
-        AnsiConsole.MarkupLine(
-            $"Done: [green]{success}[/] rendered, [red]{fail}[/] failed ({sw.Elapsed.TotalSeconds:F1}s)");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.GlbRender.DoneRenderedFailedS",
+            success,
+            fail,
+            sw.Elapsed.TotalSeconds));
 
         return fail > 0 ? 1 : 0;
     }

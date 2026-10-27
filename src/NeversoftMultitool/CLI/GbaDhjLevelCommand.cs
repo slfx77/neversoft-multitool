@@ -10,6 +10,7 @@ public static class GbaDhjLevelCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.GbaDhjLevelCommand.Create.inputArgument.Help")
@@ -41,6 +42,7 @@ public static class GbaDhjLevelCommand
         command.Options.Add(verboseOption);
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var catalogScope = CliHelp.Use(strings);
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
@@ -63,7 +65,7 @@ public static class GbaDhjLevelCommand
     {
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.FileNotFound", Markup.Escape(input)));
             return 1;
         }
 
@@ -74,7 +76,7 @@ public static class GbaDhjLevelCommand
         }
         catch (IOException ex)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
 
@@ -98,14 +100,13 @@ public static class GbaDhjLevelCommand
         var courses = GbaDhjCourse.FindCourses(rom);
         if (courses.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No Downhill Jam course containers found[/] in this ROM");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaDhjLevel.EmptyInput"));
             return 0;
         }
 
         if (selectedIndex is < 0 || selectedIndex >= courses.Count)
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Course index must be between 0 and {courses.Count - 1}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaDhjLevel.InvalidInput", courses.Count - 1));
             return 1;
         }
 
@@ -161,27 +162,13 @@ public static class GbaDhjLevelCommand
             }
         }
 
-        AnsiConsole.MarkupLine(
-            $"Exported [green]{visualWritten}[/] Downhill Jam courses"
-            + (includeCollision ? $" and [green]{collisionWritten}[/] collision views" : string.Empty)
-            + $" to [green]{Markup.Escape(dir)}[/]");
-        AnsiConsole.MarkupLine(
-            "[grey]course_NN.glb contains every non-degenerate indexed visual triangle with exact "
-            + "palette fills and texture pages; authored zero-area records are omitted. "
-            + "course_NN_collision.glb contains every chunk-referenced sequential "
-            + "collision polyline and each authored road edge as narrow viewer ribbons. When both edge "
-            + "arrays have the same count, it also contains a point-paired road-envelope viewer proxy. Course 06 has "
-            + "unequal edge counts (661/635), and the final bonus/test course stores one edge followed "
-            + "by 0xCDCD, so neither receives an unproven road strip. These proxy triangles are not an "
-            + "authored collision mesh.[/]");
-        AnsiConsole.MarkupLine(
-            "[grey]course_NN.glb also carries a separate placed_objects node holding one small marker per "
-            + "16-byte placed-object record, at the record's authored world X/Y/Z in the course mesh's own "
-            + "space, grouped into one primitive per raw type byte. The markers occupy their own node so the "
-            + "course geometry above is unchanged; the format stores a point and a type, not a shape, and the "
-            + "meshes the type ids select have not been located. Only bytes +0x00..+0x06 of each record are "
-            + "authored - the loader zeroes the halfword at +0x08 and the rest is padding - and what an "
-            + "individual type id denotes is not decoded, so primitives are named by the raw id.[/]");
+        AnsiConsole.MarkupLine(includeCollision
+            ? CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaDhjLevel.CompletedWithCollision",
+                visualWritten, collisionWritten, Markup.Escape(dir))
+            : CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaDhjLevel.Completed",
+                visualWritten, Markup.Escape(dir)));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaDhjLevel.Guidance"));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaDhjLevel.Guidance2"));
         return 0;
     }
 

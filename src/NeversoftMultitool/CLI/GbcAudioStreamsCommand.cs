@@ -25,6 +25,7 @@ public static class GbcAudioStreamsCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcAudioStreamsCommand.Create.input.Help") };
         var stream = new Option<int?>("--stream")
         { Description = CliHelp.Get("CLI.Help.GbcAudioStreamsCommand.Create.stream.Help") };
@@ -35,8 +36,12 @@ public static class GbcAudioStreamsCommand
         command.Arguments.Add(input);
         command.Options.Add(stream);
         command.Options.Add(output);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!,
-            result.GetValue(stream), result.GetValue(output), token)));
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!,
+            result.GetValue(stream), result.GetValue(output), token));
+        });
         return command;
     }
 
@@ -180,8 +185,7 @@ public static class GbcAudioStreamsCommand
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{selected.Length}[/] THPS3 packed wave resources and [green]{eventCount}[/] untimed register events to [green]{Markup.Escape(root)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcAudioStreams.Completed", selected.Length, eventCount, Markup.Escape(root)));
             return 0;
 
             GbcThps3WaveStream.ExecutionBounds Budget()
@@ -211,7 +215,7 @@ public static class GbcAudioStreamsCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException
                                        or UnauthorizedAccessException or NotSupportedException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

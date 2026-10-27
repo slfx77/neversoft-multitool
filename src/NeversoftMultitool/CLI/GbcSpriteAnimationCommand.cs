@@ -26,6 +26,7 @@ public static class GbcSpriteAnimationCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcSpriteAnimationCommand.Create.input.Help") };
         var clip = new Option<string>("--clip")
         { Required = true, Description = CliHelp.Get("CLI.Help.GbcSpriteAnimationCommand.Create.clip.Help") };
@@ -48,8 +49,12 @@ public static class GbcSpriteAnimationCommand
         command.Options.Add(rate);
         command.Options.Add(steps);
         command.Options.Add(output);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(clip)!,
-            result.GetValue(context), result.GetValue(rate), result.GetValue(steps), result.GetValue(output), token)));
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(clip)!,
+            result.GetValue(context), result.GetValue(rate), result.GetValue(steps), result.GetValue(output), token));
+        });
         return command;
     }
 
@@ -214,8 +219,7 @@ public static class GbcSpriteAnimationCommand
                     temporary => File.WriteAllBytes(temporary, file.Bytes), token);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{steps}[/] untimed THPS3 updates and [green]{keys.Length}[/] source rasters to [green]{Markup.Escape(root)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcSpriteAnimation.Completed", steps, keys.Length, Markup.Escape(root)));
             return 0;
 
             void Preflight(string name)
@@ -262,7 +266,7 @@ public static class GbcSpriteAnimationCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException
                                        or UnauthorizedAccessException or NotSupportedException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

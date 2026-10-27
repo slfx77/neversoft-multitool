@@ -9,6 +9,7 @@ public static class XbxSceneCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.XbxSceneCommand.Create.inputArgument.Help")
@@ -47,6 +48,7 @@ public static class XbxSceneCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             cancellationToken.ThrowIfCancellationRequested();
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
@@ -61,7 +63,7 @@ public static class XbxSceneCommand
             var blenderHelper = parseResult.GetValue(blenderHelperOption);
             if (!float.IsFinite(coordinateScale) || coordinateScale <= 0f)
             {
-                AnsiConsole.MarkupLine("[red]Error:[/] --coordinate-scale must be a finite positive number");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.XbxScene.ErrorCoordinateScaleMustBeA"));
                 return Task.FromResult(1);
             }
 
@@ -87,11 +89,11 @@ public static class XbxSceneCommand
 
         if (files.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No Xbox scene files found.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.XbxScene.NoXboxSceneFilesFound"));
             return 0;
         }
 
-        AnsiConsole.MarkupLine($"Found [green]{files.Count}[/] Xbox scene file(s)");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.XbxScene.FoundXboxSceneFileS", files.Count));
         return MeshExportCliOptions.ExportFiles(
             files,
             output,
@@ -124,7 +126,7 @@ public static class XbxSceneCommand
                 .ToList();
         }
 
-        AnsiConsole.MarkupLine($"[red]Error:[/] Path not found: {input}");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.XbxScene.ErrorPathNotFound", Markup.Escape(input)));
         return null;
     }
 }

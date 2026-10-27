@@ -15,6 +15,7 @@ public static class N64AudioFxInspectCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.N64AudioFxInspectCommand.Create.inputArgument.Help")
@@ -38,6 +39,7 @@ public static class N64AudioFxInspectCommand
         command.SetAction((parseResult, cancellationToken) =>
         {
             cancellationToken.ThrowIfCancellationRequested();
+            using var presentation = CliHelp.Use(strings);
             return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(pointerOption),
@@ -54,9 +56,11 @@ public static class N64AudioFxInspectCommand
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        using var presentation = CliHelp.Use(CliHelp.Catalog);
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64AudioFxInspect.MissingInput",
+                Markup.Escape(input)));
             return 1;
         }
 
@@ -80,10 +84,10 @@ public static class N64AudioFxInspectCommand
                 [input, pointerPath],
                 cancellationToken);
             AnsiConsole.MarkupLine(
-                $"Wrote [green]{sources.FxBank.Components.Count}[/] opaque Sound Tools BFX component slices " +
-                $"and [green]{sources.FxBank.LocalWaveMap.Count}[/] local-wave-to-PTR bindings to " +
-                $"[green]{Markup.Escape(jsonPath)}[/] (initial events and exact continuation suffixes " +
-                "classified conservatively; all other bytecode and cue ownership remain unresolved)");
+                CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64AudioFxInspect.Complete",
+                    sources.FxBank.Components.Count,
+                    sources.FxBank.LocalWaveMap.Count,
+                    Markup.Escape(jsonPath)));
             return 0;
         }
         catch (Exception ex) when (TransactionalOutputFile.GetPendingTextRetirement(ex) is null &&
@@ -93,7 +97,8 @@ public static class N64AudioFxInspectCommand
                                        or ArgumentException
                                        or NotSupportedException))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64AudioFxInspect.Error",
+                Markup.Escape(ex.Message)));
             return 1;
         }
     }

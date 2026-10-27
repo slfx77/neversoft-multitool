@@ -12,6 +12,7 @@ public static class SmafRenderCommand
     /// <returns>The command bound to the existing synchronous conversion boundary.</returns>
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.SmafRenderCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
@@ -23,7 +24,10 @@ public static class SmafRenderCommand
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.SetAction((result, token) =>
-            Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, token)));
+        {
+            using var localization = CliHelp.Use(catalog);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, token));
+        });
         return command;
     }
 
@@ -40,9 +44,9 @@ public static class SmafRenderCommand
         var request = new AudioConversionRequest(source, source.EntryName, "SMAF", output,
             Path.GetFileNameWithoutExtension(input));
         var result = AudioConversionOperations.Execute(request, token);
-        AnsiConsole.MarkupLine(result.Success
-            ? $"[green]Rendered WAV and complete SMAF metadata.[/] {Markup.Escape(result.Notice ?? "")}"
-            : $"[red]SMAF rendering failed:[/] {Markup.Escape(result.ErrorMessage ?? "Unknown error")}");
+        AnsiConsole.MarkupLine(result.Success ? CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.SmafRender.RenderedWAVAndCompleteSMAFMetadata",
+            Markup.Escape(result.Notice ?? "")) : CliHelp.Markup(CliHelp.Catalog, "CLI.Console.SmafRender.SMAFRenderingFailed", Markup.Escape(result.ErrorMessage ?? CliHelp.Format(CliHelp.Catalog, "CLI.Console.SmafRender.UnknownError"))));
         return result.Success ? 0 : 1;
     }
 }

@@ -23,6 +23,7 @@ public static class P8SceneCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input")
         { Description = CliHelp.Get("CLI.Help.P8SceneCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
@@ -53,9 +54,13 @@ public static class P8SceneCommand
         command.Options.Add(width);
         command.Options.Add(height);
         command.Options.Add(scale);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
             result.GetValue(level), result.GetValue(x), result.GetValue(y), result.GetValue(width),
-            result.GetValue(height), result.GetValue(scale), token)));
+            result.GetValue(height), result.GetValue(scale), token));
+        });
         return command;
     }
 
@@ -142,8 +147,7 @@ public static class P8SceneCommand
                     temporary => File.WriteAllText(temporary, json), token);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{selected.Length}[/] P8 authored scenes, [green]{selected.Sum(item => item.Placements.Count)}[/] placements, [green]{file.Images.Count(item => !item.Missing)}[/] logical images and [green]{file.GeneratedSlopeImages.Count}[/] procedural slope tiles.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.P8Scene.Completed", selected.Length, selected.Sum(item => item.Placements.Count), file.Images.Count(item => !item.Missing), file.GeneratedSlopeImages.Count));
             return 0;
 
             void Png(string destination, int w, int h, byte[] rgba)
@@ -159,7 +163,7 @@ public static class P8SceneCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                        or NotSupportedException or ArgumentException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]P8 scene export failed:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.P8Scene.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
     }

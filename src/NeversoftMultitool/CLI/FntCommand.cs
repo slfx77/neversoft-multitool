@@ -21,6 +21,7 @@ public static class FntCommand
 
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.FntCommand.Create.inputArgument.Help")
@@ -54,13 +55,16 @@ public static class FntCommand
         command.Options.Add(atlasWidthOption);
         command.Options.Add(verboseOption);
         command.SetAction((parseResult, cancellationToken) =>
-            Task.FromResult(Execute(
+        {
+            using var localization = CliHelp.Use(catalog);
+            return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(outputOption)!,
                 parseResult.GetValue(charMapOption),
                 parseResult.GetValue(atlasWidthOption),
                 parseResult.GetValue(verboseOption),
-                cancellationToken)));
+                cancellationToken));
+        });
 
         return command;
     }
@@ -83,7 +87,7 @@ public static class FntCommand
         var files = FindFiles(input);
         if (files.Length == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No .fnt files found.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Fnt.NoFntFilesFound"));
             return 0;
         }
 
@@ -112,11 +116,14 @@ public static class FntCommand
         }
 
         stopwatch.Stop();
-        AnsiConsole.MarkupLine(
-            $"Converted [green]{converted}[/]/{files.Length} bitmap fonts " +
-            $"({totalGlyphs} glyphs) in {stopwatch.Elapsed.TotalSeconds:F2}s" +
-            (skipped == 0 ? string.Empty : $" ([yellow]{skipped} not this format[/])") +
-            (errors == 0 ? string.Empty : $" ([red]{errors} errors[/])"));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.Fnt.ConvertedBitmapFontsGlyphsInS",
+            converted,
+            files.Length,
+            totalGlyphs,
+            stopwatch.Elapsed.TotalSeconds,
+            skipped == 0 ? string.Empty : CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Fnt.NotThisFormat", skipped),
+            errors == 0 ? string.Empty : CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Fnt.Errors", errors)));
         return errors == 0 ? 0 : 1;
     }
 
@@ -130,13 +137,13 @@ public static class FntCommand
 
         if (!File.Exists(input) && !Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Input does not exist: {Markup.Escape(input)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Fnt.InputDoesNotExist", Markup.Escape(input)));
             return false;
         }
 
         if (charMap is not (null or 0 or 1 or 2))
         {
-            AnsiConsole.MarkupLine($"[red]Unsupported --charmap value {charMap}; expected 0, 1, or 2.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Fnt.UnsupportedCharmapValueExpected01", charMap));
             return false;
         }
 
@@ -144,8 +151,7 @@ public static class FntCommand
         // an absurd width would fail as an out-of-memory surprise instead of a clear message.
         if (atlasWidth is <= 0 or > MaxAtlasWidth)
         {
-            AnsiConsole.MarkupLine(
-                $"[red]--atlas-width must be between 1 and {MaxAtlasWidth}, got {atlasWidth}.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Fnt.AtlasWidthMustBeBetween1", MaxAtlasWidth, atlasWidth));
             return false;
         }
 
@@ -171,9 +177,9 @@ public static class FntCommand
                 // formats — so the summary carries the count and only -v names them.
                 if (verbose)
                 {
-                    AnsiConsole.MarkupLine(
-                        $"  [yellow]{Markup.Escape(Path.GetFileName(file))}: " +
-                        $"not a Neversoft bitmap font[/]");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                        "CLI.Console.Fnt.NotANeversoftBitmapFont",
+                        Markup.Escape(Path.GetFileName(file))));
                 }
 
                 return ConversionOutcome.NotThisFormat;
@@ -241,8 +247,10 @@ public static class FntCommand
                 || relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
                 || relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
             {
-                throw new InvalidOperationException(
-                    $"Bitmap font input '{filePath}' is outside input root '{inputRoot}'");
+                throw new InvalidOperationException(CliHelp.Format(CliHelp.Catalog,
+                    "CLI.Console.Fnt.BitmapFontInputIsOutsideInput",
+                    filePath,
+                    inputRoot));
             }
         }
         else
@@ -264,8 +272,10 @@ public static class FntCommand
             || outputRelative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
             || outputRelative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
         {
-            throw new InvalidOperationException(
-                $"Bitmap font output '{directory}' escapes output root '{outputRoot}'");
+            throw new InvalidOperationException(CliHelp.Format(CliHelp.Catalog,
+                "CLI.Console.Fnt.BitmapFontOutputEscapesOutputRoot",
+                directory,
+                outputRoot));
         }
 
         return (directory, stem);

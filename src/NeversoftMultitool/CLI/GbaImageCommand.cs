@@ -17,6 +17,7 @@ public static class GbaImageCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.GbaImageCommand.Create.inputArgument.Help")
@@ -33,6 +34,7 @@ public static class GbaImageCommand
         command.Options.Add(verboseOption);
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var catalogScope = CliHelp.Use(strings);
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
@@ -48,7 +50,7 @@ public static class GbaImageCommand
     {
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.FileNotFound", Markup.Escape(input)));
             return 1;
         }
 
@@ -59,7 +61,7 @@ public static class GbaImageCommand
         }
         catch (IOException ex)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
 
@@ -69,7 +71,7 @@ public static class GbaImageCommand
         var venues = GbaSpriteArt.ExtractVenuePhotos(rom);
         if (images.Count == 0 && decks.Count == 0 && portraits.Count == 0 && venues.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No extractable image art found[/] in this ROM");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaImage.EmptyInput"));
             return 0;
         }
 
@@ -125,10 +127,7 @@ public static class GbaImageCommand
                 GbaSpriteArt.GbaVenuePhoto.Size, GbaSpriteArt.GbaVenuePhoto.Size, venue.Rgba);
         }
 
-        AnsiConsole.MarkupLine(
-            $"Extracted [green]{images.Count}[/] screens, [green]{decks.Count}[/] decks, "
-            + $"[green]{portraits.Count}[/] portraits, [green]{venues.Count}[/] venue photos "
-            + $"to [green]{Markup.Escape(dir)}[/]");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaImage.Completed", images.Count, decks.Count, portraits.Count, venues.Count, Markup.Escape(dir)));
         return 0;
     }
 }

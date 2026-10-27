@@ -6,7 +6,7 @@ using Slfx77.Multitool.Core.Localization;
 
 namespace NeversoftMultitool.CLI;
 
-/// <summary>Shares the existing application catalog while constructing one CLI help tree.</summary>
+/// <summary>Shares the existing application catalog for CLI help and retained command presentation.</summary>
 internal static class CliHelp
 {
     private static readonly AsyncLocal<CatalogScope?> Current = new();
@@ -25,11 +25,30 @@ internal static class CliHelp
     /// <param name="arguments">The original interpolation arguments.</param>
     /// <returns>The description formatted using the unchanged current numeric culture.</returns>
     internal static string Format(string key, params object?[] arguments) =>
-        string.Format(CultureInfo.CurrentCulture, Catalog.GetString(key), arguments);
+        Format(Catalog, key, arguments);
 
-    /// <summary>Retains one catalog during synchronous tree construction without changing process culture.</summary>
+    /// <summary>Formats an authored message with the command's retained catalog and original numeric culture.</summary>
+    /// <param name="catalog">The application catalog captured by the command.</param>
+    /// <param name="key">The complete composite-format resource.</param>
+    /// <param name="arguments">The original interpolation arguments, without changing identifiers or data.</param>
+    /// <returns>The localized message for a plain-text output sink.</returns>
+    internal static string Format(IStringCatalog catalog, string key, params object?[] arguments) =>
+        string.Format(CultureInfo.CurrentCulture, catalog.GetString(key), arguments);
+
+    /// <summary>Preserves authored Spectre markup while escaping the catalog's pseudo-localization wrapper.</summary>
+    /// <param name="catalog">The application catalog captured by the command.</param>
+    /// <param name="key">The complete composite-format markup resource.</param>
+    /// <param name="arguments">Original values; source paths and diagnostics must already be markup-escaped.</param>
+    /// <returns>The formatted markup for the caller's existing Spectre output sink.</returns>
+    internal static string Markup(IStringCatalog catalog, string key, params object?[] arguments)
+    {
+        var text = Format(catalog, key, arguments);
+        return catalog is StringCatalog { PseudoLocalize: true } ? "[" + text + "]" : text;
+    }
+
+    /// <summary>Retains one catalog during command construction or invocation without changing process culture.</summary>
     /// <param name="catalog">The application's existing catalog snapshot.</param>
-    /// <returns>A scope that restores the previous construction context.</returns>
+    /// <returns>A scope that restores the previous context; asynchronous invocations must await within the scope.</returns>
     /// <exception cref="ArgumentNullException">The catalog is null.</exception>
     internal static IDisposable Use(IStringCatalog catalog)
     {
@@ -37,7 +56,7 @@ internal static class CliHelp
         return new CatalogScope(catalog);
     }
 
-    /// <summary>Restores nested construction contexts; commands retain resolved text or their own catalog reference.</summary>
+    /// <summary>Restores nested command contexts; commands retain resolved text or their own catalog reference.</summary>
     private sealed class CatalogScope : IDisposable
     {
         private readonly CatalogScope? _previous;

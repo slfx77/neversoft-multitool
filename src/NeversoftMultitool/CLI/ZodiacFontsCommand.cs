@@ -16,6 +16,7 @@ public static class ZodiacFontsCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ZodiacFontsCommand.Create.input.Help") };
         var archive = new Argument<string>("archive") { Description = CliHelp.Get("CLI.Help.ZodiacFontsCommand.Create.archive.Help") };
         var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.ZodiacFontsCommand.Create.output.Help") };
@@ -24,8 +25,12 @@ public static class ZodiacFontsCommand
         command.Arguments.Add(input);
         command.Arguments.Add(archive);
         command.Options.Add(output);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(archive)!,
-            result.GetValue(output), token)));
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(archive)!,
+            result.GetValue(output), token));
+        });
         return command;
     }
 
@@ -111,8 +116,7 @@ public static class ZodiacFontsCommand
             // All destinations have been validated before any atlas rendering. The publication
             // helper materializes every PNG/JSON and rechecks every alias before its first write.
             ZodiacActorSceneCommand.PublishOutputs(planned, sources, token, 32L * 1024 * 1024);
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{bank.Fonts.Count}[/] fonts and [green]{bank.Icons.Count}[/] icons in [green]{atlases.Count}[/] atlases to [green]{Markup.Escape(root)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ZodiacFonts.Completed", bank.Fonts.Count, bank.Icons.Count, atlases.Count, Markup.Escape(root)));
             return 0;
 
             byte[] Encode(string name, int? palette, string relative, ZodiacFontBank.Raster raster)
@@ -145,7 +149,7 @@ public static class ZodiacFontsCommand
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
                                        or ArgumentException or NotSupportedException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

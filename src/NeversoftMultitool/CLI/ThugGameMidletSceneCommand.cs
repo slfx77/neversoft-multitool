@@ -17,6 +17,7 @@ public static class ThugGameMidletSceneCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input")
         { Description = CliHelp.Get("CLI.Help.ThugGameMidletSceneCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
@@ -37,9 +38,13 @@ public static class ThugGameMidletSceneCommand
         command.Options.Add(render);
         command.Options.Add(width);
         command.Options.Add(height);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
             token: token,
-            render: result.GetValue(render), canvasWidth: result.GetValue(width), canvasHeight: result.GetValue(height))));
+            render: result.GetValue(render), canvasWidth: result.GetValue(width), canvasHeight: result.GetValue(height)));
+        });
         return command;
     }
 
@@ -174,8 +179,7 @@ public static class ThugGameMidletSceneCommand
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources, item.Write, token);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{inputs.Length}[/] GameMIDlet scene tables: [green]{objectCount}[/] authored placements and [green]{segmentCount}[/] background segments.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ThugGameMidletScene.Completed", inputs.Length, objectCount, segmentCount));
             return 0;
 
             void PlanJson(string path, byte[] json)
@@ -196,7 +200,7 @@ public static class ThugGameMidletSceneCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException
                                        or ArgumentException or OverflowException or UnauthorizedAccessException)
         {
-            AnsiConsole.MarkupLine($"[red]THUG GameMIDlet scene export failed:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ThugGameMidletScene.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
     }

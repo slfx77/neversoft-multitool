@@ -9,6 +9,7 @@ public static class PvrCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.PvrCommand.Create.inputArgument.Help")
@@ -30,6 +31,7 @@ public static class PvrCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
             var verbose = parseResult.GetValue(verboseOption);
@@ -65,7 +67,7 @@ public static class PvrCommand
 
         if (pvrFiles.Length == 0)
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] No .pvr files found");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Pvr.ErrorNoPvrFilesFound"));
             return 1;
         }
 
@@ -78,16 +80,14 @@ public static class PvrCommand
             foreach (var stem in duplicateStems)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] Multiple PVR inputs map to output stem " +
-                    $"[green]{Markup.Escape(stem)}[/]");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Pvr.ErrorMultiplePVRInputsMapTo", Markup.Escape(stem)));
             }
 
             return 1;
         }
 
         Directory.CreateDirectory(output);
-        AnsiConsole.MarkupLine($"Found [green]{pvrFiles.Length}[/] PVR file(s)");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Pvr.FoundPVRFileS", pvrFiles.Length));
 
         var stopwatch = Stopwatch.StartNew();
         var converted = 0;
@@ -110,7 +110,7 @@ public static class PvrCommand
                 converted++;
                 if (verbose)
                 {
-                    AnsiConsole.MarkupLine($"  [green]OK[/] {Markup.Escape(filename)}");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Pvr.OK", Markup.Escape(filename)));
                 }
             }
             else
@@ -118,19 +118,23 @@ public static class PvrCommand
                 failed++;
                 if (verbose)
                 {
-                    AnsiConsole.MarkupLine(
-                        $"  [red]FAIL[/] {Markup.Escape(filename)}: unsupported format");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                        "CLI.Console.Pvr.FAILUnsupportedFormat",
+                        Markup.Escape(filename)));
                 }
             }
         }
 
         stopwatch.Stop();
-        AnsiConsole.MarkupLine(
-            $"Converted [green]{converted}[/]/{pvrFiles.Length} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.Pvr.ConvertedFilesInS",
+            converted,
+            pvrFiles.Length,
+            stopwatch.Elapsed.TotalSeconds));
 
         if (failed > 0)
         {
-            AnsiConsole.MarkupLine($"[yellow]{failed} file(s) had unsupported formats[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Pvr.FileSHadUnsupportedFormats", failed));
         }
 
         return failed > 0 ? 1 : 0;

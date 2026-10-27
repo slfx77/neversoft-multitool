@@ -14,6 +14,7 @@ public static class ZodiacNativeCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.ZodiacNativeCommand.Create.input.Help") };
         var output = new Option<string?>("-o", "--output")
         { Description = CliHelp.Get("CLI.Help.ZodiacNativeCommand.Create.output.Help") };
@@ -26,8 +27,12 @@ public static class ZodiacNativeCommand
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(sceneArt);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output),
-            token: token, sceneArt: result.GetValue(sceneArt))));
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output),
+            token: token, sceneArt: result.GetValue(sceneArt)));
+        });
         return command;
     }
 
@@ -99,10 +104,8 @@ public static class ZodiacNativeCommand
                     temporary => File.WriteAllBytes(temporary, content), token);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{source.Levels.Count}[/] native level records, [green]{source.Levels.Sum(level => level.Rails.Count)}[/] rails and [green]{source.Levels.Count(level => level.Mask != null)}[/] occlusion masks to [green]{Markup.Escape(root)}[/]");
-            AnsiConsole.MarkupLine(
-                "[grey]Rail projection uses the verified native origin and integer routine. SVGs retain every recorded gate state; occlusion PNGs remain coverage unions. Collision height routines and actor/sky placement remain separate work.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ZodiacNative.Completed", source.Levels.Count, source.Levels.Sum(level => level.Rails.Count), source.Levels.Count(level => level.Mask != null), Markup.Escape(root)));
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ZodiacNative.Guidance"));
             return 0;
 
             void Add(string relative, Func<byte[]> content)
@@ -120,7 +123,7 @@ public static class ZodiacNativeCommand
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
                                        or ArgumentException or NotSupportedException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

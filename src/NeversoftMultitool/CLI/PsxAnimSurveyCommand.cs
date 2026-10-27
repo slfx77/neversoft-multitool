@@ -15,6 +15,7 @@ public static class PsxAnimSurveyCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.PsxAnimSurveyCommand.Create.inputArgument.Help")
@@ -36,6 +37,7 @@ public static class PsxAnimSurveyCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var presentation = CliHelp.Use(strings);
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption);
             var verbose = parseResult.GetValue(verboseOption);
@@ -52,10 +54,12 @@ public static class PsxAnimSurveyCommand
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        using var presentation = CliHelp.Use(CliHelp.Catalog);
 
         if (!Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Directory not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimSurvey.MissingInput",
+                Markup.Escape(input)));
             return 1;
         }
 
@@ -66,7 +70,8 @@ public static class PsxAnimSurveyCommand
             .ToList();
         cancellationToken.ThrowIfCancellationRequested();
 
-        AnsiConsole.MarkupLine($"Scanning [green]{files.Count}[/] PSX file(s) under {Markup.Escape(rootFull)}");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimSurvey.Scanning",
+            files.Count, Markup.Escape(rootFull)));
 
         var rows = new List<SurveyRow>(files.Count);
         foreach (var file in files)
@@ -89,16 +94,16 @@ public static class PsxAnimSurveyCommand
         cancellationToken.ThrowIfCancellationRequested();
         if (OutputAliasesSource(csvPath, files))
         {
-            AnsiConsole.MarkupLine(
-                "[red]Error:[/] CSV output path resolves to a scanned PSX source: " +
-                Markup.Escape(csvPath));
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimSurvey.OutputAliasesInput",
+                Markup.Escape(csvPath)));
             return 1;
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(csvPath))!);
         WriteCsv(csvPath, rows, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        AnsiConsole.MarkupLine($"\nWrote CSV: [green]{Markup.Escape(csvPath)}[/]");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimSurvey.Complete",
+            Markup.Escape(csvPath)));
 
         PrintSummary(rows);
         cancellationToken.ThrowIfCancellationRequested();

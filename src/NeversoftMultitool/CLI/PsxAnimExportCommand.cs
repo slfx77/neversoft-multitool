@@ -14,6 +14,7 @@ public static class PsxAnimExportCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.PsxAnimExportCommand.Create.inputArgument.Help")
@@ -137,6 +138,7 @@ public static class PsxAnimExportCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             cancellationToken.ThrowIfCancellationRequested();
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption);
@@ -201,8 +203,9 @@ public static class PsxAnimExportCommand
             return compose;
         }
 
-        AnsiConsole.MarkupLine(
-            $"[yellow]Warning:[/] Unknown --rot-compose value '{Markup.Escape(s)}'; using YXZ.");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.PsxAnimExport.WarningUnknownRotComposeValueUsing",
+            Markup.Escape(s)));
         return PsxRotationCompose.YXZ;
     }
 
@@ -213,8 +216,7 @@ public static class PsxAnimExportCommand
             return value;
         }
 
-        AnsiConsole.MarkupLine(
-            $"[yellow]Warning:[/] Invalid --rot-scale value '{value}'; using 1.0.");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.PsxAnimExport.WarningInvalidRotScaleValueUsing", value));
         return 1f;
     }
 
@@ -225,8 +227,7 @@ public static class PsxAnimExportCommand
             return value;
         }
 
-        AnsiConsole.MarkupLine(
-            $"[yellow]Warning:[/] Invalid {optionName} value '{value}'; using 1.0.");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.PsxAnimExport.WarningInvalidValueUsing10", optionName, value));
         return 1f;
     }
 
@@ -253,8 +254,10 @@ public static class PsxAnimExportCommand
                     || start < 0
                     || end < start)
                 {
-                    AnsiConsole.MarkupLine(
-                        $"[red]Error:[/] Invalid {optionName} range: {Markup.Escape(rawPart)}");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                        "CLI.Console.PsxAnimExport.ErrorInvalidRange",
+                        optionName,
+                        Markup.Escape(rawPart)));
                     return false;
                 }
 
@@ -268,8 +271,10 @@ public static class PsxAnimExportCommand
 
             if (!int.TryParse(rawPart, out var index) || index < 0)
             {
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] Invalid {optionName} index: {Markup.Escape(rawPart)}");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                    "CLI.Console.PsxAnimExport.ErrorInvalidIndex",
+                    optionName,
+                    Markup.Escape(rawPart)));
                 return false;
             }
 

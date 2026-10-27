@@ -19,6 +19,7 @@ public static class N64TexCommand
 
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.N64TexCommand.Create.inputArgument.Help")
@@ -42,6 +43,7 @@ public static class N64TexCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
             var verbose = parseResult.GetValue(verboseOption);
@@ -75,19 +77,19 @@ public static class N64TexCommand
         }
         else
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Path not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.N64Tex.ErrorPathNotFound", Markup.Escape(input)));
             return 1;
         }
 
         if (files.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No N64 texture records found.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.N64Tex.NoN64TextureRecordsFound"));
             return 0;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(output);
-        AnsiConsole.MarkupLine($"Processing [green]{files.Count}[/] N64 texture record(s)");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.N64Tex.ProcessingN64TextureRecordS", files.Count));
 
         var stopwatch = Stopwatch.StartNew();
         var failed = 0;
@@ -136,9 +138,9 @@ public static class N64TexCommand
             converted++;
             if (verbose)
             {
-                var mipSuffix = paths.Count > 1
-                    ? $" (+{paths.Count - 1} stored mip level(s))"
-                    : "";
+                var mipSuffix = paths.Count > 1 ? CliHelp.Markup(CliHelp.Catalog,
+                    "CLI.Console.N64Tex.StoredMipLevelS",
+                    paths.Count - 1) : "";
                 AnsiConsole.MarkupLine(
                     $"  {Markup.Escape(Path.GetFileName(planned.File))} -> " +
                     $"[green]{Markup.Escape(Path.GetFileName(paths[0]))}[/]{mipSuffix}");
@@ -146,9 +148,12 @@ public static class N64TexCommand
         }
 
         stopwatch.Stop();
-        AnsiConsole.MarkupLine(
-            $"Converted [green]{converted}[/]/{files.Count} records ({failed} failed) " +
-            $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.N64Tex.ConvertedRecordsFailedInS",
+            converted,
+            files.Count,
+            failed,
+            stopwatch.Elapsed.TotalSeconds));
         return failed == 0 ? 0 : 1;
     }
 

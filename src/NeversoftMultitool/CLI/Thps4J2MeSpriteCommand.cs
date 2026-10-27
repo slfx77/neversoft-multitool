@@ -12,6 +12,7 @@ public static class Thps4J2MeSpriteCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.Thps4J2MeSpriteCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
@@ -23,7 +24,10 @@ public static class Thps4J2MeSpriteCommand
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.SetAction((result, token) =>
-            Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, token)));
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, token));
+        });
         return command;
     }
 
@@ -120,8 +124,7 @@ public static class Thps4J2MeSpriteCommand
             WriteText(Path.Combine(output, "export.json"),
                 JsonSerializer.Serialize(reports, Thps4J2MeSpriteJsonContext.Default.ListThps4J2MeSpriteReport));
             var failures = reports.Count(report => report.Status != "exported");
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{spriteCount}[/] sprites and [green]{animationCount}[/] sequences; [yellow]{failures}[/] invalid sets.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Thps4J2MeSprite.Completed", spriteCount, animationCount, failures));
             return failures == 0 ? 0 : 1;
 
             void WriteImage(string destination, int width, int height, byte[] pixels)
@@ -143,7 +146,7 @@ public static class Thps4J2MeSpriteCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                        or ArgumentException or NotSupportedException)
         {
-            AnsiConsole.MarkupLine($"[red]THPS4 J2ME sprite export failed:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Thps4J2MeSprite.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
     }

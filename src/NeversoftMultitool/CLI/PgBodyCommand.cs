@@ -10,6 +10,7 @@ public static class PgBodyCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.PgBodyCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
@@ -21,7 +22,10 @@ public static class PgBodyCommand
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.SetAction((result, token) =>
-            Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, token)));
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, token));
+        });
         return command;
     }
 
@@ -91,8 +95,7 @@ public static class PgBodyCommand
 
             SourceSafeOutputFile.WriteTransactionally(manifestPath, sources, path => File.WriteAllBytes(path, json),
                 token);
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{file.Data.Poses.Count}[/] PG poses, [green]{file.Data.Clips.Count}[/] clips, [green]{file.Data.Atlases.Count}[/] atlases and [green]{file.Data.Atlases.Sum(atlas => atlas.Cells.Count)}[/] cells.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.PgBody.Completed", file.Data.Poses.Count, file.Data.Clips.Count, file.Data.Atlases.Count, file.Data.Atlases.Sum(atlas => atlas.Cells.Count)));
             return 0;
         }
         catch (OperationCanceledException)
@@ -102,7 +105,7 @@ public static class PgBodyCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                        or NotSupportedException or ArgumentException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]PG body export failed:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.PgBody.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
     }

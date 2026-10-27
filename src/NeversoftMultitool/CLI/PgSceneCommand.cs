@@ -10,6 +10,7 @@ public static class PgSceneCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.PgSceneCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
@@ -30,8 +31,12 @@ public static class PgSceneCommand
         command.Options.Add(x);
         command.Options.Add(y);
         command.Options.Add(dataOnly);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
-            result.GetValue(area), result.GetValue(x), result.GetValue(y), result.GetValue(dataOnly), token)));
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
+            result.GetValue(area), result.GetValue(x), result.GetValue(y), result.GetValue(dataOnly), token));
+        });
         return command;
     }
 
@@ -177,8 +182,7 @@ public static class PgSceneCommand
                 Png($"area_{plan.Area:D2}/scene.png", plan.Profile.Width, plan.Profile.Height, rendered.Composite);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{data.Areas.Count}[/] areas of typed PG data, [green]{images.Count}[/] source images, [green]{generated.Length}[/] generated terrain images and [green]{plans.Length}[/] native scene views.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.PgScene.Completed", data.Areas.Count, images.Count, generated.Length, plans.Length));
             return 0;
 
             void Png(string relative, int width, int height, byte[] pixels)
@@ -195,7 +199,7 @@ public static class PgSceneCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                        or ArgumentException or NotSupportedException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]PG scene export failed:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.PgScene.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
     }

@@ -16,6 +16,7 @@ public static class GbcTextCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcTextCommand.Create.input.Help") };
         var first = new Option<string?>("--first")
         { Description = CliHelp.Get("CLI.Help.GbcTextCommand.Create.first.Help") };
@@ -31,8 +32,12 @@ public static class GbcTextCommand
         command.Options.Add(second);
         command.Options.Add(style);
         command.Options.Add(output);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output),
-            result.GetValue(first), result.GetValue(second), result.GetValue(style), token)));
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output),
+            result.GetValue(first), result.GetValue(second), result.GetValue(style), token));
+        });
         return command;
     }
 
@@ -140,8 +145,7 @@ public static class GbcTextCommand
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{rasters.Count}[/] THPS3 font/text PNGs and source records to [green]{Markup.Escape(root)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcText.Completed", rasters.Count, Markup.Escape(root)));
             return 0;
 
             void Add(string relative, string kind, Func<byte[]> content)
@@ -182,7 +186,7 @@ public static class GbcTextCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException
                                        or UnauthorizedAccessException or NotSupportedException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

@@ -27,6 +27,7 @@ public static class DhjAnimationCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input")
         { Description = CliHelp.Get("CLI.Help.DhjAnimationCommand.Create.input.Help") };
         var model = new Option<string>("--model")
@@ -67,6 +68,7 @@ public static class DhjAnimationCommand
 
         command.SetAction((result, token) =>
         {
+            using var catalogScope = CliHelp.Use(strings);
             try
             {
                 var selected = new Options(result.GetValue(model)!, result.GetValue(caller)!,
@@ -78,7 +80,7 @@ public static class DhjAnimationCommand
             catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException
                                            or InvalidDataException)
             {
-                AnsiConsole.MarkupLine($"[red]DHJ animation failed:[/] {Markup.Escape(ex.Message)}");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.DhjAnimation.Failure", Markup.Escape(ex.Message)));
                 return Task.FromResult(1);
             }
         });
@@ -258,8 +260,7 @@ public static class DhjAnimationCommand
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{poses.Count}[/] DHJ source-tick poses with full update history; no playback rate inferred.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.DhjAnimation.Completed", poses.Count));
             return 0;
 
             byte[] Read(string relative, int limit)
@@ -300,7 +301,7 @@ public static class DhjAnimationCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                        or ArgumentException or NotSupportedException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]DHJ animation failed:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.DhjAnimation.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
     }

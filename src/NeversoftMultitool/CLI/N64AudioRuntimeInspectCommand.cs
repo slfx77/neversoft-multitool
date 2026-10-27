@@ -15,6 +15,7 @@ public static class N64AudioRuntimeInspectCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.N64AudioRuntimeInspectCommand.Create.inputArgument.Help")
@@ -34,6 +35,7 @@ public static class N64AudioRuntimeInspectCommand
         command.SetAction((parseResult, cancellationToken) =>
         {
             cancellationToken.ThrowIfCancellationRequested();
+            using var presentation = CliHelp.Use(strings);
             return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(outputOption)!,
@@ -64,9 +66,11 @@ public static class N64AudioRuntimeInspectCommand
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        using var presentation = CliHelp.Use(CliHelp.Catalog);
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64AudioRuntimeInspect.MissingInput",
+                Markup.Escape(input)));
             return 1;
         }
 
@@ -84,11 +88,8 @@ public static class N64AudioRuntimeInspectCommand
                 json,
                 [input],
                 cancellationToken);
-            AnsiConsole.MarkupLine(
-                $"Wrote ROM-global Sound Tools mixer profile " +
-                $"([green]{profile.MixerProfile.AiFrequencyReturnHz} Hz[/] hardware return) " +
-                $"to [green]{Markup.Escape(outputPath)}[/] " +
-                "(per-wave/cue rate remains unresolved; pitch, loops, and playback were not applied)");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64AudioRuntimeInspect.Complete",
+                profile.MixerProfile.AiFrequencyReturnHz, Markup.Escape(outputPath)));
             return 0;
         }
         catch (Exception ex) when (TransactionalOutputFile.GetPendingTextRetirement(ex) is null &&
@@ -98,7 +99,8 @@ public static class N64AudioRuntimeInspectCommand
                                        or ArgumentException
                                        or NotSupportedException))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64AudioRuntimeInspect.Error",
+                Markup.Escape(ex.Message)));
             return 1;
         }
     }

@@ -12,6 +12,7 @@ public static class MidiRenderCommand
     /// <returns>The command bound to the existing synchronous conversion boundary.</returns>
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.MidiRenderCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
@@ -31,8 +32,12 @@ public static class MidiRenderCommand
         command.Options.Add(library);
         command.Options.Add(font);
         command.Options.Add(sequence);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
-            result.GetValue(library)!, result.GetValue(font)!, result.GetValue(sequence), token)));
+        command.SetAction((result, token) =>
+        {
+            using var localization = CliHelp.Use(catalog);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
+            result.GetValue(library)!, result.GetValue(font)!, result.GetValue(sequence), token));
+        });
         return command;
     }
 
@@ -59,9 +64,9 @@ public static class MidiRenderCommand
         var request = new AudioConversionRequest(source, source.EntryName, "MIDI", output, stem,
             MidiOptions: new MidiRenderOptions(library, soundfont)) { MidiSequenceIndex = sequenceIndex };
         var result = AudioConversionOperations.Execute(request, token);
-        AnsiConsole.MarkupLine(result.Success
-            ? $"[green]Rendered WAV and MIDI metadata.[/] {Markup.Escape(result.Notice ?? "")}"
-            : $"[red]MIDI rendering failed:[/] {Markup.Escape(result.ErrorMessage ?? "Unknown error")}");
+        AnsiConsole.MarkupLine(result.Success ? CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.MidiRender.RenderedWAVAndMIDIMetadata",
+            Markup.Escape(result.Notice ?? "")) : CliHelp.Markup(CliHelp.Catalog, "CLI.Console.MidiRender.MIDIRenderingFailed", Markup.Escape(result.ErrorMessage ?? CliHelp.Format(CliHelp.Catalog, "CLI.Console.MidiRender.UnknownError"))));
         return result.Success ? 0 : 1;
     }
 }

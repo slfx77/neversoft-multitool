@@ -13,6 +13,7 @@ public static class Ps2SceneCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.Ps2SceneCommand.Create.inputArgument.Help")
@@ -87,6 +88,7 @@ public static class Ps2SceneCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
             var texPath = parseResult.GetValue(texPathOption);
@@ -108,23 +110,19 @@ public static class Ps2SceneCommand
             {
                 if (!TryParseWorldzoneTimeOfDay(worldzoneTimeOfDayText, out var worldzoneTimeOfDay))
                 {
-                    AnsiConsole.MarkupLine(
-                        "[red]Error:[/] --worldzone-time-of-day must be one of: all, day, night");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Scene.ErrorWorldzoneTimeOfDayMust"));
                     return Task.FromResult(1);
                 }
 
                 if (!float.IsFinite(worldzoneScale) || worldzoneScale <= 0f)
                 {
-                    AnsiConsole.MarkupLine("[red]Error:[/] --worldzone-scale must be a finite positive number");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Scene.ErrorWorldzoneScaleMustBeA"));
                     return Task.FromResult(1);
                 }
 
                 if (worldzoneDebugTextures || worldzoneDebugLeafColors)
                 {
-                    AnsiConsole.MarkupLine(
-                        "[red]Error:[/] --worldzone-debug-textures and --worldzone-debug-leaf-colors " +
-                        "belonged to the legacy worldzone exporter. THAW worldzones now always use " +
-                        "the ModelDocument parser; use --format blend for leaf/material inspection.");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Scene.ErrorWorldzoneDebugTexturesAndWorldzone"));
                     return Task.FromResult(1);
                 }
 
@@ -174,21 +172,22 @@ public static class Ps2SceneCommand
 
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] --worldzone requires an existing .pak.ps2 file: {input}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Scene.ErrorWorldzoneRequiresAnExistingPak", Markup.Escape(input)));
             return 1;
         }
 
         if (!Ps2WorldzoneDetection.IsWorldzonePak(input))
         {
-            AnsiConsole.MarkupLine($"[yellow]No .mdl entries found in {input}.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Scene.NoMdlEntriesFoundIn", Markup.Escape(input)));
             return 0;
         }
 
-        AnsiConsole.MarkupLine(
-            $"Worldzone [green]{Path.GetFileName(input)}[/]: " +
-            $"ModelDocument export, format: [green]{format.ToString().ToLowerInvariant()}[/], " +
-            $"time-of-day: [green]{timeOfDay.ToString().ToLowerInvariant()}[/], " +
-            $"scale: [green]{coordinateScale:G}[/]");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.Ps2Scene.WorldzoneModelDocumentExportFormatTimeOf",
+            Path.GetFileName(input),
+            format.ToString().ToLowerInvariant(),
+            timeOfDay.ToString().ToLowerInvariant(),
+            coordinateScale));
 
         var stopwatch = Stopwatch.StartNew();
         var publishedPaths = new List<string>();
@@ -210,7 +209,7 @@ public static class Ps2SceneCommand
 
             if (result.OutputPaths.Count == 0)
             {
-                throw new InvalidDataException("Mesh export produced no output.");
+                throw new InvalidDataException(CliHelp.Format(CliHelp.Catalog, "CLI.Console.Ps2Scene.MeshExportProducedNoOutput"));
             }
 
             stopwatch.Stop();
@@ -219,15 +218,16 @@ public static class Ps2SceneCommand
             {
                 foreach (var path in result.OutputPaths)
                 {
-                    AnsiConsole.MarkupLine($"  wrote [green]{Markup.Escape(path)}[/]");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Scene.Wrote", Markup.Escape(path)));
                 }
             }
 
-            AnsiConsole.MarkupLine(
-                $"Worldzone: [green]{result.Triangles:N0}[/] triangles, " +
-                $"[green]{result.MaterialCount:N0}[/] materials, " +
-                $"[green]{result.TextureCount:N0}[/] textures " +
-                $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.Ps2Scene.WorldzoneTrianglesMaterialsTexturesInS",
+                result.Triangles,
+                result.MaterialCount,
+                result.TextureCount,
+                stopwatch.Elapsed.TotalSeconds));
             return 0;
         }
         catch (OperationCanceledException)
@@ -244,7 +244,7 @@ public static class Ps2SceneCommand
                                        !MeshExportCliOptions.HasPendingRetirement(ex))
         {
             stopwatch.Stop();
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Scene.Error", Markup.Escape(ex.Message)));
             MeshExportCliOptions.ReportRetainedOutputs(input, output, publishedPaths);
             return 1;
         }
@@ -291,13 +291,13 @@ public static class Ps2SceneCommand
         }
         else
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Path not found: {input}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Scene.ErrorPathNotFound", Markup.Escape(input)));
             return 1;
         }
 
         if (files.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No PS2 scene files found.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Scene.NoPS2SceneFilesFound"));
             return 0;
         }
 
@@ -305,9 +305,11 @@ public static class Ps2SceneCommand
         var (supported, unsupported) = FormatProbe.PartitionFiles(files, FormatProbe.ProbeMesh);
         if (unsupported.Count > 0)
         {
-            AnsiConsole.MarkupLine(
-                $"Found [green]{files.Count}[/] files " +
-                $"([green]{supported.Count}[/] supported, [yellow]{unsupported.Count}[/] unsupported)");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.Ps2Scene.FoundFilesSupportedUnsupported",
+                files.Count,
+                supported.Count,
+                unsupported.Count));
             foreach (var (fileName, reason) in unsupported)
             {
                 AnsiConsole.MarkupLine($"  [yellow]\u26a0[/] {Markup.Escape(fileName)}: {Markup.Escape(reason)}");
@@ -318,11 +320,11 @@ public static class Ps2SceneCommand
 
         if (files.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No supported PS2 scene files to process.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Scene.NoSupportedPS2SceneFilesTo"));
             return 0;
         }
 
-        AnsiConsole.MarkupLine($"Found [green]{files.Count}[/] PS2 scene file(s)");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Scene.FoundPS2SceneFileS", files.Count));
         return MeshExportCliOptions.ExportFiles(
             files,
             output,

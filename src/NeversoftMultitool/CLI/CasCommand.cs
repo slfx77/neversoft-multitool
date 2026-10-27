@@ -10,6 +10,7 @@ public static class CasCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.CasCommand.Create.inputArgument.Help")
@@ -31,11 +32,14 @@ public static class CasCommand
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
         command.SetAction((parseResult, cancellationToken) =>
-            Task.FromResult(Execute(
+        {
+            using var localization = CliHelp.Use(catalog);
+            return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(outputOption)!,
                 parseResult.GetValue(verboseOption),
-                cancellationToken)));
+                cancellationToken));
+        });
 
         return command;
     }
@@ -50,7 +54,7 @@ public static class CasCommand
 
         if (!File.Exists(input) && !Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Input does not exist: {Markup.Escape(input)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Cas.InputDoesNotExist", Markup.Escape(input)));
             return 1;
         }
 
@@ -61,13 +65,13 @@ public static class CasCommand
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            AnsiConsole.MarkupLine($"[red]Failed to enumerate CAS input: {Markup.Escape(ex.Message)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Cas.FailedToEnumerateCASInput", Markup.Escape(ex.Message)));
             return 1;
         }
 
         if (files.Length == 0)
         {
-            AnsiConsole.MarkupLine("[red]No supported .cas.ps2 or .cas.xbx files found.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Cas.NoSupportedCasPs2OrCas"));
             return 1;
         }
 
@@ -83,7 +87,7 @@ public static class CasCommand
             {
                 if (!TryGetPlatform(file, out var platform))
                 {
-                    throw new InvalidDataException("Unsupported CAS platform suffix");
+                    throw new InvalidDataException(CliHelp.Format(CliHelp.Catalog, "CLI.Console.Cas.UnsupportedCASPlatformSuffix"));
                 }
 
                 var document = CasPolyRemovalFile.Parse(File.ReadAllBytes(file), platform);
@@ -110,10 +114,13 @@ public static class CasCommand
         }
 
         stopwatch.Stop();
-        AnsiConsole.MarkupLine(
-            $"Parsed [green]{parsed}[/]/{files.Length} CAS files " +
-            $"({totalEntries} polygon-removal records) in {stopwatch.Elapsed.TotalSeconds:F2}s" +
-            (errors == 0 ? string.Empty : $" ([red]{errors} errors[/])"));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.Cas.ParsedCASFilesPolygonRemovalRecords",
+            parsed,
+            files.Length,
+            totalEntries,
+            stopwatch.Elapsed.TotalSeconds,
+            errors == 0 ? string.Empty : CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Cas.Errors", errors)));
         return errors == 0 ? 0 : 1;
     }
 
@@ -172,8 +179,10 @@ public static class CasCommand
                 || relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
                 || relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
             {
-                throw new InvalidOperationException(
-                    $"CAS input '{filePath}' is outside input root '{inputRoot}'");
+                throw new InvalidOperationException(CliHelp.Format(CliHelp.Catalog,
+                    "CLI.Console.Cas.CASInputIsOutsideInputRoot",
+                    filePath,
+                    inputRoot));
             }
         }
         else
@@ -195,8 +204,10 @@ public static class CasCommand
             || outputRelative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
             || outputRelative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
         {
-            throw new InvalidOperationException(
-                $"CAS output '{candidate}' escapes output root '{outputRoot}'");
+            throw new InvalidOperationException(CliHelp.Format(CliHelp.Catalog,
+                "CLI.Console.Cas.CASOutputEscapesOutputRoot",
+                candidate,
+                outputRoot));
         }
 
         return candidate;

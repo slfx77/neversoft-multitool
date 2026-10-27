@@ -18,6 +18,7 @@ public static class GbcSpritesCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input")
         { Description = CliHelp.Get("CLI.Help.GbcSpritesCommand.Create.input.Help") };
         var context = new Option<int?>("--context")
@@ -38,8 +39,12 @@ public static class GbcSpritesCommand
         command.Options.Add(frame);
         command.Options.Add(clothing);
         command.Options.Add(output);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output),
-            result.GetValue(context), result.GetValue(frame), result.GetValue(clothing), token)));
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output),
+            result.GetValue(context), result.GetValue(frame), result.GetValue(clothing), token));
+        });
         return command;
     }
 
@@ -127,8 +132,7 @@ public static class GbcSpritesCommand
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{plan.Rasters.Count}[/] authored GBC sprite frames and complete source metadata to [green]{Markup.Escape(root)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcSprites.Completed", plan.Rasters.Count, Markup.Escape(root)));
             return 0;
 
             void Add(string relative, string kind, Func<byte[]> content)
@@ -159,7 +163,7 @@ public static class GbcSpritesCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException
                                        or UnauthorizedAccessException or NotSupportedException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

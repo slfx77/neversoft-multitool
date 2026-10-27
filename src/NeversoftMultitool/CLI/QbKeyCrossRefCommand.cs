@@ -11,6 +11,7 @@ internal static class QbKeyCrossRefCommand
 {
     public static Command CreateCommand()
     {
+        var strings = CliHelp.Catalog;
         var ddmDirArg = new Argument<string>("ddm-dir")
         {
             Description = CliHelp.Get("CLI.Help.QbKeyCrossRefCommand.CreateCommand.ddmDirArg.Help")
@@ -53,6 +54,7 @@ internal static class QbKeyCrossRefCommand
         crossRefCmd.SetAction((parseResult, cancellationToken) =>
         {
             cancellationToken.ThrowIfCancellationRequested();
+            using var presentation = CliHelp.Use(strings);
             var ddmDir = parseResult.GetValue(ddmDirArg)!;
             var psxDir = parseResult.GetValue(psxDirArg)!;
             var export = parseResult.GetValue(exportOption);
@@ -73,16 +75,19 @@ internal static class QbKeyCrossRefCommand
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        using var presentation = CliHelp.Use(CliHelp.Catalog);
 
         if (!Directory.Exists(ddmDir))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] DDM directory not found: {ddmDir}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.MissingDdmDirectory",
+                Markup.Escape(ddmDir)));
             return 1;
         }
 
         if (!Directory.Exists(psxDir))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] PSX directory not found: {psxDir}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.MissingPsxDirectory",
+                Markup.Escape(psxDir)));
             return 1;
         }
 
@@ -114,7 +119,8 @@ internal static class QbKeyCrossRefCommand
         {
             if (!Directory.Exists(scanArchives))
             {
-                AnsiConsole.MarkupLine($"[red]Error:[/] Builds directory not found: {scanArchives}");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.MissingBuildsDirectory",
+                    Markup.Escape(scanArchives)));
                 return 1;
             }
 
@@ -127,7 +133,8 @@ internal static class QbKeyCrossRefCommand
         {
             if (!Directory.Exists(scanPsh))
             {
-                AnsiConsole.MarkupLine($"[red]Error:[/] PSH builds directory not found: {scanPsh}");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.MissingPshBuildsDirectory",
+                    Markup.Escape(scanPsh)));
                 return 1;
             }
 
@@ -146,9 +153,11 @@ internal static class QbKeyCrossRefCommand
 
     private static void DisplaySummaryHeader(CrossRefResult result)
     {
-        AnsiConsole.MarkupLine($"DDM files: [green]{result.TotalDdmFiles}[/], " +
-                               $"PSX files: [green]{result.TotalPsxFiles}[/], " +
-                               $"Matched pairs: [green]{result.MatchedFilePairs}[/]");
+        AnsiConsole.MarkupLine(
+            CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.InputSummary",
+                result.TotalDdmFiles,
+                result.TotalPsxFiles,
+                result.MatchedFilePairs));
         AnsiConsole.WriteLine();
     }
 
@@ -259,40 +268,51 @@ internal static class QbKeyCrossRefCommand
             ? $" ({(double)result.TotalTextureMatches / result.TotalTextureHashes:P1})"
             : "";
         AnsiConsole.MarkupLine(
-            $"Total matches: [green]{result.TotalMatches}[/], " +
-            $"Unique mappings: [green]{result.AllDiscoveredMappings.Count}[/], " +
-            $"New discoveries: [green]{result.NewDiscoveries}[/] " +
-            $"in {elapsed.TotalSeconds:F2}s");
+            CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.Complete",
+                result.TotalMatches,
+                result.AllDiscoveredMappings.Count,
+                result.NewDiscoveries,
+                elapsed.TotalSeconds));
         AnsiConsole.MarkupLine(
-            $"  Mesh hashes:    [green]{result.TotalMeshMatches}[/] / {result.TotalMeshHashes} matched{meshPct}");
+            CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.MeshSummary",
+                result.TotalMeshMatches,
+                result.TotalMeshHashes,
+                meshPct));
         AnsiConsole.MarkupLine(
-            $"  Texture hashes: [green]{result.TotalTextureMatches}[/] / {result.TotalTextureHashes} matched{texPct}");
+            CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.TextureSummary",
+                result.TotalTextureMatches,
+                result.TotalTextureHashes,
+                texPct));
     }
 
     private static ArchiveScanResult RunArchiveScan(string buildsPath, string psxDir)
     {
         AnsiConsole.WriteLine();
-        AnsiConsole.MarkupLine("[bold]Archive Filename Scan[/]");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.ArchiveHeading"));
 
         var stopwatch = Stopwatch.StartNew();
         var scan = QbKeyCrossRef.ScanArchiveNames(buildsPath, psxDir);
         stopwatch.Stop();
 
         AnsiConsole.MarkupLine(
-            $"Scanned [green]{scan.ArchivesScanned}[/] archives " +
-            $"({scan.ArchiveErrors} errors), " +
-            $"[green]{scan.TotalCandidateNames}[/] unique candidate names " +
-            $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+            CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.ArchiveComplete",
+                scan.ArchivesScanned,
+                scan.ArchiveErrors,
+                scan.TotalCandidateNames,
+                stopwatch.Elapsed.TotalSeconds));
 
         var texPct = scan.TotalTextureHashes > 0
             ? $" ({(double)scan.TextureMatches.Count / scan.TotalTextureHashes:P1})"
             : "";
         AnsiConsole.MarkupLine(
-            $"  Texture matches: [green]{scan.TextureMatches.Count}[/] / {scan.TotalTextureHashes}{texPct}");
+            CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.ArchiveTextureSummary",
+                scan.TextureMatches.Count, scan.TotalTextureHashes, texPct));
         AnsiConsole.MarkupLine(
-            $"  Mesh matches:    [green]{scan.MeshMatches.Count}[/] / {scan.TotalMeshHashes}");
+            CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.ArchiveMeshSummary",
+                scan.MeshMatches.Count, scan.TotalMeshHashes));
         AnsiConsole.MarkupLine(
-            $"  New discoveries: [green]{scan.NewDiscoveries}[/]");
+            CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.ArchiveNewSummary",
+                scan.NewDiscoveries));
 
         DisplayArchiveMatchTable("Texture", scan.TextureMatches);
         DisplayArchiveMatchTable("Mesh", scan.MeshMatches);
@@ -303,24 +323,27 @@ internal static class QbKeyCrossRefCommand
     private static PshScanResult RunPshScan(string buildsPath, string psxDir)
     {
         AnsiConsole.WriteLine();
-        AnsiConsole.MarkupLine("[bold]PSH Part Name Scan[/]");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.PshHeading"));
 
         var stopwatch = Stopwatch.StartNew();
         var scan = PshScanner.ScanPshNames(buildsPath, psxDir);
         stopwatch.Stop();
 
         AnsiConsole.MarkupLine(
-            $"Scanned [green]{scan.TotalPshFiles}[/] .psh files, " +
-            $"[green]{scan.TotalCandidateNames}[/] unique candidate names " +
-            $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+            CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.PshComplete",
+                scan.TotalPshFiles,
+                scan.TotalCandidateNames,
+                stopwatch.Elapsed.TotalSeconds));
 
         var meshPct = scan.TotalMeshHashes > 0
             ? $" ({(double)scan.Matches.Count / scan.TotalMeshHashes:P1})"
             : "";
         AnsiConsole.MarkupLine(
-            $"  Mesh matches:    [green]{scan.Matches.Count}[/] / {scan.TotalMeshHashes}{meshPct}");
+            CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.PshMeshSummary",
+                scan.Matches.Count, scan.TotalMeshHashes, meshPct));
         AnsiConsole.MarkupLine(
-            $"  New discoveries: [green]{scan.NewDiscoveries}[/]");
+            CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.PshNewSummary",
+                scan.NewDiscoveries));
 
         if (scan.Matches.Count > 0)
         {
@@ -373,6 +396,7 @@ internal static class QbKeyCrossRefCommand
     internal static void ExportMappings(string path, Dictionary<string, uint> crossRefMappings,
         List<QbKeyMapping>? archiveMatches, List<QbKeyMapping>? pshMatches = null)
     {
+        using var presentation = CliHelp.Use(CliHelp.Catalog);
         // Merge all sources with existing known names
         var merged = new Dictionary<uint, string>(QbKey.GetAllKnownMappings());
         foreach (var (name, hash) in crossRefMappings)
@@ -411,7 +435,7 @@ internal static class QbKeyCrossRefCommand
         }
 
         File.WriteAllText(path, sb.ToString());
-        AnsiConsole.MarkupLine(
-            $"Exported {sorted.Count} mappings to [green]{Markup.Escape(path)}[/]");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.QbKeyCrossRef.ExportComplete",
+            sorted.Count, Markup.Escape(path)));
     }
 }

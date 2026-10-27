@@ -9,6 +9,7 @@ public static class DdmCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.DdmCommand.Create.inputArgument.Help")
@@ -54,6 +55,7 @@ public static class DdmCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             cancellationToken.ThrowIfCancellationRequested();
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
@@ -97,8 +99,7 @@ public static class DdmCommand
 
         if (!Directory.Exists(parentDir))
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Directory not found: {Markup.Escape(parentDir)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ddm.ErrorDirectoryNotFound", Markup.Escape(parentDir)));
             return 1;
         }
 
@@ -111,11 +112,11 @@ public static class DdmCommand
 
         if (levelDirs.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No subdirectories with .ddm files found.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ddm.NoSubdirectoriesWithDdmFilesFound"));
             return 0;
         }
 
-        AnsiConsole.MarkupLine($"Found [green]{levelDirs.Count}[/] level directories");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ddm.FoundLevelDirectories", levelDirs.Count));
 
         var stopwatch = Stopwatch.StartNew();
         var totalConverted = 0;
@@ -149,10 +150,13 @@ public static class DdmCommand
 
         cancellationToken.ThrowIfCancellationRequested();
         stopwatch.Stop();
-        var errorInfo = totalErrors > 0 ? $", [red]{totalErrors} errors[/]" : "";
-        AnsiConsole.MarkupLine(
-            $"\nBatch complete: [green]{totalConverted}[/]/{levelDirs.Count} levels{errorInfo} " +
-            $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+        var errorInfo = totalErrors > 0 ? CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ddm.Errors", totalErrors) : "";
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.Ddm.BatchCompleteLevelsInS",
+            totalConverted,
+            levelDirs.Count,
+            errorInfo,
+            stopwatch.Elapsed.TotalSeconds));
 
         cancellationToken.ThrowIfCancellationRequested();
         return totalErrors > 0 ? 1 : 0;
@@ -166,8 +170,7 @@ public static class DdmCommand
 
         if (!Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Directory not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ddm.ErrorDirectoryNotFound", Markup.Escape(input)));
             return 1;
         }
 
@@ -177,7 +180,7 @@ public static class DdmCommand
 
         if (allDdmFiles.Length == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No .ddm files found in the specified directory.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ddm.NoDdmFilesFoundInThe"));
             return 0;
         }
 
@@ -191,9 +194,7 @@ public static class DdmCommand
             foreach (var stem in duplicateOutputStems)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] Multiple DDM inputs map to output stem " +
-                    $"[green]{Markup.Escape(stem)}[/]");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ddm.ErrorMultipleDDMInputsMapTo", Markup.Escape(stem)));
             }
 
             return 1;
@@ -218,9 +219,13 @@ public static class DdmCommand
             ? $", textures={Markup.Escape(textures)}"
             : "";
         var ddxInfo = ddxPath != null ? $", ddx={Markup.Escape(ddxPath)}" : "";
-        var placedInfo = placedLevels.Count > 0 ? $", [blue]{placedLevels.Count} placed level(s)[/]" : "";
-        AnsiConsole.MarkupLine(
-            $"Found [green]{allDdmFiles.Length}[/] DDM file(s){placedInfo}{textureInfo}{ddxInfo}");
+        var placedInfo = placedLevels.Count > 0 ? CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ddm.PlacedLevelS", placedLevels.Count) : "";
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.Ddm.FoundDDMFileS",
+            allDdmFiles.Length,
+            placedInfo,
+            textureInfo,
+            ddxInfo));
 
         return ExecuteCoreExport(
             standaloneDdmFiles,
@@ -293,8 +298,10 @@ public static class DdmCommand
                 converted++;
                 if (verbose)
                 {
-                    AnsiConsole.MarkupLine(
-                        $"  {Markup.Escape(name)}: [green]{result.Triangles:N0} triangles[/]");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                        "CLI.Console.Ddm.Triangles",
+                        Markup.Escape(name),
+                        result.Triangles));
                 }
             }
             catch (OperationCanceledException)
@@ -313,8 +320,10 @@ public static class DdmCommand
                 failed++;
                 if (verbose)
                 {
-                    AnsiConsole.MarkupLine(
-                        $"  {Markup.Escape(name)}: [red]error: {ex.Message.EscapeMarkup()}[/]");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                        "CLI.Console.Ddm.Error",
+                        Markup.Escape(name),
+                        ex.Message.EscapeMarkup()));
                 }
                 MeshExportCliOptions.ReportRetainedOutputs(ddmFile, output, publishedPaths);
             }
@@ -344,8 +353,10 @@ public static class DdmCommand
                 converted++;
                 if (verbose)
                 {
-                    AnsiConsole.MarkupLine(
-                        $"  {Markup.Escape(name)}: [green]{result.Triangles:N0} triangles[/]");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                        "CLI.Console.Ddm.Triangles",
+                        Markup.Escape(name),
+                        result.Triangles));
                 }
             }
             catch (OperationCanceledException)
@@ -364,8 +375,10 @@ public static class DdmCommand
                 failed++;
                 if (verbose)
                 {
-                    AnsiConsole.MarkupLine(
-                        $"  {Markup.Escape(name)}: [red]error: {ex.Message.EscapeMarkup()}[/]");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                        "CLI.Console.Ddm.Error",
+                        Markup.Escape(name),
+                        ex.Message.EscapeMarkup()));
                 }
                 MeshExportCliOptions.ReportRetainedOutputs(file, output, publishedPaths);
             }
@@ -373,10 +386,12 @@ public static class DdmCommand
 
         cancellationToken.ThrowIfCancellationRequested();
         var total = standaloneDdmFiles.Length + placedLevels.Count;
-        AnsiConsole.MarkupLine(
-            $"Converted [green]{converted}[/]/{total} files " +
-            $"({totalTriangles:N0} triangles)" +
-            (failed > 0 ? $", [red]{failed} failed[/]" : ""));
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.Ddm.ConvertedFilesTriangles",
+            converted,
+            total,
+            totalTriangles,
+            failed > 0 ? CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ddm.Failed", failed) : ""));
         cancellationToken.ThrowIfCancellationRequested();
         return failed > 0 ? 1 : 0;
     }
@@ -385,7 +400,7 @@ public static class DdmCommand
     {
         if (result.OutputPaths.Count == 0)
         {
-            throw new InvalidDataException("DDM contained no exportable geometry");
+            throw new InvalidDataException(CliHelp.Format(CliHelp.Catalog, "CLI.Console.Ddm.DDMContainedNoExportableGeometry"));
         }
     }
 

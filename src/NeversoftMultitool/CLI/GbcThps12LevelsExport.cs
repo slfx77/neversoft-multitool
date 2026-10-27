@@ -193,8 +193,7 @@ internal static partial class GbcThps12LevelsExport
                     temporary => File.WriteAllBytes(temporary, item.Bytes), _token);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{_rasters.Count}[/] initial GBC level backgrounds to [green]{Markup.Escape(_root)}[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcThps12LevelsExport.Completed", _rasters.Count, Markup.Escape(_root)));
         }
     }
 }

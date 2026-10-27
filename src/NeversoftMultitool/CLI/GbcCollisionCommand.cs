@@ -11,6 +11,7 @@ public static class GbcCollisionCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcCollisionCommand.Create.input.Help") };
         var level = new Option<int>("--level") { Required = true, Description = CliHelp.Get("CLI.Help.GbcCollisionCommand.Create.level.Help") };
         var x = new Option<int>("--x")
@@ -57,12 +58,16 @@ public static class GbcCollisionCommand
             command.Options.Add(option);
         }
 
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!,
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!,
             new Options(result.GetValue(level), result.GetValue(x), result.GetValue(y), result.GetValue(height),
                 result.GetValue(plane), result.GetValue(cc), result.GetValue(cd), result.GetValue(ce),
                 result.GetValue(d1),
                 result.GetValue(vertical), result.GetValue(maxSteps), result.GetValue(spanPosition)),
-            result.GetValue(output), token)));
+            result.GetValue(output), token));
+        });
         return command;
     }
 
@@ -183,8 +188,7 @@ public static class GbcCollisionCommand
                 sources.RejectAliases(path);
                 SourceSafeOutputFile.WriteTransactionally(path, sources,
                     temporary => File.WriteAllBytes(temporary, verticalBytes), token);
-                AnsiConsole.MarkupLine(
-                    $"[green]Exported[/] vertical collision search with {search.Steps.Count} operations to {Markup.Escape(path)}");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcCollision.Completed", search.Steps.Count, Markup.Escape(path)));
                 return 0;
             }
 
@@ -225,14 +229,13 @@ public static class GbcCollisionCommand
             sources.RejectAliases(path);
             SourceSafeOutputFile.WriteTransactionally(path, sources, temporary => File.WriteAllBytes(temporary, bytes),
                 token);
-            AnsiConsole.MarkupLine(
-                $"[green]Exported[/] collision query for level {options.Level} ({mapX},{mapY}) to {Markup.Escape(path)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcCollision.Completed2", options.Level, mapX, mapY, Markup.Escape(path)));
             return 0;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException
                                        or UnauthorizedAccessException or NotSupportedException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

@@ -10,6 +10,7 @@ public static class GlbGifCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.GlbGifCommand.Create.inputArgument.Help")
@@ -88,6 +89,7 @@ public static class GlbGifCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption);
             var size = parseResult.GetValue(sizeOption);
@@ -107,7 +109,7 @@ public static class GlbGifCommand
                     out var pose,
                     out var poseError))
             {
-                AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(poseError!)}");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.GlbGif.Error", Markup.Escape(poseError!)));
                 return Task.FromResult(1);
             }
 
@@ -142,11 +144,11 @@ public static class GlbGifCommand
             files = SelectCandidatePaths(
                     Directory.EnumerateFiles(input, "*", SearchOption.AllDirectories))
                 .ToList();
-            AnsiConsole.MarkupLine($"Found [green]{files.Count}[/] .glb files");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.GlbGif.FoundGlbFiles", files.Count));
         }
         else
         {
-            AnsiConsole.MarkupLine($"[red]Input not found:[/] {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.GlbGif.InputNotFound", Markup.Escape(input)));
             return 1;
         }
 
@@ -160,9 +162,9 @@ public static class GlbGifCommand
                 foreach (var duplicateOutput in duplicateOutputs)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    AnsiConsole.MarkupLine(
-                        $"[red]Error:[/] Multiple GLB inputs map to beside-source output " +
-                        $"[green]{Markup.Escape(duplicateOutput + ".gif")}[/]");
+                    AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                        "CLI.Console.GlbGif.ErrorMultipleGLBInputsMapTo",
+                        Markup.Escape(duplicateOutput + ".gif")));
                 }
 
                 return 1;
@@ -217,9 +219,9 @@ public static class GlbGifCommand
                 {
                     if (verbose)
                     {
-                        AnsiConsole.MarkupLine(
-                            $"  [grey]{Markup.Escape(Path.GetFileName(file))}: " +
-                            "no animation, skipped[/]");
+                        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                            "CLI.Console.GlbGif.NoAnimationSkipped",
+                            Markup.Escape(Path.GetFileName(file))));
                     }
 
                     skipped++;
@@ -229,26 +231,33 @@ public static class GlbGifCommand
                     success++;
                     if (verbose)
                     {
-                        AnsiConsole.MarkupLine(
-                            $"  [green]{Markup.Escape(Path.GetFileName(file))}[/] -> " +
-                            $"[cyan]{Markup.Escape(gifPath)}[/] " +
-                            $"({frameCount} frames, {duration:F2}s, {fileSw.Elapsed.TotalSeconds:F1}s render)");
+                        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                            "CLI.Console.GlbGif.FramesSSRender",
+                            Markup.Escape(Path.GetFileName(file)),
+                            Markup.Escape(gifPath),
+                            frameCount,
+                            duration,
+                            fileSw.Elapsed.TotalSeconds));
                     }
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                AnsiConsole.MarkupLine(
-                    $"[red]FAIL[/] {Markup.Escape(Path.GetFileName(file))}: " +
-                    Markup.Escape(ex.Message));
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                    "CLI.Console.GlbGif.FAIL",
+                    Markup.Escape(Path.GetFileName(file)),
+                    Markup.Escape(ex.Message)));
                 fail++;
             }
         }
 
         sw.Stop();
-        AnsiConsole.MarkupLine(
-            $"Done: [green]{success}[/] rendered, [grey]{skipped}[/] skipped, " +
-            $"[red]{fail}[/] failed ({sw.Elapsed.TotalSeconds:F1}s)");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.GlbGif.DoneRenderedSkippedFailedS",
+            success,
+            skipped,
+            fail,
+            sw.Elapsed.TotalSeconds));
 
         return fail > 0 ? 1 : 0;
     }

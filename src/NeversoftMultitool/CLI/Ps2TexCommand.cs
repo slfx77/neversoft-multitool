@@ -14,6 +14,7 @@ public static class Ps2TexCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.Ps2TexCommand.Create.inputArgument.Help")
@@ -42,6 +43,7 @@ public static class Ps2TexCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             cancellationToken.ThrowIfCancellationRequested();
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
@@ -70,8 +72,9 @@ public static class Ps2TexCommand
 
         if (!Ps2GifQwordWordOrder.TryParse(gifQwordOrderText, out var gifQwordWordOrder))
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Invalid GIF qword order '{Markup.Escape(gifQwordOrderText)}'. Expected a 4-digit permutation of 0-3, for example 0123 or 2031.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.Ps2Tex.ErrorInvalidGIFQwordOrderExpected",
+                Markup.Escape(gifQwordOrderText)));
             return 1;
         }
 
@@ -89,13 +92,13 @@ public static class Ps2TexCommand
         }
         else
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Path not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Tex.ErrorPathNotFound", Markup.Escape(input)));
             return 1;
         }
 
         if (files.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No TEX/IMG files found.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Tex.NoTEXIMGFilesFound"));
             return 0;
         }
 
@@ -103,9 +106,11 @@ public static class Ps2TexCommand
         var (supported, unsupported) = FormatProbe.PartitionFiles(files, FormatProbe.ProbeTexture);
         if (unsupported.Count > 0)
         {
-            AnsiConsole.MarkupLine(
-                $"Found [green]{files.Count}[/] files " +
-                $"([green]{supported.Count}[/] supported, [yellow]{unsupported.Count}[/] unsupported)");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.Ps2Tex.FoundFilesSupportedUnsupported",
+                files.Count,
+                supported.Count,
+                unsupported.Count));
             foreach (var (fileName, reason) in unsupported)
             {
                 AnsiConsole.MarkupLine($"  [yellow]\u26a0[/] {Markup.Escape(fileName)}: {Markup.Escape(reason)}");
@@ -116,7 +121,7 @@ public static class Ps2TexCommand
 
         if (files.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No supported TEX/IMG files to process.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Tex.NoSupportedTEXIMGFilesTo"));
             return 0;
         }
 
@@ -180,7 +185,7 @@ public static class Ps2TexCommand
             Directory.Exists(input) ? input : null);
         if (standardPlan.Count > 0)
         {
-            AnsiConsole.MarkupLine($"Processing [green]{standardPlan.Count}[/] standard TEX/IMG file(s)");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Tex.ProcessingStandardTEXIMGFileS", standardPlan.Count));
         }
 
         foreach (var (file, subdirectory, stem) in standardPlan)
@@ -201,7 +206,8 @@ public static class Ps2TexCommand
                 {
                     AnsiConsole.MarkupLine(
                         $"  {Markup.Escape(filename)}: " +
-                        $"[red]{Markup.Escape(result.ErrorMessage ?? "Unknown error")}[/]");
+                        $"[red]{Markup.Escape(result.ErrorMessage ?? CliHelp.Format(CliHelp.Catalog,
+                            "CLI.Console.Ps2Tex.UnknownError"))}[/]");
                 }
 
                 continue;
@@ -216,17 +222,22 @@ public static class Ps2TexCommand
 
             if (verbose)
             {
-                AnsiConsole.MarkupLine(
-                    $"  {Markup.Escape(filename)}: " +
-                    $"[green]{result.Textures.Count} textures, {count} PNGs[/]");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                    "CLI.Console.Ps2Tex.TexturesPNGs",
+                    Markup.Escape(filename),
+                    result.Textures.Count,
+                    count));
             }
         }
 
         stopwatch.Stop();
-        AnsiConsole.MarkupLine(
-            $"Converted [green]{converted}[/]/{files.Count} files " +
-            $"({totalTextures:N0} textures, {failed} failed) " +
-            $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.Ps2Tex.ConvertedFilesTexturesFailedInS",
+            converted,
+            files.Count,
+            totalTextures,
+            failed,
+            stopwatch.Elapsed.TotalSeconds));
 
         return failed == 0 ? 0 : 1;
     }
@@ -242,8 +253,7 @@ public static class Ps2TexCommand
         Ps2GifQwordWordOrder gifQwordWordOrder,
         CancellationToken cancellationToken)
     {
-        AnsiConsole.MarkupLine(
-            $"Processing [green]{zoneTexFiles.Count}[/] THAW zone TEX file(s)");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Tex.ProcessingTHAWZoneTEXFileS", zoneTexFiles.Count));
 
         var textureMap = new Dictionary<uint, Ps2Texture>();
 
@@ -263,16 +273,17 @@ public static class Ps2TexCommand
             if (verbose)
             {
                 var entries = ThawZoneTexFile.ParseHeaderEntries(data);
-                AnsiConsole.MarkupLine(
-                    $"  {Markup.Escape(Path.GetFileName(file))}: " +
-                    $"[green]{entries.Count} records[/], " +
-                    $"[green]{textures.Count} textures decoded[/]");
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                    "CLI.Console.Ps2Tex.RecordsTexturesDecoded",
+                    Markup.Escape(Path.GetFileName(file)),
+                    entries.Count,
+                    textures.Count));
             }
         }
 
         if (textureMap.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No textures decoded from zone TEX files[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Tex.NoTexturesDecodedFromZoneTEX"));
             return new ZoneTexBatchResult(0, 0, zoneTexFiles.Count);
         }
 
@@ -281,8 +292,7 @@ public static class Ps2TexCommand
         var result = new Ps2TexResult(textureMap.Values.ToList());
         var count = Ps2TexFile.SaveAllAsPng(result, output, "zone_tex");
 
-        AnsiConsole.MarkupLine(
-            $"Zone TEX: [green]{count} textures[/] decoded from prepared sources");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ps2Tex.ZoneTEXTexturesDecodedFromPrepared", count));
 
         return new ZoneTexBatchResult(count, zoneTexFiles.Count, 0);
     }

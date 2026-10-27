@@ -14,6 +14,7 @@ public static class ChkRenameCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.ChkRenameCommand.Create.inputArgument.Help")
@@ -24,7 +25,10 @@ public static class ChkRenameCommand
         command.Arguments.Add(inputArgument);
 
         command.SetAction((parseResult, cancellationToken) =>
-            Task.FromResult(Execute(parseResult.GetValue(inputArgument)!, cancellationToken)));
+        {
+            using var localization = CliHelp.Use(catalog);
+            return Task.FromResult(Execute(parseResult.GetValue(inputArgument)!, cancellationToken));
+        });
 
         return command;
     }
@@ -35,27 +39,27 @@ public static class ChkRenameCommand
 
         if (!Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Directory not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.ChkRename.ErrorDirectoryNotFound", Markup.Escape(input)));
             return 1;
         }
 
         try
         {
             var (renamed, kept) = P8Ps3ChkNames.RenameChkFiles(input, cancellationToken);
-            AnsiConsole.MarkupLine(
-                $"Renamed [green]{renamed}[/] .CHK file(s)" +
-                (kept > 0 ? $" ([grey]{kept}[/] kept their hash names)" : ""));
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+                "CLI.Console.ChkRename.RenamedCHKFileS",
+                renamed,
+                kept > 0 ? CliHelp.Markup(CliHelp.Catalog, "CLI.Console.ChkRename.KeptTheirHashNames", kept) : ""));
             return 0;
         }
         catch (OperationCanceledException)
         {
-            AnsiConsole.MarkupLine("[yellow]Cancelled.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.ChkRename.Cancelled"));
             return 1;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.ChkRename.Error", Markup.Escape(ex.Message)));
             return 1;
         }
     }

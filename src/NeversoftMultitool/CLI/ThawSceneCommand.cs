@@ -12,6 +12,7 @@ public static class ThawSceneCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input")
         { Description = CliHelp.Get("CLI.Help.ThawSceneCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
@@ -36,8 +37,12 @@ public static class ThawSceneCommand
         command.Options.Add(output);
         command.Options.Add(language);
         command.Options.Add(time);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
-            result.GetValue(language), token: token, milliseconds: result.GetValue(time))));
+        command.SetAction((result, token) =>
+        {
+            using var catalogScope = CliHelp.Use(strings);
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
+            result.GetValue(language), token: token, milliseconds: result.GetValue(time)));
+        });
         return command;
     }
 
@@ -172,8 +177,7 @@ public static class ThawSceneCommand
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources, item.Write, token);
             }
 
-            AnsiConsole.MarkupLine(
-                $"Exported [green]{scenes.Count}[/] authored THAW scenes and [green]{banks.Sum(bank => bank.Frames.Count)}[/] sprite frames in [green]{banks.Count}[/] banks; {banks.Sum(bank => bank.Frames.Count(frame => frame.Frame.Empty))} empty frames retained in metadata.");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ThawScene.Completed", scenes.Count, banks.Sum(bank => bank.Frames.Count), banks.Count, banks.Sum(bank => bank.Frames.Count(frame => frame.Frame.Empty))));
             return 0;
 
             void PlanJson(string name, byte[] data)
@@ -195,7 +199,7 @@ public static class ThawSceneCommand
                                               or UnauthorizedAccessException or
                                               ArgumentException or NotSupportedException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]THAW scene export failed:[/] {Markup.Escape(exception.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.ThawScene.Failure", Markup.Escape(exception.Message)));
             return 1;
         }
     }

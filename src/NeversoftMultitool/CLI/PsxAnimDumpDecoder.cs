@@ -16,16 +16,17 @@ internal static class PsxAnimDumpDecoder
         int boneIndex,
         int rankTop)
     {
+        using var presentation = CliHelp.Use(CliHelp.Catalog);
         if (animFile == null)
         {
-            AnsiConsole.MarkupLine("[red]No recognizable animation table to rank.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimDumpDecoder.NoAnimationTable"));
             return 1;
         }
 
         if (boneIndex < 0 || boneIndex >= boneCount)
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Bone index {boneIndex} out of range for {boneCount} bone(s).[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimDumpDecoder.BoneRange",
+                boneIndex, boneCount));
             return 1;
         }
 
@@ -105,14 +106,15 @@ internal static class PsxAnimDumpDecoder
                 row.RzSpan.ToString());
         }
 
-        AnsiConsole.MarkupLine(
-            $"[bold]Top {rankTop} animation slots by bone {boneIndex} translation span[/]");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimDumpDecoder.RankedHeading",
+            rankTop, boneIndex));
         AnsiConsole.Write(table);
 
         var failures = rows.Count(static r => r.Error != null);
         if (failures > 0)
         {
-            AnsiConsole.MarkupLine($"[yellow]{failures} slot(s) failed to decode.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimDumpDecoder.DecodeFailures",
+                failures));
         }
 
         return failures == rows.Count ? 1 : 0;
@@ -170,10 +172,11 @@ internal static class PsxAnimDumpDecoder
     internal static void DumpAnimationSlot(
         byte[] data, PsxAnimHierLocation hier, int animIndex, int boneIndex, int numBones, bool verbose)
     {
+        using var presentation = CliHelp.Use(CliHelp.Catalog);
         if (animIndex < 0 || animIndex >= hier.NumStreams)
         {
-            AnsiConsole.MarkupLine(
-                $"  [yellow]Animation index {animIndex} out of range (0..{hier.NumStreams - 1}).[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.PsxAnimDumpDecoder.AnimationRange",
+                animIndex, hier.NumStreams - 1));
             return;
         }
 

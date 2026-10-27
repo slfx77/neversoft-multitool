@@ -10,6 +10,7 @@ public static class PsxCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.PsxCommand.Create.inputArgument.Help")
@@ -40,13 +41,16 @@ public static class PsxCommand
         command.Options.Add(noDdsOption);
 
         command.SetAction((parseResult, cancellationToken) =>
-            Task.FromResult(Execute(
+        {
+            using var localization = CliHelp.Use(catalog);
+            return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(outputOption)!,
                 parseResult.GetValue(subdirsOption),
                 parseResult.GetValue(verboseOption),
                 parseResult.GetValue(noDdsOption),
-                cancellationToken)));
+                cancellationToken));
+        });
 
         return command;
     }
@@ -61,8 +65,7 @@ public static class PsxCommand
     {
         if (!Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Directory not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Psx.ErrorDirectoryNotFound", Markup.Escape(input)));
             return 1;
         }
 
@@ -71,13 +74,13 @@ public static class PsxCommand
         var psxFiles = Directory.GetFiles(input, "*.psx");
         if (psxFiles.Length == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No .psx files found in the specified directory.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Psx.NoPsxFilesFoundInThe"));
             return 0;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(output);
-        AnsiConsole.MarkupLine($"Found [green]{psxFiles.Length}[/] PSX file(s)");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Psx.FoundPSXFileS", psxFiles.Length));
 
         var stopwatch = Stopwatch.StartNew();
         var totalTextures = 0;
@@ -111,19 +114,22 @@ public static class PsxCommand
                 string status;
                 if (result.ErrorMessage is { } errorMessage)
                 {
-                    status = $"[red]error: {Markup.Escape(errorMessage)}[/]";
+                    status = CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Psx.Error", Markup.Escape(errorMessage));
                 }
                 else if (result.Skipped)
                 {
-                    status = "[dim]skipped[/]";
+                    status = CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Psx.Skipped");
                 }
                 else if (result.Success)
                 {
-                    status = $"[green]{result.TexturesWritten} textures[/]";
+                    status = CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Psx.Textures", result.TexturesWritten);
                 }
                 else
                 {
-                    status = $"[red]error: extracted {result.TexturesWritten}/{result.TotalTextures} textures[/]";
+                    status = CliHelp.Markup(CliHelp.Catalog,
+                        "CLI.Console.Psx.ErrorExtractedTextures",
+                        result.TexturesWritten,
+                        result.TotalTextures);
                 }
 
                 AnsiConsole.MarkupLine($"  {Markup.Escape(filename)}: {status}");
@@ -131,11 +137,15 @@ public static class PsxCommand
         }
 
         stopwatch.Stop();
-        var summary = $"Extracted [green]{totalWritten}[/]/{totalTextures} textures " +
-                      $"from {psxFiles.Length} files in {stopwatch.Elapsed.TotalSeconds:F2}s";
+        var summary = CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.Psx.ExtractedTexturesFromFilesInS",
+            totalWritten,
+            totalTextures,
+            psxFiles.Length,
+            stopwatch.Elapsed.TotalSeconds);
         if (errors > 0)
         {
-            summary += $" ([red]{errors} errors[/])";
+            summary += CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Psx.Errors", errors);
         }
 
         AnsiConsole.MarkupLine(summary);

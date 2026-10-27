@@ -21,6 +21,7 @@ public static class N64AudioDecodeCommand
 
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.N64AudioDecodeCommand.Create.inputArgument.Help")
@@ -73,6 +74,7 @@ public static class N64AudioDecodeCommand
         command.SetAction((parseResult, cancellationToken) =>
         {
             cancellationToken.ThrowIfCancellationRequested();
+            using var presentation = CliHelp.Use(strings);
             return Task.FromResult(ExecuteSelectionWithCue(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(waveOption),
@@ -138,10 +140,12 @@ public static class N64AudioDecodeCommand
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        using var presentation = CliHelp.Use(CliHelp.Catalog);
 
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.MissingInput",
+                Markup.Escape(input)));
             return 1;
         }
 
@@ -151,7 +155,7 @@ public static class N64AudioDecodeCommand
             if (hasCueBank != cueIndex.HasValue)
             {
                 throw new InvalidDataException(
-                    "--cue-bank and --cue-index must be supplied together");
+                    CliHelp.Format(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.CuePair"));
             }
 
             var selectionCount = (waveIndex.HasValue ? 1 : 0) +
@@ -160,8 +164,7 @@ public static class N64AudioDecodeCommand
             if (selectionCount != 1)
             {
                 throw new InvalidDataException(
-                    "select exactly one of --index (stored wave), --effect (audited ROM BFX effect), " +
-                    "or --cue-bank plus --cue-index (audited ROM cue reference render)");
+                    CliHelp.Format(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.Selection"));
             }
 
             if (effectIndex.HasValue || hasCueBank)
@@ -169,15 +172,15 @@ public static class N64AudioDecodeCommand
                 if (!string.IsNullOrWhiteSpace(wavePath))
                 {
                     throw new InvalidDataException(
-                        $"--wave is not accepted with {(effectIndex.HasValue ? "--effect" : "--cue-bank")}");
+                        CliHelp.Format(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.WaveNotAccepted",
+                            effectIndex.HasValue ? "--effect" : "--cue-bank"));
                 }
 
                 if (sampleRate.HasValue)
                 {
                     throw new InvalidDataException(
-                        $"--sample-rate is not accepted with " +
-                        $"{(effectIndex.HasValue ? "--effect" : "--cue-bank")}; " +
-                        "the audited ROM runtime and static BFX pitch determine it");
+                        CliHelp.Format(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.RateNotAccepted",
+                            effectIndex.HasValue ? "--effect" : "--cue-bank"));
                 }
 
                 return effectIndex.HasValue
@@ -193,14 +196,14 @@ public static class N64AudioDecodeCommand
             if (!sampleRate.HasValue)
             {
                 throw new InvalidDataException(
-                    "--index requires --sample-rate because standalone PTR/WBK wave metadata contains no rate");
+                    CliHelp.Format(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.RateRequired"));
             }
 
             if (sampleRate.Value is < MinimumSampleRate or > MaximumSampleRate)
             {
                 throw new InvalidDataException(
-                    $"WAV playback rate {sampleRate.Value} Hz is outside the CLI policy range " +
-                    $"{MinimumSampleRate}..{MaximumSampleRate}");
+                    CliHelp.Format(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.RateRange",
+                        sampleRate.Value, MinimumSampleRate, MaximumSampleRate));
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -212,7 +215,8 @@ public static class N64AudioDecodeCommand
             if ((uint)waveIndex!.Value >= (uint)bank.PointerBank.Waves.Count)
             {
                 throw new InvalidDataException(
-                    $"stored wave index {waveIndex.Value} is outside 0..{bank.PointerBank.Waves.Count - 1}");
+                    CliHelp.Format(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.WaveRange",
+                        waveIndex.Value, bank.PointerBank.Waves.Count - 1));
             }
 
             var wave = bank.PointerBank.Waves[waveIndex.Value];
@@ -236,11 +240,11 @@ public static class N64AudioDecodeCommand
                 cancellationToken);
 
             AnsiConsole.MarkupLine(
-                $"Decoded stored wave [green]{waveIndex.Value}[/] once with N64 ABI1/libultra " +
-                "audio-microcode runtime semantics to " +
-                $"[green]{pcm.Length}[/] mono PCM16 samples at caller-supplied WAV playback rate " +
-                $"[green]{sampleRate.Value} Hz[/]: [green]{Markup.Escape(outputPath)}[/] " +
-                "(PTR/WBK supplies no rate; loops, pitch, and cues were not applied)");
+                CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.StoredWaveComplete",
+                    waveIndex.Value,
+                    pcm.Length,
+                    sampleRate.Value,
+                    Markup.Escape(outputPath)));
             return 0;
         }
         catch (Exception ex) when (ex is InvalidDataException
@@ -250,7 +254,8 @@ public static class N64AudioDecodeCommand
                                        or NotSupportedException
                                        or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.Error",
+                Markup.Escape(ex.Message)));
             return 1;
         }
     }
@@ -282,7 +287,7 @@ public static class N64AudioDecodeCommand
         {
             throw new InvalidDataException(
                 catalog.CueMapUnavailableReason ??
-                "--cue-bank requires a ROM with an exact executable-pinned cue alias map");
+                CliHelp.Format(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.PinnedCueMapRequired"));
         }
 
         var entry = catalog.GetCue(cueBankSource, cueIndex, cancellationToken);
@@ -304,8 +309,8 @@ public static class N64AudioDecodeCommand
         if (classification != "N64 ROM")
         {
             throw new InvalidDataException(classification ??
-                                           $"{selectionOption} requires a supported big-endian .z64 ROM, " +
-                                           "not a standalone audio file");
+                                           CliHelp.Format(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.RomRequired",
+                                               selectionOption));
         }
 
         return N64RomAudioCatalog.Open(input, cancellationToken);
@@ -325,38 +330,33 @@ public static class N64AudioDecodeCommand
         N64AudioOutput.WritePreparedRender(result, outputPath, [input], cancellationToken);
 
         var loopSummary = result.Plan.Loop is { } loop
-            ? $"infinite {loop.Basis} loop {loop.StartSampleFrame}..{loop.EndSampleFrameExclusive} (exclusive render bounds)"
-            : "no output loop";
+            ? CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.InfiniteLoop",
+                loop.Basis, loop.StartSampleFrame, loop.EndSampleFrameExclusive)
+            : CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.NoOutputLoop");
         var selectionSummary = cueReference == null
-            ? $"BFX effect [green]{effectIndex}[/]"
-            : $"cue [green]{Markup.Escape(cueReference.CueSource)}[/] record " +
-              $"[green]{cueReference.Cue.Index}[/] alias " +
-              $"[green]0x{cueReference.Cue.AliasRaw:X8}[/] through fixed BFX effect " +
-              $"[green]{effectIndex}[/]";
+            ? CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.EffectSelection", effectIndex)
+            : CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.CueSelection",
+                Markup.Escape(cueReference.CueSource), cueReference.Cue.Index, cueReference.Cue.AliasRaw, effectIndex);
         var cueSummary = cueReference switch
         {
-            null => "cue/handle or later dynamic changes are not applied",
-            { EffectScaleOverride: 0 } => $"aliasRaw selected the initial BFX target and the exact zero volumeRaw " +
-                  $"set its Sound Tools effect scale to zero; compiled routing flags " +
-                  $"0x{cueReference.AliasResolution.RoutingFlagsRaw!.Value:X8}, " +
-                  $"{cueReference.UnappliedCueFields}, positional context, handle controls, and " +
-                  "later dynamic changes were not applied",
-            _ => $"only aliasRaw selected the initial BFX target; compiled routing flags " +
-                  $"0x{cueReference.AliasResolution.RoutingFlagsRaw!.Value:X8}, " +
-                  $"{cueReference.UnappliedCueFields}, positional context, handle controls, and " +
-                  "later dynamic changes were not applied"
+            null => CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.CueNotApplied"),
+            { EffectScaleOverride: 0 } => CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.ZeroVolumeCue",
+                cueReference.AliasResolution.RoutingFlagsRaw!.Value, cueReference.UnappliedCueFields),
+            _ => CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.FixedTargetCue",
+                cueReference.AliasResolution.RoutingFlagsRaw!.Value, cueReference.UnappliedCueFields)
         };
         AnsiConsole.MarkupLine(
-            $"Decoded {selectionSummary} via PTR wave " +
-            $"[green]{playback.PointerWaveIndex}[/] to " +
-            $"[green]{result.Plan.OutputSampleFrameCount}[/] stereo PCM16 frames at " +
-            $"[green]{playback.NearestWavRateHz} Hz[/] WAV metadata " +
-            $"(exact effective rate {playback.EffectiveStoredPcmRateHz:R} Hz; " +
-            $"integer representation error {playback.WavRateRepresentationErrorHz:R} Hz), {loopSummary}: " +
-            $"[green]{Markup.Escape(outputPath)}[/] " +
-            $"({result.Plan.Termination}; Sound Tools envelope, intrinsic volume, squared gain, " +
-            "N_MICRO linear ramp, and equal-power pan rendered; stored samples were not resampled, " +
-            $"the mixer-microframe phase is normalized to effect start, and {cueSummary})");
+            CliHelp.Markup(CliHelp.Catalog, "CLI.Inspection.N64AudioDecode.EffectComplete",
+                selectionSummary,
+                playback.PointerWaveIndex,
+                result.Plan.OutputSampleFrameCount,
+                playback.NearestWavRateHz,
+                playback.EffectiveStoredPcmRateHz,
+                playback.WavRateRepresentationErrorHz,
+                loopSummary,
+                Markup.Escape(outputPath),
+                result.Plan.Termination,
+                cueSummary));
         return 0;
     }
 

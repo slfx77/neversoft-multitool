@@ -14,6 +14,7 @@ public static class MascotModelCommand
 {
     public static Command Create()
     {
+        var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.MascotModelCommand.Create.input.Help") };
         var output = new Option<string>("-o", "--output")
         {
@@ -45,6 +46,7 @@ public static class MascotModelCommand
 
         command.SetAction((result, token) =>
         {
+            using var catalogScope = CliHelp.Use(strings);
             var actionPath = result.GetValue(action);
             var sourceFrame = result.GetValue(frame);
             var selected = actionPath != null || sourceFrame != null || result.GetValue(actionIndex) != 0
@@ -198,11 +200,10 @@ public static class MascotModelCommand
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
             }
 
-            AnsiConsole.MarkupLine($"Exported [green]{files.Length}[/] Mascot models ({totalTriangles:N0} triangles).");
-            AnsiConsole.MarkupLine("[grey]Source model coordinates; " +
-                                   (poseInput == null ? "stored static pose" : "explicit MTRA source-frame pose") +
-                                   "; no track placement or playback rate inferred. " +
-                                   "Textures require an explicit binding. Add/subtract blend and native lighting are portable previews; raw flags remain in JSON.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.MascotModel.Completed", files.Length, totalTriangles));
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, poseInput == null
+                ? "CLI.Mobile.MascotModel.StaticGuidance"
+                : "CLI.Mobile.MascotModel.PoseGuidance"));
             return 0;
 
             void Add(string relative, byte[] bytes)
@@ -229,7 +230,7 @@ public static class MascotModelCommand
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                        or ArgumentException or NotSupportedException or OverflowException)
         {
-            AnsiConsole.MarkupLine($"[red]Mascot model export failed:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.MascotModel.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
     }

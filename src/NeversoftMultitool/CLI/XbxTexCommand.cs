@@ -25,6 +25,7 @@ public static class XbxTexCommand
     /// <returns>The command bound to synchronous batch execution.</returns>
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description =
@@ -47,6 +48,7 @@ public static class XbxTexCommand
 
         command.SetAction((parseResult, cancellationToken) =>
         {
+            using var localization = CliHelp.Use(catalog);
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
             var verbose = parseResult.GetValue(verboseOption);
@@ -85,18 +87,18 @@ public static class XbxTexCommand
         }
         else
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Path not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.XbxTex.ErrorPathNotFound", Markup.Escape(input)));
             return 1;
         }
 
         if (files.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No Xbox TEX/IMG files found.[/]");
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.XbxTex.NoXboxTEXIMGFilesFound"));
             return 0;
         }
 
         Directory.CreateDirectory(output);
-        AnsiConsole.MarkupLine($"Processing [green]{files.Count}[/] Xbox TEX/IMG file(s)");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.XbxTex.ProcessingXboxTEXIMGFileS", files.Count));
 
         var stopwatch = Stopwatch.StartNew();
         var converted = 0;
@@ -129,7 +131,8 @@ public static class XbxTexCommand
                 {
                     AnsiConsole.MarkupLine(
                         $"  {Markup.Escape(filename)}: " +
-                        $"[red]{Markup.Escape(result.ErrorMessage ?? "Unknown error")}[/]");
+                        $"[red]{Markup.Escape(result.ErrorMessage ?? CliHelp.Format(CliHelp.Catalog,
+                            "CLI.Console.XbxTex.UnknownError"))}[/]");
                 }
 
                 continue;
@@ -140,18 +143,21 @@ public static class XbxTexCommand
             converted++;
             if (verbose)
             {
-                var detail = TextureSourceDecoding.IsXbxFamilyImage(filename)
-                    ? $"1 texture, {count} PNG"
-                    : $"{result.TotalTextures} textures, {count} PNGs";
+                var detail = TextureSourceDecoding.IsXbxFamilyImage(filename) ? CliHelp.Markup(CliHelp.Catalog,
+                    "CLI.Console.XbxTex.1TexturePNG",
+                    count) : CliHelp.Markup(CliHelp.Catalog, "CLI.Console.XbxTex.TexturesPNGs", result.TotalTextures, count);
                 AnsiConsole.MarkupLine($"  {Markup.Escape(filename)}: [green]{detail}[/]");
             }
         }
 
         stopwatch.Stop();
-        AnsiConsole.MarkupLine(
-            $"Converted [green]{converted}[/]/{files.Count} files " +
-            $"({totalTextures:N0} textures, {failed} failed) " +
-            $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
+            "CLI.Console.XbxTex.ConvertedFilesTexturesFailedInS",
+            converted,
+            files.Count,
+            totalTextures,
+            failed,
+            stopwatch.Elapsed.TotalSeconds));
 
         return failed == 0 ? 0 : 1;
     }
