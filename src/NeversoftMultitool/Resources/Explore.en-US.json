@@ -1549,5 +1549,16 @@
   "CLI.Script.ResolvedSummary": " — [dim]{0:F1}% names resolved[/]",
   "CLI.Script.ErrorSummary": " ([red]{0} errors[/])",
   "CLI.Script.TrgFile": "  {0}: [green]{1}[/] nodes (v{2}.{3}) [dim]{4}[/]",
-  "CLI.Script.TrgSummary": "Parsed [green]{0}[/]/{1} files ({2} nodes) in {3:F2}s"
+  "CLI.Script.TrgSummary": "Parsed [green]{0}[/]/{1} files ({2} nodes) in {3:F2}s",
+  "CLI.Unpack.CleanupFailed": "[red]Archive cleanup failed:[/] {0}",
+  "CLI.Unpack.DirectoryNotFound": "[red]Error:[/] Directory not found: {0}",
+  "CLI.Unpack.Found": "Found [green]{0}[/] archives ([green]{1}[/] to extract, [grey]{2}[/] already done)",
+  "CLI.Unpack.NothingToExtract": "[grey]Nothing to extract.[/]",
+  "CLI.Unpack.ArchiveError": "    [red]Error:[/] {0}",
+  "CLI.Unpack.Pass": "Pass {0}: [green]{1}[/] archives to extract",
+  "CLI.Unpack.Completed": "Extracted [green]{0}[/] archives in {1:F2}s",
+  "CLI.Unpack.CompletedWithErrors": "Extracted [green]{0}[/] archives ([red]{2}[/] errors) in {1:F2}s",
+  "CLI.Unpack.Cancelled": "[yellow]Cancelled.[/]",
+  "CLI.Unpack.CleanupPending": "[red]Archive cleanup is pending; this command instance retains it for retry.[/]",
+  "CLI.Unpack.Error": "[red]Error:[/] {0}"
 }
