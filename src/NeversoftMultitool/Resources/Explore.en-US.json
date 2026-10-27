@@ -1540,5 +1540,14 @@
   "CLI.Image.InvalidImage": "[yellow]Invalid image:[/] {0}: {1}",
   "CLI.Image.DecodeFailed": "decode failed",
   "CLI.Image.OutputCollision": "Images map to the same output: {0}",
-  "CLI.Image.ConvertedImage": "[green]OK[/] {0} ({1}x{2})"
+  "CLI.Image.ConvertedImage": "[green]OK[/] {0} ({1}x{2})",
+  "CLI.Script.PathNotFound": "[red]Error:[/] Path not found: {0}",
+  "CLI.Script.NoFiles": "[yellow]No {0} files found.[/]",
+  "CLI.Script.Found": "Found [green]{0}[/] {1} file(s)",
+  "CLI.Script.QbFile": "  {0}: [green]{1}[/] scripts, [blue]{2}[/] globals, [dim]{3}/{4} names resolved[/]",
+  "CLI.Script.QbSummary": "Decompiled [green]{0}[/]/{1} files ({2} scripts, {3} globals) in {4:F2}s",
+  "CLI.Script.ResolvedSummary": " — [dim]{0:F1}% names resolved[/]",
+  "CLI.Script.ErrorSummary": " ([red]{0} errors[/])",
+  "CLI.Script.TrgFile": "  {0}: [green]{1}[/] nodes (v{2}.{3}) [dim]{4}[/]",
+  "CLI.Script.TrgSummary": "Parsed [green]{0}[/]/{1} files ({2} nodes) in {3:F2}s"
 }
