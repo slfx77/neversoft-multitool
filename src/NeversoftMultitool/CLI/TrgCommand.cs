@@ -1,8 +1,10 @@
 using System.CommandLine;
 using System.Diagnostics;
+using System.Globalization;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Script;
+using Slfx77.Multitool.Core.Localization;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -11,6 +13,7 @@ public static class TrgCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.TrgCommand.Create.inputArgument.Help")
@@ -36,7 +39,7 @@ public static class TrgCommand
             var output = parseResult.GetValue(outputOption)!;
             var verbose = parseResult.GetValue(verboseOption);
 
-            return Task.FromResult(Execute(input, output, verbose, cancellationToken));
+            return Task.FromResult(ExecuteCore(input, output, verbose, catalog, cancellationToken));
         });
 
         return command;
@@ -56,23 +59,35 @@ public static class TrgCommand
         string output,
         bool verbose,
         CancellationToken cancellationToken)
+        => ExecuteCore(input, output, verbose, CliHelp.Catalog, cancellationToken);
+
+    /// <summary>Retains the invocation's catalog without translating script data or exported JSON.</summary>
+    private static int ExecuteCore(string input, string output, bool verbose, IStringCatalog catalog,
+        CancellationToken cancellationToken)
     {
+        string Format(string key, params object?[] values)
+        {
+            var text = string.Format(CultureInfo.CurrentCulture, catalog.GetString(key), values);
+            // Pseudo-localization adds literal outer brackets; escape those while retaining resource markup.
+            return catalog is StringCatalog { PseudoLocalize: true } ? "[" + text + "]" : text;
+        }
+
         if (!File.Exists(input) && !Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Path not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(Format("CLI.Script.PathNotFound", Markup.Escape(input)));
             return 1;
         }
 
         var files = GetTrgFiles(input);
         if (files.Length == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No TRG files found.[/]");
+            AnsiConsole.MarkupLine(Format("CLI.Script.NoFiles", "TRG"));
             return 0;
         }
 
         var outputPaths = PlanOutputPaths(input, files, output);
         Directory.CreateDirectory(output);
-        AnsiConsole.MarkupLine($"Found [green]{files.Length}[/] TRG file(s)");
+        AnsiConsole.MarkupLine(Format("CLI.Script.Found", files.Length, "TRG"));
 
         var stopwatch = Stopwatch.StartNew();
         var totalParsed = 0;
@@ -100,9 +115,8 @@ public static class TrgCommand
                 if (verbose)
                 {
                     AnsiConsole.MarkupLine(
-                        $"  {Markup.Escape(filename)}: [green]{result.NodeCount}[/] nodes " +
-                        $"(v{result.VersionMajor}.{result.VersionMinor}) " +
-                        $"[dim]{result.NodeTypeSummary}[/]");
+                        Format("CLI.Script.TrgFile", Markup.Escape(filename), result.NodeCount,
+                            result.VersionMajor, result.VersionMinor, Markup.Escape(result.NodeTypeSummary ?? string.Empty)));
                 }
             }
             else
@@ -117,11 +131,11 @@ public static class TrgCommand
         }
 
         stopwatch.Stop();
-        var summary = $"Parsed [green]{totalParsed}[/]/{files.Length} files " +
-                      $"({totalNodes} nodes) in {stopwatch.Elapsed.TotalSeconds:F2}s";
+        var summary = Format("CLI.Script.TrgSummary", totalParsed, files.Length, totalNodes,
+            stopwatch.Elapsed.TotalSeconds);
         if (errors > 0)
         {
-            summary += $" ([red]{errors} errors[/])";
+            summary += Format("CLI.Script.ErrorSummary", errors);
         }
 
         AnsiConsole.MarkupLine(summary);

@@ -1,8 +1,10 @@
 using System.CommandLine;
 using System.Diagnostics;
+using System.Globalization;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Script;
+using Slfx77.Multitool.Core.Localization;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -11,6 +13,7 @@ public static class QbCommand
 {
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.QbCommand.Create.inputArgument.Help")
@@ -31,10 +34,11 @@ public static class QbCommand
         command.Options.Add(verboseOption);
 
         command.SetAction((parseResult, cancellationToken) =>
-            Task.FromResult(Execute(
+            Task.FromResult(ExecuteCore(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(outputOption)!,
                 parseResult.GetValue(verboseOption),
+                catalog,
                 cancellationToken)));
 
         return command;
@@ -54,24 +58,36 @@ public static class QbCommand
         string output,
         bool verbose,
         CancellationToken cancellationToken = default)
+        => ExecuteCore(input, output, verbose, CliHelp.Catalog, cancellationToken);
+
+    /// <summary>Retains the invocation's catalog without changing script bytes or output planning.</summary>
+    private static int ExecuteCore(string input, string output, bool verbose, IStringCatalog catalog,
+        CancellationToken cancellationToken)
     {
+        string Format(string key, params object?[] values)
+        {
+            var text = string.Format(CultureInfo.CurrentCulture, catalog.GetString(key), values);
+            // Pseudo-localization adds literal outer brackets; escape those while retaining resource markup.
+            return catalog is StringCatalog { PseudoLocalize: true } ? "[" + text + "]" : text;
+        }
+
         if (!File.Exists(input) && !Directory.Exists(input))
         {
             AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Path not found: {Markup.Escape(input)}");
+                Format("CLI.Script.PathNotFound", Markup.Escape(input)));
             return 1;
         }
 
         var files = GetQbFiles(input);
         if (files.Length == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No QB files found.[/]");
+            AnsiConsole.MarkupLine(Format("CLI.Script.NoFiles", "QB"));
             return 0;
         }
 
         var outputPaths = PlanOutputPaths(input, files, output);
         Directory.CreateDirectory(output);
-        AnsiConsole.MarkupLine($"Found [green]{files.Length}[/] QB file(s)");
+        AnsiConsole.MarkupLine(Format("CLI.Script.Found", files.Length, "QB"));
 
         var stopwatch = Stopwatch.StartNew();
         var totalParsed = 0;
@@ -106,9 +122,8 @@ public static class QbCommand
                     totalNames += result.NameCount;
 
                     AnsiConsole.MarkupLine(
-                        $"  {Markup.Escape(filename)}: [green]{result.ScriptCount}[/] scripts, " +
-                        $"[blue]{result.GlobalCount}[/] globals, " +
-                        $"[dim]{result.ResolvedNameCount}/{result.NameCount} names resolved[/]");
+                        Format("CLI.Script.QbFile", Markup.Escape(filename), result.ScriptCount,
+                            result.GlobalCount, result.ResolvedNameCount, result.NameCount));
                 }
             }
             else
@@ -123,18 +138,17 @@ public static class QbCommand
         }
 
         stopwatch.Stop();
-        var summary = $"Decompiled [green]{totalParsed}[/]/{files.Length} files " +
-                      $"({totalScripts} scripts, {totalGlobals} globals) " +
-                      $"in {stopwatch.Elapsed.TotalSeconds:F2}s";
+        var summary = Format("CLI.Script.QbSummary", totalParsed, files.Length, totalScripts,
+            totalGlobals, stopwatch.Elapsed.TotalSeconds);
         if (verbose && totalNames > 0)
         {
             var pct = (double)totalResolved / totalNames * 100;
-            summary += $" — [dim]{pct:F1}% names resolved[/]";
+            summary += Format("CLI.Script.ResolvedSummary", pct);
         }
 
         if (errors > 0)
         {
-            summary += $" ([red]{errors} errors[/])";
+            summary += Format("CLI.Script.ErrorSummary", errors);
         }
 
         AnsiConsole.MarkupLine(summary);
