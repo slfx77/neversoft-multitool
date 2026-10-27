@@ -1,14 +1,19 @@
 using System.CommandLine;
 using System.Diagnostics;
+using System.Globalization;
 using NeversoftMultitool.Core;
+using Slfx77.Multitool.Core.Localization;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
 
 public static class UnpackCommand
 {
+    /// <summary>Creates the recursive extraction command with a retained presentation catalog.</summary>
+    /// <returns>The existing command with unchanged arguments, ownership and extraction policy.</returns>
     public static Command Create()
     {
+        var catalog = CliHelp.Catalog;
         var inputArgument = new Argument<string>("input")
         {
             Description = CliHelp.Get("CLI.Help.UnpackCommand.Create.inputArgument.Help")
@@ -29,8 +34,8 @@ public static class UnpackCommand
         {
             lock (executionGate)
             {
-                return Task.FromResult(ExecuteOwned(parseResult.GetValue(inputArgument)!,
-                    parseResult.GetValue(verboseOption), retirement, cancellationToken));
+                return Task.FromResult(ExecuteCore(parseResult.GetValue(inputArgument)!,
+                    parseResult.GetValue(verboseOption), retirement, null, catalog, cancellationToken));
             }
         });
 
@@ -41,7 +46,10 @@ public static class UnpackCommand
         string input,
         bool verbose,
         CancellationToken cancellationToken = default)
-        => ExecuteCore(input, verbose, null, null, cancellationToken);
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return ExecuteCore(input, verbose, null, null, CliHelp.Catalog, cancellationToken);
+    }
 
     /// <summary>Retains failed cleanup on this command instance until the next explicit invocation retries it.</summary>
     /// <param name="input">The original recursive input directory.</param>
@@ -52,16 +60,20 @@ public static class UnpackCommand
     /// <returns>The original zero/success or one/error-or-cancellation exit code.</returns>
     internal static int ExecuteOwned(string input, bool verbose, RecursiveUnpackRetirement retirement,
         CancellationToken cancellationToken, Action<string, CancellationToken>? extractArchive = null)
-        => ExecuteCore(input, verbose, retirement, extractArchive, cancellationToken);
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return ExecuteCore(input, verbose, retirement, extractArchive, CliHelp.Catalog, cancellationToken);
+    }
 
     /// <summary>Executes one serialized invocation without discarding marked archive exceptions.</summary>
     /// <param name="input">The captured directory.</param><param name="verbose">The original diagnostic option.</param>
     /// <param name="retirement">A persistent command owner, or null for compatibility callers that receive marked failures.</param>
     /// <param name="cancellationToken">The processing token.</param>
     /// <param name="extractArchive">The optional original-dispatch substitute.</param>
+    /// <param name="catalog">The presentation catalog captured for this invocation.</param>
     /// <returns>The original command exit code, with unfinished cleanup always reported as failure.</returns>
     private static int ExecuteCore(string input, bool verbose, RecursiveUnpackRetirement? retirement,
-        Action<string, CancellationToken>? extractArchive, CancellationToken cancellationToken)
+        Action<string, CancellationToken>? extractArchive, IStringCatalog catalog, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (retirement is not null)
@@ -69,15 +81,14 @@ public static class UnpackCommand
             try { RetireAsync(retirement).GetAwaiter().GetResult(); }
             catch (Exception error)
             {
-                AnsiConsole.MarkupLine($"[red]Archive cleanup failed:[/] {Markup.Escape(error.Message)}");
+                WriteMessage(catalog, "CLI.Unpack.CleanupFailed", Markup.Escape(error.Message));
                 return 1;
             }
         }
 
         if (!Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine(
-                $"[red]Error:[/] Directory not found: {Markup.Escape(input)}");
+            WriteMessage(catalog, "CLI.Unpack.DirectoryNotFound", Markup.Escape(input));
             return 1;
         }
 
@@ -87,13 +98,11 @@ public static class UnpackCommand
         var initial = RecursiveUnpacker.Scan(input);
         var pending = initial.Count(a => !a.AlreadyExtracted);
         var skipped = initial.Count(a => a.AlreadyExtracted);
-        AnsiConsole.MarkupLine(
-            $"Found [green]{initial.Count}[/] archives " +
-            $"([green]{pending}[/] to extract, [grey]{skipped}[/] already done)");
+        WriteMessage(catalog, "CLI.Unpack.Found", initial.Count, pending, skipped);
 
         if (pending == 0)
         {
-            AnsiConsole.MarkupLine("[grey]Nothing to extract.[/]");
+            WriteMessage(catalog, "CLI.Unpack.NothingToExtract");
             return 0;
         }
 
@@ -114,41 +123,49 @@ public static class UnpackCommand
                 {
                     if (verbose && archive.Error != null)
                     {
-                        AnsiConsole.MarkupLine($"    [red]Error:[/] {Markup.Escape(archive.Error)}");
+                        WriteMessage(catalog, "CLI.Unpack.ArchiveError", Markup.Escape(archive.Error));
                     }
                 },
                 (pass, newArchives) =>
                 {
-                    AnsiConsole.MarkupLine(
-                        $"Pass {pass}: [green]{newArchives.Count}[/] archives to extract");
+                    WriteMessage(catalog, "CLI.Unpack.Pass", pass, newArchives.Count);
                 },
                 retirement, cancellationToken, extractArchive);
 
             stopwatch.Stop();
             var extracted = results.Count(a => a.Extracted);
             var errors = results.Count(a => a.Error != null);
-            AnsiConsole.MarkupLine(
-                $"Extracted [green]{extracted}[/] archives " +
-                (errors > 0 ? $"([red]{errors}[/] errors) " : "") +
-                $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+            WriteMessage(catalog, errors > 0 ? "CLI.Unpack.CompletedWithErrors" : "CLI.Unpack.Completed",
+                extracted, stopwatch.Elapsed.TotalSeconds, errors);
 
             return errors == 0 ? 0 : 1;
         }
         catch (OperationCanceledException error) when (retirement is not null || RecursiveUnpackRetirement.GetPending(error) is null)
         {
-            AnsiConsole.MarkupLine("[yellow]Cancelled.[/]");
+            WriteMessage(catalog, "CLI.Unpack.Cancelled");
             if (retirement?.HasPending == true)
             {
-                AnsiConsole.MarkupLine("[red]Archive cleanup is pending; this command instance retains it for retry.[/]");
+                WriteMessage(catalog, "CLI.Unpack.CleanupPending");
             }
             return 1;
         }
         catch (Exception error) when (retirement?.HasPending == true)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(error.Message)}");
-            AnsiConsole.MarkupLine("[red]Archive cleanup is pending; this command instance retains it for retry.[/]");
+            WriteMessage(catalog, "CLI.Unpack.Error", Markup.Escape(error.Message));
+            WriteMessage(catalog, "CLI.Unpack.CleanupPending");
             return 1;
         }
+    }
+
+    /// <summary>Formats complete authored status messages without interpreting source diagnostics as templates.</summary>
+    /// <param name="catalog">The retained application catalog for display wording.</param>
+    /// <param name="key">The resource key for the complete Spectre markup template.</param>
+    /// <param name="arguments">Original counts, durations and already markup-escaped paths or diagnostics.</param>
+    private static void WriteMessage(IStringCatalog catalog, string key, params object?[] arguments)
+    {
+        var text = string.Format(CultureInfo.CurrentCulture, catalog.GetString(key), arguments);
+        // Escape the pseudo-localization wrapper while preserving the resource's authored Spectre markup.
+        AnsiConsole.MarkupLine(catalog is StringCatalog { PseudoLocalize: true } ? "[" + text + "]" : text);
     }
 
     /// <summary>Awaits a fresh cleanup attempt without blocking its worker-scheduled retirement context.</summary>
