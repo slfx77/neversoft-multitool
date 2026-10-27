@@ -139,6 +139,16 @@
           ExcludeFromSingleFile="true" />
   </ItemGroup>
 
+  <!-- Keep the owned-code license readable beside both single-file targets. -->
+  <ItemGroup>
+    <None Include="../../LICENSE.md"
+          Link="LICENSE.md"
+          TargetPath="LICENSE.md"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
   <!-- The adapted MDEC IDCT is compiled into both targets; keep its notices readable. -->
   <ItemGroup>
     <None Include="../../THIRD-PARTY-NOTICES.md"
