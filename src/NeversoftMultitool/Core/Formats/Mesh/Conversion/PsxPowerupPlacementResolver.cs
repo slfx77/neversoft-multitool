@@ -150,6 +150,33 @@ internal static class PsxPowerupPlacementResolver
         [16] = [0x7E74F3D4]
     };
 
+    /// <summary>Recognizes the standalone Apocalypse pickup region without reclassifying arbitrary v3 world banks.</summary>
+    /// <param name="fileName">The original source entry name, including any archive directory.</param>
+    /// <param name="file">The fully parsed source retained by the scanner.</param>
+    /// <returns>True only for the items region with valid object bindings and its known pickup signature.</returns>
+    /// <remarks>
+    /// The matched pickup constructor selects models from this region by the hashes in <see cref="ApocalypseTable" />.
+    /// Its authored object offsets remain untouched; standalone bank presentation is not a composed game level.
+    /// This classification does not admit rendering features: the native adapter still validates every source domain.
+    /// </remarks>
+    internal static bool IsKnownApocalypseItemsBank(string fileName, PsxMeshFile file)
+    {
+        if (!string.Equals(Path.GetFileName(fileName.Replace('\\', '/')), "items.psx", StringComparison.OrdinalIgnoreCase) ||
+            file.Version != 3 || file.FormatRevision != PsxMeshFormatRevision.ApocalypseV3 ||
+            file.Objects.Count == 0 || file.Meshes.Count == 0)
+        {
+            return false;
+        }
+        foreach (var item in file.Objects)
+        {
+            if (item.MeshIndex >= file.Meshes.Count || item.MeshIndex >= file.MeshNameHashes.Length)
+            {
+                return false;
+            }
+        }
+        return ReferenceEquals(SelectTable(BuildObjectIndexByHash(file)), ApocalypseTable);
+    }
+
     internal static readonly IReadOnlySet<uint> EmptyHashSet = new HashSet<uint>();
 
     /// <summary>
