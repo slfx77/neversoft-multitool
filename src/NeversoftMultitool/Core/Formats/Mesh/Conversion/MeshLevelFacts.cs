@@ -27,7 +27,8 @@ public readonly record struct MeshLevelFacts(
     float N64MaxBoundsRadius,
     int ObjectCount,
     bool IsNdsLevel = false,
-    bool IsGbcLevel = false)
+    bool IsGbcLevel = false,
+    bool PsxIsKnownItemsBank = false)
 {
     /// <summary>THAW <c>.pak.ps2</c> worldzones are levels by sub-format.</summary>
     public bool IsPakWorldzone => Ps2SubFormat == Ps2SceneSubFormat.PakWorldzone;

@@ -1,0 +1,319 @@
+// SPDX-License-Identifier: 0BSD
+
+using System.Buffers.Binary;
+using System.Numerics;
+using System.Security.Cryptography;
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
+using Slfx77.Multitool.Core.Models;
+using ModelDocument = NeversoftMultitool.Core.Formats.Mesh.Conversion.ModelDocument;
+using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
+
+namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
+
+/// <summary>Checks source-backed v3 packet admission and ownership independently of native GPU execution.</summary>
+public sealed class PsxV3StaticSceneAdapterTests(TestPaths paths)
+{
+    private const string Identity = "archive:7::occurrence:12::same.PSX";
+    private const string CopcarHash = "f7cf48ba229db493b285ad0b80e710fe73c9e92ae2211063d998333a9eed7bdd";
+    private const uint TextureHash = 0x12345678;
+
+    /// <summary>Exercises the production writer before copying exact geometry, packet data, images and source identity.</summary>
+    /// <param name="quad">Authors a quad instead of one triangle.</param>
+    /// <param name="textured">Retains a real prepared texture binding.</param>
+    /// <param name="gouraud">Uses a complete authored RGBs palette instead of flat packet RGB.</param>
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public void OriginalPacketDomainsSurviveWriterAndOwnedNativeCopy(bool quad, bool textured, bool gouraud)
+    {
+        var source = Fixture(quad, textured, gouraud);
+        var original = Assert.Single(Assert.Single(source.Meshes).Primitives);
+        var vertices = original.Vertices.ToArray();
+        var indices = original.Indices.ToArray();
+        var scene = Adapt(source);
+        var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
+        Assert.Equal(Identity, scene.SourceIdentity);
+        Assert.Contains("neversoftPsxV3", scene.ExtrasJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("neversoftPsxV6", scene.ExtrasJson, StringComparison.Ordinal);
+        Assert.Equal(quad ? 6 : 3, primitive.Indices.Count);
+        Assert.Equal(indices, primitive.Indices);
+        Assert.Equal(vertices.Length, primitive.Vertices.Count);
+        Assert.Equal(2, primitive.Attributes.Count);
+        for (var index = 0; index < vertices.Length; index++)
+        {
+            Assert.Equal(vertices[index].Position, primitive.Vertices[index].Position);
+            Assert.Equal(vertices[index].Normal, primitive.Vertices[index].Normal);
+            Assert.Equal(vertices[index].TexCoord, primitive.Vertices[index].TexCoord);
+            Assert.Equal(Vector4.One, primitive.Vertices[index].Color);
+            var color = primitive.Attributes[0].GetTupleBytes(index);
+            Assert.Equal(vertices[index].PsxPacketColor!.Value.X, BinaryPrimitives.ReadSingleLittleEndian(color));
+            Assert.Equal(vertices[index].PsxPacketColor!.Value.Y, BinaryPrimitives.ReadSingleLittleEndian(color[4..]));
+            Assert.Equal(vertices[index].PsxPacketColor!.Value.Z, BinaryPrimitives.ReadSingleLittleEndian(color[8..]));
+            Assert.Equal(vertices[index].PsxPacketColor!.Value.W, BinaryPrimitives.ReadSingleLittleEndian(color[12..]));
+        }
+        Assert.Equal(vertices, original.Vertices);
+        Assert.True(BinaryPrimitives.ReadSingleLittleEndian(primitive.Attributes[0].GetTupleBytes(0)) > 128f / 255f);
+        if (textured)
+        {
+            // Portable fallback values above one must not be substituted for 8-bit packet values or clamped away.
+            Assert.True(vertices[0].Color.X > 1);
+            var sampler = Assert.Single(scene.Samplers);
+            Assert.Equal(SceneTextureFilter.Nearest, sampler.MinFilter);
+            Assert.Equal(SceneTextureFilter.Nearest, sampler.MagFilter);
+            Assert.Equal(source.Textures[0].PngBytes, Assert.Single(scene.Images).CopyContent());
+            Assert.Equal(source.Materials[original.MaterialIndex].TextureIndex,
+                scene.Materials[original.MaterialIndex].Texture!.Value.ImageIndex);
+            source.Textures[0].PngBytes![0] = 0;
+            Assert.Equal((byte)137, scene.Images[0].CopyContent()[0]);
+        }
+        var packetBefore = primitive.Attributes[0].CopyContent();
+        original.Vertices[0] = original.Vertices[0] with { PsxPacketColor = Vector4.Zero, Color = Vector4.Zero };
+        original.Indices[0] = original.Indices[1];
+        Assert.Equal(packetBefore, primitive.Attributes[0].CopyContent());
+        Assert.Equal(indices, primitive.Indices);
+        PsxV6StaticSceneAdapter.ValidateV3Scene(scene, TestContext.Current.CancellationToken);
+        Assert.Throws<InvalidDataException>(() => PsxV6StaticSceneAdapter.ValidateScene(scene, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Declines commands and original domains that cannot use ordinary opaque packet rendering.</summary>
+    /// <param name="defect">A distinct unsupported authored declaration.</param>
+    [Theory]
+    [InlineData("raw")]
+    [InlineData("semi-mode")]
+    [InlineData("unknown-mode")]
+    [InlineData("payload-one")]
+    [InlineData("payload-two")]
+    [InlineData("semi-face")]
+    [InlineData("lit-mesh")]
+    [InlineData("lit-face")]
+    [InlineData("missing-palette")]
+    [InlineData("short-palette")]
+    [InlineData("wrong-version")]
+    [InlineData("source-animation")]
+    public void UnsupportedSourcePacketsKeepCompatibility(string defect)
+    {
+        var source = Fixture(true, true, defect is "missing-palette" or "short-palette", defect);
+        AssertRefused(source);
+    }
+
+    /// <summary>Refuses missing or conflicting emitted packet fields instead of using portable-color approximations.</summary>
+    /// <param name="defect">An incomplete or unsupported emitted attribute.</param>
+    [Theory]
+    [InlineData("missing-color")]
+    [InlineData("alpha")]
+    [InlineData("nan")]
+    [InlineData("textured-flag")]
+    [InlineData("valid-flag")]
+    [InlineData("pulse")]
+    public void IncompleteEmittedPacketIsNotAdmitted(string defect)
+    {
+        var source = Fixture(false, true, false);
+        var primitive = source.Meshes[0].Primitives[0];
+        var vertex = primitive.Vertices[0];
+        primitive.Vertices[0] = defect switch
+        {
+            "missing-color" => vertex with { PsxPacketColor = null },
+            "alpha" => vertex with { PsxPacketColor = new Vector4(1, 1, 1, .5f) },
+            "nan" => vertex with { PsxPacketColor = new Vector4(float.NaN, 1, 1, 1) },
+            "textured-flag" => vertex with { PsxPrimitiveFlags = new Vector3(0, 0, 1) },
+            "valid-flag" => vertex with { PsxPrimitiveFlags = new Vector3(1, 0, 0) },
+            "pulse" => vertex with { ColourPulseChannel = 1 },
+            _ => throw new ArgumentOutOfRangeException(nameof(defect))
+        };
+        AssertRefused(source);
+    }
+
+    /// <summary>Retains exact cutout texels and threshold while refusing soft-alpha image declarations.</summary>
+    [Fact]
+    public void CutoutKeepsPixelsAndThresholdWithoutInventingBlending()
+    {
+        var source = Fixture(false, true, false);
+        source.Textures[0] = new ModelTexture { Name = "same", NativeChecksum = TextureHash, PngBytes = CutoutPng() };
+        var materialIndex = source.Meshes[0].Primitives[0].MaterialIndex;
+        source.Materials[materialIndex].AlphaMode = ModelAlphaMode.Mask;
+        source.Materials[materialIndex].AlphaCutoff = .5f;
+        var scene = Adapt(source);
+        Assert.Equal(SceneAlphaMode.Mask, scene.Materials[materialIndex].AlphaMode);
+        Assert.Equal(.5f, scene.Materials[materialIndex].AlphaCutoff);
+        Assert.Equal(CutoutPng(), scene.Images[0].CopyContent());
+        source.Textures[0] = new ModelTexture
+        {
+            Name = "same",
+            NativeChecksum = TextureHash,
+            PngBytes = Convert.FromHexString("89504E470D0A1A0A0000000D4948445200000004000000010806000000F93C0FCD0000001949444154789C63F828C8CCC0FA5EBE9E5BFF71C3FDA3BCFF0130CF06E53BAF0E820000000049454E44AE426082")
+        };
+        AssertRefused(source);
+    }
+
+    /// <summary>Rejects inconsistent immutable per-face flags before acquiring native vertex bindings.</summary>
+    [Fact]
+    public void ImmutablePacketFlagsMustBeUniformAcrossEveryTriangle()
+    {
+        var scene = Adapt(Fixture(false, true, false));
+        var primitive = scene.Meshes[0].Primitives[0];
+        var flags = primitive.Attributes[1].CopyContent();
+        BinaryPrimitives.WriteSingleLittleEndian(flags.AsSpan(4), 1);
+        var replacement = new ScenePrimitive(primitive.Name, primitive.Vertices, primitive.Indices, primitive.MaterialIndex,
+            SceneColorEncoding.FloatingPoint)
+        {
+            Attributes = [primitive.Attributes[0], new SceneAttributeStream("primitive-flags",
+                PsxV3PacketAttributes.FlagsSemantic, SceneAttributeDomain.Vertex, SceneAttributeComponentType.Float32,
+                3, primitive.Vertices.Count, flags)]
+        };
+        var altered = new SharedModelDocument(scene.SourceFormat, scene.Name, scene.Scenes, scene.Nodes,
+            [new SceneMesh("same", [replacement])], scene.Materials, scene.Images, scene.Samplers,
+            sourceIdentity: scene.SourceIdentity, extrasJson: scene.ExtrasJson);
+        Assert.Throws<InvalidDataException>(() => PsxV6StaticSceneAdapter.ValidateV3Scene(altered, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Preserves the original copcar's authored animation declaration instead of forcing static native admission.</summary>
+    [Fact]
+    public void OriginalCopcarAnimationDeclarationRetainsCompatibility()
+    {
+        var path = paths.SampleBuildsDir is { } root ? Path.Combine(root,
+            "Spider-Man (2001-8-20, PC - Final)", "Setup", "data", "data", "copcar.PSX") : null;
+        Assert.SkipWhen(path is null || !File.Exists(path), "The fixed original copcar.PSX fixture is unavailable.");
+        Assert.Equal(CopcarHash, SourceHash(path));
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = new FileSystemAssetSource(path),
+            FileName = "copcar.PSX",
+            OutputStem = "copcar",
+            SourceKind = ModelSourceKind.Psx,
+            CancellationToken = TestContext.Current.CancellationToken
+        });
+        var native = Assert.IsType<PsxNativeSource>(document.NativeSource);
+        Assert.Equal(3, native.File.Version);
+        Assert.True(native.File.IsSuperModel);
+        Assert.Empty(document.Animations);
+        Assert.False(PsxV6StaticSceneAdapter.TryAdaptForNativePreview(document, path, out _, out _, TestContext.Current.CancellationToken));
+        Assert.False(PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(document, path, out var scene,
+            out var reason, TestContext.Current.CancellationToken));
+        Assert.Null(scene);
+        Assert.Equal("Skeletons and selected animations retain their existing PSX compatibility presentation.", reason);
+        AssertRefused(document);
+        Assert.Equal(CopcarHash, SourceHash(path));
+    }
+
+    /// <summary>Uses the production geometry writer on one explicitly authored original-format face.</summary>
+    /// <param name="quad">Authors four corners instead of three.</param>
+    /// <param name="textured">Provides a resolved original texture hash.</param>
+    /// <param name="gouraud">Provides per-corner palette indices instead of flat RGB.</param>
+    /// <param name="defect">One deliberate source-domain fault.</param>
+    /// <returns>The unchanged emitted document and native declarations.</returns>
+    private static ModelDocument Fixture(bool quad, bool textured, bool gouraud, string? defect = null)
+    {
+        var flags = (ushort)((quad ? 0 : PsxFaceFlags.TriangleBit) | (textured ? PsxFaceFlags.TexturePayload : 0) |
+            (gouraud ? PsxFaceFlags.Gouraud : 0) | (defect == "semi-face" ? PsxFaceFlags.SemiTransparent : 0) |
+            (defect == "lit-face" ? 4 : 0));
+        if (defect == "payload-one")
+        {
+            flags = (ushort)((flags & ~3) | 1);
+        }
+        if (defect == "payload-two")
+        {
+            flags = (ushort)((flags & ~3) | 2);
+        }
+        var mode = (byte)(0x20 | (quad ? 8 : 0) | (textured ? 4 : 0));
+        if (defect == "raw")
+        {
+            mode |= 1;
+        }
+        if (defect == "semi-mode")
+        {
+            mode |= 2;
+        }
+        if (defect == "unknown-mode")
+        {
+            mode = 0;
+        }
+        Vector4[]? palette = defect switch
+        {
+            "missing-palette" => null,
+            "short-palette" => [Vector4.One],
+            _ => [new Vector4(200f / 255, 128f / 255, 64f / 255, 1), Vector4.One,
+                new Vector4(.25f, .5f, .75f, 1), new Vector4(.75f, .25f, .5f, 1)]
+        };
+        var file = new PsxMeshFile
+        {
+            Version = defect == "wrong-version" ? (ushort)4 : (ushort)3,
+            IsSuperModel = defect == "source-animation",
+            ScaleDivisor = 1,
+            TranslationDivisor = 1,
+            Objects = [new PsxMeshObject { MeshIndex = 0, ParentIndex = -1 }],
+            MeshNameHashes = [1],
+            TextureHashes = textured ? [TextureHash] : [],
+            GouraudPalette = palette,
+            Meshes = [new PsxMesh
+            {
+                Flags = defect == "lit-mesh" ? 4u : 8u, VertexCount = 4, LodNextMeshIndex = ushort.MaxValue,
+                Vertices = [new PsxVertex(), new PsxVertex { X = 1 }, new PsxVertex { Y = 1 }, new PsxVertex { X = 1, Y = 1 }],
+                Normals = [new PsxNormal { Z = 1 }],
+                Faces = [new PsxFace
+                {
+                    Flags = flags, IsQuad = quad, IsTextured = textured, IsGouraud = gouraud,
+                    IsSemiTransparent = defect == "semi-face", TextureHash = textured ? TextureHash : 0,
+                    Index0 = 0, Index1 = 1, Index2 = 2, Index3 = 3,
+                    R = gouraud ? (byte)0 : (byte)200, G = gouraud ? (byte)1 : (byte)128,
+                    B = gouraud ? (byte)2 : (byte)64, Mode = gouraud ? (byte)3 : mode
+                }]
+            }]
+        };
+        var source = new ModelDocument
+        {
+            Name = "same",
+            SourceKind = ModelSourceKind.Psx,
+            PreserveVertexNormals = true,
+            NativeSource = new PsxNativeSource(file, _ => OpaquePng(), null)
+        };
+        PsxGeometryWriter.PopulatePsx(source, file, _ => OpaquePng());
+        return source;
+    }
+
+    /// <summary>Requires complete native admission without a compatibility fallback.</summary>
+    /// <param name="source">The original parser result.</param>
+    /// <returns>The owned admitted scene.</returns>
+    private static SharedModelDocument Adapt(ModelDocument source)
+    {
+        Assert.True(PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(source, Identity, out var scene,
+            out var reason, TestContext.Current.CancellationToken), reason);
+        return scene;
+    }
+
+    /// <summary>Checks both an actionable refusal and preservation of original emitted arrays.</summary>
+    /// <param name="source">The deliberately unsupported parser result.</param>
+    private static void AssertRefused(ModelDocument source)
+    {
+        var originals = source.Meshes.SelectMany(static mesh => mesh.Primitives).Select(static primitive => primitive.Vertices.ToArray()).ToArray();
+        Assert.False(PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(source, Identity, out var scene,
+            out var reason, TestContext.Current.CancellationToken));
+        Assert.Null(scene);
+        Assert.False(string.IsNullOrWhiteSpace(reason));
+        Assert.Equal(originals, source.Meshes.SelectMany(static mesh => mesh.Primitives).Select(static primitive => primitive.Vertices.ToArray()).ToArray());
+    }
+
+    /// <summary>Hashes one fixed original without reopening it for writes or copying its payload.</summary>
+    /// <param name="path">The exact retained fixture path.</param>
+    /// <returns>Its lowercase SHA256 identity.</returns>
+    private static string SourceHash(string path)
+    {
+        using var input = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(input)).ToLowerInvariant();
+    }
+
+    /// <summary>Returns an independently encoded four-pixel opaque RGBA8 PNG.</summary>
+    /// <returns>Fresh immutable-fixture source bytes.</returns>
+    private static byte[] OpaquePng() => Convert.FromHexString("89504E470D0A1A0A0000000D4948445200000004000000010806000000F93C0FCD0000001A49444154789C63F828C8FC9FF5BDFC7F6EFDC7FFEF1FE5FD0F0044BD08E35AAC20E50000000049454E44AE426082");
+
+    /// <summary>Returns independent RGBA8 samples (132,66,33,0) and (66,132,198,255).</summary>
+    /// <returns>Fresh original binary-cutout PNG bytes with no soft alpha.</returns>
+    private static byte[] CutoutPng() => Convert.FromHexString("89504E470D0A1A0A0000000D4948445200000002000000010806000000F4227F8A0000001149444154789C6368715264706A39F61F000BDC0373B41B24780000000049454E44AE426082");
+}

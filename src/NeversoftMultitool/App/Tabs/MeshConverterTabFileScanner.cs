@@ -1015,6 +1015,7 @@ internal static class MeshConverterTabFileScanner
                 MeshCount = psxFile.Meshes.Count,
                 PsxIsSuperModel = psxFile.IsSuperModel,
                 PsxFormatRevision = psxFile.FormatRevision,
+                PsxIsKnownItemsBank = PsxPowerupPlacementResolver.IsKnownApocalypseItemsBank(source.EntryName, psxFile),
                 HasSupportedLevelObjectCompanion =
                     MeshCompanionResolver.HasSupportedLevelObjectCompanion(
                         source,

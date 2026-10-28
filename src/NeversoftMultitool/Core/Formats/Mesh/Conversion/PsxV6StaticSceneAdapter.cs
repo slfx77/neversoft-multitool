@@ -11,12 +11,13 @@ using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Admits rigid, explicitly source-unlit PSX v6 scenes with opaque surfaces or ordinary textured cutouts.</summary>
+/// <summary>Admits separate rigid source-unlit v6 and v3 packet profiles with opaque surfaces or textured cutouts.</summary>
 /// <remarks>
 /// The existing adapter owns structural copying and validation. This profile does not lower source effects,
 /// infer lighting from portable materials, or discard unused resources to manufacture eligibility. Retained
 /// images retain their prepared pixels, sampling and alpha coverage. Nonneutral materials and unsupported source
-/// state keep the original compatibility path available; PS1 packet rendering is a separate capability.
+/// state keep the original compatibility path available. The separate v3 entry point retains complete packet data
+/// and uses the existing compatibility renderer's nearest-sampled opaque PS1 arithmetic.
 /// </remarks>
 internal static class PsxV6StaticSceneAdapter
 {
@@ -39,23 +40,51 @@ internal static class PsxV6StaticSceneAdapter
     /// <exception cref="OperationCanceledException">Admission was canceled; no partial scene is published.</exception>
     internal static bool TryAdaptForNativePreview(ModelDocument source, string? identity,
         [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        TryAdaptCore(source, identity, false, out scene, out unsupportedReason, cancellationToken);
+
+    /// <summary>Admits only rigid source-unlit v3 geometry with complete packet data and opaque or binary-cutout surfaces.</summary>
+    /// <param name="source">The unchanged parser result and its original v3 declarations.</param>
+    /// <param name="identity">The exact original source identity.</param>
+    /// <param name="scene">The independently owned scene, or null after refusal.</param>
+    /// <param name="unsupportedReason">An explicit unsupported-domain reason.</param>
+    /// <param name="cancellationToken">Cancels admission and copying.</param>
+    /// <returns>True only after v3 packet-domain and geometry validation.</returns>
+    internal static bool TryAdaptV3ForNativePreview(ModelDocument source, string? identity,
+        [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
+        CancellationToken cancellationToken = default) =>
+        TryAdaptCore(source, identity, true, out scene, out unsupportedReason, cancellationToken);
+
+    /// <summary>Combines source admission, the existing structural copy and independent immutable validation.</summary>
+    /// <param name="source">The original parser result.</param>
+    /// <param name="identity">The exact caller-supplied source identity.</param>
+    /// <param name="packetProfile">Selects the separate v3 packet profile.</param>
+    /// <param name="scene">The completed scene, or null after refusal.</param>
+    /// <param name="unsupportedReason">An unmapped-domain reason.</param>
+    /// <param name="cancellationToken">Cancels source admission and copying.</param>
+    /// <returns>True only after the entire selected profile validates.</returns>
+    private static bool TryAdaptCore(ModelDocument source, string? identity, bool packetProfile,
+        [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
         scene = null;
-        unsupportedReason = UnsupportedReason(source, cancellationToken);
+        unsupportedReason = UnsupportedReason(source, packetProfile, cancellationToken);
         if (unsupportedReason is not null)
         {
             return false;
         }
-        if (!PsxV6SceneAdapter.TryAdapt(source, identity, out var candidate, out unsupportedReason, cancellationToken))
+        var copied = packetProfile
+            ? PsxV6SceneAdapter.TryAdaptV3Static(source, identity, out var candidate, out unsupportedReason, cancellationToken)
+            : PsxV6SceneAdapter.TryAdapt(source, identity, out candidate, out unsupportedReason, cancellationToken);
+        if (!copied)
         {
             return false;
         }
-        ValidateScene(candidate, cancellationToken);
+        ValidateSceneCore(candidate!, packetProfile, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        scene = candidate;
+        scene = candidate!;
         return true;
     }
 
@@ -66,13 +95,28 @@ internal static class PsxV6StaticSceneAdapter
     /// <exception cref="InvalidDataException">A source declaration is malformed or outside this native profile.</exception>
     /// <exception cref="OperationCanceledException">Validation was canceled.</exception>
     /// <remarks>Retaining source attributes does not relax existing color, normal, transform or index checks.</remarks>
-    internal static void ValidateScene(SharedModelDocument scene, CancellationToken cancellationToken = default)
+    internal static void ValidateScene(SharedModelDocument scene, CancellationToken cancellationToken = default) =>
+        ValidateSceneCore(scene, false, cancellationToken);
+
+    /// <summary>Validates the immutable v3 classification and full packet domain before native preparation.</summary>
+    /// <param name="scene">The exact immutable scene retained by its source owner.</param>
+    /// <param name="cancellationToken">Cancels image, packet and geometry validation.</param>
+    internal static void ValidateV3Scene(SharedModelDocument scene, CancellationToken cancellationToken = default) =>
+        ValidateSceneCore(scene, true, cancellationToken);
+
+    /// <summary>Validates common static geometry and the explicitly selected per-corner source interpretation.</summary>
+    /// <param name="scene">The immutable owned scene.</param>
+    /// <param name="packetProfile">Selects packet attributes and nearest sampling instead of v6 lighting attribution.</param>
+    /// <param name="cancellationToken">Cancels bounded image and geometry checks.</param>
+    private static void ValidateSceneCore(SharedModelDocument scene, bool packetProfile, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scene);
         cancellationToken.ThrowIfCancellationRequested();
-        if (!HasV6Classification(scene))
+        if (!HasClassification(scene, packetProfile))
         {
-            throw new InvalidDataException("The static PSX route requires the explicit PSX v6 adapter classification.");
+            throw new InvalidDataException(packetProfile
+                ? "The static packet route requires the explicit PSX v3 adapter classification."
+                : "The static PSX route requires the explicit PSX v6 adapter classification.");
         }
         if (scene.Skins.Count != 0 ||
             scene.Animations.Count != 0 || scene.NativeStates.Count != 0 || scene.LayerSets.Count != 0 ||
@@ -92,11 +136,16 @@ internal static class PsxV6StaticSceneAdapter
                 throw new InvalidDataException("The static PSX route requires bounded prepared level-zero PNG images without authored mips.");
             }
             imageAlpha[imageIndex] = ReadImageAlpha(image.CopyContent(), cancellationToken);
+            if (packetProfile && imageAlpha[imageIndex].HasSoftAlpha)
+            {
+                throw new InvalidDataException("The v3 packet route does not admit retained semi-transparent image texels.");
+            }
         }
         foreach (var sampler in scene.Samplers)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!IsSupportedSampler(sampler))
+            if (!IsSupportedSampler(sampler) || (packetProfile &&
+                (sampler.MinFilter != SceneTextureFilter.Nearest || sampler.MagFilter != SceneTextureFilter.Nearest)))
             {
                 throw new InvalidDataException("The static PSX route requires supported wrapping and level-zero nearest or linear sampling.");
             }
@@ -136,9 +185,16 @@ internal static class PsxV6StaticSceneAdapter
                     primitive.Faces is not null || primitive.PointIndices is not null ||
                     primitive.PrimaryColorAttributeIndex is not null || primitive.Purpose != ScenePrimitivePurpose.Render ||
                     primitive.NormalMode != SceneNormalMode.Vertex || primitive.Vertices.Count == 0 ||
-                    primitive.Indices.Count == 0 || primitive.Attributes.Count != 1)
+                    primitive.Indices.Count == 0 || primitive.Attributes.Count != (packetProfile ? 2 : 1))
                 {
-                    throw new InvalidDataException("The static PSX route requires explicitly material-bound ordinary triangles with one source lighting stream.");
+                    throw new InvalidDataException(packetProfile
+                        ? "The v3 packet route requires material-bound ordinary triangles with complete packet color and flag streams."
+                        : "The static PSX route requires explicitly material-bound ordinary triangles with one source lighting stream.");
+                }
+                if (packetProfile)
+                {
+                    PsxV3PacketAttributes.Validate(primitive, scene.Materials[material].Texture is not null, cancellationToken);
+                    continue;
                 }
                 var lighting = primitive.Attributes[0];
                 if (lighting.Semantic != PsxV6SceneAdapter.DynamicLightingSemantic ||
@@ -164,15 +220,18 @@ internal static class PsxV6StaticSceneAdapter
 
     /// <summary>Refuses source behavior before structural copying, without rewriting any retained domain.</summary>
     /// <param name="source">The existing parser output and native source declarations.</param>
+    /// <param name="packetProfile">Selects the separately admitted rigid v3 profile.</param>
     /// <param name="token">Cancels between source meshes, faces, materials and emitted corners.</param>
     /// <returns>A capability reason, or null when the additional static profile checks pass.</returns>
-    private static string? UnsupportedReason(ModelDocument source, CancellationToken token)
+    private static string? UnsupportedReason(ModelDocument source, bool packetProfile, CancellationToken token)
     {
-        if (source.SourceKind != ModelSourceKind.Psx || source.NativeSource is not PsxNativeSource { File.Version: 6 } native)
+        if (source.SourceKind != ModelSourceKind.Psx || source.NativeSource is not PsxNativeSource native ||
+            native.File.Version != (packetProfile ? 3 : 6))
         {
-            return "Native static PSX preview requires an already emitted PSX v6 document.";
+            return packetProfile ? "Native packet preview requires an already emitted PSX v3 document."
+                : "Native static PSX preview requires an already emitted PSX v6 document.";
         }
-        if (source.Skeletons.Count != 0 || source.Animations.Count != 0)
+        if (source.Skeletons.Count != 0 || source.Animations.Count != 0 || (packetProfile && native.File.IsSuperModel))
         {
             return "Skeletons and selected animations retain their existing PSX compatibility presentation.";
         }
@@ -189,6 +248,10 @@ internal static class PsxV6StaticSceneAdapter
             try
             {
                 textureAlpha[textureIndex] = ReadImageAlpha(png, token);
+                if (packetProfile && textureAlpha[textureIndex].HasSoftAlpha)
+                {
+                    return "Native v3 packet preview requires opaque or binary-cutout prepared texels; semi-transparency retains compatibility.";
+                }
             }
             catch (InvalidDataException)
             {
@@ -211,6 +274,10 @@ internal static class PsxV6StaticSceneAdapter
         foreach (var mesh in native.File.Meshes)
         {
             token.ThrowIfCancellationRequested();
+            if (packetProfile && (mesh.UsesDynamicLighting || (mesh.Flags & 4) != 0))
+            {
+                return "Native v3 packet preview does not implement source dynamic lighting.";
+            }
             if (mesh.StitchFailureCount != 0)
             {
                 return "Source sprites and stitched references require their existing PSX presentation.";
@@ -226,6 +293,14 @@ internal static class PsxV6StaticSceneAdapter
             foreach (var face in mesh.Faces.Concat(mesh.InvisibleFaces))
             {
                 token.ThrowIfCancellationRequested();
+                if (packetProfile && (face.Flags & 4) != 0)
+                {
+                    return "Native v3 packet preview does not implement source face lighting.";
+                }
+                if (packetProfile && !PsxV3PacketAttributes.HasSupportedSourcePacket(face, native.File.GouraudPalette))
+                {
+                    return "Native v3 preview requires ordinary modulated polygon packets and complete Gouraud palettes; raw-texture, texture-disable and unknown command modes retain compatibility.";
+                }
                 if (face.IsSemiTransparent || (face.Flags & PsxFaceFlags.SemiTransparent) != 0 ||
                     face.TextureWibble is not null)
                 {
@@ -263,11 +338,19 @@ internal static class PsxV6StaticSceneAdapter
                 foreach (var vertex in primitive.Vertices)
                 {
                     token.ThrowIfCancellationRequested();
-                    if (vertex.PsxDynamicLighting != false)
+                    if (packetProfile)
+                    {
+                        if (vertex.PsxDynamicLighting == true || !PsxV3PacketAttributes.IsSupported(vertex.PsxPacketColor,
+                            vertex.PsxPrimitiveFlags, source.Materials[primitive.MaterialIndex].TextureIndex is not null))
+                        {
+                            return "Every v3 corner requires its opaque packet color and consistent textured/Gouraud/valid flags.";
+                        }
+                    }
+                    else if (vertex.PsxDynamicLighting != false)
                     {
                         return "Every emitted PSX v6 corner must be explicitly attributed as source-unlit; unknown and dynamic modes retain compatibility.";
                     }
-                    if (!IsOpaqueColor(vertex.Color))
+                    if (!packetProfile && !IsOpaqueColor(vertex.Color))
                     {
                         return "Native static PSX preview requires finite normalized RGB and alpha exactly one on every corner.";
                     }
@@ -279,23 +362,24 @@ internal static class PsxV6StaticSceneAdapter
 
     /// <summary>Checks the structural adapter's explicit classification instead of inferring it from labels or materials.</summary>
     /// <param name="scene">The descriptor whose source declaration must accompany its typed lighting domain.</param>
-    /// <returns>True only for the current PSX v6 structural adapter metadata.</returns>
-    private static bool HasV6Classification(SharedModelDocument scene)
+    /// <param name="packetProfile">Selects the explicit v3 packet declaration instead of v6.</param>
+    /// <returns>True only for the selected structural adapter metadata.</returns>
+    private static bool HasClassification(SharedModelDocument scene, bool packetProfile)
     {
         if (scene.SourceFormat != "PSX" || scene.ExtrasJson is null)
         {
             return false;
         }
         using var extras = JsonDocument.Parse(scene.ExtrasJson);
-        return extras.RootElement.TryGetProperty("neversoftPsxV6", out var marker) && marker.ValueKind == JsonValueKind.Object &&
+        return extras.RootElement.TryGetProperty(packetProfile ? "neversoftPsxV3" : "neversoftPsxV6", out var marker) && marker.ValueKind == JsonValueKind.Object &&
             marker.TryGetProperty("version", out var version) && version.ValueKind == JsonValueKind.Number &&
             version.TryGetInt32(out var schema) && schema == 1 &&
             marker.TryGetProperty("sourceVersion", out var sourceVersion) && sourceVersion.ValueKind == JsonValueKind.Number &&
-            sourceVersion.TryGetInt32(out var revision) && revision == 6 &&
+            sourceVersion.TryGetInt32(out var revision) && revision == (packetProfile ? 3 : 6) &&
             marker.TryGetProperty("surfacePolicy", out var surface) && surface.ValueKind == JsonValueKind.String &&
-            surface.GetString() == "prepared-portable-surface" &&
+            surface.GetString() == (packetProfile ? "source-unlit-packet-nearest-opaque-mask" : "prepared-portable-surface") &&
             marker.TryGetProperty("animationPolicy", out var animation) && animation.ValueKind == JsonValueKind.String &&
-            animation.GetString() == "emitted-local-channels-in-seconds";
+            animation.GetString() == (packetProfile ? "rigid-static" : "emitted-local-channels-in-seconds");
     }
 
     /// <summary>Collects prepared texture identities bound by emitted primitives without resolving source data again.</summary>

@@ -84,7 +84,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="xbxSkeletonSelection">The caller's retained explicit rig.</param>
     /// <param name="includeCollisionOverlay">Whether to include the reader's collision overlay.</param>
     /// <param name="cancellationToken">Cancels preparation and rejects obsolete results.</param>
-    /// <param name="preferNative">Admits supported static DDM, ordinary DFF rest, or explicitly source-unlit static PSX v6 with supported textures/cutouts
+    /// <param name="preferNative">Admits supported static DDM, ordinary DFF rest, or explicitly source-unlit static PSX v3/v6 with supported textures/cutouts
     /// with retained loose or exact archive identity.</param>
     /// <param name="preparationSource">Optional same-read thumbnail observer; native identity still comes from the original row.</param>
     /// <param name="encodeCompatibility">Whether a declined native preparation needs an encoded compatibility preview; thumbnails pass false.</param>
@@ -152,17 +152,24 @@ internal static class MeshConverterTabFileConverter
         }
 #if WINDOWS_GUI
         if (preferNative && !entry.IsLevelContent && document.SourceKind == ModelSourceKind.Psx &&
-            GetNativeSourceIdentity(entry) is { } psxIdentity &&
-            PsxV6StaticSceneAdapter.TryAdaptForNativePreview(document, psxIdentity,
-                out var psxScene, out unsupportedReason, cancellationToken))
+            GetNativeSourceIdentity(entry) is { } psxIdentity)
         {
-            return new MeshPreviewResult(null, document.TriangleCount, groups, null,
-                $"{entry.FormatDisplay} | {document.TriangleCount:N0} triangles")
+            var packetProfile = document.NativeSource is PsxNativeSource { File.Version: 3 };
+            var admitted = packetProfile
+                ? PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(document, psxIdentity,
+                    out var psxScene, out unsupportedReason, cancellationToken)
+                : PsxV6StaticSceneAdapter.TryAdaptForNativePreview(document, psxIdentity,
+                    out psxScene, out unsupportedReason, cancellationToken);
+            if (admitted && psxScene is not null)
             {
-                SharedScene = psxScene,
-                SourceDocument = document,
-                DrawRouteFactory = () => new Rendering.PsxV6StaticSceneRoute(psxScene)
-            };
+                return new MeshPreviewResult(null, document.TriangleCount, groups, null,
+                    $"{entry.FormatDisplay} | {document.TriangleCount:N0} triangles")
+                {
+                    SharedScene = psxScene,
+                    SourceDocument = document,
+                    DrawRouteFactory = () => new Rendering.PsxV6StaticSceneRoute(psxScene, packetProfile)
+                };
+            }
         }
 #endif
         if (!encodeCompatibility)

@@ -92,12 +92,14 @@ public static class MeshLevelPolicy
             return true;
         }
 
+        // Known pickup banks fall through to the remaining explicit level signals;
+        // animation and material support do not decide their asset kind.
         // Supers are animated characters by definition (the anim-chunk flag),
         // never levels — Apocalypse's war/thebeast/bruce are v3 supers.
         if (facts is
             {
                 IsPsx: true, PsxIsSuperModel: false,
-                PsxFormatRevision: PsxMeshFormatRevision.ApocalypseV3
+                PsxFormatRevision: PsxMeshFormatRevision.ApocalypseV3, PsxIsKnownItemsBank: false
             })
         {
             return true;

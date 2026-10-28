@@ -33,12 +33,37 @@ internal static class PsxV6SceneAdapter
     /// <exception cref="OperationCanceledException">The copy is canceled; no partial scene is published.</exception>
     internal static bool TryAdapt(ModelDocument document, string? sourceIdentity,
         [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        TryAdaptCore(document, sourceIdentity, false, out scene, out unsupportedReason, cancellationToken);
+
+    /// <summary>Copies the separately admitted rigid v3 profile, retaining packet colors and original primitive flags.</summary>
+    /// <param name="document">The source after v3 native capability admission.</param>
+    /// <param name="sourceIdentity">The exact caller-supplied source identity.</param>
+    /// <param name="scene">The independently owned scene, or null after refusal.</param>
+    /// <param name="unsupportedReason">An unmapped source-domain reason.</param>
+    /// <param name="cancellationToken">Cancels source copying.</param>
+    /// <returns>True only after complete structural validation.</returns>
+    internal static bool TryAdaptV3Static(ModelDocument document, string? sourceIdentity,
+        [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
+        CancellationToken cancellationToken = default) =>
+        TryAdaptCore(document, sourceIdentity, true, out scene, out unsupportedReason, cancellationToken);
+
+    /// <summary>Shares source-preserving structural copying between explicitly selected revision profiles.</summary>
+    /// <param name="document">The original emitted document.</param>
+    /// <param name="sourceIdentity">The unchanged exact source identity.</param>
+    /// <param name="packetProfile">Copies already admitted rigid v3 packet attributes when true.</param>
+    /// <param name="scene">The completed owned scene, or null after refusal.</param>
+    /// <param name="unsupportedReason">An explicit unmapped-domain reason.</param>
+    /// <param name="cancellationToken">Cancels copying and final validation.</param>
+    /// <returns>True only after the complete structural copy succeeds.</returns>
+    private static bool TryAdaptCore(ModelDocument document, string? sourceIdentity, bool packetProfile,
+        [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
         scene = null;
-        unsupportedReason = UnsupportedReason(document, cancellationToken);
+        unsupportedReason = UnsupportedReason(document, packetProfile, cancellationToken);
         if (unsupportedReason is not null)
         {
             return false;
@@ -46,8 +71,18 @@ internal static class PsxV6SceneAdapter
 
         var meshSkins = MeshSkinIndices(document, cancellationToken);
         var (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, true, cancellationToken);
+        if (packetProfile)
+        {
+            // The existing PS1 compatibility renderer explicitly uses level-zero nearest sampling.
+            for (var index = 0; index < samplers.Count; index++)
+            {
+                var sampler = samplers[index];
+                samplers[index] = new SceneSampler(sampler.WrapU, sampler.WrapV,
+                    SceneTextureFilter.Nearest, SceneTextureFilter.Nearest);
+            }
+        }
         var materials = CopyMaterials(document, cancellationToken);
-        var meshes = CopyMeshes(document, materials, cancellationToken);
+        var meshes = CopyMeshes(document, materials, packetProfile, cancellationToken);
         var (nodes, skins, jointNodes, roots) = CopyHierarchy(document, meshSkins, cancellationToken);
         var scenes = NeutralSceneCopy.Scenes(document).Select(source =>
             new SceneDefinition(source.Name, source.RootNodeIndices.Concat(roots))).ToArray();
@@ -56,12 +91,12 @@ internal static class PsxV6SceneAdapter
             images, samplers, animations, sourceIdentity: sourceIdentity, skins: skins,
             extrasJson: SceneJson.Serialize(new JsonObject
             {
-                ["neversoftPsxV6"] = new JsonObject
+                [packetProfile ? "neversoftPsxV3" : "neversoftPsxV6"] = new JsonObject
                 {
                     ["version"] = 1,
-                    ["sourceVersion"] = 6,
-                    ["surfacePolicy"] = "prepared-portable-surface",
-                    ["animationPolicy"] = "emitted-local-channels-in-seconds"
+                    ["sourceVersion"] = packetProfile ? 3 : 6,
+                    ["surfacePolicy"] = packetProfile ? "source-unlit-packet-nearest-opaque-mask" : "prepared-portable-surface",
+                    ["animationPolicy"] = packetProfile ? "rigid-static" : "emitted-local-channels-in-seconds"
                 }
             }));
         if (meshes.Any(static mesh => mesh.Primitives.Any(static primitive => primitive.Attributes.Count != 0)))
@@ -79,14 +114,20 @@ internal static class PsxV6SceneAdapter
 
     /// <summary>Declines unmapped domains instead of erasing their behavior during an otherwise valid copy.</summary>
     /// <param name="document">The borrowed emitted document; this check does not reparse native payloads.</param>
+    /// <param name="packetProfile">Selects the separately admitted v3 packet domain instead of v6 lighting attributes.</param>
     /// <param name="token">Cancels traversal of source metadata, geometry and channels.</param>
     /// <returns>An actionable capability reason, or null for the mapped structural subset.</returns>
-    private static string? UnsupportedReason(ModelDocument document, CancellationToken token)
+    private static string? UnsupportedReason(ModelDocument document, bool packetProfile, CancellationToken token)
     {
         if (document.SourceKind != ModelSourceKind.Psx ||
-            document.NativeSource is not PsxNativeSource { File.Version: 6 })
+            document.NativeSource is not PsxNativeSource native || native.File.Version != (packetProfile ? 3 : 6))
         {
-            return "Direct PSX scene conversion requires an already emitted v6 PSX document.";
+            return packetProfile ? "Direct packet scene conversion requires an already emitted v3 PSX document."
+                : "Direct PSX scene conversion requires an already emitted v6 PSX document.";
+        }
+        if (packetProfile && (document.Skeletons.Count != 0 || document.Animations.Count != 0))
+        {
+            return "The v3 packet profile is rigid and does not map skeletons or animation.";
         }
         if (document.NativeMetadata.Count != 0 || document.VisibilityGroups.Count != 0 ||
             document.PerspectiveCameras.Count != 0 || document.Nodes.Any(static node => node.NativeMetadata.Count != 0))
@@ -130,7 +171,7 @@ internal static class PsxV6SceneAdapter
                     {
                         return "Partial v6 source lighting attribution requires explicit completion; unknown corners cannot be inferred.";
                     }
-                    if (vertex.PsxPacketColor.HasValue || vertex.PsxPrimitiveFlags != Vector3.Zero ||
+                    if ((!packetProfile && (vertex.PsxPacketColor.HasValue || vertex.PsxPrimitiveFlags != Vector3.Zero)) ||
                         vertex.TextureWibble.HasValue || vertex.ColourPulseChannel != 0)
                     {
                         return "Packet colors, surface wibbles and palette pulses require their application-specific attributes and clock.";
@@ -224,10 +265,11 @@ internal static class PsxV6SceneAdapter
     /// <summary>Copies exact corner and triangle domains with complete four-slot skin influences.</summary>
     /// <param name="document">The source mesh domain after capability checks.</param>
     /// <param name="materials">Copied surfaces including any required historical fallback.</param>
+    /// <param name="packetProfile">Copies packet colors and flags instead of the v6 lighting stream.</param>
     /// <param name="token">Cancels corner copying and influence allocation.</param>
     /// <returns>Meshes in original order without smoothing, welding, triangulation or winding changes.</returns>
     private static SceneMesh[] CopyMeshes(ModelDocument document, List<SceneMaterial> materials,
-        CancellationToken token)
+        bool packetProfile, CancellationToken token)
     {
         var meshes = new SceneMesh[document.Meshes.Count];
         for (var meshIndex = 0; meshIndex < meshes.Length; meshIndex++)
@@ -241,12 +283,19 @@ internal static class PsxV6SceneAdapter
                 var primitive = mesh.Primitives[index];
                 var material = (uint)primitive.MaterialIndex < (uint)document.Materials.Count
                     ? primitive.MaterialIndex : materials.Count - 1;
+                var vertices = NeutralSceneCopy.Vertices(primitive, index, null, token);
+                if (packetProfile)
+                {
+                    // Compatibility colors can exceed one around the PS1's 128-neutral modulation.
+                    // The packet shader consumes the exact COLOR1 stream, so unused portable COLOR0 is neutral.
+                    vertices = vertices.Select(static vertex => vertex with { Color = Vector4.One });
+                }
                 primitives[index] = new ScenePrimitive(primitive.Name,
-                    NeutralSceneCopy.Vertices(primitive, index, null, token), primitive.Indices, material,
+                    vertices, primitive.Indices, material,
                     SceneColorEncoding.FloatingPoint, extrasJson: SourceIndex("primitive", index),
                     skinInfluences: primitive.Skin is { } skin ? DffSkinnedSceneAdapter.CopyInfluences(skin, token) : null)
                 {
-                    Attributes = LightingAttributes(primitive, token)
+                    Attributes = packetProfile ? PsxV3PacketAttributes.Copy(primitive, token) : LightingAttributes(primitive, token)
                 };
             }
             meshes[meshIndex] = new SceneMesh(mesh.Name, primitives, SourceIndex("mesh", meshIndex));

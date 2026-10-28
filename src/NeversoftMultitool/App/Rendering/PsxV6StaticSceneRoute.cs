@@ -12,10 +12,11 @@ using ModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Rendering;
 
-/// <summary>Draws admitted static v6 textures and source colors with display-domain modulation and matching cutout coverage.</summary>
+/// <summary>Draws separately admitted static v6 surfaces or v3 packets with matching color and picking cutout coverage.</summary>
 /// <remarks>Shared owns geometry, poses, source lifetime, targets, inspection and submission. This adapter owns only
-/// its shader pipelines. Color interpolation is perspective-correct; original engine raster rounding and interpolation
-/// remain unverified. It does not implement dynamic lighting, blended source effects, skins or animation.</remarks>
+/// its shader pipelines. V6 color interpolation stays perspective-correct; v3 uses its original compatibility packet
+/// arithmetic and screen-space packet interpolation. Original engine raster parity remains unverified.
+/// Neither profile implements dynamic lighting, blended source effects, skins or animation.</remarks>
 internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
 {
     private const int VariantCount = 8;
@@ -81,6 +82,14 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         new("COLOR", 0, Format.R32G32B32A32_Float, NativeSceneVertexLayout.ColorOffset, 0),
         new("TEXCOORD", 0, Format.R32G32_Float, NativeSceneVertexLayout.BaseColorTexCoordOffset, 0)
     ];
+    private static readonly InputElementDescription[] PacketInputElements =
+    [
+        new("POSITION", 0, Format.R32G32B32_Float, NativeSceneVertexLayout.PositionOffset, 0),
+        new("TEXCOORD", 0, Format.R32G32_Float, NativeSceneVertexLayout.BaseColorTexCoordOffset, 0),
+        new("COLOR", 1, Format.R32G32B32A32_Float, 0, 1),
+        new("TEXCOORD", 1, Format.R32G32B32_Float, 0, 2)
+    ];
+    private readonly bool _packetProfile;
     private ShaderPipelineResources? _pipelines;
     private int? _threadId;
     private uint _sampleCount;
@@ -90,17 +99,27 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
 
     /// <summary>Validates the exact immutable admitted scene without acquiring source or graphics ownership.</summary>
     /// <param name="document">The owned snapshot returned by the static v6 adapter.</param>
+    /// <param name="packetProfile">Selects the separately validated rigid v3 packet profile; false retains v6 behavior.</param>
     /// <exception cref="InvalidDataException">Geometry is malformed or a retained domain exceeds this shader's admission.</exception>
-    internal PsxV6StaticSceneRoute(ModelDocument document)
+    internal PsxV6StaticSceneRoute(ModelDocument document, bool packetProfile = false)
     {
-        PsxV6StaticSceneAdapter.ValidateScene(document);
+        if (packetProfile)
+        {
+            PsxV6StaticSceneAdapter.ValidateV3Scene(document);
+        }
+        else
+        {
+            PsxV6StaticSceneAdapter.ValidateScene(document);
+        }
+        _packetProfile = packetProfile;
         Document = document;
         var declarations = new List<NativeScenePrimitiveDrawRoute>();
         for (var mesh = 0; mesh < document.Meshes.Count; mesh++)
         {
             for (var primitive = 0; primitive < document.Meshes[mesh].Primitives.Count; primitive++)
             {
-                declarations.Add(new NativeScenePrimitiveDrawRoute(mesh, primitive, []));
+                declarations.Add(new NativeScenePrimitiveDrawRoute(mesh, primitive, packetProfile
+                    ? [new NativeSceneVertexAttributeBinding(0, 1), new NativeSceneVertexAttributeBinding(1, 2)] : []));
             }
         }
         Primitives = declarations.AsReadOnly();
@@ -137,7 +156,8 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
                 new RootParameter1(new RootDescriptorTable1(new DescriptorRange1(
                     DescriptorRangeType.Sampler, 1, 0)), ShaderVisibility.Pixel)
             ], [])));
-        var source = new ShaderSource("nmt-psx-v6-static.hlsl", ShaderText);
+        var source = _packetProfile ? new ShaderSource("nmt-psx-v3-static.hlsl", PsxV3StaticShader.Source)
+            : new ShaderSource("nmt-psx-v6-static.hlsl", ShaderText);
         var vertex = ShaderCompiler.CompileSource(source, "VSMain", "vs_5_1");
         var color = ShaderCompiler.CompileSource(source, "PSColor", "ps_5_1");
         var inspection = ShaderCompiler.CompileSource(source, "PSInspection", "ps_5_1");
@@ -212,7 +232,7 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
                 DepthEnable = true, DepthWriteMask = DepthWriteMask.All,
                 DepthFunc = ComparisonFunction.LessEqual, StencilEnable = false
             },
-            InputLayout = new InputLayoutDescription(InputElements),
+            InputLayout = new InputLayoutDescription(_packetProfile ? PacketInputElements : InputElements),
             PrimitiveTopologyType = PrimitiveTopologyType.Triangle,
             RenderTargetFormats = [inspection ? Format.R32G32B32A32_UInt : Format.B8G8R8A8_UNorm_SRgb],
             DepthStencilFormat = Format.D32_Float,

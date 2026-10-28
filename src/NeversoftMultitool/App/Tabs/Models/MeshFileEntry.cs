@@ -51,6 +51,9 @@ public class MeshFileEntry : BaseFileEntry
     // used for format-scale viewer tuning (notably Apocalypse v3 levels).
     internal PsxMeshFormatRevision PsxFormatRevision { get; init; }
 
+    /// <summary>True only for a parsed standalone pickup region recognized by the existing game model signatures.</summary>
+    internal bool PsxIsKnownItemsBank { get; init; }
+
     /// <summary>
     ///     Largest bounding radius across a carved N64 bundle's meshes, from its
     ///     <c>bounds.bin</c>; 0 when absent or the bundle is an authored-empty
@@ -142,7 +145,8 @@ public class MeshFileEntry : BaseFileEntry
         N64MaxBoundsRadius,
         ObjectCount,
         IsNdsLevel || IsNdsCollision,
-        IsGbcLevel);
+        IsGbcLevel,
+        PsxIsKnownItemsBank);
 
     /// <summary>True when this row is level-scale content (see <see cref="MeshLevelPolicy" />).</summary>
     internal bool IsLevelContent => MeshLevelPolicy.IsLevelContent(LevelFacts);
