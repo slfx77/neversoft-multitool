@@ -8,6 +8,7 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.Core.Workflows;
@@ -27,14 +28,19 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     private readonly DisplayLanguage _strings;
     private readonly Grid _workspace = new();
     private readonly SourceToolbar _sourceToolbar = new();
-    private readonly ThemeLanguageSettings _settings;
+    private readonly SettingsView _settings;
     private string? _path;
     private bool _archive;
     private bool _disposed;
     private Task? _disposeTask;
 
     /// <summary>Reparents native views before the window loads so preview controls retain their lifetime.</summary>
-    public ExploreWorkspace(MainWindow window, Grid originalParent, Dictionary<string, ExploreView> views)
+    /// <param name="window">The owner of the localization and native window services.</param>
+    /// <param name="originalParent">The original parent of the retained native views.</param>
+    /// <param name="thumbnailCache">The existing window-owned cache shared by every thumbnail producer.</param>
+    /// <param name="views">The supported browsing views and their source operations.</param>
+    public ExploreWorkspace(MainWindow window, Grid originalParent, ApplicationThumbnailCache thumbnailCache,
+        Dictionary<string, ExploreView> views)
     {
         _window = window;
         _strings = window.DisplayLanguage;
@@ -81,7 +87,8 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
         Shell.SelectRoute("Textures");
         Shell.NavigationSelectionChanged += OnNavigationChanged;
         Shell.SourceHeader = BuildSourceHeader();
-        _settings = new ThemeLanguageSettings(window.Localization, "NeversoftMultitool", (FrameworkElement)window.Content);
+        _settings = new SettingsView(window.Localization, "NeversoftMultitool", (FrameworkElement)window.Content)
+            .AddAppearance().AddLanguage().AddThumbnailCache(thumbnailCache);
         PreferencesContent = _settings;
         _strings.Changed += OnLanguageChanged;
     }
@@ -89,7 +96,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     /// <summary>Gets the persistent shared shell hosted by the main window.</summary>
     public ExploreShell Shell { get; }
 
-    /// <summary>Gets visible application-wide theme and language controls.</summary>
+    /// <summary>Gets the retained application-wide appearance, language and thumbnail storage controls.</summary>
     public FrameworkElement PreferencesContent { get; }
 
     /// <summary>The sidebar item for the selected native view.</summary>
@@ -116,6 +123,10 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     /// <summary>Loads portable preferences without changing existing conversion-tool path settings.</summary>
     /// <returns>The settings owner's initialization task, or a completed task after retirement begins.</returns>
     public Task InitializeAsync() => _disposed ? Task.CompletedTask : _settings.InitializeAsync();
+
+    /// <summary>Refreshes thumbnail storage status when the host shows the retained settings view.</summary>
+    /// <returns>Completion of the settings refresh, or immediate completion after retirement begins.</returns>
+    public Task RefreshSettingsAsync() => _disposed ? Task.CompletedTask : _settings.RefreshAsync();
 
     /// <summary>Admits one complete source-open action, including startup callers, while the workspace remains live.</summary>
     /// <param name="path">The captured folder or archive path.</param>
