@@ -36,6 +36,8 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
     private ScopedWindowWorkflowServices? _latestActionStatus;
     private bool _cancellationRequested;
     private bool _disposed;
+    private bool _presenterDrainObserved;
+    private Task? _disposal;
 
     /// <summary>Borrows existing presenter cancellation while Shared owns action admission and exact source retirement.</summary>
     internal AudioConverterTabConversionController()
@@ -88,25 +90,52 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
         return ReferenceEquals(_latestStatusAction, actionTask) ? _latestActionStatus : null;
     }
 
-    /// <summary>Closes admission, cancels the current job and waits for decoder work and cleanup.</summary>
-    /// <returns>Completion after the captured job and all retained input retirement attempts have drained.</returns>
-    public async ValueTask DisposeAsync()
+    /// <summary>Publishes retirement before cancellation callbacks can reenter, retaining failed input cleanup for retry.</summary>
+    /// <returns>The shared current attempt; later attempts do not replay a drained presenter's historical failure.</returns>
+    public ValueTask DisposeAsync()
     {
-        _disposed = true;
-        _cancellationRequested = true;
-        var retirement = _workflow.DisposeAsync().AsTask();
-        List<Exception> failures = [];
+        if (_disposal is null || _disposal.IsFaulted || _disposal.IsCanceled)
+        {
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _disposal = completion.Task;
+            _disposed = true;
+            _cancellationRequested = true;
+            _ = CompleteDisposalAsync(completion);
+        }
+        return new ValueTask(_disposal);
+    }
+
+    /// <summary>Observes presenter shutdown once while Shared retries only unfinished input ownership.</summary>
+    /// <param name="completion">The retirement marker published before any cancellation or release callback.</param>
+    /// <returns>Completion after independent drains settle and their original failures reach the caller.</returns>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
         try
         {
-            if (_presenter is not null)
+            var retirement = _workflow.DisposeAsync().AsTask();
+            List<Exception> failures = [];
+            if (!_presenterDrainObserved)
             {
-                await _presenter.DisposeAsync();
+                try
+                {
+                    if (_presenter is not null)
+                    {
+                        await _presenter.DisposeAsync();
+                    }
+                }
+                catch (Exception error) { failures.Add(error); }
+                finally
+                {
+                    // The retained presenter task settles only after processing and cancellation callbacks drain.
+                    _presenterDrainObserved = true;
+                }
             }
+            try { await retirement; }
+            catch (Exception error) { failures.Add(error); }
+            ThrowRetirementFailures(failures);
+            completion.TrySetResult();
         }
-        catch (Exception error) { failures.Add(error); }
-        try { await retirement; }
-        catch (Exception error) { failures.Add(error); }
-        ThrowRetirementFailures(failures);
+        catch (Exception error) { completion.TrySetException(error); }
     }
 
     /// <summary>Requests cancellation without releasing resources still used by the conversion worker.</summary>

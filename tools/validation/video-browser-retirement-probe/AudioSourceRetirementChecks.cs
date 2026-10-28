@@ -22,7 +22,7 @@ internal sealed partial class VideoBrowserRetirementProbe
     private MediaInputLease? _audioHeldLease;
     private bool _audioSettingsRedirected;
 
-    /// <summary>Runs five bounded scenarios with isolated application settings and no audio codec or conversion.</summary>
+    /// <summary>Runs bounded source and conversion-retirement scenarios with isolated settings and no audio decoding.</summary>
     /// <returns>Completion after actual loading, held lease/reentry, failed close, independent roots and explicit retry.</returns>
     private async Task CheckAudioSourceRetirementAsync()
     {
@@ -127,6 +127,8 @@ internal sealed partial class VideoBrowserRetirementProbe
             && !AudioRootsPending() && GetNullableField(_audioTab, "_source") is null
             && !await CanOpenAsync(oldSource, oldReference) && !await CanOpenAsync(freshSource, freshReference)
             && !Directory.Exists(tempDirectory));
+
+        await CheckAudioConversionRetirementAsync();
     }
 
     /// <summary>Observes a synchronous native callback without throwing or awaiting across the native ABI.</summary>
