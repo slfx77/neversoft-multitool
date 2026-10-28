@@ -163,7 +163,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         TextureTabContent.ConfigureThumbnailCache(_thumbnailCache);
         RleBitmapTabContent.ConfigureThumbnailCache(_thumbnailCache);
         VideoConverterTabContent.ConfigureThumbnailCache(_thumbnailCache);
-        _exploreWorkspace = new ExploreWorkspace(this, NativeContentGrid, new Dictionary<string, ExploreView>
+        _exploreWorkspace = new ExploreWorkspace(this, NativeContentGrid, _thumbnailCache, new Dictionary<string, ExploreView>
         {
             ["Textures"] = new(TextureTabContent, TextureTabContent.LoadExploreFolderAsync,
                 TextureTabContent.LoadExploreArchiveAsync, TextureTabContent.ResetExploreAsync,
@@ -439,7 +439,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     public static MainWindow? Instance { get; private set; }
 
     /// <summary>Selects Explore or an independent tool without unloading retained native previews.</summary>
-    private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    private async void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         if (_synchronizingNavigation || _windowLifetime?.IsClosing == true || _exploreWorkspace is null ||
             args.SelectedItem is not NavigationViewItem item)
@@ -461,6 +461,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             ApplyWorkspacePresentation(item, explore);
             _presentedNavigation = explore ? _exploreWorkspace.SelectedNavigationItem : item;
             SynchronizeNavigation(_presentedNavigation);
+            if (item.Tag is "Settings")
+            {
+                await _shellActions.RunAsync(_exploreWorkspace.RefreshSettingsAsync);
+            }
         }
         catch (Exception error)
         {
