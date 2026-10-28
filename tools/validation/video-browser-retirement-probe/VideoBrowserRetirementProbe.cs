@@ -137,7 +137,7 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
         if (_audioReset)
         {
             actualPresentation = typeof(AudioConverterTab).FullName;
-            scope = "Actual configured audio-tab empty-folder scan, held real lease, synchronous nonthrowing native reset reentry, controlled failed roots, independent real fresh lifetime injection and explicit retry/temp retention; not decoding, conversion, or ordinary fresh-source admission while old cleanup fails.";
+            scope = "Actual configured audio-tab empty-folder scan, held real lease, synchronous nonthrowing native reset reentry, controlled failed roots, independent real fresh lifetime injection and explicit retry/temp retention; actual conversion-controller/typed-presenter cancellation failure, overlapping/reentrant retirement and retained-source retry; not audio decoding, converted output, or ordinary fresh-source admission while old cleanup fails.";
         }
         if (_imageExpansion)
         {
