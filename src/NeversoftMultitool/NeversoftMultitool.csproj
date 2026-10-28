@@ -210,4 +210,13 @@
     <Compile Remove="App.xaml.cs" />
     <None Remove="app.manifest" />
   </ItemGroup>
+  <!-- This recipient notice describes the Windows runtime components only. -->
+  <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
+    <None Include="../../DISTRIBUTION-NOTICE.md"
+          Link="DISTRIBUTION-NOTICE.md"
+          TargetPath="DISTRIBUTION-NOTICE.md"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+  </ItemGroup>
 </Project>
