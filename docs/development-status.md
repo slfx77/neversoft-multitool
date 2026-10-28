@@ -41,7 +41,13 @@ Existing PNGs with the same names are overwritten. Use `mesh-render --help` for
 the format-specific texture options.
 
 The command admits the existing static native profiles for DDM, supported DFF,
-PSX v6 and carved GBA character files. DDM files with a same-stem PSX companion
+rigid unlit PSX v3, PSX v6 and carved GBA character files. PSX v3 preserves
+authored object offsets, packet colors and opaque or binary-cutout textures;
+animated, lit and semitransparent profiles remain unsupported. Its native
+preview, picking and thumbnails are qualified for the original Apocalypse
+pickup bank; original PlayStation raster parity is not established.
+
+DDM files with a same-stem PSX companion
 use the existing placed-world preparation, preserving authored placements and
 source coordinates. This route retains the native world's material and geometry
 restrictions. A filename alone does not establish support; unsupported inputs
