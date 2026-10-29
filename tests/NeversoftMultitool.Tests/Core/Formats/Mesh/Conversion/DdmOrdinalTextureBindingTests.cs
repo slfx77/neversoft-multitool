@@ -135,6 +135,23 @@ public sealed class DdmOrdinalTextureBindingTests
         Assert.Equal((1, 1), (lower.Width, lower.Height));
     }
 
+    /// <summary>Native PNG encoding preserves straight RGB beneath zero alpha, row order and the borrowed DDS bytes.</summary>
+    [Fact]
+    public void Argb32PreservesTransparentColorsAndSourceBytes()
+    {
+        var bytes = ArgbDds(new Rgba32(203, 41, 17, 0));
+        new byte[] { 73, 29, 151, 1, 211, 83, 47, 128, 19, 227, 101, 255 }.CopyTo(bytes, 132);
+        var original = (byte[])bytes.Clone();
+        var image = DdmNativeTexture.Decode("straight-alpha", bytes, TestContext.Current.CancellationToken);
+        using var top = Image.Load<Rgba32>(image.CopyContent());
+        Assert.Equal((2, 2), (top.Width, top.Height));
+        Assert.Equal(new Rgba32(203, 41, 17, 0), top[0, 0]);
+        Assert.Equal(new Rgba32(151, 29, 73, 1), top[1, 0]);
+        Assert.Equal(new Rgba32(47, 83, 211, 128), top[0, 1]);
+        Assert.Equal(new Rgba32(101, 227, 19, 255), top[1, 1]);
+        Assert.Equal(original, bytes);
+    }
+
     /// <summary>Related but unproved uncompressed descriptors remain unsupported.</summary>
     /// <param name="offset">DDS descriptor word to change.</param>
     /// <param name="value">Unproved replacement value.</param>

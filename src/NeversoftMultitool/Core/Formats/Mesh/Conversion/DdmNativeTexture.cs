@@ -3,8 +3,7 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Pfim;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Media.Images;
 
@@ -53,18 +52,22 @@ internal static class DdmNativeTexture
         {
             throw new InvalidDataException("DDS mip rows exceed the decoded source buffer.");
         }
-        using var image = new Image<Bgra32>(width, height);
-        image.ProcessPixelRows(rows =>
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        var pixels = new byte[checked(rowBytes * height)];
+        for (var y = 0; y < height; y++)
         {
-            for (var y = 0; y < height; y++)
+            token.ThrowIfCancellationRequested();
+            var source = data.AsSpan(offset + y * stride, rowBytes);
+            var destination = pixels.AsSpan(y * rowBytes, rowBytes);
+            for (var x = 0; x < rowBytes; x += 4)
             {
-                token.ThrowIfCancellationRequested();
-                System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Bgra32>(data.AsSpan(offset + y * stride, rowBytes))
-                    .CopyTo(rows.GetRowSpan(y));
+                destination[x] = source[x + 2];
+                destination[x + 1] = source[x + 1];
+                destination[x + 2] = source[x];
+                destination[x + 3] = source[x + 3];
             }
-        });
-        using var output = new MemoryStream();
-        PngExporter.WriteImage(image, output, token);
-        return output.ToArray();
+        }
+        return PngExporter.Encode(new DecodedImage(width, height, pixels), token);
     }
 }
