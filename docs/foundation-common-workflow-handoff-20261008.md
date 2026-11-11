@@ -20,12 +20,23 @@ SHA-256 `001b5f50d8b319871a3fad7fc373d7a471e10df3cb177c51e7cd9d4dbe385931`.
 The exact original identity, commands and output are recorded in the existing
 delivery results; no whole-game or corpus qualification is implied.
 
+At delivery checkpoint `21ae41b377b59e900beec71c88aaf93e044dea60`, a 4.03-second
+native BMP replacement check passed using the original 32 × 32 `kenicon.bmp`.
+Fresh published CLI baseline, replacement and restored runs all exited zero and
+produced the same 2,312-byte PNG, SHA-256
+`f7a272177c6a06af008c8ac9a3889ce31c844a203a7651a6b261773f3e8fb843`.
+The direct module identity and replacement-process initializer marker confirmed
+the existing modified-lqr receiver; the exact stock DLL was restored. The
+[existing result](../TestOutput/resume-windows-delivery-20261111/native-replacement/result.json)
+records the inputs and commands. GUI interaction, Linux, other codecs and the
+lqr algorithm remain outside this check.
+
 Evidence remains under `TestOutput/resume-windows-delivery-20261111`:
 the Full publish logs, eight PDB/source receipts, `external-files.json` and
-`cli-result.json`. Current GUI interaction, Linux publication, native image
-library lookup/replacement in NMT, broader format acceptance, diagnostic and
-dependency debt, complete licensing/distribution readiness and final release
-acceptance remain open. The managed PNG route does not exercise Magick.Native.
+`cli-result.json`. Current GUI interaction, Linux publication, broader format
+acceptance, diagnostic and dependency debt, complete licensing/distribution
+readiness and final release acceptance remain open. The managed PNG route does
+not exercise Magick.Native.
 
 ## Current Warehouse native capture checkpoint - November 11
 
