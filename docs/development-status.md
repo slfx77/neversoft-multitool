@@ -1,5 +1,20 @@
 # Development status (unreleased)
 
+## Canonical normalization-bound adoption — November 11, 2026
+
+The source pin advances from `765d29a9` to exact canonical Shared
+`fee94feb96ec10d26d1966a4dcebf225fa032939`. Its four Core production changes tighten
+Granny native proof bounds without changing tolerances, work limits, packages or
+existing public contracts. Clean AWE-consumer qualification passes 258 Core,
+40 application and 10 Blender cases, with PE/PDB/source checks.
+
+NMT has no production Granny proof producer; its static adapter rejects those
+tracks. The common numerical qualification is reused. No NMT build or native
+capture is claimed for this adoption; compile/payload checks join the next normal
+integration batch. The 207 inherited working files remain byte-exact. Existing
+published binaries retain their recorded earlier source identity.
+
+
 This document follows development on `main`. It is not a support list for the
 downloadable application. The published stable baseline when this tracker was
 introduced on 2026-09-09 is **v1.3.4**; root `README.md` is reserved for release
