@@ -1,28 +1,34 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using Slfx77.Multitool.Media.Validation;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 /// <summary>Independently validates GBA GLBs from the operation and actual CLI with one bounded child-process lifecycle.</summary>
 internal static class GbaGlbExportValidator
 {
-    /// <summary>Requires the existing Windows Khronos tool before reading or exporting a corpus fixture.</summary>
-    /// <returns>The exact repository vendor executable, without searching PATH or launching a shell.</returns>
+    /// <summary>Requires the existing pinned Windows Khronos tool before reading or exporting a corpus fixture.</summary>
+    /// <returns>The verified override, user-cache or legacy executable, without downloading or searching PATH.</returns>
     internal static string Require()
     {
         Assert.SkipWhen(!OperatingSystem.IsWindows(), "The repository Khronos glTF Validator requires Windows.");
-        // TestOutput may resolve to a suite-wide directory; locate the tool from this consumer's built assembly instead.
+        // Retain legacy layouts while using Shared's existing environment override and verified per-user cache.
+        List<string> legacyCandidates = [];
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            var validator = Path.Combine(directory.FullName, "tools", "vendor", "gltf-validator", "gltf_validator.exe");
-            if (File.Exists(validator))
-            {
-                return validator;
-            }
+            legacyCandidates.Add(Path.Combine(directory.FullName, "tools", "vendor", "gltf-validator", "gltf_validator.exe"));
         }
-        Assert.Skip("Repository Khronos glTF Validator is not available.");
-        throw new InvalidOperationException("The test should have been skipped before validator admission.");
+        var lookup = KhronosGltfValidator.LocateAsync(new GltfValidatorSearchOptions
+        {
+            LegacyCandidates = legacyCandidates,
+            SearchPath = false
+        }, TestContext.Current.CancellationToken).GetAwaiter().GetResult();
+        Assert.SkipWhen(lookup.Status == GltfValidatorLookupStatus.NotFound,
+            lookup.Problem ?? "The pinned Khronos glTF Validator is not available.");
+        Assert.True(lookup.Status == GltfValidatorLookupStatus.Found, lookup.Problem);
+        Assert.NotNull(lookup.Location);
+        return lookup.Location.ExecutablePath;
     }
 
     /// <summary>Validates the actual GLB with a bounded hidden child and records its zero-issue result.</summary>

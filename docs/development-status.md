@@ -84,3 +84,23 @@ the observed preview/export result, and remaining limitations. Move accepted
 claims into `docs/releases/<version>.md` during release preparation and update
 root `README.md` only with that release. Unverified claims stay here or in their
 format document and can be committed alongside ordinary development changes.
+
+## November 11 canonical Shared adoption
+
+The Shared gitlink now targets `1733868e9acce5af76b8e813e53f2ebd9c292db7`.
+The audio source contracts follow the current owned-input and localization paths;
+the export test helper locates the pinned Khronos validator through Shared's
+verified override/cache lookup while retaining legacy repository candidates.
+There is no download or PATH search, and a corrupt tool is a failure.
+
+The corrected locked Fast portable/test build passed with seven warnings and zero
+errors; 81 affected cases passed. Sixteen original-file cases were explicitly
+excluded from that run. A separate three-case continuation passed with no skips,
+validating six actual GBA/PS2 GLBs with Khronos 2.0.0-dev.3.10, zero errors and zero
+warnings. The other 13 explicit cases were not rerun or newly qualified. Windows
+passed with 46 warnings and zero errors in 4m16.25s. Logs remain under
+`TestOutput/resume-canonical-pin-20261111`.
+
+The candidate included 207 inherited paths preserved byte-for-byte and left
+uncommitted; this scoped adoption does not establish a clean release candidate,
+new GUI acceptance, native rendering parity, or current Linux qualification.
