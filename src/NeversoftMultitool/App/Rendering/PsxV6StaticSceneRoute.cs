@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 #if WINDOWS_GUI
+using System.Runtime.InteropServices;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
@@ -16,7 +18,8 @@ namespace NeversoftMultitool.Rendering;
 /// <remarks>Shared owns geometry, poses, source lifetime, targets, inspection and submission. This adapter owns only
 /// its shader pipelines. V6 color interpolation stays perspective-correct; v3 uses its original compatibility packet
 /// arithmetic and screen-space packet interpolation. Original engine raster parity remains unverified.
-/// Neither profile implements dynamic lighting, blended source effects, skins or animation.</remarks>
+/// The v6 profile additionally evaluates explicitly retained opaque color pulses on the existing surface clock.
+/// Neither profile implements dynamic lighting, blended source effects, skins or geometry animation.</remarks>
 internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
 {
     private const int VariantCount = 8;
@@ -29,10 +32,19 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
             uint InspectionFaces;
             uint SurfaceFlags;
             float AlphaCutoff;
+            #ifdef PSX_COLOUR_PULSE
+            uint SurfaceFrame;
+            #endif
         };
         Texture2D<float4> SourceTexture : register(t0);
         SamplerState SourceSampler : register(s0);
-        struct VertexInput { float3 Position : POSITION0; float4 Color : COLOR0; float2 TexCoord : TEXCOORD0; };
+        struct VertexInput
+        {
+            float3 Position : POSITION0; float4 Color : COLOR0; float2 TexCoord : TEXCOORD0;
+            #ifdef PSX_COLOUR_PULSE
+            uint PulseCode : COLOR2;
+            #endif
+        };
         struct PixelInput { float4 Position : SV_Position; float3 DisplayColor : COLOR0; float2 TexCoord : TEXCOORD0; };
         float ToDisplay(float value)
         {
@@ -47,7 +59,11 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
             PixelInput output;
             output.Position = mul(float4(input.Position, 1), ViewProjection);
             // The parser's portable color was linearized per source corner. Undo that before interpolation.
-            output.DisplayColor = float3(ToDisplay(input.Color.r), ToDisplay(input.Color.g), ToDisplay(input.Color.b));
+            float4 color = input.Color;
+            #ifdef PSX_COLOUR_PULSE
+            color = SamplePulse(color, input.PulseCode, SurfaceFrame);
+            #endif
+            output.DisplayColor = float3(ToDisplay(color.r), ToDisplay(color.g), ToDisplay(color.b));
             output.TexCoord = input.TexCoord;
             return output;
         }
@@ -89,7 +105,16 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         new("COLOR", 1, Format.R32G32B32A32_Float, 0, 1),
         new("TEXCOORD", 1, Format.R32G32B32_Float, 0, 2)
     ];
+    private static readonly InputElementDescription[] PulseInputElements =
+    [
+        .. InputElements,
+        new("COLOR", 2, Format.R8_UInt, 0, 1)
+    ];
     private readonly bool _packetProfile;
+    private readonly byte[]? _pulseBytes;
+    private readonly RetiredResourceDisposal _resources = new();
+    private NativeBufferBlocks? _pulseBuffers;
+    private NativeBufferBlock? _pulseBuffer;
     private ShaderPipelineResources? _pipelines;
     private int? _threadId;
     private uint _sampleCount;
@@ -113,13 +138,15 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         }
         _packetProfile = packetProfile;
         Document = document;
+        _pulseBytes = PsxNativeColourPulse.ReadScene(document)?.CreateBuffer();
         var declarations = new List<NativeScenePrimitiveDrawRoute>();
         for (var mesh = 0; mesh < document.Meshes.Count; mesh++)
         {
             for (var primitive = 0; primitive < document.Meshes[mesh].Primitives.Count; primitive++)
             {
                 declarations.Add(new NativeScenePrimitiveDrawRoute(mesh, primitive, packetProfile
-                    ? [new NativeSceneVertexAttributeBinding(0, 1), new NativeSceneVertexAttributeBinding(1, 2)] : []));
+                    ? [new NativeSceneVertexAttributeBinding(0, 1), new NativeSceneVertexAttributeBinding(1, 2)]
+                    : _pulseBytes is not null ? [new NativeSceneVertexAttributeBinding(1, 1)] : []));
             }
         }
         Primitives = declarations.AsReadOnly();
@@ -147,17 +174,27 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         _threadId = Environment.CurrentManagedThreadId;
         _sampleCount = sampleCount;
         _pipelines = new ShaderPipelineResources(context.Device, VariantCount * 2);
+        _resources.Add(_pipelines, "PSX shader pipelines");
+        var roots = new List<RootParameter1>
+        {
+            new(new RootConstants(0, 0, checked((uint)(ConstantWordCount + (_pulseBytes is null ? 0 : 1)))), ShaderVisibility.All),
+            new(new RootDescriptorTable1(new DescriptorRange1(DescriptorRangeType.ShaderResourceView, 1, 0)), ShaderVisibility.Pixel),
+            new(new RootDescriptorTable1(new DescriptorRange1(DescriptorRangeType.Sampler, 1, 0)), ShaderVisibility.Pixel)
+        };
+        if (_pulseBytes is not null)
+        {
+            roots.Add(new RootParameter1(RootParameterType.ShaderResourceView,
+                new RootDescriptor1(1, 0, RootDescriptorFlags.DataStatic), ShaderVisibility.Vertex));
+            _pulseBuffers = new NativeBufferBlocks(context.Device, HeapType.Upload, PsxNativeColourPulse.MaximumBufferBytes, 1);
+            _resources.Add(_pulseBuffers, "PSX immutable pulse table");
+            _pulseBuffer = _pulseBuffers.EnsureBlock(0, _pulseBytes.Length);
+            Marshal.Copy(_pulseBytes, 0, _pulseBuffer.MappedPointer, _pulseBytes.Length);
+        }
         _pipelines.Initialize(new VersionedRootSignatureDescription(new RootSignatureDescription1(
-            RootSignatureFlags.AllowInputAssemblerInputLayout,
-            [
-                new RootParameter1(new RootConstants(0, 0, ConstantWordCount), ShaderVisibility.All),
-                new RootParameter1(new RootDescriptorTable1(new DescriptorRange1(
-                    DescriptorRangeType.ShaderResourceView, 1, 0)), ShaderVisibility.Pixel),
-                new RootParameter1(new RootDescriptorTable1(new DescriptorRange1(
-                    DescriptorRangeType.Sampler, 1, 0)), ShaderVisibility.Pixel)
-            ], [])));
+            RootSignatureFlags.AllowInputAssemblerInputLayout, roots.ToArray(), [])));
         var source = _packetProfile ? new ShaderSource("nmt-psx-v3-static.hlsl", PsxV3StaticShader.Source)
-            : new ShaderSource("nmt-psx-v6-static.hlsl", ShaderText);
+            : new ShaderSource("nmt-psx-v6-static.hlsl", _pulseBytes is null ? ShaderText
+                : "#define PSX_COLOUR_PULSE\n" + PsxNativeColourPulseShader.Source + "\n" + ShaderText);
         var vertex = ShaderCompiler.CompileSource(source, "VSMain", "vs_5_1");
         var color = ShaderCompiler.CompileSource(source, "PSColor", "ps_5_1");
         var inspection = ShaderCompiler.CompileSource(source, "PSInspection", "ps_5_1");
@@ -191,13 +228,13 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         Record(in context, true);
     }
 
-    /// <summary>Releases only owned pipelines after the enclosing renderer retires their GPU users.</summary>
-    /// <remarks>A native release failure retains the pipeline owner for an explicit retry.</remarks>
+    /// <summary>Releases owned pipelines and immutable data after the enclosing renderer retires their GPU users.</summary>
+    /// <remarks>Independent releases are attempted; each failed native owner remains reachable for retry.</remarks>
     public void Dispose()
     {
         VerifyThread();
         _stopping = true;
-        _pipelines?.Dispose();
+        _resources.Dispose();
         IsDisposed = true;
     }
 
@@ -232,7 +269,8 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
                 DepthEnable = true, DepthWriteMask = DepthWriteMask.All,
                 DepthFunc = ComparisonFunction.LessEqual, StencilEnable = false
             },
-            InputLayout = new InputLayoutDescription(_packetProfile ? PacketInputElements : InputElements),
+            InputLayout = new InputLayoutDescription(_packetProfile ? PacketInputElements
+                : _pulseBytes is not null ? PulseInputElements : InputElements),
             PrimitiveTopologyType = PrimitiveTopologyType.Triangle,
             RenderTargetFormats = [inspection ? Format.R32G32B32A32_UInt : Format.B8G8R8A8_UNorm_SRgb],
             DepthStencilFormat = Format.D32_Float,
@@ -280,6 +318,11 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         var surfaceFlags = (material.Texture is null ? 0u : 1u) | (material.AlphaMode == SceneAlphaMode.Mask ? 2u : 0u);
         commands.SetGraphicsRoot32BitConstant(0, surfaceFlags, 18);
         commands.SetGraphicsRoot32BitConstant(0, BitConverter.SingleToUInt32Bits(material.AlphaCutoff), 19);
+        if (_pulseBuffer is not null)
+        {
+            commands.SetGraphicsRoot32BitConstant(0, PsxNativeColourPulse.FrameAtTime(context.Pose.PresentationTimeSeconds), 20);
+            commands.SetGraphicsRootShaderResourceView(3, _pulseBuffer.Resource.GPUVirtualAddress);
+        }
         context.BindBaseColorLevelZeroAndSampler(1, 2);
         commands.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
         context.BindGeometry();

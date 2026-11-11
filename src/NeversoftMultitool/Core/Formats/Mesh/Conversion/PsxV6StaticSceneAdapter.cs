@@ -77,7 +77,7 @@ internal static class PsxV6StaticSceneAdapter
         }
         var copied = packetProfile
             ? PsxV6SceneAdapter.TryAdaptV3Static(source, identity, out var candidate, out unsupportedReason, cancellationToken)
-            : PsxV6SceneAdapter.TryAdapt(source, identity, out candidate, out unsupportedReason, cancellationToken);
+            : PsxV6SceneAdapter.TryAdaptV6Native(source, identity, out candidate, out unsupportedReason, cancellationToken);
         if (!copied)
         {
             return false;
@@ -118,8 +118,12 @@ internal static class PsxV6StaticSceneAdapter
                 ? "The static packet route requires the explicit PSX v3 adapter classification."
                 : "The static PSX route requires the explicit PSX v6 adapter classification.");
         }
+        var pulses = PsxNativeColourPulse.ReadScene(scene, cancellationToken);
+        if (packetProfile && pulses is not null)
+            throw new InvalidDataException("The v3 packet profile does not admit portable v6 color pulses.");
+        if (pulses is not null) PsxNativeColourPulse.ValidatePresentationClock(scene);
         if (scene.Skins.Count != 0 ||
-            scene.Animations.Count != 0 || scene.NativeStates.Count != 0 || scene.LayerSets.Count != 0 ||
+            (pulses is null && scene.Animations.Count != 0) || scene.NativeStates.Count != 0 || scene.LayerSets.Count != 0 ||
             scene.Palettes.Count != 0 || scene.Cameras.Count != 0 || scene.ReflectedFaces is not null ||
             scene.Units is not null || scene.SourceBasis is not null || scene.Meshes.Count == 0 || scene.Nodes.Count == 0)
         {
@@ -185,7 +189,7 @@ internal static class PsxV6StaticSceneAdapter
                     primitive.Faces is not null || primitive.PointIndices is not null ||
                     primitive.PrimaryColorAttributeIndex is not null || primitive.Purpose != ScenePrimitivePurpose.Render ||
                     primitive.NormalMode != SceneNormalMode.Vertex || primitive.Vertices.Count == 0 ||
-                    primitive.Indices.Count == 0 || primitive.Attributes.Count != (packetProfile ? 2 : 1))
+                    primitive.Indices.Count == 0 || primitive.Attributes.Count != (packetProfile || pulses is not null ? 2 : 1))
                 {
                     throw new InvalidDataException(packetProfile
                         ? "The v3 packet route requires material-bound ordinary triangles with complete packet color and flag streams."
@@ -213,6 +217,7 @@ internal static class PsxV6StaticSceneAdapter
                         throw new InvalidDataException("Every static PSX corner must be explicitly source-unlit with normalized opaque color.");
                     }
                 }
+                pulses?.ValidateAttribute(primitive, 1, cancellationToken);
             }
         }
         _ = ScenePoseEvaluator.CreateRetainingSourceGeometry(scene, cancellationToken: cancellationToken);
@@ -235,6 +240,9 @@ internal static class PsxV6StaticSceneAdapter
         {
             return "Skeletons and selected animations retain their existing PSX compatibility presentation.";
         }
+        PsxNativeColourPulse? pulses = null;
+        if (!packetProfile && !PsxNativeColourPulse.TryReadSource(source, out pulses, out var pulseReason, token))
+            return pulseReason;
         var textureAlpha = new ImageAlphaFacts[source.Textures.Count];
         for (var textureIndex = 0; textureIndex < source.Textures.Count; textureIndex++)
         {
@@ -267,7 +275,7 @@ internal static class PsxV6StaticSceneAdapter
                 return "Every retained PSX texture hash must resolve to a prepared material-bound image.";
             }
         }
-        if (native.File.HasStitchedReferences || native.File.ColourPulses.Count != 0)
+        if (native.File.HasStitchedReferences || (native.File.ColourPulses.Count != 0 && pulses is null))
         {
             return "Stitched source references and color pulses require their existing PSX presentation.";
         }

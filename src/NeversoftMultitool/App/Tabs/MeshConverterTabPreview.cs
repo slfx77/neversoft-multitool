@@ -156,7 +156,6 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             !ReferenceEquals(request.Entry, expectedEntry) || _native is null || _nativeHost is null ||
             request.Result is not { SharedScene: { } document, NativeWorldCandidate: false } result ||
             expectedEntry.SourceLifetime is not { } originalSource || expectedEntry.IsLevelContent ||
-            document.Animations.Count != 0 ||
             MeshGuiRenderPolicy.RequiresEntryRebuild(expectedEntry.IsPakWorldzone,
                 expectedEntry.HasSupportedLevelObjectCompanion, expectedEntry.SupportsExplicitXbxSkeleton,
                 expectedEntry.HasSupportedCollisionOverlayCompanion))
@@ -164,19 +163,22 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             return false;
         }
 
+        var surfaceClock = PsxNativeColourPulse.HasPresentationClock(document);
+        if (document.Animations.Count != 0 && !surfaceClock) return false;
+
         var state = _nativeHost.View.Snapshot;
         if (state.State != NativeSceneViewState.Presented || !state.CanCapture || !state.IsSourceCurrent ||
             state.Failure is not null || state.RetainedCleanupFailures != 0 ||
             !ReferenceEquals(state.Document, document) || state.SceneIndex is not { } sceneIndex ||
-            (uint)sceneIndex >= (uint)document.Scenes.Count || state.ClipIndex is not null || state.IsPlaying ||
+            (uint)sceneIndex >= (uint)document.Scenes.Count ||
+            (!surfaceClock && (state.ClipIndex is not null || state.IsPlaying)) ||
             state.AnimationTimeline is not null || !_native.IsCurrent(result, request.Snapshot, state.RequestIdentity))
         {
             return false;
         }
 
         var captureState = _nativeHost.View.CaptureState();
-        if (captureState.SceneIndex != sceneIndex || captureState.ClipIndex is not null ||
-            captureState.AnimationLayers is { Count: > 0 })
+        if (captureState.SceneIndex != sceneIndex || !PsxNativeColourPulse.CanCapture(document, captureState))
         {
             return false;
         }

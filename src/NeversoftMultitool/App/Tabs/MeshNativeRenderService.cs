@@ -103,9 +103,9 @@ internal static class MeshNativeRenderService
             throw new NotSupportedException(result.UnsupportedReason ??
                 "The original mesh is outside the currently admitted static native profile.");
         }
-        if (scene.Animations.Count != 0)
+        if (scene.Animations.Count != 0 && !PsxNativeColourPulse.HasPresentationClock(scene))
         {
-            throw new NotSupportedException("Native mesh PNG capture requires an authored rest scene without animation clips.");
+            throw new NotSupportedException("Native mesh PNG capture requires rest geometry or the admitted surface-color clock.");
         }
         if (!sourceCoordinates)
         {
