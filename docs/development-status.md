@@ -112,3 +112,24 @@ passed with 46 warnings and zero errors in 4m16.25s. Logs remain under
 The candidate included 207 inherited paths preserved byte-for-byte and left
 uncommitted; this scoped adoption does not establish a clean release candidate,
 new GUI acceptance, native rendering parity, or current Linux qualification.
+
+## November 11 follow-up Shared convergence
+
+The consumer pin moves from `1733868e9acce5af76b8e813e53f2ebd9c292db7`
+to `765d29a9f6d45dc93af05bafb18564c44dba57fb`, over NMT
+`69861601cb56a8c8c594140ee90e8918a937a70c`. The only intervening Shared
+production change adds the already qualified exact portable Blender 5.1.1 image
+to the inverse-runtime qualification table, retaining the earlier image. NMT's
+static-DDM Shared writer route rejects animation and skin; it does not enter that
+inverse qualification branch. No consumer API or dependency change is involved.
+
+The locked Fast portable/test build passes with 56 warnings and zero errors in
+2m46.86s; all 17 ordinary `SharedDdmBlendExporterTests` pass without skips in
+7.618s under the actual application runtime configuration. No opt-in or Blender
+process was used. The [runner](../TestOutput/resume-canonical-pin-20261111/run-pin-765.ps1)
+reuses the existing inherited-file manifest; all 207 inherited files, their hashes
+and their status remain exact. Existing warning/dependency debt remains open.
+
+This scope adds no Windows/GUI/Linux/native-runtime qualification. Existing
+published binaries and delivery receipts retain their original `1733868e`
+provenance; this source-pin adoption does not relabel or republish them.
