@@ -61,7 +61,9 @@ internal static class MeshNativePngRenderer
                         DepthFormat = source.DepthFormat,
                         DrawScheduleDigest = source.DrawSchedule?.Digest,
                         ApplicationTextureDigest = source.ApplicationTextures?.Digest,
-                        TimeSeconds = 0,
+                        AnimationLayers = state.AnimationLayers ??
+                            (state.ClipIndex is { } clip ? [new SceneAnimationLayer(clip, state.ClipTimeSeconds)] : []),
+                        TimeSeconds = state.PresentationTimeSeconds,
                         LoopClip = false,
                         // Four-sample color plus resolve can reach 320 MiB at the existing 4096 maximum.
                         MaximumTargetBytes = 512 * mebibyte,
@@ -119,7 +121,10 @@ internal static class MeshNativePngRenderer
             evaluator = new ScenePoseEvaluator(source.Document, cancellationToken);
         }
         var pose = evaluator.CreateWorkspace(source.SceneIndex, workspaceBudget, cancellationToken);
-        evaluator.EvaluateRest(pose, cancellationToken);
+        var state = source.State;
+        evaluator.EvaluateLayers(pose, state.AnimationLayers ??
+            (state.ClipIndex is { } clip ? [new SceneAnimationLayer(clip, state.ClipTimeSeconds)] : []),
+            state.PresentationTimeSeconds, cancellationToken);
         var presentation = ScenePresentationWorkspace.CreateForPose(pose, workspaceBudget, cancellationToken);
         presentation.Update(pose, presentation.RequiresCamera
             ? new CameraFrame(source.State.Camera, source.State.Lens, 1) : null, cancellationToken);

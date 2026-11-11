@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 
 using Slfx77.Multitool.Core.Media;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.Media.Processes;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
@@ -21,7 +22,7 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
 
     /// <summary>Validates immutable capture facts before acquiring one exact original source lease.</summary>
     /// <param name="document">The already admitted scene owning its source arrays and encoded images.</param>
-    /// <param name="state">Immutable state copied from the exact acknowledged static native presentation.</param>
+    /// <param name="state">Immutable state copied from the exact acknowledged rigid native presentation and surface clock.</param>
     /// <param name="name">The output name captured before any picker or asynchronous work.</param>
     /// <param name="acquireSourceLease">Synchronously acquires the already selected original source, without rebinding.</param>
     /// <param name="drawRouteFactory">Optional resource-free factory creating a fresh draw-route owner for each native capture.</param>
@@ -32,7 +33,7 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
     /// <param name="applicationTextures">Selected original image/sampler uses prepared before native acquisition.</param>
     /// <exception cref="ArgumentNullException">The document, captured state or source factory is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The scene ordinal is outside the document.</exception>
-    /// <exception cref="ArgumentException">The captured name is null, empty or whitespace, or the state selects animation.</exception>
+    /// <exception cref="ArgumentException">The captured name is blank, or the state selects unsupported animation.</exception>
     /// <exception cref="InvalidOperationException">The source factory returns no lease or its scan is incomplete.</exception>
     /// <exception cref="ObjectDisposedException">The original source has begun retirement.</exception>
     /// <exception cref="OperationCanceledException">Source replacement wins before source acquisition.</exception>
@@ -50,9 +51,9 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         {
             throw new ArgumentOutOfRangeException(nameof(state));
         }
-        if (state.ClipIndex is not null || state.AnimationLayers is { Count: > 0 })
+        if (!PsxNativeColourPulse.CanCapture(document, state))
         {
-            throw new ArgumentException("Native PNG capture requires an authored rest presentation.", nameof(state));
+            throw new ArgumentException("Native PNG capture requires rest geometry or the admitted surface-color clock.", nameof(state));
         }
 
         Document = document;
