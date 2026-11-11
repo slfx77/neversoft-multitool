@@ -61,8 +61,16 @@ source-alpha and additive surfaces blend against the selected background in the
 original display color domain. It retains authored base/detail texture levels,
 filtering, vertex colors, cutout threshold, culling and transparent object-sphere
 ordering. It selects the original normal-startup antialiasing profile and integer
-24-bit depth. Original Warehouse and Vans map captures and picking still require
-native qualification before these changes are advertised as verified support.
+24-bit depth.
+
+On November 11, the original Warehouse map from **Tony Hawk's Pro Skater 2X
+(Xbox, 2001)** completed one windowless native CLI capture at 3840 x 3742. The
+saved PNG shows the textured map, ramps, rails and placed props. The command,
+source hashes and saved image are recorded in the
+[current Warehouse checkpoint](foundation-common-workflow-handoff-20261008.md#current-warehouse-native-capture-checkpoint---november-11).
+This verifies that capture on the current built candidate only. Vans capture,
+pointer picking, browser thumbnails and GUI interaction have not been newly
+qualified by this run; neither have exported GLB or Blender scenes.
 
 This route does not claim bit-identical original GPU interpolation or depth
 rounding, alternate runtime antialiasing overrides, or the opaque draw order that
