@@ -10,9 +10,10 @@ namespace NeversoftMultitool.Core.Formats.Rle;
 /// <summary>Adapts the existing bitmap decoder to the bounded, content-hashed texture thumbnail pipeline.</summary>
 /// <remarks>
 /// Only the existing top image is shown; conversion still owns TIFF mip export. The caller retains the
-/// original source lease. Existing codec allocations precede the shared decoded-pixel admission check.
+/// original source lease until this producer retires its dependent inputs. Failed cleanup remains retryable.
+/// Existing codec allocations precede the shared decoded-pixel admission check.
 /// </remarks>
-internal sealed class BitmapBrowserThumbnailProducer(ApplicationThumbnailCache? cache)
+internal sealed class BitmapBrowserThumbnailProducer(ApplicationThumbnailCache? cache) : IAsyncDisposable
 {
     private const string Recipe = "nmt-bitmap-top-image-rgba8-width-v1";
     private readonly TextureBrowserThumbnailProducer _producer = new(cache);
@@ -52,6 +53,10 @@ internal sealed class BitmapBrowserThumbnailProducer(ApplicationThumbnailCache? 
             (captured, _, cancellation) => Decode(captured, fileName, selfDescribed ? null : effectiveWidth, cancellation),
             token);
     }
+
+    /// <summary>Drains retained thumbnail inputs before the caller releases their original source lease.</summary>
+    /// <returns>Completion of this retirement attempt; failures retain the same inputs for explicit retry.</returns>
+    public ValueTask DisposeAsync() => _producer.DisposeAsync();
 
     /// <summary>Preserves standard-image alpha and expands the legacy RGB decoder's opaque pixels once.</summary>
     private static DecodedImage Decode(AssetSource captured, string fileName, int? width, CancellationToken token)
