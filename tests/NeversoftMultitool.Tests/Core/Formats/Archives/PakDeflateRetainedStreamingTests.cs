@@ -195,6 +195,60 @@ public sealed class PakDeflateRetainedStreamingTests : IDisposable
         Assert.False(companion.WasDisposed);
     }
 
+    /// <summary>Extraction cancellation stops compressed companion admission before consuming the remaining source.</summary>
+    /// <param name="layout">Four selects Deflate; five selects the existing literal-LZSS wrapper.</param>
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    public async Task CompanionCancellationStopsTheReadBeforeEntryPreflight(int layout)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var first = new byte[220_003];
+        new Random(71).NextBytes(first);
+        var pair = PakRetainedArchiveFixture.Pair(layout, first, [21, 22, 23, 24]);
+        var encoded = Assert.IsType<byte[]>(pair.Companion);
+        Assert.True(encoded.Length > 200_000);
+        using var primary = new SingleInputArchiveReadProbe(pair.Primary);
+        long readExtent = 0;
+        using var companion = new QZipExtractionReadProbe(encoded)
+        {
+            AfterRead = (position, count) =>
+            {
+                if (count > 0)
+                {
+                    readExtent = Math.Max(readExtent, position + count);
+                    if (!cancellation.IsCancellationRequested)
+                    {
+                        cancellation.Cancel();
+                    }
+                }
+            }
+        };
+        await using var prepared = new PakArchivePreparation(primary, MissingPath());
+        prepared.Initialize(token);
+        var existing = Output("assets/first.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(existing)!);
+        byte[] previous = [91, 92, 93];
+        await File.WriteAllBytesAsync(existing, previous, token);
+        var callbacks = 0;
+
+        var failure = Assert.ThrowsAny<OperationCanceledException>(() => PakArchive.ExtractFiles(
+            prepared, companion, _directory, (_, _) => callbacks++, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+        // The old route also canceled at entry preflight, but only after reading the entire companion.
+        // Range cursors restore Position, so record actual read extents instead of the final cursor position.
+        Assert.InRange(readExtent, 1L, encoded.LongLength - 1);
+        Assert.Equal(0, callbacks);
+        Assert.Equal(previous, await File.ReadAllBytesAsync(existing, token));
+        Assert.Equal(existing, Assert.Single(Directory.GetFiles(_directory, "*", SearchOption.AllDirectories)));
+        Assert.Equal(encoded, companion.ToArray());
+        await prepared.DisposeAsync();
+        Assert.False(primary.WasDisposed);
+        Assert.False(companion.WasDisposed);
+    }
+
     /// <summary>Authors a headerless Deflate wrapper independently of the production decoder.</summary>
     /// <param name="decoded">The exact synthetic decoded coordinate bytes.</param>
     /// <returns>An independently owned complete wrapper.</returns>

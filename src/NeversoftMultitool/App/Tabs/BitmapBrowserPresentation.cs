@@ -7,6 +7,7 @@ using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Lifetime;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Images;
@@ -139,16 +140,24 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
         var checks = new BitmapBrowserCheckSelection(source.Snapshot, entries);
         var scale = _gallery.XamlRoot?.RasterizationScale ?? 1;
         var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale), 1, 1024);
-        var lease = source.AcquireLease();
+        var producer = new BitmapBrowserThumbnailProducer(_cache);
+        MediaInputLease? lease = null;
         ThumbnailLoader<BitmapThumbnailReference> loader;
         try
         {
+            lease = source.AcquireLease();
             loader = new ThumbnailLoader<BitmapThumbnailReference>(_gallery.DispatcherQueue, pixels, scale,
-                inputOwner: lease);
+                decoderOwner: producer, inputOwner: lease);
         }
-        catch
+        catch (Exception admission)
         {
-            await lease.DisposeAsync();
+            // Failed construction transfers neither owner. Retain dependent cleanup before releasing this source lease.
+            var retiring = _retiringLoaders.Own(lease is null ? producer : new MediaInputOwner(producer, lease))!;
+            try { await retiring.DisposeAsync(); }
+            catch (Exception cleanup)
+            {
+                throw new AggregateException("Bitmap thumbnail admission and input cleanup failed.", admission, cleanup);
+            }
             throw;
         }
 
@@ -156,7 +165,6 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
         _source = source;
         _checks = checks;
         _entries = entries.ToArray();
-        var producer = new BitmapBrowserThumbnailProducer(_cache);
         loader.BeginContentSession((reference, size, token) => Produce(producer, reference, size, token),
             source.Snapshot.CancellationToken);
         foreach (var entry in _entries)

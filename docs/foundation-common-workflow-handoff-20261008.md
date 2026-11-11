@@ -1,5 +1,46 @@
 # Neversoft common-workflow handoff
 
+## Current bitmap ownership and PAK cancellation checkpoint - November 11
+
+This six-path correction is based on NMT `e76f3d4003ae8dd3b8baac223b92df3b7430a9a2`
+with Shared `995eab2a41a41479f86880e8c8b49d989832f56b`; all 207 inherited working
+paths remain outside its ownership. [BitmapBrowserThumbnailProducer](../src/NeversoftMultitool/Core/Formats/Rle/BitmapBrowserThumbnailProducer.cs)
+now forwards asynchronous retirement to its existing texture producer.
+[BitmapBrowserPresentation](../src/NeversoftMultitool/App/Tabs/BitmapBrowserPresentation.cs)
+transfers that decoder owner to the thumbnail loader ahead of the original source
+lease. Failed loader admission retains both owners in the existing retry registry;
+cleanup failure preserves the original admission error and the unfinished inputs.
+Bitmap decoding, width-sensitive identity, alpha and persistent artwork policy are
+unchanged. [PakArchive](../src/NeversoftMultitool/Core/Formats/Archives/PakArchive.cs)
+forwards the caller's token into lazy compressed-companion preparation, preserving
+borrowed stream ownership and the existing complete-admitted-entry/final-callback
+cancellation boundary.
+
+The other three paths are [BitmapBrowserThumbnailProducerTests](../tests/NeversoftMultitool.Tests/Core/Formats/Rle/BitmapBrowserThumbnailProducerTests.cs),
+[BitmapBrowserOwnershipSourceContractTests](../tests/NeversoftMultitool.Tests/Core/Formats/Rle/BitmapBrowserOwnershipSourceContractTests.cs)
+and [PakDeflateRetainedStreamingTests](../tests/NeversoftMultitool.Tests/Core/Formats/Archives/PakDeflateRetainedStreamingTests.cs).
+Their 22 cases include six new cases for retryable cursor/source-lease
+ordering, Windows adapter ownership wiring, and Deflate/LZSS cancellation before
+the full companion is consumed. Existing `TextureBrowserThumbnailProducerTests`
+and `PakRetainedStreamingTests` also belong to the focused cohort.
+
+One locked Release/Full portable test build passed with 13,783 warnings, zero
+errors (7:37.64); 58 selected synthetic cases passed in 8.251 seconds, with four
+original-corpus cases explicitly excluded. The one affected Release/Full Windows
+build passed with 4,827 warnings, zero errors (6:17.76). Runtime/test/obj copies
+match, including the Windows DLL/PDB; no MSB3026 occurred. The 207 inherited
+working files and all six qualified source hashes remained unchanged.
+The intended CA1001 producer ownership and CA2016 companion-token findings are
+absent. Windows still reports CA2000 at the ownership transfer and CA2213 on the
+presentation's existing asynchronous fields; retained cleanup was reviewed and
+exercised, but this slice does not clear broader analyzer debt. The existing
+[batch folder](../TestOutput/resume-owner-cancellation-20261111) retains the exact
+source freeze and logs. Two runner bookkeeping corrections reused the successful
+portable build and selected tests rather than repeating SDK work.
+No new GUI interaction, Linux execution, publication,
+native-codec replacement or complete M6/release acceptance is established by this
+source slice.
+
 ## Current local Windows delivery checkpoint - November 11
 
 The Windows publication uses runtime checkpoint

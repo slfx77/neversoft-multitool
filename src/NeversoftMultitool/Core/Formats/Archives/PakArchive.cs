@@ -765,7 +765,7 @@ public static class PakArchive
     {
         var archiveName = Path.GetFileNameWithoutExtension(prepared.OriginalPath);
         var pakData = prepared.Data;
-        var pabData = prepared.GetCompanion(companion);
+        var pabData = prepared.GetCompanion(companion, token);
         var outputRoot = Path.GetFullPath(outputDir);
         var extractionRoot = ArchiveExtractionPath.GetContainedPath(
             outputRoot, archiveName, "PAK extraction directory");

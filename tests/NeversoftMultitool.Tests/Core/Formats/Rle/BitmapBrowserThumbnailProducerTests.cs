@@ -1,9 +1,12 @@
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Rle;
+using NeversoftMultitool.Tests.Core.Formats.Audio;
 using NeversoftMultitool.Tests.Core.Formats.Texture;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Rle;
@@ -141,6 +144,68 @@ public sealed class BitmapBrowserThumbnailProducerTests
         var error = Assert.Throws<InvalidDataException>(() => producer.Produce(source,
             new AssetReference("folder", "broken.png"), "broken.png", 0, 4, TestContext.Current.CancellationToken));
         Assert.Contains(".png", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Failed thumbnail input cleanup retains its original source lease until a later successful explicit retry.</summary>
+    /// <param name="closeFailures">One failed capture close, optionally followed by one failed owner-retirement attempt.</param>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task FailedCursorRetirementKeepsTheSourceLeaseUntilExplicitRetry(int closeFailures)
+    {
+        using var fixture = new TextureBrowserThumbnailFixture();
+        var failure = new IOException("Original bitmap cursor close failed.");
+        using var cursor = new AudioRetirementTestStream(Bmr(31))
+        {
+            CloseFailure = failure,
+            CloseFailuresRemaining = closeFailures,
+            BeforeClose = () => Assert.Equal(0, fixture.StoredThumbnails())
+        };
+        using var source = new WavePassThroughTestSource("original.bmr", () => cursor);
+        await using var producer = new BitmapBrowserThumbnailProducer(fixture.Cache);
+        await using var sourceOwner = new MediaInputOwner(new ExploreArchiveOwner(source));
+        await using var lease = sourceOwner.AcquireLease();
+        await sourceOwner.DisposeAsync();
+        var identity = new AssetReference("archive", "original.bmr", "entry-0");
+        var token = TestContext.Current.CancellationToken;
+
+        Assert.Same(failure, Assert.Throws<IOException>(() => producer.Produce(source, identity,
+            "original.bmr", 2, 4, token)));
+        Assert.Equal(1, cursor.DisposeAttempts);
+        Assert.False(cursor.Closed);
+        Assert.False(source.Disposed);
+        Assert.Throws<IOException>(() => producer.Produce(source, identity, "original.bmr", 2, 4, token));
+        Assert.Equal(1, source.Opens);
+
+        // This is the same dependency order retained on failed loader construction, and used by its disposal.
+        var retained = new RetainedAsyncDisposal();
+        await using var retirement = retained.Own(new MediaInputOwner(producer, lease))!;
+        Assert.True(retained.HasPending);
+        if (closeFailures == 2)
+        {
+            var cleanup = await Assert.ThrowsAsync<AggregateException>(async () => await retirement.DisposeAsync());
+            Assert.Contains(failure, cleanup.Flatten().InnerExceptions);
+            Assert.True(retained.HasPending);
+            Assert.Equal(2, cursor.DisposeAttempts);
+            Assert.False(cursor.Closed);
+            Assert.False(source.Disposed);
+            await retained.RetryFailedAsync();
+        }
+        else
+        {
+            await retirement.DisposeAsync();
+        }
+
+        Assert.False(retained.HasPending);
+        Assert.True(cursor.Closed);
+        Assert.True(source.Disposed);
+        Assert.Equal(closeFailures + 1, cursor.DisposeAttempts);
+        await retirement.DisposeAsync();
+        Assert.Equal(closeFailures + 1, cursor.DisposeAttempts);
+        Assert.Throws<ObjectDisposedException>(() => producer.Produce(source, identity, "original.bmr", 2, 4, token));
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.Equal(0, fixture.StoredThumbnails());
     }
 
     /// <summary>Four opaque BGR555 pixels followed by the format's eight padding bytes.</summary>
