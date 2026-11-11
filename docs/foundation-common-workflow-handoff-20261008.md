@@ -1,5 +1,32 @@
 # Neversoft common-workflow handoff
 
+## Current local Windows delivery checkpoint - November 11
+
+The Windows publication uses runtime checkpoint
+`9cbf733ca7125ada92e091d43733bd3cebad0a77` and Shared
+`1733868e9acce5af76b8e813e53f2ebd9c292db7`, preserving all 207 inherited
+working files. The project-only packaging change keeps `notices/` entries and
+`Magick.Native-*` libraries external to the single-file executable. It changes
+distribution layout, not decoder or application behavior. One fresh locked
+Release/Full publish passed with 15,941 warnings, zero errors and an elapsed time
+of 8:38.23; Fast outputs were not reused as release evidence.
+
+All eight owned assembly/PDB source checks passed. The 64 external `notices/`
+files, nine `LICENSES/` files, three root notices and native image DLL match
+their build-output byte counts and hashes. The published `--no-gui --help`,
+`capabilities`, and single-file `image` commands all exited zero. The retained
+THAW J2ME 1.2.67 `icon.png` (218 bytes, 16 × 16) produced a 439-byte 16 × 16 PNG,
+SHA-256 `001b5f50d8b319871a3fad7fc373d7a471e10df3cb177c51e7cd9d4dbe385931`.
+The exact original identity, commands and output are recorded in the existing
+delivery results; no whole-game or corpus qualification is implied.
+
+Evidence remains under `TestOutput/resume-windows-delivery-20261111`:
+the Full publish logs, eight PDB/source receipts, `external-files.json` and
+`cli-result.json`. Current GUI interaction, Linux publication, native image
+library lookup/replacement in NMT, broader format acceptance, diagnostic and
+dependency debt, complete licensing/distribution readiness and final release
+acceptance remain open. The managed PNG route does not exercise Magick.Native.
+
 ## Current Warehouse native capture checkpoint - November 11
 
 The original Warehouse map from **Tony Hawk's Pro Skater 2X (Xbox, 2001)**
