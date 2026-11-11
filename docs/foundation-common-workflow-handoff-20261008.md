@@ -1,5 +1,34 @@
 # Neversoft common-workflow handoff
 
+## Current Warehouse native capture checkpoint - November 11
+
+The original Warehouse map from **Tony Hawk's Pro Skater 2X (Xbox, 2001)**
+completed one windowless native CLI capture on the current Windows Fast build.
+`--no-gui mesh-render` read `skware.DDM` and its six same-folder companions,
+with `--size 3840 --azimuth -45 --elevation 45`, and exited zero in 23.59 seconds.
+The saved 3840 x 3742 PNG was inspected: textured map geometry, ramps, rails and
+placed props fill the view. This is direct native rendering, not a saved GLB or
+Blender render.
+
+Evidence remains in [the existing capture folder](../TestOutput/resume-ddm-native-20261111/warehouse):
+
+- [Saved PNG](../TestOutput/resume-ddm-native-20261111/warehouse/skware.png):
+  7,465,649 bytes, SHA-256 `a72f9957eaa053929f0194f466a259d6177b28a836a0621271737f81851a21fc`.
+- [Command and input record](../TestOutput/resume-ddm-native-20261111/warehouse/command-receipt.json):
+  SHA-256 `7be8b5dbacdefabaf285d812606b513911b2f1ba237bc028a83af61a1aaefdcc`.
+  It records the exact arguments, executable and assembly hashes, seven original
+  input hashes, memory admission, process result and output dimensions.
+- [Command log](../TestOutput/resume-ddm-native-20261111/warehouse/capture.log).
+
+The build used NMT `39b03736055eeaa31552e32cf09dba9d247474a7` and Shared
+`1733868e9acce5af76b8e813e53f2ebd9c292db7`, with all 207 inherited paths and
+seven original files preserved byte-for-byte. This is the actual built candidate,
+not clean-release acceptance. The run does not qualify original GPU parity,
+pointer picking, browser thumbnails, GUI interaction, Vans capture or exported
+GLB/Blender output. Earlier review feedback and accepted historical evidence
+remain intact; no new question or reopening of the approved Warehouse card is
+needed for this capture.
+
 ## Current PSX palette checkpoint - October 23
 
 The existing texture preview now supplies the selected physical PSX texture's
