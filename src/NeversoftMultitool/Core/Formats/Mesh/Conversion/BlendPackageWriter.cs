@@ -1,8 +1,7 @@
 using System.IO.Compression;
 using System.Numerics;
 using System.Text.Json;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -124,16 +123,16 @@ internal static class BlendPackageWriter
             int? height = null;
             if (texture.PngBytes is { Length: > 0 })
             {
-                using var image = Image.Load<Rgba32>(texture.PngBytes);
+                using var input = new MemoryStream(texture.PngBytes, writable: false);
+                var image = ImageFrameDecoder.DecodeFirstFrame(input, "PNG",
+                    validateCompleteImage: true, skipMetadata: false);
                 var fileName = $"{i:D4}_{SanitizeFileName(texture.Name)}.rgba";
                 rgbaPath = $"textures/{fileName}";
                 width = image.Width;
                 height = image.Height;
                 var entry = archive.CreateEntry(rgbaPath, CompressionLevel.Fastest);
                 using var stream = entry.Open();
-                var pixels = new byte[checked(image.Width * image.Height * 4)];
-                image.CopyPixelDataTo(pixels);
-                stream.Write(pixels);
+                stream.Write(image.Pixels.Span);
             }
 
             List<BlendTextureMipManifest>? nativeMips = null;

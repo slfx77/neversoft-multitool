@@ -163,7 +163,7 @@ internal static class MeshTextureHelper
         });
 
         using var ms = new MemoryStream();
-        PngExporter.WriteImage(img, ms, CancellationToken.None);
+        img.SaveAsPng(ms);
         return ms.ToArray();
     }
 
@@ -201,7 +201,7 @@ internal static class MeshTextureHelper
         });
 
         using var ms = new MemoryStream();
-        PngExporter.WriteImage(image, ms, CancellationToken.None);
+        image.SaveAsPng(ms);
         return ms.ToArray();
     }
 
@@ -223,7 +223,7 @@ internal static class MeshTextureHelper
         });
 
         using var ms = new MemoryStream();
-        PngExporter.WriteImage(image, ms, CancellationToken.None);
+        image.SaveAsPng(ms);
         return ms.ToArray();
     }
 
@@ -267,7 +267,7 @@ internal static class MeshTextureHelper
         });
 
         using var ms = new MemoryStream();
-        PngExporter.WriteImage(img, ms, CancellationToken.None);
+        img.SaveAsPng(ms);
         return (ms.ToArray(), true);
     }
 
@@ -319,7 +319,7 @@ internal static class MeshTextureHelper
         }
 
         using var ms = new MemoryStream();
-        PngExporter.WriteImage(image, ms, CancellationToken.None);
+        image.SaveAsPng(ms);
         return (ms.ToArray(), true);
     }
 
@@ -372,7 +372,7 @@ internal static class MeshTextureHelper
         });
 
         using var ms = new MemoryStream();
-        PngExporter.WriteImage(image, ms, CancellationToken.None);
+        image.SaveAsPng(ms);
         return ms.ToArray();
     }
 
@@ -448,14 +448,14 @@ internal static class MeshTextureHelper
             }
 
             using var img = Image.LoadPixelData<Bgra32>(image.Data, image.Width, image.Height);
-            PngExporter.WriteImage(img, ms, CancellationToken.None);
+            img.SaveAsPng(ms);
             return (ms.ToArray(), hasAlpha);
         }
 
         if (image.Format == ImageFormat.Rgb24)
         {
             using var img = Image.LoadPixelData<Bgr24>(image.Data, image.Width, image.Height);
-            PngExporter.WriteImage(img, ms, CancellationToken.None);
+            img.SaveAsPng(ms);
             return (ms.ToArray(), false);
         }
 

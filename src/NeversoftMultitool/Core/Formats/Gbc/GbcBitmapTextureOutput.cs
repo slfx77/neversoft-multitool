@@ -1,7 +1,6 @@
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Texture;
 using SixLabors.ImageSharp;
-using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -49,7 +48,7 @@ public static class GbcBitmapTextureOutput
             token.ThrowIfCancellationRequested();
             using var image = catalog.Render(index, token);
             using var stream = new MemoryStream();
-            PngExporter.WriteImage(image, stream, CancellationToken.None);
+            image.SaveAsPng(stream);
             totalBytes += stream.Length;
             if (totalBytes > 4 * 1024 * 1024)
             {

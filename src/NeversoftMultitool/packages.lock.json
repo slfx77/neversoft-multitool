@@ -93,7 +93,6 @@
           "CommunityToolkit.HighPerformance": "[8.4.0, )",
           "Magick.NET-Q16-AnyCPU": "[15.0.0, )",
           "SharpGLTF.Core": "[1.0.6, )",
-          "SixLabors.ImageSharp": "[3.1.12, )",
           "Slfx77.Multitool.Core": "[0.1.0-preview.20260910.1, )",
           "Slfx77.Multitool.Media.Processing": "[0.1.0-preview.20260910.1, )"
         }
@@ -496,7 +495,6 @@
           "CommunityToolkit.HighPerformance": "[8.4.0, )",
           "Magick.NET-Q16-AnyCPU": "[15.0.0, )",
           "SharpGLTF.Core": "[1.0.6, )",
-          "SixLabors.ImageSharp": "[3.1.12, )",
           "Slfx77.Multitool.Core": "[0.1.0-preview.20260910.1, )",
           "Slfx77.Multitool.Media.Processing": "[0.1.0-preview.20260910.1, )"
         }

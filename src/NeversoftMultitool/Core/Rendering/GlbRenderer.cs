@@ -1,7 +1,6 @@
 using SharpGLTF.Schema2;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
-using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Rendering;
 
@@ -46,7 +45,7 @@ public static class GlbRenderer
         using var image = RenderToImage(
             glbPath, longEdge, azimuthDeg, elevationDeg, animationIndex, animationTime, pose);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(pngPath))!);
-        PngExporter.WriteImage(image, pngPath, CancellationToken.None);
+        image.SaveAsPng(pngPath);
     }
 
     /// <summary>
