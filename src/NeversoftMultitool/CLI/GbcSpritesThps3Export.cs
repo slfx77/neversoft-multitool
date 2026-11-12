@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Gbc;
-using SixLabors.ImageSharp;
 
 namespace NeversoftMultitool.CLI;
 
@@ -156,9 +155,9 @@ internal static class GbcSpritesThps3Export
                 selectedCount++;
                 files.Add(new GbcSpritesCommand.Planned(path, "sourceBoundSpriteFrame", () =>
                 {
-                    using var image = catalog.RenderFrame(context.Index, frame.Index, token);
+                    var image = catalog.RenderFrame(context.Index, frame.Index, token);
                     var rgba = new byte[image.Width * image.Height * 4];
-                    image.CopyPixelDataTo(rgba);
+                    image.Pixels.Span.CopyTo(rgba);
                     var png = ImageWriter.WritePngToMemory(image.Width, image.Height, rgba);
                     rasters.Add(new GbcSpritesCommand.Raster(context.Index, frame.Index, 0, path, image.Width, image.Height,
                         frame.PixelOriginOffsetX, frame.PixelOriginOffsetY, frame.ObjectAnchorX, frame.ObjectAnchorY,

@@ -1,10 +1,9 @@
+using Slfx77.Multitool.Core.Media;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -144,14 +143,14 @@ internal static partial class GbcThps12LevelsExport
             ));
         }
 
-        public void AddRaster(int index, string path, Func<Image<Rgba32>> render)
+        public void AddRaster(int index, string path, Func<DecodedImage> render)
         {
             Add(path, "initialBackground", index, null, () =>
             {
                 _token.ThrowIfCancellationRequested();
-                using var image = render();
+                var image = render();
                 var rgba = new byte[checked(image.Width * image.Height * 4)];
-                image.CopyPixelDataTo(rgba);
+                image.Pixels.Span.CopyTo(rgba);
                 var png = ImageWriter.WritePngToMemory(image.Width, image.Height, rgba);
                 _rasters.Add(new GbcLevelsCommand.Raster(index, "initialBackground", path, image.Width, image.Height,
                     Hash(rgba), Hash(png)));

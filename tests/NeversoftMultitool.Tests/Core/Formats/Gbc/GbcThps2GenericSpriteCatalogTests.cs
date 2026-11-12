@@ -115,7 +115,7 @@ public sealed class GbcThps2GenericSpriteCatalogTests(TestPaths paths)
             var frame = I(expected, "frameIndex");
             var character = expected.GetProperty("character").ValueKind == JsonValueKind.Null ? 0 : I(expected, "character");
             var clothing = expected.GetProperty("clothing").ValueKind == JsonValueKind.Null ? 0 : I(expected, "clothing");
-            using var image = catalog.RenderFrame(frame, character, clothing, TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.RenderFrame(frame, character, clothing, TestContext.Current.CancellationToken));
             Assert.Equal(I(expected, "width"), image.Width);
             Assert.Equal(I(expected, "height"), image.Height);
             var rgba = Pixels(image);

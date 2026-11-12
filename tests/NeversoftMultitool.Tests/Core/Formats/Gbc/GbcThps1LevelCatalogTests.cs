@@ -19,7 +19,7 @@ public sealed class GbcThps1LevelCatalogTests(TestPaths paths)
             Assert.Equal(I(expected, "mapIndex"), level.MapIndex);
             Assert.Equal(I(expected, "width"), level.PixelWidth);
             Assert.Equal(I(expected, "height"), level.PixelHeight);
-            using var image = catalog.RenderBackground(level.Index, TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.RenderBackground(level.Index, TestContext.Current.CancellationToken));
             Assert.Equal(level.PixelWidth, image.Width);
             Assert.Equal(level.PixelHeight, image.Height);
             var rgba = new byte[image.Width * image.Height * 4];

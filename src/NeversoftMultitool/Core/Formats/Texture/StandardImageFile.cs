@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.IO.Hashing;
 using System.Runtime.InteropServices;
-using SixLabors.ImageSharp;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Media.Images;
 
@@ -108,8 +107,7 @@ public static class StandardImageFile
             cancellationToken.ThrowIfCancellationRequested();
             return new Ps2TexResult([new Ps2Texture(0, image.Width, image.Height, 0, 0, pixels, format)]);
         }
-        catch (Exception ex) when (ex is InvalidImageContentException or UnknownImageFormatException or
-                                       InvalidDataException or EndOfStreamException or NotSupportedException or ArgumentException
+        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException or ArgumentException
                                        or OverflowException)
         {
             observed.ThrowIfSourceFailed(ex);

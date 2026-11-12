@@ -4,7 +4,6 @@ using System.Security.Cryptography;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
-using SixLabors.ImageSharp;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -294,9 +293,9 @@ public static class GbcSpriteOamCommand
 
             Raster Render(string label, byte[] oam)
             {
-                using var image = GbcSpritePlane.Render(oam, vram, palette, token);
+                var image = GbcSpritePlane.Render(oam, vram, palette, token);
                 var rgba = new byte[160 * 144 * 4];
-                image.CopyPixelDataTo(rgba);
+                image.Pixels.Span.CopyTo(rgba);
                 var png = ImageWriter.WritePngToMemory(160, 144, rgba);
                 return new Raster(label, 160, 144, Hash(oam), Hash(rgba), Add($"{label}.png", label, png));
             }

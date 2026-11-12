@@ -18,11 +18,11 @@ public sealed class GbcGraphicsTests
     [Fact]
     public void ExpandsRgbAndIgnoresUnusedHighBit()
     {
-        Assert.Equal(new Rgba32(255, 0, 0, 255), GbcGraphics.DecodeColor(0x001F));
-        Assert.Equal(new Rgba32(0, 255, 0, 255), GbcGraphics.DecodeColor(0x03E0));
-        Assert.Equal(new Rgba32(0, 0, 255, 255), GbcGraphics.DecodeColor(0x7C00));
-        Assert.Equal(new Rgba32(132, 132, 132, 255), GbcGraphics.DecodeColor(0x4210));
-        Assert.Equal(GbcGraphics.DecodeColor(0x4210), GbcGraphics.DecodeColor(0xC210));
+        Assert.Equal(new Rgba32(255, 0, 0, 255), GbcRasterOracle.Color(GbcGraphics.DecodeColor(0x001F)));
+        Assert.Equal(new Rgba32(0, 255, 0, 255), GbcRasterOracle.Color(GbcGraphics.DecodeColor(0x03E0)));
+        Assert.Equal(new Rgba32(0, 0, 255, 255), GbcRasterOracle.Color(GbcGraphics.DecodeColor(0x7C00)));
+        Assert.Equal(new Rgba32(132, 132, 132, 255), GbcRasterOracle.Color(GbcGraphics.DecodeColor(0x4210)));
+        Assert.Equal(GbcRasterOracle.Color(GbcGraphics.DecodeColor(0x4210)), GbcRasterOracle.Color(GbcGraphics.DecodeColor(0xC210)));
     }
 
     [Fact]
@@ -32,8 +32,8 @@ public sealed class GbcGraphicsTests
         var palette = new byte[64];
         vram[8192 + 7 * 16] = 0x80;
         palette[3 * 8 + 2] = 31;
-        using var normal = GbcGraphics.RenderTilemap(vram, [7], [0x0B], palette, 1, 1);
-        using var flipped = GbcGraphics.RenderTilemap(vram, [7], [0xEB], palette, 1, 1);
+        using var normal = GbcRasterOracle.Image(GbcGraphics.RenderTilemap(vram, [7], [0x0B], palette, 1, 1));
+        using var flipped = GbcRasterOracle.Image(GbcGraphics.RenderTilemap(vram, [7], [0xEB], palette, 1, 1));
         Assert.Equal(new Rgba32(255, 0, 0, 255), normal[0, 0]);
         Assert.Equal(normal[0, 0], flipped[7, 7]);
         Assert.Equal(new Rgba32(0, 0, 0, 255), flipped[0, 0]);
@@ -49,7 +49,7 @@ public sealed class GbcGraphicsTests
         palette[2] = 31;
         palette[4] = 0xE0;
         palette[5] = 3;
-        using var image = GbcGraphics.RenderTilemap(vram, [0, 128], [0, 0], palette, 2, 1, false);
+        using var image = GbcRasterOracle.Image(GbcGraphics.RenderTilemap(vram, [0, 128], [0, 0], palette, 2, 1, false));
         Assert.Equal(new Rgba32(255, 0, 0, 255), image[0, 0]);
         Assert.Equal(new Rgba32(0, 255, 0, 255), image[8, 0]);
     }
@@ -64,7 +64,7 @@ public sealed class GbcGraphicsTests
         palette[2] = 31;
         palette[4] = 0xE0;
         palette[5] = 3;
-        using var sprite = GbcGraphics.RenderSprite(vram, palette, 3, 0x68, true);
+        using var sprite = GbcRasterOracle.Image(GbcGraphics.RenderSprite(vram, palette, 3, 0x68, true));
         Assert.Equal(new Rgba32(255, 0, 0, 255), sprite[7, 15]);
         Assert.Equal(new Rgba32(0, 255, 0, 255), sprite[7, 7]);
         Assert.Equal(default, sprite[0, 0]);
@@ -79,7 +79,7 @@ public sealed class GbcGraphicsTests
         map[^1] = 1;
         vram[16] = 128;
         palette[2] = 31;
-        using var image = GbcGraphics.RenderTilemap(vram, map, new byte[1280], palette, 1, 1280);
+        using var image = GbcRasterOracle.Image(GbcGraphics.RenderTilemap(vram, map, new byte[1280], palette, 1, 1280));
         Assert.Equal(10240, image.Height);
         Assert.Equal(new Rgba32(255, 0, 0, 255), image[0, 10232]);
         Assert.Equal(new Rgba32(0, 0, 0, 255), image[0, 0]);
@@ -99,4 +99,43 @@ public sealed class GbcGraphicsTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             GbcGraphics.RenderTilemap(new byte[16384], [], [], new byte[64], 1024, 1024));
     }
+
+    /// <summary>Neutral result storage retains explicit RGBA order, sprite transparency and independent ownership through PNG export.</summary>
+    [Fact]
+    public void PackedRgbaResultsRemainIndependentAndRoundTripPng()
+    {
+        var vram = new byte[16384];
+        var palette = new byte[64];
+        Convert.FromHexString("10421F00E003007C").CopyTo(palette, 0);
+        vram[0] = 0x80;
+        var map = GbcGraphics.RenderTilemap(vram, [0], [0], palette, 1, 1);
+        var sprite = GbcGraphics.RenderSprite(vram, palette, 0, 0, false);
+        Assert.Equal(256, map.Pixels.Length);
+        Assert.Equal(new byte[] { 255, 0, 0, 255, 132, 132, 132, 255 }, map.Pixels.Span[..8].ToArray());
+        Assert.Equal(new byte[] { 255, 0, 0, 255, 0, 0, 0, 0 }, sprite.Pixels.Span[..8].ToArray());
+
+        Array.Clear(vram);
+        Array.Clear(palette);
+        var subsequent = GbcGraphics.RenderTilemap(vram, [0], [0], palette, 1, 1);
+        Assert.Equal(new byte[] { 0, 0, 0, 255 }, subsequent.Pixels.Span[..4].ToArray());
+        Assert.Equal(new byte[] { 255, 0, 0, 255 }, map.Pixels.Span[..4].ToArray());
+
+        var png = Slfx77.Multitool.Media.Images.PngExporter.Encode(sprite);
+        using var decoded = SixLabors.ImageSharp.Image.Load<Rgba32>(png);
+        var actual = new byte[sprite.Pixels.Length];
+        decoded.CopyPixelDataTo(actual);
+        Assert.Equal(sprite.Width, decoded.Width);
+        Assert.Equal(sprite.Height, decoded.Height);
+        Assert.Equal(sprite.Pixels.ToArray(), actual);
+    }
+
+}
+/// <summary>Retains the existing independent pixel assertions while production owns neutral RGBA storage.</summary>
+internal static class GbcRasterOracle
+{
+    internal static SixLabors.ImageSharp.Image<Rgba32> Image(Slfx77.Multitool.Core.Media.DecodedImage image) =>
+        SixLabors.ImageSharp.Image.LoadPixelData<Rgba32>(image.Pixels.Span, image.Width, image.Height);
+
+    internal static Rgba32 Color((byte R, byte G, byte B, byte A) color) =>
+        new(color.R, color.G, color.B, color.A);
 }

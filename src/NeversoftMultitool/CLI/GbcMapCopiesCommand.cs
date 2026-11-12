@@ -1,11 +1,10 @@
+using Slfx77.Multitool.Core.Media;
 using System.Buffers.Binary;
 using System.CommandLine;
 using System.Security.Cryptography;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using Spectre.Console;
 using Copies = NeversoftMultitool.Core.Formats.Gbc.GbcThps3MapCopyCatalog;
 
@@ -126,8 +125,8 @@ public static class GbcMapCopiesCommand
                 Add(prefix + "/initial-collision-map-u8.bin", "initialLogicalCollisionMap", levels.ReadCollisionMap(levelIndex));
                 Add(prefix + "/visual-map-u16le.bin", "resultingLogicalVisualMap", Words(visual));
                 Add(prefix + "/collision-map-u8.bin", "resultingLogicalCollisionMap", collision);
-                using var background = levels.RenderBackgroundFromMap(levelIndex, visual, token);
-                using var diagnostic = levels.RenderCollisionDiagnosticFromMap(levelIndex, collision, token);
+                var background = levels.RenderBackgroundFromMap(levelIndex, visual, token);
+                var diagnostic = levels.RenderCollisionDiagnosticFromMap(levelIndex, collision, token);
                 var rasters = new[]
                 {
                     Raster(prefix + "/background.png", "resultingBackground", background),
@@ -193,11 +192,11 @@ public static class GbcMapCopiesCommand
                 if (describe) artifacts.Add(new Artifact(name, kind, bytes.Length, Hash(bytes)));
             }
 
-            RasterInfo Raster(string path, string kind, Image<Rgba32> image)
+            RasterInfo Raster(string path, string kind, DecodedImage image)
             {
                 token.ThrowIfCancellationRequested();
                 var pixels = new byte[image.Width * image.Height * 4];
-                image.CopyPixelDataTo(pixels);
+                image.Pixels.Span.CopyTo(pixels);
                 var bytes = ImageWriter.WritePngToMemory(image.Width, image.Height, pixels);
                 Add(path, kind, bytes);
                 return new RasterInfo(path, kind, image.Width, image.Height, Hash(pixels), Hash(bytes));

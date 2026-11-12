@@ -1,7 +1,6 @@
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Texture;
-using SixLabors.ImageSharp;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -59,16 +58,15 @@ public static class GbcTextureOutput
         for (var index = 0; index < paths.Length; index++)
         {
             token.ThrowIfCancellationRequested();
-            using var image = catalog.Render(index, token);
-            using var stream = new MemoryStream();
-            image.SaveAsPng(stream);
-            total += stream.Length;
+            var image = catalog.Render(index, token);
+            var png = Slfx77.Multitool.Media.Images.PngExporter.Encode(image);
+            total += png.Length;
             if (total > MaximumPngBytes)
             {
                 throw new InvalidDataException("GBC image PNG batch exceeds 32 MiB");
             }
 
-            encoded[index] = stream.ToArray();
+            encoded[index] = png;
         }
 
         foreach (var path in paths)

@@ -1,7 +1,6 @@
+using Slfx77.Multitool.Core.Media;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -161,7 +160,7 @@ public sealed partial class GbcThps2ScreenCatalog
             screens.ToArray());
     }
 
-    public Image<Rgba32> Render(int mapIndex, CancellationToken token = default)
+    public DecodedImage Render(int mapIndex, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         var screen = GetScreen(mapIndex);

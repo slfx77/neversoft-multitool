@@ -347,9 +347,8 @@ internal static class TextureTabTextureOperations
                 return null;
             }
 
-            using var image = catalog.Render(textureIndex, token);
-            var pixels = new byte[image.Width * image.Height * 4];
-            image.CopyPixelDataTo(pixels);
+            var image = catalog.Render(textureIndex, token);
+            var pixels = image.Pixels.ToArray();
             return (pixels, image.Width, image.Height);
         }
 

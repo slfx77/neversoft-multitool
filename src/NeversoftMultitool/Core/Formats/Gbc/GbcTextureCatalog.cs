@@ -1,5 +1,4 @@
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -250,7 +249,7 @@ public sealed class GbcTextureCatalog
             bitmaps.Thps2 is not null ? GbcThps2Kind1MenuCatalog.Load(rom, token) : null);
     }
 
-    public Image<Rgba32> Render(int index, CancellationToken token = default)
+    public DecodedImage Render(int index, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         if ((uint)index >= Entries.Count)

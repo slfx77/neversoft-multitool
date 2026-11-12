@@ -1,7 +1,6 @@
+using Slfx77.Multitool.Core.Media;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -123,7 +122,7 @@ public sealed class GbcThps3BitmapCatalog
         return new GbcThps3BitmapCatalog(snapshot, decoded, bitmaps);
     }
 
-    public Image<Rgba32> Render(int index, CancellationToken token = default)
+    public DecodedImage Render(int index, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         var bitmap = GetBitmap(index);

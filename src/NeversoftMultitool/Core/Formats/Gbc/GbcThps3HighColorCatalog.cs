@@ -1,7 +1,6 @@
+using Slfx77.Multitool.Core.Media;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -122,7 +121,7 @@ public sealed class GbcThps3HighColorCatalog
         return new GbcThps3HighColorCatalog(snapshot, decoded, vram, pictures, promptTiles, prompt, sourceEvidence);
     }
 
-    public Image<Rgba32> RenderBackground(int index, CancellationToken token = default)
+    public DecodedImage RenderBackground(int index, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         var picture = GetPicture(index);
@@ -134,36 +133,29 @@ public sealed class GbcThps3HighColorCatalog
                 tiles.AsSpan(cell * 64, 64));
         }
 
-        var image = new Image<Rgba32>(Width, Height);
-        try
+        var imagePixels = new byte[checked((Width) * (Height) * 4)];
+        var image = new DecodedImage(Width, Height, imagePixels);
+        for (var y = 0; y < Height; y++)
         {
-            for (var y = 0; y < Height; y++)
+            token.ThrowIfCancellationRequested();
+            var line = picture.Scanlines[y];
+            for (var x = 0; x < Width; x++)
             {
-                token.ThrowIfCancellationRequested();
-                var line = picture.Scanlines[y];
-                for (var x = 0; x < Width; x++)
-                {
-                    var cell = y / 8 * 20 + x / 8;
-                    var attr = streams[3][cell];
-                    var palette = attr & 7;
-                    var sx = (attr & 32) != 0 ? 7 - x % 8 : x % 8;
-                    var sy = (attr & 64) != 0 ? 7 - y % 8 : y % 8;
-                    var color = tiles[cell * 64 + sy * 8 + sx];
-                    var chunk = palette < 4 ? line.FirstHalfChunk : line.SecondHalfChunk;
-                    var raw = line.Palette0White && palette == 0
-                        ? (ushort)0x7FFF
-                        : U16(streams[4], chunk * 32 + (palette & 3) * 8 + color * 2);
-                    image[x, y] = GbcGraphics.DecodeColor(raw);
-                }
+                var cell = y / 8 * 20 + x / 8;
+                var attr = streams[3][cell];
+                var palette = attr & 7;
+                var sx = (attr & 32) != 0 ? 7 - x % 8 : x % 8;
+                var sy = (attr & 64) != 0 ? 7 - y % 8 : y % 8;
+                var color = tiles[cell * 64 + sy * 8 + sx];
+                var chunk = palette < 4 ? line.FirstHalfChunk : line.SecondHalfChunk;
+                var raw = line.Palette0White && palette == 0
+                    ? (ushort)0x7FFF
+                    : U16(streams[4], chunk * 32 + (palette & 3) * 8 + color * 2);
+                GbcGraphics.WriteColor(imagePixels.AsSpan(((y) * image.Width + x) * 4, 4), GbcGraphics.DecodeColor(raw));
             }
+        }
 
-            return image;
-        }
-        catch
-        {
-            image.Dispose();
-            throw;
-        }
+        return image;
     }
 
     public byte[] ReadDescriptor(int index)

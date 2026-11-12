@@ -1,7 +1,6 @@
+using Slfx77.Multitool.Core.Media;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -171,44 +170,37 @@ public sealed class GbcThps2HighColorCatalog
         return new GbcThps2HighColorCatalog(snapshot, vram, transfers, chunks, scanlines, prompt, evidence);
     }
 
-    public Image<Rgba32> RenderBackground(CancellationToken token = default)
+    public DecodedImage RenderBackground(CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var image = new Image<Rgba32>(Width, Height);
-        try
+        var imagePixels = new byte[checked((Width) * (Height) * 4)];
+        var image = new DecodedImage(Width, Height, imagePixels);
+        // Decode each of the 360 independently owned tiles once. This is
+        // ordinary planar 2bpp; only the source palette schedule is special.
+        var decoded = new byte[360 * 64];
+        for (var cell = 0; cell < 360; cell++)
         {
-            // Decode each of the 360 independently owned tiles once. This is
-            // ordinary planar 2bpp; only the source palette schedule is special.
-            var decoded = new byte[360 * 64];
-            for (var cell = 0; cell < 360; cell++)
-            {
-                GbcGraphics.DecodeTile(
-                    _vram.AsSpan(TileOffset(_rom[MapOffset + cell], _rom[AttributeOffset + cell]), 16),
-                    decoded.AsSpan(cell * 64, 64));
-            }
-
-            for (var y = 0; y < Height; y++)
-            {
-                token.ThrowIfCancellationRequested();
-                var line = Scanlines[y];
-                for (var x = 0; x < Width; x++)
-                {
-                    var cell = y / 8 * 20 + x / 8;
-                    var palette = _rom[AttributeOffset + cell] & 7;
-                    var chunk = palette < 4 ? line.FirstHalfChunk : line.SecondHalfChunk;
-                    var color = decoded[cell * 64 + y % 8 * 8 + x % 8];
-                    var address = PaletteOffset + chunk * 32 + (palette & 3) * 8 + color * 2;
-                    image[x, y] = GbcGraphics.DecodeColor(U16(_rom, address));
-                }
-            }
-
-            return image;
+            GbcGraphics.DecodeTile(
+                _vram.AsSpan(TileOffset(_rom[MapOffset + cell], _rom[AttributeOffset + cell]), 16),
+                decoded.AsSpan(cell * 64, 64));
         }
-        catch
+
+        for (var y = 0; y < Height; y++)
         {
-            image.Dispose();
-            throw;
+            token.ThrowIfCancellationRequested();
+            var line = Scanlines[y];
+            for (var x = 0; x < Width; x++)
+            {
+                var cell = y / 8 * 20 + x / 8;
+                var palette = _rom[AttributeOffset + cell] & 7;
+                var chunk = palette < 4 ? line.FirstHalfChunk : line.SecondHalfChunk;
+                var color = decoded[cell * 64 + y % 8 * 8 + x % 8];
+                var address = PaletteOffset + chunk * 32 + (palette & 3) * 8 + color * 2;
+                GbcGraphics.WriteColor(imagePixels.AsSpan(((y) * image.Width + x) * 4, 4), GbcGraphics.DecodeColor(U16(_rom, address)));
+            }
         }
+
+        return image;
     }
 
     public byte[] ReadTileIndices()

@@ -1,5 +1,4 @@
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -135,7 +134,7 @@ public sealed class GbcBitmapCatalog
         throw new InvalidDataException("Unverified GBC bitmap cartridge identity");
     }
 
-    public Image<Rgba32> Render(int index, CancellationToken token = default)
+    public DecodedImage Render(int index, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         if ((uint)index >= (uint)Entries.Count)

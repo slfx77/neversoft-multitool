@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.GsDump;
 using NeversoftMultitool.Core.Formats.GsDump.Oracle;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -128,6 +129,114 @@ public sealed class GsDumpAuditResolversValidationTests
             }
         });
     }
+
+    // Existing independent 2x2 fixtures from BlendPackageTextureDecodeTests: linear gAMA,
+    // transparent colored pixels, unequal rows, RGBA16 quantization boundaries and indexed tRNS.
+    private const string CatalogRgba8 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAABGdBTUEAAYagMeiWXwAAABpJREFUeJxj4BKRYxDRsGlg+M/A8J+RifkfABw3BDcoe7yyAAAAAElFTkSuQmCC";
+    private const string CatalogRgba16 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACEAYAAAAiJtFnAAAABGdBTUEAAYagMeiWXwAAACVJREFUeJwVx0ERADAIwLCiAFA8lFNu+QXAYCbiOfy5imZWde8ewkANVUAgthUAAAAASUVORK5CYII=";
+    private const string CatalogIndexed = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACAgMAAAAP2OW3AAAABGdBTUEAAYagMeiWXwAAAAxQTFRFChQeFCg8/wAAAQIDAtOOngAAAAR0Uk5TAID//puHX3MAAAAMSURBVHicYxBg2AAAAOQAwSeo6FcAAAAASUVORK5CYII=";
+
+    /// <summary>Replay and oracle retain independent first-frame pixels and cache the same catalog identity.</summary>
+    /// <param name="encoded">An independently authored PNG covering the old decoder's sample conversion.</param>
+    [Theory]
+    [InlineData(CatalogRgba8)]
+    [InlineData(CatalogRgba16)]
+    [InlineData(CatalogIndexed)]
+    public void CatalogDecodersPreservePixelsCachesAndMipDiagnostics(string encoded)
+    {
+        var png = Convert.FromBase64String(encoded);
+        var original = png.ToArray();
+        using var legacy = Image.Load<Rgba32>(png);
+        var expected = new byte[legacy.Width * legacy.Height * 4];
+        legacy.CopyPixelDataTo(expected);
+        var replayReads = 0;
+        var oracleReads = 0;
+        var context = new GsDumpAuditRunner.GsTextureContext(
+            checksum => { Assert.Equal(0x1234u, checksum); replayReads++; return png; },
+            (_, _) => new Ps2GeomTextureResolution(0x1234, "synthetic", "source", "entry"), []);
+        var comparer = new GsTextureOracleComparer(
+            checksum => { Assert.Equal(0x1234u, checksum); oracleReads++; return png; }, _ => 0x1234, []);
+        var dumpPixels = expected.ToArray();
+        for (var offset = 3; offset < dumpPixels.Length; offset += 4)
+            dumpPixels[offset] = (byte)((expected[offset] * 128 + 127) / 255);
+
+        var texture = Assert.IsType<GsResolvedTexture>(context.ResolveTexture(1));
+        Assert.Equal((2, 2), (texture.Width, texture.Height));
+        Assert.Equal(0x1234u, texture.Checksum);
+        Assert.Equal(expected, texture.Rgba);
+        comparer.Add(CatalogDump("first", dumpPixels));
+        Assert.Equal(original, png);
+
+        Array.Clear(png); // A cached result must not borrow the resolver's encoded storage.
+        Assert.Same(texture, context.ResolveTexture(1));
+        Assert.Equal(expected, texture.Rgba);
+        comparer.Add(CatalogDump("second", dumpPixels));
+        comparer.Add(CatalogDump("mip", new byte[4], textureWidth: 1, textureHeight: 1));
+        var report = comparer.BuildReport("synthetic");
+        Assert.Equal(2, report.Matches);
+        Assert.Equal(1, report.NotComparable);
+        Assert.All(report.Rows.Where(row => row.Classification == "Match"), row => Assert.Equal(0d, row.RgbMae));
+        var mip = Assert.Single(report.Rows.Where(row => row.Classification == "NotComparable"));
+        Assert.Equal("dump texture 1x1 vs catalog 2x2 (mip level?)", mip.Notes);
+        Assert.All(report.Rows, row => Assert.Equal(0x1234u, row.Checksum));
+        Assert.Equal(1, replayReads);
+        Assert.Equal(1, oracleReads);
+    }
+
+    /// <summary>Unknown checksums and unavailable encoded textures retain their existing cached-miss behavior.</summary>
+    [Fact]
+    public void CatalogDecodersRetainMissingTextureCaches()
+    {
+        var replayReads = 0;
+        var oracleReads = 0;
+        var context = new GsDumpAuditRunner.GsTextureContext(
+            _ => { replayReads++; return null; },
+            (tex0, _) => new Ps2GeomTextureResolution(tex0 == 0 ? 0u : 0x1234u, "synthetic", "source", "entry"), []);
+        var comparer = new GsTextureOracleComparer(_ => { oracleReads++; return null; }, _ => 0x1234, []);
+        Assert.Null(context.ResolveTexture(0));
+        Assert.Null(context.ResolveTexture(0));
+        Assert.Equal(0, replayReads);
+        Assert.Null(context.ResolveTexture(1));
+        Assert.Null(context.ResolveTexture(1));
+        comparer.Add(CatalogDump("missing-first", new byte[16]));
+        comparer.Add(CatalogDump("missing-second", new byte[16]));
+        Assert.Equal(1, replayReads);
+        Assert.Equal(1, oracleReads);
+        var report = comparer.BuildReport("synthetic");
+        Assert.Equal(2, report.NotComparable);
+        Assert.All(report.Rows, row => Assert.Equal("catalog decode unavailable", row.Notes));
+    }
+
+    /// <summary>A malformed later APNG frame fails before cache/report publication; a corrected resolver can retry.</summary>
+    [Fact]
+    public void CatalogDecodersRejectMalformedLaterFrameWithoutCachingFailure()
+    {
+        var malformed = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAAABAAAAAQAAAAAAAAAAAAEAZAAAGDbW+gAAAA1JREFUeJxjENGwaQAAAcUA+QVQrMIAAAAaZmNUTAAAAAEAAAAAAAAAAQAAAAAAAAAAAAEAZAAAVKe8dgAAABFmZEFUAAAAAnicY2Bg+P8fAAMCAf/1e6XXAAAAAElFTkSuQmCC");
+        var original = malformed.ToArray();
+        var png = malformed;
+        var context = new GsDumpAuditRunner.GsTextureContext(_ => png,
+            (_, _) => new Ps2GeomTextureResolution(0x1234, "synthetic", "source", "entry"), []);
+        var comparer = new GsTextureOracleComparer(_ => png, _ => 0x1234, []);
+        var dump = CatalogDump("retry", new byte[4], textureWidth: 1, textureHeight: 1);
+        Assert.Throws<InvalidDataException>(() => context.ResolveTexture(1));
+        Assert.Throws<InvalidDataException>(() => comparer.Add(dump));
+        Assert.Equal(original, malformed);
+        Assert.Empty(comparer.BuildReport("failed").Rows);
+
+        png = Convert.FromBase64String(CatalogRgba8);
+        Assert.NotNull(context.ResolveTexture(1));
+        comparer.Add(dump);
+        Assert.Equal("dump texture 1x1 vs catalog 2x2 (mip level?)",
+            Assert.Single(comparer.BuildReport("recovered").Rows).Notes);
+    }
+
+    /// <summary>Creates one runtime-source observation, preserving explicit full-texture dimensions.</summary>
+    private static GsRuntimeTextureDump CatalogDump(string key, byte[] pixels,
+        int textureWidth = 2, int textureHeight = 2) => new(new GsTextureDumpAuditRow
+        {
+            Key = key, Source = "vram", Tex0 = "1", Texa = "0", TextureWidth = textureWidth,
+            TextureHeight = textureHeight, Width = textureWidth, Height = textureHeight
+        }, pixels);
 
     /// <summary>Reads encoded output independently and compares every literal channel in the two rows.</summary>
     private static void AssertPixels(string path, byte[] expected)

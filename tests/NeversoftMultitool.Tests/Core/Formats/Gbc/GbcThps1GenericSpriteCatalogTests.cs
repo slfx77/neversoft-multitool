@@ -126,7 +126,7 @@ public sealed class GbcThps1GenericSpriteCatalogTests(TestPaths paths)
         foreach (var expected in golden.RootElement.GetProperty("rasters").EnumerateArray())
         {
             var index = I(expected, "frameIndex");
-            using var image = catalog.RenderFrame(index, TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.RenderFrame(index, TestContext.Current.CancellationToken));
             Assert.Equal(I(expected, "width"), image.Width);
             Assert.Equal(I(expected, "height"), image.Height);
             var rgba = new byte[image.Width * image.Height * 4];

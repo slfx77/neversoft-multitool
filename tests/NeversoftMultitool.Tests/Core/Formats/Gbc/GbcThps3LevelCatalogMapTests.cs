@@ -34,8 +34,8 @@ public sealed partial class GbcThps3LevelCatalogTests
             var collision = GbcThps3MapCopyCatalog.ReadCollisionMap(state, level.WidthMetatiles, level.HeightMetatiles);
             Assert.Equal(expected.GetProperty("visualMapU16LeSha256").GetString(), Hash(LittleEndian(visual)));
             Assert.Equal(expected.GetProperty("collisionMapSha256").GetString(), Hash(collision));
-            using var background = levels.RenderBackgroundFromMap(levelIndex, visual, token);
-            using var diagnostic = levels.RenderCollisionDiagnosticFromMap(levelIndex, collision, token);
+            using var background = GbcRasterOracle.Image(levels.RenderBackgroundFromMap(levelIndex, visual, token));
+            using var diagnostic = GbcRasterOracle.Image(levels.RenderCollisionDiagnosticFromMap(levelIndex, collision, token));
             Assert.Equal(expected.GetProperty("backgroundRgbaSha256").GetString(), Hash(Pixels(background)));
             Assert.Equal(expected.GetProperty("collisionDiagnosticRgbaSha256").GetString(), Hash(Pixels(diagnostic)));
             count++;
@@ -55,8 +55,8 @@ public sealed partial class GbcThps3LevelCatalogTests
             var collision = catalog.ReadCollisionMap(level.Index);
             var visualBefore = (ushort[])visual.Clone();
             var collisionBefore = (byte[])collision.Clone();
-            using var background = catalog.RenderBackgroundFromMap(level.Index, visual, TestContext.Current.CancellationToken);
-            using var diagnostic = catalog.RenderCollisionDiagnosticFromMap(level.Index, collision, TestContext.Current.CancellationToken);
+            using var background = GbcRasterOracle.Image(catalog.RenderBackgroundFromMap(level.Index, visual, TestContext.Current.CancellationToken));
+            using var diagnostic = GbcRasterOracle.Image(catalog.RenderCollisionDiagnosticFromMap(level.Index, collision, TestContext.Current.CancellationToken));
             Assert.Equal(expected.GetProperty("backgroundRgbaSha256").GetString(), Hash(Pixels(background)));
             Assert.Equal(expected.GetProperty("diagnosticRgbaSha256").GetString(), Hash(Pixels(diagnostic)));
             Assert.Equal(visualBefore, visual);

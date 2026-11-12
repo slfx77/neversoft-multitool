@@ -2,15 +2,7 @@ using System.Runtime.InteropServices;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Texture.N64;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
-using SixLabors.ImageSharp.Formats.Bmp;
-using SixLabors.ImageSharp.Formats.Gif;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Formats.Png;
-using SixLabors.ImageSharp.Formats.Tga;
-using SixLabors.ImageSharp.Formats.Tiff;
-using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Rle;
@@ -20,7 +12,7 @@ namespace NeversoftMultitool.Core.Formats.Rle;
 ///     (.rle/.bmr/.zlb) route through <see cref="RleImage" />; N64 fullscreen
 ///     image records route through <see cref="N64TexFile" />; standard bitmaps
 ///     (.bmp/.tga/.tif/.png/.jpg/.gif, as shipped on THPS/Spider-Man discs)
-///     decode via an extension-specific ImageSharp decoder with alpha preserved.
+///     decode via the extension-specific Shared raster boundary with alpha preserved.
 /// </summary>
 public static class BitmapFile
 {
@@ -94,8 +86,7 @@ public static class BitmapFile
             {
                 format = "JPEG";
             }
-            var image = ImageFrameDecoder.DecodeFirstFrame(observed, format, validateCompleteImage: format != "GIF",
-                skipMetadata: false, cancellationToken);
+            var image = DecodeStandardImage(observed, format, cancellationToken);
             observed.ThrowIfSourceFailed();
             cancellationToken.ThrowIfCancellationRequested();
             var pixels = MemoryMarshal.TryGetArray(image.Pixels, out var buffer)
@@ -249,10 +240,9 @@ public static class BitmapFile
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                using var image = DecodeStandardLevel(data, name, level);
+                var image = DecodeStandardLevel(data, name, level);
                 cancellationToken.ThrowIfCancellationRequested();
-                var rgba = new byte[image.Width * image.Height * 4];
-                image.CopyPixelDataTo(rgba);
+                var rgba = image.Pixels.ToArray();
                 cancellationToken.ThrowIfCancellationRequested();
                 ImageWriter.WritePng(
                     Path.Combine(directory, $"{stem}_mip{level}.png"),
@@ -331,20 +321,18 @@ public static class BitmapFile
 
     private static RleConversionResult DecodeStandardToResult(byte[] data, string name)
     {
-        using var image = DecodeStandard(data, name);
-        var rgba = new byte[image.Width * image.Height * 4];
-        image.CopyPixelDataTo(rgba);
+        var image = DecodeStandard(data, name);
         return new RleConversionResult
         {
             Width = image.Width,
             Height = image.Height,
-            RgbaPixels = rgba
+            RgbaPixels = image.Pixels.ToArray()
         };
     }
 
     /// <summary>
     ///     Some shipped paletted BMPs (e.g. THPS2 DC LOADBAR.BMP, biClrUsed=255)
-    ///     are rejected by ImageSharp's BMP decoder despite being spec-legal.
+    ///     were rejected by the previous BMP decoder despite being spec-legal.
     ///     Pad the palette to the full 2^bpp entries and clear biClrUsed, then
     ///     let the caller retry.
     /// </summary>
@@ -395,51 +383,55 @@ public static class BitmapFile
         return repaired;
     }
 
-    private static Image<Rgba32> DecodeStandard(byte[] data, string name)
+    private static DecodedImage DecodeStandard(byte[] data, string name)
     {
-        // TGA has no magic bytes. Pick every decoder from the extension so a
-        // mislabeled file fails closed instead of being accepted by sniffing.
         using var stream = new MemoryStream(data, false);
-        // A mip-chain TIFF has differently sized pages, which an Image cannot
-        // hold, so every level is loaded on its own (MaxFrames = 1 keeps the
-        // decoder from walking into page 2 and throwing).
-        var options = IsTiffExtension(name) || name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase)
-            ? new DecoderOptions { MaxFrames = 1 }
-            : new DecoderOptions();
-        if (IsTiffExtension(name))
-        {
-            return TiffDecoder.Instance.Decode<Rgba32>(options, stream);
-        }
+        return DecodeStandardImage(stream, StandardFormat(name));
+    }
 
-        if (name.EndsWith(".tga", StringComparison.OrdinalIgnoreCase))
-        {
-            return TgaDecoder.Instance.Decode<Rgba32>(options, stream);
-        }
+    private static DecodedImage DecodeStandardImage(Stream stream, string format,
+        CancellationToken cancellationToken = default)
+    {
+        // A TIFF mip chain has differently sized pages. GIF and TIFF retain their
+        // first-image policy; PNG validates all authored frames before returning its root.
+        var image = ImageFrameDecoder.DecodeFirstFrame(stream, format,
+            validateCompleteImage: format is not ("GIF" or "TIFF"), skipMetadata: false, cancellationToken);
+        if (format != "GIF") return image;
 
-        if (name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+        // The original GIF decoder leaves skipped transparent samples at zero RGBA.
+        // Native palette storage may retain RGB there; preserve the bitmap contract.
+        var pixels = MemoryMarshal.TryGetArray(image.Pixels, out var buffer)
+                     && buffer.Offset == 0 && buffer.Array is { } owned && buffer.Count == owned.Length
+            ? owned
+            : image.Pixels.ToArray();
+        for (var offset = 0; offset < pixels.Length; offset += 4)
         {
-            return PngDecoder.Instance.Decode<Rgba32>(options, stream);
+            if ((offset & 0xFFFF) == 0) cancellationToken.ThrowIfCancellationRequested();
+            if (pixels[offset + 3] == 0)
+                pixels.AsSpan(offset, 3).Clear();
         }
+        cancellationToken.ThrowIfCancellationRequested();
+        return new DecodedImage(image.Width, image.Height, pixels);
+    }
 
+    private static string StandardFormat(string name)
+    {
+        // TGA has no magic bytes. Decode with the caller's extension, never a
+        // format silently selected from the encoded contents.
+        if (IsTiffExtension(name)) return "TIFF";
+        if (name.EndsWith(".tga", StringComparison.OrdinalIgnoreCase)) return "TGA";
+        if (name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return "PNG";
         if (name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
-            || name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase))
-        {
-            return JpegDecoder.Instance.Decode<Rgba32>(options, stream);
-        }
-
-        if (name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
-        {
-            return GifDecoder.Instance.Decode<Rgba32>(options, stream);
-        }
-
-        return BmpDecoder.Instance.Decode<Rgba32>(options, stream);
+            || name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)) return "JPEG";
+        return name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ? "GIF" : "BMP";
     }
 
     /// <summary>
     ///     Decodes one page of a standard bitmap. Level 0 is the image itself;
     ///     higher levels exist only for mip-chain TIFFs.
     /// </summary>
-    public static Image<Rgba32> DecodeStandardLevel(byte[] data, string name, int level)
+    /// <returns>Independently owned RGBA8 pixels; no disposable decoder or native image escapes.</returns>
+    public static DecodedImage DecodeStandardLevel(byte[] data, string name, int level)
     {
         if (level == 0)
         {
@@ -475,34 +467,8 @@ public static class BitmapFile
         try
         {
             using var stream = new MemoryStream(data, false);
-            var options = new DecoderOptions();
-            if (IsTiffExtension(name))
-            {
-                return TiffDecoder.Instance.Identify(options, stream).Width;
-            }
-
-            if (name.EndsWith(".tga", StringComparison.OrdinalIgnoreCase))
-            {
-                return TgaDecoder.Instance.Identify(options, stream).Width;
-            }
-
-            if (name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
-            {
-                return PngDecoder.Instance.Identify(options, stream).Width;
-            }
-
-            if (name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
-                || name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase))
-            {
-                return JpegDecoder.Instance.Identify(options, stream).Width;
-            }
-
-            if (name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
-            {
-                return GifDecoder.Instance.Identify(options, stream).Width;
-            }
-
-            return BmpDecoder.Instance.Identify(options, stream).Width;
+            var header = ImageFrameDecoder.IdentifyHeader(stream);
+            return header.Format == StandardFormat(name) ? header.Width : 0;
         }
         catch
         {

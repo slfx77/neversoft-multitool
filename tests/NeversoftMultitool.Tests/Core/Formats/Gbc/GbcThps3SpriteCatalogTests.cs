@@ -36,8 +36,8 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
                     var flip = raster.GetProperty("flip").GetByte();
                     var layout = catalog.GetLayout(context.Index, frame.Index, flip);
                     AssertLayout(raster, layout);
-                    using var image = flip == 0
-                        ? catalog.RenderFrame(context.Index, frame.Index, TestContext.Current.CancellationToken) : catalog.RenderFrameTransformed(context.Index, frame.Index, flip, token: TestContext.Current.CancellationToken);
+                    using var image = GbcRasterOracle.Image(flip == 0
+                        ? catalog.RenderFrame(context.Index, frame.Index, TestContext.Current.CancellationToken) : catalog.RenderFrameTransformed(context.Index, frame.Index, flip, token: TestContext.Current.CancellationToken));
                     Assert.Equal(layout.PixelWidth, image.Width);
                     Assert.Equal(layout.PixelHeight, image.Height);
                     Assert.Equal(raster.GetProperty("rgbaSha256").GetString(), Hash(Pixels(image)));
@@ -242,7 +242,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
             Assert.Equal(packed, catalog.ReadPalette(1, variant.CharacterIndex, variant.MenuLevelIndex));
             foreach (var raster in expected.GetProperty("rasters").EnumerateArray())
             {
-                using var image = catalog.RenderFrameTransformed(raster.GetProperty("group").GetInt32(), raster.GetProperty("frame").GetInt32(), characterIndex: variant.CharacterIndex, menuLevelIndex: variant.MenuLevelIndex, token: TestContext.Current.CancellationToken);
+                using var image = GbcRasterOracle.Image(catalog.RenderFrameTransformed(raster.GetProperty("group").GetInt32(), raster.GetProperty("frame").GetInt32(), characterIndex: variant.CharacterIndex, menuLevelIndex: variant.MenuLevelIndex, token: TestContext.Current.CancellationToken));
                 Assert.Equal(raster.GetProperty("width").GetInt32(), image.Width);
                 Assert.Equal(raster.GetProperty("height").GetInt32(), image.Height);
                 Assert.Equal(raster.GetProperty("rgbaSha256").GetString(), Hash(Pixels(image)));
@@ -372,7 +372,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
         Assert.Throws<InvalidDataException>(() => GbcThps3SpriteCatalog.Load([], TestContext.Current.CancellationToken));
         var rom = LoadRom();
         var catalog = GbcThps3SpriteCatalog.Load(rom, TestContext.Current.CancellationToken);
-        using var before = catalog.RenderFrameTransformed(0, 0, 0x60, 14, 8, TestContext.Current.CancellationToken);
+        using var before = GbcRasterOracle.Image(catalog.RenderFrameTransformed(0, 0, 0x60, 14, 8, TestContext.Current.CancellationToken));
         var hash = Hash(Pixels(before));
         var unregistered = new GbcThps3SpriteCatalog.Source(0, 0x100, 0x100, 4, Hash(rom.AsSpan(0x100, 4).ToArray()));
         Assert.Throws<ArgumentException>(() => catalog.ReadSource(unregistered));
@@ -395,7 +395,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
             Array.Fill(copy, (byte)0);
         }
 
-        using var after = catalog.RenderFrameTransformed(0, 0, 0x60, 14, 8, TestContext.Current.CancellationToken);
+        using var after = GbcRasterOracle.Image(catalog.RenderFrameTransformed(0, 0, 0x60, 14, 8, TestContext.Current.CancellationToken));
         Assert.Equal(hash, Hash(Pixels(after)));
         Assert.Throws<NotSupportedException>(() =>
             ((IList<GbcThps3SpriteCatalog.Context>)catalog.Contexts)[0] = catalog.Contexts[1]);

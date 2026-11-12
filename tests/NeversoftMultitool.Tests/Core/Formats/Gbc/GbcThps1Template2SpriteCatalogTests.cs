@@ -103,7 +103,7 @@ public sealed class GbcThps1Template2SpriteCatalogTests(TestPaths paths)
         Assert.Equal(before[8..], original[8..]);
         for (var offset = 8; offset < 160; offset += 4) Assert.Equal(new byte[] { 240, 0, 0, 0 }, normalized[offset..(offset + 4)]);
         Assert.Equal(38, I(call, "returnedCapacity"));
-        using var image = catalog.RenderFrame(6, TestContext.Current.CancellationToken);
+        using var image = GbcRasterOracle.Image(catalog.RenderFrame(6, TestContext.Current.CancellationToken));
         var rgba = new byte[image.Width * image.Height * 4];
         image.CopyPixelDataTo(rgba);
         Assert.Equal(16, image.Width);

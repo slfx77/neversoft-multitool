@@ -23,7 +23,7 @@ public sealed class GbcThps2LevelCatalogTests(TestPaths paths)
             Assert.Equal(expected.GetProperty("width").GetInt32(), level.PixelWidth);
             Assert.Equal(expected.GetProperty("height").GetInt32(), level.PixelHeight);
             Assert.Equal(512, level.PixelHeight);
-            using var image = catalog.RenderBackground(level.Index, TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.RenderBackground(level.Index, TestContext.Current.CancellationToken));
             Assert.Equal(level.PixelWidth, image.Width);
             Assert.Equal(level.PixelHeight, image.Height);
             Assert.Equal(expected.GetProperty("rgbaSha256").GetString(), Hash(Pixels(image)));
@@ -205,7 +205,7 @@ public sealed class GbcThps2LevelCatalogTests(TestPaths paths)
         foreach (var frame in golden.RootElement.GetProperty("nativeComparison").GetProperty("naturalFrames")
                      .EnumerateArray())
         {
-            using var image = catalog.RenderBackground(frame.GetProperty("globalIndex").GetInt32(), TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.RenderBackground(frame.GetProperty("globalIndex").GetInt32(), TestContext.Current.CancellationToken));
             var oam = Convert.FromHexString(frame.GetProperty("nativeOamHex").GetString()!);
             var mask = new bool[160 * 128];
             for (var i = 0; i < 160; i += 4)
@@ -256,7 +256,7 @@ public sealed class GbcThps2LevelCatalogTests(TestPaths paths)
         Assert.Throws<InvalidDataException>(() => GbcThps2LevelCatalog.Load([], TestContext.Current.CancellationToken));
         var rom = LoadRom();
         var catalog = GbcThps2LevelCatalog.Load(rom, TestContext.Current.CancellationToken);
-        using var before = catalog.RenderBackground(0, TestContext.Current.CancellationToken);
+        using var before = GbcRasterOracle.Image(catalog.RenderBackground(0, TestContext.Current.CancellationToken));
         var hash = Hash(Pixels(before));
         Array.Fill(rom, (byte)0);
         Assert.False(GbcThps2LevelCatalog.IsSupported(rom));
@@ -272,7 +272,7 @@ public sealed class GbcThps2LevelCatalogTests(TestPaths paths)
             Array.Fill(copy, (byte)0);
         }
 
-        using var after = catalog.RenderBackground(0, TestContext.Current.CancellationToken);
+        using var after = GbcRasterOracle.Image(catalog.RenderBackground(0, TestContext.Current.CancellationToken));
         Assert.Equal(hash, Hash(Pixels(after)));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderBackground(-1, TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadDescriptor(7));

@@ -1,6 +1,7 @@
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.GsDump;
 
@@ -17,15 +18,11 @@ internal static class GsDumpAuditPixelDiff
         string pngPath,
         string? diffPath)
     {
-        using var reference = Image.Load<Rgba32>(pngPath);
-        if (reference.Width != width || reference.Height != height)
-        {
-            reference.Mutate(ctx => ctx.Resize(width, height));
-        }
-
-        var referencePixels = new byte[width * height * 4];
-        reference.CopyPixelDataTo(referencePixels);
-        return CompareAgainstPixels(renderPixels, width, height, referencePixels, width, height, diffPath);
+        using var input = File.OpenRead(pngPath);
+        var header = ImageFrameDecoder.IdentifyHeader(input);
+        var reference = ImageFrameDecoder.DecodeFirstFrame(input, header.Format, validateCompleteImage: true, skipMetadata: false);
+        return CompareAgainstPixels(renderPixels, width, height, reference.Pixels.ToArray(),
+            reference.Width, reference.Height, diffPath);
     }
 
     internal static GsPixelDiffStats CompareAgainstPixels(

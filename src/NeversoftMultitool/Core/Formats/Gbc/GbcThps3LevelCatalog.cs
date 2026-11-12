@@ -1,8 +1,7 @@
+using Slfx77.Multitool.Core.Media;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -158,7 +157,7 @@ public sealed class GbcThps3LevelCatalog
         return new GbcThps3LevelCatalog(snapshot, decoded, visualMaps, collisionMaps, levels);
     }
 
-    public Image<Rgba32> RenderBackground(int index, CancellationToken token = default)
+    public DecodedImage RenderBackground(int index, CancellationToken token = default)
     {
         return Render(index, false, token);
     }
@@ -189,7 +188,7 @@ public sealed class GbcThps3LevelCatalog
         }
         var prepared = GetRegionMemory(level, token);
         var output = destination.Span;
-        Span<Rgba32> cell = stackalloc Rgba32[64];
+        Span<byte> cell = stackalloc byte[64 * 4];
         var lastColumn = (Math.Min(region.Right, level.PixelWidth) - 1) / 8;
         var lastRow = (Math.Min(region.Bottom, level.PixelHeight) - 1) / 8;
         for (var row = top / 8; row <= lastRow; row++)
@@ -253,13 +252,13 @@ public sealed class GbcThps3LevelCatalog
     }
 
     /// <summary>Matches the representation selected by native diagnostic mode 3554; not a collision simulation.</summary>
-    public Image<Rgba32> RenderCollisionDiagnostic(int index, CancellationToken token = default)
+    public DecodedImage RenderCollisionDiagnostic(int index, CancellationToken token = default)
     {
         return Render(index, true, token);
     }
 
     /// <summary>Renders supplied logical map words using this level's owned dictionary, tiles and authored palette.</summary>
-    public Image<Rgba32> RenderBackgroundFromMap(int index, ReadOnlySpan<ushort> visualMap,
+    public DecodedImage RenderBackgroundFromMap(int index, ReadOnlySpan<ushort> visualMap,
         CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
@@ -273,7 +272,7 @@ public sealed class GbcThps3LevelCatalog
     }
 
     /// <summary>Renders supplied logical collision indices with the original diagnostic tiles and palette.</summary>
-    public Image<Rgba32> RenderCollisionDiagnosticFromMap(int index, ReadOnlySpan<byte> collisionMap,
+    public DecodedImage RenderCollisionDiagnosticFromMap(int index, ReadOnlySpan<byte> collisionMap,
         CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
@@ -299,14 +298,14 @@ public sealed class GbcThps3LevelCatalog
         ValidateReferencedTiles(_rom, dictionary, distinct, bank0Tiles, bank1Tiles);
     }
 
-    private Image<Rgba32> Render(int index, bool collision, CancellationToken token)
+    private DecodedImage Render(int index, bool collision, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         GetLevel(index);
         return RenderMaps(index, collision, _visualMaps[index], _collisionMaps[index], token);
     }
 
-    private Image<Rgba32> RenderMaps(int index, bool collision, ReadOnlySpan<ushort> visualMap,
+    private DecodedImage RenderMaps(int index, bool collision, ReadOnlySpan<ushort> visualMap,
         ReadOnlySpan<byte> collisionMap, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();

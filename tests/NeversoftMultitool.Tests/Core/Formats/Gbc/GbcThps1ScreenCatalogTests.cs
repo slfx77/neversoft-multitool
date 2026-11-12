@@ -63,7 +63,7 @@ public sealed class GbcThps1ScreenCatalogTests(TestPaths paths)
             }
 
             Assert.Equal(screen.Palette.Sha256, Hash(catalog.ReadPalette(screen.MapIndex)));
-            using var image = catalog.Render(screen.MapIndex, TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.Render(screen.MapIndex, TestContext.Current.CancellationToken));
             Assert.Equal(expected.GetProperty("width").GetInt32(), image.Width);
             Assert.Equal(expected.GetProperty("height").GetInt32(), image.Height);
             Assert.Equal(expected.GetProperty("rgbaSha256").GetString(), Hash(Pixels(image)));
@@ -153,7 +153,7 @@ public sealed class GbcThps1ScreenCatalogTests(TestPaths paths)
     {
         var rom = LoadRom();
         var catalog = GbcThps1ScreenCatalog.Load(rom, TestContext.Current.CancellationToken);
-        using var before = catalog.Render(5, TestContext.Current.CancellationToken);
+        using var before = GbcRasterOracle.Image(catalog.Render(5, TestContext.Current.CancellationToken));
         var hash = Hash(Pixels(before));
         Array.Fill(rom, (byte)0);
         Array.Fill(catalog.ReadTileIndices(5), (byte)0);
@@ -161,7 +161,7 @@ public sealed class GbcThps1ScreenCatalogTests(TestPaths paths)
         Array.Fill(catalog.ReadMapDescriptor(5), (byte)0);
         Array.Fill(catalog.ReadPalette(5), (byte)0);
         Array.Fill(catalog.ReadTransferSource(5, 118), (byte)0);
-        using var after = catalog.Render(5, TestContext.Current.CancellationToken);
+        using var after = GbcRasterOracle.Image(catalog.Render(5, TestContext.Current.CancellationToken));
         Assert.Equal(hash, Hash(Pixels(after)));
     }
 

@@ -165,9 +165,9 @@ public static class GbcSpriteAnimationCommand
                 token.ThrowIfCancellationRequested();
                 var frame = sourceFrames[key.Frame];
                 var layout = layouts[key];
-                using var isolated = sprites.RenderFrameTransformed(context, key.Frame, key.Flip, token: token);
+                var isolated = sprites.RenderFrameTransformed(context, key.Frame, key.Flip, token: token);
                 var small = new byte[checked(isolated.Width * isolated.Height * 4)];
-                isolated.CopyPixelDataTo(small);
+                isolated.Pixels.Span.CopyTo(small);
                 var rgba = new byte[checked(canvas.Width * canvas.Height * 4)];
                 var x = layout.PixelOriginOffsetX - left;
                 var y = layout.PixelOriginOffsetY - top;

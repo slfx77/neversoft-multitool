@@ -1,7 +1,7 @@
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 
@@ -459,64 +459,42 @@ internal static class Ps2GeomDestinationAlphaSynthesis
         bool invertMask = false,
         ulong sourceTest1 = 0)
     {
-        using var source = Image.Load<Rgba32>(sourcePng);
-        using var mask = Image.Load<Rgba32>(maskPng);
-        var maskWidth = mask.Width;
-        var maskHeight = mask.Height;
-        var maskAlpha = new byte[maskWidth * maskHeight];
-        var clampS = (maskClamp1 & 0x03) != 0;
-        var clampT = ((maskClamp1 >> 2) & 0x03) != 0;
-
-        mask.ProcessPixelRows(accessor =>
+        return PngExporter.TransformRootRgba8(sourcePng, (width, height, memory) =>
         {
-            for (var y = 0; y < accessor.Height; y++)
+            var mask = DecodeMask(maskPng);
+            var maskWidth = mask.Width;
+            var maskHeight = mask.Height;
+            var maskAlpha = new byte[checked(maskWidth * maskHeight)];
+            var maskPixels = mask.Pixels.Span;
+            for (var index = 0; index < maskAlpha.Length; index++) maskAlpha[index] = maskPixels[index * 4 + 3];
+            var clampS = (maskClamp1 & 0x03) != 0;
+            var clampT = ((maskClamp1 >> 2) & 0x03) != 0;
+            var pixels = memory.Span;
+            for (var y = 0; y < height; y++)
             {
-                var row = accessor.GetRowSpan(y);
-                for (var x = 0; x < row.Length; x++)
+                for (var x = 0; x < width; x++)
                 {
-                    maskAlpha[y * maskWidth + x] = row[x].A;
-                }
-            }
-        });
-
-        source.ProcessPixelRows(accessor =>
-        {
-            for (var y = 0; y < accessor.Height; y++)
-            {
-                var row = accessor.GetRowSpan(y);
-                for (var x = 0; x < row.Length; x++)
-                {
-                    var p = row[x];
+                    var offset = (y * width + x) * 4;
                     byte maskA;
                     if (maskFromSourceUv is { } transform)
                     {
-                        var sourceU = (x + 0.5f) / row.Length;
-                        var sourceV = (y + 0.5f) / accessor.Height;
+                        var sourceU = (x + 0.5f) / width;
+                        var sourceV = (y + 0.5f) / height;
                         var (maskU, maskV) = transform.Transform(sourceU, sourceV);
                         maskA = SampleAlpha(maskAlpha, maskWidth, maskHeight, maskU, maskV, clampS, clampT);
                     }
                     else
                     {
-                        var maskX = x * maskWidth / row.Length;
-                        var maskY = y * maskHeight / accessor.Height;
+                        var maskX = x * maskWidth / width;
+                        var maskY = y * maskHeight / height;
                         maskA = maskAlpha[maskY * maskWidth + maskX];
                     }
-
-                    if (invertMask)
-                    {
-                        maskA = (byte)(255 - maskA);
-                    }
-
-                    var sourceCoverage = ComputeSourceAlphaTestCoverage(p.A, sourceTest1);
-                    var alpha = sourceCoverage * maskA / 255;
-                    row[x] = new Rgba32(p.R, p.G, p.B, (byte)alpha);
+                    if (invertMask) maskA = (byte)(255 - maskA);
+                    var sourceCoverage = ComputeSourceAlphaTestCoverage(pixels[offset + 3], sourceTest1);
+                    pixels[offset + 3] = (byte)(sourceCoverage * maskA / 255);
                 }
             }
         });
-
-        using var ms = new MemoryStream();
-        source.SaveAsPng(ms);
-        return ms.ToArray();
     }
 
     private static byte ComputeSourceAlphaTestCoverage(byte sourceAlpha, ulong test)
@@ -605,37 +583,16 @@ internal static class Ps2GeomDestinationAlphaSynthesis
 
     private static AlphaProfile AnalyzeAlphaProfile(byte[] pngBytes)
     {
-        using var image = Image.Load<Rgba32>(pngBytes);
+        var image = DecodeMask(pngBytes);
         var total = image.Width * image.Height;
-        if (total == 0)
-        {
-            return AlphaProfile.AllOpaque;
-        }
-
+        if (total == 0) return AlphaProfile.AllOpaque;
         var counts = new int[3];
-        image.ProcessPixelRows(accessor =>
+        var pixels = image.Pixels.Span;
+        for (var offset = 3; offset < pixels.Length; offset += 4)
         {
-            for (var y = 0; y < accessor.Height; y++)
-            {
-                var row = accessor.GetRowSpan(y);
-                for (var x = 0; x < row.Length; x++)
-                {
-                    var a = row[x].A;
-                    if (a <= 8)
-                    {
-                        counts[0]++;
-                    }
-                    else if (a >= 248)
-                    {
-                        counts[1]++;
-                    }
-                    else
-                    {
-                        counts[2]++;
-                    }
-                }
-            }
-        });
+            var alpha = pixels[offset];
+            counts[alpha <= 8 ? 0 : alpha >= 248 ? 1 : 2]++;
+        }
 
         var low = counts[0];
         var high = counts[1];
@@ -662,34 +619,19 @@ internal static class Ps2GeomDestinationAlphaSynthesis
     {
         const float maxTilingFactor = 4.0f;
 
-        using var image = Image.Load<Rgba32>(maskPng);
+        var image = DecodeMask(maskPng);
         var texW = image.Width;
         var texH = image.Height;
-        if (texW <= 0 || texH <= 0)
-        {
-            return false;
-        }
-
+        if (texW <= 0 || texH <= 0) return false;
         var hasTransparentPixels = false;
-        image.ProcessPixelRows(accessor =>
+        var pixels = image.Pixels.Span;
+        for (var offset = 3; offset < pixels.Length; offset += 4)
         {
-            for (var y = 0; y < accessor.Height && !hasTransparentPixels; y++)
-            {
-                var row = accessor.GetRowSpan(y);
-                for (var x = 0; x < row.Length; x++)
-                {
-                    if (row[x].A == 0)
-                    {
-                        hasTransparentPixels = true;
-                        break;
-                    }
-                }
-            }
-        });
-        if (!hasTransparentPixels)
-        {
-            return false;
+            if (pixels[offset] != 0) continue;
+            hasTransparentPixels = true;
+            break;
         }
+        if (!hasTransparentPixels) return false;
 
         var (min, max) = ComputeBbox(maskLeaf.Vertices);
         var size = max - min;
@@ -709,35 +651,25 @@ internal static class Ps2GeomDestinationAlphaSynthesis
 
     private static byte[] CreateUniformOpaqueMask()
     {
-        using var flat = new Image<Rgba32>(1, 1, new Rgba32(255, 255, 255, 255));
-        using var ms = new MemoryStream();
-        flat.SaveAsPng(ms);
-        return ms.ToArray();
+        return PngExporter.Encode(new DecodedImage(1, 1, new byte[] { 255, 255, 255, 255 }));
     }
 
     private static byte[] FlattenMaskAlphaToAverage(byte[] maskPng)
     {
-        using var src = Image.Load<Rgba32>(maskPng);
+        var source = DecodeMask(maskPng);
+        var pixels = source.Pixels.Span;
         long sum = 0;
-        long count = 0;
-        src.ProcessPixelRows(accessor =>
-        {
-            for (var y = 0; y < accessor.Height; y++)
-            {
-                var row = accessor.GetRowSpan(y);
-                for (var x = 0; x < row.Length; x++)
-                {
-                    sum += row[x].A;
-                    count++;
-                }
-            }
-        });
+        var count = pixels.Length / 4;
+        for (var offset = 3; offset < pixels.Length; offset += 4) sum += pixels[offset];
+        var average = count > 0 ? (byte)(sum / count) : (byte)0;
+        return PngExporter.Encode(new DecodedImage(1, 1, new byte[] { 255, 255, 255, average }));
+    }
 
-        var avgAlpha = count > 0 ? (byte)(sum / count) : (byte)0;
-        using var flat = new Image<Rgba32>(1, 1, new Rgba32(255, 255, 255, avgAlpha));
-        using var ms = new MemoryStream();
-        flat.SaveAsPng(ms);
-        return ms.ToArray();
+    /// <summary>Validates every PNG frame while keeping the original root samples for mask calculations.</summary>
+    private static DecodedImage DecodeMask(byte[] png)
+    {
+        using var input = new MemoryStream(png, writable: false);
+        return ImageFrameDecoder.DecodeFirstFrame(input, "PNG", validateCompleteImage: true, skipMetadata: false);
     }
 
     private static (Vector3 Min, Vector3 Max) ComputeBbox(Ps2Vertex[] vertices)

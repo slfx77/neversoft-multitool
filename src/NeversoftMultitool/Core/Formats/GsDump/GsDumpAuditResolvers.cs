@@ -33,7 +33,8 @@ internal static class GsDumpAuditResolvers
 
         if (pngPath != null)
         {
-            var image = Image.Identify(pngPath);
+            using var input = File.OpenRead(pngPath);
+            var image = ImageFrameDecoder.IdentifyHeader(input);
             return (image.Width, image.Height);
         }
 
@@ -68,9 +69,10 @@ internal static class GsDumpAuditResolvers
             return null;
         }
 
-        using var reference = Image.Load<Rgba32>(pngPath);
-        var pixels = new byte[reference.Width * reference.Height * 4];
-        reference.CopyPixelDataTo(pixels);
+        using var input = File.OpenRead(pngPath);
+        var header = ImageFrameDecoder.IdentifyHeader(input);
+        var reference = ImageFrameDecoder.DecodeFirstFrame(input, header.Format, validateCompleteImage: true, skipMetadata: false);
+        var pixels = reference.Pixels.ToArray();
         return new GsDumpAuditRunner.ReferencePixels(pixels, reference.Width, reference.Height);
     }
 

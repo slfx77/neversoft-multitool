@@ -1,5 +1,4 @@
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using System.Drawing;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -58,25 +57,19 @@ internal static class GbcRegionRaster
     /// <param name="destination">The initialized exact packed RGBA region.</param>
     /// <param name="token">Cancels between the at-most-eight copied pixel rows.</param>
     /// <exception cref="OperationCanceledException">Copying is canceled; the caller must discard partial destination pixels.</exception>
-    internal static void CopyCell(ReadOnlySpan<Rgba32> cell, int cellLeft, int cellTop,
+    internal static void CopyCell(ReadOnlySpan<byte> cell, int cellLeft, int cellTop,
         Rectangle region, Span<byte> destination, CancellationToken token)
     {
         var left = Math.Max(cellLeft, region.Left);
         var top = Math.Max(cellTop, region.Top);
         var right = Math.Min(cellLeft + 8, region.Right);
         var bottom = Math.Min(cellTop + 8, region.Bottom);
+        if (right <= left) return;
         for (var y = top; y < bottom; y++)
         {
             token.ThrowIfCancellationRequested();
-            for (var x = left; x < right; x++)
-            {
-                var color = cell[(y - cellTop) * 8 + x - cellLeft];
-                var offset = ((y - region.Top) * region.Width + x - region.Left) * 4;
-                destination[offset] = color.R;
-                destination[offset + 1] = color.G;
-                destination[offset + 2] = color.B;
-                destination[offset + 3] = color.A;
-            }
+            cell.Slice(((y - cellTop) * 8 + left - cellLeft) * 4, (right - left) * 4)
+                .CopyTo(destination.Slice(((y - region.Top) * region.Width + left - region.Left) * 4));
         }
     }
 }

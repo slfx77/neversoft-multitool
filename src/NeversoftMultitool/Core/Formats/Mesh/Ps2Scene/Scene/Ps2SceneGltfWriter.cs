@@ -7,9 +7,8 @@ using SharpGLTF.Memory;
 using SharpGLTF.Scenes;
 using SharpGLTF.Schema2;
 using SharpGLTF.Transforms;
-using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Media.Images;
 using AlphaMode = SharpGLTF.Materials.AlphaMode;
-using Image = SixLabors.ImageSharp.Image;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 
@@ -448,19 +447,18 @@ public static class Ps2SceneGltfWriter
             return false;
         }
 
-        using var img = Image.Load<Rgba32>(pngBytes);
-        var firstPixel = img[0, 0];
-        for (var y = 0; y < img.Height; y++)
+        using var input = new MemoryStream(pngBytes, writable: false);
+        var image = ImageFrameDecoder.DecodeFirstFrame(input, "PNG", validateCompleteImage: true,
+            skipMetadata: false);
+        var pixels = image.Pixels.Span;
+        var firstPixel = pixels[..4];
+        for (var offset = 4; offset < pixels.Length; offset += 4)
         {
-            for (var x = 0; x < img.Width; x++)
+            if (!pixels.Slice(offset, 4).SequenceEqual(firstPixel))
             {
-                if (img[x, y] != firstPixel)
-                {
-                    return false;
-                }
+                return false;
             }
         }
-
         return true;
     }
 

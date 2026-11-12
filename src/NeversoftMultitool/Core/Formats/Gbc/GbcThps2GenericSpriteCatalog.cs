@@ -1,7 +1,6 @@
+using Slfx77.Multitool.Core.Media;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -217,32 +216,26 @@ public sealed class GbcThps2GenericSpriteCatalog
         return (byte[])_hudPalettes[character * 3 + clothing].Clone();
     }
 
-    public Image<Rgba32> RenderFrame(int frameIndex, int character = 0, int clothing = 0,
+    public DecodedImage RenderFrame(int frameIndex, int character = 0, int clothing = 0,
         CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         var frame = GetFrame(frameIndex);
         var palette = ReadPalette(frameIndex, character, clothing);
-        if (frame.IsEmpty) return new Image<Rgba32>(1, 1);
+        if (frame.IsEmpty) return new DecodedImage(1, 1, new byte[4]);
         var vram = new byte[16384];
         (frame.Family == Family.MenuIcons ? _menuTiles : _hudTiles)
             .CopyTo(vram, frame.Family == Family.MenuIcons ? 0 : 512);
-        using var plane = GbcSpritePlane.Render(_oam[frameIndex], vram, palette, token);
-        var output = new Image<Rgba32>(frame.PreviewWidth, frame.PreviewHeight);
-        try
+        var plane = GbcSpritePlane.Render(_oam[frameIndex], vram, palette, token);
+        var outputPixels = new byte[checked((frame.PreviewWidth) * (frame.PreviewHeight) * 4)];
+        var output = new DecodedImage(frame.PreviewWidth, frame.PreviewHeight, outputPixels);
+        for (var y = 0; y < output.Height; y++)
         {
-            for (var y = 0; y < output.Height; y++)
-            {
-                token.ThrowIfCancellationRequested();
-                for (var x = 0; x < output.Width; x++) output[x, y] = plane[x, y];
-            }
-            return output;
+            token.ThrowIfCancellationRequested();
+            plane.Pixels.Span.Slice(y * plane.Width * 4, plane.Width * 4).Slice(0, output.Width * 4)
+                .CopyTo(outputPixels.AsSpan(y * output.Width * 4));
         }
-        catch
-        {
-            output.Dispose();
-            throw;
-        }
+        return output;
     }
 
     private Source Add(byte[] rom, int offset, int count)

@@ -4,7 +4,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
-using SixLabors.ImageSharp;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Media.Images;
 using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
@@ -492,7 +491,7 @@ internal static class PsxV6StaticSceneAdapter
             var decoded = ImageFrameDecoder.Decode(input, MaximumImagePixels, MaximumImageEdge, token);
             return ImageAlphaAnalyzer.Analyze(decoded.Pixels.Span, token);
         }
-        catch (Exception error) when (error is ImageFormatException or NotSupportedException or
+        catch (Exception error) when (error is NotSupportedException or
                                      EndOfStreamException or OverflowException)
         {
             throw new InvalidDataException("The prepared PSX PNG cannot be decoded within the native image profile.", error);

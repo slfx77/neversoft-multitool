@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using NeversoftMultitool.Core.Formats.Gbc;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -41,7 +42,7 @@ public sealed class GbcCellDecodingTests
             new(0, 0, 255, 255)
         ];
 
-        GbcGraphics.DecodeCell(tile, palette, destination.AsSpan(1, 64), flipX, flipY,
+        GbcGraphics.DecodeCell(tile, palette, MemoryMarshal.AsBytes(destination.AsSpan(1, 64)), flipX, flipY,
             cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(guard, destination[0]);
@@ -69,7 +70,7 @@ public sealed class GbcCellDecodingTests
         tile[0] = 0x80;
         var destination = new Rgba32[64];
 
-        GbcGraphics.DecodeCell(tile, CreatePalette(), destination, false, false, transparentZero,
+        GbcGraphics.DecodeCell(tile, CreatePalette(), MemoryMarshal.AsBytes(destination.AsSpan()), false, false, transparentZero,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(new Rgba32(255, 0, 0, 255), destination[0]);
@@ -96,7 +97,7 @@ public sealed class GbcCellDecodingTests
         var destination = Enumerable.Repeat(guard, destinationPixels + 2).ToArray();
 
         Assert.Throws<ArgumentException>(parameter, () => GbcGraphics.DecodeCell(
-            new byte[tileBytes], new byte[paletteBytes], destination.AsSpan(1, destinationPixels), false, false,
+            new byte[tileBytes], new byte[paletteBytes], MemoryMarshal.AsBytes(destination.AsSpan(1, destinationPixels)), false, false,
             cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.All(destination, pixel => Assert.Equal(guard, pixel));
@@ -113,7 +114,7 @@ public sealed class GbcCellDecodingTests
         var destination = Enumerable.Repeat(guard, 66).ToArray();
 
         var failure = Assert.ThrowsAny<OperationCanceledException>(() => GbcGraphics.DecodeCell(
-            CreateTile(), CreatePalette(), destination.AsSpan(1, 64), false, false,
+            CreateTile(), CreatePalette(), MemoryMarshal.AsBytes(destination.AsSpan(1, 64)), false, false,
             cancellationToken: cancellation.Token));
 
         Assert.Equal(cancellation.Token, failure.CancellationToken);
@@ -127,4 +128,17 @@ public sealed class GbcCellDecodingTests
     /// <summary>Supplies literal RGB555 words for dark red, red, green and blue without invoking the decoder under test.</summary>
     /// <returns>One four-color little-endian palette.</returns>
     private static byte[] CreatePalette() => Convert.FromHexString("10001F00E003007C");
+
+    /// <summary>Byte-based callers cannot provide partial or oversized RGBA pixels.</summary>
+    [Theory]
+    [InlineData(255)]
+    [InlineData(257)]
+    public void PackedCellRejectsNonPixelByteExtentsBeforeWriting(int bytes)
+    {
+        var destination = Enumerable.Repeat((byte)0xA5, bytes).ToArray();
+        Assert.Throws<ArgumentException>("pixels", () => GbcGraphics.DecodeCell(
+            CreateTile(), CreatePalette(), destination, false, false));
+        Assert.All(destination, value => Assert.Equal((byte)0xA5, value));
+    }
+
 }

@@ -61,7 +61,7 @@ public sealed class GbcThps3HighColorCatalogTests(TestPaths paths)
             var entry = catalog.Entries[index + 9];
             Assert.Equal(index, entry.SourceIndex);
             Assert.Equal("high-color", entry.SourceKind);
-            using var image = catalog.Render(index + 9, TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.Render(index + 9, TestContext.Current.CancellationToken));
             Assert.Equal(160, image.Width);
             Assert.Equal(144, image.Height);
             var pixels = new byte[160 * 144 * 4];

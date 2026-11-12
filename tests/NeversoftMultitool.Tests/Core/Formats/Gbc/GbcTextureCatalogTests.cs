@@ -64,7 +64,7 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
                 Assert.Contains("atlas grid", entry.CoordinatePolicy);
             }
 
-            using var image = catalog.Render(entry.Index, TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.Render(entry.Index, TestContext.Current.CancellationToken));
             var rgba = new byte[image.Width * image.Height * 4];
             image.CopyPixelDataTo(rgba);
             Assert.Equal(entry.Width, image.Width);
@@ -99,7 +99,7 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
         source.Bytes = new byte[1048576];
         Assert.Same(results[0], GbcTextureSourceCache.Get(source, token: TestContext.Current.CancellationToken));
         Assert.Equal(1, source.Reads);
-        using (var image = results[0].Render(52, TestContext.Current.CancellationToken))
+        using (var image = GbcRasterOracle.Image(results[0].Render(52, TestContext.Current.CancellationToken)))
         {
             Assert.Equal(16, image.Height);
         }

@@ -1,5 +1,4 @@
 using NeversoftMultitool.Core.Formats.Audio;
-using SixLabors.ImageSharp;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
 using Slfx77.Multitool.Media.IO;
@@ -78,7 +77,7 @@ internal static class BitmapGifPreview
                     throw;
                 }
                 token.ThrowIfCancellationRequested();
-                if (error is IOException or InvalidDataException or NotSupportedException or ImageFormatException)
+                if (error is IOException or InvalidDataException or NotSupportedException)
                 {
                     return (result, (ImageFrameInspection?)null, error.Message);
                 }

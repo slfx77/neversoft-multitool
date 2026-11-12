@@ -99,7 +99,7 @@ public sealed class GbcThps2ScreenCatalogTests(TestPaths paths)
             }
 
             Assert.Equal(screen.Palette.Sha256, Hash(catalog.ReadPalette(screen.MapIndex)));
-            using var image = catalog.Render(screen.MapIndex, TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.Render(screen.MapIndex, TestContext.Current.CancellationToken));
             Assert.Equal(expected.GetProperty("width").GetInt32(), image.Width);
             Assert.Equal(expected.GetProperty("height").GetInt32(), image.Height);
             Assert.Equal(expected.GetProperty("rgbaSha256").GetString(), Hash(Pixels(image)));
@@ -226,11 +226,11 @@ public sealed class GbcThps2ScreenCatalogTests(TestPaths paths)
             Assert.All(capture.GetProperty("transferComparisons").EnumerateArray(),
                 transfer => Assert.True(transfer.GetProperty("full_range_matches").GetBoolean()));
             var palette = Convert.FromHexString(capture.GetProperty("rawPaletteHex").GetString()!);
-            using var nativePaletteImage = GbcGraphics.RenderTilemap(vram, catalog.ReadTileIndices(mapIndex),
-                catalog.ReadEffectiveAttributes(mapIndex), palette, map.WidthTiles, map.HeightTiles, false);
+            using var nativePaletteImage = GbcRasterOracle.Image(GbcGraphics.RenderTilemap(vram, catalog.ReadTileIndices(mapIndex),
+                catalog.ReadEffectiveAttributes(mapIndex), palette, map.WidthTiles, map.HeightTiles, false));
             var nativeHash = capture.GetProperty("native_rgba_sha256").GetString();
             Assert.Equal(nativeHash, Hash(Pixels(nativePaletteImage)));
-            using var authoredImage = catalog.Render(mapIndex, TestContext.Current.CancellationToken);
+            using var authoredImage = GbcRasterOracle.Image(catalog.Render(mapIndex, TestContext.Current.CancellationToken));
             Assert.Equal(capture.GetProperty("authored_rgba_sha256").GetString(), Hash(Pixels(authoredImage)));
             if (capture.GetProperty("different_rgba_channels").GetInt32() == 0)
             {
@@ -282,7 +282,7 @@ public sealed class GbcThps2ScreenCatalogTests(TestPaths paths)
     {
         var rom = LoadRom();
         var catalog = GbcThps2ScreenCatalog.Load(rom, TestContext.Current.CancellationToken);
-        using var before = catalog.Render(7, TestContext.Current.CancellationToken);
+        using var before = GbcRasterOracle.Image(catalog.Render(7, TestContext.Current.CancellationToken));
         var originalHash = Hash(Pixels(before));
         Array.Fill(rom, (byte)0);
         byte[][] sources =
@@ -298,7 +298,7 @@ public sealed class GbcThps2ScreenCatalogTests(TestPaths paths)
             Array.Fill(source, (byte)0);
         }
 
-        using var after = catalog.Render(7, TestContext.Current.CancellationToken);
+        using var after = GbcRasterOracle.Image(catalog.Render(7, TestContext.Current.CancellationToken));
         Assert.Equal(originalHash, Hash(Pixels(after)));
         Array.Fill(catalog.ReadEffectiveAttributes(33), (byte)0);
         Assert.All(catalog.ReadEffectiveAttributes(33), value => Assert.Equal((byte)4, value));

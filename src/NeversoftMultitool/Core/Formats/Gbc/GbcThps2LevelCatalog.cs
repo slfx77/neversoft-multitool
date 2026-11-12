@@ -1,7 +1,6 @@
+using Slfx77.Multitool.Core.Media;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -203,7 +202,7 @@ public sealed class GbcThps2LevelCatalog
         return new GbcThps2LevelCatalog(snapshot, levels, tiles, attributes, tables, nullDescriptors);
     }
 
-    public Image<Rgba32> RenderBackground(int index, CancellationToken token = default)
+    public DecodedImage RenderBackground(int index, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         var level = GetLevel(index);
@@ -245,7 +244,7 @@ public sealed class GbcThps2LevelCatalog
         }
         var prepared = GetRegionMemory(level, token);
         var output = destination.Span;
-        Span<Rgba32> cell = stackalloc Rgba32[64];
+        Span<byte> cell = stackalloc byte[64 * 4];
         var lastColumn = (Math.Min(region.Right, level.PixelWidth) - 1) / 8;
         var lastRow = (Math.Min(region.Bottom, level.PixelHeight) - 1) / 8;
         for (var row = top / 8; row <= lastRow; row++)

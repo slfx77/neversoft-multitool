@@ -5,7 +5,6 @@ using System.Text.Json.Serialization;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
-using SixLabors.ImageSharp;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -219,9 +218,9 @@ public static partial class GbcBitmapsCommand
                 Add(stem + ".png", () =>
                 {
                     token.ThrowIfCancellationRequested();
-                    using var image = catalog.Render(index, token);
+                    var image = catalog.Render(index, token);
                     var rgba = new byte[image.Width * image.Height * 4];
-                    image.CopyPixelDataTo(rgba);
+                    image.Pixels.Span.CopyTo(rgba);
                     var png = ImageWriter.WritePngToMemory(image.Width, image.Height, rgba);
                     rasters.Add(new Raster(index, stem + ".png", image.Width, image.Height, Hash(rgba), Hash(png),
                         bitmap.SourceIndex, bitmap.SourceKind));

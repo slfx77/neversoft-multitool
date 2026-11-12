@@ -1,6 +1,5 @@
+using Slfx77.Multitool.Core.Media;
 using System.Security.Cryptography;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -164,71 +163,58 @@ public sealed class GbcThps3TextCatalog
             ReadNativePalette(style));
     }
 
-    public Image<Rgba32> RenderGlyph(int sheet, int codepoint, int style = 0, CancellationToken token = default)
+    public DecodedImage RenderGlyph(int sheet, int codepoint, int style = 0, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         var glyph = ReadGlyphSource(sheet, codepoint);
         var colors = Colors(ReadNativePalette(style));
-        var image = new Image<Rgba32>(8, 8);
-        Draw(image, glyph, colors, 0, 0);
+        var imagePixels = new byte[checked((8) * (8) * 4)];
+        var image = new DecodedImage(8, 8, imagePixels);
+        Draw(imagePixels, image.Width, image.Height, glyph, colors, 0, 0);
         return image;
     }
 
-    public Image<Rgba32> RenderAtlas(int sheet, int style = 0, CancellationToken token = default)
+    public DecodedImage RenderAtlas(int sheet, int style = 0, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         var source = ReadFontSource(sheet);
         var colors = Colors(ReadNativePalette(style));
-        var image = new Image<Rgba32>(64, 64);
-        try
+        var imagePixels = new byte[checked((64) * (64) * 4)];
+        var image = new DecodedImage(64, 64, imagePixels);
+        for (var glyph = 0; glyph < 64; glyph++)
         {
-            for (var glyph = 0; glyph < 64; glyph++)
-            {
-                token.ThrowIfCancellationRequested();
-                Draw(image, source.AsSpan(glyph * 16, 16), colors, glyph % 8 * 8, glyph / 8 * 8);
-            }
+            token.ThrowIfCancellationRequested();
+            Draw(imagePixels, image.Width, image.Height, source.AsSpan(glyph * 16, 16), colors, glyph % 8 * 8, glyph / 8 * 8);
+        }
 
-            return image;
-        }
-        catch
-        {
-            image.Dispose();
-            throw;
-        }
+        return image;
     }
 
-    public Image<Rgba32> RenderText(string firstLine, string secondLine, int style = 0, byte flip = 0,
+    public DecodedImage RenderText(string firstLine, string secondLine, int style = 0, byte flip = 0,
         CancellationToken token = default)
     {
         return RenderComposition(ComposeText(firstLine, secondLine, style, token), flip, token);
     }
 
-    public Image<Rgba32> RenderComposition(Composition composition, byte flip = 0, CancellationToken token = default)
+    public DecodedImage RenderComposition(Composition composition, byte flip = 0, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(composition);
         var layout = composition.GetLayout(flip);
         var art = composition.ReadArt();
         var colors = Colors(composition.ReadNativePalette());
-        var image = new Image<Rgba32>(layout.PixelWidth, layout.PixelHeight);
-        try
+        var imagePixels = new byte[checked((layout.PixelWidth) * (layout.PixelHeight) * 4)];
+        var image = new DecodedImage(layout.PixelWidth, layout.PixelHeight, imagePixels);
+        for (var piece = 0; piece < composition.PieceCount; piece++)
         {
-            for (var piece = 0; piece < composition.PieceCount; piece++)
+            for (var row = 0; row < 2; row++)
             {
-                for (var row = 0; row < 2; row++)
-                {
-                    token.ThrowIfCancellationRequested();
-                    Draw(image, art.AsSpan(piece * 32 + row * 16, 16), colors, piece * 8, row * 8, flip);
-                }
+                token.ThrowIfCancellationRequested();
+                Draw(imagePixels, image.Width, image.Height, art.AsSpan(piece * 32 + row * 16, 16), colors, piece * 8, row * 8, flip);
             }
+        }
 
-            return image;
-        }
-        catch
-        {
-            image.Dispose();
-            throw;
-        }
+        return image;
     }
 
     private void BlitLine(string line, int width, int pieces, int row, byte[] output, CancellationToken token)
@@ -327,9 +313,9 @@ public sealed class GbcThps3TextCatalog
         return source;
     }
 
-    private static Rgba32[] Colors(byte[] palette)
+    private static (byte R, byte G, byte B, byte A)[] Colors(byte[] palette)
     {
-        var colors = new Rgba32[4];
+        var colors = new (byte R, byte G, byte B, byte A)[4];
         for (var color = 1; color < 4; color++)
         {
             var offset = 1 + (color - 1) * 3;
@@ -341,7 +327,8 @@ public sealed class GbcThps3TextCatalog
         return colors;
     }
 
-    private static void Draw(Image<Rgba32> image, ReadOnlySpan<byte> tile, Rgba32[] colors, int left, int top,
+    private static void Draw(Span<byte> imagePixels, int width, int height, ReadOnlySpan<byte> tile,
+        (byte R, byte G, byte B, byte A)[] colors, int left, int top,
         byte flip = 0)
     {
         Span<byte> indices = stackalloc byte[64];
@@ -350,9 +337,9 @@ public sealed class GbcThps3TextCatalog
         {
             for (var x = 0; x < 8; x++)
             {
-                var targetX = (flip & 32) != 0 ? image.Width - 1 - left - x : left + x;
-                var targetY = (flip & 64) != 0 ? image.Height - 1 - top - y : top + y;
-                image[targetX, targetY] = colors[indices[y * 8 + x]];
+                var targetX = (flip & 32) != 0 ? width - 1 - left - x : left + x;
+                var targetY = (flip & 64) != 0 ? height - 1 - top - y : top + y;
+                GbcGraphics.WriteColor(imagePixels.Slice((targetY * width + targetX) * 4, 4), colors[indices[y * 8 + x]]);
             }
         }
     }

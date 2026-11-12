@@ -100,7 +100,7 @@ public sealed class GbcThps2HighColorCatalogTests(TestPaths paths)
     {
         var catalog = GbcThps2HighColorCatalog.Load(LoadRom(), TestContext.Current.CancellationToken);
         using var golden = LoadGolden();
-        using var image = catalog.RenderBackground(TestContext.Current.CancellationToken);
+        using var image = GbcRasterOracle.Image(catalog.RenderBackground(TestContext.Current.CancellationToken));
         Assert.Equal(160, image.Width);
         Assert.Equal(144, image.Height);
         var actualHash = Hash(Pixels(image));
@@ -172,7 +172,7 @@ public sealed class GbcThps2HighColorCatalogTests(TestPaths paths)
     {
         var rom = LoadRom();
         var catalog = GbcThps2HighColorCatalog.Load(rom, TestContext.Current.CancellationToken);
-        using var before = catalog.RenderBackground(TestContext.Current.CancellationToken);
+        using var before = GbcRasterOracle.Image(catalog.RenderBackground(TestContext.Current.CancellationToken));
         var originalHash = Hash(Pixels(before));
         Array.Fill(rom, (byte)0);
         byte[][] sources =
@@ -186,7 +186,7 @@ public sealed class GbcThps2HighColorCatalogTests(TestPaths paths)
             Array.Fill(source, (byte)0);
         }
 
-        using var after = catalog.RenderBackground(TestContext.Current.CancellationToken);
+        using var after = GbcRasterOracle.Image(catalog.RenderBackground(TestContext.Current.CancellationToken));
         Assert.Equal(originalHash, Hash(Pixels(after)));
         Assert.Equal(catalog.TileMapSource.Sha256, Hash(catalog.ReadTileIndices()));
         Assert.Equal(catalog.PaletteStreamSource.Sha256, Hash(catalog.ReadPaletteStream()));

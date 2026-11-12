@@ -1,7 +1,7 @@
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Images;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Gbc;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Core.Rendering.Level2d;
 
@@ -14,15 +14,15 @@ public sealed class GbcLevel2DSource : ILevel2DRegionSource
         Array.AsReadOnly<Level2DLayer>([Level2DLayer.Art, Level2DLayer.CollisionDiagnostic]);
 
     private static readonly IReadOnlyList<Level2DLayer> ArtOnly = Array.AsReadOnly<Level2DLayer>([Level2DLayer.Art]);
-    private readonly Func<CancellationToken, Image<Rgba32>> _renderBackground;
+    private readonly Func<CancellationToken, DecodedImage> _renderBackground;
 
     /// <summary>Initializes the immutable optional regional route alongside the original full-render delegates.</summary>
     private Action<int, int, int, int, Memory<byte>, CancellationToken>? BackgroundRegion { get; init; }
-    private readonly Func<CancellationToken, Image<Rgba32>>? _renderDiagnostic;
+    private readonly Func<CancellationToken, DecodedImage>? _renderDiagnostic;
 
     private GbcLevel2DSource(int levelIndex, string name, int width, int height, string titleLabel,
-        string romSha256, Func<CancellationToken, Image<Rgba32>> renderBackground,
-        Func<CancellationToken, Image<Rgba32>>? renderDiagnostic = null)
+        string romSha256, Func<CancellationToken, DecodedImage> renderBackground,
+        Func<CancellationToken, DecodedImage>? renderDiagnostic = null)
     {
         LevelIndex = levelIndex;
         DisplayName = name;
@@ -49,14 +49,13 @@ public sealed class GbcLevel2DSource : ILevel2DRegionSource
 
     public Level2DRender? Render(Level2DLayer layer)
     {
-        using var image = RenderImage(layer, CancellationToken.None);
+        var image = RenderImage(layer, CancellationToken.None);
         if (image == null)
         {
             return null;
         }
 
-        var rgba = new byte[checked(image.Width * image.Height * 4)];
-        image.CopyPixelDataTo(rgba);
+        var rgba = image.Pixels.ToArray();
         return new Level2DRender(image.Width, image.Height, rgba);
     }
 
@@ -165,12 +164,15 @@ public sealed class GbcLevel2DSource : ILevel2DRegionSource
         token.ThrowIfCancellationRequested();
         var sources = TransactionalOutputFile.PrepareSources(protectedSources, token);
         sources.RejectAliases(target);
-        using var image = RenderImage(layer, token)
+        var image = RenderImage(layer, token)
                           ?? throw new ArgumentException("This GBC level does not provide the requested layer",
                               nameof(layer));
         TransactionalOutputFile.WriteTransactionally(target, sources, temporary =>
         {
-            image.SaveAsPng(temporary);
+            using (var destination = File.Create(temporary))
+            {
+                PngExporter.WriteAsync(image, destination).GetAwaiter().GetResult();
+            }
             if (new FileInfo(temporary).Length > 32 * 1024 * 1024)
             {
                 throw new InvalidDataException("GBC level PNG exceeds its output bound");
@@ -178,7 +180,7 @@ public sealed class GbcLevel2DSource : ILevel2DRegionSource
         }, token);
     }
 
-    private Image<Rgba32>? RenderImage(Level2DLayer layer, CancellationToken token)
+    private DecodedImage? RenderImage(Level2DLayer layer, CancellationToken token)
     {
         return layer switch
         {
