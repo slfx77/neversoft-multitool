@@ -3,7 +3,6 @@ using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Texture.Ps1;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
-using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -625,7 +624,7 @@ internal static class PsxGeometryHelpers
             });
 
             using var stream = new MemoryStream();
-            PngExporter.WriteImage(image, stream, CancellationToken.None);
+            image.SaveAsPng(stream);
             return (stream.ToArray(), markers.HasOpaque);
         }
 
@@ -735,7 +734,7 @@ internal static class PsxGeometryHelpers
         }
 
         using var stream = new MemoryStream();
-        PngExporter.WriteImage(image, stream, CancellationToken.None);
+        image.SaveAsPng(stream);
         return (stream.ToArray(), hasAlpha);
     }
 }

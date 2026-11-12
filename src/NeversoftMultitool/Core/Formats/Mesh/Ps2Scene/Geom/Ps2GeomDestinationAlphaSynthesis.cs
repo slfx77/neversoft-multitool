@@ -2,7 +2,6 @@ using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
-using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 
@@ -516,7 +515,7 @@ internal static class Ps2GeomDestinationAlphaSynthesis
         });
 
         using var ms = new MemoryStream();
-        PngExporter.WriteImage(source, ms, CancellationToken.None);
+        source.SaveAsPng(ms);
         return ms.ToArray();
     }
 
@@ -712,7 +711,7 @@ internal static class Ps2GeomDestinationAlphaSynthesis
     {
         using var flat = new Image<Rgba32>(1, 1, new Rgba32(255, 255, 255, 255));
         using var ms = new MemoryStream();
-        PngExporter.WriteImage(flat, ms, CancellationToken.None);
+        flat.SaveAsPng(ms);
         return ms.ToArray();
     }
 
@@ -737,7 +736,7 @@ internal static class Ps2GeomDestinationAlphaSynthesis
         var avgAlpha = count > 0 ? (byte)(sum / count) : (byte)0;
         using var flat = new Image<Rgba32>(1, 1, new Rgba32(255, 255, 255, avgAlpha));
         using var ms = new MemoryStream();
-        PngExporter.WriteImage(flat, ms, CancellationToken.None);
+        flat.SaveAsPng(ms);
         return ms.ToArray();
     }
 
