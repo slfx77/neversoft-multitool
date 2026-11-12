@@ -1,4 +1,6 @@
+using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.Rle;
+using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.Formats.Tiff;
 using SixLabors.ImageSharp.PixelFormats;
@@ -52,6 +54,112 @@ public class TiffMipChainTests(TestPaths paths)
         Assert.False(BitmapFile.IsTiffExtension("art.tga"));
     }
 
+    /// <summary>Authored unequal pages stay independent; a damaged lower strip does not discard the valid top export.</summary>
+    /// <param name="littleEndian">The original TIFF byte order.</param>
+    /// <param name="damagedLowerStrip">Whether the second page points outside the encoded input.</param>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void NeutralMipDecodePreservesPagesSourceAndPartialExport(bool littleEndian, bool damagedLowerStrip)
+    {
+        var bytes = TwoPageFixture(littleEndian, damagedLowerStrip);
+        var original = bytes.ToArray();
+        Assert.Equal(2, BitmapFile.GetStandardLevelCount(bytes, "authored.TIFF"));
+        var top = BitmapFile.Convert(bytes, "authored.TIFF");
+        Assert.True(top.Success, top.ErrorMessage);
+        Assert.Equal((2, 2), (top.Width, top.Height));
+        byte[] expectedTop = [20, 20, 20, 255, 40, 40, 40, 255, 60, 60, 60, 255, 80, 80, 80, 255];
+        Assert.Equal(expectedTop, top.RgbaPixels);
+        using (var input = new MemoryStream(bytes, writable: false))
+        using (var legacy = TiffDecoder.Instance.Decode<Rgba32>(new DecoderOptions { MaxFrames = 1 }, input))
+        {
+            var oldPixels = new byte[16];
+            legacy.CopyPixelDataTo(oldPixels);
+            Assert.Equal(expectedTop, oldPixels);
+        }
+        if (!damagedLowerStrip)
+        {
+            var lower = BitmapFile.DecodeStandardLevel(bytes, "authored.TIFF", 1);
+            Assert.Equal((1, 1), (lower.Width, lower.Height));
+            Assert.Equal(new byte[] { 160, 160, 160, 255 }, lower.Pixels.ToArray());
+        }
+        var directory = Path.Combine(Path.GetTempPath(), "nmt-tiff-neutral-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var output = Path.Combine(directory, "authored.png");
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+            var canceled = Assert.ThrowsAny<OperationCanceledException>(() => BitmapFile.SavePngWithMipLevels(
+                top, bytes, "authored.TIFF", output, cancellation.Token));
+            Assert.Equal(cancellation.Token, canceled.CancellationToken);
+            Assert.False(Directory.Exists(directory));
+
+            var count = BitmapFile.SavePngWithMipLevels(top, bytes, "authored.TIFF", output,
+                TestContext.Current.CancellationToken);
+
+            Assert.Equal(damagedLowerStrip ? 1 : 2, count);
+            Assert.Equal(count, Directory.GetFiles(directory).Length);
+            using var savedTop = Image.Load<Rgba32>(output);
+            var savedPixels = new byte[16];
+            savedTop.CopyPixelDataTo(savedPixels);
+            Assert.Equal(expectedTop, savedPixels);
+            if (!damagedLowerStrip)
+            {
+                using var savedLower = Image.Load<Rgba32>(Path.Combine(directory, "authored_mip1.png"));
+                Assert.Equal((1, 1), (savedLower.Width, savedLower.Height));
+                Assert.Equal(new Rgba32(160, 160, 160, 255), savedLower[0, 0]);
+            }
+            Assert.Equal(original, bytes);
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static byte[] TwoPageFixture(bool littleEndian, bool damagedLowerStrip)
+    {
+        var bytes = new byte[241];
+        bytes[0] = bytes[1] = littleEndian ? (byte)'I' : (byte)'M';
+        Put16(bytes.AsSpan(2), 42, littleEndian);
+        Put32(bytes.AsSpan(4), 8, littleEndian);
+        Page(8, 2, 2, 236, 122);
+        Page(122, 1, 1, damagedLowerStrip ? 341u : 240u, 0);
+        bytes[236] = 20; bytes[237] = 40; bytes[238] = 60; bytes[239] = 80; bytes[240] = 160;
+        return bytes;
+
+        void Page(int offset, ushort width, ushort height, uint pixels, uint next)
+        {
+            Put16(bytes.AsSpan(offset), 9, littleEndian);
+            ushort[] tags = [256, 257, 258, 259, 262, 273, 277, 278, 279];
+            uint[] values = [width, height, 8, 1, 1, pixels, 1, height, (uint)(width * height)];
+            for (var index = 0; index < tags.Length; index++)
+            {
+                var field = bytes.AsSpan(offset + 2 + index * 12, 12);
+                Put16(field, tags[index], littleEndian);
+                Put16(field[2..], tags[index] == 273 ? (ushort)4 : (ushort)3, littleEndian);
+                Put32(field[4..], 1, littleEndian);
+                if (tags[index] == 273) Put32(field[8..], values[index], littleEndian);
+                else Put16(field[8..], (ushort)values[index], littleEndian);
+            }
+            Put32(bytes.AsSpan(offset + 110), next, littleEndian);
+        }
+    }
+
+    private static void Put16(Span<byte> destination, ushort value, bool littleEndian)
+    {
+        if (littleEndian) BinaryPrimitives.WriteUInt16LittleEndian(destination, value);
+        else BinaryPrimitives.WriteUInt16BigEndian(destination, value);
+    }
+
+    private static void Put32(Span<byte> destination, uint value, bool littleEndian)
+    {
+        if (littleEndian) BinaryPrimitives.WriteUInt32LittleEndian(destination, value);
+        else BinaryPrimitives.WriteUInt32BigEndian(destination, value);
+    }
+
     /// <summary>
     ///     A known five-level banner: every level decodes and the chain halves
     ///     exactly. The top level is legible "nixon" artwork — checked by eye,
@@ -72,7 +180,7 @@ public class TiffMipChainTests(TestPaths paths)
         var expected = new[] { (128, 128), (64, 64), (32, 32), (16, 16), (8, 8) };
         for (var level = 0; level < expected.Length; level++)
         {
-            using var image = BitmapFile.DecodeStandardLevel(data, "Houses_Nixon.tif", level);
+            var image = BitmapFile.DecodeStandardLevel(data, "Houses_Nixon.tif", level);
             Assert.Equal(expected[level], (image.Width, image.Height));
         }
     }

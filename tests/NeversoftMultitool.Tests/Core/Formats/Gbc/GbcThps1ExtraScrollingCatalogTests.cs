@@ -80,15 +80,15 @@ public sealed class GbcThps1ExtraScrollingCatalogTests(TestPaths paths)
             Assert.Equal(S(expected, "vramSha256"), Hash(catalog.ReadVram(background.Index)));
             CheckEvidence(catalog, rom, background, expected, root.GetProperty("setupSources"));
 
-            using var image = catalog.RenderBackground(background.Index, TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.RenderBackground(background.Index, TestContext.Current.CancellationToken));
             Assert.Equal(512, image.Width);
             Assert.Equal(512, image.Height);
             var rgba = new byte[512 * 512 * 4];
             image.CopyPixelDataTo(rgba);
             Assert.Equal(S(expected, "rgbaSha256"), Hash(rgba));
-            using var rawImage = GbcGraphics.RenderTilemap(catalog.ReadVram(background.Index),
+            using var rawImage = GbcRasterOracle.Image(GbcGraphics.RenderTilemap(catalog.ReadVram(background.Index),
                 catalog.ReadTileIndices(background.Index), catalog.ReadAttributes(background.Index),
-                catalog.ReadRawPalette(background.Index), 64, 64, false);
+                catalog.ReadRawPalette(background.Index), 64, 64, false));
             rawImage.CopyPixelDataTo(rgba);
             Assert.Equal(S(expected, "rawPaletteRgbaSha256"), Hash(rgba));
             pixels += image.Width * image.Height;
@@ -166,7 +166,7 @@ public sealed class GbcThps1ExtraScrollingCatalogTests(TestPaths paths)
             Assert.Equal(JsonValueKind.Null, source.GetProperty("intervention").ValueKind);
         }
 
-        using var image = catalog.RenderBackground(0, TestContext.Current.CancellationToken);
+        using var image = GbcRasterOracle.Image(catalog.RenderBackground(0, TestContext.Current.CancellationToken));
         var count = 0;
         var pixels = 0;
         foreach (var frame in native.GetProperty("matches").EnumerateArray())

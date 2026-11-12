@@ -49,7 +49,7 @@ public sealed class GbcThps3BitmapCatalogTests(TestPaths paths)
 
             Assert.Equal(expected.GetProperty("palette").GetProperty("sha256").GetString(),
                 Hash(catalog.ReadPalette(bitmap.Index)));
-            using var image = catalog.Render(bitmap.Index, TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.Render(bitmap.Index, TestContext.Current.CancellationToken));
             Assert.Equal(160, image.Width);
             Assert.Equal(144, image.Height);
             Assert.Equal(expected.GetProperty("rgba_sha256").GetString(), Hash(Pixels(image)));
@@ -64,7 +64,7 @@ public sealed class GbcThps3BitmapCatalogTests(TestPaths paths)
     {
         var rom = LoadRom();
         var catalog = GbcThps3BitmapCatalog.Load(rom, TestContext.Current.CancellationToken);
-        using var before = catalog.Render(6, TestContext.Current.CancellationToken);
+        using var before = GbcRasterOracle.Image(catalog.Render(6, TestContext.Current.CancellationToken));
         var hash = Hash(Pixels(before));
         Array.Fill(rom, (byte)0);
         Array.Fill(catalog.ReadPalette(6), (byte)0);
@@ -75,7 +75,7 @@ public sealed class GbcThps3BitmapCatalogTests(TestPaths paths)
             Array.Fill(catalog.ReadStoredStream(6, slot), (byte)0);
         }
 
-        using var after = catalog.Render(6, TestContext.Current.CancellationToken);
+        using var after = GbcRasterOracle.Image(catalog.Render(6, TestContext.Current.CancellationToken));
         Assert.Equal(hash, Hash(Pixels(after)));
     }
 

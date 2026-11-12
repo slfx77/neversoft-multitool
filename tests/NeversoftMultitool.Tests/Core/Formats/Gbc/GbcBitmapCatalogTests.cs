@@ -31,7 +31,7 @@ public sealed class GbcBitmapCatalogTests(TestPaths paths)
             var map = catalog.Thps1.Maps[entry.SourceIndex];
             Assert.Equal(map.XTiles, entry.TilemapX);
             Assert.Equal(map.YTiles, entry.TilemapY);
-            using var image = catalog.Render(entry.Index, TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.Render(entry.Index, TestContext.Current.CancellationToken));
             Assert.Equal(entry.Width, image.Width);
             Assert.Equal(entry.Height, image.Height);
             var rgba = new byte[image.Width * image.Height * 4];
@@ -63,8 +63,8 @@ public sealed class GbcBitmapCatalogTests(TestPaths paths)
             Assert.Equal(bitmap.Index, texture.BitmapIndex);
             Assert.Equal(bitmap.SourceIndex, texture.SourceMapIndex);
             Assert.Equal("extra-scrolling", texture.SourceKind);
-            using var direct = bitmaps.Render(bitmap.Index, TestContext.Current.CancellationToken);
-            using var combined = textures.Render(texture.Index, TestContext.Current.CancellationToken);
+            using var direct = GbcRasterOracle.Image(bitmaps.Render(bitmap.Index, TestContext.Current.CancellationToken));
+            using var combined = GbcRasterOracle.Image(textures.Render(texture.Index, TestContext.Current.CancellationToken));
             var rgba = new byte[512 * 512 * 4];
             var actual = new byte[rgba.Length];
             direct.CopyPixelDataTo(rgba);
@@ -95,7 +95,7 @@ public sealed class GbcBitmapCatalogTests(TestPaths paths)
             var map = catalog.Thps2.Maps[entry.SourceIndex];
             Assert.Equal(map.XTiles, entry.TilemapX);
             Assert.Equal(map.YTiles, entry.TilemapY);
-            using var image = catalog.Render(entry.Index, TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.Render(entry.Index, TestContext.Current.CancellationToken));
             var rgba = new byte[image.Width * image.Height * 4];
             image.CopyPixelDataTo(rgba);
             Assert.Equal(expected[entry.SourceIndex].GetProperty("rgbaSha256").GetString(),
@@ -108,7 +108,7 @@ public sealed class GbcBitmapCatalogTests(TestPaths paths)
         var highColor = Assert.Single(catalog.Entries, entry => entry.SourceKind == "high-color");
         Assert.Equal(0, highColor.SourceIndex);
         Assert.Equal("highcolor_title", highColor.Name);
-        using var highImage = catalog.Render(highColor.Index, TestContext.Current.CancellationToken);
+        using var highImage = GbcRasterOracle.Image(catalog.Render(highColor.Index, TestContext.Current.CancellationToken));
         var highRgba = new byte[highImage.Width * highImage.Height * 4];
         highImage.CopyPixelDataTo(highRgba);
         // Independent source/native framebuffer hash, recorded before Core promotion.

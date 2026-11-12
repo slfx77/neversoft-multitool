@@ -1,6 +1,5 @@
+using Slfx77.Multitool.Core.Media;
 using System.Text.Json;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using Effects = NeversoftMultitool.Core.Formats.Gbc.GbcThps1GenericSpriteCatalog;
 using Generic = NeversoftMultitool.Core.Formats.Gbc.GbcThps2GenericSpriteCatalog;
 using Menus = NeversoftMultitool.Core.Formats.Gbc.GbcThps2Kind1MenuCatalog;
@@ -176,7 +175,7 @@ public static partial class GbcGenericSpritesCommand
     private sealed record PreviewPlan(int Index, int FrameIndex, int? NativeGroup, int? NativeKind, string Family,
         int? Character, int? Clothing, bool IsEmpty, Bounds SourceBounds, int VramBank, int VramAddress,
         string PaletteKind, string TileKind, Func<byte[]> ReadPalette, Func<byte[]> ReadTiles, Func<byte[]> ReadOam,
-        Func<CancellationToken, Image<Rgba32>> Render);
+        Func<CancellationToken, DecodedImage> Render);
     private sealed record TitlePlan(string TitleId, string Scope, string ContextPolicy, string PreviewPolicy,
         string PalettePolicy, string VisibilityPolicy, JsonElement Catalog,
         IReadOnlyList<OriginalSource> Sources, IReadOnlyList<PreviewPlan> Previews);

@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using NeversoftMultitool.Tests.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Rle;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.Formats.Gif;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.PixelFormats;
@@ -333,6 +334,129 @@ public class BitmapFileTests(TestPaths paths)
         var result = BitmapFile.Convert(data, "broken.img.n64");
         Assert.False(result.Success);
         Assert.Equal("Failed to decode N64 image record", result.ErrorMessage);
+    }
+
+    /// <summary>Neutral bitmap results retain the former decoder's exact pixels and own them independently.</summary>
+    /// <param name="extension">The extension selects both the authored encoder and the production forced decoder.</param>
+    [Theory]
+    [InlineData("bmp")]
+    [InlineData("tga")]
+    [InlineData("tif")]
+    [InlineData("tiff")]
+    [InlineData("png")]
+    [InlineData("jpg")]
+    [InlineData("jpeg")]
+    [InlineData("gif")]
+    public void StandardByteArrayDecodeRetainsIndependentPixels(string extension)
+    {
+        using var image = new Image<Rgba32>(2, 2, new Rgba32(20, 40, 60, 128));
+        if (extension is not ("jpg" or "jpeg"))
+        {
+            image[1, 0] = new Rgba32(80, 100, 120, 255);
+            image[0, 1] = new Rgba32(140, 160, 180, 0);
+            image[1, 1] = new Rgba32(200, 220, 240, 64);
+        }
+        using var encoded = new MemoryStream();
+        switch (extension)
+        {
+            case "bmp": image.SaveAsBmp(encoded); break;
+            case "tga": image.SaveAsTga(encoded); break;
+            case "tif":
+            case "tiff": image.SaveAsTiff(encoded); break;
+            case "png": image.SaveAsPng(encoded); break;
+            case "jpg":
+            case "jpeg": image.SaveAsJpeg(encoded); break;
+            default: image.SaveAsGif(encoded); break;
+        }
+        var bytes = encoded.ToArray();
+        var original = bytes.ToArray();
+        using var expected = Image.Load<Rgba32>(new DecoderOptions { MaxFrames = 1 }, bytes);
+        var expectedPixels = new byte[expected.Width * expected.Height * 4];
+        expected.CopyPixelDataTo(expectedPixels);
+        var name = "art." + extension.ToUpperInvariant();
+
+        var actual = BitmapFile.Convert(bytes, name);
+        var level = BitmapFile.DecodeStandardLevel(bytes, name, 0);
+
+        Assert.True(actual.Success, actual.ErrorMessage);
+        Assert.Equal((2, 2), (actual.Width, actual.Height));
+        Assert.Equal(2, BitmapFile.DetectWidth(bytes, name));
+        Assert.Equal(expectedPixels, actual.RgbaPixels);
+        Assert.Equal(expectedPixels, level.Pixels.ToArray());
+        Assert.Equal(original, bytes);
+        Array.Clear(bytes);
+        Assert.Equal(expectedPixels, actual.RgbaPixels);
+        Assert.Equal(expectedPixels, level.Pixels.ToArray());
+        Assert.Throws<ArgumentOutOfRangeException>(() => BitmapFile.DecodeStandardLevel(original, name, -1));
+    }
+
+    /// <summary>A short legal BMP palette remains usable without mutating its original encoded source.</summary>
+    [Fact]
+    public void StandardByteArrayShortPaletteRetainsBothColors()
+    {
+        var bytes = new byte[66];
+        bytes[0] = (byte)'B'; bytes[1] = (byte)'M';
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(2), bytes.Length);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(10), 62);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(14), 40);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(18), 2);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(22), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(26), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(28), 8);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(34), 4);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(46), 2);
+        bytes[56] = 255; bytes[58] = 255; bytes[63] = 1;
+        var original = bytes.ToArray();
+
+        var actual = BitmapFile.Convert(bytes, "short.bmp");
+
+        Assert.True(actual.Success, actual.ErrorMessage);
+        Assert.Equal(2, BitmapFile.DetectWidth(bytes, "short.bmp"));
+        Assert.Equal(new byte[] { 255, 0, 0, 255, 0, 0, 255, 255 }, actual.RgbaPixels);
+        Assert.Equal(original, bytes);
+    }
+
+    /// <summary>GIF first-frame policy skips a damaged later descriptor and keeps transparent palette RGB cleared.</summary>
+    [Fact]
+    public void StandardByteArrayGifRetainsFirstFrameAndTransparentSamples()
+    {
+        byte[] bytes =
+        [
+            .. "GIF89a"u8, 2, 0, 1, 0, 0x80, 0, 0, 255, 0, 0, 0, 0, 255,
+            0x21, 0xF9, 4, 1, 0, 0, 0, 0,
+            0x2C, 0, 0, 0, 0, 2, 0, 1, 0, 0, 2, 2, 0x04, 0x53, 0, 0x2C, 0
+        ];
+        var original = bytes.ToArray();
+        using var expected = Image.Load<Rgba32>(new DecoderOptions { MaxFrames = 1 }, bytes);
+        var expectedPixels = new byte[8];
+        expected.CopyPixelDataTo(expectedPixels);
+
+        var actual = BitmapFile.Convert(bytes, "first.gif");
+        using var input = new MemoryStream(bytes, writable: false);
+        var borrowed = BitmapFile.ConvertStandard(input, "first.gif", TestContext.Current.CancellationToken);
+
+        Assert.True(actual.Success, actual.ErrorMessage);
+        Assert.True(borrowed.Success, borrowed.ErrorMessage);
+        Assert.Equal(new byte[] { 0, 0, 0, 0, 0, 0, 255, 255 }, expectedPixels);
+        Assert.Equal(expectedPixels, actual.RgbaPixels);
+        Assert.Equal(expectedPixels, borrowed.RgbaPixels);
+        Assert.Equal(0, input.Position);
+        Assert.Equal(original, bytes);
+    }
+
+    /// <summary>Unlike first-only GIF/TIFF, an invalid later PNG frame still fails before returning its root.</summary>
+    [Fact]
+    public void StandardByteArrayPngStillValidatesLaterFrames()
+    {
+        var bytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAAABAAAAAQAAAAAAAAAAAAEAZAAAGDbW+gAAAA1JREFUeJxjENGwaQAAAcUA+QVQrMIAAAAaZmNUTAAAAAEAAAAAAAAAAQAAAAAAAAAAAAEAZAAAVKe8dgAAABFmZEFUAAAAAnicY2Bg+P8fAAMCAf/1e6XXAAAAAElFTkSuQmCC");
+        var original = bytes.ToArray();
+
+        var actual = BitmapFile.Convert(bytes, "invalid.png");
+
+        Assert.False(actual.Success);
+        Assert.StartsWith("Failed to decode .png: ", actual.ErrorMessage);
+        Assert.Throws<InvalidDataException>(() => BitmapFile.DecodeStandardLevel(bytes, "invalid.png", 0));
+        Assert.Equal(original, bytes);
     }
 
     private static byte[] BuildN64ImageRecord()

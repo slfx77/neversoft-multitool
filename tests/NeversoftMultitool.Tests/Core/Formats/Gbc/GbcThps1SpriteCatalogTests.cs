@@ -36,7 +36,7 @@ public sealed class GbcThps1SpriteCatalogTests(TestPaths paths)
                 Assert.Equal(-frame.PixelOriginOffsetY, frame.ObjectAnchorY);
                 foreach (var variant in expected.GetProperty("rasters").EnumerateArray())
                 {
-                    using var image = catalog.RenderFrame(context.Index, frame.Index, I(variant, "clothing"), TestContext.Current.CancellationToken);
+                    using var image = GbcRasterOracle.Image(catalog.RenderFrame(context.Index, frame.Index, I(variant, "clothing"), TestContext.Current.CancellationToken));
                     Assert.Equal(frame.PixelWidth, image.Width);
                     Assert.Equal(frame.PixelHeight, image.Height);
                     var rgba = new byte[image.Width * image.Height * 4];
@@ -52,7 +52,7 @@ public sealed class GbcThps1SpriteCatalogTests(TestPaths paths)
                     var flipY = variant.GetProperty("flipY").GetBoolean();
                     var layout = catalog.GetFrameLayout(context.Index, frame.Index, flipX, flipY);
                     CheckLayout(variant.GetProperty("layout"), layout);
-                    using var image = catalog.RenderFrameTransformed(context.Index, frame.Index, 0, flipX, flipY, TestContext.Current.CancellationToken);
+                    using var image = GbcRasterOracle.Image(catalog.RenderFrameTransformed(context.Index, frame.Index, 0, flipX, flipY, TestContext.Current.CancellationToken));
                     Assert.Equal(layout.PixelWidth, image.Width);
                     Assert.Equal(layout.PixelHeight, image.Height);
                     var rgba = new byte[image.Width * image.Height * 4];

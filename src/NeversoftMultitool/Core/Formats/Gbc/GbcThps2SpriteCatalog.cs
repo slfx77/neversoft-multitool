@@ -1,7 +1,6 @@
+using Slfx77.Multitool.Core.Media;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -198,7 +197,7 @@ public sealed class GbcThps2SpriteCatalog
         return new GbcThps2SpriteCatalog(snapshot, token);
     }
 
-    public Image<Rgba32> RenderFrame(int contextIndex, int frameIndex, int clothingIndex = 0,
+    public DecodedImage RenderFrame(int contextIndex, int frameIndex, int clothingIndex = 0,
         CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
@@ -213,7 +212,7 @@ public sealed class GbcThps2SpriteCatalog
     ///     All verified body templates use bank zero, tiles 0..31. Geometry selection does not imply that
     ///     its matching artwork has been submitted. Live object flags, OAM assembly and timing are separate.
     /// </summary>
-    public Image<Rgba32> RenderFrameFromVram(int contextIndex, int frameIndex, ReadOnlySpan<byte> vram,
+    public DecodedImage RenderFrameFromVram(int contextIndex, int frameIndex, ReadOnlySpan<byte> vram,
         ReadOnlySpan<byte> objectPalettes, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
@@ -230,52 +229,44 @@ public sealed class GbcThps2SpriteCatalog
         return RenderBody(GetFrame(contextIndex, frameIndex), vram[..512], objectPalettes, token);
     }
 
-    private static Image<Rgba32> RenderBody(Frame frame, ReadOnlySpan<byte> art, ReadOnlySpan<byte> palette,
+    private static DecodedImage RenderBody(Frame frame, ReadOnlySpan<byte> art, ReadOnlySpan<byte> palette,
         CancellationToken token)
     {
-        var image = new Image<Rgba32>(32, 32);
-        try
+        var imagePixels = new byte[checked((32) * (32) * 4)];
+        var image = new DecodedImage(32, 32, imagePixels);
+        Span<byte> indices = stackalloc byte[128];
+        Span<(byte R, byte G, byte B, byte A)> colors = stackalloc (byte, byte, byte, byte)[32];
+        for (var color = 0; color < colors.Length; color++)
         {
-            Span<byte> indices = stackalloc byte[128];
-            Span<Rgba32> colors = stackalloc Rgba32[32];
-            for (var color = 0; color < colors.Length; color++)
-            {
-                colors[color] =
-                    GbcGraphics.DecodeColor(BinaryPrimitives.ReadUInt16LittleEndian(palette.Slice(color * 2, 2)));
-            }
+            colors[color] =
+                GbcGraphics.DecodeColor(BinaryPrimitives.ReadUInt16LittleEndian(palette.Slice(color * 2, 2)));
+        }
 
-            for (var index = frame.Template.Pieces.Count - 1; index >= 0; index--)
+        for (var index = frame.Template.Pieces.Count - 1; index >= 0; index--)
+        {
+            token.ThrowIfCancellationRequested();
+            var piece = frame.Template.Pieces[index];
+            var flags = piece.XorFlags | piece.OrFlags;
+            GbcGraphics.DecodeTile(art.Slice(piece.Tile * 16, 16), indices[..64]);
+            GbcGraphics.DecodeTile(art.Slice((piece.Tile + 1) * 16, 16), indices[64..]);
+            for (var y = 0; y < 16; y++)
             {
-                token.ThrowIfCancellationRequested();
-                var piece = frame.Template.Pieces[index];
-                var flags = piece.XorFlags | piece.OrFlags;
-                GbcGraphics.DecodeTile(art.Slice(piece.Tile * 16, 16), indices[..64]);
-                GbcGraphics.DecodeTile(art.Slice((piece.Tile + 1) * 16, 16), indices[64..]);
-                for (var y = 0; y < 16; y++)
+                for (var x = 0; x < 8; x++)
                 {
-                    for (var x = 0; x < 8; x++)
+                    var sy = (flags & 64) != 0 ? 15 - y : y;
+                    var sx = (flags & 32) != 0 ? 7 - x : x;
+                    var color = indices[sy * 8 + sx];
+                    if (color == 0)
                     {
-                        var sy = (flags & 64) != 0 ? 15 - y : y;
-                        var sx = (flags & 32) != 0 ? 7 - x : x;
-                        var color = indices[sy * 8 + sx];
-                        if (color == 0)
-                        {
-                            continue;
-                        }
-
-                        image[piece.X - frame.MinimumOamOffsetX + x, piece.Y - frame.MinimumOamOffsetY + y]
-                        = colors[(flags & 7) * 4 + color];
+                        continue;
                     }
+
+                    GbcGraphics.WriteColor(imagePixels.AsSpan(((piece.Y - frame.MinimumOamOffsetY + y) * image.Width + piece.X - frame.MinimumOamOffsetX + x) * 4, 4), colors[(flags & 7) * 4 + color]);
                 }
             }
+        }
 
-            return image;
-        }
-        catch
-        {
-            image.Dispose();
-            throw;
-        }
+        return image;
     }
 
     public byte[] ReadArtDescriptor(int contextIndex, int frameIndex)

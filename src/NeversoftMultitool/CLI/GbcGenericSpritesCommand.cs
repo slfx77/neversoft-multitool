@@ -3,7 +3,6 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
-using SixLabors.ImageSharp;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -76,9 +75,9 @@ public static partial class GbcGenericSpritesCommand
                 Add(prefix + "/palette-rgb555.bin", preview.PaletteKind, palette);
                 Add(prefix + "/tile-upload.bin", preview.TileKind, tiles);
                 Add(prefix + "/normalized-oam.bin", "isolatedPreviewOam", oam);
-                using var image = preview.Render(token);
+                var image = preview.Render(token);
                 var pixels = new byte[image.Width * image.Height * 4];
-                image.CopyPixelDataTo(pixels);
+                image.Pixels.Span.CopyTo(pixels);
                 var png = ImageWriter.WritePngToMemory(image.Width, image.Height, pixels);
                 Add(prefix + "/sprite.png", preview.IsEmpty ? "emptyGeometryPreview" : "normalizedSpritePreview", png);
                 contexts.Add(new Context(preview.Index, preview.FrameIndex, preview.NativeGroup, preview.NativeKind,

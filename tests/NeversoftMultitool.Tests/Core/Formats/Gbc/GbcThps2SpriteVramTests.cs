@@ -20,8 +20,8 @@ public sealed partial class GbcThps2SpriteArtServiceTests
             foreach (var frame in context.Frames)
             {
                 catalog.ReadDecodedArt(context.Index, frame.Index).CopyTo(vram, 0);
-                using var image = catalog.RenderFrameFromVram(context.Index, frame.Index, vram, palette,
-                    TestContext.Current.CancellationToken);
+                using var image = GbcRasterOracle.Image(catalog.RenderFrameFromVram(context.Index, frame.Index, vram, palette,
+                    TestContext.Current.CancellationToken));
                 Assert.Equal(golden.RootElement.GetProperty("bodyFrames")[context.Index]
                     .GetProperty("frames")[frame.Index].GetProperty("rgbaSha256").GetString(), RasterHash(image));
                 count++;
@@ -36,9 +36,9 @@ public sealed partial class GbcThps2SpriteArtServiceTests
         foreach (var row in mixed.RootElement.GetProperty("cases").EnumerateArray())
         {
             Bytes(row, "artHex").CopyTo(vram, 0);
-            using var image = catalog.RenderFrameFromVram(row.GetProperty("contextIndex").GetInt32(),
+            using var image = GbcRasterOracle.Image(catalog.RenderFrameFromVram(row.GetProperty("contextIndex").GetInt32(),
                 row.GetProperty("templateIndex").GetInt32(), vram, Bytes(row, "paletteHex"),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken));
             Assert.Equal(row.GetProperty("rgbaSha256").GetString(), RasterHash(image));
         }
 
@@ -55,7 +55,7 @@ public sealed partial class GbcThps2SpriteArtServiceTests
         service.RequestArt(0, 0);
         service.ServiceArt();
         service.PrepareTransfer();
-        using (var blank = catalog.RenderFrameFromVram(0, 0, vram.CopyBytes(), palette))
+        using (var blank = GbcRasterOracle.Image(catalog.RenderFrameFromVram(0, 0, vram.CopyBytes(), palette)))
         {
             Assert.Equal(Hash(new byte[32 * 32 * 4]), RasterHash(blank));
         }
@@ -64,7 +64,7 @@ public sealed partial class GbcThps2SpriteArtServiceTests
         var first = vram;
         using var golden = Golden("GbcThps2Sprites.json");
         var frames = golden.RootElement.GetProperty("bodyFrames")[0].GetProperty("frames");
-        using (var applied = catalog.RenderFrameFromVram(0, 0, vram.CopyBytes(), palette))
+        using (var applied = GbcRasterOracle.Image(catalog.RenderFrameFromVram(0, 0, vram.CopyBytes(), palette)))
         {
             Assert.Equal(frames[0].GetProperty("rgbaSha256").GetString(), RasterHash(applied));
         }
@@ -77,7 +77,7 @@ public sealed partial class GbcThps2SpriteArtServiceTests
         Assert.Equal(first.Sha256, vram.Sha256);
         Assert.Equal(0, Assert.Single(Assert.Single(vram.CompleteUploads).SourceOwnership.Aliases).FrameIndex);
         using var mixed = Golden("GbcThps2SpriteVram.json");
-        using (var pending = catalog.RenderFrameFromVram(0, 1, vram.CopyBytes(), palette))
+        using (var pending = GbcRasterOracle.Image(catalog.RenderFrameFromVram(0, 1, vram.CopyBytes(), palette)))
         {
             Assert.Equal(mixed.RootElement.GetProperty("cases")[0].GetProperty("rgbaSha256").GetString(),
                 RasterHash(pending));
@@ -85,7 +85,7 @@ public sealed partial class GbcThps2SpriteArtServiceTests
         }
 
         vram = Art.MaterializeVram(vram, service.SubmitTransfer().Transfers);
-        using var updated = catalog.RenderFrameFromVram(0, 1, vram.CopyBytes(), palette);
+        using var updated = GbcRasterOracle.Image(catalog.RenderFrameFromVram(0, 1, vram.CopyBytes(), palette));
         Assert.Equal(frames[1].GetProperty("rgbaSha256").GetString(), RasterHash(updated));
         Assert.Equal(1, Assert.Single(Assert.Single(vram.CompleteUploads).SourceOwnership.Aliases).FrameIndex);
         Assert.Equal(catalog.Contexts[0].Frames[0].Art.DecodedSha256, Hash(first.CopyBytes()[..512]));

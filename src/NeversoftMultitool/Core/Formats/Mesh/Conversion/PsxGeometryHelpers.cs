@@ -1,8 +1,7 @@
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Texture.Ps1;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -570,63 +569,52 @@ internal static class PsxGeometryHelpers
         byte[] pngBytes,
         int blendRate)
     {
-        using var image = Image.Load<Rgba32>(pngBytes);
-        var markers = FindRuntimePaletteMarkers(image);
-
-        if (markers.HasOpaque || markers.HasStp)
+        (bool HasOpaque, bool HasStp) markers = default;
+        var hasCutout = false;
+        var encoded = PngExporter.TransformRootRgba8(pngBytes, (_, _, memory) =>
         {
-            // On a textured PS1 primitive, ABE/ABR only applies to texels whose
-            // CLUT entry carries STP. Preserve ordinary palette entries at
-            // alpha=1 even though they share the same semi-transparent face.
-            image.ProcessPixelRows(accessor =>
+            var pixels = memory.Span;
+            markers = FindRuntimePaletteMarkers(pixels);
+            hasCutout = HasAuthoredCutoutAlpha(pixels);
+            if (!markers.HasOpaque && !markers.HasStp) return;
+            // ABE/ABR applies only to STP entries. Keep ordinary entries fully opaque.
+            for (var offset = 0; offset < pixels.Length; offset += 4)
             {
-                for (var y = 0; y < accessor.Height; y++)
+                if (pixels[offset + 3] == Ps1TextureDecoder.RuntimeOpaqueAlpha)
                 {
-                    var row = accessor.GetRowSpan(y);
-                    for (var x = 0; x < row.Length; x++)
-                    {
-                        ref var pixel = ref row[x];
-                        if (pixel.A == Ps1TextureDecoder.RuntimeOpaqueAlpha)
-                        {
-                            pixel.A = byte.MaxValue;
-                            continue;
-                        }
-
-                        if (pixel.A != Ps1TextureDecoder.RuntimeSemiTransparencyAlpha)
-                        {
-                            continue;
-                        }
-
-                        var luminance = (pixel.R * 77 + pixel.G * 150 + pixel.B * 29) >> 8;
-                        var maxChannel = Math.Max(pixel.R, Math.Max(pixel.G, pixel.B));
-                        pixel = blendRate switch
-                        {
-                            // A wholly-STP texture can use the viewer's
-                            // additive material without affecting ordinary
-                            // texels. Keep its authored hue and encode the ABR
-                            // strength in alpha. Mixed palettes retain the
-                            // portable alpha-over approximation instead.
-                            1 when !markers.HasOpaque =>
-                                new Rgba32(pixel.R, pixel.G, pixel.B, 255),
-                            1 => new Rgba32(255, 255, 255, (byte)luminance),
-                            2 => new Rgba32(0, 0, 0, maxChannel),
-                            3 when !markers.HasOpaque =>
-                                new Rgba32(pixel.R, pixel.G, pixel.B, 64),
-                            3 => new Rgba32(
-                                255,
-                                255,
-                                255,
-                                (byte)Math.Clamp((int)MathF.Round(luminance * 0.25f), 0, 255)),
-                            _ => new Rgba32(pixel.R, pixel.G, pixel.B, 128)
-                        };
-                    }
+                    pixels[offset + 3] = 255;
+                    continue;
                 }
-            });
-
-            using var stream = new MemoryStream();
-            image.SaveAsPng(stream);
-            return (stream.ToArray(), markers.HasOpaque);
-        }
+                if (pixels[offset + 3] != Ps1TextureDecoder.RuntimeSemiTransparencyAlpha) continue;
+                var luminance = (pixels[offset] * 77 + pixels[offset + 1] * 150 + pixels[offset + 2] * 29) >> 8;
+                var maxChannel = Math.Max(pixels[offset], Math.Max(pixels[offset + 1], pixels[offset + 2]));
+                switch (blendRate)
+                {
+                    case 1 when !markers.HasOpaque:
+                        pixels[offset + 3] = 255;
+                        break;
+                    case 1:
+                        pixels[offset] = pixels[offset + 1] = pixels[offset + 2] = 255;
+                        pixels[offset + 3] = (byte)luminance;
+                        break;
+                    case 2:
+                        pixels[offset] = pixels[offset + 1] = pixels[offset + 2] = 0;
+                        pixels[offset + 3] = maxChannel;
+                        break;
+                    case 3 when !markers.HasOpaque:
+                        pixels[offset + 3] = 64;
+                        break;
+                    case 3:
+                        pixels[offset] = pixels[offset + 1] = pixels[offset + 2] = 255;
+                        pixels[offset + 3] = (byte)Math.Clamp((int)MathF.Round(luminance * 0.25f), 0, 255);
+                        break;
+                    default:
+                        pixels[offset + 3] = 128;
+                        break;
+                }
+            }
+        });
+        if (markers.HasOpaque || markers.HasStp) return (encoded, markers.HasOpaque);
 
         // No runtime CLUT markers = a 16-bit (DC/PC v6 PowerVR) texture whose
         // alpha is authored per-texel. CUTOUT art — anything with genuinely
@@ -637,7 +625,7 @@ internal static class PsxGeometryHelpers
         // too transparent (user report, THPS2 DC; SKPH's fences are 4444 with
         // graduated wire edges). Full-coverage art (glass sheets, no holes)
         // keeps the 50% average bake.
-        if (blendRate == 0 && HasAuthoredCutoutAlpha(image))
+        if (blendRate == 0 && hasCutout)
         {
             return (pngBytes, false);
         }
@@ -653,88 +641,47 @@ internal static class PsxGeometryHelpers
         return (converted, false);
     }
 
-    private static bool HasAuthoredCutoutAlpha(Image<Rgba32> image)
+    private static bool HasAuthoredCutoutAlpha(ReadOnlySpan<byte> pixels)
     {
         var hasHole = false;
         var hasVisible = false;
-        image.ProcessPixelRows(accessor =>
+        for (var offset = 3; offset < pixels.Length; offset += 4)
         {
-            for (var y = 0; y < accessor.Height && !(hasHole && hasVisible); y++)
-            {
-                var row = accessor.GetRowSpan(y);
-                for (var x = 0; x < row.Length; x++)
-                {
-                    if (row[x].A == 0)
-                    {
-                        hasHole = true;
-                    }
-                    else
-                    {
-                        hasVisible = true;
-                    }
-                }
-            }
-        });
-        return hasHole && hasVisible;
+            hasHole |= pixels[offset] == 0;
+            hasVisible |= pixels[offset] != 0;
+            if (hasHole && hasVisible) return true;
+        }
+        return false;
     }
 
-    private static (bool HasOpaque, bool HasStp) FindRuntimePaletteMarkers(Image<Rgba32> image)
+    private static (bool HasOpaque, bool HasStp) FindRuntimePaletteMarkers(ReadOnlySpan<byte> pixels)
     {
         var hasOpaque = false;
         var hasStp = false;
-        image.ProcessPixelRows(accessor =>
+        for (var offset = 3; offset < pixels.Length; offset += 4)
         {
-            for (var y = 0; y < accessor.Height && !(hasOpaque && hasStp); y++)
-            {
-                var row = accessor.GetRowSpan(y);
-                for (var x = 0; x < row.Length; x++)
-                {
-                    hasOpaque |= row[x].A == Ps1TextureDecoder.RuntimeOpaqueAlpha;
-                    hasStp |= row[x].A == Ps1TextureDecoder.RuntimeSemiTransparencyAlpha;
-                    if (hasOpaque && hasStp)
-                    {
-                        break;
-                    }
-                }
-            }
-        });
+            hasOpaque |= pixels[offset] == Ps1TextureDecoder.RuntimeOpaqueAlpha;
+            hasStp |= pixels[offset] == Ps1TextureDecoder.RuntimeSemiTransparencyAlpha;
+            if (hasOpaque && hasStp) break;
+        }
         return (hasOpaque, hasStp);
     }
 
     private static (byte[] Bytes, bool HasAlpha) NormalizeOpaquePs1Texture(byte[] pngBytes)
     {
-        using var image = Image.Load<Rgba32>(pngBytes);
-        var foundRuntimeMarker = false;
         var hasAlpha = false;
-        image.ProcessPixelRows(accessor =>
+        var encoded = PngExporter.TransformRootRgba8(pngBytes, (_, _, memory) =>
         {
-            for (var y = 0; y < accessor.Height; y++)
+            var pixels = memory.Span;
+            for (var offset = 3; offset < pixels.Length; offset += 4)
             {
-                var row = accessor.GetRowSpan(y);
-                for (var x = 0; x < row.Length; x++)
-                {
-                    ref var pixel = ref row[x];
-                    if (pixel.A == Ps1TextureDecoder.RuntimeOpaqueAlpha ||
-                        pixel.A == Ps1TextureDecoder.RuntimeSemiTransparencyAlpha)
-                    {
-                        pixel.A = byte.MaxValue;
-                        foundRuntimeMarker = true;
-                    }
-                    else if (pixel.A < byte.MaxValue)
-                    {
-                        hasAlpha = true;
-                    }
-                }
+                if (pixels[offset] == Ps1TextureDecoder.RuntimeOpaqueAlpha ||
+                    pixels[offset] == Ps1TextureDecoder.RuntimeSemiTransparencyAlpha)
+                    pixels[offset] = 255;
+                else if (pixels[offset] < 255)
+                    hasAlpha = true;
             }
         });
-
-        if (!foundRuntimeMarker)
-        {
-            return (pngBytes, hasAlpha);
-        }
-
-        using var stream = new MemoryStream();
-        image.SaveAsPng(stream);
-        return (stream.ToArray(), hasAlpha);
+        return (encoded, hasAlpha);
     }
 }

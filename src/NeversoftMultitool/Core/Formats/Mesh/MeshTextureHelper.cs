@@ -1,7 +1,6 @@
 using NeversoftMultitool.Core.Formats.Archives;
 using Pfim;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Mesh;
@@ -146,25 +145,17 @@ internal static class MeshTextureHelper
     /// </summary>
     internal static byte[] ConvertLuminanceToAlpha(byte[] pngBytes)
     {
-        using var img = Image.Load<Rgba32>(pngBytes);
-        img.ProcessPixelRows(accessor =>
+        return PngExporter.TransformRootRgba8(pngBytes, static (_, _, memory) =>
         {
-            for (var y = 0; y < accessor.Height; y++)
+            var pixels = memory.Span;
+            for (var offset = 0; offset < pixels.Length; offset += 4)
             {
-                var row = accessor.GetRowSpan(y);
-                for (var x = 0; x < row.Length; x++)
-                {
-                    ref var pixel = ref row[x];
-                    var lum = (pixel.R * 77 + pixel.G * 150 + pixel.B * 29) >> 8;
-                    var alpha = lum * pixel.A / 255;
-                    pixel = new Rgba32(255, 255, 255, (byte)alpha);
-                }
+                var luminance = (pixels[offset] * 77 + pixels[offset + 1] * 150 + pixels[offset + 2] * 29) >> 8;
+                var alpha = luminance * pixels[offset + 3] / 255;
+                pixels[offset] = pixels[offset + 1] = pixels[offset + 2] = 255;
+                pixels[offset + 3] = (byte)alpha;
             }
         });
-
-        using var ms = new MemoryStream();
-        img.SaveAsPng(ms);
-        return ms.ToArray();
     }
 
     /// <summary>
@@ -174,57 +165,33 @@ internal static class MeshTextureHelper
     /// </summary>
     internal static byte[] ConvertAdditiveBlendTexture(byte[] pngBytes)
     {
-        using var image = Image.Load<Rgba32>(pngBytes);
-        image.ProcessPixelRows(accessor =>
+        return PngExporter.TransformRootRgba8(pngBytes, static (_, _, memory) =>
         {
-            for (var y = 0; y < accessor.Height; y++)
+            var pixels = memory.Span;
+            for (var offset = 0; offset < pixels.Length; offset += 4)
             {
-                var row = accessor.GetRowSpan(y);
-                for (var x = 0; x < row.Length; x++)
+                var maxChannel = Math.Max(pixels[offset], Math.Max(pixels[offset + 1], pixels[offset + 2]));
+                if (maxChannel == 0 || pixels[offset + 3] == 0)
                 {
-                    var p = row[x];
-                    var maxChannel = Math.Max(p.R, Math.Max(p.G, p.B));
-                    if (maxChannel == 0 || p.A == 0)
-                    {
-                        row[x] = new Rgba32(0, 0, 0, 0);
-                        continue;
-                    }
-
-                    var alpha = (byte)(maxChannel * p.A / 255);
-                    row[x] = new Rgba32(
-                        (byte)Math.Min(255, p.R * 255 / maxChannel),
-                        (byte)Math.Min(255, p.G * 255 / maxChannel),
-                        (byte)Math.Min(255, p.B * 255 / maxChannel),
-                        alpha);
+                    pixels.Slice(offset, 4).Clear();
+                    continue;
                 }
+                var alpha = (byte)(maxChannel * pixels[offset + 3] / 255);
+                for (var channel = 0; channel < 3; channel++)
+                    pixels[offset + channel] = (byte)Math.Min(255, pixels[offset + channel] * 255 / maxChannel);
+                pixels[offset + 3] = alpha;
             }
         });
-
-        using var ms = new MemoryStream();
-        image.SaveAsPng(ms);
-        return ms.ToArray();
     }
 
     internal static byte[] ScaleTextureAlpha(byte[] pngBytes, float scale)
     {
-        using var image = Image.Load<Rgba32>(pngBytes);
-        image.ProcessPixelRows(accessor =>
+        return PngExporter.TransformRootRgba8(pngBytes, (_, _, memory) =>
         {
-            for (var y = 0; y < accessor.Height; y++)
-            {
-                var row = accessor.GetRowSpan(y);
-                for (var x = 0; x < row.Length; x++)
-                {
-                    var p = row[x];
-                    var alpha = Math.Clamp((int)MathF.Round(p.A * scale), 0, 255);
-                    row[x] = new Rgba32(p.R, p.G, p.B, (byte)alpha);
-                }
-            }
+            var pixels = memory.Span;
+            for (var offset = 3; offset < pixels.Length; offset += 4)
+                pixels[offset] = (byte)Math.Clamp((int)MathF.Round(pixels[offset] * scale), 0, 255);
         });
-
-        using var ms = new MemoryStream();
-        image.SaveAsPng(ms);
-        return ms.ToArray();
     }
 
     /// <summary>
@@ -236,39 +203,24 @@ internal static class MeshTextureHelper
     /// <returns>Processed PNG bytes and whether the texture has any alpha content.</returns>
     internal static (byte[] Bytes, bool HasAlpha) ApplyColorKey(byte[] pngBytes)
     {
-        using var img = Image.Load<Rgba32>(pngBytes);
-        var (hasMagenta, hasExistingAlpha) = ScanForColorKey(img);
-
-        if (!hasMagenta)
+        var hasAlpha = false;
+        var encoded = PngExporter.TransformRootRgba8(pngBytes, (_, _, memory) =>
         {
-            return (pngBytes, hasExistingAlpha);
-        }
-
-        // Conversion pass: compute alpha from distance to magenta (255, 0, 255).
-        // Manhattan distance: dist = (255 - R) + G + (255 - B).
-        // Scale ×4 → full opacity at dist ≥ 64, covering the DXT antialiasing zone.
-        img.ProcessPixelRows(accessor =>
-        {
-            for (var y = 0; y < accessor.Height; y++)
+            var pixels = memory.Span;
+            var (hasMagenta, hasExistingAlpha) = ScanForColorKey(pixels);
+            hasAlpha = hasExistingAlpha;
+            if (!hasMagenta) return;
+            hasAlpha = true;
+            // Keep the existing Manhattan-distance antialiasing ramp and authored-alpha multiplier.
+            for (var offset = 0; offset < pixels.Length; offset += 4)
             {
-                var row = accessor.GetRowSpan(y);
-                for (var x = 0; x < row.Length; x++)
-                {
-                    ref var pixel = ref row[x];
-                    var dist = 255 - pixel.R + pixel.G + (255 - pixel.B);
-                    var alpha = Math.Clamp(dist * 4, 0, 255);
-                    alpha = Math.Min(alpha, pixel.A);
-
-                    pixel = alpha == 0
-                        ? new Rgba32(0, 0, 0, 0)
-                        : new Rgba32(pixel.R, pixel.G, pixel.B, (byte)alpha);
-                }
+                var distance = 255 - pixels[offset] + pixels[offset + 1] + (255 - pixels[offset + 2]);
+                var alpha = Math.Min(Math.Clamp(distance * 4, 0, 255), pixels[offset + 3]);
+                if (alpha == 0) pixels.Slice(offset, 4).Clear();
+                else pixels[offset + 3] = (byte)alpha;
             }
         });
-
-        using var ms = new MemoryStream();
-        img.SaveAsPng(ms);
-        return (ms.ToArray(), true);
+        return (encoded, hasAlpha);
     }
 
     /// <summary>
@@ -282,70 +234,38 @@ internal static class MeshTextureHelper
         byte[] pngBytes,
         byte[] maskImageBytes)
     {
-        using var image = Image.Load<Rgba32>(pngBytes);
-        using var mask = Image.Load<Rgba32>(maskImageBytes);
-        if (image.Width != mask.Width || image.Height != mask.Height)
-        {
-            return (pngBytes, false);
-        }
-
-        var maskWidth = mask.Width;
-        var maskPixels = new Rgba32[maskWidth * mask.Height];
-        mask.CopyPixelDataTo(maskPixels);
         var applied = false;
-        image.ProcessPixelRows(accessor =>
+        var encoded = PngExporter.TransformRootRgba8(pngBytes, (width, height, memory) =>
         {
-            for (var y = 0; y < accessor.Height; y++)
+            if (!ImageFrameDecoder.TryDetectFormat(maskImageBytes, out var format))
+                throw new InvalidDataException("The external texture mask has no recognized image format.");
+            using var input = new MemoryStream(maskImageBytes, writable: false);
+            var mask = ImageFrameDecoder.DecodeFirstFrame(input, format!, validateCompleteImage: true, skipMetadata: false);
+            if (width != mask.Width || height != mask.Height) return;
+            var pixels = memory.Span;
+            var maskPixels = mask.Pixels.Span;
+            for (var offset = 0; offset < pixels.Length; offset += 4)
             {
-                var row = accessor.GetRowSpan(y);
-                var maskRow = maskPixels.AsSpan(y * maskWidth, maskWidth);
-                for (var x = 0; x < row.Length; x++)
-                {
-                    var key = maskRow[x];
-                    if (key.R != 255 || key.G != 0 || key.B != 255)
-                    {
-                        continue;
-                    }
-
-                    row[x] = new Rgba32(0, 0, 0, 0);
-                    applied = true;
-                }
+                if (maskPixels[offset] != 255 || maskPixels[offset + 1] != 0 || maskPixels[offset + 2] != 255)
+                    continue;
+                pixels.Slice(offset, 4).Clear();
+                applied = true;
             }
         });
-
-        if (!applied)
-        {
-            return (pngBytes, false);
-        }
-
-        using var ms = new MemoryStream();
-        image.SaveAsPng(ms);
-        return (ms.ToArray(), true);
+        return (encoded, applied);
     }
 
     /// <summary>Scans an image for exact magenta pixels and any existing alpha content.</summary>
-    private static (bool HasMagenta, bool HasExistingAlpha) ScanForColorKey(Image<Rgba32> img)
+    private static (bool HasMagenta, bool HasExistingAlpha) ScanForColorKey(ReadOnlySpan<byte> pixels)
     {
-        var hasMagenta = false;
         var hasExistingAlpha = false;
-        img.ProcessPixelRows(accessor =>
+        for (var offset = 0; offset < pixels.Length; offset += 4)
         {
-            for (var y = 0; y < accessor.Height && !hasMagenta; y++)
-            {
-                var row = accessor.GetRowSpan(y);
-                foreach (var pixel in row)
-                {
-                    hasExistingAlpha |= pixel.A < 255;
-                    if (pixel is { R: 255, G: 0, B: 255 })
-                    {
-                        hasMagenta = true;
-                        break;
-                    }
-                }
-            }
-        });
-
-        return (hasMagenta, hasExistingAlpha);
+            hasExistingAlpha |= pixels[offset + 3] < 255;
+            if (pixels[offset] == 255 && pixels[offset + 1] == 0 && pixels[offset + 2] == 255)
+                return (true, hasExistingAlpha);
+        }
+        return (false, hasExistingAlpha);
     }
 
     /// <summary>
@@ -356,24 +276,19 @@ internal static class MeshTextureHelper
     /// </summary>
     internal static byte[] ConvertBlendTexture(byte[] pngBytes, byte r, byte g, byte b)
     {
-        using var image = Image.Load<Rgba32>(pngBytes);
-        image.ProcessPixelRows(accessor =>
+        return PngExporter.TransformRootRgba8(pngBytes, (_, _, memory) =>
         {
-            for (var y = 0; y < accessor.Height; y++)
+            var pixels = memory.Span;
+            for (var offset = 0; offset < pixels.Length; offset += 4)
             {
-                var row = accessor.GetRowSpan(y);
-                for (var x = 0; x < row.Length; x++)
-                {
-                    var p = row[x];
-                    var luminance = Math.Max(p.R, Math.Max(p.G, p.B));
-                    row[x] = new Rgba32(r, g, b, (byte)(luminance * p.A / 255));
-                }
+                var luminance = Math.Max(pixels[offset], Math.Max(pixels[offset + 1], pixels[offset + 2]));
+                var alpha = (byte)(luminance * pixels[offset + 3] / 255);
+                pixels[offset] = r;
+                pixels[offset + 1] = g;
+                pixels[offset + 2] = b;
+                pixels[offset + 3] = alpha;
             }
         });
-
-        using var ms = new MemoryStream();
-        image.SaveAsPng(ms);
-        return ms.ToArray();
     }
 
     internal static string? FindCompanionFile(string directory, string stem, string extension)
@@ -426,8 +341,6 @@ internal static class MeshTextureHelper
 
     private static (byte[] Bytes, bool HasAlpha)? EncodePfimToPng(IImage image)
     {
-        using var ms = new MemoryStream();
-
         if (image.Format == ImageFormat.Rgba32)
         {
             // Check if any pixel actually has non-opaque alpha (BGRA layout: alpha at offset 3)
@@ -447,18 +360,33 @@ internal static class MeshTextureHelper
                 }
             }
 
-            using var img = Image.LoadPixelData<Bgra32>(image.Data, image.Width, image.Height);
-            img.SaveAsPng(ms);
-            return (ms.ToArray(), hasAlpha);
+            return (EncodePackedPfimPixels(image, 4), hasAlpha);
         }
 
         if (image.Format == ImageFormat.Rgb24)
         {
-            using var img = Image.LoadPixelData<Bgr24>(image.Data, image.Width, image.Height);
-            img.SaveAsPng(ms);
-            return (ms.ToArray(), false);
+            return (EncodePackedPfimPixels(image, 3), false);
         }
 
         return null;
     }
+
+    /// <summary>Preserves the former packed BGR/BGRA pixel import; the separate advisory alpha scan still uses source stride.</summary>
+    private static byte[] EncodePackedPfimPixels(IImage image, int sourcePixelBytes)
+    {
+        var count = checked(image.Width * image.Height);
+        var source = image.Data.AsSpan(0, checked(count * sourcePixelBytes));
+        var pixels = new byte[checked(count * 4)];
+        for (var index = 0; index < count; index++)
+        {
+            var input = index * sourcePixelBytes;
+            var output = index * 4;
+            pixels[output] = source[input + 2];
+            pixels[output + 1] = source[input + 1];
+            pixels[output + 2] = source[input];
+            pixels[output + 3] = sourcePixelBytes == 4 ? source[input + 3] : (byte)255;
+        }
+        return PngExporter.Encode(new DecodedImage(image.Width, image.Height, pixels));
+    }
+
 }

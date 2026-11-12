@@ -1,11 +1,10 @@
+using Slfx77.Multitool.Core.Media;
 using System.CommandLine;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -171,12 +170,11 @@ public static class GbcTextCommand
                 planned.Add((relative, path, kind, content));
             }
 
-            byte[] Png(string path, Image<Rgba32> image, int paletteStyle, int? fontSheet)
+            byte[] Png(string path, DecodedImage image, int paletteStyle, int? fontSheet)
             {
-                using (image)
                 {
                     var pixels = new byte[image.Width * image.Height * 4];
-                    image.CopyPixelDataTo(pixels);
+                    image.Pixels.Span.CopyTo(pixels);
                     var png = ImageWriter.WritePngToMemory(image.Width, image.Height, pixels);
                     rasters.Add(new Raster(path, image.Width, image.Height, Hash(pixels), paletteStyle, fontSheet));
                     return png;

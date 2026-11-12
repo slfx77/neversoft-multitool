@@ -14,8 +14,8 @@ public sealed class GbcSpritePlaneTests(TestPaths paths)
         var bankOne = 0;
         foreach (var row in golden.RootElement.GetProperty("native").EnumerateArray())
         {
-            using var image = GbcSpritePlane.Render(Bytes(row, "hardwareOamHex"), Bytes(row, "vramHex"),
-                Bytes(row, "objectPaletteHex"), TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(GbcSpritePlane.Render(Bytes(row, "hardwareOamHex"), Bytes(row, "vramHex"),
+                Bytes(row, "objectPaletteHex"), TestContext.Current.CancellationToken));
             var rgba = new byte[160 * 144 * 4];
             image.CopyPixelDataTo(rgba);
             Assert.Equal(row.GetProperty("spritePlaneRgbaSha256").GetString(), Hash(rgba));
@@ -44,8 +44,8 @@ public sealed class GbcSpritePlaneTests(TestPaths paths)
         var count = 0;
         foreach (var row in synthetic.GetProperty("cases").EnumerateArray())
         {
-            using var image = GbcSpritePlane.Render(Bytes(row, "hardwareOamHex"), vram, palette,
-                TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(GbcSpritePlane.Render(Bytes(row, "hardwareOamHex"), vram, palette,
+                TestContext.Current.CancellationToken));
             var rgba = new byte[160 * 144 * 4];
             image.CopyPixelDataTo(rgba);
             Assert.Equal(row.GetProperty("rgbaSha256").GetString(), Hash(rgba));

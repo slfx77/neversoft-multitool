@@ -1,7 +1,6 @@
+using Slfx77.Multitool.Core.Media;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -353,12 +352,12 @@ public sealed class GbcThps3SpriteCatalog
         return new GbcThps3SpriteCatalog(snapshot, token);
     }
 
-    public Image<Rgba32> RenderFrame(int contextIndex, int frameIndex, CancellationToken token = default)
+    public DecodedImage RenderFrame(int contextIndex, int frameIndex, CancellationToken token = default)
     {
         return RenderFrameTransformed(contextIndex, frameIndex, token: token);
     }
 
-    public Image<Rgba32> RenderFrameTransformed(int contextIndex, int frameIndex, byte flip = 0,
+    public DecodedImage RenderFrameTransformed(int contextIndex, int frameIndex, byte flip = 0,
         int? characterIndex = null, int? menuLevelIndex = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
@@ -368,50 +367,43 @@ public sealed class GbcThps3SpriteCatalog
         var palette = PaletteBytes(contextIndex, characterIndex, menuLevelIndex);
         var template = frame.Reference.Template!;
         var art = _art[(contextIndex, frameIndex)];
-        var image = new Image<Rgba32>(layout.PixelWidth, layout.PixelHeight);
-        try
+        var imagePixels = new byte[checked((layout.PixelWidth) * (layout.PixelHeight) * 4)];
+        var image = new DecodedImage(layout.PixelWidth, layout.PixelHeight, imagePixels);
+        Span<byte> indices = stackalloc byte[128];
+        Span<(byte R, byte G, byte B, byte A)> colors = stackalloc (byte, byte, byte, byte)[8];
+        for (var color = 0; color < palette.Length / 2; color++)
         {
-            Span<byte> indices = stackalloc byte[128];
-            Span<Rgba32> colors = stackalloc Rgba32[8];
-            for (var color = 0; color < palette.Length / 2; color++)
+            colors[color] =
+                GbcGraphics.DecodeColor(BinaryPrimitives.ReadUInt16LittleEndian(palette.AsSpan(color * 2, 2)));
+        }
+        // Preserve original order for one isolated object. Native 166B
+        // reverses spans only for larger multi-object display batches.
+        for (var pieceIndex = 0; pieceIndex < template.Pieces.Count; pieceIndex++)
+        {
+            token.ThrowIfCancellationRequested();
+            var piece = template.Pieces[pieceIndex];
+            var left = ((flip & 32) != 0 ? 24 - piece.SignedX : piece.SignedX) - layout.PixelOriginOffsetX;
+            var top = ((flip & 64) != 0 ? piece.Y ^ 16 : piece.Y) - layout.PixelOriginOffsetY;
+            GbcGraphics.DecodeTile(art.AsSpan(pieceIndex * 32, 16), indices[..64]);
+            GbcGraphics.DecodeTile(art.AsSpan(pieceIndex * 32 + 16, 16), indices[64..]);
+            for (var y = 0; y < 16; y++)
             {
-                colors[color] =
-                    GbcGraphics.DecodeColor(BinaryPrimitives.ReadUInt16LittleEndian(palette.AsSpan(color * 2, 2)));
-            }
-            // Preserve original order for one isolated object. Native 166B
-            // reverses spans only for larger multi-object display batches.
-            for (var pieceIndex = 0; pieceIndex < template.Pieces.Count; pieceIndex++)
-            {
-                token.ThrowIfCancellationRequested();
-                var piece = template.Pieces[pieceIndex];
-                var left = ((flip & 32) != 0 ? 24 - piece.SignedX : piece.SignedX) - layout.PixelOriginOffsetX;
-                var top = ((flip & 64) != 0 ? piece.Y ^ 16 : piece.Y) - layout.PixelOriginOffsetY;
-                GbcGraphics.DecodeTile(art.AsSpan(pieceIndex * 32, 16), indices[..64]);
-                GbcGraphics.DecodeTile(art.AsSpan(pieceIndex * 32 + 16, 16), indices[64..]);
-                for (var y = 0; y < 16; y++)
+                for (var x = 0; x < 8; x++)
                 {
-                    for (var x = 0; x < 8; x++)
+                    var sy = (flip & 64) != 0 ? 15 - y : y;
+                    var sx = (flip & 32) != 0 ? 7 - x : x;
+                    var color = indices[sy * 8 + sx];
+                    if (color == 0 || imagePixels[((top + y) * image.Width + left + x) * 4 + 3] != 0)
                     {
-                        var sy = (flip & 64) != 0 ? 15 - y : y;
-                        var sx = (flip & 32) != 0 ? 7 - x : x;
-                        var color = indices[sy * 8 + sx];
-                        if (color == 0 || image[left + x, top + y].A != 0)
-                        {
-                            continue;
-                        }
-
-                        image[left + x, top + y] = colors[piece.PaletteIndex * 4 + color];
+                        continue;
                     }
+
+                    GbcGraphics.WriteColor(imagePixels.AsSpan(((top + y) * image.Width + left + x) * 4, 4), colors[piece.PaletteIndex * 4 + color]);
                 }
             }
+        }
 
-            return image;
-        }
-        catch
-        {
-            image.Dispose();
-            throw;
-        }
+        return image;
     }
 
     public Layout GetLayout(int contextIndex, int frameIndex, byte flip = 0)

@@ -23,11 +23,11 @@ public sealed partial class GbcThps3LevelCatalogTests(TestPaths paths)
             Assert.Equal(expected.GetProperty("pixelWidth").GetInt32(), level.PixelWidth);
             Assert.Equal(expected.GetProperty("pixelHeight").GetInt32(), level.PixelHeight);
             Assert.Equal(expected.GetProperty("tileCount").GetInt32(), level.TileCount);
-            using var background = catalog.RenderBackground(level.Index, TestContext.Current.CancellationToken);
+            using var background = GbcRasterOracle.Image(catalog.RenderBackground(level.Index, TestContext.Current.CancellationToken));
             Assert.Equal(level.PixelWidth, background.Width);
             Assert.Equal(level.PixelHeight, background.Height);
             Assert.Equal(expected.GetProperty("backgroundRgbaSha256").GetString(), Hash(Pixels(background)));
-            using var collision = catalog.RenderCollisionDiagnostic(level.Index, TestContext.Current.CancellationToken);
+            using var collision = GbcRasterOracle.Image(catalog.RenderCollisionDiagnostic(level.Index, TestContext.Current.CancellationToken));
             Assert.Equal(expected.GetProperty("diagnosticRgbaSha256").GetString(), Hash(Pixels(collision)));
         }
     }
@@ -135,7 +135,7 @@ public sealed partial class GbcThps3LevelCatalogTests(TestPaths paths)
     {
         var rom = LoadRom();
         var catalog = GbcThps3LevelCatalog.Load(rom, TestContext.Current.CancellationToken);
-        using var before = catalog.RenderBackground(1, TestContext.Current.CancellationToken);
+        using var before = GbcRasterOracle.Image(catalog.RenderBackground(1, TestContext.Current.CancellationToken));
         var expected = Hash(Pixels(before));
         var mapHash = Hash(LittleEndian(catalog.ReadVisualMap(1)));
         Array.Fill(rom, (byte)0);
@@ -156,7 +156,7 @@ public sealed partial class GbcThps3LevelCatalogTests(TestPaths paths)
             Array.Fill(catalog.ReadDecodedStream(1, slot), (byte)0);
         }
 
-        using var after = catalog.RenderBackground(1, TestContext.Current.CancellationToken);
+        using var after = GbcRasterOracle.Image(catalog.RenderBackground(1, TestContext.Current.CancellationToken));
         Assert.Equal(expected, Hash(Pixels(after)));
         Assert.Equal(mapHash, Hash(LittleEndian(catalog.ReadVisualMap(1))));
     }

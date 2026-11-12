@@ -113,7 +113,7 @@ public sealed class GbcThps2Kind1WidgetCatalogTests(TestPaths paths)
             Assert.Equal(S(expected, "paletteSha256"), Hash(catalog.ReadPalette()));
             Assert.Equal(S(expected, "tileUploadSha256"), Hash(catalog.ReadTileUpload(index)));
             Assert.Equal(S(expected, "normalizedOamSha256"), Hash(catalog.ReadNormalizedOam(index)));
-            using var image = catalog.RenderFrame(index, TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.RenderFrame(index, TestContext.Current.CancellationToken));
             Assert.Equal(I(expected, "width"), image.Width);
             Assert.Equal(I(expected, "height"), image.Height);
             var rgba = Pixels(image);

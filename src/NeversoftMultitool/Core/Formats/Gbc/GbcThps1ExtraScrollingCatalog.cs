@@ -1,7 +1,6 @@
+using Slfx77.Multitool.Core.Media;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using Chunk = NeversoftMultitool.Core.Formats.Gbc.GbcThps1LevelCatalog.Chunk;
 using Evidence = NeversoftMultitool.Core.Formats.Gbc.GbcThps1LevelCatalog.Evidence;
 using Palette = NeversoftMultitool.Core.Formats.Gbc.GbcThps1LevelCatalog.Palette;
@@ -246,22 +245,14 @@ public sealed class GbcThps1ExtraScrollingCatalog
         return new GbcThps1ExtraScrollingCatalog(snapshot, token);
     }
 
-    public Image<Rgba32> RenderBackground(int index, CancellationToken token = default)
+    public DecodedImage RenderBackground(int index, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         var background = GetBackground(index);
         var image = GbcGraphics.RenderTilemap(_vram[index], _tiles[index], _attributes[index], _palettes[index],
             background.WidthTiles, background.HeightTiles, false);
-        try
-        {
-            token.ThrowIfCancellationRequested();
-            return image;
-        }
-        catch
-        {
-            image.Dispose();
-            throw;
-        }
+        token.ThrowIfCancellationRequested();
+        return image;
     }
 
     public byte[] ReadSource(Source source)

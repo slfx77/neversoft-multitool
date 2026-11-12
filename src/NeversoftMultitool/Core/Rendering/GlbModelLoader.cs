@@ -3,8 +3,8 @@ using System.Text.Json.Nodes;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using SharpGLTF.Schema2;
-using SixLabors.ImageSharp.PixelFormats;
-using Image = SixLabors.ImageSharp.Image;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Rendering;
 
@@ -316,11 +316,17 @@ internal static class GlbModelLoader
                     var imgContent = tex.PrimaryImage?.Content;
                     if (imgContent is { Content.IsEmpty: false })
                     {
-                        using var img = Image.Load<Rgba32>(imgContent.Value.Content.Span);
+                        var encoded = imgContent.Value.Content;
+                        if (!ImageFrameDecoder.TryDetectFormat(encoded.Span, out var format))
+                        {
+                            throw new InvalidDataException("The embedded GLB texture is not a supported image.");
+                        }
+                        using var input = new BorrowedMemoryReadStream(encoded);
+                        var img = ImageFrameDecoder.DecodeFirstFrame(input, format!,
+                            validateCompleteImage: true, skipMetadata: false);
                         textureWidth = img.Width;
                         textureHeight = img.Height;
-                        textureData = new byte[textureWidth * textureHeight * 4];
-                        img.CopyPixelDataTo(textureData);
+                        textureData = img.Pixels.ToArray();
                     }
                 }
             }

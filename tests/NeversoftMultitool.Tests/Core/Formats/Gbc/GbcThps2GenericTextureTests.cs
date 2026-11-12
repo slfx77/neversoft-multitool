@@ -91,7 +91,7 @@ public sealed class GbcThps2GenericTextureTests(TestPaths paths)
                 Assert.Contains("original OAM object anchor", entry.CoordinatePolicy);
             }
 
-            using var image = catalog.Render(entry.Index, TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.Render(entry.Index, TestContext.Current.CancellationToken));
             Assert.Equal(raster.GetProperty("width").GetInt32(), image.Width);
             Assert.Equal(raster.GetProperty("height").GetInt32(), image.Height);
             Assert.Equal(entry.Width, image.Width);

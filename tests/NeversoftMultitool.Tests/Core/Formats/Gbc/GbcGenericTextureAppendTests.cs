@@ -79,7 +79,7 @@ public sealed class GbcGenericTextureAppendTests(TestPaths paths)
             Assert.Equal(8 - left, entry.ObjectAnchorX);
             Assert.Equal(16 - top, entry.ObjectAnchorY);
             Assert.Contains("original OAM object anchor", entry.CoordinatePolicy);
-            using var image = catalog.Render(entry.Index, TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.Render(entry.Index, TestContext.Current.CancellationToken));
             Assert.Equal(bounds.GetProperty("width").GetInt32(), image.Width);
             Assert.Equal(bounds.GetProperty("height").GetInt32(), image.Height);
             Assert.Equal(entry.Width, image.Width);

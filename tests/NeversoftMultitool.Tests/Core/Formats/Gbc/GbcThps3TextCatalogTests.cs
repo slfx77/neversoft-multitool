@@ -24,7 +24,7 @@ public sealed class GbcThps3TextCatalogTests(TestPaths paths)
                 catalog.ReadGlyphSource(sheet, code));
             foreach (var raster in row.GetProperty("rasters").EnumerateArray())
             {
-                using var image = catalog.RenderGlyph(sheet, code, raster.GetProperty("style").GetInt32(), TestContext.Current.CancellationToken);
+                using var image = GbcRasterOracle.Image(catalog.RenderGlyph(sheet, code, raster.GetProperty("style").GetInt32(), TestContext.Current.CancellationToken));
                 Assert.Equal(8, image.Width);
                 Assert.Equal(8, image.Height);
                 Assert.Equal(raster.GetProperty("rgbaSha256").GetString(), PixelHash(image));
@@ -83,7 +83,7 @@ public sealed class GbcThps3TextCatalogTests(TestPaths paths)
                     Assert.Equal(raster.GetProperty("pixelOriginOffsetY").GetInt32(), layout.PixelOriginOffsetY);
                     Assert.Equal(raster.GetProperty("objectAnchorX").GetInt32(), layout.ObjectAnchorX);
                     Assert.Equal(raster.GetProperty("objectAnchorY").GetInt32(), layout.ObjectAnchorY);
-                    using var image = catalog.RenderComposition(composition, flip, TestContext.Current.CancellationToken);
+                    using var image = GbcRasterOracle.Image(catalog.RenderComposition(composition, flip, TestContext.Current.CancellationToken));
                     Assert.Equal(raster.GetProperty("rgbaSha256").GetString(), PixelHash(image));
                     count++;
                 }
@@ -102,7 +102,7 @@ public sealed class GbcThps3TextCatalogTests(TestPaths paths)
         {
             for (var style = 0; style < 4; style++)
             {
-                using var atlas = catalog.RenderAtlas(sheet, style, TestContext.Current.CancellationToken);
+                using var atlas = GbcRasterOracle.Image(catalog.RenderAtlas(sheet, style, TestContext.Current.CancellationToken));
                 Assert.Equal((64, 64), (atlas.Width, atlas.Height));
                 for (var index = 0; index < 64; index++)
                 {

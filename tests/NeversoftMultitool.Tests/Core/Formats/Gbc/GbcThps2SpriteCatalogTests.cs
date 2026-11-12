@@ -39,7 +39,7 @@ public sealed class GbcThps2SpriteCatalogTests(TestPaths paths)
                 Assert.Equal(-frame.PixelOriginOffsetY, frame.ObjectAnchorY);
                 Assert.Equal(32, frame.PixelWidth);
                 Assert.Equal(32, frame.PixelHeight);
-                using var image = catalog.RenderFrame(context.Index, frame.Index, token: TestContext.Current.CancellationToken);
+                using var image = GbcRasterOracle.Image(catalog.RenderFrame(context.Index, frame.Index, token: TestContext.Current.CancellationToken));
                 Assert.Equal(reference.GetProperty("rgbaSha256").GetString(), Hash(Pixels(image)));
                 count++;
             }
@@ -208,7 +208,7 @@ public sealed class GbcThps2SpriteCatalogTests(TestPaths paths)
         Assert.Equal(104, alternates.GetArrayLength());
         foreach (var frame in alternates.EnumerateArray())
         {
-            using var image = catalog.RenderFrame(frame.GetProperty("contextIndex").GetInt32(), frame.GetProperty("frameIndex").GetInt32(), frame.GetProperty("clothingIndex").GetInt32(), TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.RenderFrame(frame.GetProperty("contextIndex").GetInt32(), frame.GetProperty("frameIndex").GetInt32(), frame.GetProperty("clothingIndex").GetInt32(), TestContext.Current.CancellationToken));
             Assert.Equal(frame.GetProperty("rgbaSha256").GetString(), Hash(Pixels(image)));
         }
     }
@@ -276,7 +276,7 @@ public sealed class GbcThps2SpriteCatalogTests(TestPaths paths)
                 Hash(catalog.ReadDecodedArt(context, frame)));
             Assert.Equal(capture.GetProperty("nativePaletteSha256").GetString(),
                 Hash(catalog.ReadPalette(catalog.Contexts[context].CharacterIndex)));
-            using var image = catalog.RenderFrame(context, frame, token: TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.RenderFrame(context, frame, token: TestContext.Current.CancellationToken));
             using var opaque = new MemoryStream();
             for (var y = 0; y < image.Height; y++)
             {
@@ -318,7 +318,7 @@ public sealed class GbcThps2SpriteCatalogTests(TestPaths paths)
         Assert.Throws<InvalidDataException>(() => GbcThps2SpriteCatalog.Load([], TestContext.Current.CancellationToken));
         var rom = LoadRom();
         var catalog = GbcThps2SpriteCatalog.Load(rom, TestContext.Current.CancellationToken);
-        using var before = catalog.RenderFrame(1, 0, token: TestContext.Current.CancellationToken);
+        using var before = GbcRasterOracle.Image(catalog.RenderFrame(1, 0, token: TestContext.Current.CancellationToken));
         var hash = Hash(Pixels(before));
         var unregistered = new GbcThps2SpriteCatalog.Source(0, 0x100, 0x100, 4, Hash(rom.AsSpan(0x100, 4).ToArray()));
         Assert.Throws<ArgumentException>(() => catalog.ReadSource(unregistered));
@@ -338,7 +338,7 @@ public sealed class GbcThps2SpriteCatalogTests(TestPaths paths)
             Array.Fill(copy, (byte)0);
         }
 
-        using var after = catalog.RenderFrame(1, 0, token: TestContext.Current.CancellationToken);
+        using var after = GbcRasterOracle.Image(catalog.RenderFrame(1, 0, token: TestContext.Current.CancellationToken));
         Assert.Equal(hash, Hash(Pixels(after)));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderFrame(-1, 0, token: TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderFrame(52, 0, token: TestContext.Current.CancellationToken));

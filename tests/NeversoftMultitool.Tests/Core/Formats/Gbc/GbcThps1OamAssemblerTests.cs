@@ -125,7 +125,7 @@ public sealed class GbcThps1OamAssemblerTests(TestPaths paths)
             var expected = row.GetProperty("expected");
             var pixels = SparsePixels(expected);
             Assert.Equal(S(expected, "rgbaSha256"), Hash(pixels));
-            using var image = Oam.RenderOam(oam, vram, palette, TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(Oam.RenderOam(oam, vram, palette, TestContext.Current.CancellationToken));
             Assert.Equal(160, image.Width);
             Assert.Equal(144, image.Height);
             var actual = new byte[160 * 144 * 4];

@@ -5,7 +5,6 @@ using System.Text.Json;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
-using SixLabors.ImageSharp;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -136,11 +135,11 @@ public static class GbcLevelsCommand
                 Add(path, kind, index, null, () =>
                 {
                     token.ThrowIfCancellationRequested();
-                    using var image = collision
+                    var image = collision
                         ? catalog.RenderCollisionDiagnostic(index, token)
                         : catalog.RenderBackground(index, token);
                     var rgba = new byte[image.Width * image.Height * 4];
-                    image.CopyPixelDataTo(rgba);
+                    image.Pixels.Span.CopyTo(rgba);
                     var png = ImageWriter.WritePngToMemory(image.Width, image.Height, rgba);
                     rasters.Add(new Raster(index, kind, path, image.Width, image.Height, Hash(rgba), Hash(png)));
                     return png;

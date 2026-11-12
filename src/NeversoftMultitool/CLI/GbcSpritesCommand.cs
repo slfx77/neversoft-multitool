@@ -4,7 +4,6 @@ using System.Text.Json;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
-using SixLabors.ImageSharp;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -292,9 +291,9 @@ public static class GbcSpritesCommand
                 selectedCount++;
                 files.Add(new Planned(path, "authoredBodyFrame", () =>
                 {
-                    using var image = catalog.RenderFrame(context.Index, frame.Index, selection.ClothingIndex, token);
+                    var image = catalog.RenderFrame(context.Index, frame.Index, selection.ClothingIndex, token);
                     var rgba = new byte[image.Width * image.Height * 4];
-                    image.CopyPixelDataTo(rgba);
+                    image.Pixels.Span.CopyTo(rgba);
                     var png = ImageWriter.WritePngToMemory(image.Width, image.Height, rgba);
                     rasters.Add(new Raster(context.Index, frame.Index, selection.ClothingIndex, path, image.Width,
                         image.Height,

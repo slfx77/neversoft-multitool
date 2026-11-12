@@ -160,7 +160,7 @@ public sealed class GbcThps2Kind1MenuCatalogTests(TestPaths paths)
             Assert.Equal(original[..used], oam[..used]);
             Assert.Equal(Convert.FromHexString(S(call, "beforeOamHex"))[used..], original[used..]);
             for (var p = used; p < 160; p += 4) Assert.Equal(new byte[] { 240, 0, 0, 0 }, oam[p..(p + 4)]);
-            using var image = catalog.RenderFrame(index, TestContext.Current.CancellationToken);
+            using var image = GbcRasterOracle.Image(catalog.RenderFrame(index, TestContext.Current.CancellationToken));
             Assert.Equal((I(raster, "width"), I(raster, "height")), (image.Width, image.Height));
             var rgba = new byte[image.Width * image.Height * 4];
             image.CopyPixelDataTo(rgba);

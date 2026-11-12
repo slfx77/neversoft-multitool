@@ -1,7 +1,6 @@
+using Slfx77.Multitool.Core.Media;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -196,28 +195,22 @@ public sealed class GbcThps1GenericSpriteCatalog
         GetFrame(frameIndex);
         return (byte[])_oam[frameIndex].Clone();
     }
-    public Image<Rgba32> RenderFrame(int frameIndex, CancellationToken token = default)
+    public DecodedImage RenderFrame(int frameIndex, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         var frame = GetFrame(frameIndex);
         var vram = new byte[16384];
         _sources[TileSource].CopyTo(vram, 0x4C0);
-        using var plane = GbcSpritePlane.Render(_oam[frameIndex], vram, _palette, token);
-        var output = new Image<Rgba32>(frame.SourceBounds.Width, frame.SourceBounds.Height);
-        try
+        var plane = GbcSpritePlane.Render(_oam[frameIndex], vram, _palette, token);
+        var outputPixels = new byte[checked((frame.SourceBounds.Width) * (frame.SourceBounds.Height) * 4)];
+        var output = new DecodedImage(frame.SourceBounds.Width, frame.SourceBounds.Height, outputPixels);
+        for (var y = 0; y < output.Height; y++)
         {
-            for (var y = 0; y < output.Height; y++)
-            {
-                token.ThrowIfCancellationRequested();
-                for (var x = 0; x < output.Width; x++) output[x, y] = plane[x, y];
-            }
-            return output;
+            token.ThrowIfCancellationRequested();
+            plane.Pixels.Span.Slice(y * plane.Width * 4, plane.Width * 4).Slice(0, output.Width * 4)
+                .CopyTo(outputPixels.AsSpan(y * output.Width * 4));
         }
-        catch
-        {
-            output.Dispose();
-            throw;
-        }
+        return output;
     }
     private Source Add(byte[] rom, int offset, int count)
     {

@@ -1,5 +1,4 @@
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -206,7 +205,7 @@ public static class GbcThps1OamAssembler
     }
 
     /// <summary>Renders the explicitly supplied OAM bytes under RasterPolicy; it does not choose shadow freshness.</summary>
-    public static Image<Rgba32> RenderOam(ReadOnlySpan<byte> oam, ReadOnlySpan<byte> vram,
+    public static DecodedImage RenderOam(ReadOnlySpan<byte> oam, ReadOnlySpan<byte> vram,
         ReadOnlySpan<byte> objectPalettes, CancellationToken token = default)
     {
         return GbcSpritePlane.Render(oam, vram, objectPalettes, token);

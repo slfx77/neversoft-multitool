@@ -24,7 +24,7 @@ public sealed class GbcLevelRegionTests(TestPaths paths)
         var rom = await LoadRomAsync("Tony Hawk's Pro Skater (2000-3, GBC - Final)", 1048576, token);
         var catalog = GbcThps1LevelCatalog.Load(rom, token);
         var source = GbcLevel2DSource.LoadLevels(rom, token)[0];
-        using var whole = catalog.RenderBackground(0, token);
+        using var whole = GbcRasterOracle.Image(catalog.RenderBackground(0, token));
         var expected = GoldenHash("GbcThps1Levels.json", "levels", 0, "rgbaSha256");
 
         await AssertRegionsAsync(whole, rom, expected,
@@ -43,7 +43,7 @@ public sealed class GbcLevelRegionTests(TestPaths paths)
         var rom = await LoadRomAsync("Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)", 2097152, token);
         var catalog = GbcThps2LevelCatalog.Load(rom, token);
         var source = GbcLevel2DSource.LoadLevels(rom, token)[2];
-        using var whole = catalog.RenderBackground(2, token);
+        using var whole = GbcRasterOracle.Image(catalog.RenderBackground(2, token));
         var expected = GoldenHash("GbcThps2Levels.json", "stages", 2, "rgbaSha256");
 
         await AssertRegionsAsync(whole, rom, expected,
@@ -63,7 +63,7 @@ public sealed class GbcLevelRegionTests(TestPaths paths)
         var catalog = GbcThps3LevelCatalog.Load(rom, token);
         var source = GbcLevel2DSource.LoadLevels(rom, token)[2];
         var level = catalog.Levels[2];
-        using var whole = catalog.RenderBackground(level.Index, token);
+        using var whole = GbcRasterOracle.Image(catalog.RenderBackground(level.Index, token));
         var expected = GoldenHash("GbcThps3Levels.json", "levels", level.Index, "backgroundRgbaSha256");
         var map = catalog.ReadVisualMap(level.Index);
         var flippedRegions = map.Select((value, index) => (Value: value, Index: index))
