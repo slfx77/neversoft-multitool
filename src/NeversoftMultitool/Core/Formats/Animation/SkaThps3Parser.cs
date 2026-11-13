@@ -98,7 +98,9 @@ internal static class SkaThps3Parser
             Version = version,
             Flags = flags,
             Duration = duration,
-            BoneTracks = tracks
+            BoneTracks = tracks,
+            HasCompleteThps3Payload = rawNumQKeys > 0 &&
+                tStart64 + (long)declaredTKeys * translationRecordSize == data.Length
         };
     }
 

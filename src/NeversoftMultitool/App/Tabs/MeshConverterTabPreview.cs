@@ -164,27 +164,31 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         }
 
         var surfaceClock = PsxNativeColourPulse.HasPresentationClock(document);
-        if (document.Animations.Count != 0 && !surfaceClock) return false;
+        var dffAnimation = expectedEntry.IsRwDff && result.SourceDocument?.NativeSource is
+            RenderWareDffNativeSource { SkaAnimations.Count: > 0 };
+        if (document.Animations.Count != 0 && !surfaceClock && !dffAnimation) return false;
 
         var state = _nativeHost.View.Snapshot;
         if (state.State != NativeSceneViewState.Presented || !state.CanCapture || !state.IsSourceCurrent ||
             state.Failure is not null || state.RetainedCleanupFailures != 0 ||
             !ReferenceEquals(state.Document, document) || state.SceneIndex is not { } sceneIndex ||
             (uint)sceneIndex >= (uint)document.Scenes.Count ||
-            (!surfaceClock && (state.ClipIndex is not null || state.IsPlaying)) ||
+            (!surfaceClock && !dffAnimation && (state.ClipIndex is not null || state.IsPlaying)) ||
             state.AnimationTimeline is not null || !_native.IsCurrent(result, request.Snapshot, state.RequestIdentity))
         {
             return false;
         }
 
         var captureState = _nativeHost.View.CaptureState();
-        if (captureState.SceneIndex != sceneIndex || !PsxNativeColourPulse.CanCapture(document, captureState))
+        if (captureState.SceneIndex != sceneIndex ||
+            (!PsxNativeColourPulse.CanCapture(document, captureState) &&
+             !DffSkaAnimationAdmission.CanCapture(result.SourceDocument, document, captureState)))
         {
             return false;
         }
 
         source = new MeshNativePngCaptureSource(document, captureState, name, originalSource.AcquireLease,
-            result.DrawRouteFactory);
+            result.DrawRouteFactory, animationSource: result.SourceDocument);
         return true;
     }
 
@@ -416,6 +420,19 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 $"{character.FormatDisplay} | {animation.DisplayName} | {animation.DurationSec:0.00} s | 0 triangles");
         }
         string? unsupportedReason = null;
+        if (preferNative && character.IsRwDff &&
+            MeshConverterTabFileConverter.GetNativeSourceIdentity(character) is { } dffIdentity &&
+            DffSkinnedSceneAdapter.TryAdaptForNativePreview(document, dffIdentity,
+                out var dffScene, out unsupportedReason, token))
+        {
+            return new MeshPreviewResult(null, document.TriangleCount, document.VisibilityGroups.ToArray(),
+                "Preview build returned no geometry.",
+                $"{character.FormatDisplay} | {animation.DisplayName} | {document.TriangleCount:N0} triangles")
+            {
+                SharedScene = dffScene,
+                SourceDocument = document
+            };
+        }
         if (preferNative && character.IsGbaModel &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(character) is { } sourceIdentity)
         {

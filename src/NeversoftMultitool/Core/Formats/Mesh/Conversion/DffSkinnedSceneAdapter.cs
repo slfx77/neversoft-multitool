@@ -7,8 +7,8 @@ using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Maps source-complete DFF rest skins sharing one palette to the existing native scene contracts.</summary>
-/// <remarks>Clips, morphs, differing atomic palettes and repaired skin domains retain compatibility. All four
+/// <summary>Maps source-complete DFF skins and admitted THPS3 clips to the existing native scene contracts.</summary>
+/// <remarks>Unsupported clips, morphs, differing atomic palettes and repaired skin domains retain compatibility. All four
 /// original influence slots and inverse binds are copied without normalization or palette remapping.</remarks>
 internal static class DffSkinnedSceneAdapter
 {
@@ -50,7 +50,8 @@ internal static class DffSkinnedSceneAdapter
         {
             return "DFF rest skin preview requires the original single mesh and palette binding.";
         }
-        return DffSkinSourceAdmission.Check(document, source.Clump, token);
+        return DffSkinSourceAdmission.Check(document, source.Clump, token)
+            ?? DffSkaAnimationAdmission.Check(document, source, token);
     }
 
     /// <summary>Copies every original influence slot without sorting, pruning or normalizing weights.</summary>
@@ -103,8 +104,19 @@ internal static class DffSkinnedSceneAdapter
         {
             token.ThrowIfCancellationRequested();
             var bone = skeleton.Bones[index];
-            nodes[firstJoint + index] = new SceneNode(bone.Name, bone.LocalTransform, children[index + 1],
-                extrasJson: string.Create(CultureInfo.InvariantCulture, $"{{\"neversoftNativeBoneId\":{bone.NativeChecksum}}}"));
+            var extras = string.Create(CultureInfo.InvariantCulture, $"{{\"neversoftNativeBoneId\":{bone.NativeChecksum}}}");
+            if (document.Animations.Count == 0)
+                nodes[firstJoint + index] = new SceneNode(bone.Name, bone.LocalTransform, children[index + 1],
+                    extrasJson: extras);
+            else
+            {
+                // THPS3 replaces the complete Q/T slots. Preserve rest exactly without decomposing scale or shear.
+                var slot = bone.LocalTransform;
+                slot.Translation = Vector3.Zero;
+                nodes[firstJoint + index] = new SceneNode(bone.Name,
+                    new SceneLinearTrs(bone.LocalTransform.Translation, slot, Vector3.One), children[index + 1],
+                    extrasJson: extras);
+            }
         }
         var definitions = scenes.Select(scene => new SceneDefinition(scene.Name, scene.RootNodeIndices.Append(root))).ToArray();
         var skin = new SceneSkin(skeleton.Name, Enumerable.Range(firstJoint, skeleton.Bones.Count),

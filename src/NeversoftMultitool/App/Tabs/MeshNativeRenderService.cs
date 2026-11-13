@@ -2,6 +2,7 @@ using System.Numerics;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using Slfx77.Multitool.Core.Media;
@@ -29,6 +30,12 @@ internal static class MeshNativeRenderService
         Exception? failure = null;
         try
         {
+            if (options.AnimationPath is { } animationPath)
+            {
+                // Keep the selected original SKA read-shared through native retirement, just like the mesh.
+                inputs = new MediaInputOwner(new ExploreArchiveOwner(
+                    new FileSystemAssetSource(Path.GetFullPath(animationPath)).OpenRead(cancellationToken)), inputs);
+            }
             var outputDirectory = options.Output is null ? Path.GetDirectoryName(path)! : Path.GetFullPath(options.Output);
 #pragma warning disable CA2000 // RenderOwnedAsync accepts the capture; earlier failures retire pendingCapture below, retaining failed cleanup for retry.
             pendingCapture = await PrepareAsync(source, inputs.AcquireLease, options, cancellationToken)
@@ -91,9 +98,11 @@ internal static class MeshNativeRenderService
         {
             throw new NotSupportedException("Native mesh capture accepts static models and admitted placed DDM; other level companions and rebuilt presentations are not admitted.");
         }
-        var result = MeshConverterTabFileConverter.PreparePreview(entry, preferNative: true,
-            encodeCompatibility: false, preferNativeWorld: placedDdm, texturePath: options.TexturePath,
-            ddxPath: options.DdxPath, ddmTexturePath: options.DdmTexturePath, cancellationToken: cancellationToken);
+        var result = options.AnimationPath is not null
+            ? PrepareAnimation(entry, options, cancellationToken)
+            : MeshConverterTabFileConverter.PreparePreview(entry, preferNative: true,
+                encodeCompatibility: false, preferNativeWorld: placedDdm, texturePath: options.TexturePath,
+                ddxPath: options.DdxPath, ddmTexturePath: options.DdmTexturePath, cancellationToken: cancellationToken);
         var sourceCoordinates = placedDdm && result.NativeWorldCandidate;
         var scene = sourceCoordinates
             ? await ComposePlacedSceneAsync(result, entry, acquireSourceLease, cancellationToken).ConfigureAwait(false)
@@ -103,7 +112,7 @@ internal static class MeshNativeRenderService
             throw new NotSupportedException(result.UnsupportedReason ??
                 "The original mesh is outside the currently admitted static native profile.");
         }
-        if (scene.Animations.Count != 0 && !PsxNativeColourPulse.HasPresentationClock(scene))
+        if (scene.Animations.Count != 0 && options.AnimationPath is null && !PsxNativeColourPulse.HasPresentationClock(scene))
         {
             throw new NotSupportedException("Native mesh PNG capture requires rest geometry or the admitted surface-color clock.");
         }
@@ -120,14 +129,49 @@ internal static class MeshNativeRenderService
             new Vector3(-0.4f, 0.8f, -0.6f), 0.75f, new Vector3(0.2f));
         var state = new SceneCaptureState(scene.DefaultSceneIndex, options.Size, options.Size,
             appearance.Camera, appearance.Lens, appearance.Background, appearance.LightDirection,
-            appearance.Ambient, appearance.LightIntensity, false, null, 0, 0);
+            appearance.Ambient, appearance.LightIntensity, false,
+            options.AnimationPath is null ? null : 0, options.AnimationTimeSeconds ?? 0, 0);
         cancellationToken.ThrowIfCancellationRequested();
         return new MeshNativePngCaptureSource(scene, state, source.EntryName, acquireSourceLease,
             sourceCoordinates ? () => new Rendering.DdmNativeSceneRoute(scene) : result.DrawRouteFactory, sourceCoordinates,
             sourceCoordinates ? NativeSceneColorDomain.DisplaySrgbOpaque : NativeSceneColorDomain.LinearLightSrgb,
             sourceCoordinates ? Rendering.DdmNativeSceneProgram.CreateSchedule(scene) : null,
             sourceCoordinates ? NativeSceneDepthFormat.D24UnormS8 : NativeSceneDepthFormat.D32Float,
-            sourceCoordinates ? Rendering.DdmNativeSceneProgram.CreateTextures(scene) : null);
+            sourceCoordinates ? Rendering.DdmNativeSceneProgram.CreateTextures(scene) : null,
+            animationSource: options.AnimationPath is null ? null : result.SourceDocument);
+    }
+
+    /// <summary>Parses an explicitly selected original clip and uses the GUI's exact DFF animation adapter.</summary>
+    private static MeshPreviewResult PrepareAnimation(MeshFileEntry entry, MeshRenderOptions options, CancellationToken token)
+    {
+        if (!entry.IsRwDff)
+            throw new NotSupportedException("--animation currently requires a supported original THPS3 DFF skin.");
+        token.ThrowIfCancellationRequested();
+        var animationPath = Path.GetFullPath(options.AnimationPath!);
+        var animation = SkaFile.Parse(new FileSystemAssetSource(animationPath).ReadBytes());
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = entry.Source,
+            FileName = entry.FileName,
+            OutputStem = Path.GetFileNameWithoutExtension(entry.FileName),
+            SourceKind = ModelSourceKind.RenderWareDff,
+            TexturePath = options.TexturePath,
+            SkaAnimations = [(Path.GetFileNameWithoutExtension(animationPath), animation)],
+            CancellationToken = token
+        });
+        token.ThrowIfCancellationRequested();
+        var identity = MeshConverterTabFileConverter.GetNativeSourceIdentity(entry)
+            ?? throw new NotSupportedException("The original DFF has no native source identity.");
+        if (!DffSkinnedSceneAdapter.TryAdaptForNativePreview(document, identity, out var scene, out var reason, token))
+            throw new NotSupportedException(reason);
+        if (scene.Animations.Count != 1 || scene.Animations[0].DurationSeconds is not { } duration ||
+            (options.AnimationTimeSeconds ?? 0) > duration)
+            throw new ArgumentOutOfRangeException(nameof(options), "Animation time must be within the authored clip duration.");
+        return new MeshPreviewResult(null, document.TriangleCount, document.VisibilityGroups.ToArray(), null, entry.FormatDisplay)
+        {
+            SharedScene = scene,
+            SourceDocument = document
+        };
     }
 
     /// <summary>Composes the native world's exact placements while the command retains the final original-input root.</summary>

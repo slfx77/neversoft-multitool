@@ -3356,7 +3356,10 @@ public sealed class MeshModelParser : IModelParser
         var document = ModelDocument.CreateNative(
             request.OutputStem,
             ModelSourceKind.RenderWareDff,
-            new RenderWareDffNativeSource(clump, textureProvider));
+            new RenderWareDffNativeSource(clump, textureProvider)
+            {
+                SkaAnimations = request.SkaAnimations?.ToArray() ?? []
+            });
         RwGeometryWriter.PopulateRwDff(document, clump, textureProvider);
 
         if (request.SkaAnimations is { Count: > 0 } rwAnimations && document.Skeletons.Count > 0)
@@ -3366,7 +3369,7 @@ public sealed class MeshModelParser : IModelParser
                 .FirstOrDefault(static s => s != null);
             var boneMap = SkaAnimationWriter.BuildRwDffBoneIndexMap(skin);
             SkaAnimationWriter.PopulateSkaAnimations(
-                document, 0, rwAnimations, SkaCompositionMode.Thps3Runtime, boneMap);
+                document, 0, rwAnimations, SkaCompositionMode.Thps3Runtime, boneMap, preserveConstantChannels: true);
         }
 
         return document;
