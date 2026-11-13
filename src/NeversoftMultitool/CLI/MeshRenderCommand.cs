@@ -63,6 +63,14 @@ public static class MeshRenderCommand
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.textures.Help")
         };
+        var animation = new Option<string?>("--animation")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.animation.Help")
+        };
+        var time = new Option<float?>("--time")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.time.Help")
+        };
         var command = new Command("mesh-render",
             CliHelp.Get("CLI.Help.MeshRenderCommand.Create.command.Help"));
         command.Arguments.Add(input);
@@ -74,13 +82,19 @@ public static class MeshRenderCommand
         command.Options.Add(texture);
         command.Options.Add(ddx);
         command.Options.Add(textures);
+        command.Options.Add(animation);
+        command.Options.Add(time);
         command.SetAction(async (parsed, token) =>
         {
             using var localization = CliHelp.Use(catalog);
             return await ExecuteAsync(new MeshRenderOptions(
                 parsed.GetValue(input)!, parsed.GetValue(destination), parsed.GetValue(size),
                 parsed.GetValue(azimuth), parsed.GetValue(elevation), parsed.GetValue(preset),
-                parsed.GetValue(texture), parsed.GetValue(ddx), parsed.GetValue(textures)), render, output, token)
+                parsed.GetValue(texture), parsed.GetValue(ddx), parsed.GetValue(textures))
+                {
+                    AnimationPath = parsed.GetValue(animation),
+                    AnimationTimeSeconds = parsed.GetValue(time)
+                }, render, output, token)
                 .ConfigureAwait(false);
         });
         return command;
@@ -157,6 +171,15 @@ public static class MeshRenderCommand
             throw new ArgumentException(CliHelp.Format(CliHelp.Catalog,
                 "CLI.Console.MeshRender.UnknownPresetSupportedObjectReview"), nameof(options));
         }
+        if (options.AnimationTimeSeconds is { } time &&
+            (!float.IsFinite(time) || time < 0 || options.AnimationPath is null))
+        {
+            throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.InvalidAnimationTime"), nameof(options));
+        }
+        if (options.AnimationPath is { } animationPath && !File.Exists(animationPath))
+        {
+            throw new FileNotFoundException(CliHelp.Get("CLI.Console.MeshRender.AnimationMustExist"), animationPath);
+        }
         if (!File.Exists(options.Input))
         {
             throw new FileNotFoundException(CliHelp.Format(CliHelp.Catalog,
@@ -173,9 +196,11 @@ public static class MeshRenderCommand
     }
 }
 
-/// <summary>One immutable static capture request; source companions use the existing mesh import policy.</summary>
+/// <summary>One immutable capture request; optional original SKA and time select a strict native DFF animation pose.</summary>
 internal sealed record MeshRenderOptions(string Input, string? Output, int Size, float Azimuth,
     float Elevation, string? Preset, string? TexturePath, string? DdxPath, string? DdmTexturePath)
 {
+    internal string? AnimationPath { get; init; }
+    internal float? AnimationTimeSeconds { get; init; }
     internal bool ObjectReview => string.Equals(Preset, "object-review", StringComparison.OrdinalIgnoreCase);
 }

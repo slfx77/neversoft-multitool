@@ -15,6 +15,9 @@ public sealed class SkaAnimation
 
     internal PspNativePoseAnimation? NativePspPose { get; init; }
 
+    /// <summary>True only when the THPS3 parser accounted for the complete declared Q/T payload without truncation or a tail.</summary>
+    internal bool HasCompleteThps3Payload { get; init; }
+
     /// <summary>
     ///     Authored non-TRS events that follow the animation key streams.
     ///     THAW cutscene masters use these for camera FOV changes and scripts.

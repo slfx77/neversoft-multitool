@@ -292,7 +292,8 @@ internal static class DdmNeutralSceneAdapter
             (nodes, scenes, skins) = DffSkinnedSceneAdapter.CreateHierarchy(document, nodes, scenes, cancellationToken);
         }
         scene = new SharedModelDocument(forStaticDff ? "DFF" : "DDM", document.Name, scenes, nodes, meshes, materials, images, samplers,
-            skins: skins, sourceIdentity: sourceIdentity,
+            skins: skins, animations: skinned ? DffSkaAnimationAdmission.Copy(document, nodes.Length - document.Skeletons[0].Bones.Count, cancellationToken) : [],
+            sourceIdentity: sourceIdentity,
             extrasJson: forDffExport ? DffExportSourceMetadata.Create(document, cancellationToken) : null);
         if (forPlacedWorld)
         {
@@ -616,7 +617,8 @@ internal static class DdmNeutralSceneAdapter
             }
             return forPlacedWorld ? "Only placed DDM documents use this world adapter." : "Only ordinary DDM documents use this pilot.";
         }
-        if ((!skinned && document.Skeletons.Count > 0) || document.Animations.Count > 0 || document.PerspectiveCameras.Count > 0)
+        if ((!skinned && (document.Skeletons.Count > 0 || document.Animations.Count > 0)) ||
+            (forDffExport && document.Animations.Count > 0) || document.PerspectiveCameras.Count > 0)
         {
             return "Skin, animation and camera domains retain the native exporter.";
         }

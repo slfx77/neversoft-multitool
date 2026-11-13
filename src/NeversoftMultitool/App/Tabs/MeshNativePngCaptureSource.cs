@@ -31,6 +31,7 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
     /// <param name="drawSchedule">Optional authored transparent ordering bound to the same document.</param>
     /// <param name="depthFormat">The source depth format used by color and inspection.</param>
     /// <param name="applicationTextures">Selected original image/sampler uses prepared before native acquisition.</param>
+    /// <param name="animationSource">The exact original DFF/SKA document when capturing one admitted animated pose.</param>
     /// <exception cref="ArgumentNullException">The document, captured state or source factory is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The scene ordinal is outside the document.</exception>
     /// <exception cref="ArgumentException">The captured name is blank, or the state selects unsupported animation.</exception>
@@ -41,7 +42,8 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         Func<MediaInputLease> acquireSourceLease, Func<INativeSceneDrawRoute>? drawRouteFactory = null,
         bool useSourceCoordinates = false, NativeSceneColorDomain colorDomain = NativeSceneColorDomain.LinearLightSrgb,
         NativeSceneDrawSchedule? drawSchedule = null, NativeSceneDepthFormat depthFormat = NativeSceneDepthFormat.D32Float,
-        NativeSceneTextureDeclarations? applicationTextures = null)
+        NativeSceneTextureDeclarations? applicationTextures = null,
+        ModelDocument? animationSource = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(state);
@@ -51,9 +53,10 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         {
             throw new ArgumentOutOfRangeException(nameof(state));
         }
-        if (!PsxNativeColourPulse.CanCapture(document, state))
+        if (!PsxNativeColourPulse.CanCapture(document, state) &&
+            !DffSkaAnimationAdmission.CanCapture(animationSource, document, state))
         {
-            throw new ArgumentException("Native PNG capture requires rest geometry or the admitted surface-color clock.", nameof(state));
+            throw new ArgumentException("Native PNG capture requires rest geometry, the admitted surface-color clock or an exact admitted DFF/SKA pose.", nameof(state));
         }
 
         Document = document;

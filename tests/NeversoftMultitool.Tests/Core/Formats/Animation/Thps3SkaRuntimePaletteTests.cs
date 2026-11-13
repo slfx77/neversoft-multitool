@@ -6,6 +6,7 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using SharpGLTF.Schema2;
+using Slfx77.Multitool.Media.Models;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Animation;
 
@@ -80,10 +81,10 @@ public sealed class Thps3SkaRuntimePaletteTests(TestPaths paths)
     [CorpusFact]
     public void IdleExport_All29SkinMatricesMatchFinalRuntimePalette()
     {
-        Assert.SkipWhen(paths.Thps3SkaDir == null || paths.GoldenFilesDir == null || !paths.HasSampleBuilds,
+        Assert.SkipWhen(paths.GoldenFilesDir == null || !paths.HasSampleBuilds,
             "THPS3 SKA, golden files, or Sample/Builds are not available");
 
-        var skaPath = Path.Combine(paths.Thps3SkaDir!, "skater_m_Idle.ska");
+        var skaPath = FindIdleSource();
         var sknPaths = paths.FindSampleFiles(BuildName, "skater_m.skn")
             .Where(static path => path.Replace('\\', '/').EndsWith(
                 "/SKATE3/pre/cas_male/models/skater_m/skater_m.skn",
@@ -139,6 +140,66 @@ public sealed class Thps3SkaRuntimePaletteTests(TestPaths paths)
             $"THPS3 runtime palette RMSE {rmse:G9} exceeded 0.0005");
         Assert.True(maxAbsoluteError < 0.003f,
             $"THPS3 runtime palette maximum error {maxAbsoluteError:G9} exceeded 0.003");
+    }
+
+    /// <summary>Checks the actual Shared skin evaluator directly against the independent game palette, without a GLB intermediate.</summary>
+    [Fact]
+    public void IdleNative_All29SkinMatricesMatchFinalRuntimePalette()
+    {
+        var token = TestContext.Current.CancellationToken;
+        Assert.SkipWhen(!paths.HasSampleBuilds || paths.GoldenFilesDir is null,
+            "Original THPS3 build or retained runtime palette is unavailable");
+        var skaPath = FindIdleSource();
+        Assert.SkipWhen(!File.Exists(skaPath), "Original THPS3 idle clip is unavailable");
+        var sknPath = Path.Combine(paths.SampleBuildsDir!, paths.ResolveBuildName(BuildName),
+            "SKATE3/pre/cas_male/models/skater_m/skater_m.skn");
+        Assert.SkipWhen(!File.Exists(sknPath), "Original THPS3 skater skin is unavailable");
+        var skaBytes = File.ReadAllBytes(skaPath);
+        Assert.Equal(SkaSha256, Sha256(skaBytes));
+        Assert.Equal(SknSha256, Sha256(File.ReadAllBytes(sknPath)));
+        var animation = SkaFile.Parse(skaBytes);
+        Assert.True(animation.HasCompleteThps3Payload);
+        Assert.False(SkaFile.Parse(skaBytes.Concat(new byte[] { 0 }).ToArray()).HasCompleteThps3Payload);
+        var truncatedRejected = false;
+        try { truncatedRejected = !SkaFile.Parse(skaBytes[..^20]).HasCompleteThps3Payload; }
+        catch (InvalidDataException) { truncatedRejected = true; }
+        Assert.True(truncatedRejected);
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = new FileSystemAssetSource(sknPath), FileName = Path.GetFileName(sknPath), OutputStem = "skater_m",
+            SourceKind = ModelSourceKind.RenderWareDff, SkaAnimations = [("skater_m_Idle", animation)], CancellationToken = token
+        });
+        Assert.True(DffSkinnedSceneAdapter.TryAdaptForNativePreview(document, sknPath, out var scene, out var reason, token), reason);
+        Assert.Equal(animation.Duration, Assert.Single(scene.Animations).DurationSeconds);
+        var skin = Assert.Single(scene.Skins);
+        Assert.Equal(29, skin.JointNodeIndices.Count);
+        Assert.True(Matrix4x4.Invert(scene.Nodes[skin.SkeletonRootNodeIndex!.Value].LocalTransform, out var inverseCoordinateRoot));
+        var evaluator = SceneSampleEvaluator.CreateRetainingSourceMaterials(scene, cancellationToken: token);
+        var sample = evaluator.CreateWorkspace(scene.DefaultSceneIndex, token);
+        evaluator.EvaluateClip(sample, 0, RuntimeTime, token);
+        var actual = sample.Pose.GetSkinMatrices(0).ToArray();
+        var expected = ReadGoldenMatrices();
+        Assert.Equal(expected.Length, actual.Length);
+        double squaredError = 0;
+        var valueCount = 0;
+        var maximum = 0f;
+        for (var bone = 0; bone < actual.Length; bone++)
+            AccumulateAffineError(expected[bone], actual[bone] * inverseCoordinateRoot,
+                ref squaredError, ref valueCount, ref maximum);
+        Assert.Equal(348, valueCount);
+        var rmse = Math.Sqrt(squaredError / valueCount);
+        Assert.True(rmse < 0.0005, $"Native THPS3 runtime palette RMSE {rmse:G9} exceeded 0.0005");
+        Assert.True(maximum < 0.003f, $"Native THPS3 runtime palette maximum error {maximum:G9} exceeded 0.003");
+    }
+
+    /// <summary>Reuses the original loose-disc fixture in place when the former extracted TestData copy is absent.</summary>
+    private string FindIdleSource()
+    {
+        var extracted = paths.Thps3SkaDir is { } directory ? Path.Combine(directory, "skater_m_Idle.ska") : null;
+        if (extracted is not null && File.Exists(extracted)) return extracted;
+        return paths.SampleBuildsDir is { } builds
+            ? Path.Combine(builds, paths.ResolveBuildName(BuildName), "SKATE3/pre/anims/anims/skater_m/skater_m_Idle.ska")
+            : "";
     }
 
     [CorpusFact]

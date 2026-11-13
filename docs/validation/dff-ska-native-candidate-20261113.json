@@ -1,0 +1,466 @@
+{
+  "schema": "nmt-dff-ska-native-candidate-v1",
+  "date": "2026-11-13",
+  "baseCommit": "d555a21668fff0fbca8835b527df771761579b35",
+  "status": "INCOMPLETE_NATIVE_SOURCE_ADMISSION_BLOCKED_EXPORT_REGRESSION_PASSED",
+  "scope": "Original THPS3 rpHAnim clips on already admitted DFF skins; real Shared transform tracks; selected GUI playback and captured pose; explicit CLI SKA/time.",
+  "sourceSha256": {
+    "src/NeversoftMultitool/Core/Formats/Animation/SkaAnimation.cs": "a2705f6b74dce169dcd3057bfa6674cd32d6356f92a9f69c248e87c57cb743e8",
+    "src/NeversoftMultitool/Core/Formats/Animation/SkaThps3Parser.cs": "176f4bbdf1abb03efdbe2e98748539399837b4895705a83a53260c8bc5ee7444",
+    "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/RenderWareDffNativeSource.cs": "4d8ec3bcdc2caf3f828c31f327faa4380311ada9c2d5b4b2c6d331de614735a5",
+    "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/MeshModelParser.cs": "5a2f090499698bbd27017b7d4d71af2620a1db916f01b5ad4fc4601196fa9cf7",
+    "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DffSkinnedSceneAdapter.cs": "6e72e6aee14e81f1e2d2aef58bc75c821156cca0510a782fd79750cc0e50d818",
+    "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DdmNeutralSceneAdapter.cs": "341f686b4c70570a9138bf06f8485db340186d37ac826c9387657e14ce6f9632",
+    "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DffSkaAnimationAdmission.cs": "c7ebe1a1c466d5eb1a06af683c2554e7600f9087875f8a864844539d3edec28c",
+    "src/NeversoftMultitool/App/Tabs/MeshConverterTabPreview.cs": "57a79c9165a23c245ff85eec51b53b48d71c1a000981be37f29387d3a8cc6394",
+    "src/NeversoftMultitool/App/Tabs/MeshNativePngCaptureSource.cs": "9d54740a44bcfe8e2079fe42d40592eebda052d8df3f9d428c9f80139d8aaf88",
+    "src/NeversoftMultitool/App/Tabs/MeshNativeRenderService.cs": "c340e5b0583c8be9a1a19bb3e4fcc60ae10f8b338b36b20d367222ffac5653a7",
+    "src/NeversoftMultitool/CLI/MeshRenderCommand.cs": "8ea93bf60d95d49dedbb63a6b9e7aceabb32be2716bd9626a60ee798ddb9bf56",
+    "src/NeversoftMultitool/Resources/Explore.en-US.json": "d074c97aa3252980cf073556e21c142943fa7e96994ce221a645b9b568938bdf",
+    "tests/NeversoftMultitool.Tests/Core/Formats/Mesh/Conversion/DffSkaNativePreviewTests.cs": "fc12a6674c845a3b853bce78d4bd06205bc519cc47e497008e7b35702def1f47",
+    "tests/NeversoftMultitool.Tests/Core/Formats/Animation/Thps3SkaRuntimePaletteTests.cs": "df51668cc06c274d933ddafa0d0aba83c7bcf2d95f8af1b691cc2c21a89274a1",
+    "tests/NeversoftMultitool.Tests/CLI/MeshRenderCommandTests.cs": "c2eea4655be62f85d2eaac41f20198a3a46762c4aff74de9bf948498f42d039b"
+  },
+  "sourceChecks": [
+    "git diff --check on affected tracked paths: no whitespace errors",
+    "Explore.en-US.json parses and four added resource keys exist",
+    "Original SKN and Idle SKA match existing runtime golden hashes",
+    "Independent final review: original SKN remains compatibility-only in GUI; CLI refuses before writing; Shared output remains null until source checks pass. Static/export restrictions remain intact. Constant-channel retention separately regression checked."
+  ],
+  "preserved": [
+    "Original surface/geometry/skin admission and all four influence slots",
+    "Raw SKA translation, conjugated source quaternion, HAnim parents, IBM * global, separate coordinate root",
+    "Every imported Q/T key; authored duration independent of last key",
+    "Original GLB/Blender exporter route; newly retained authored constant identity/zero channels",
+    "Source leases, current preview request admission, failed-retirement retention, static CLI arguments and Windows-only native capture boundary",
+    "Inherited changes, root README, Shared checkout and consumer pins"
+  ],
+  "refusals": [
+    "Non-THPS3 or incomplete/trailing Q/T payload",
+    "Custom events, morphs, unsupported transforms or mixed bindings",
+    "Missing/extra/altered/duplicate channels, keys or targets",
+    "Nonfinite or non-increasing time, key beyond declared duration",
+    "Capture outside authored duration, layered selection or missing original source",
+    "Automatic idle selection from filename or bone count"
+  ],
+  "qualification": {
+    "builds": "Execute buildCommands once after root admission; coordinator pool defaults to MaxConcurrentBuilds=2, while this batch runs sequentially. Existing locks and normal file logs retained. No restore unlock, analyzer suppression, source copy or publish.",
+    "focusedArgv": [
+      "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\bin\\Release\\net10.0\\NeversoftMultitool.Tests.exe",
+      "--filter-class",
+      "NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion.DffSkaNativePreviewTests",
+      "NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion.SkinnedDffNativePreviewTests",
+      "NeversoftMultitool.Tests.Core.Formats.Animation.Thps3SkaRuntimePaletteTests",
+      "NeversoftMultitool.Tests.CLI.MeshRenderCommandTests",
+      "--explicit",
+      "off",
+      "--parallel",
+      "none",
+      "--max-threads",
+      "1"
+    ],
+    "unchangedExportOracleArgv": [
+      "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\bin\\Release\\net10.0\\NeversoftMultitool.Tests.exe",
+      "--filter-method",
+      "NeversoftMultitool.Tests.Core.Formats.Animation.Thps3SkaRuntimePaletteTests.IdleExport_All29SkinMatricesMatchFinalRuntimePalette",
+      "--explicit",
+      "only",
+      "--parallel",
+      "none",
+      "--max-threads",
+      "1"
+    ],
+    "nativeOracle": {
+      "test": "IdleNative_All29SkinMatricesMatchFinalRuntimePalette",
+      "timeSeconds": 0.799999475479126,
+      "semanticFloatCount": 348,
+      "rmseExclusiveLimit": 0.0005,
+      "maxAbsoluteExclusiveLimit": 0.003,
+      "source": "Retained independent PCSX2 final RwMatrix palette; no GLB intermediate or self-comparison"
+    },
+    "nativeCaptures": "Run the two explicit nativeCaptureCommands sequentially, each bounded to 180 seconds by the existing root launcher; if Start-Process is used, WindowStyle Hidden is required. Both read original assets in place and write distinct TestOutput subdirectories. Native execution is pending.",
+    "gui": "Select the exact original DFF and SKA; confirm native playback, pause/seek, current-pose PNG, selection/source replacement and shutdown. Requires available desktop; not yet accepted.",
+    "executionStatus": "Full portable/Windows builds passed; focused run remains61pass/1fail/2explicit skips. Separate original exported-GLB palette oracle passed1/1. One saved animated CLI GLB passes Khronos with no issues. Original native admission/captures blocked; no expectations changed or failed test retried.",
+    "workingDirectory": "C:\\dev\\Multitool\\NeversoftMultitool",
+    "shell": "pwsh",
+    "environmentPowerShell": "$env:PATH = 'C:\\dev\\tools\\dotnet10.0.401;' + $env:PATH",
+    "prepareLogsPowerShell": "New-Item -ItemType Directory -Force -Path 'C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\dff-ska-native-20261113' | Out-Null",
+    "buildCommands": [
+      {
+        "purpose": "One affected portable test-project build",
+        "command": "& 'C:\\dev\\Multitool\\NeversoftMultitool\\tools\\scripts\\build.ps1' -Action build -Project 'C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\NeversoftMultitool.Tests.csproj' -Framework 'net10.0' -Configuration Release -AnalyzerProfile Full -CompilerParallel $false -MaxNodes 1 -CompilerHeapCapGB 3 -MinFreeGB 1 -MinCommitHeadroomGB 4.5 -Isolated -Property @('RestoreLockedMode=true') -BuildArgs @('-clp:ErrorsOnly;Summary', '-fl', '-flp:LogFile=C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\dff-ska-native-20261113\\portable-full.log;Verbosity=normal')"
+      },
+      {
+        "purpose": "One affected Windows GUI/CLI app build",
+        "command": "& 'C:\\dev\\Multitool\\NeversoftMultitool\\tools\\scripts\\build.ps1' -Action build -Project 'C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\NeversoftMultitool.csproj' -Framework 'net10.0-windows10.0.19041.0' -Configuration Release -AnalyzerProfile Full -CompilerParallel $false -MaxNodes 1 -CompilerHeapCapGB 3 -MinFreeGB 1 -MinCommitHeadroomGB 4.5 -Isolated -Full -Property @('RestoreLockedMode=true') -BuildArgs @('-clp:ErrorsOnly;Summary', '-fl', '-flp:LogFile=C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\dff-ska-native-20261113\\windows-full.log;Verbosity=normal')"
+      }
+    ],
+    "focusedPowerShell": "& 'C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\bin\\Release\\net10.0\\NeversoftMultitool.Tests.exe' '--filter-class' 'NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion.DffSkaNativePreviewTests' 'NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion.SkinnedDffNativePreviewTests' 'NeversoftMultitool.Tests.Core.Formats.Animation.Thps3SkaRuntimePaletteTests' 'NeversoftMultitool.Tests.CLI.MeshRenderCommandTests' '--explicit' 'off' '--parallel' 'none' '--max-threads' '1'",
+    "unchangedExportOraclePowerShell": "& 'C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\bin\\Release\\net10.0\\NeversoftMultitool.Tests.exe' '--filter-method' 'NeversoftMultitool.Tests.Core.Formats.Animation.Thps3SkaRuntimePaletteTests.IdleExport_All29SkinMatricesMatchFinalRuntimePalette' '--explicit' 'only' '--parallel' 'none' '--max-threads' '1'",
+    "originalInputs": [
+      {
+        "path": "C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)\\SKATE3\\pre\\cas_male\\models\\skater_m\\skater_m.skn",
+        "bytes": 155771,
+        "sha256": "db56bfbc17e0772e7b3c1dd03d9c0ce5863a2723c714525b325f6533779f99b6"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)\\SKATE3\\pre\\anims\\anims\\skater_m\\skater_m_Idle.ska",
+        "bytes": 5280,
+        "sha256": "d0118026564fddc46a335b618324b9984d82ecf25a859a253b0fe442faea4cc0"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)\\SKATE3\\pre\\cas_male\\models\\skater_m\\skater_m.tex",
+        "bytes": 58048,
+        "sha256": "a93a6f8a63d7d15cb2346959880627bf30f011cda275d6d007e60856b0927989"
+      }
+    ],
+    "nativeCaptureCommands": [
+      {
+        "name": "pose-0",
+        "argv": [
+          "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\NeversoftMultitool.exe",
+          "mesh-render",
+          "C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)\\SKATE3\\pre\\cas_male\\models\\skater_m\\skater_m.skn",
+          "--animation",
+          "C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)\\SKATE3\\pre\\anims\\anims\\skater_m\\skater_m_Idle.ska",
+          "--time",
+          "0",
+          "--tex",
+          "C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)\\SKATE3\\pre\\cas_male\\models\\skater_m\\skater_m.tex",
+          "--size",
+          "1920",
+          "--azimuth",
+          "-90",
+          "--elevation",
+          "10",
+          "--output",
+          "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\dff-ska-native-20261113\\pose-0"
+        ],
+        "powerShell": "& 'C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\NeversoftMultitool.exe' 'mesh-render' 'C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk''s Pro Skater 3 (2001-10-25, PS2 - Final)\\SKATE3\\pre\\cas_male\\models\\skater_m\\skater_m.skn' '--animation' 'C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk''s Pro Skater 3 (2001-10-25, PS2 - Final)\\SKATE3\\pre\\anims\\anims\\skater_m\\skater_m_Idle.ska' '--time' '0' '--tex' 'C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk''s Pro Skater 3 (2001-10-25, PS2 - Final)\\SKATE3\\pre\\cas_male\\models\\skater_m\\skater_m.tex' '--size' '1920' '--azimuth' '-90' '--elevation' '10' '--output' 'C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\dff-ska-native-20261113\\pose-0'",
+        "expectedOutput": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\dff-ska-native-20261113\\pose-0\\skater_m.png"
+      },
+      {
+        "name": "pose-runtime",
+        "argv": [
+          "C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\NeversoftMultitool.exe",
+          "mesh-render",
+          "C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)\\SKATE3\\pre\\cas_male\\models\\skater_m\\skater_m.skn",
+          "--animation",
+          "C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)\\SKATE3\\pre\\anims\\anims\\skater_m\\skater_m_Idle.ska",
+          "--time",
+          "0.799999475479126",
+          "--tex",
+          "C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)\\SKATE3\\pre\\cas_male\\models\\skater_m\\skater_m.tex",
+          "--size",
+          "1920",
+          "--azimuth",
+          "-90",
+          "--elevation",
+          "10",
+          "--output",
+          "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\dff-ska-native-20261113\\pose-runtime"
+        ],
+        "powerShell": "& 'C:\\dev\\Multitool\\NeversoftMultitool\\src\\NeversoftMultitool\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\NeversoftMultitool.exe' 'mesh-render' 'C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk''s Pro Skater 3 (2001-10-25, PS2 - Final)\\SKATE3\\pre\\cas_male\\models\\skater_m\\skater_m.skn' '--animation' 'C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk''s Pro Skater 3 (2001-10-25, PS2 - Final)\\SKATE3\\pre\\anims\\anims\\skater_m\\skater_m_Idle.ska' '--time' '0.799999475479126' '--tex' 'C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk''s Pro Skater 3 (2001-10-25, PS2 - Final)\\SKATE3\\pre\\cas_male\\models\\skater_m\\skater_m.tex' '--size' '1920' '--azimuth' '-90' '--elevation' '10' '--output' 'C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\dff-ska-native-20261113\\pose-runtime'",
+        "expectedOutput": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\dff-ska-native-20261113\\pose-runtime\\skater_m.png"
+      }
+    ],
+    "nativeExpectedBounds": {
+      "authoredDurationSeconds": 1.0666667222976685,
+      "requestedTimesSeconds": [
+        0,
+        0.799999475479126
+      ],
+      "admission": "One original THPS3 clip, 29 joints, exact original Q/T channels, unlayered time within [0, authored duration].",
+      "independentPose": "At 0.799999475479126 seconds, compare all 348 affine palette floats after removing only the existing coordinate root: RMSE < 0.0005 and max absolute error < 0.003. Limits unchanged; no self-comparison.",
+      "syntheticPose": "At the independently composed synthetic endpoint, every weighted world vertex must differ by less than 0.00001; source mutation after scene creation must not change the result.",
+      "png": "Each command must exit 0 and publish one 1920x1920 PNG with visible original textured geometry; inspect actual output framing/materials and distinct requested poses. No numerical image-quality limit is invented.",
+      "limit": "Native PNGs are renderer evidence only; the original independent palette covers one pose and does not establish whole-clip or original-console raster fidelity."
+    },
+    "callableReviewPath": "docs/complexity/dff-ska-native-callable-review-20261113.json"
+  },
+  "open": [
+    "Native original SKN+SKA admission: original bit0x8 is refused first; active source plugins and parent chunk extent are additional unresolved obligations. The original failing test remains unchanged.",
+    "Native thumbnail idle discovery: current archive fallback and bone-count match do not establish authored clip ownership. No thumbnail producer change or success claim.",
+    "The retained independent game oracle validates one pose, not whole-clip fidelity.",
+    "First affected Windows integration qualification remains scheduled by root. Original native PNG/GUI acceptance is not claimed."
+  ],
+  "callableReview": {
+    "admission": "Bounded by original admitted palette; each retained clip/channel/key checked; no repaired weights, generated substitute pose or silently omitted event.",
+    "capture": "Exact original document is revalidated before a captured immutable clip/time is accepted; source roots remain retained through native retirement.",
+    "cancellation": "Per-clip, per-bone and per-key checks before scene publication; existing parser cancellation and preview generation remain in force."
+  },
+  "executedQualification": {
+    "portableBuild": {
+      "result": "passed",
+      "warnings": 14090,
+      "errors": 0,
+      "elapsedSeconds": 460.58,
+      "commandReference": "qualification.buildCommands[0]"
+    },
+    "focusedTests": {
+      "result": "failed",
+      "total": 64,
+      "passed": 61,
+      "failed": 1,
+      "explicitSkipped": 2,
+      "elapsedSeconds": 8.271,
+      "commandReference": "qualification.focusedPowerShell",
+      "failedTest": "IdleNative_All29SkinMatricesMatchFinalRuntimePalette",
+      "reason": "Unresolved, singular or differing original DFF HAnim/inverse-bind palettes retain compatibility."
+    },
+    "logs": [
+      {
+        "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\dff-ska-native-20261113\\portable-full.log",
+        "bytes": 11620277,
+        "sha256": "d8fcb83cc27d4a82226b61e2293c1afcd6484792e7c19f4940404a1a24e6cc2f"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\NeversoftMultitool\\TestOutput\\dff-ska-native-20261113\\focused-tests.log",
+        "bytes": 1469,
+        "sha256": "383e55cb19f39b8afb3f88f4f3603282b293e0b447e25d7c5a1f88df19018417"
+      }
+    ],
+    "windows": {
+      "result": "Passed",
+      "profile": "Full",
+      "lockedRestore": true,
+      "framework": "net10.0-windows10.0.19041.0",
+      "seconds": 378.02,
+      "warnings": 4850,
+      "errors": 0,
+      "heapCapGiB": 6,
+      "minimumPhysicalGiB": 8,
+      "minimumCommitHeadroomGiB": 8,
+      "log": "TestOutput/dff-ska-native-20261113/windows-full.log",
+      "sha256": "faa5256fc0d04f6743ab3ce851a959936ca9c3091448fa87c47f2672e44d5a43",
+      "MSB3026": 0,
+      "matchingObjBinSha256": {
+        "dll": "caa7197ecb212c2a355a3ae8c76f28f41f488cf96e43301191d4a41f13f95542",
+        "pdb": "c947eb66c7c6add4e5b9969660a6e53c566e3b8d962d2d3d2bd7b7dc5cd85195"
+      }
+    },
+    "originalExportOracle": {
+      "result": "1 passed, 0 failed, 0 skipped",
+      "seconds": 2.837,
+      "scope": "All29 skin matrices/348 affine values at retained independent original-game pose0.799999475479126s; unchanged RMSE<0.0005 and maxabs<0.003. No complete appearance/trajectory/native admission claim.",
+      "log": "TestOutput/dff-ska-native-20261113/export-oracle.log",
+      "sha256": "60a392035a84ed8595e0af86ccd5703bea254b28a376455196743f16362f0fe8"
+    },
+    "savedExport": {
+      "command": "ska <original Idle.ska> --skn <original skater_m.skn> --format glb -o TestOutput/dff-ska-native-20261113/export",
+      "exitCode": 0,
+      "path": "TestOutput/dff-ska-native-20261113/export/skater_m_Idle.glb",
+      "bytes": 235164,
+      "sha256": "8ada61a27ff5abb870f3bd74d8cb973dfa3daabd53fdaeef0f34b55cb2f6fecf",
+      "validator": "Khronos glTF Validator2.0.0-dev.3.10",
+      "validatorExitCode": 0,
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "reportSha256": "35de13cb0f74c4f139e358d58dd162ac922dfd6bd7c9e3584e128da22afa44da",
+      "scope": "Actual CLI animated GLB and format validity only."
+    }
+  },
+  "demonstratedOriginalAdmissionFailure": {
+    "state": "Decision checkpoint reached with source/static inspection only. No production admission changes or second portable build; root will qualify the affected Windows integration once.",
+    "firstPredicate": "DffSkinSourceAdmission.PaletteMatches rejects (original.Flags & ~3) != 0 at bone 0; all 29 original flags contain bit 0x8.",
+    "originalFlags": [
+      8,
+      10,
+      10,
+      8,
+      8,
+      9,
+      10,
+      8,
+      10,
+      9,
+      10,
+      8,
+      8,
+      8,
+      8,
+      9,
+      8,
+      8,
+      8,
+      8,
+      8,
+      9,
+      8,
+      8,
+      8,
+      9,
+      8,
+      11,
+      9
+    ],
+    "originalAtomics": "Two atomics have identical semantic (Id, Index, Flags, twelve inverse-bind floats) palettes; Id/Index are 0..28. Low-two-bit parent stacks balance. All 252/1466 source vertex weight rows have in-range slots, finite nonnegative weights, no duplicated positive joint slots and sums within the existing 0.0001 bound.",
+    "nextRefusal": "The unchanged native surface gate also refuses retained original plugins. Existing SkinnedDffNativePreviewTests.RealSourceWithUnrepresentedPluginsRemainsCompatibility asserts this exact source hash remains unsupported.",
+    "firstUnrepresentedPlugin": {
+      "owner": "FrameList (0x000E)",
+      "plugin": "0x0108",
+      "payloadFileOffset": "0x1048",
+      "payloadBytes": 8
+    },
+    "additionalObservedPlugins": "Other frame0x0108 records have length148. Each atomic includes0x0120(length4) and0x0294AF01(length47) before skin0x0116. Clump includes0x0294AF01(length8) and0x0108(length4). This inventory does not claim semantics or authorize ignoring these declarations.",
+    "runtimeEvidence": {
+      "authority": "Original executable bytes plus retained independent palette; static inspection did not execute the game.",
+      "executablePath": "C:\\dev\\Multitool\\NeversoftMultitool\\Sample\\Builds\\Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)\\SLUS_200.13",
+      "executableSha256": "361b89107b8acb87dcd89b71330f0ae54ff6acc498f40e9462d4ccfb24b8e00c",
+      "elfMapping": "ELF32 little endian PT_LOAD: VA0x100000, file offset0x1000; virtual-address to file-offset delta0xFF000.",
+      "paletteLoop": "0x00231230..0x002314AB, complete through jr ra at0x002314A4 and delay slot0x002314A8.",
+      "observedWords": [
+        {
+          "address": "0x002312B8",
+          "word": "26500048",
+          "meaning": "addiu s0,s2,0x48; runtime bone flag pointer"
+        },
+        {
+          "address": "0x002312C0",
+          "word": "8E020000",
+          "meaning": "lw v0,0(s0)"
+        },
+        {
+          "address": "0x002312C4",
+          "word": "30420002",
+          "meaning": "andi v0,v0,2; parent PUSH test"
+        },
+        {
+          "address": "0x00231338",
+          "word": "0C08BBD4",
+          "meaning": "jal0x0022EF50; local Q/T matrix construction"
+        },
+        {
+          "address": "0x0023134C",
+          "word": "0C0A1834",
+          "meaning": "jal0x002860D0; local times parent matrix"
+        },
+        {
+          "address": "0x002313E0",
+          "word": "0C0A1834",
+          "meaning": "jal0x002860D0; inverse-bind times hierarchy matrix"
+        },
+        {
+          "address": "0x002313E8",
+          "word": "8E030000",
+          "meaning": "lw v1,0(s0)"
+        },
+        {
+          "address": "0x002313EC",
+          "word": "30630001",
+          "meaning": "andi v1,v1,1; parent POP test"
+        },
+        {
+          "address": "0x0023146C",
+          "word": "26100050",
+          "meaning": "advance flags pointer by0x50 bytes"
+        },
+        {
+          "address": "0x00231474",
+          "word": "26520050",
+          "meaning": "advance runtime bone record by0x50 bytes"
+        }
+      ],
+      "correction": "The runbook shorthand names0x002860D0 as hierarchy/inverse-bind composition; that function itself is matrix multiplication. The parent stack and two matrix calls are in0x00231230.",
+      "limitation": "The complete observed updater only tests low bits1/2 and does not pass the flag value into transform callees. This does not establish all importer/plugin meanings or grant general acceptance of bit0x8."
+    },
+    "decision": "Keep all 15 candidate source paths frozen and the exact original failing oracle visible. Do not allowlist active plugins, change fixture expectations or run a flag-only rebuild. Complete the representation contracts below before reconsidering original native admission.",
+    "pluginDecisionCheckpoint": {
+      "startedUtc": "2026-11-13T16:46:18Z",
+      "decisionUtc": "2026-11-13T16:55:26Z",
+      "scope": "Original hash-verified SLUS_200.13 registration/read/selected consumer ranges and the unchanged skater_m.skn payload. No game, SDK, test, conversion, GUI, install or new analysis project.",
+      "method": "Python standard-library ELF bytes and a small inline MIPS word decoder; undecoded instructions were not assigned semantics. Independent reviewer checked fixture payloads and existing C# representation. No separate new evidence framework.",
+      "classifications": [
+        {
+          "owner": "FrameList",
+          "plugin": "0x0108",
+          "classification": "Partly inert empty declarations; active authored animation otherwise unrepresented.",
+          "fixture": "44 records contain signed ID -1 and presence0, length8. 29 records contain IDs0..28, length148, named default translation/quaternion records; second key values are not all identical to rest. Both atomics attach to frame0, whose plugin is empty; animated child frames are not directly atomic-attached.",
+          "original": "Registration0x23AC9C -> reader0x238068, writer0x2381B0, size0x238308. Reader returns immediately for presence0; otherwise loads both record lists through0x2364F8 and attaches them through0x23A388. The record reader consumes name, type, key counts and values.",
+          "gap": "RwFrame currently retains local transform/parent but not these IDs or channels. External SKA palette loop0x231230 consumes supplied Q/T and skin records; that alone does not prove the calling path supersedes every child-frame animation effect."
+        },
+        {
+          "owner": "Clump",
+          "plugin": "0x0108",
+          "classification": "Active animation setup; not inert metadata.",
+          "fixture": "One complete4-byte payload with value1.",
+          "original": "Registration0x23ACC0 -> reader0x238480. Nonzero value invokes0x238438 ->0x2383E0, walking source frames and attaching named data into clump state.",
+          "gap": "Current parser does not represent this source animation setup."
+        },
+        {
+          "owner": "Atomic",
+          "plugin": "0x0120",
+          "classification": "Fixture zero value is proven inactive in its original reader; nonzero remains unsupported.",
+          "fixture": "Two complete4-byte zero payloads.",
+          "original": "Registration0x27AAB4 -> reader0x27A678. It reads4 bytes, returns for zero at0x27A6AC, and only invokes0x27AB30 for nonzero.",
+          "gap": "No exception was added. Any future exception must retain exact owner/length/value and preserve nonzero refusal."
+        },
+        {
+          "owner": "Atomic",
+          "plugin": "0x0294AF01",
+          "classification": "Layout established; full consumer meaning not proven.",
+          "fixture": "Two47-byte payloads: version2 followed by zero count/data/tail.",
+          "original": "Registration0x12ACE8 -> reader0x12A198. Reads version4 bytes, count1 byte,40 bytes of values, then2 bytes for version>=2; count0 skips its scalar loop.",
+          "gap": "Do not infer all-zero payload is harmless to every later consumer; no admission exception."
+        },
+        {
+          "owner": "Geometry",
+          "plugin": "0x0294AF02",
+          "classification": "Active per-triangle selection and bone metadata; unrepresented.",
+          "fixture": "Version6 payloads298/9050 bytes decode exactly. Both have19 index pairs and29 hashes. Geometry1 has2188 words matching its2188 triangles; geometry0 has no per-triangle words. Other arrays are empty.",
+          "original": "Registration0x12ADB0 -> reader0x12A770..0x12A9A8. Getter0x12AF40. At0x1131D0..0x1132C4, a skinned geometry consumer loads each custom word at+0x20, ANDs it with a supplied mask, rewrites matching triangles via0x23C038 with zero vertex arguments and rebuilds via0x113660. Consumer0x113960 copies the29 hash entries from+0x2C.",
+          "gap": "RwTriangle only retains indices/material; custom selection words, index pairs and hashes are absent. They cannot be relabeled collision-only or discarded."
+        },
+        {
+          "owner": "Material",
+          "plugin": "0x0294AF01",
+          "classification": "Some duplicated values represented; active custom pass remains incompletely represented.",
+          "fixture": "All11 custom primary RGBA values match standard RGBA; embedded primary texture names also match. Existing alpha/fix bytes are zero. Other colors vary and face has custom flags0x18, unlike the other materials.",
+          "original": "Registration0x12AC84 -> reader0x129870..0x129D50. Fixture presence byte16 is1, so it allocates a176-byte pass object. Runtime pass color at+8 is copied into rendering data at0x1241B4..0x1241C0; its texture at+0x18 is consumed at0x1241CC..0x1241F4. Reader ORs the custom flags into material flags at0x12995C..0x129978.",
+          "gap": "Parser currently preserves standard RGBA/coefficient/texture/sampler plus two GS-alpha fields, not the complete custom pass. Remaining colors, flags and pass behavior require a real mapping or explicit refusal."
+        },
+        {
+          "owner": "Texture",
+          "plugin": "0x0294AF01",
+          "classification": "Unrepresented; consumer semantics not established in this checkpoint.",
+          "fixture": "Eleven28-byte payloads containing ASCII000000000000 followed by16 zero bytes.",
+          "original": "Registration0x12AAD4 names reader0x129EF0, writer0x129EC8, size0x129F38; no wider consumer proof claimed.",
+          "gap": "Retain refusal until represented or narrowly proven inactive; byte pattern alone is insufficient."
+        },
+        {
+          "owner": "Clump",
+          "plugin": "0x0294AF01",
+          "classification": "Layout established; runtime meaning remains unresolved.",
+          "fixture": "8 bytes [1,0x2C9BCBAF]; second word equals the first geometry bone hash.",
+          "original": "Registration0x12AE14 -> reader0x127630. Current8-byte form is read directly into plugin state; legacy16-byte form is read separately into temporary storage.",
+          "gap": "Preserve identity/binding information; matching hash does not establish all semantics."
+        },
+        {
+          "owner": "Geometry",
+          "plugin": "0x0105",
+          "classification": "Unrepresented; not inspected beyond original payload inventory.",
+          "fixture": "Two4-byte zero payloads.",
+          "gap": "No inertness claim or allowlist based on zeros."
+        }
+      ],
+      "sourceExtent": {
+        "physicalBytes": 155771,
+        "clumpDeclaredEnd": "0x26063",
+        "finalExtensionHeader": "0x2604B",
+        "finalExtensionDeclaredEnd": "0x2607B",
+        "finding": "Final extension is physically complete and ends exactly at file end. Parent clump ends24 bytes earlier. This is a parent-boundary mismatch, not a physically truncated extension. No bounds relaxation was made."
+      },
+      "minimalNextImplementationContract": [
+        "Preserve typed original plugin declarations by owner, with checked lengths, IDs, complete channel/pass data and unknown payload refusal. Resolve the parent-length convention from the original loader before accepting a parent overrun.",
+        "Interpret AF02 per-triangle selection and bone binding fields. Establish the explicit selected-preview mask/default from the original call path; preserve all source triangles and data rather than silently deleting or ignoring them.",
+        "Represent the original custom material pass and map only semantics supported by the native scene contract, including color/texture/flags/alpha behavior. Unsupported pass semantics retain compatibility.",
+        "Represent the embedded default frame clip and clump setup, or prove from the complete selected external-SKA call path exactly which fields are superseded. No filename/bone-count ownership inference and no dropped authored channels.",
+        "Only then consider the original-qualified bit0x8 allowance, retaining low-bit stack behavior, exact source bits, unknown-bit refusal and generic static refusal; rerun the unchanged29-bone original oracle and meaningful plugin refusals before actual pose PNG evidence."
+      ],
+      "currentClaims": "No additional production file is claimed or edited. The prior possible DffSkinSourceAdmission.cs expansion was not implemented; that file remains clean. Candidate15 code/test/resource files are unchanged and hash-verified. Only this existing validation receipt changed during the checkpoint.",
+      "safeFallback": "The unchanged source gate refuses original bit0x8 before scene publication, and the unchanged surface gate separately refuses original plugins. The focused existing compatibility refusal passes within the61 passing cases. No original native render, original native animation acceptance or whole-clip fidelity is claimed.",
+      "nextQualification": "Root first affected Full Windows integration build is active (session98507). Root then plans one separate original exported-GLB palette oracle and one saved CLI GLB with Khronos validation to cover changed constant-channel retention. These are limited export regressions, not full appearance, native admission or whole-clip acceptance. No repeat portable build or changed test expectation."
+    }
+  }
+}

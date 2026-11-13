@@ -1,0 +1,367 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "NeversoftMultitool",
+  "date": "2026-11-13",
+  "baseCommit": "d555a21668fff0fbca8835b527df771761579b35",
+  "status": "SOURCE REVIEW ONLY; no SDK, tests, native rendering or GUI execution by this child",
+  "scope": "Only the 15-file DFF/SKA native deliverable. Changed production callables, authored delegate and new/changed tests below; get/init declarations and resource strings have no custom callable bodies. This is not repository-wide M6 closure.",
+  "methodology": "Each entry names a unique declaration and exact current line, bound to its full source-file SHA-256. Complexity describes added local work plus explicitly named existing delegates; no executable timing or generated callable inventory is claimed.",
+  "inputDefinitions": {
+    "C": "Selected original clips",
+    "B": "Original HAnim bones",
+    "H": "Total imported transform channels",
+    "K": "Total imported Q/T keys",
+    "N": "Scene nodes",
+    "R": "Scene definitions/root references",
+    "V": "Source vertices/corners",
+    "P": "Original encoded SKA bytes",
+    "L": "Path/name text length",
+    "F": "Existing sample index entries used only by the old explicit export oracle",
+    "External": "Existing parser/material validation, source IO, native device/PNG work, callbacks and retained asynchronous cleanup costs; no finite wall-clock completion bound"
+  },
+  "sourceSha256": {
+    "src/NeversoftMultitool/Core/Formats/Animation/SkaAnimation.cs": "a2705f6b74dce169dcd3057bfa6674cd32d6356f92a9f69c248e87c57cb743e8",
+    "src/NeversoftMultitool/Core/Formats/Animation/SkaThps3Parser.cs": "176f4bbdf1abb03efdbe2e98748539399837b4895705a83a53260c8bc5ee7444",
+    "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/RenderWareDffNativeSource.cs": "4d8ec3bcdc2caf3f828c31f327faa4380311ada9c2d5b4b2c6d331de614735a5",
+    "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/MeshModelParser.cs": "5a2f090499698bbd27017b7d4d71af2620a1db916f01b5ad4fc4601196fa9cf7",
+    "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DffSkinnedSceneAdapter.cs": "6e72e6aee14e81f1e2d2aef58bc75c821156cca0510a782fd79750cc0e50d818",
+    "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DdmNeutralSceneAdapter.cs": "341f686b4c70570a9138bf06f8485db340186d37ac826c9387657e14ce6f9632",
+    "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DffSkaAnimationAdmission.cs": "c7ebe1a1c466d5eb1a06af683c2554e7600f9087875f8a864844539d3edec28c",
+    "src/NeversoftMultitool/App/Tabs/MeshConverterTabPreview.cs": "57a79c9165a23c245ff85eec51b53b48d71c1a000981be37f29387d3a8cc6394",
+    "src/NeversoftMultitool/App/Tabs/MeshNativePngCaptureSource.cs": "9d54740a44bcfe8e2079fe42d40592eebda052d8df3f9d428c9f80139d8aaf88",
+    "src/NeversoftMultitool/App/Tabs/MeshNativeRenderService.cs": "c340e5b0583c8be9a1a19bb3e4fcc60ae10f8b338b36b20d367222ffac5653a7",
+    "src/NeversoftMultitool/CLI/MeshRenderCommand.cs": "8ea93bf60d95d49dedbb63a6b9e7aceabb32be2716bd9626a60ee798ddb9bf56",
+    "src/NeversoftMultitool/Resources/Explore.en-US.json": "d074c97aa3252980cf073556e21c142943fa7e96994ce221a645b9b568938bdf",
+    "tests/NeversoftMultitool.Tests/Core/Formats/Mesh/Conversion/DffSkaNativePreviewTests.cs": "fc12a6674c845a3b853bce78d4bd06205bc519cc47e497008e7b35702def1f47",
+    "tests/NeversoftMultitool.Tests/Core/Formats/Animation/Thps3SkaRuntimePaletteTests.cs": "df51668cc06c274d933ddafa0d0aba83c7bcf2d95f8af1b691cc2c21a89274a1",
+    "tests/NeversoftMultitool.Tests/CLI/MeshRenderCommandTests.cs": "c2eea4655be62f85d2eaac41f20198a3a46762c4aff74de9bf948498f42d039b"
+  },
+  "reviews": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Animation/SkaThps3Parser.cs",
+      "callable": "internal static SkaAnimation ParseThps3(",
+      "line": 11,
+      "sourceSha256": "176f4bbdf1abb03efdbe2e98748539399837b4895705a83a53260c8bc5ee7444",
+      "time": "O(1) added declared-end arithmetic; unchanged record parsing, bone assignment and per-track sorting remain delegated",
+      "auxiliarySpace": "O(1) added flag; existing O(K+B) parsed arrays",
+      "contract": "Marks complete payload only when declared Q/T end equals actual length; existing compatibility parser remains lenient."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/MeshModelParser.cs",
+      "callable": "private static ModelDocument ParseRwDff(",
+      "line": 3349,
+      "sourceSha256": "5a2f090499698bbd27017b7d4d71af2620a1db916f01b5ad4fc4601196fa9cf7",
+      "time": "O(C) added clip snapshot plus existing DFF/texture/SKA writer work",
+      "auxiliarySpace": "O(C) retained original clip references; O(K) additional authored constant channel storage when previously suppressed",
+      "contract": "Preserves all authored constant Q/T tracks and actual parsed source objects; no source payload clone or alternate evaluator."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DffSkinnedSceneAdapter.cs",
+      "callable": "internal static string? UnsupportedReason(",
+      "line": 38,
+      "sourceSha256": "6e72e6aee14e81f1e2d2aef58bc75c821156cca0510a782fd79750cc0e50d818",
+      "time": "Existing skin admission + O(C*B+H+K) expected animation admission",
+      "auxiliarySpace": "O(H) per-clip dictionary upper bound",
+      "contract": "Original full geometry/skin admission executes first; compatibility refusal is retained."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DffSkinnedSceneAdapter.cs",
+      "callable": "internal static (SceneNode[] Nodes, SceneDefinition[] Scenes, SceneSkin[] Skins) CreateHierarchy(",
+      "line": 85,
+      "sourceSha256": "6e72e6aee14e81f1e2d2aef58bc75c821156cca0510a782fd79750cc0e50d818",
+      "time": "O(N+B+R) existing hierarchy copy; O(1) extra exact slot copy per animated joint",
+      "auxiliarySpace": "O(N+B+R)",
+      "contract": "Animated component slots retain exact rest with scale One; static matrix-only path is unchanged; no bind decomposition."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DdmNeutralSceneAdapter.cs",
+      "callable": "private static bool TryAdapt(ModelDocument document,",
+      "line": 180,
+      "sourceSha256": "341f686b4c70570a9138bf06f8485db340186d37ac826c9387657e14ce6f9632",
+      "time": "Existing geometry/material/image copy + O(C+H+K) animation copy",
+      "auxiliarySpace": "Existing copied scene storage + O(C+H+K)",
+      "contract": "Only separately admitted skinned DFF gets actual animation tracks; no material/weight omission."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DdmNeutralSceneAdapter.cs",
+      "callable": "private static string? UnsupportedReason(ModelDocument document,",
+      "line": 598,
+      "sourceSha256": "341f686b4c70570a9138bf06f8485db340186d37ac826c9387657e14ce6f9632",
+      "time": "O(1) changed guard; existing geometry checks unchanged",
+      "auxiliarySpace": "O(1) changed guard",
+      "contract": "Animated static/native-ineligible routes remain refused; Shared DFF export still refuses animated documents."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DffSkaAnimationAdmission.cs",
+      "callable": "internal static string? Check(",
+      "line": 17,
+      "sourceSha256": "c7ebe1a1c466d5eb1a06af683c2554e7600f9087875f8a864844539d3edec28c",
+      "time": "O(C*B+H+K) expected dictionary work",
+      "auxiliarySpace": "O(max per-clip H)",
+      "contract": "Checks complete original THPS3 tracks, exact values/times, authored duration and missing/duplicate/event refusals; cancellation per clip, bone and key."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DffSkaAnimationAdmission.cs",
+      "callable": "internal static SceneAnimation[] Copy(",
+      "line": 73,
+      "sourceSha256": "c7ebe1a1c466d5eb1a06af683c2554e7600f9087875f8a864844539d3edec28c",
+      "time": "O(C+H+K)",
+      "auxiliarySpace": "O(C+H+K)",
+      "contract": "Copies admitted channels to immutable Shared arrays and original authored duration; target mapping follows retained HAnim palette."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DffSkaAnimationAdmission.cs",
+      "callable": "internal static bool CanCapture(",
+      "line": 97,
+      "sourceSha256": "c7ebe1a1c466d5eb1a06af683c2554e7600f9087875f8a864844539d3edec28c",
+      "time": "Existing source skin admission + O(C*B+H+K)",
+      "auxiliarySpace": "O(max per-clip H)",
+      "contract": "Revalidates original source plus selected immutable clip; rejects layers, foreign channels, invalid indices and time beyond duration."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DffSkaAnimationAdmission.cs",
+      "callable": "private static bool RotationMatches(",
+      "line": 129,
+      "sourceSha256": "c7ebe1a1c466d5eb1a06af683c2554e7600f9087875f8a864844539d3edec28c",
+      "time": "O(k) for this track",
+      "auxiliarySpace": "O(1)",
+      "contract": "Exact imported convention Normalize/Conjugate/hemisphere plus bitwise finite components; no fidelity tolerance."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DffSkaAnimationAdmission.cs",
+      "callable": "private static bool TranslationMatches(",
+      "line": 150,
+      "sourceSha256": "c7ebe1a1c466d5eb1a06af683c2554e7600f9087875f8a864844539d3edec28c",
+      "time": "O(k) for this track",
+      "auxiliarySpace": "O(1)",
+      "contract": "Checks every original raw translation component and strict authored key time."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DffSkaAnimationAdmission.cs",
+      "callable": "private static bool TimeMatches(",
+      "line": 166,
+      "sourceSha256": "c7ebe1a1c466d5eb1a06af683c2554e7600f9087875f8a864844539d3edec28c",
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "contract": "Finite bitwise equality, [0,duration], strictly increasing times."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/Conversion/DffSkaAnimationAdmission.cs",
+      "callable": "private static bool Same(",
+      "line": 169,
+      "sourceSha256": "c7ebe1a1c466d5eb1a06af683c2554e7600f9087875f8a864844539d3edec28c",
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "contract": "Finite source value and exact Float32 bits."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshConverterTabPreview.cs",
+      "callable": "internal bool TryAcquireNativePngSource(",
+      "line": 148,
+      "sourceSha256": "57a79c9165a23c245ff85eec51b53b48d71c1a000981be37f29387d3a8cc6394",
+      "time": "Existing request checks + source admission O(C*B+H+K)",
+      "auxiliarySpace": "O(max per-clip H) admission plus retained lease",
+      "contract": "Current generation/source selection and no timeline remain required; capture admits only exact original selected DFF pose."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshConverterTabPreview.cs",
+      "callable": "private static MeshPreviewResult PrepareAnimatedPreview(",
+      "line": 409,
+      "sourceSha256": "57a79c9165a23c245ff85eec51b53b48d71c1a000981be37f29387d3a8cc6394",
+      "time": "Existing parse work + admitted scene copy O(C*B+H+K+V)",
+      "auxiliarySpace": "Parsed and immutable scene storage",
+      "contract": "Native DFF route uses same strict adapter; unsupported sources retain compatibility preview."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshNativePngCaptureSource.cs",
+      "callable": "internal MeshNativePngCaptureSource(",
+      "line": 41,
+      "sourceSha256": "9d54740a44bcfe8e2079fe42d40592eebda052d8df3f9d428c9f80139d8aaf88",
+      "time": "Existing scene checks + source admission O(C*B+H+K)",
+      "auxiliarySpace": "O(max per-clip H) plus existing retained source lease",
+      "contract": "Optional original animation source is revalidated before ownership publication; all earlier capture paths preserved."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshNativeRenderService.cs",
+      "callable": "internal static async Task RenderAsync(",
+      "line": 19,
+      "sourceSha256": "c340e5b0583c8be9a1a19bb3e4fcc60ae10f8b338b36b20d367222ffac5653a7",
+      "time": "O(1) added owner chaining plus external file open/preparation/render/retirement",
+      "auxiliarySpace": "O(1) additional original handle/owner plus external prepared resources",
+      "contract": "Original mesh and selected SKA stay read-shared until native capture retires; existing failure ownership retained."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshNativeRenderService.cs",
+      "callable": "internal static async Task<MeshNativePngCaptureSource> PrepareAsync(",
+      "line": 74,
+      "sourceSha256": "c340e5b0583c8be9a1a19bb3e4fcc60ae10f8b338b36b20d367222ffac5653a7",
+      "time": "Existing scan/material checks + selected adapter work",
+      "auxiliarySpace": "Prepared scene and source resources",
+      "contract": "Animation path chooses strict DFF preparation; static route unchanged; selected time enters actual native capture state."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshNativeRenderService.cs",
+      "callable": "private static MeshPreviewResult PrepareAnimation(",
+      "line": 145,
+      "sourceSha256": "c340e5b0583c8be9a1a19bb3e4fcc60ae10f8b338b36b20d367222ffac5653a7",
+      "time": "O(P) original read plus existing SKA/DFF parsing, admission and copy",
+      "auxiliarySpace": "O(P+K) original SKA decode plus prepared mesh/material scene",
+      "contract": "Explicit original path only, one admitted THPS3 clip, time within authored duration; cancellation before/after synchronous reads."
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/MeshRenderCommand.cs",
+      "callable": "internal static Command Create(Func<",
+      "line": 23,
+      "sourceSha256": "8ea93bf60d95d49dedbb63a6b9e7aceabb32be2716bd9626a60ee798ddb9bf56",
+      "time": "O(1) fixed option registration; external localization and command parsing",
+      "auxiliarySpace": "O(1) fixed options and closure",
+      "contract": "Adds optional animation/time while preserving static defaults.",
+      "authoredNestedCallables": [
+        "SetAction async delegate: O(1) option projection plus existing ExecuteAsync; captures catalog/render/output references, borrows output."
+      ]
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/MeshRenderCommand.cs",
+      "callable": "internal static void Validate(",
+      "line": 157,
+      "sourceSha256": "8ea93bf60d95d49dedbb63a6b9e7aceabb32be2716bd9626a60ee798ddb9bf56",
+      "time": "O(L) path handling plus bounded filesystem existence calls",
+      "auxiliarySpace": "O(1) own scalar state",
+      "contract": "Finite nonnegative time requires explicit existing animation path; existing input/view/companion checks preserved."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Mesh/Conversion/DffSkaNativePreviewTests.cs",
+      "callable": "public void NativeClipPreservesKeysDurationMaterialsWeightsAndActualDeformation()",
+      "line": 16,
+      "sourceSha256": "fc12a6674c845a3b853bce78d4bd06205bc519cc47e497008e7b35702def1f47",
+      "time": "Bounded two-bone/three-vertex synthetic fixture; adapter/evaluator costs as above",
+      "auxiliarySpace": "Bounded fixture, immutable scene and pose arrays",
+      "contract": "Meaningful source preservation/deformation/refusal/cancellation test; no external corpus or native renderer.",
+      "authoredNestedCallables": [
+        "New Select/Any/Assert.All/cancellation/fixture delegates have O(1) work per fixed fixture element and retain no external owner."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Mesh/Conversion/DffSkaNativePreviewTests.cs",
+      "callable": "public void IncompleteOrChangedSourceKeepsCompatibility(string variant)",
+      "line": 97,
+      "sourceSha256": "fc12a6674c845a3b853bce78d4bd06205bc519cc47e497008e7b35702def1f47",
+      "time": "Bounded two-bone/three-vertex synthetic fixture; adapter/evaluator costs as above",
+      "auxiliarySpace": "Bounded fixture, immutable scene and pose arrays",
+      "contract": "Meaningful source preservation/deformation/refusal/cancellation test; no external corpus or native renderer."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Mesh/Conversion/DffSkaNativePreviewTests.cs",
+      "callable": "public void AuthoredConstantIdentityAndZeroChannelsAreNotSuppressed()",
+      "line": 124,
+      "sourceSha256": "fc12a6674c845a3b853bce78d4bd06205bc519cc47e497008e7b35702def1f47",
+      "time": "Bounded two-bone/three-vertex synthetic fixture; adapter/evaluator costs as above",
+      "auxiliarySpace": "Bounded fixture, immutable scene and pose arrays",
+      "contract": "Meaningful source preservation/deformation/refusal/cancellation test; no external corpus or native renderer.",
+      "authoredNestedCallables": [
+        "New Select/Any/Assert.All/cancellation/fixture delegates have O(1) work per fixed fixture element and retain no external owner."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Mesh/Conversion/DffSkaNativePreviewTests.cs",
+      "callable": "public void ImplicitRootRotationRequiresTheExactIdentityLinearSlot()",
+      "line": 136,
+      "sourceSha256": "fc12a6674c845a3b853bce78d4bd06205bc519cc47e497008e7b35702def1f47",
+      "time": "Bounded two-bone/three-vertex synthetic fixture; adapter/evaluator costs as above",
+      "auxiliarySpace": "Bounded fixture, immutable scene and pose arrays",
+      "contract": "Meaningful source preservation/deformation/refusal/cancellation test; no external corpus or native renderer."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Mesh/Conversion/DffSkaNativePreviewTests.cs",
+      "callable": "public void CaptureRequiresExactOriginalClipAndAnInRangeUnlayeredTime()",
+      "line": 161,
+      "sourceSha256": "fc12a6674c845a3b853bce78d4bd06205bc519cc47e497008e7b35702def1f47",
+      "time": "Bounded two-bone/three-vertex synthetic fixture; adapter/evaluator costs as above",
+      "auxiliarySpace": "Bounded fixture, immutable scene and pose arrays",
+      "contract": "Meaningful source preservation/deformation/refusal/cancellation test; no external corpus or native renderer."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Mesh/Conversion/DffSkaNativePreviewTests.cs",
+      "callable": "private static SceneCaptureState State(",
+      "line": 175,
+      "sourceSha256": "fc12a6674c845a3b853bce78d4bd06205bc519cc47e497008e7b35702def1f47",
+      "time": "Bounded two-bone/three-vertex synthetic fixture; adapter/evaluator costs as above",
+      "auxiliarySpace": "Bounded fixture, immutable scene and pose arrays",
+      "contract": "Meaningful source preservation/deformation/refusal/cancellation test; no external corpus or native renderer."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Mesh/Conversion/DffSkaNativePreviewTests.cs",
+      "callable": "private static ModelDocument Prepare(",
+      "line": 181,
+      "sourceSha256": "fc12a6674c845a3b853bce78d4bd06205bc519cc47e497008e7b35702def1f47",
+      "time": "Bounded two-bone/three-vertex synthetic fixture; adapter/evaluator costs as above",
+      "auxiliarySpace": "Bounded fixture, immutable scene and pose arrays",
+      "contract": "Meaningful source preservation/deformation/refusal/cancellation test; no external corpus or native renderer.",
+      "authoredNestedCallables": [
+        "New Select/Any/Assert.All/cancellation/fixture delegates have O(1) work per fixed fixture element and retain no external owner."
+      ]
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Animation/Thps3SkaRuntimePaletteTests.cs",
+      "callable": "public void IdleExport_All29SkinMatricesMatchFinalRuntimePalette()",
+      "line": 82,
+      "sourceSha256": "df51668cc06c274d933ddafa0d0aba83c7bcf2d95f8af1b691cc2c21a89274a1",
+      "time": "Existing optional sample index O(F), exact input IO/parsing/export plus fixed 29-bone comparison",
+      "auxiliarySpace": "Existing corpus index and original/export document storage",
+      "contract": "Only source lookup fallback changed; explicit oracle remains independently pinned with unchanged limits."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Animation/Thps3SkaRuntimePaletteTests.cs",
+      "callable": "public void IdleNative_All29SkinMatricesMatchFinalRuntimePalette()",
+      "line": 147,
+      "sourceSha256": "df51668cc06c274d933ddafa0d0aba83c7bcf2d95f8af1b691cc2c21a89274a1",
+      "time": "Exact-path original IO/parsing/adapter plus fixed 348-float oracle comparison",
+      "auxiliarySpace": "Original input/material/scene/pose arrays",
+      "contract": "Direct Shared evaluator compared to independent PCSX2 palette at one pose; no GLB self-comparison or whole-clip claim."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Animation/Thps3SkaRuntimePaletteTests.cs",
+      "callable": "private string FindIdleSource()",
+      "line": 196,
+      "sourceSha256": "df51668cc06c274d933ddafa0d0aba83c7bcf2d95f8af1b691cc2c21a89274a1",
+      "time": "O(L) and bounded file existence query",
+      "auxiliarySpace": "O(L)",
+      "contract": "Exact old fixture path or exact original loose-disc path; no discovery scan in new native Fact."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/MeshRenderCommandTests.cs",
+      "callable": "public async Task Help_DescribesNativeScopeAndAllOptionsWithoutInvokingCapture()",
+      "line": 41,
+      "sourceSha256": "c2eea4655be62f85d2eaac41f20198a3a46762c4aff74de9bf948498f42d039b",
+      "time": "Bounded CLI arguments and temporary files; external parser/fixture IO",
+      "auxiliarySpace": "Bounded test arguments/callback state",
+      "contract": "Checks option visibility, forwarding, invalid time/path refusal and unchanged static defaults."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/MeshRenderCommandTests.cs",
+      "callable": "public async Task InvalidOptions_DoNotInvokeCapture(",
+      "line": 137,
+      "sourceSha256": "c2eea4655be62f85d2eaac41f20198a3a46762c4aff74de9bf948498f42d039b",
+      "time": "Bounded CLI arguments and temporary files; external parser/fixture IO",
+      "auxiliarySpace": "Bounded test arguments/callback state",
+      "contract": "Checks option visibility, forwarding, invalid time/path refusal and unchanged static defaults."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/CLI/MeshRenderCommandTests.cs",
+      "callable": "public async Task Command_ForwardsExplicitAnimationAndTimeWithoutChangingStaticDefaults()",
+      "line": 160,
+      "sourceSha256": "c2eea4655be62f85d2eaac41f20198a3a46762c4aff74de9bf948498f42d039b",
+      "time": "Bounded CLI arguments and temporary files; external parser/fixture IO",
+      "auxiliarySpace": "Bounded test arguments/callback state",
+      "contract": "Checks option visibility, forwarding, invalid time/path refusal and unchanged static defaults.",
+      "authoredNestedCallables": [
+        "New capture delegate records one immutable options object; new invalid-time assertion delegate invokes validation only."
+      ]
+    }
+  ],
+  "ownershipAndFailure": "SKA original read handle is chained into MediaInputOwner before preparation; native retirement precedes release. Existing failure capture/retry, source generation and current selection checks remain unchanged. Immutable Shared tracks own copied arrays; original document remains available for capture admission.",
+  "reviewRepair": "Independent source review caught matrix-only nodes being targeted by component animation. Corrected only animated joints to SceneLinearTrs(original translation, original linear slot, unit scale), retaining rest exactly without decomposition. Missing root Q now requires exact identity linear slot; scale/shear are refused.",
+  "qualification": "Focused synthetic tests, one exact-path native runtime-palette oracle, one explicit existing export oracle, affected portable/Windows builds, two actual native PNGs and GUI lifecycle remain to be executed by root. No automatic idle-thumbnail or whole-clip fidelity acceptance.",
+  "callableCount": 34,
+  "checkpointStatus": "Incomplete native candidate: both Full builds pass; original native admission test remains failing. Validation receipt records separate export regression and exact plugin blockers."
+}

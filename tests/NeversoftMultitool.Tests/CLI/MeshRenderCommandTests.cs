@@ -57,12 +57,12 @@ public sealed class MeshRenderCommandTests
         var help = output.ToString();
         Assert.Contains("Windows only", help, StringComparison.Ordinal);
         Assert.Contains("no GLB", help, StringComparison.Ordinal);
-        foreach (var option in new[] { "--output", "--size", "--azimuth", "--elevation", "--preset", "--tex", "--ddx", "--textures" })
+        foreach (var option in new[] { "--output", "--size", "--azimuth", "--elevation", "--preset", "--tex", "--ddx", "--textures", "--animation", "--time" })
         {
             Assert.Contains(option, help, StringComparison.Ordinal);
         }
         Assert.NotEmpty(root.Parse(["mesh-render"]).Errors);
-        Assert.NotEmpty(root.Parse(["mesh-render", "original.psx", "--animation", "0"]).Errors);
+        Assert.NotEmpty(root.Parse(["mesh-render", "original.psx", "--time", "not-a-number"]).Errors);
     }
 
     [Fact]
@@ -131,6 +131,9 @@ public sealed class MeshRenderCommandTests
     [InlineData("--elevation", "Infinity")]
     [InlineData("--preset", "unknown")]
     [InlineData("--tex", "missing-texture-file")]
+    [InlineData("--animation", "missing-animation-file")]
+    [InlineData("--time", "0")]
+    [InlineData("--time", "NaN")]
     public async Task InvalidOptions_DoNotInvokeCapture(string option, string value)
     {
         using var fixture = new Fixture();
@@ -151,6 +154,34 @@ public sealed class MeshRenderCommandTests
         Assert.NotEqual(0, exit);
         Assert.False(invoked);
         Assert.False(Directory.Exists(fixture.Output));
+    }
+
+    [Fact]
+    public async Task Command_ForwardsExplicitAnimationAndTimeWithoutChangingStaticDefaults()
+    {
+        using var fixture = new Fixture();
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        MeshRenderOptions? received = null;
+        var command = MeshRenderCommand.Create((options, _, _) =>
+        {
+            received = options;
+            return Task.CompletedTask;
+        }, output);
+        var result = command.Parse([fixture.Input, "--animation", fixture.Input, "--time", "0.8"]);
+        Assert.Empty(result.Errors);
+        Assert.Equal(0, await result.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false },
+            TestContext.Current.CancellationToken));
+        Assert.NotNull(received);
+        Assert.Equal(fixture.Input, received.AnimationPath);
+        Assert.Equal(0.8f, received.AnimationTimeSeconds);
+        Assert.Null(fixture.Options.AnimationPath);
+        Assert.Null(fixture.Options.AnimationTimeSeconds);
+        foreach (var time in new[] { float.NaN, float.PositiveInfinity, -0.1f })
+            Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(fixture.Options with
+            {
+                AnimationPath = fixture.Input,
+                AnimationTimeSeconds = time
+            }));
     }
 
     [Fact]
