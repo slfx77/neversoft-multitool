@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.Json;
 using Slfx77.Multitool.Core.IO;
@@ -364,6 +365,8 @@ public static class SfdConverter
         var totalSeconds = probeResult?.Duration.TotalSeconds ?? 0;
         string? tempAudioPath = null;
         var retainedStages = false;
+        SfdConvertResult? result = null;
+        Exception? operationFailure = null;
 
         try
         {
@@ -397,7 +400,7 @@ public static class SfdConverter
                 arguments = BuildPassthroughArguments(inputPath, stagedOutputPath, previewQuality);
             }
 
-            var result = runFfmpeg(
+            result = runFfmpeg(
                 ffmpeg,
                 arguments,
                 stagedOutputPath,
@@ -406,26 +409,26 @@ public static class SfdConverter
                 cancellationToken);
             if (!result.Success)
             {
-                return new SfdConvertResult { ErrorMessage = result.ErrorMessage };
+                return result = new SfdConvertResult { ErrorMessage = result.ErrorMessage };
             }
 
             if (cancellationToken.IsCancellationRequested)
             {
-                return new SfdConvertResult { ErrorMessage = "Cancelled" };
+                return result = new SfdConvertResult { ErrorMessage = "Cancelled" };
             }
 
             if (!IsRecognizableMp4(stagedOutputPath))
             {
-                return new SfdConvertResult { ErrorMessage = InvalidMp4OutputError };
+                return result = new SfdConvertResult { ErrorMessage = InvalidMp4OutputError };
             }
 
             if (cancellationToken.IsCancellationRequested)
             {
-                return new SfdConvertResult { ErrorMessage = "Cancelled" };
+                return result = new SfdConvertResult { ErrorMessage = "Cancelled" };
             }
 
             File.Move(stagedOutputPath, outputPath, true);
-            return new SfdConvertResult { Success = true, OutputPath = outputPath };
+            return result = new SfdConvertResult { Success = true, OutputPath = outputPath };
         }
         catch (Exception failure) when (AudioProcessRetirement.HasRetirement(failure))
         {
@@ -436,18 +439,19 @@ public static class SfdConverter
         catch (OperationCanceledException error) when (cancellationToken.IsCancellationRequested &&
             !AudioProcessRetirement.HasRetirement(error))
         {
-            return new SfdConvertResult { ErrorMessage = "Cancelled" };
+            operationFailure = error;
+            return result = new SfdConvertResult { ErrorMessage = "Cancelled" };
         }
         catch (Exception ex) when (!AudioProcessRetirement.HasRetirement(ex))
         {
-            return new SfdConvertResult { ErrorMessage = ex.Message };
+            operationFailure = ex;
+            return result = new SfdConvertResult { ErrorMessage = ex.Message };
         }
         finally
         {
             if (!retainedStages)
             {
-                TryDeleteFile(tempAudioPath);
-                TryDeletePath(stagedOutputPath);
+                RetireConversionStages(tempAudioPath, stagedOutputPath, result, operationFailure);
             }
         }
     }
@@ -538,6 +542,8 @@ public static class SfdConverter
         var totalSeconds = probeResult?.Duration.TotalSeconds ?? 0;
         string? tempAudioPath = null;
         var retainedStages = false;
+        SfdConvertResult? result = null;
+        Exception? operationFailure = null;
 
         try
         {
@@ -561,7 +567,7 @@ public static class SfdConverter
                 arguments = BuildPassthroughArguments(null, stagedOutputPath, previewQuality);
             }
 
-            var result = runFfmpeg(
+            result = runFfmpeg(
                 ffmpeg,
                 arguments,
                 stagedOutputPath,
@@ -571,26 +577,26 @@ public static class SfdConverter
                 data);
             if (!result.Success)
             {
-                return new SfdConvertResult { ErrorMessage = result.ErrorMessage };
+                return result = new SfdConvertResult { ErrorMessage = result.ErrorMessage };
             }
 
             if (cancellationToken.IsCancellationRequested)
             {
-                return new SfdConvertResult { ErrorMessage = "Cancelled" };
+                return result = new SfdConvertResult { ErrorMessage = "Cancelled" };
             }
 
             if (!IsRecognizableMp4(stagedOutputPath))
             {
-                return new SfdConvertResult { ErrorMessage = InvalidMp4OutputError };
+                return result = new SfdConvertResult { ErrorMessage = InvalidMp4OutputError };
             }
 
             if (cancellationToken.IsCancellationRequested)
             {
-                return new SfdConvertResult { ErrorMessage = "Cancelled" };
+                return result = new SfdConvertResult { ErrorMessage = "Cancelled" };
             }
 
             File.Move(stagedOutputPath, outputPath, true);
-            return new SfdConvertResult { Success = true, OutputPath = outputPath };
+            return result = new SfdConvertResult { Success = true, OutputPath = outputPath };
         }
         catch (Exception failure) when (AudioProcessRetirement.HasRetirement(failure))
         {
@@ -600,14 +606,14 @@ public static class SfdConverter
         }
         catch (Exception ex)
         {
-            return new SfdConvertResult { ErrorMessage = ex.Message };
+            operationFailure = ex;
+            return result = new SfdConvertResult { ErrorMessage = ex.Message };
         }
         finally
         {
             if (!retainedStages)
             {
-                TryDeleteFile(tempAudioPath);
-                TryDeletePath(stagedOutputPath);
+                RetireConversionStages(tempAudioPath, stagedOutputPath, result, operationFailure);
             }
         }
     }
@@ -818,6 +824,73 @@ public static class SfdConverter
         if (audioPath is not null)
         {
             failure.Data["SfdConverter.PreparedAudioPath"] = audioPath;
+        }
+    }
+
+    /// <summary>Retires generated files after ordinary completion without losing failed cleanup or the conversion result.</summary>
+    /// <param name="audioPath">The independently generated WAV/OMA input, if present.</param>
+    /// <param name="outputPath">The private MP4 stage, never the published destination.</param>
+    /// <param name="result">The final conversion, cancellation or published-success result.</param>
+    /// <param name="operationFailure">The original unmarked converter failure, if one was caught.</param>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
+        Justification = "The context-safe retirement bridge disposes the owner; failure transfers that same owner to the exception for retry.")]
+    private static void RetireConversionStages(string? audioPath, string outputPath, SfdConvertResult? result,
+        Exception? operationFailure)
+    {
+        var output = new ConversionOutputStage(outputPath);
+        var stages = audioPath is null ? new MediaInputOwner(output)
+            : new MediaInputOwner(new TransactionalTemporaryFile(audioPath), output);
+        try
+        {
+            AssetInputRetirement.RetireOwner(stages);
+        }
+        catch (Exception cleanupFailure)
+        {
+            var failure = operationFailure ?? cleanupFailure;
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = stages;
+            if (!ReferenceEquals(failure, cleanupFailure))
+            {
+                failure.Data["SfdConverter.CleanupFailure"] = cleanupFailure;
+            }
+            failure.Data["SfdConverter.StagedOutputPath"] = outputPath;
+            if (audioPath is not null)
+            {
+                failure.Data["SfdConverter.PreparedAudioPath"] = audioPath;
+            }
+            if (result is not null)
+            {
+                failure.Data[VideoConversionOperation.ConversionResultDataKey] = result;
+            }
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+    }
+
+    /// <summary>Deletes only the generated MP4 stage, preserving the legacy injected-directory cleanup case.</summary>
+    /// <remarks>TransactionalTemporaryFile is file-only and treats a directory as absent. The existing MediaInputOwner
+    /// serializes attempts and remembers success; this adapter never receives the published output or its parent.</remarks>
+    /// <param name="path">The exact private path returned by CreateStagedOutputPath.</param>
+    private sealed class ConversionOutputStage(string path) : IAsyncDisposable
+    {
+        /// <summary>Deletes the exact stage file or directory; failures remain available to the owning retry chain.</summary>
+        /// <returns>Completion only after the stage is absent.</returns>
+        public ValueTask DisposeAsync()
+        {
+            try
+            {
+                if (Directory.Exists(path))
+                {
+                    Directory.Delete(path, recursive: true);
+                }
+                else
+                {
+                    File.Delete(path);
+                }
+            }
+            catch (DirectoryNotFoundException) when (!Directory.Exists(path) && !File.Exists(path))
+            {
+                // The exact stage is already absent, including when its parent disappeared.
+            }
+            return ValueTask.CompletedTask;
         }
     }
 

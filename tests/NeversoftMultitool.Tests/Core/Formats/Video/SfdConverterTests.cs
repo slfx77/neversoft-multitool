@@ -218,6 +218,259 @@ public sealed class SfdConverterTests
         AssertStagedSiblingWasCleaned(stagedPath, fixture.OutputDirectory);
     }
 
+    /// <summary>Preserves ordinary conversion outcomes and exact thrown failures while a locked MP4 stage awaits retry.</summary>
+    /// <param name="byteInput">True supplies borrowed bytes; false supplies the original physical path.</param>
+    /// <param name="outcome">The returned failure/cancellation or thrown failure/cancellation exercised by the encoder seam.</param>
+    /// <returns>Completion after unlocking and explicitly retiring the retained stage without changing the destination.</returns>
+    [Theory]
+    [InlineData(false, "failure")]
+    [InlineData(false, "cancel")]
+    [InlineData(false, "exception")]
+    [InlineData(false, "cancel-exception")]
+    [InlineData(true, "failure")]
+    [InlineData(true, "cancel")]
+    [InlineData(true, "exception")]
+    [InlineData(true, "cancel-exception")]
+    public async Task ConvertToMp4_LockedStageRetainsOrdinaryOutcomeAndRetries(bool byteInput, string outcome)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Windows file-share deletion semantics.");
+            return;
+        }
+
+        using var fixture = new ConversionFixture();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var originalFailure = new IOException("synthetic ffmpeg failure");
+        var canceledFailure = new OperationCanceledException("fixture cancellation", cancellation.Token);
+        FileStream? held = null;
+        IAsyncDisposable? retirement = null;
+        string? stage = null;
+        SfdConverter.FfmpegRunner runner = (_, _, output, _, _, _, _) =>
+        {
+            stage = output;
+            File.WriteAllBytes(output, BuildMp4());
+            held = new FileStream(output, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (outcome == "exception")
+            {
+                throw originalFailure;
+            }
+            if (outcome == "cancel-exception")
+            {
+                cancellation.Cancel();
+                throw canceledFailure;
+            }
+            if (outcome == "cancel")
+            {
+                cancellation.Cancel();
+                return new SfdConvertResult { Success = true, OutputPath = output };
+            }
+            return new SfdConvertResult { ErrorMessage = originalFailure.Message };
+        };
+        try
+        {
+            var failure = Assert.ThrowsAny<Exception>(() => fixture.Convert(byteInput, runner, cancellation.Token));
+            retirement = VideoConversionOperation.GetRetirement(failure);
+            Assert.NotNull(retirement);
+            Assert.Same(retirement, VideoConversionOperation.GetRetirement(failure));
+            if (outcome == "exception")
+            {
+                Assert.Same(originalFailure, failure);
+            }
+            else if (outcome == "cancel-exception")
+            {
+                Assert.Same(canceledFailure, failure);
+                Assert.Equal(cancellation.Token, canceledFailure.CancellationToken);
+            }
+            else
+            {
+                Assert.IsType<IOException>(failure);
+            }
+            if (outcome is "exception" or "cancel-exception")
+            {
+                Assert.IsType<IOException>(failure.Data["SfdConverter.CleanupFailure"]);
+            }
+            var result = Assert.IsType<SfdConvertResult>(failure.Data[VideoConversionOperation.ConversionResultDataKey]);
+            var expectedError = (outcome, byteInput) switch
+            {
+                ("cancel", _) or ("cancel-exception", false) => "Cancelled",
+                ("cancel-exception", true) => canceledFailure.Message,
+                _ => originalFailure.Message
+            };
+            Assert.False(result.Success);
+            Assert.Equal(expectedError, result.ErrorMessage);
+            Assert.Null(result.OutputPath);
+            Assert.Equal(stage, failure.Data["SfdConverter.StagedOutputPath"]);
+            Assert.True(File.Exists(stage));
+            Assert.Equal(fixture.ExistingBytes,
+                await File.ReadAllBytesAsync(fixture.OutputPath, TestContext.Current.CancellationToken));
+
+            await Assert.ThrowsAsync<IOException>(async () => await retirement.DisposeAsync());
+            Assert.True(File.Exists(stage));
+            await held!.DisposeAsync();
+            held = null;
+            await retirement.DisposeAsync();
+            await retirement.DisposeAsync();
+            AssertStagedSiblingWasCleaned(stage, fixture.OutputDirectory);
+            Assert.Equal(fixture.ExistingBytes,
+                await File.ReadAllBytesAsync(fixture.OutputPath, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            if (held is not null)
+            {
+                await held.DisposeAsync();
+            }
+            if (retirement is not null)
+            {
+                await retirement.DisposeAsync();
+            }
+        }
+    }
+
+    /// <summary>Retains generated audio cleanup separately from an already published successful MP4.</summary>
+    /// <param name="byteInput">True supplies borrowed PSMF bytes; false supplies the original physical PSMF path.</param>
+    /// <returns>Completion after explicit audio-retirement retry preserves the successful output and original source.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConvertToMp4_LockedPreparedAudioRetainsPublishedSuccessAndRetries(bool byteInput)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Windows file-share deletion semantics.");
+            return;
+        }
+
+        using var fixture = new ConversionFixture();
+        var inputPath = Path.ChangeExtension(fixture.InputPath, ".pmf");
+        var input = PsmfTestBuilder.Create(2, 568, true);
+        await File.WriteAllBytesAsync(inputPath, input, TestContext.Current.CancellationToken);
+        var mp4 = BuildMp4();
+        FileStream? held = null;
+        IAsyncDisposable? retirement = null;
+        string? audio = null;
+        string? stage = null;
+        SfdConverter.FfmpegRunner runner = (_, arguments, output, _, _, _, _) =>
+        {
+            audio = arguments[5];
+            Assert.EndsWith(".oma", audio, StringComparison.OrdinalIgnoreCase);
+            held = new FileStream(audio, FileMode.Open, FileAccess.Read, FileShare.Read);
+            stage = output;
+            File.WriteAllBytes(output, mp4);
+            return new SfdConvertResult { Success = true, OutputPath = output };
+        };
+        try
+        {
+            var failure = Assert.Throws<IOException>(() =>
+            {
+                if (byteInput)
+                {
+                    SfdConverter.ConvertToMp4(input, "movie", fixture.OutputDirectory, () => "synthetic-ffmpeg",
+                        _ => null, runner, cancellationToken: TestContext.Current.CancellationToken);
+                }
+                else
+                {
+                    SfdConverter.ConvertToMp4(inputPath, fixture.OutputDirectory, () => "synthetic-ffmpeg",
+                        _ => null, runner, cancellationToken: TestContext.Current.CancellationToken);
+                }
+            });
+            retirement = VideoConversionOperation.GetRetirement(failure);
+            Assert.NotNull(retirement);
+            var result = Assert.IsType<SfdConvertResult>(failure.Data[VideoConversionOperation.ConversionResultDataKey]);
+            Assert.True(result.Success);
+            Assert.Equal(fixture.OutputPath, result.OutputPath);
+            Assert.Null(result.ErrorMessage);
+            Assert.Equal(audio, failure.Data["SfdConverter.PreparedAudioPath"]);
+            Assert.Equal(stage, failure.Data["SfdConverter.StagedOutputPath"]);
+            Assert.True(File.Exists(audio));
+            Assert.False(File.Exists(stage));
+            Assert.Equal(mp4,
+                await File.ReadAllBytesAsync(fixture.OutputPath, TestContext.Current.CancellationToken));
+
+            await Assert.ThrowsAsync<IOException>(async () => await retirement.DisposeAsync());
+            await held!.DisposeAsync();
+            held = null;
+            await retirement.DisposeAsync();
+            await retirement.DisposeAsync();
+            Assert.False(File.Exists(audio));
+            Assert.Equal(mp4,
+                await File.ReadAllBytesAsync(fixture.OutputPath, TestContext.Current.CancellationToken));
+            Assert.Equal(input, await File.ReadAllBytesAsync(inputPath, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            if (held is not null)
+            {
+                await held.DisposeAsync();
+            }
+            if (retirement is not null)
+            {
+                await retirement.DisposeAsync();
+            }
+            if (audio is not null && File.Exists(audio))
+            {
+                File.Delete(audio);
+            }
+        }
+    }
+
+    /// <summary>Preserves recursive cleanup of an injected private stage directory without deleting the destination directory.</summary>
+    /// <param name="byteInput">True supplies borrowed bytes; false supplies the original physical path.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ConvertToMp4_DirectoryStageIsRemovedWithoutChangingDestination(bool byteInput)
+    {
+        using var fixture = new ConversionFixture();
+        string? stage = null;
+        SfdConverter.FfmpegRunner runner = (_, _, output, _, _, _, _) =>
+        {
+            stage = output;
+            Directory.CreateDirectory(output);
+            File.WriteAllBytes(Path.Combine(output, "partial.mp4"), BuildMp4());
+            return new SfdConvertResult { ErrorMessage = "synthetic directory stage" };
+        };
+
+        var result = fixture.Convert(byteInput, runner, TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Equal("synthetic directory stage", result.ErrorMessage);
+        AssertStagedSiblingWasCleaned(stage, fixture.OutputDirectory);
+        Assert.True(Directory.Exists(fixture.OutputDirectory));
+        Assert.Equal(fixture.ExistingBytes, File.ReadAllBytes(fixture.OutputPath));
+    }
+
+    /// <summary>Accepts an already absent stage parent without retaining cleanup or changing an unrelated prior destination.</summary>
+    /// <param name="byteInput">True supplies borrowed bytes; false supplies the original physical path.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ConvertToMp4_RemovedStageParentPreservesOriginalFailure(bool byteInput)
+    {
+        using var fixture = new ConversionFixture();
+        // Only this separate, initially empty output child is removed; the prior destination remains outside it.
+        var outputDirectory = Path.Combine(fixture.OutputDirectory, "removed-stage-parent");
+        SfdConverter.FfmpegRunner runner = (_, _, output, _, _, _, _) =>
+        {
+            File.WriteAllBytes(output, BuildMp4());
+            Directory.Delete(outputDirectory, recursive: true);
+            return new SfdConvertResult { ErrorMessage = "synthetic encoder failure after parent removal" };
+        };
+
+        var result = byteInput
+            ? SfdConverter.ConvertToMp4(File.ReadAllBytes(fixture.InputPath), "movie", outputDirectory,
+                () => "synthetic-ffmpeg", _ => null, runner, cancellationToken: TestContext.Current.CancellationToken)
+            : SfdConverter.ConvertToMp4(fixture.InputPath, outputDirectory,
+                () => "synthetic-ffmpeg", _ => null, runner, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Equal("synthetic encoder failure after parent removal", result.ErrorMessage);
+        Assert.False(Directory.Exists(outputDirectory));
+        Assert.True(Directory.Exists(fixture.OutputDirectory));
+        Assert.Equal(fixture.ExistingBytes, File.ReadAllBytes(fixture.OutputPath));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
