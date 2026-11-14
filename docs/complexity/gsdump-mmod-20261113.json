@@ -1,0 +1,453 @@
+{
+  "schema": "scoped-authored-callable-review-v1",
+  "recordedUtc": "2026-11-14T05:37:24.5736944Z",
+  "status": "SCOPED_SOURCE_REVIEWED_FAST_PORTABLE_BUILD_AND_FOCUSED_TESTS_PASSED",
+  "scope": "Exactly three changed existing presentation methods and four changed/new test methods (28 executed theory cases). No new production helper, renderer redesign, whole-repository callable clearance, measured performance or full PCRTC fidelity claim.",
+  "baselineHeadObserved": "cefcbfe2b234c5c754ef75388107501388e7e496",
+  "hashDefinition": "SHA-256 over exact raw canonical source-file bytes. Callable ranges include declaration indentation through the closing-brace line and its newline; attributes and preceding comments are outside callable ranges but bound by full-file hashes. Any canonical source edit invalidates its bindings. Historical staged receipt is retained separately.",
+  "styleReference": "docs/complexity/mesh-localization-startup-20261020.json; docs/complexity/retained-dtrz-input-20261021.json (scoped analytical time/storage and explicit execution limits).",
+  "files": [
+    {
+      "canonicalPath": "src/NeversoftMultitool/Core/Formats/GsDump/GsGifInterpreter.Present.cs",
+      "canonicalSourceSha256": "c7c393bf3bd9b590ed5305a3ad2568fbf03b82af2095879cff80d2b92a83af4d",
+      "stagedPath": "TestOutput/nmt-mmod-20261113/GsGifInterpreter.Present.cs",
+      "stagedSourceSha256": "c7c393bf3bd9b590ed5305a3ad2568fbf03b82af2095879cff80d2b92a83af4d",
+      "baselineSourceSha256": "dc84e4ef15b92eed8bc418e057a289c8e897381ae55a572c1303335d0532224a"
+    },
+    {
+      "canonicalPath": "tests/NeversoftMultitool.Tests/Core/Formats/GsDump/GsDumpAuditTests.cs",
+      "canonicalSourceSha256": "a88093eba772ab85469d7c109613e6ea9701fb71f721724dbc2842647908ef59",
+      "stagedPath": "TestOutput/nmt-mmod-20261113/GsDumpAuditTests.cs",
+      "stagedSourceSha256": "a88093eba772ab85469d7c109613e6ea9701fb71f721724dbc2842647908ef59",
+      "baselineSourceSha256": "e9a583cb4ece0d6a0f368b41abf80e160b6f6300e6851755abf791b98308235d"
+    }
+  ],
+  "patch": {
+    "path": "TestOutput/nmt-mmod-20261113/mmod-psmct32.patch",
+    "sha256": "317df8636288e069ed21e2a083891e5e0e20bbf92992a1b7fb5851891f48be0e",
+    "applicability": "Root applied the exact two-file patch; current canonical source hashes equal both reviewed staged source hashes. Source remains uncommitted and frozen for root integration."
+  },
+  "variables": {
+    "P": "options.Width * options.Height output pixels",
+    "A": "requested circuit width * height, A<=P for admitted positive options",
+    "A1A2": "requested areas of two enabled circuits",
+    "C": "full cached-surface Width * (MaxYWritten+1), cloned even for a small requested rectangle; zero on cache miss",
+    "C1C2": "full snapshot areas for each circuit when cache hits",
+    "Q": "number of cache surface keys",
+    "D": "number of existing audit dictionary keys"
+  },
+  "assumptions": [
+    "Managed algorithmic work/storage, not wall-clock bounds; allocation/GC and framework primitives retain actual costs.",
+    "Positive dimensions and successful existing allocation/bounds preconditions; invalid/overflowing option handling is unchanged and not newly qualified.",
+    "Existing cache/hash-table lookups have ordinary expected O(1) behavior; collision-dependent worst cases are stated.",
+    "No added I/O, native calls, callback, worker, cancellation path or lifecycle owner. Existing output and cache ownership are unchanged."
+  ],
+  "runtimeCallables": [
+    {
+      "callable": "GsGifInterpreter.PresentFromDisplayBuffer",
+      "binding": {
+        "lineStart": 8,
+        "lineEnd": 161,
+        "byteStart": 188,
+        "byteEndExclusive": 6546,
+        "callableSha256": "f302fe8ff51357a6c9bebdd8724b0d92150613c8180a1a3c3ba4d4779707b558"
+      },
+      "change": "Correct raw MMOD selection; add one existing-audit marker for a presented PSMCT16/16S first circuit whose MMOD=0 alpha is needed in the existing blend branch.",
+      "timeBound": "Expected amortized O(P + A1 + A2 + C1 + C2); two cache lookups add worst-case O(Q), and fixed-key audit operations add worst-case O(D), including possible dictionary growth. Existing early returns can avoid composition.",
+      "auxiliarySpace": "O(A1 + A2 + C1 + C2) temporary/returned circuit storage, conservatively including snapshot copies; existing output pixels O(P) are already owned. Delta retains at most one fixed-key audit entry O(1); an existing dictionary-capacity growth may transiently allocate/copy O(D).",
+      "delta": "One constant-time selector per composed pixel plus one presentation-level condition/count; no new pixel pass, helper, callback, I/O, task or retained surface.",
+      "inheritedCosts": "TryReadCircuit twice; CountNonBlackPixels through those calls; Array.Clear and opaque-output initialization scan all P output pixels; SampleCircuit and scalar Math.Clamp/MathF.Round per composed pixel. Existing nested U64 local function is unchanged, O(1), and covered here rather than relabeled as newly authored.",
+      "review": "MMOD remains the direct bit-5 bool. For MMOD=1 use existing ALP/255; for MMOD=0 use existing clamp(alpha/128). Approximation marker is after missing/unsupported/blank rejection and before composition, gated by EN1 && !MMOD && (EN2 || SLBG) && first-PSM-is-16/16S. Output alpha remains 255."
+    },
+    {
+      "callable": "GsGifInterpreter.TryReadCircuit",
+      "binding": {
+        "lineStart": 163,
+        "lineEnd": 223,
+        "byteStart": 6548,
+        "byteEndExclusive": 9181,
+        "callableSha256": "f64714633529c769a5ddf9b48083c8bf854ff67790f4c56595f7323ca2e86a41"
+      },
+      "change": "Use unchanged ReadFramebufferRgbaRaw for VRAM fallback so PSMCT32 alpha survives until PMODE chooses the weight.",
+      "timeBound": "Disabled circuit O(1); enabled circuit expected O(A + C), plus worst-case O(Q) cache lookup. Cache miss reads O(A) pixels and CountNonBlackPixels scans O(A).",
+      "auxiliarySpace": "O(A + C), including an existing full cached-surface snapshot when present. Cache-miss PSMCT32 now returns the raw 4*A-byte plane directly instead of allocating a second 4*A-byte opaque copy.",
+      "delta": "Removes the PSMCT32 opaque-pack O(A) copy/allocation on the VRAM miss path; this is source-level accounting, not measured performance. Other display formats retain their previous reader.",
+      "inheritedCosts": "Fixed register extraction/audit allocation; width/height clamp; TryReadCircuitFromFbpBuffer; existing raw VRAM reader and fixed swizzle arithmetic; CountNonBlackPixels. Source dimensions are at most options Width/Height for valid positive options.",
+      "review": "DISPFB PSM is masked with 0x1F; existing ReadFramebufferRgbaRaw extra PSMZ32 arm is 0x30 and unreachable here. Its remaining formats delegate to the same existing opaque reader. Diagnostic callers and their output semantics are unchanged."
+    },
+    {
+      "callable": "GsGifInterpreter.TryReadCircuitFromFbpBuffer",
+      "binding": {
+        "lineStart": 233,
+        "lineEnd": 273,
+        "byteStart": 9739,
+        "byteEndExclusive": 11355,
+        "callableSha256": "d7d337f7f605434d141160ae8734196f8e2e466cbfd0a64262c29fbec01ddd4f"
+      },
+      "change": "Copy source alpha for PSMCT32; retain opaque alpha for other formats and existing transparent-black out-of-bounds cells.",
+      "timeBound": "Cache miss expected O(1), worst-case O(Q). Cache hit expected O(C + A), worst-case O(Q + C + A): TryGetSurface clones the full populated surface, then this method scans the requested rectangle.",
+      "auxiliarySpace": "O(C + A): existing 4*C-byte snapshot plus 4*A-byte output; O(1) local indexes. The scalar alpha selection adds no allocation.",
+      "delta": "One PSM comparison/byte selection per in-bounds pixel; same loops, snapshot, source-rectangle bounds and target isolation.",
+      "inheritedCosts": "GsRenderTargetCache.TryGetSurface dictionary lookup and RenderTargetSurface.SnapshotRgba full copy; source cache is borrowed logically, returned plane is owned. This review does not recertify all cache callables.",
+      "review": "PSMCT32 cache bytes come from post-mask framebuffer readback and retain raw 8-bit alpha. PSMCT16/16S bytes may already be TEXA-expanded, so copying them would not reliably recover the stored bit. That repair remains outside this patch."
+    }
+  ],
+  "normalization": {
+    "pmodeBit": "Raw bit5=true selects ALP; false selects first-circuit alpha. Local THUG pcrtc.cpp:59 and direct hardware write:105 corroborate; gs.h:434 packs bit5 without inversion.",
+    "storage": "PSMCT32 raw stored alpha byte survives both readers. This byte is separate from final displayed alpha, which remains255. PSMCT24 stays effectively opaque; PSMCT16/16S is the explicitly marked limitation.",
+    "constantWeight": "Retain ALP/255. Local PCSX2 GSRenderer.cpp:238 packs ALP into c alpha; GSDeviceOGL.cpp:1989-1993 selects MMOD1 constant and unorm8(c). THUG pcrtc.cpp:62 describes ALP128 as half weight.",
+    "perPixelWeight": "Retain clamp(circuitAlpha/128,0,1), existing nominal GS full-alpha convention. PCSX2 merge.glsl:22 doubles normalized alpha, supporting a separate scale but not proving identical intermediate rounding: 2*(byte/255) differs from byte/128.",
+    "decision": "Evidence decisively supports selector correction and raw-byte preservation; it does not justify changing denominators, clamping or rounding in this bounded fix."
+  },
+  "exactKnownLimits": [
+    "16/16S: both display readers still force opaque alpha. PixelPipeline.cs:128-135 supplies TEXA to readback before caching, which can erase the original bit when TA0==TA1. Existing PCSX2 SW display semantics (GSRendererSW.cpp:150-154) ignore live TEXA and use 0/128 for that bit; this patch does not reconstruct it or change cache storage. The new marker exposes only presentations whose first 16-bit circuit actually takes MMOD0 blending.",
+    "AMOD: existing code still records pcrtc_amod_ignored when AMOD is set; it does not implement alpha-output selection. Output alpha remains255 for every composed pixel. Neither new tests nor source review qualifies AMOD hardware behavior.",
+    "Normalization/rounding: existing float ALP/255 versus sourceAlpha/128, source-alpha clamp0..1, MathF.Round (default midpoint-to-even), and channel clamp0..255 remain. No retained Sony spec or hardware measurement establishes exact intermediate precision, denominator endpoints, tie handling or above128 source-alpha saturation. Test values pin current deterministic scalar behavior, not hardware-exact rounding.",
+    "Other existing presentation limits remain outside scope: single-circuit bypass, SLBG handling, display positioning/magnification, VRAM-fallback source offsets, field/interlace timing, blank-frame heuristic and aliasing/fidelity beyond the reviewed per-FBW cache path."
+  ],
+  "cohortSummary": "Three additional classes: 22 methods / 37 executed cases, all passed. GsDumpAuditTests: 57 discovered cases, 55 passed (including all 28 changed/new cases), two existing optional local-capture facts not executed because the original PCSX2 GS dump is absent. Four-class total: 94, passed 92, failed 0, not executed 2. Unrelated PSMT4/oracle/corpus suites are not qualified.",
+  "qualification": {
+    "sourceReview": "COMPLETE_FOR_LISTED_CANONICAL_HASHES",
+    "affectedSourceBuild": "PASSED_RELEASE_NET10_FAST_LOCKED_PORTABLE",
+    "focusedMmodTests": "ALL_28_CHANGED_CASES_PASSED",
+    "gsAuditAndRegressionCohort": "94_TOTAL_92_PASSED_0_FAILED_2_EXISTING_MISSING_CAPTURE_SKIPS",
+    "analyzerResults": "FAST_ONLY_9_UNCHANGED_GRAPH_WARNINGS_0_ERRORS_NO_ACTUAL_MSB3026_AD0001_AD0002",
+    "measuredPerformance": "NOT_RUN",
+    "hardwareOracleComparison": "NOT_RUN",
+    "nativeGuiAcceptance": "NOT_RUN",
+    "canonicalIntegration": "QUALIFIED_OWNED_SOURCE_AND_THIS_REVIEW_IN_SAME_LOCAL_CHECKPOINT",
+    "note": "The completed root-owned build and focused tests qualify this narrow correction. No Full analyzer, hardware oracle, native/GUI, licensing or milestone closure is claimed.",
+    "windowsTargetBuild": "NOT_RUN_NOT_REQUIRED_FOR_THIS_SCOPED_CROSS_PLATFORM_DELTA: production Core source and dependencies share target globs and contain no Windows conditionals/native APIs; portable test-project build compiles the changed code. Does not qualify Windows artifact or GUI release."
+  },
+  "intendedCanonicalPath": "docs/complexity/gsdump-mmod-20261113.json",
+  "priorSourceReview": {
+    "path": "TestOutput/nmt-mmod-20261113/scoped-callable-cost-review.json",
+    "sha256": "0ea4bf488e8d7733df46247422520c536db26145ad6bed663547168da26eb5ad",
+    "statusAtRecording": "STAGED_SOURCE_REVIEWED_BUILD_AND_TESTS_PENDING",
+    "note": "Current qualification below supersedes only its pending/integration status; analytical review and method bindings retained."
+  },
+  "tests": [
+    {
+      "callable": "Renderer_PcrtcComposesTwoCircuitsWithAlpha",
+      "staticTheoryCases": 6,
+      "purpose": "Both MMOD modes and ALP 0/128/255 with full GS source alpha.",
+      "binding": {
+        "lineStart": 404,
+        "lineEnd": 446,
+        "byteStart": 15536,
+        "byteEndExclusive": 17543,
+        "callableSha256": "a6996174e4b6e5564ab09a1cc775dea74eb12a6b067def23c9401219ecc67feb"
+      },
+      "status": "PASSED",
+      "cost": "Fixed synthetic fixtures and finite InlineData rows; inherited interpreter, 4 MiB emulated VRAM initialization, xUnit discovery/assertion and allocation/GC costs. No corpus traversal or external/native renderer.",
+      "executedCases": 6,
+      "passedCases": 6
+    },
+    {
+      "callable": "Renderer_PcrtcFallsBackToBgcolorWithSlbg",
+      "staticTheoryCases": 2,
+      "purpose": "MMOD selection when the second blend operand is BGCOLOR.",
+      "binding": {
+        "lineStart": 451,
+        "lineEnd": 482,
+        "byteStart": 17625,
+        "byteEndExclusive": 19041,
+        "callableSha256": "1b8e8791779ac13688d343835e3248e037b9282f3df281e0ddb8ddc287143c23"
+      },
+      "status": "PASSED",
+      "cost": "Fixed synthetic fixtures and finite InlineData rows; inherited interpreter, 4 MiB emulated VRAM initialization, xUnit discovery/assertion and allocation/GC costs. No corpus traversal or external/native renderer.",
+      "executedCases": 2,
+      "passedCases": 2
+    },
+    {
+      "callable": "Renderer_PcrtcUsesPsmct32AlphaOnlyWhenMmodIsZero",
+      "staticTheoryCases": 12,
+      "purpose": "Independent cache-sprite and direct-VRAM-upload paths; source alpha 0/64/128 differs from ALP192; displayed alpha remains255.",
+      "binding": {
+        "lineStart": 497,
+        "lineEnd": 535,
+        "byteStart": 19575,
+        "byteEndExclusive": 21561,
+        "callableSha256": "95100224f401020ba9f9b3b8fc14c311091e0b9b95148643138fcab98ea48095"
+      },
+      "status": "PASSED",
+      "cost": "Fixed synthetic fixtures and finite InlineData rows; inherited interpreter, 4 MiB emulated VRAM initialization, xUnit discovery/assertion and allocation/GC costs. No corpus traversal or external/native renderer.",
+      "executedCases": 12,
+      "passedCases": 12
+    },
+    {
+      "callable": "Renderer_PcrtcReports16BitAlphaApproximationOnlyForPerPixelBlending",
+      "staticTheoryCases": 8,
+      "purpose": "16/16S blend markers, constant-mode/pass-through exclusions, and 32/24-bit exclusions.",
+      "binding": {
+        "lineStart": 546,
+        "lineEnd": 573,
+        "byteStart": 22039,
+        "byteEndExclusive": 23573,
+        "callableSha256": "5943da3baed37b6d71c38beefd28db627a6374fc2f1e799d9a3d82853494e32d"
+      },
+      "status": "PASSED",
+      "cost": "Fixed synthetic fixtures and finite InlineData rows; inherited interpreter, 4 MiB emulated VRAM initialization, xUnit discovery/assertion and allocation/GC costs. No corpus traversal or external/native renderer.",
+      "executedCases": 8,
+      "passedCases": 8
+    }
+  ],
+  "regressionCohortBeyondGsDumpAuditTests": [
+    {
+      "class": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsRenderTargetCacheTests",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/GsDump/GsRenderTargetCacheTests.cs",
+      "staticMethods": 5,
+      "staticCases": 10,
+      "reason": "Cache page/FBW/layout behavior, including PSMCT32 partial-page composition; existing alpha is opaque, so staged audit tests provide nonopaque-alpha proof.",
+      "sourceSha256": "8c8acce218e86b41abc72505bc9ef8d89ab50c9f43d291bb6dc134105bb8f235",
+      "executionStatus": "PASSED",
+      "executedCases": 10
+    },
+    {
+      "class": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsGifInterpreterAlphaFailTests",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/GsDump/GsGifInterpreterAlphaFailTests.cs",
+      "staticMethods": 1,
+      "staticCases": 2,
+      "reason": "RGB_ONLY alpha failure preserves PSMCT32 zero alpha and PSMCT16 format behavior at framebuffer writes.",
+      "sourceSha256": "3d77dd5b679505fca133adb19fa77ad69653e9065dc92f97af7085b8895649c5",
+      "executionStatus": "PASSED",
+      "executedCases": 2
+    },
+    {
+      "class": "NeversoftMultitool.Tests.Core.Formats.Texture.Ps2.Ps2GsVramTests",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/Ps2/Ps2GsVramTests.cs",
+      "staticMethods": 16,
+      "staticCases": 25,
+      "reason": "Raw framebuffer addressing, PSMCT24 preservation of prior PSMCT32 alpha, 16-bit TEXA/fallback and depth/color separation. Existing full-frame32 roundtrip asserts RGB only; new audit cases provide actual nonopaque-alpha fallback proof.",
+      "sourceSha256": "1ce2ec5aea5e53101a19fe2b4d5968f466894a256f3923a61bc6d930345421f3",
+      "executionStatus": "PASSED",
+      "executedCases": 25
+    }
+  ],
+  "executionEvidence": {
+    "owner": "Root coordinated and executed both jobs in the shared serialized heavy lane; this review performed no executable build/test work.",
+    "files": [
+      {
+        "path": "TestOutput/nmt-mmod-20261113/build-fast.ps1",
+        "sha256": "ead20d370a8ee4a4cace6a94847ced3ed537022637bf5fcbd23022782c304f37"
+      },
+      {
+        "path": "TestOutput/nmt-mmod-20261113/build-fast/result.json",
+        "sha256": "1994e086d3500f0900291e1fd250d81fe17df6cdb5cf0bb34e5263fbdde2e2ec"
+      },
+      {
+        "path": "TestOutput/nmt-mmod-20261113/build-fast/build-msbuild.log",
+        "sha256": "2f1a5cd22825ea74d647743efac3ad9e5c9cf38422a2a5bbd5b8c0610f7ad6cd"
+      },
+      {
+        "path": "TestOutput/nmt-mmod-20261113/test-focused.ps1",
+        "sha256": "262eeaa9fdd16140ae891186851659e344e3dbe94a674d22cabc775e718c0069"
+      },
+      {
+        "path": "TestOutput/nmt-mmod-20261113/focused-fast/result.json",
+        "sha256": "fb0fadbe9322edf7999e606a7c7056cf8053dc940eee7cde188e0a8f0fe3e8a9"
+      },
+      {
+        "path": "TestOutput/nmt-mmod-20261113/focused-fast/arguments.txt",
+        "sha256": "05036ab0f2336868538550ce66d5369577ba8d97c7b4232b887b43d7575394e3"
+      },
+      {
+        "path": "TestOutput/nmt-mmod-20261113/focused-fast/console.log",
+        "sha256": "46d29bad4d4d712efa8f124a90eaf9c4758ef7857ba96ba7790df8bf695b96d4"
+      },
+      {
+        "path": "TestOutput/nmt-mmod-20261113/focused-fast/tests.trx",
+        "sha256": "e30eaea5c942c9ae63736e109a0da2bc3108bafe47d833c6e38550548f28c788"
+      },
+      {
+        "path": "TestOutput/nmt-mmod-20261113/inputs.json",
+        "sha256": "5954570fbf9a12557b8eeeaf132f3e1ea6bb2b283469b743d0443fc6bdca3aa4"
+      }
+    ],
+    "build": {
+      "status": "PASSED",
+      "project": "tests/NeversoftMultitool.Tests/NeversoftMultitool.Tests.csproj",
+      "sdkRoot": "C:\\dev\\Tools\\dotnet10.0.401",
+      "framework": "net10.0",
+      "configuration": "Release",
+      "analyzerProfile": "Fast",
+      "exitCode": 0,
+      "seconds": 208.1459469,
+      "finished": "2026-11-13T23:31:37.9747205-06:00",
+      "lockedRestore": true,
+      "gcHeapLimitGiB": 6,
+      "maxCpuCount": 1,
+      "compilerParallel": false,
+      "minFreeGiB": 0,
+      "headroomGiB": 8,
+      "warningCount": 9,
+      "errorCount": 0,
+      "warningCodes": {
+        "SYSLIB1225": 8,
+        "CS0419": 1
+      },
+      "warningScope": "Nine unique warnings are in unchanged Shared model source and NdsRomArchiveTests; no warning site in either MMOD file. Fast profile only; this is not a Full analyzer qualification.",
+      "actualMSB3026AD0001AD0002": 0,
+      "warnings": [
+        "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\Models\\SceneAttributeStream.cs(53,98): warning SYSLIB1225: The type 'SceneAttributeStream' includes the ref like property, field or constructor parameter 'data'. No source code will be generated for the property, field or constructor. (https://learn.microsoft.com/dotnet/fundamentals/syslib-diagnostics/syslib1225) [C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\Slfx77.Multitool.Core.csproj]",
+        "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\Models\\SceneImage.cs(66,31): warning SYSLIB1225: The type 'SceneImage' includes the ref like property, field or constructor parameter 'LegacyContent'. No source code will be generated for the property, field or constructor. (https://learn.microsoft.com/dotnet/fundamentals/syslib-diagnostics/syslib1225) [C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\Slfx77.Multitool.Core.csproj]",
+        "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\Models\\SceneImageMipLevel.cs(13,73): warning SYSLIB1225: The type 'SceneImageMipLevel' includes the ref like property, field or constructor parameter 'pngBytes'. No source code will be generated for the property, field or constructor. (https://learn.microsoft.com/dotnet/fundamentals/syslib-diagnostics/syslib1225) [C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\Slfx77.Multitool.Core.csproj]",
+        "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\Models\\SceneImagePayload.cs(22,67): warning SYSLIB1225: The type 'SceneImagePayload' includes the ref like property, field or constructor parameter 'content'. No source code will be generated for the property, field or constructor. (https://learn.microsoft.com/dotnet/fundamentals/syslib-diagnostics/syslib1225) [C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\Slfx77.Multitool.Core.csproj]",
+        "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\Models\\SceneImagePayload.cs(42,31): warning SYSLIB1225: The type 'SceneImagePayload' includes the ref like property, field or constructor parameter 'Content'. No source code will be generated for the property, field or constructor. (https://learn.microsoft.com/dotnet/fundamentals/syslib-diagnostics/syslib1225) [C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\Slfx77.Multitool.Core.csproj]",
+        "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\Models\\ScenePalette.cs(144,31): warning SYSLIB1225: The type 'ScenePalette' includes the ref like property, field or constructor parameter 'OriginalContent'. No source code will be generated for the property, field or constructor. (https://learn.microsoft.com/dotnet/fundamentals/syslib-diagnostics/syslib1225) [C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\Slfx77.Multitool.Core.csproj]",
+        "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\Models\\ScenePaletteTable.cs(24,97): warning SYSLIB1225: The type 'ScenePaletteTable' includes the ref like property, field or constructor parameter 'content'. No source code will be generated for the property, field or constructor. (https://learn.microsoft.com/dotnet/fundamentals/syslib-diagnostics/syslib1225) [C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\Slfx77.Multitool.Core.csproj]",
+        "C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\Models\\ScenePaletteTable.cs(68,31): warning SYSLIB1225: The type 'ScenePaletteTable' includes the ref like property, field or constructor parameter 'Content'. No source code will be generated for the property, field or constructor. (https://learn.microsoft.com/dotnet/fundamentals/syslib-diagnostics/syslib1225) [C:\\dev\\Multitool\\NeversoftMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\Slfx77.Multitool.Core.csproj]",
+        "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\Core\\Formats\\Nds\\NdsRomArchiveTests.cs(12,20): warning CS0419: Ambiguous reference in cref attribute: 'NdsRomArchive.GetFileList'. Assuming 'NeversoftMultitool.Core.Formats.Nds.NdsRomArchive.GetFileList(string)', but could have also matched other overloads including 'NeversoftMultitool.Core.Formats.Nds.NdsRomArchive.GetFileList(System.IO.Stream)'. [C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\NeversoftMultitool.Tests.csproj]"
+      ]
+    },
+    "focusedTests": {
+      "status": "PASSED_WITH_TWO_EXISTING_CAPTURE_SKIPS",
+      "executable": "C:\\dev\\Multitool\\NeversoftMultitool\\tests\\NeversoftMultitool.Tests\\bin\\fast\\Release\\net10.0\\NeversoftMultitool.Tests.exe",
+      "exitCode": 0,
+      "seconds": 14.2136163,
+      "finished": "2026-11-13T23:33:42.5496723-06:00",
+      "total": 94,
+      "passed": 92,
+      "failed": 0,
+      "notExecuted": 2,
+      "changedCasesTotal": 28,
+      "changedCasesPassed": 28,
+      "changedCaseResults": [
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcComposesTwoCircuitsWithAlpha(mmod: True, alp: 128, expectedRed: 64)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcComposesTwoCircuitsWithAlpha(mmod: True, alp: 0, expectedRed: 0)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcComposesTwoCircuitsWithAlpha(mmod: True, alp: 255, expectedRed: 128)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcComposesTwoCircuitsWithAlpha(mmod: False, alp: 0, expectedRed: 128)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcComposesTwoCircuitsWithAlpha(mmod: False, alp: 255, expectedRed: 128)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcComposesTwoCircuitsWithAlpha(mmod: False, alp: 128, expectedRed: 128)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcFallsBackToBgcolorWithSlbg(mmod: False, expectedRed: 128, expectedBlue: 0)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcFallsBackToBgcolorWithSlbg(mmod: True, expectedRed: 64, expectedBlue: 127)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcUsesPsmct32AlphaOnlyWhenMmodIsZero(useVramTransfer: False, mmod: True, sourceAlpha: 0, expectedRed: 96, expectedBlue: 63)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcUsesPsmct32AlphaOnlyWhenMmodIsZero(useVramTransfer: False, mmod: False, sourceAlpha: 128, expectedRed: 128, expectedBlue: 0)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcUsesPsmct32AlphaOnlyWhenMmodIsZero(useVramTransfer: False, mmod: True, sourceAlpha: 64, expectedRed: 96, expectedBlue: 63)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcUsesPsmct32AlphaOnlyWhenMmodIsZero(useVramTransfer: True, mmod: True, sourceAlpha: 64, expectedRed: 96, expectedBlue: 63)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcUsesPsmct32AlphaOnlyWhenMmodIsZero(useVramTransfer: False, mmod: False, sourceAlpha: 64, expectedRed: 64, expectedBlue: 128)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcUsesPsmct32AlphaOnlyWhenMmodIsZero(useVramTransfer: True, mmod: False, sourceAlpha: 128, expectedRed: 128, expectedBlue: 0)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcUsesPsmct32AlphaOnlyWhenMmodIsZero(useVramTransfer: True, mmod: False, sourceAlpha: 0, expectedRed: 0, expectedBlue: 255)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcUsesPsmct32AlphaOnlyWhenMmodIsZero(useVramTransfer: False, mmod: True, sourceAlpha: 128, expectedRed: 96, expectedBlue: 63)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcUsesPsmct32AlphaOnlyWhenMmodIsZero(useVramTransfer: True, mmod: False, sourceAlpha: 64, expectedRed: 64, expectedBlue: 128)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcUsesPsmct32AlphaOnlyWhenMmodIsZero(useVramTransfer: False, mmod: False, sourceAlpha: 0, expectedRed: 0, expectedBlue: 255)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcUsesPsmct32AlphaOnlyWhenMmodIsZero(useVramTransfer: True, mmod: True, sourceAlpha: 128, expectedRed: 96, expectedBlue: 63)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcUsesPsmct32AlphaOnlyWhenMmodIsZero(useVramTransfer: True, mmod: True, sourceAlpha: 0, expectedRed: 96, expectedBlue: 63)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcReports16BitAlphaApproximationOnlyForPerPixelBlending(psm: 10, en1: True, en2: False, mmod: True, slbg: True, expectedApproximation: False)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcReports16BitAlphaApproximationOnlyForPerPixelBlending(psm: 2, en1: True, en2: True, mmod: True, slbg: False, expectedApproximation: False)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcReports16BitAlphaApproximationOnlyForPerPixelBlending(psm: 10, en1: True, en2: False, mmod: False, slbg: True, expectedApproximation: True)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcReports16BitAlphaApproximationOnlyForPerPixelBlending(psm: 0, en1: True, en2: True, mmod: False, slbg: False, expectedApproximation: False)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcReports16BitAlphaApproximationOnlyForPerPixelBlending(psm: 2, en1: True, en2: True, mmod: False, slbg: False, expectedApproximation: True)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcReports16BitAlphaApproximationOnlyForPerPixelBlending(psm: 10, en1: False, en2: True, mmod: False, slbg: False, expectedApproximation: False)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcReports16BitAlphaApproximationOnlyForPerPixelBlending(psm: 1, en1: True, en2: True, mmod: False, slbg: False, expectedApproximation: False)",
+          "outcome": "Passed"
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.Renderer_PcrtcReports16BitAlphaApproximationOnlyForPerPixelBlending(psm: 2, en1: True, en2: False, mmod: False, slbg: False, expectedApproximation: False)",
+          "outcome": "Passed"
+        }
+      ],
+      "notExecutedCases": [
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.KnownThawCapture_SeedRoundtripsToVramAtFbp4480_WhenPresent",
+          "reason": "Original local PCSX2 GS dump absent; skip reason retained in console.log."
+        },
+        {
+          "testName": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests.KnownThawCapture_MatchesPythonReferenceCounts_WhenPresent",
+          "reason": "Original local PCSX2 GS dump absent; skip reason retained in console.log."
+        }
+      ]
+    },
+    "sourceFreeze": {
+      "ownedFilesVerified": 2,
+      "preservedTrackedFilesVerified": 89,
+      "verification": "Current SHA-256 values match inputs.json at review time.",
+      "productionCopies": "Root reported all three production DLL and PDB copy pairs match after build; this receipt does not independently certify those binary pairs."
+    }
+  },
+  "boundedDiffReview": {
+    "result": "NO_CONCRETE_MUST_FIX_FOUND",
+    "scope": "Applied two-file diff only: MMOD bit representation, both PSMCT32 readers, unreachable PSMZ32 branch under DISPFB mask, audit condition, scalar behavior and four test matrices.",
+    "independentReadOnlyCheck": "Second source reviewer found no concrete must-fix issue.",
+    "limits": "The exactKnownLimits array remains authoritative for unresolved 16-bit/AMOD/rounding semantics. No broader renderer or architecture review."
+  }
+}

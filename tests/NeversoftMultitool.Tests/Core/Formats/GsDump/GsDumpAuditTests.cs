@@ -394,13 +394,19 @@ public sealed class GsDumpAuditTests
         Assert.InRange(pixel.B, 120, 140);
     }
 
-    [Fact]
-    public void Renderer_PcrtcComposesTwoCircuitsWithAlpha()
+    [Theory]
+    [InlineData(false, 0, 128)]
+    [InlineData(false, 128, 128)]
+    [InlineData(false, 255, 128)]
+    [InlineData(true, 0, 0)]
+    [InlineData(true, 128, 64)]
+    [InlineData(true, 255, 128)]
+    public void Renderer_PcrtcComposesTwoCircuitsWithAlpha(bool mmod, byte alp, int expectedRed)
     {
-        // Draw a red sprite into FBP=0 PSMCT32; circuit 2 reads FBP=11392 PSMCT16
-        // which is zero-initialised VRAM and thus contributes black with alpha=0.
-        // With MMOD=0 and ALP=128 the constant blend factor is ~0.502, so the
-        // final pixel should be roughly 128 * 0.502 == 64 in the red channel.
+        // Circuit 1 is red with full GS alpha (128); circuit 2 is black.
+        // MMOD=0 uses circuit 1 alpha and ignores ALP. MMOD=1 uses ALP,
+        // whose endpoints select the back/front circuit and whose midpoint
+        // yields about half red. These modes must differ with ALP=0 or 128.
         var gif = Concat(
             AdTag((0x4C, MakeFrame(0, 1))),
             PackedTag(
@@ -414,7 +420,7 @@ public sealed class GsDumpAuditTests
                 PackedXyz(10, 10)));
 
         var registers = BuildRegistersPacket(
-            MakePmode(true, true, false, false, 128),
+            MakePmode(true, true, mmod, false, alp),
             MakeDispfb(0, 1, 0),
             MakeDisplay(10, 10),
             MakeDispfb(11392 >> 5, 1, 0x0A),
@@ -425,9 +431,11 @@ public sealed class GsDumpAuditTests
         var result = GsGifInterpreter.Interpret(dump, new GsGifInterpretOptions { Width = 10, Height = 10 });
 
         var pixel = ReadPixel(result.Pixels, 10, 5, 5);
-        Assert.InRange(pixel.R, 56, 72);
-        Assert.True(pixel.G < 16);
-        Assert.True(pixel.B < 16);
+        Assert.InRange(pixel.R, Math.Max(0, expectedRed - 1), expectedRed + 1);
+        Assert.Equal(0, pixel.G);
+        Assert.Equal(0, pixel.B);
+        Assert.Equal(mmod, result.Render.PmodeMmod);
+        Assert.Equal((uint)alp, result.Render.PmodeAlp);
         Assert.True(result.Render.PresentedFramebuffer);
         Assert.True(result.Render.PmodeEn1);
         Assert.True(result.Render.PmodeEn2);
@@ -437,12 +445,13 @@ public sealed class GsDumpAuditTests
         Assert.Equal(0x0Au, result.Render.PresentedCircuits[1].Psm);
     }
 
-    [Fact]
-    public void Renderer_PcrtcFallsBackToBgcolorWithSlbg()
+    [Theory]
+    [InlineData(false, 128, 0)]
+    [InlineData(true, 64, 127)]
+    public void Renderer_PcrtcFallsBackToBgcolorWithSlbg(bool mmod, int expectedRed, int expectedBlue)
     {
-        // EN1 enabled with SLBG=1 blends circuit 1 (red) with BGCOLOR (blue) at
-        // 50% (ALP=128). Output should be ~half-red + ~half-blue, regardless of
-        // what circuit 2 holds.
+        // SLBG=1 blends circuit 1 (red, full GS alpha) with BGCOLOR (blue).
+        // MMOD=0 gives full red; MMOD=1 uses ALP=128 for about half red/blue.
         var gif = Concat(
             AdTag((0x4C, MakeFrame(0, 1))),
             PackedTag(
@@ -456,7 +465,7 @@ public sealed class GsDumpAuditTests
                 PackedXyz(10, 10)));
 
         var registers = BuildRegistersPacket(
-            MakePmode(true, false, false, true, 128),
+            MakePmode(true, false, mmod, true, 128),
             MakeDispfb(0, 1, 0),
             MakeDisplay(10, 10),
             bgcolor: 0x00FF0000UL);
@@ -465,10 +474,102 @@ public sealed class GsDumpAuditTests
         var result = GsGifInterpreter.Interpret(dump, new GsGifInterpretOptions { Width = 10, Height = 10 });
 
         var pixel = ReadPixel(result.Pixels, 10, 5, 5);
-        Assert.InRange(pixel.R, 56, 72);
-        Assert.True(pixel.G < 16);
-        Assert.InRange(pixel.B, 120, 140);
+        Assert.InRange(pixel.R, Math.Max(0, expectedRed - 1), expectedRed + 1);
+        Assert.Equal(0, pixel.G);
+        Assert.InRange(pixel.B, Math.Max(0, expectedBlue - 1), expectedBlue + 1);
+        Assert.Equal(mmod, result.Render.PmodeMmod);
         Assert.True(result.Render.PmodeSlbg);
+    }
+
+    [Theory]
+    [InlineData(false, false, 0, 0, 255)]
+    [InlineData(false, false, 64, 64, 128)]
+    [InlineData(false, false, 128, 128, 0)]
+    [InlineData(false, true, 0, 96, 63)]
+    [InlineData(false, true, 64, 96, 63)]
+    [InlineData(false, true, 128, 96, 63)]
+    [InlineData(true, false, 0, 0, 255)]
+    [InlineData(true, false, 64, 64, 128)]
+    [InlineData(true, false, 128, 128, 0)]
+    [InlineData(true, true, 0, 96, 63)]
+    [InlineData(true, true, 64, 96, 63)]
+    [InlineData(true, true, 128, 96, 63)]
+    public void Renderer_PcrtcUsesPsmct32AlphaOnlyWhenMmodIsZero(
+        bool useVramTransfer, bool mmod, byte sourceAlpha, int expectedRed, int expectedBlue)
+    {
+        // Uploading pixels creates no render-target surface, so this exercises the
+        // VRAM fallback independently of the sprite's cached framebuffer path.
+        // ALP=192 deliberately differs from every tested framebuffer alpha.
+        var gif = useVramTransfer
+            ? Concat(
+                AdTag(
+                    (0x50, MakeBitbltbuf(0, 1, 0)),
+                    (0x52, MakeTrxreg(2, 2)),
+                    (0x53, 0)),
+                ImageTag([
+                    128, 0, 0, sourceAlpha, 128, 0, 0, sourceAlpha,
+                    128, 0, 0, sourceAlpha, 128, 0, 0, sourceAlpha
+                ]))
+            : Concat(
+                AdTag((0x4C, MakeFrame(0, 1))),
+                PackedTag(
+                    2, 2, MakeRegs(0x01, 0x04), PrimSprite,
+                    Rgbaq(128, 0, 0, sourceAlpha), PackedXyz(0, 0),
+                    Rgbaq(128, 0, 0, sourceAlpha), PackedXyz(2, 2)));
+        var registers = BuildRegistersPacket(
+            MakePmode(true, false, mmod, true, 192),
+            MakeDispfb(0, 1, 0),
+            MakeDisplay(2, 2),
+            bgcolor: 0x00FF0000UL);
+        var dump = GsDumpFile.Parse(BuildRawDumpWithRegisters(registers, new TransferPacket(3, gif)));
+        var result = GsGifInterpreter.Interpret(dump, new GsGifInterpretOptions { Width = 4, Height = 4 });
+
+        var pixel = ReadPixel(result.Pixels, 4, 1, 1);
+        Assert.Equal(expectedRed, pixel.R);
+        Assert.Equal(0, pixel.G);
+        Assert.Equal(expectedBlue, pixel.B);
+        Assert.Equal(255, result.Pixels[(1 * 4 + 1) * 4 + 3]);
+        Assert.True(result.Render.PresentedFramebuffer);
+        Assert.Equal(mmod, result.Render.PmodeMmod);
+        Assert.Equal(useVramTransfer ? 1 : 0, result.Render.ImageTransfersCompleted);
+    }
+
+    [Theory]
+    [InlineData(0x02u, true, true, false, false, true)]
+    [InlineData(0x0Au, true, false, false, true, true)]
+    [InlineData(0x02u, true, true, true, false, false)]
+    [InlineData(0x0Au, true, false, true, true, false)]
+    [InlineData(0x02u, true, false, false, false, false)]
+    [InlineData(0x0Au, false, true, false, false, false)]
+    [InlineData(0x00u, true, true, false, false, false)]
+    [InlineData(0x01u, true, true, false, false, false)]
+    public void Renderer_PcrtcReports16BitAlphaApproximationOnlyForPerPixelBlending(
+        uint psm, bool en1, bool en2, bool mmod, bool slbg, bool expectedApproximation)
+    {
+        // Both blend destinations need the first circuit's alpha only for MMOD=0.
+        // Constant-weight composition, either pass-through route, and 32/24-bit
+        // circuits must not claim the unresolved 16-bit alpha approximation.
+        var gif = Concat(
+            AdTag((0x4C, MakeFrame(0, 1, psm))),
+            PackedTag(
+                2, 2, MakeRegs(0x01, 0x04), PrimSprite,
+                Rgbaq(128, 0, 0, 0), PackedXyz(0, 0),
+                Rgbaq(128, 0, 0, 0), PackedXyz(2, 2)));
+        var registers = BuildRegistersPacket(
+            MakePmode(en1, en2, mmod, slbg, 128),
+            MakeDispfb(0, 1, psm), MakeDisplay(2, 2),
+            MakeDispfb(0, 1, psm), MakeDisplay(2, 2),
+            0x00FF0000UL);
+        var dump = GsDumpFile.Parse(BuildRawDumpWithRegisters(registers, new TransferPacket(3, gif)));
+        var result = GsGifInterpreter.Interpret(dump, new GsGifInterpretOptions { Width = 4, Height = 4 });
+
+        Assert.True(result.Render.PresentedFramebuffer);
+        const string approximation = "pcrtc_16bit_framebuffer_alpha_approximated";
+        Assert.Equal(expectedApproximation, result.Render.Approximations.ContainsKey(approximation));
+        if (expectedApproximation)
+        {
+            Assert.Equal(1L, result.Render.Approximations[approximation]);
+        }
     }
 
     [Fact]

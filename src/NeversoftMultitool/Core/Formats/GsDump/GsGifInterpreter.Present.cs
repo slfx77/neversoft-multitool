@@ -89,6 +89,14 @@ internal sealed partial class GsGifInterpreter
             return;
         }
 
+        // The 16-bit display readers still force opaque alpha; only report this
+        // approximation when circuit 1's per-pixel alpha is needed for blending.
+        if (en1 && !mmod && (en2 || slbg) &&
+            circuit1.Audit.Psm is Ps2TexPixelDecoder.PSMCT16 or Ps2GsVram.PSMCT16S)
+        {
+            NoteApproximation("pcrtc_16bit_framebuffer_alpha_approximated");
+        }
+
         Array.Clear(_pixels);
         for (var i = 3; i < _pixels.Length; i += 4)
         {
@@ -117,7 +125,7 @@ internal sealed partial class GsGifInterpreter
                 // PCRTC behaviour:
                 // SLBG blends circuit 1 with BGCOLOR and ignores circuit 2. A single
                 // enabled circuit is output directly; otherwise circuit 1 blends over
-                // circuit 2. MMOD chooses per-pixel alpha instead of PMODE's constant ALP.
+                // circuit 2. MMOD=0 selects circuit 1 alpha; MMOD=1 selects constant ALP.
                 byte outR, outG, outB;
                 if (!en1 && en2)
                 {
@@ -136,7 +144,7 @@ internal sealed partial class GsGifInterpreter
                     var backR = slbg || !en2 ? bgR : c2R;
                     var backG = slbg || !en2 ? bgG : c2G;
                     var backB = slbg || !en2 ? bgB : c2B;
-                    var alpha = mmod ? Math.Clamp(c1A / 128f, 0f, 1f) : alpConst / 255f;
+                    var alpha = mmod ? alpConst / 255f : Math.Clamp(c1A / 128f, 0f, 1f);
                     outR = (byte)Math.Clamp((int)MathF.Round(c1R * alpha + backR * (1f - alpha)), 0, 255);
                     outG = (byte)Math.Clamp((int)MathF.Round(c1G * alpha + backG * (1f - alpha)), 0, 255);
                     outB = (byte)Math.Clamp((int)MathF.Round(c1B * alpha + backB * (1f - alpha)), 0, 255);
@@ -203,8 +211,9 @@ internal sealed partial class GsGifInterpreter
         // (THAW bloom pyramid pattern) producing strip artifacts. DBX/DBY honored as
         // the source rect offset within the FBP buffer — essential for placing HUD
         // content that lives at internal Y≈380 in FBP=11200 at screen Y=0.
+        // Preserve raw PSMCT32 alpha as the MMOD=0 circuit weight in both paths.
         var rgba = TryReadCircuitFromFbpBuffer(fbp, fbw, psm, dbx, dby, sourceWidth, sourceHeight)
-                   ?? ReadFramebufferRgba(fbp, fbw, psm, sourceWidth, sourceHeight);
+                   ?? ReadFramebufferRgbaRaw(fbp, fbw, psm, sourceWidth, sourceHeight);
         if (rgba != null)
         {
             audit.NonBlackPixels = CountNonBlackPixels(rgba);
@@ -231,14 +240,10 @@ internal sealed partial class GsGifInterpreter
         }
 
         var output = new byte[sourceWidth * sourceHeight * 4];
-        // PCRTC composition treats the source alpha as the per-pixel "circuit weight"
-        // when PMODE.MMOD=1, so display layers must arrive opaque. The legacy VRAM
-        // read path (PackRgbWithSolidAlpha / DecodePsmct16RgbaPlane) hard-codes
-        // alpha=255 for this reason. PSMCT16S sources in particular write per-pixel
-        // alpha=0 for background pixels (no TEXA expansion on the rasterizer write),
-        // which would otherwise collapse the entire frame to BGCOLOR (=black) at
-        // composition time. Mirror the legacy alpha-forcing here so PCRTC sees the
-        // same "fully-opaque display content" semantics regardless of source.
+        // PSMCT32 cache alpha is the raw post-write GS alpha used by MMOD=0.
+        // The final composed image remains opaque. Other formats retain their
+        // legacy presentation behavior: 24-bit has no stored alpha, while the
+        // 16-bit cache holds TEXA-expanded alpha rather than the stored alpha bit.
         for (var y = 0; y < sourceHeight; y++)
         {
             var srcY = dby + y;
@@ -260,7 +265,7 @@ internal sealed partial class GsGifInterpreter
                 output[dstOff] = surface[srcOff];
                 output[dstOff + 1] = surface[srcOff + 1];
                 output[dstOff + 2] = surface[srcOff + 2];
-                output[dstOff + 3] = 255;
+                output[dstOff + 3] = psm == Ps2TexPixelDecoder.PSMCT32 ? surface[srcOff + 3] : (byte)255;
             }
         }
 
