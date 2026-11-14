@@ -189,7 +189,7 @@ public static class RwDffFile
         }
         offset += (int)structSize;
 
-        // Compatibility still skips per-frame extensions; native preview observes unsupported declarations.
+        // Observe complete animation storage while preserving compatibility and native refusal.
         for (var i = 0; i < numFrames && offset < endOffset; i++)
         {
             if (!TryReadAnyChunk(data, ref offset, endOffset, out var childType, out var cs))
@@ -200,6 +200,18 @@ public static class RwDffFile
             nativePreviewUnsupportedReason ??= childType == RW_EXTENSION
                 ? StaticPreviewExtensionReason(data, offset, cs, RW_FRAME_LIST)
                 : $"DFF frame chunk 0x{childType:X8} requires the compatibility viewer.";
+            if (childType == RW_EXTENSION && frames[i] is { } frame && offset >= 0 &&
+                cs <= endOffset - (long)offset && cs <= data.Length - (long)offset &&
+                RwFrameAnimationReader.TryReadExtension(data.AsSpan(offset, (int)cs), out var animation))
+            {
+                frames[i] = new RwFrame
+                {
+                    LocalTransform = frame.LocalTransform,
+                    ParentIndex = frame.ParentIndex,
+                    Flags = frame.Flags,
+                    AnimationData = animation
+                };
+            }
             if (cs > endOffset - (long)offset)
             {
                 nativePreviewUnsupportedReason ??= "An out-of-range DFF frame extension retains the compatibility viewer.";

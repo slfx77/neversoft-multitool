@@ -11,4 +11,7 @@ public sealed class RwFrame
     public required Matrix4x4 LocalTransform { get; init; }
     public required int ParentIndex { get; init; }
     public required int Flags { get; init; }
+
+    /// <summary>Complete owned frame 0x108 storage, when observed; this does not admit native animation.</summary>
+    public RwFrameAnimationData? AnimationData { get; init; }
 }

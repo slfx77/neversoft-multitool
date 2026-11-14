@@ -1,0 +1,148 @@
+{
+  "schema": "scoped-callable-review-v1",
+  "recordedDate": "2026-11-14",
+  "baseCommit": "266d721aee32dc84c85846fc7eec3d9756fae94b",
+  "sharedCommit": "b13c6335a8e93c3846513ded02633550a5d32b2b",
+  "scope": "Connected Frame0x108 source storage only. Original native DFF/SKA admission, complete animation and appearance remain open.",
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/RenderWare/RwDffFile.cs",
+      "baseSha256": "19ec846a218d8d8a637445f834c50cf14ecaaabcae9e07ec5d6ba0220c433645",
+      "postSha256": "d1bcea347b174d7cd92685b396f4e98aef78afd03f22d69788f13a97e4f48c09"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/RenderWare/RwFrame.cs",
+      "baseSha256": "b1d9ed2c15b002421d2e4ca9391adcea6f515056e517f09b8c1f0f58d491b011",
+      "postSha256": "262c43934a807196fa92759a20e7b1cfd5343f315f1504ce4bdb9ff89fd2cd53"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/RenderWare/RwFrameAnimationData.cs",
+      "baseSha256": null,
+      "postSha256": "ec0088220206c27019a648956076f1c4e484745a69d9bfa96d6b81c87913a44d"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Mesh/RenderWare/RwFrameAnimationReader.cs",
+      "baseSha256": null,
+      "postSha256": "dc373b30f551c5c70f34fc91c266450920db4a780577a0532ece2b98e1c0be75"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Mesh/RenderWare/RwFrameAnimationTests.cs",
+      "baseSha256": null,
+      "postSha256": "6c2fd921376da599bfebf559102e836681a737bd35269c79c6e2740e1dbe4266"
+    }
+  ],
+  "originalEvidence": {
+    "executable": "Sample/Builds/Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)/SLUS_200.13",
+    "sha256": "361b89107b8acb87dcd89b71330f0ae54ff6acc498f40e9462d4ccfb24b8e00c",
+    "readers": [
+      "0x238068 frame",
+      "0x2364F8 channel",
+      "0x235FE8 type1",
+      "0x235EC8 type2",
+      "0x236140 ranges"
+    ],
+    "reports": [
+      "TestOutput/dff-original-plugins-20261114/readers.txt",
+      "TestOutput/dff-original-plugins-20261114/key-readers/readers.txt",
+      "TestOutput/dff-original-plugins-20261114/READER-NOTES.txt",
+      "TestOutput/dff-original-plugins-20261114/original-frame-fields.json"
+    ],
+    "limits": "Stock MIPS decoder does not implement every EE opcode. No pseudocode across unknown instructions was treated as evidence; type1 EE MULT destination is annotated from its raw word. Storage widths and source fields are retained without guessed quaternion, interpolation, time or selection semantics."
+  },
+  "reviewedCallables": [
+    {
+      "members": [
+        "RwDffFile.ParseFrameList"
+      ],
+      "ownership": "Borrows source bytes. Replaces a parsed frame only after complete owned animation storage is available, preserving matrix/parent/flags. Observation runs independently of existing diagnostic short-circuit; first diagnostic and native refusal remain unchanged.",
+      "cost": "One linear extension scan per existing frame; one replacement frame for an accepted observation. No new I/O or persistent cache."
+    },
+    {
+      "members": [
+        "RwFrameAnimationReader.TryReadExtension",
+        "TryRead",
+        "TryReadChannels",
+        "TryReadChannel",
+        "TryReadInt",
+        "ReadFloat"
+      ],
+      "bounds": "Requires physically/parent bounded extents and exact library version0x0310 for0x108; complete payload consumption. Counts are checked against remaining byte divisions before allocation/product. Unknown type, malformed fields, duplicate declaration or incomplete later data publishes no partial model.",
+      "ownership": "Names, component keys and range records are source-detached owned arrays. Public records are mutable through their arrays, not immutable. Failed candidate allocations become unreachable normally; no disposable resource or borrowed buffer escapes.",
+      "cost": "O(plugin headers + names + keys + ranges + channels) parse time; O(names + keys + ranges + channels) retained storage. Checked source-byte bounds precede allocations. No sampling, normalization, skinning or renderer admission."
+    },
+    {
+      "members": [
+        "RwFrame.AnimationData",
+        "RwFrameAnimationData",
+        "RwFrameAnimationChannel",
+        "RwFrameAnimationRange"
+      ],
+      "ownership": "Records retain caller-owned/source-detached arrays from the parser; they are not immutable through arrays. No disposable resource.",
+      "cost": "O(1) model construction/property access; storage collection costs belong to parsing."
+    }
+  ],
+  "sourceReview": "Root and independent review pass on final patch a11348127477d5e5112e847315268b76ced1115ba1b31df95cbc6d89ee3d2ede. Exact version gate and refusal discriminator included.",
+  "validation": {
+    "status": "PASS_STORAGE_COMPONENT_ONLY",
+    "portableFull": {
+      "exitCode": 0,
+      "seconds": 700.5321583,
+      "warnings": 2710,
+      "errors": 0,
+      "result": "TestOutput/dff-original-plugins-20261114/qualification-portable/result.json"
+    },
+    "firstFocused": {
+      "passed": 174,
+      "failed": 1,
+      "skipped": 0,
+      "seconds": 11.9540844,
+      "failure": "New original test transcribed source XYZ as YZX; production matches original bytes.",
+      "result": "TestOutput/dff-original-plugins-20261114/qualification-tests/tests.trx"
+    },
+    "correction": {
+      "productionChanged": false,
+      "originalOffsets": [
+        "0x1094",
+        "0x10A0"
+      ],
+      "sourceWords": [
+        "00000000",
+        "3261CFC4",
+        "B38C4E34"
+      ],
+      "evidence": "TestOutput/dff-original-plugins-20261114/test-axis-correction/source-evidence.json"
+    },
+    "testOnlyFull": {
+      "exitCode": 0,
+      "seconds": 285.3671211,
+      "warnings": 1768,
+      "errors": 0,
+      "buildProjectReferences": false,
+      "result": "TestOutput/dff-original-plugins-20261114/qualification-portable-r2/result.json"
+    },
+    "changedClass": {
+      "passed": 19,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 6.9593784,
+      "originalSkaterOutcome": "Passed",
+      "result": "TestOutput/dff-original-plugins-20261114/qualification-tests-r2/tests.trx"
+    },
+    "reuse": "156 unchanged passing controls from the first focused run plus19 corrected-class passes. This is affected-case acceptance, not a claimed full-suite rerun.",
+    "diagnostics": {
+      "newOwned": 0,
+      "existingOwned": "RwDffFile.cs129 CA1062 in unchanged IsDffFile; same method/context at base."
+    },
+    "identity": "Five owned paths, two locks, Shared pin, app obj/bin/test DLL/PDB copies and test obj/bin DLL/PDB copies verified; R1 production remains exact.",
+    "windows": "Deferred to the next substantive native integration. No Windows-specific path or rendering admission changed; no current Windows/native qualification claimed."
+  },
+  "notClaimed": [
+    "Original native palette/animation acceptance",
+    "Runtime interpolation or selected-SKA precedence",
+    "Material/custom plugin and parent-boundary completion",
+    "Visual fidelity",
+    "Whole repository analyzer clearance or M4 closure"
+  ],
+  "recordedAt": "2026-11-14T17:53:00.284505-06:00",
+  "nextNativeAction": "Resolve active Clump0x108 frame attachment and selected-SKA precedence at original0x238438/0x2383E0/0x23A388 before lifting any native gate; preserve nonnumeric29SourceId order and both named lists."
+}
