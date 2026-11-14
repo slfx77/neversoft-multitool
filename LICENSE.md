@@ -14,7 +14,11 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 Blender Exporter Distribution Notice
 
 NeversoftMultitool source files are covered by the terms above unless a file
-states otherwise. Builds that ship a Blender binary for .blend export also
+states otherwise. The ten PS2 files listed under "PS2 GS source provenance under
+review" in THIRD-PARTY-NOTICES.md are excluded from this 0BSD grant. That
+exclusion does not establish their applicable terms.
+
+Builds that ship a Blender binary for .blend export also
 include Blender under the GNU General Public License; see
 src/NeversoftMultitool/BlenderExporter/LICENSE_NOTICE.txt for the bundled helper
 notice.

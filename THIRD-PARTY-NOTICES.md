@@ -37,3 +37,45 @@ binaries containing the adapted MDEC code", describes the source and rebuild inp
 that a binary distribution must identify. Source availability in the repository
 and this notice do not qualify a particular binary/source delivery or complete
 licensing acceptance.
+
+## PS2 GS source provenance under review
+
+The following ten files are excluded from the project's 0BSD grant and are
+conservatively treated as potentially derived from PCSX2:
+
+- `src/NeversoftMultitool/Core/Formats/Texture/Ps2/Ps2GsVram.cs`
+- `src/NeversoftMultitool/Core/Formats/Texture/Ps2/Ps2GsVram.PixelFormats.cs`
+- `src/NeversoftMultitool/Core/Formats/Texture/Ps2/Ps2GsVram.WritePixel.cs`
+- `src/NeversoftMultitool/Core/Formats/Texture/Ps2/Ps2GsVramTables.cs`
+- `src/NeversoftMultitool/Core/Formats/GsDump/GsGifInterpreter.cs`
+- `src/NeversoftMultitool/Core/Formats/GsDump/GsGifInterpreter.State.cs`
+- `src/NeversoftMultitool/Core/Formats/GsDump/GsGifInterpreter.Vertex.cs`
+- `src/NeversoftMultitool/Core/Formats/GsDump/GsGifInterpreter.TextureResolve.cs`
+- `src/NeversoftMultitool/Core/Formats/GsDump/GsGifInterpreter.PixelPipeline.cs`
+- `src/NeversoftMultitool/Core/Formats/GsDump/GsGifInterpreter.Present.cs`
+
+The retained PCSX2 reference headers identify copyright 2002-2026 PCSX2 Dev Team
+and GPL-3.0-or-later; see the upstream
+[GS register source](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/GS/GSRegs.h)
+and [GPL version 3 text](https://github.com/PCSX2/pcsx2/blob/master/COPYING.GPLv3).
+These are identified comparison sources, not a claim that this exact upstream
+revision was imported. Existing source references and historical attributions
+remain. The local lineage also includes earlier THUG-attributed VRAM code;
+assuming PCSX2 derivation does not establish the terms of every historical input.
+
+The November 13-14, 2026 review retained source comparisons and three recovered
+agent notes documenting PCSX2-guided cache, depth and Z-swizzle changes. The owner
+recalled that the implementation may have come from PCSX2. The exact imported
+revision and copying extent remain unknown, and the original creation transcripts
+were not found in the targeted locations. This conservative exclusion does not
+assert independent authorship or assign a new license to these files or the
+application. The review is recorded in the Foundation's
+`docs/owned-source-licensing.md` under "PS2 upload mapping transfer" and the
+November 13-14 follow-ups.
+
+These files are compiled into NMT, rather than supplied as a separate tool. This
+notice does not establish permission to distribute a combined binary. A delivery
+must resolve the applicable terms, combined-work/dependency compatibility,
+attribution and license-text requirements, and access to matching source and
+build inputs before it is qualified. Existing reviewed owned-source grants and
+unrelated component notices are unchanged.
