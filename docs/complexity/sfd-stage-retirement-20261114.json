@@ -1,0 +1,294 @@
+{
+  "schema": "scoped-authored-callable-review-v1",
+  "recordedUtc": "2026-11-14T06:58:31.886718+00:00",
+  "intendedCanonicalPath": "docs/complexity/sfd-stage-retirement-20261114.json",
+  "status": "QUALIFIED_SCOPED_R3",
+  "scope": "Two existing injectable conversion overloads, one new ordinary-cleanup helper, one private exact-stage adapter (primary constructor and DisposeAsync), and four new test methods with their nested callbacks. No broader codec, consumer, ownership-framework or repository clearance.",
+  "baselineHead": "c24d4df33f85e799179ce6e1b9fa22301fa79d5d",
+  "sourceIntegration": "The two R3 source/test files and this review form one local checkpoint. Runtime Shared b13c6335 is unchanged. All 89 inherited tracked files, including root README, retain their snapshot hashes.",
+  "hashDefinition": "SHA-256 of exact complete canonical file bytes. Every listed callable and callback is bound by its full-file hash and one-based declaration/callback line. Any source edit invalidates affected bindings. These are source bindings, not runtime or binary provenance.",
+  "styleReferences": [
+    "docs/complexity/video-stage-retirement-20261021.json",
+    "docs/complexity/gsdump-mmod-20261113.json"
+  ],
+  "files": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/SfdConverter.cs",
+      "sourceSha256": "4785ecb3b0d7caccbe5e118d36a425cfed3749a95cb6fa02960de15011c0ba41",
+      "sourceBytes": 51453,
+      "baselineSourceSha256": "204082965fd7d2e2c5cec3a10183840edd80fe95d4812e8b97c6b35652790a90"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterTests.cs",
+      "sourceSha256": "734c83a6bdaa46f784b4bc0c9cfa49bbad8e09c7a78b66be7574507761428c5d",
+      "sourceBytes": 31910,
+      "baselineSourceSha256": "478159dc1967baf9689f01831a24cc943fe2523249b31231f74877924bd26e76"
+    }
+  ],
+  "variables": {
+    "L": "Generated path character count normalized by the existing audio temporary-file owner.",
+    "N": "Entries within the generated MP4-stage directory, only if an injected stage is a directory.",
+    "D": "Existing entries in the original Exception.Data dictionary.",
+    "F": "Actual filesystem, sharing/lock and deletion costs; no elapsed-time bound asserted.",
+    "C/S": "Unchanged conversion/probe/encoder/publication work and storage."
+  },
+  "callables": [
+    {
+      "callable": "SfdConverter.ConvertToMp4(string inputPath, string outputDir, injectable finder/probe/runner, ...)",
+      "file": "src/NeversoftMultitool/Core/Formats/Video/SfdConverter.cs",
+      "lineStart": 323,
+      "lineEnd": 457,
+      "change": "Preserve every existing final in-try/catch result and the original caught exception; ordinary finally delegates to observable retryable stage retirement. Marked-process branch unchanged.",
+      "auxiliarySpace": "Inherited S plus O(1) retained references/owners and O(L) path normalization; filesystem deletion workspace is accounted separately.",
+      "contract": "Original destination replacement and return-result fields remain unchanged when cleanup succeeds. Cleanup failure escapes with retained result and exact original exception/token when present.",
+      "costProfile": "conversion"
+    },
+    {
+      "callable": "SfdConverter.ConvertToMp4(byte[] data, string stem, string outputDir, injectable finder/probe/runner, ...)",
+      "file": "src/NeversoftMultitool/Core/Formats/Video/SfdConverter.cs",
+      "lineStart": 500,
+      "lineEnd": 619,
+      "change": "Same ordinary retirement correction for borrowed-byte input; original path/byte cancellation-result wording remains distinct where it already differed.",
+      "auxiliarySpace": "Inherited S plus O(1) retained references/owners and O(L) path normalization; original byte[] remains borrowed.",
+      "contract": "No ownership transfer or mutation of caller bytes; private output stage is distinct from published destination.",
+      "costProfile": "conversion"
+    },
+    {
+      "callable": "SfdConverter.RetireConversionStages(string?, string, SfdConvertResult?, Exception?)",
+      "file": "src/NeversoftMultitool/Core/Formats/Video/SfdConverter.cs",
+      "lineStart": 837,
+      "lineEnd": 866,
+      "change": "Create an ordered owner for optional generated audio then exact MP4 stage; attempt once through the existing context-safe bridge; publish failed owner/result/path metadata without retry.",
+      "time": "Fixed two-prerequisite ownership work O(1), existing optional audio path normalization O(L), failed Exception.Data marker operations O(D) worst case, plus owner scheduling and F or O(N)+F deletion.",
+      "auxiliarySpace": "O(1) owners/task/result references and new metadata entries, plus O(L) path normalization and existing filesystem deletion workspace.",
+      "contract": "Uses AssetInputRetirement.RetireOwner: nondefault synchronization context/task scheduler queues cleanup on the default scheduler before the synchronous wait, avoiding capture-and-block deadlock. ExceptionDispatchInfo rethrows the original caught failure when present; independent cleanup is attached as SfdConverter.CleanupFailure. Otherwise cleanup failure is primary."
+    },
+    {
+      "callable": "SfdConverter.ConversionOutputStage(string path) primary constructor",
+      "file": "src/NeversoftMultitool/Core/Formats/Video/SfdConverter.cs",
+      "lineStart": 872,
+      "change": "Capture only the exact generated MP4 stage path. This private adapter preserves legacy file-or-directory cleanup that file-only TransactionalTemporaryFile cannot represent.",
+      "time": "O(1) reference capture.",
+      "auxiliarySpace": "O(1); borrows immutable generated path string.",
+      "contract": "Only RetireConversionStages constructs this adapter with stagedOutputPath; never receives the published destination or output parent."
+    },
+    {
+      "callable": "SfdConverter.ConversionOutputStage.DisposeAsync()",
+      "file": "src/NeversoftMultitool/Core/Formats/Video/SfdConverter.cs",
+      "lineStart": 876,
+      "lineEnd": 894,
+      "change": "Delete the exact stage file or recursively delete the exact injected stage directory; accept DirectoryNotFoundException only when both exact file and directory are absent.",
+      "time": "O(1) local checks plus filesystem file deletion F; directory case O(N) visited entries plus filesystem deletion costs.",
+      "auxiliarySpace": "O(1) local state; inherited directory-enumeration/recursion workspace conservatively O(N) path metadata, platform dependent.",
+      "contract": "Other failures propagate. MediaInputOwner serializes attempts and records completed prerequisites; retries resume at the failed owner. No parent-directory deletion."
+    },
+    {
+      "callable": "SfdConverterTests.ConvertToMp4_LockedStageRetainsOrdinaryOutcomeAndRetries",
+      "file": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterTests.cs",
+      "lineStart": 234,
+      "lineEnd": 329,
+      "theoryCases": 8,
+      "purpose": "Windows-only explicit dynamic skip elsewhere. Path/byte routes cross returned failure, returned cancellation, thrown IOException and thrown cancellation; preserve exact exception/token/result and prior destination, then unlock and retry.",
+      "nestedCallbacks": [
+        {
+          "line": 249,
+          "role": "synthetic encoder callback",
+          "costProfile": "fixtureCallback"
+        },
+        {
+          "line": 272,
+          "role": "asserted conversion or retirement callback",
+          "costProfile": "assertionCallback"
+        },
+        {
+          "line": 308,
+          "role": "asserted conversion or retirement callback",
+          "costProfile": "assertionCallback"
+        }
+      ],
+      "validation": "PENDING",
+      "costProfile": "fixedSyntheticTest"
+    },
+    {
+      "callable": "SfdConverterTests.ConvertToMp4_LockedPreparedAudioRetainsPublishedSuccessAndRetries",
+      "file": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterTests.cs",
+      "lineStart": 337,
+      "lineEnd": 416,
+      "theoryCases": 2,
+      "purpose": "Windows-only explicit dynamic skip elsewhere. Locked generated OMA keeps successful result and published MP4 intact through failed and successful retirement retries.",
+      "nestedCallbacks": [
+        {
+          "line": 354,
+          "role": "synthetic encoder callback",
+          "costProfile": "fixtureCallback"
+        },
+        {
+          "line": 365,
+          "role": "asserted conversion or retirement callback",
+          "costProfile": "assertionCallback"
+        },
+        {
+          "line": 391,
+          "role": "asserted conversion or retirement callback",
+          "costProfile": "assertionCallback"
+        },
+        {
+          "line": 369,
+          "role": "finder callback",
+          "costProfile": "constantCallback"
+        },
+        {
+          "line": 374,
+          "role": "finder callback",
+          "costProfile": "constantCallback"
+        },
+        {
+          "line": 370,
+          "role": "probe callback",
+          "costProfile": "constantCallback"
+        },
+        {
+          "line": 375,
+          "role": "probe callback",
+          "costProfile": "constantCallback"
+        }
+      ],
+      "validation": "PENDING",
+      "costProfile": "fixedSyntheticTest"
+    },
+    {
+      "callable": "SfdConverterTests.ConvertToMp4_DirectoryStageIsRemovedWithoutChangingDestination",
+      "file": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterTests.cs",
+      "lineStart": 423,
+      "lineEnd": 442,
+      "theoryCases": 2,
+      "purpose": "Portable path/byte cases preserve exact private-directory cleanup, caller output directory and prior destination.",
+      "nestedCallbacks": [
+        {
+          "line": 427,
+          "role": "synthetic encoder callback",
+          "costProfile": "fixtureCallback"
+        }
+      ],
+      "validation": "PENDING",
+      "costProfile": "fixedSyntheticTest"
+    },
+    {
+      "callable": "SfdConverterTests.ConvertToMp4_RemovedStageParentPreservesOriginalFailure",
+      "file": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterTests.cs",
+      "lineStart": 449,
+      "lineEnd": 472,
+      "theoryCases": 2,
+      "purpose": "Portable path/byte cases remove only a separate selected output child; absent-stage cleanup preserves original error result and an unrelated prior destination outside that child.",
+      "nestedCallbacks": [
+        {
+          "line": 454,
+          "role": "synthetic encoder callback",
+          "costProfile": "fixtureCallback"
+        },
+        {
+          "line": 463,
+          "role": "finder callback",
+          "costProfile": "constantCallback"
+        },
+        {
+          "line": 465,
+          "role": "finder callback",
+          "costProfile": "constantCallback"
+        },
+        {
+          "line": 463,
+          "role": "probe callback",
+          "costProfile": "constantCallback"
+        },
+        {
+          "line": 465,
+          "role": "probe callback",
+          "costProfile": "constantCallback"
+        }
+      ],
+      "validation": "PENDING",
+      "costProfile": "fixedSyntheticTest"
+    }
+  ],
+  "ownershipContracts": [
+    "Normal unmarked completion attempts generated audio then private MP4-stage retirement exactly once. Failed retirement retains the same ordered owner under StreamingMediaProcess.RetirementDataKey; consumers already project this marker before original input/source retirement.",
+    "Original input paths/byte arrays, source leases, output parent and published destination remain borrowed. Only generated audio files and the GUID private MP4 stage are adopted. Successful publication does not cause the published MP4 to be deleted.",
+    "The original outer SfdConvertResult is attached under VideoConversionOperation.ConversionResultDataKey after cleanup failure, including failure, cancellation, validation failure or confirmed publication success. It is not the intermediate encoder result.",
+    "When a caught converter failure exists, the same exception object, stack and cancellation token remain primary through ExceptionDispatchInfo; independent cleanup is attached separately. A result-only cancellation has no original exception object to retain and remains identified by its unchanged Cancelled result metadata.",
+    "Existing marked-process behavior and RetainConversionStages are unchanged. No unfinished encoder is cleaned up early; this new helper is used only for the ordinary branch.",
+    "The existing MediaInputOwner controls ordering and explicit retry. Its context-safe synchronous bridge is reused; no public async conversion API, independent retry scheduler or new ownership framework is introduced."
+  ],
+  "exactLimits": [
+    "Preserving a result in exception metadata does not make cleanup failure normal success/cancellation. Current production consumers do not read ConversionResultDataKey to restore normal success classification; marked cleanup still escapes and blocks ordinary completion, matching the existing contract.",
+    "Ten new sharing-lock cases require Windows and explicitly skip elsewhere. Four new directory/absent-parent cases are portable. The Windows TRX records all 14 passing; no Linux execution is claimed.",
+    "Directory recursion is the pre-existing injected-stage policy, limited to the exact private stage path. This patch is not an atomic filesystem transaction or new protection against concurrent same-user path replacement; directory deletion/runtime enumeration retains platform costs.",
+    "Other SfdConverter best-effort helpers and preparation paths, STR/VID codecs, native FFmpeg behavior, UI replacement/shutdown, and marked-process synthetic-directory behavior are outside this delta. The selected 96-case cohort passes for this exact Full portable binary.",
+    "Source preservation was checked before root integration: all 89 inherited tracked paths and README matched the existing snapshot. Root applied only the two owned candidates; post-build checks also confirm those same 89 hashes and the two final owned hashes."
+  ],
+  "testPlan": {
+    "newMethods": 4,
+    "newCases": 14,
+    "windowsSharingLockCases": 10,
+    "portableDirectoryOrAbsentParentCases": 4,
+    "existingRootRunner": "TestOutput/nmt-sfd-cleanup-20261114/test-focused.ps1",
+    "selectedClasses": 8,
+    "note": "Actual Windows TRX passes all 14 new cases and all 96 selected cohort cases. Ten sharing-lock cases remain Windows-specific; four directory/absent-parent cases are portable, but Linux execution is not claimed."
+  },
+  "qualification": {
+    "sourceReview": "COMPLETE_FOR_BOUND_R3_SOURCE",
+    "portableFullBuild": "PASS: 312.8627145 seconds, 2710 graph warnings, zero errors",
+    "windowsFullBuild": "PASS: 264.984788 seconds, ['1098 Warning(s)', '0 Error(s)']",
+    "focusedTests": "PASS: 96/96 cases, including all 14 new cases; zero skipped or failed; 39.1917355 seconds",
+    "analyzerDisposition": "All eight new diagnostic sites cleared; two inherited RetainConversionStages CA2000 sites at 820/821 remain. Broader diagnostic debt is not cleared.",
+    "sourceAndBinaryBinding": "PASS: owned 2 and preserved 89 raw-source hashes; portable main obj/bin/test-copy DLL/PDB, test obj/bin DLL/PDB, Windows main obj/bin DLL/PDB match",
+    "nativeGui": "NOT_RUN_OR_CLAIMED",
+    "measuredPerformance": "NOT_RUN_OR_CLAIMED",
+    "licensingOrMilestoneClosure": "NOT_CLAIMED"
+  },
+  "validationEvidence": {
+    "buildReceipts": [
+      "TestOutput/nmt-sfd-cleanup-20261114/build-full-r3/result.json",
+      "TestOutput/nmt-sfd-cleanup-20261114/windows-full-r3/result.json"
+    ],
+    "testReceipt": "TestOutput/nmt-sfd-cleanup-20261114/focused-full-r3/result.json",
+    "trx": "TestOutput/nmt-sfd-cleanup-20261114/focused-full-r3/tests.trx",
+    "testCounters": {
+      "total": "96",
+      "executed": "96",
+      "passed": "96",
+      "failed": "0",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "bindingReceipts": [
+      "TestOutput/nmt-sfd-cleanup-20261114/portable-full-r3-verification.json",
+      "TestOutput/nmt-sfd-cleanup-20261114/windows-full-r3-verification.json"
+    ],
+    "preCorrection": "R2 Full portable and Windows builds and 96 focused tests passed. Full analysis found six new CA1849 test sites and two valid owner-transfer CA2000 sites; R3 corrects the async I/O and documents only the new method-level transfer. Original R2 receipts remain under build-full, focused-full and windows-full.",
+    "limits": "Windows-hosted affected builds and synthetic file-lock tests only; no GUI, native media, Linux source, measured performance, licensing or milestone acceptance implied."
+  },
+  "costProfiles": {
+    "conversion": "Inherited C/S for probing, format preparation, encoder/process I/O, callbacks and publication. Delta: fixed-count ownership/result references, O(L) path normalization, O(D) worst-case failure-marker access, and F (or O(N)+F for directory stages). No added payload-sized copy or codec pass.",
+    "fixedSyntheticTest": "O(1) fixed-size fixtures and a fixed number of conversions/retries, plus actual filesystem/OS sharing, scheduler and test-framework costs. O(1) bounded fixture storage; no real encoder/native codec/corpus execution.",
+    "fixtureCallback": "Fixed bounded fixture file/lock/directory actions; no process launch.",
+    "assertionCallback": "One conversion or retirement invocation; inherits its listed costs.",
+    "constantCallback": "O(1) fixed string/null return; no process resolution or source scan."
+  },
+  "diagnosticCorrection": {
+    "scope": "Six new CA1849 test I/O sites use async operations and TestContext.Current.CancellationToken; the deliberate operation-cancellation token is not reused for post-cancellation assertions. One CA2000 attribute applies only to new RetireConversionStages and covers its two new owner-construction sites. No ownership/control-flow change.",
+    "transferJustification": "The existing AssetInputRetirement.RetireOwner bridge disposes the ordered owner. On cleanup failure, exactly that owner is transferred to the exception retirement marker for retry. Unconditional using/finally disposal would interfere with retained retry ownership; moving allocation to a factory would only hide the warning. Existing RetainConversionStages and its two inherited CA2000 sites remain unchanged.",
+    "newTestCaseCount": 14,
+    "validation": "PENDING_FOR_R3"
+  }
+}
