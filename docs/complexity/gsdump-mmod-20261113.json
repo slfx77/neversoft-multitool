@@ -1,7 +1,7 @@
 {
   "schema": "scoped-authored-callable-review-v1",
   "recordedUtc": "2026-11-14T05:37:24.5736944Z",
-  "status": "SCOPED_SOURCE_REVIEWED_FAST_PORTABLE_BUILD_AND_FOCUSED_TESTS_PASSED",
+  "status": "SCOPED_SOURCE_REVIEWED_FAST_TESTED_AND_FULL_PORTABLE_ANALYSIS_PASSED",
   "scope": "Exactly three changed existing presentation methods and four changed/new test methods (28 executed theory cases). No new production helper, renderer redesign, whole-repository callable clearance, measured performance or full PCRTC fidelity claim.",
   "baselineHeadObserved": "cefcbfe2b234c5c754ef75388107501388e7e496",
   "hashDefinition": "SHA-256 over exact raw canonical source-file bytes. Callable ranges include declaration indentation through the closing-brace line and its newline; attributes and preceding comments are outside callable ranges but bound by full-file hashes. Any canonical source edit invalidates its bindings. Historical staged receipt is retained separately.",
@@ -25,7 +25,7 @@
   "patch": {
     "path": "TestOutput/nmt-mmod-20261113/mmod-psmct32.patch",
     "sha256": "317df8636288e069ed21e2a083891e5e0e20bbf92992a1b7fb5851891f48be0e",
-    "applicability": "Root applied the exact two-file patch; current canonical source hashes equal both reviewed staged source hashes. Source remains uncommitted and frozen for root integration."
+    "applicability": "The source and tests were committed in 1a89630c919364fc299e835561e96c307aaa10e3 after the recorded locked Fast build and focused tests. Current Full portable analysis is a separate qualification, not a behavior change."
   },
   "variables": {
     "P": "options.Width * options.Height output pixels",
@@ -108,15 +108,15 @@
   "cohortSummary": "Three additional classes: 22 methods / 37 executed cases, all passed. GsDumpAuditTests: 57 discovered cases, 55 passed (including all 28 changed/new cases), two existing optional local-capture facts not executed because the original PCSX2 GS dump is absent. Four-class total: 94, passed 92, failed 0, not executed 2. Unrelated PSMT4/oracle/corpus suites are not qualified.",
   "qualification": {
     "sourceReview": "COMPLETE_FOR_LISTED_CANONICAL_HASHES",
-    "affectedSourceBuild": "PASSED_RELEASE_NET10_FAST_LOCKED_PORTABLE",
+    "affectedSourceBuild": "PASSED_RELEASE_NET10_FAST_AND_FULL_LOCKED_PORTABLE",
     "focusedMmodTests": "ALL_28_CHANGED_CASES_PASSED",
     "gsAuditAndRegressionCohort": "94_TOTAL_92_PASSED_0_FAILED_2_EXISTING_MISSING_CAPTURE_SKIPS",
-    "analyzerResults": "FAST_ONLY_9_UNCHANGED_GRAPH_WARNINGS_0_ERRORS_NO_ACTUAL_MSB3026_AD0001_AD0002",
+    "analyzerResults": "FULL_2710_GRAPH_WARNINGS_0_ERRORS_0_OWNED_DIAGNOSTICS_NO_ACTUAL_MSB3026_AD0001_AD0002",
     "measuredPerformance": "NOT_RUN",
     "hardwareOracleComparison": "NOT_RUN",
     "nativeGuiAcceptance": "NOT_RUN",
     "canonicalIntegration": "QUALIFIED_OWNED_SOURCE_AND_THIS_REVIEW_IN_SAME_LOCAL_CHECKPOINT",
-    "note": "The completed root-owned build and focused tests qualify this narrow correction. No Full analyzer, hardware oracle, native/GUI, licensing or milestone closure is claimed.",
+    "note": "The Fast build and 92 focused passes (2 existing missing-capture skips) qualify behavior; the subsequent Full portable/test-graph build qualifies current analyzer execution with no diagnostics in the two changed files. No source changed between those builds, so focused tests were not repeated. Hardware oracle, native/GUI, Windows artifact, Linux source, licensing and whole-milestone acceptance remain open.",
     "windowsTargetBuild": "NOT_RUN_NOT_REQUIRED_FOR_THIS_SCOPED_CROSS_PLATFORM_DELTA: production Core source and dependencies share target globs and contain no Windows conditionals/native APIs; portable test-project build compiles the changed code. Does not qualify Windows artifact or GUI release."
   },
   "intendedCanonicalPath": "docs/complexity/gsdump-mmod-20261113.json",
@@ -442,6 +442,90 @@
       "preservedTrackedFilesVerified": 89,
       "verification": "Current SHA-256 values match inputs.json at review time.",
       "productionCopies": "Root reported all three production DLL and PDB copy pairs match after build; this receipt does not independently certify those binary pairs."
+    },
+    "fullAnalysis": {
+      "run": {
+        "Finished": "2026-11-14T00:14:12.4171035-06:00",
+        "Project": "tests/NeversoftMultitool.Tests/NeversoftMultitool.Tests.csproj",
+        "Seconds": 347.1160812,
+        "Configuration": "Release",
+        "ExitCode": 0,
+        "AnalyzerProfile": "Full",
+        "Framework": "net10.0",
+        "SdkRoot": "C:\\dev\\Tools\\dotnet10.0.401"
+      },
+      "baseCommit": "1a89630c919364fc299e835561e96c307aaa10e3",
+      "runtimeSharedPin": "b13c6335a8e93c3846513ded02633550a5d32b2b",
+      "warnings": 2710,
+      "errors": 0,
+      "ownedDiagnosticSites": 0,
+      "preservedOwnedFiles": 2,
+      "preservedInheritedTrackedFiles": 89,
+      "sourceChanges": [],
+      "badDiagnostics": [],
+      "outputCopies": [
+        {
+          "name": "NeversoftMultitool.dll",
+          "matches": true,
+          "sha256": "ce9b3f5adbf3d587c60c4aa01b655b4d81c48181bcffe6d281639b778a8ecfa7",
+          "paths": [
+            "src/NeversoftMultitool/obj/Release/net10.0/NeversoftMultitool.dll",
+            "src/NeversoftMultitool/bin/Release/net10.0/NeversoftMultitool.dll",
+            "tests/NeversoftMultitool.Tests/bin/Release/net10.0/NeversoftMultitool.dll"
+          ]
+        },
+        {
+          "name": "NeversoftMultitool.pdb",
+          "matches": true,
+          "sha256": "4f295016caf87689c9758307d9ac0500b1c5474f59df2e8f86e39f1665a7860e",
+          "paths": [
+            "src/NeversoftMultitool/obj/Release/net10.0/NeversoftMultitool.pdb",
+            "src/NeversoftMultitool/bin/Release/net10.0/NeversoftMultitool.pdb",
+            "tests/NeversoftMultitool.Tests/bin/Release/net10.0/NeversoftMultitool.pdb"
+          ]
+        },
+        {
+          "name": "NeversoftMultitool.Tests.dll",
+          "matches": true,
+          "sha256": "6475159881f095a22060c22944b6109e23c0be29a1856f4b4078d7b329dc1c2e",
+          "paths": [
+            "tests/NeversoftMultitool.Tests/obj/Release/net10.0/NeversoftMultitool.Tests.dll",
+            "tests/NeversoftMultitool.Tests/bin/Release/net10.0/NeversoftMultitool.Tests.dll"
+          ]
+        },
+        {
+          "name": "NeversoftMultitool.Tests.pdb",
+          "matches": true,
+          "sha256": "793f0183e63e06c92a2dde2ea3bfbc2ab88f8f6b8857243e2a3984f317871d9c",
+          "paths": [
+            "tests/NeversoftMultitool.Tests/obj/Release/net10.0/NeversoftMultitool.Tests.pdb",
+            "tests/NeversoftMultitool.Tests/bin/Release/net10.0/NeversoftMultitool.Tests.pdb"
+          ]
+        }
+      ],
+      "receipts": [
+        {
+          "path": "TestOutput/nmt-mmod-20261113/inputs-full.json",
+          "sha256": "d0c7a55b11ad4ef18ae94adfa1a71a0556776de65cca9af467f04ed3fa9417b6"
+        },
+        {
+          "path": "TestOutput/nmt-mmod-20261113/build-full.ps1",
+          "sha256": "eb66517b756452756756b3b58b18414566563318153f6868816fceae43284bfa"
+        },
+        {
+          "path": "TestOutput/nmt-mmod-20261113/build-full/result.json",
+          "sha256": "8d6f302bbb84e67a7bf08968c51db9a297fc906068d6900fbf99b44fa66ec0a4"
+        },
+        {
+          "path": "TestOutput/nmt-mmod-20261113/build-full/build-msbuild.log",
+          "sha256": "db892fcc234bada92dea50a85a9c7297fb855ecb1fb51b5940a54f95123f8881"
+        },
+        {
+          "path": "TestOutput/nmt-mmod-20261113/build-full/verification.json",
+          "sha256": "4ac70aaccacb1e19bac53850e93a1c6f991e86b654a59c18840a06f1f4f9c038"
+        }
+      ],
+      "testReuse": "Existing Fast-profile focused execution retains its exact original binary binding. Full-profile test assembly compiled; no claim that those new output bytes were executed. Source and behavior unchanged."
     }
   },
   "boundedDiffReview": {
