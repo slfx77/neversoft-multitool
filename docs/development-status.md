@@ -1,5 +1,25 @@
 # Development status (unreleased)
 
+## PS2 texture upload adapters — November 15, 2026
+
+The application byte/nibble transport and dimension gates now use explicit
+selection and range predicates around the existing Shared mappings. The retained
+contracts include partial inputs, non-power-of-two dimensions, explicit 16-bit
+upload preference and independent output arrays. Shared mappings and caches are
+unchanged.
+
+Both Full builds pass, with 83 focused cases passing, including 30 new cases,
+five pinned PS2 image decodes and two independent PSP RGB comparisons. The broad
+explicit corpus sweep was deliberately not run. Owned source has no new
+analyzer findings; all 211 preserved file identities and the built DLL/PDB copies
+match. See [the scoped review](complexity/ps2-swizzle-adapter-20261115.json).
+
+This is technical compatibility qualification. Historical THUG/THAW provenance,
+notices and the separate PS2 exclusions remain. Rewriting the adapters and passing
+these checks do not establish licensing clearance, original-console parity,
+GUI acceptance or current Linux delivery.
+
+
 ## PS2 GS display alpha — November 15, 2026
 
 GS dump display composition now uses the stored PSMCT16/PSMCT16S alpha bit

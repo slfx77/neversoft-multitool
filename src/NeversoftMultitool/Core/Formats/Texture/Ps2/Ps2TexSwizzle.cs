@@ -1,11 +1,14 @@
 namespace NeversoftMultitool.Core.Formats.Texture.Ps2;
 
 /// <summary>
-///     Un-swizzle algorithms for PS2 GS VRAM tiled pixel layouts (PSMT8, PSMT4).
-///     THUG2+ build tools pre-apply Conv8to32/Conv4to32/Conv4to16 swizzle to paletted texture data,
-///     storing it in PS2 GS VRAM page layout in the file. These methods reverse that transformation.
-///     Ported from THUG source: Gfx/NGPS/NX/texturemem.cpp.
+///     Copies stored PSMT8 bytes or PSMT4 nibbles into linear order using Shared upload mappings.
 /// </summary>
+/// <remarks>
+///     Historical implementation: ported from THUG Gfx/NGPS/NX/texturemem.cpp. The current transport
+///     and eligibility adapters express the retained caller contract; Shared supplies the separately
+///     authored address composition. Historical provenance remains in Ps2GsUploadMapping.NOTICE.md.
+///     This bounded replacement is not a clean-room or licensing-clearance claim.
+/// </remarks>
 internal static class Ps2TexSwizzle
 {
     private static readonly Dictionary<(int, int), int[]> Conv8To32Cache = [];
@@ -13,6 +16,9 @@ internal static class Ps2TexSwizzle
     private static readonly Dictionary<(int, int), int[]> Conv4To16Cache = [];
     private static readonly Lock CacheLock = new();
 
+    /// <summary>Scatters available stored bytes in order; missing bytes leave zero-filled output.</summary>
+    /// <remarks>This entry point does not apply the application eligibility gate. Repeated destinations
+    /// retain the last available stored byte, including partial-page zero slots in the mapping.</remarks>
     internal static byte[] UnswizzlePsmt8(ReadOnlySpan<byte> swizzled, int width, int height)
     {
         var mapping = GetOrBuildMapping(
@@ -22,74 +28,31 @@ internal static class Ps2TexSwizzle
             Ps2TexSwizzlePageMappingBuilder.BuildConv8To32Mapping);
         var output = new byte[width * height];
 
-        for (var filePos = 0; filePos < mapping.Length && filePos < swizzled.Length; filePos++)
+        var availableBytes = Math.Min(swizzled.Length, mapping.Length);
+        for (var storedIndex = 0; storedIndex < availableBytes; storedIndex++)
         {
-            var linearPos = mapping[filePos];
-            if (linearPos >= 0 && linearPos < output.Length)
+            var destination = mapping[storedIndex];
+            if ((uint)destination < (uint)output.Length)
             {
-                output[linearPos] = swizzled[filePos];
+                output[destination] = swizzled[storedIndex];
             }
         }
 
         return output;
     }
 
-    internal static byte[] UnswizzlePsmt4(ReadOnlySpan<byte> swizzled, int width, int height)
-    {
-        int[] mapping;
-        if (CanConv4To32(width, height))
-        {
-            mapping = GetOrBuildMapping(
-                Conv4To32Cache,
-                width,
-                height,
-                Ps2TexSwizzlePageMappingBuilder.BuildConv4To32Mapping);
-        }
-        else if (CanConv4To16(width, height))
-        {
-            mapping = GetOrBuildMapping(
-                Conv4To16Cache,
-                width,
-                height,
-                Ps2TexSwizzleVramMappingBuilder.BuildConv4To16Mapping);
-        }
-        else
-        {
-            return swizzled.ToArray();
-        }
+    /// <summary>Prefers the 32-bit upload layout, then the 16-bit layout, or copies the input unchanged.</summary>
+    internal static byte[] UnswizzlePsmt4(ReadOnlySpan<byte> swizzled, int width, int height) =>
+        UnswizzlePsmt4WithUploadDpsm(swizzled, width, height, Ps2TexPixelDecoder.PSMCT32);
 
-        return ApplyNibbleMapping(swizzled, mapping, width * height);
-    }
-
+    /// <summary>Prefers an explicitly requested eligible PSMCT16 layout before the ordinary selection.</summary>
+    /// <remarks>Other upload values retain ordinary selection. An ineligible shape returns a fresh copy
+    /// of the complete input, rather than a dimension-sized output.</remarks>
     internal static byte[] UnswizzlePsmt4WithUploadDpsm(ReadOnlySpan<byte> swizzled, int width, int height,
         uint uploadDpsm)
     {
-        int[] mapping;
-        if (uploadDpsm == Ps2TexPixelDecoder.PSMCT16 && CanConv4To16(width, height))
-        {
-            mapping = GetOrBuildMapping(
-                Conv4To16Cache,
-                width,
-                height,
-                Ps2TexSwizzleVramMappingBuilder.BuildConv4To16Mapping);
-        }
-        else if (CanConv4To32(width, height))
-        {
-            mapping = GetOrBuildMapping(
-                Conv4To32Cache,
-                width,
-                height,
-                Ps2TexSwizzlePageMappingBuilder.BuildConv4To32Mapping);
-        }
-        else if (CanConv4To16(width, height))
-        {
-            mapping = GetOrBuildMapping(
-                Conv4To16Cache,
-                width,
-                height,
-                Ps2TexSwizzleVramMappingBuilder.BuildConv4To16Mapping);
-        }
-        else
+        var mapping = SelectNibbleMapping(width, height, uploadDpsm == Ps2TexPixelDecoder.PSMCT16);
+        if (mapping is null)
         {
             return swizzled.ToArray();
         }
@@ -97,50 +60,76 @@ internal static class Ps2TexSwizzle
         return ApplyNibbleMapping(swizzled, mapping, width * height);
     }
 
+    /// <summary>Checks application 8-bit upload eligibility without constructing a mapping.</summary>
     internal static bool CanConv8To32(int width, int height)
     {
         return Ps2TexSwizzlePageMappingBuilder.CanConv8To32(width, height);
     }
 
+    /// <summary>Checks application 4-bit-to-32-bit eligibility without constructing a mapping.</summary>
     internal static bool CanConv4To32(int width, int height)
     {
         return Ps2TexSwizzlePageMappingBuilder.CanConv4To32(width, height);
     }
 
-    private static bool CanConv4To16(int width, int height)
+    /// <summary>Selects one immutable cached mapping, keeping explicit upload preference separate from eligibility.</summary>
+    private static int[]? SelectNibbleMapping(int width, int height, bool prefer16BitUpload)
     {
-        return Ps2TexSwizzleVramMappingBuilder.CanConv4To16(width, height);
+        var allows16BitUpload = Ps2TexSwizzleVramMappingBuilder.CanConv4To16(width, height);
+        if (prefer16BitUpload && allows16BitUpload)
+        {
+            return GetOrBuildMapping(Conv4To16Cache, width, height,
+                Ps2TexSwizzleVramMappingBuilder.BuildConv4To16Mapping);
+        }
+        if (CanConv4To32(width, height))
+        {
+            return GetOrBuildMapping(Conv4To32Cache, width, height,
+                Ps2TexSwizzlePageMappingBuilder.BuildConv4To32Mapping);
+        }
+        return allows16BitUpload
+            ? GetOrBuildMapping(Conv4To16Cache, width, height,
+                Ps2TexSwizzleVramMappingBuilder.BuildConv4To16Mapping)
+            : null;
     }
 
+    /// <summary>Copies each available byte's low then high nibble to the mapped linear destinations.</summary>
+    /// <remarks>The output keeps the existing floor-half length for odd dimensions. A mapped final odd
+    /// nibble therefore retains the existing bounds failure rather than silently rounding up the buffer.</remarks>
     private static byte[] ApplyNibbleMapping(ReadOnlySpan<byte> swizzled, int[] mapping, int totalNibbles)
     {
         var output = new byte[totalNibbles / 2];
-
-        for (var outNibble = 0; outNibble < mapping.Length; outNibble++)
+        var mappedBytes = mapping.Length / 2 + (mapping.Length & 1);
+        var availableBytes = Math.Min(swizzled.Length, mappedBytes);
+        for (var storedByte = 0; storedByte < availableBytes; storedByte++)
         {
-            var linearNibble = mapping[outNibble];
-            if (linearNibble < 0 || linearNibble >= totalNibbles)
+            var storedNibble = storedByte * 2;
+            var value = swizzled[storedByte];
+            WriteMappedNibble(output, mapping[storedNibble], totalNibbles, value & 0x0F);
+            if (storedNibble + 1 < mapping.Length)
             {
-                continue;
+                WriteMappedNibble(output, mapping[storedNibble + 1], totalNibbles, value >> 4);
             }
-
-            var swizzledByte = outNibble / 2;
-            var swizzledShift = (outNibble & 1) * 4;
-            if (swizzledByte >= swizzled.Length)
-            {
-                continue;
-            }
-
-            var value = (swizzled[swizzledByte] >> swizzledShift) & 0x0F;
-
-            var outputByte = linearNibble / 2;
-            var outputShift = (linearNibble & 1) * 4;
-            output[outputByte] = (byte)((output[outputByte] & ~(0x0F << outputShift)) | (value << outputShift));
         }
-
         return output;
     }
 
+    /// <summary>Replaces one valid destination nibble, preserving its adjacent nibble and stored write order.</summary>
+    private static void WriteMappedNibble(Span<byte> output, int destination, int totalNibbles, int value)
+    {
+        if ((uint)destination >= (uint)totalNibbles)
+        {
+            return;
+        }
+        var destinationByte = destination / 2;
+        var previous = output[destinationByte];
+        output[destinationByte] = (destination & 1) == 0
+            ? (byte)((previous & 0xF0) | value)
+            : (byte)((previous & 0x0F) | (value << 4));
+    }
+
+    /// <summary>Caches only immutable mappings; caller payloads and returned pixel arrays are never retained.</summary>
+    /// <remarks>Construction remains outside the lock. Concurrent misses may construct independently,
+    /// but the second lookup returns the single mapping retained for this family and dimension pair.</remarks>
     private static int[] GetOrBuildMapping(
         Dictionary<(int, int), int[]> cache,
         int width,

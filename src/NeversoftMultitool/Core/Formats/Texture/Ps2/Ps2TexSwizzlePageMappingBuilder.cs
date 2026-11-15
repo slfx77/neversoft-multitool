@@ -5,58 +5,30 @@ namespace NeversoftMultitool.Core.Formats.Texture.Ps2;
 /// <summary>Keeps application upload eligibility while delegating indexed-to-32-bit permutations to Shared.</summary>
 internal static class Ps2TexSwizzlePageMappingBuilder
 {
-    /// <summary>The unchanged application eligibility matrix for 4-bit texture uploads through 32-bit storage.</summary>
-    private static readonly bool[,] CanConv4To32Table =
-    {
-        { false, false, false, false, false, false, false, false, false, false },
-        { false, false, false, false, false, false, false, false, false, false },
-        { false, false, false, false, false, false, false, false, false, false },
-        { false, false, false, false, false, false, false, false, false, false },
-        { false, false, false, false, false, false, false, false, false, false },
-        { false, false, false, false, false, true, false, false, false, false },
-        { false, false, false, false, false, false, true, false, false, false },
-        { false, false, false, false, false, false, false, true, true, true },
-        { false, false, false, false, false, false, false, true, true, true },
-        { false, false, false, false, false, false, false, true, true, true }
-    };
-
-    // Decompiled from DAT_0049a968 / FUN_001c8ac8. THAW PS2 does not use the same
-    // sparse eligibility gate for the 8-bit family as the 4-bit Conv4-to-32 path.
-    /// <summary>The unchanged application eligibility matrix for 8-bit texture uploads through 32-bit storage.</summary>
-    private static readonly bool[,] CanConv8To32Table =
-    {
-        { false, false, false, false, false, false, false, false, false, false },
-        { false, false, false, false, false, false, false, false, false, false },
-        { false, false, false, false, false, false, false, false, false, false },
-        { false, false, false, false, true, true, true, true, true, false },
-        { false, false, false, false, true, true, true, true, true, false },
-        { false, false, false, false, true, true, true, true, true, false },
-        { false, false, false, false, true, true, true, true, true, false },
-        { false, false, false, false, true, true, true, true, true, true },
-        { false, false, false, false, false, false, false, true, true, true },
-        { false, false, false, false, false, false, false, true, true, true }
-    };
-
-    /// <summary>Applies the retained application 4-bit-to-32-bit upload eligibility table by dimension bit length.</summary>
+    /// <summary>Checks the application dimension ranges for 4-bit-to-32-bit uploads.</summary>
     /// <param name="width">The source texture width, retaining the existing non-power-of-two lookup behavior.</param>
     /// <param name="height">The source texture height, retaining the existing non-power-of-two lookup behavior.</param>
-    /// <returns>Whether the original dimension-table entry admits this upload conversion.</returns>
+    /// <returns>Whether the retained application contract admits this upload conversion.</returns>
+    /// <remarks>The prior THUG-attributed table selected positive dimension bit lengths. These ranges
+    /// preserve its entire buckets, not just power-of-two dimensions; they are not hardware-map eligibility.</remarks>
     internal static bool CanConv4To32(int width, int height)
     {
-        var tw = NumBits(width) - 1;
-        var th = NumBits(height) - 1;
-        return tw is >= 0 and < 10 && th is >= 0 and < 10 && CanConv4To32Table[th, tw];
+        return (width is >= 32 and <= 63 && height is >= 32 and <= 63) ||
+               (width is >= 64 and <= 127 && height is >= 64 and <= 127) ||
+               (width is >= 128 and <= 1023 && height is >= 128 and <= 1023);
     }
 
-    /// <summary>Applies the retained application 8-bit-to-32-bit upload eligibility table by dimension bit length.</summary>
+    /// <summary>Checks the distinct application dimension ranges for 8-bit-to-32-bit uploads.</summary>
     /// <param name="width">The source texture width, retaining the existing non-power-of-two lookup behavior.</param>
     /// <param name="height">The source texture height, retaining the existing non-power-of-two lookup behavior.</param>
-    /// <returns>Whether the original dimension-table entry admits this upload conversion.</returns>
+    /// <returns>Whether the retained application contract admits this upload conversion.</returns>
+    /// <remarks>Historical gate evidence is THAW PS2 DAT_0049a968 / FUN_001c8ac8. It differs from
+    /// the sparse four-bit gate; this predicate preserves those observed dimension buckets.</remarks>
     internal static bool CanConv8To32(int width, int height)
     {
-        var tw = NumBits(width) - 1;
-        var th = NumBits(height) - 1;
-        return tw is >= 0 and < 10 && th is >= 0 and < 10 && CanConv8To32Table[th, tw];
+        return (width is >= 16 and <= 511 && height is >= 8 and <= 127) ||
+               (width is >= 16 and <= 1023 && height is >= 128 and <= 255) ||
+               (width is >= 128 and <= 1023 && height is >= 256 and <= 1023);
     }
 
     /// <summary>Builds the PSMT8-to-PSMCT32 upload permutation through the shared mapping implementation.</summary>
@@ -72,19 +44,4 @@ internal static class Ps2TexSwizzlePageMappingBuilder
     /// <returns>A new stored-nibble-position to linear-pixel mapping, preserving partial-page zero slots.</returns>
     internal static int[] BuildConv4To32Mapping(int width, int height) =>
         Ps2GsUploadMapping.BuildConv4To32Mapping(width, height);
-
-    /// <summary>Counts positive dimension bits without adding power-of-two or format validation.</summary>
-    /// <param name="size">The original signed dimension.</param>
-    /// <returns>Its positive binary width, or zero when the dimension is not positive.</returns>
-    private static int NumBits(int size)
-    {
-        var bits = 0;
-        while (size > 0)
-        {
-            size >>= 1;
-            bits++;
-        }
-
-        return bits;
-    }
 }
