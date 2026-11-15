@@ -143,7 +143,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _windowChrome = new Slfx77.Multitool.WinUI.Shell.WindowChrome(this, ApplicationFrame);
         _windowLifetime = new Slfx77.Multitool.WinUI.Shell.WindowLifetime(this, ApplicationFrame,
             DisposeWindowOwnersAsync, ReportShutdownFailure,
-            () => MeshConverterTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired && _nativeGraphics is null);
+            () => MeshConverterTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired && _nativeGraphics is null,
+            RetryNativeCleanupAsync);
 
     }
 
@@ -321,11 +322,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         catch (Exception exception) { failures.Add(exception); }
         try { await levelDisposal; }
         catch (Exception exception) { failures.Add(exception); }
-        if (MeshConverterTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired)
-        {
-            try { _nativeGraphics?.Dispose(); _nativeGraphics = null; }
-            catch (Exception exception) { failures.Add(exception); }
-        }
+        ReleaseNativeGraphics(failures);
         try { await workspaceDisposal; }
         catch (Exception exception) { failures.Add(exception); }
         try { await shellDisposal; }
@@ -349,6 +346,68 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         if (failures.Count > 0)
         {
             throw new AggregateException("Window owner cleanup failed.", failures);
+        }
+    }
+
+    /// <summary>Retries retained native owners after a deferred close without replaying successful window teardown.</summary>
+    /// <returns>Completion after both panes and eligible graphics release are attempted, preserving independent failures.</returns>
+    /// <remarks>The pane owners retain successful tasks and retry only unfinished cleanup. Both attempts start before
+    /// either is awaited; a synchronous or asynchronous failure cannot prevent the independent pane from progressing.
+    /// Bookkeeping takes O(1) time and space for two panes, excluding their cleanup and native-disposal costs.</remarks>
+    private async Task RetryNativeCleanupAsync()
+    {
+        List<Task> attempts = [];
+        List<Exception> failures = [];
+        foreach (var retire in new Func<ValueTask>[]
+        {
+            MeshConverterTabContent.DisposeAsync,
+            LevelsTabContent.DisposeAsync
+        })
+        {
+            try
+            {
+                attempts.Add(retire().AsTask());
+            }
+            catch (Exception exception)
+            {
+                failures.Add(exception);
+            }
+        }
+        foreach (var attempt in attempts)
+        {
+            try
+            {
+                await attempt;
+            }
+            catch (Exception exception)
+            {
+                failures.Add(exception);
+            }
+        }
+        ReleaseNativeGraphics(failures);
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Window native cleanup failed.", failures);
+        }
+    }
+
+    /// <summary>Releases the graphics owner only after both borrowing panes prove completed native retirement.</summary>
+    /// <param name="failures">Receives a failed release while the same graphics owner remains available for retry.</param>
+    /// <remarks>Runs on the owning UI thread. O(1) bookkeeping excludes the native owner's disposal costs.</remarks>
+    private void ReleaseNativeGraphics(List<Exception> failures)
+    {
+        if (_nativeGraphics is null || !MeshConverterTabContent.NativeResourcesRetired || !LevelsTabContent.NativeResourcesRetired)
+        {
+            return;
+        }
+        try
+        {
+            _nativeGraphics.Dispose();
+            _nativeGraphics = null;
+        }
+        catch (Exception exception)
+        {
+            failures.Add(exception);
         }
     }
 
