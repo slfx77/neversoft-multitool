@@ -97,6 +97,83 @@ public sealed class GsRenderTargetCacheTests
         Assert.Equal(expected, composed);
     }
 
+    [Theory]
+    [InlineData(Ps2TexPixelDecoder.PSMCT16)]
+    [InlineData(Ps2GsVram.PSMCT16S)]
+    public void TryGetDisplaySurface_SeparatesStoredBitFromTextureAlpha(uint psm)
+    {
+        var cache = new GsRenderTargetCache();
+        cache.WritePixel(0, 1, psm, 1, 0, 132, 0, 0, 64, storedAlphaBit: false);
+        cache.WritePixel(0, 1, psm, 2, 0, 132, 0, 0, 64, storedAlphaBit: true);
+
+        Assert.True(cache.TryGetDisplaySurface(0, 1, psm, out var display, out var width, out var height));
+        Assert.Equal(64, width);
+        Assert.Equal(1, height);
+        Assert.Equal((132, 0, 0, 0), ReadPixel(display, width, 1, 0));
+        Assert.Equal((132, 0, 0, 128), ReadPixel(display, width, 2, 0));
+        Assert.Equal((0, 0, 0, 0), ReadPixel(display, width, 0, 0));
+
+        Assert.True(cache.TryGetSurface(0, 1, psm, out var texture, out _, out _));
+        Assert.Equal((132, 0, 0, 64), ReadPixel(texture, width, 1, 0));
+        Assert.Equal((132, 0, 0, 64), ReadPixel(texture, width, 2, 0));
+        var sample = Assert.IsType<byte[]>(cache.TryComposeSample(0, 1, 64, 1, psm));
+        Assert.Equal((132, 0, 0, 64), ReadPixel(sample, width, 2, 0));
+    }
+
+    [Theory]
+    [InlineData(Ps2TexPixelDecoder.PSMCT16)]
+    [InlineData(Ps2GsVram.PSMCT16S)]
+    public void TryGetDisplaySurface_RetainsFbwIdentityAcrossGrowthAndOverwrite(uint psm)
+    {
+        var cache = new GsRenderTargetCache();
+        cache.WritePixel(0, 1, psm, 1, 0, 132, 0, 0, 64, storedAlphaBit: true);
+        cache.WritePixel(0, 2, psm, 1, 0, 0, 132, 0, 64, storedAlphaBit: true);
+        cache.WritePixel(0, 1, psm, 1, 40, 0, 0, 132, 64, storedAlphaBit: true);
+        cache.WritePixel(0, 1, psm, 1, 0, 132, 0, 0, 64, storedAlphaBit: false);
+
+        Assert.True(cache.TryGetDisplaySurface(0, 1, psm, out var first, out var firstWidth, out var firstHeight));
+        Assert.Equal(41, firstHeight);
+        Assert.Equal((132, 0, 0, 0), ReadPixel(first, firstWidth, 1, 0));
+        Assert.Equal((0, 0, 132, 128), ReadPixel(first, firstWidth, 1, 40));
+        Assert.Equal((0, 0, 0, 0), ReadPixel(first, firstWidth, 1, 39));
+        Assert.True(cache.TryGetDisplaySurface(0, 2, psm, out var second, out var secondWidth, out var secondHeight));
+        Assert.Equal(128, secondWidth);
+        Assert.Equal(1, secondHeight);
+        Assert.Equal((0, 132, 0, 128), ReadPixel(second, secondWidth, 1, 0));
+
+        // Snapshot ownership: later writes change the surface, not either returned image.
+        cache.WritePixel(0, 1, psm, 1, 0, 0, 0, 132, 64, storedAlphaBit: true);
+        Assert.Equal((132, 0, 0, 0), ReadPixel(first, firstWidth, 1, 0));
+    }
+
+    [Theory]
+    [InlineData(Ps2TexPixelDecoder.PSMCT32)]
+    [InlineData(Ps2TexPixelDecoder.PSMCT24)]
+    public void TryGetDisplaySurface_OtherFormatsPreserveTheirStoredRgba(uint psm)
+    {
+        var cache = new GsRenderTargetCache();
+        cache.WritePixel(0, 1, psm, 1, 0, 32, 64, 96, 71);
+
+        Assert.True(cache.TryGetDisplaySurface(0, 1, psm, out var display, out var width, out _));
+        Assert.Equal((32, 64, 96, 71), ReadPixel(display, width, 1, 0));
+    }
+
+    [Theory]
+    [InlineData(Ps2TexPixelDecoder.PSMCT16)]
+    [InlineData(Ps2GsVram.PSMCT16S)]
+    public void TryGetDisplaySurface_RefusesUnknownWrittenAlphaWithoutLosingTextureData(uint psm)
+    {
+        var cache = new GsRenderTargetCache();
+        Assert.False(cache.TryGetDisplaySurface(0, 1, psm, out _, out _, out _));
+        cache.WritePixel(0, 1, psm, 1, 0, 132, 0, 0, 64, storedAlphaBit: true);
+        cache.WritePixel(0, 1, psm, 1, 0, 132, 0, 0, 64);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            cache.TryGetDisplaySurface(0, 1, psm, out _, out _, out _));
+        Assert.True(cache.TryGetSurface(0, 1, psm, out var texture, out var width, out _));
+        Assert.Equal((132, 0, 0, 64), ReadPixel(texture, width, 1, 0));
+    }
+
     private static (byte R, byte G, byte B, byte A) ReadPixel(byte[] rgba, int width, int x, int y)
     {
         var offset = (y * width + x) * 4;

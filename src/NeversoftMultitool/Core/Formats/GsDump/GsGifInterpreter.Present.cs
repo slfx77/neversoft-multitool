@@ -89,14 +89,6 @@ internal sealed partial class GsGifInterpreter
             return;
         }
 
-        // The 16-bit display readers still force opaque alpha; only report this
-        // approximation when circuit 1's per-pixel alpha is needed for blending.
-        if (en1 && !mmod && (en2 || slbg) &&
-            circuit1.Audit.Psm is Ps2TexPixelDecoder.PSMCT16 or Ps2GsVram.PSMCT16S)
-        {
-            NoteApproximation("pcrtc_16bit_framebuffer_alpha_approximated");
-        }
-
         Array.Clear(_pixels);
         for (var i = 3; i < _pixels.Length; i += 4)
         {
@@ -211,9 +203,12 @@ internal sealed partial class GsGifInterpreter
         // (THAW bloom pyramid pattern) producing strip artifacts. DBX/DBY honored as
         // the source rect offset within the FBP buffer — essential for placing HUD
         // content that lives at internal Y≈380 in FBP=11200 at screen Y=0.
-        // Preserve raw PSMCT32 alpha as the MMOD=0 circuit weight in both paths.
+        // Preserve raw PSMCT32 alpha and the stored 16-bit alpha weight in both paths.
+        // A display weight is independent of TEXA; texture and diagnostic readers retain their existing bytes.
         var rgba = TryReadCircuitFromFbpBuffer(fbp, fbw, psm, dbx, dby, sourceWidth, sourceHeight)
-                   ?? ReadFramebufferRgbaRaw(fbp, fbw, psm, sourceWidth, sourceHeight);
+                   ?? (psm is Ps2TexPixelDecoder.PSMCT16 or Ps2GsVram.PSMCT16S
+                       ? ReadPsmct16Framebuffer(fbp, fbw, psm, sourceWidth, sourceHeight, forDisplay: true)
+                       : ReadFramebufferRgbaRaw(fbp, fbw, psm, sourceWidth, sourceHeight));
         if (rgba != null)
         {
             audit.NonBlackPixels = CountNonBlackPixels(rgba);
@@ -233,17 +228,15 @@ internal sealed partial class GsGifInterpreter
     private byte[]? TryReadCircuitFromFbpBuffer(uint fbp, uint fbw, uint psm,
         int dbx, int dby, int sourceWidth, int sourceHeight)
     {
-        if (!_renderTargetCache.TryGetSurface(fbp, fbw, psm, out var surface, out var surfaceWidth,
+        if (!_renderTargetCache.TryGetDisplaySurface(fbp, fbw, psm, out var surface, out var surfaceWidth,
                 out var surfaceHeight))
         {
             return null;
         }
 
         var output = new byte[sourceWidth * sourceHeight * 4];
-        // PSMCT32 cache alpha is the raw post-write GS alpha used by MMOD=0.
-        // The final composed image remains opaque. Other formats retain their
-        // legacy presentation behavior: 24-bit has no stored alpha, while the
-        // 16-bit cache holds TEXA-expanded alpha rather than the stored alpha bit.
+        // The display snapshot retains PSMCT32 alpha and expands the independent
+        // stored PSMCT16/16S bit to 0/128. PSMCT24 remains opaque; final output is opaque.
         for (var y = 0; y < sourceHeight; y++)
         {
             var srcY = dby + y;
@@ -265,7 +258,8 @@ internal sealed partial class GsGifInterpreter
                 output[dstOff] = surface[srcOff];
                 output[dstOff + 1] = surface[srcOff + 1];
                 output[dstOff + 2] = surface[srcOff + 2];
-                output[dstOff + 3] = psm == Ps2TexPixelDecoder.PSMCT32 ? surface[srcOff + 3] : (byte)255;
+                output[dstOff + 3] = psm is Ps2TexPixelDecoder.PSMCT32 or Ps2TexPixelDecoder.PSMCT16 or Ps2GsVram.PSMCT16S
+                    ? surface[srcOff + 3] : (byte)255;
             }
         }
 
@@ -431,12 +425,20 @@ internal sealed partial class GsGifInterpreter
         return rgba;
     }
 
-    private byte[] ReadPsmct16Framebuffer(uint fbp, uint fbw, uint psm, int width, int height)
+    /// <summary>Reads 16-bit framebuffer colors with either legacy diagnostic alpha or the stored display weight.</summary>
+    /// <param name="fbp">Framebuffer base in GS blocks.</param>
+    /// <param name="fbw">Framebuffer stride in 64-pixel units.</param>
+    /// <param name="psm">PSMCT16 or PSMCT16S storage layout.</param>
+    /// <param name="width">Requested source width.</param>
+    /// <param name="height">Requested source height.</param>
+    /// <param name="forDisplay">Uses stored alpha as 0/128; never consults live TEXA.</param>
+    /// <returns>A newly allocated RGBA plane.</returns>
+    private byte[] ReadPsmct16Framebuffer(uint fbp, uint fbw, uint psm, int width, int height, bool forDisplay = false)
     {
         var raw = psm == Ps2GsVram.PSMCT16S
             ? _vram.ReadRectPSMCT16S(fbp, fbw, width, height)
             : _vram.ReadRectPSMCT16(fbp, fbw, width, height);
-        return DecodePsmct16RgbaPlane(raw);
+        return DecodePsmct16RgbaPlane(raw, forDisplay);
     }
 
     private byte[] ReadPsmz16Framebuffer(uint fbp, uint fbw, uint psm, int width, int height)
@@ -447,7 +449,11 @@ internal sealed partial class GsGifInterpreter
         return DecodePsmct16RgbaPlane(raw);
     }
 
-    private static byte[] DecodePsmct16RgbaPlane(byte[] raw)
+    /// <summary>Expands 5-5-5 colors while keeping PCRTC's stored alpha separate from diagnostic opacity.</summary>
+    /// <param name="raw">Little-endian packed 16-bit pixels from the existing VRAM reader.</param>
+    /// <param name="forDisplay">Expands bit 15 to 0/128 instead of forcing opaque diagnostic alpha.</param>
+    /// <returns>A new RGBA plane; the source bytes are unchanged.</returns>
+    private static byte[] DecodePsmct16RgbaPlane(byte[] raw, bool forDisplay = false)
     {
         var rgba = new byte[raw.Length * 2];
         for (var src = 0; src + 1 < raw.Length; src += 2)
@@ -457,7 +463,7 @@ internal sealed partial class GsGifInterpreter
             rgba[dst] = Expand5(pixel & 0x1F);
             rgba[dst + 1] = Expand5((pixel >> 5) & 0x1F);
             rgba[dst + 2] = Expand5((pixel >> 10) & 0x1F);
-            rgba[dst + 3] = 255;
+            rgba[dst + 3] = forDisplay ? (byte)((pixel >> 8) & 0x80) : (byte)255;
         }
 
         return rgba;

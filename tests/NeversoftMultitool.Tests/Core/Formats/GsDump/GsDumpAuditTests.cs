@@ -535,41 +535,117 @@ public sealed class GsDumpAuditTests
     }
 
     [Theory]
-    [InlineData(0x02u, true, true, false, false, true)]
-    [InlineData(0x0Au, true, false, false, true, true)]
-    [InlineData(0x02u, true, true, true, false, false)]
-    [InlineData(0x0Au, true, false, true, true, false)]
-    [InlineData(0x02u, true, false, false, false, false)]
-    [InlineData(0x0Au, false, true, false, false, false)]
-    [InlineData(0x00u, true, true, false, false, false)]
-    [InlineData(0x01u, true, true, false, false, false)]
-    public void Renderer_PcrtcReports16BitAlphaApproximationOnlyForPerPixelBlending(
-        uint psm, bool en1, bool en2, bool mmod, bool slbg, bool expectedApproximation)
+    [InlineData(0x02u, false, false, 0, 0, 255)]
+    [InlineData(0x02u, false, false, 128, 132, 0)]
+    [InlineData(0x02u, true, false, 0, 0, 255)]
+    [InlineData(0x02u, true, false, 128, 132, 0)]
+    [InlineData(0x0Au, false, false, 0, 0, 255)]
+    [InlineData(0x0Au, false, false, 128, 132, 0)]
+    [InlineData(0x0Au, true, false, 0, 0, 255)]
+    [InlineData(0x0Au, true, false, 128, 132, 0)]
+    [InlineData(0x02u, false, true, 0, 99, 63)]
+    [InlineData(0x02u, false, true, 128, 99, 63)]
+    [InlineData(0x02u, true, true, 0, 99, 63)]
+    [InlineData(0x02u, true, true, 128, 99, 63)]
+    [InlineData(0x0Au, false, true, 0, 99, 63)]
+    [InlineData(0x0Au, false, true, 128, 99, 63)]
+    [InlineData(0x0Au, true, true, 0, 99, 63)]
+    [InlineData(0x0Au, true, true, 128, 99, 63)]
+    public void Renderer_PcrtcUsesStored16BitAlphaIndependentlyOfTexa(
+        uint psm, bool useVramTransfer, bool mmod, byte sourceAlpha, int expectedRed, int expectedBlue)
     {
-        // Both blend destinations need the first circuit's alpha only for MMOD=0.
-        // Constant-weight composition, either pass-through route, and 32/24-bit
-        // circuits must not claim the unresolved 16-bit alpha approximation.
+        // TA0 == TA1 destroys the distinction in the texture-cache RGBA. PCRTC
+        // must instead use the stored bit as 0/128. Red's five-bit value16 expands
+        // to132; ALP192 uses the retained constant-mode rounding (99 red,63 blue).
+        const ulong equalTexa = 64UL | (64UL << 32);
+        var gif = useVramTransfer
+            ? Concat(
+                AdTag((0x3B, equalTexa), (0x50, MakeBitbltbuf(0, 1, psm)),
+                    (0x52, MakeTrxreg(2, 2)), (0x53, 0)),
+                ImageTag([
+                    0x10, sourceAlpha, 0x10, sourceAlpha,
+                    0x10, sourceAlpha, 0x10, sourceAlpha,
+                    0, 0, 0, 0, 0, 0, 0, 0
+                ]))
+            : Concat(
+                AdTag((0x3B, equalTexa), (0x4C, MakeFrame(0, 1, psm))),
+                PcrtcSprite(sourceAlpha));
+        var result = InterpretPcrtc16(gif, psm, mmod);
+
+        var pixel = ReadPixel(result.Pixels, 4, 1, 1);
+        Assert.Equal(expectedRed, pixel.R);
+        Assert.Equal(0, pixel.G);
+        Assert.Equal(expectedBlue, pixel.B);
+        Assert.Equal(255, result.Pixels[(1 * 4 + 1) * 4 + 3]);
+        Assert.True(result.Render.PresentedFramebuffer);
+        Assert.Equal(mmod, result.Render.PmodeMmod);
+        Assert.Equal(useVramTransfer ? 1 : 0, result.Render.ImageTransfersCompleted);
+        Assert.DoesNotContain("pcrtc_16bit_framebuffer_alpha_approximated", result.Render.Approximations.Keys);
+    }
+
+    [Theory]
+    [InlineData(0x02u, 0, true, 0u, 132, 0)]
+    [InlineData(0x02u, 0, true, 0x8000u, 0, 255)]
+    [InlineData(0x02u, 128, false, 0x8000u, 132, 0)]
+    [InlineData(0x02u, 128, false, 0u, 0, 255)]
+    [InlineData(0x0Au, 0, true, 0u, 132, 0)]
+    [InlineData(0x0Au, 0, true, 0x8000u, 0, 255)]
+    [InlineData(0x0Au, 128, false, 0x8000u, 132, 0)]
+    [InlineData(0x0Au, 128, false, 0u, 0, 255)]
+    public void Renderer_PcrtcRetains16BitAlphaAfterFramebufferMaskAndFba(
+        uint psm, byte initialAlpha, bool fba, uint mask, int expectedRed, int expectedBlue)
+    {
+        // Pin the existing halfword mask/write contract: the display must retain
+        // the result after both writes, not infer alpha from the last input color.
         var gif = Concat(
-            AdTag((0x4C, MakeFrame(0, 1, psm))),
-            PackedTag(
-                2, 2, MakeRegs(0x01, 0x04), PrimSprite,
-                Rgbaq(128, 0, 0, 0), PackedXyz(0, 0),
-                Rgbaq(128, 0, 0, 0), PackedXyz(2, 2)));
-        var registers = BuildRegistersPacket(
-            MakePmode(en1, en2, mmod, slbg, 128),
-            MakeDispfb(0, 1, psm), MakeDisplay(2, 2),
-            MakeDispfb(0, 1, psm), MakeDisplay(2, 2),
-            0x00FF0000UL);
-        var dump = GsDumpFile.Parse(BuildRawDumpWithRegisters(registers, new TransferPacket(3, gif)));
-        var result = GsGifInterpreter.Interpret(dump, new GsGifInterpretOptions { Width = 4, Height = 4 });
+            AdTag((0x3B, 64UL | (64UL << 32)), (0x4C, MakeFrame(0, 1, psm))),
+            PcrtcSprite(initialAlpha),
+            AdTag((0x4A, fba ? 1UL : 0UL), (0x4C, MakeFrame(0, 1, psm, mask))),
+            PcrtcSprite(0));
+        var result = InterpretPcrtc16(gif, psm);
 
         Assert.True(result.Render.PresentedFramebuffer);
-        const string approximation = "pcrtc_16bit_framebuffer_alpha_approximated";
-        Assert.Equal(expectedApproximation, result.Render.Approximations.ContainsKey(approximation));
-        if (expectedApproximation)
-        {
-            Assert.Equal(1L, result.Render.Approximations[approximation]);
-        }
+        var pixel = ReadPixel(result.Pixels, 4, 1, 1);
+        Assert.Equal(expectedRed, pixel.R);
+        Assert.Equal(0, pixel.G);
+        Assert.Equal(expectedBlue, pixel.B);
+    }
+
+    [Theory]
+    [InlineData(0x02u)]
+    [InlineData(0x0Au)]
+    public void Renderer_PcrtcKeeps16BitAlphaWithItsFbwSurface(uint psm)
+    {
+        // Both writes target the same physical bytes at this coordinate. The
+        // first cache's RGB and stored alpha must survive the other stride write.
+        var gif = Concat(
+            AdTag((0x3B, 64UL | (64UL << 32)), (0x4C, MakeFrame(0, 1, psm))),
+            PcrtcSprite(0),
+            AdTag((0x4C, MakeFrame(0, 2, psm))),
+            PcrtcSprite(128));
+        var result = InterpretPcrtc16(gif, psm);
+
+        Assert.True(result.Render.PresentedFramebuffer);
+        var pixel = ReadPixel(result.Pixels, 4, 1, 1);
+        Assert.Equal(0, pixel.R);
+        Assert.Equal(0, pixel.G);
+        Assert.Equal(255, pixel.B);
+    }
+
+    private static byte[] PcrtcSprite(byte alpha)
+    {
+        return PackedTag(2, 2, MakeRegs(0x01, 0x04), PrimSprite,
+            Rgbaq(128, 0, 0, alpha), PackedXyz(0, 0),
+            Rgbaq(128, 0, 0, alpha), PackedXyz(2, 2));
+    }
+
+    private static GsGifInterpretation InterpretPcrtc16(byte[] gif, uint psm, bool mmod = false)
+    {
+        var registers = BuildRegistersPacket(
+            MakePmode(true, false, mmod, true, 192),
+            MakeDispfb(0, 1, psm), MakeDisplay(2, 2), bgcolor: 0x00FF0000UL);
+        var dump = GsDumpFile.Parse(BuildRawDumpWithRegisters(registers, new TransferPacket(3, gif)));
+        return GsGifInterpreter.Interpret(dump, new GsGifInterpretOptions { Width = 4, Height = 4 });
     }
 
     [Fact]

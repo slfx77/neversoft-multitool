@@ -6,6 +6,8 @@ $ErrorActionPreference = "Stop"
 
 $SoftFileLineLimit = 500
 $LargeFileBaseline = @{
+    # Stateful framebuffer cache keeps display-bit growth/snapshot ownership with its existing color planes.
+    "src/NeversoftMultitool/Core/Formats/GsDump/GsRenderTargetCache.cs" = 532
     "src/NeversoftMultitool/App/Tabs/HashReviewerTab.xaml.cs"      = 508
     "src/NeversoftMultitool/App/Tabs/MeshConverterTabFileConverter.cs" = 506
     "src/NeversoftMultitool/App/Tabs/MeshConverterTabFileScanner.cs"   = 501

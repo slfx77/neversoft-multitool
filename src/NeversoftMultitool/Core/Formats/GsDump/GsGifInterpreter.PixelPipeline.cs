@@ -125,8 +125,14 @@ internal sealed partial class GsGifInterpreter
         // cache. The cache lets later texture samples pull RT pixels per-FBW-surface instead
         // of going through the shared-VRAM swizzle, which produces FBW-aliasing strips when
         // the same FBP is written at multiple FBWs (THAW bloom pyramid pattern).
+        // Display reads the stored 16-bit alpha independently of TEXA. Capture it now,
+        // after FBA and both write masks, before another FBW can alias this VRAM location.
+        // The existing texa:0 reader exposes that bit as 0/255; only its truth value is retained.
+        bool? storedAlphaBit = target.Psm is Ps2TexPixelDecoder.PSMCT16 or Ps2GsVram.PSMCT16S
+            ? _vram.ReadPixelRgba(target.Fbp, target.Fbw, target.Psm, x, y, texa: 0).A != 0
+            : null;
         _renderTargetCache.WritePixel(target.Fbp, target.Fbw, target.Psm, x, y,
-            written.R, written.G, written.B, written.A);
+            written.R, written.G, written.B, written.A, storedAlphaBit);
         return new GsSample(written.R, written.G, written.B, written.A);
     }
 

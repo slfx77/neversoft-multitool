@@ -1,0 +1,362 @@
+{
+  "schema": "scoped-authored-callable-review-v1",
+  "recordedUtc": "2026-11-15T08:54:31.958704+00:00",
+  "status": "QUALIFIED_SCOPED_DISPLAY_ALPHA_FIX; broader fidelity and quality remain open",
+  "scope": "Three production and two test files plus the explicit stateful-cache size exception in the existing repository structure script. Independent source review found no concrete correctness or fixture/API blocker. Portable evidence binds inputs.json; final source and Windows compile bind inputs-final.json. No whole-renderer, performance, hardware, licensing or broad M6 closure.",
+  "baselineHeadObserved": "0cbd7fd85c3f2a90dc266f12af13613119068c3f",
+  "hashDefinition": "SHA-256 over exact raw source bytes. Full-file hashes bind callable groups and their comments; any source edit requires renewed binding. Line anchors are navigation only.",
+  "styleReference": "docs/complexity/gsdump-mmod-20261113.json",
+  "inputSnapshot": {
+    "path": "TestOutput/nmt-pcrtc16-20261115/inputs-final.json",
+    "sha256": "80d90709531aa9d7be6f5c13a098c91bcc9e38c814ecd5a124c5bd6bca8efb60",
+    "runtime": "b13c6335a8e93c3846513ded02633550a5d32b2b",
+    "ownedPaths": 6,
+    "preservedPathsRecorded": 211,
+    "verification": "All six current owned file hashes matched. The parent owns preserved-input verification."
+  },
+  "files": [
+    {
+      "canonicalPath": "src/NeversoftMultitool/Core/Formats/GsDump/GsGifInterpreter.PixelPipeline.cs",
+      "canonicalSourceSha256": "97f5eece2df934e065a1e878947d18f7aa71b25b40fa3dfa52cabf70f5953a4d",
+      "baselineSourceSha256": "0109b3bebe823f4fe92aaaa06af141054298a2bde0ff0cde661486e56c7b27e1",
+      "portableExecutedSourceSha256": "97f5eece2df934e065a1e878947d18f7aa71b25b40fa3dfa52cabf70f5953a4d"
+    },
+    {
+      "canonicalPath": "src/NeversoftMultitool/Core/Formats/GsDump/GsGifInterpreter.Present.cs",
+      "canonicalSourceSha256": "08d3fb4ee99c4fbc206f2cbbb10ed2f283b5852d572945863aa7f20537155247",
+      "baselineSourceSha256": "c7c393bf3bd9b590ed5305a3ad2568fbf03b82af2095879cff80d2b92a83af4d",
+      "portableExecutedSourceSha256": "08d3fb4ee99c4fbc206f2cbbb10ed2f283b5852d572945863aa7f20537155247"
+    },
+    {
+      "canonicalPath": "src/NeversoftMultitool/Core/Formats/GsDump/GsRenderTargetCache.cs",
+      "canonicalSourceSha256": "d5d17a7db381f4ea4fbdaf20b908178a6e3dda2101fd9ce65b8f331849674ada",
+      "baselineSourceSha256": "70e5432528eca3b7bcf11a73785e1451073dd37d5e9fbc9e487c16a8b6388fdd",
+      "portableExecutedSourceSha256": "4a6a96133d87f40d937a0cf041b25fd81b8f533b02aed62a7cdd2a23cb7a1864"
+    },
+    {
+      "canonicalPath": "tests/NeversoftMultitool.Tests/Core/Formats/GsDump/GsDumpAuditTests.cs",
+      "canonicalSourceSha256": "ac32ed8d639d269df0b7aace6950e46c1fcc14baaaf6715577e4ccd99502bea0",
+      "portableExecutedSourceSha256": "ac32ed8d639d269df0b7aace6950e46c1fcc14baaaf6715577e4ccd99502bea0"
+    },
+    {
+      "canonicalPath": "tests/NeversoftMultitool.Tests/Core/Formats/GsDump/GsRenderTargetCacheTests.cs",
+      "canonicalSourceSha256": "2d36c8cb6a6a990ea53cd4150463589af421473af540addb4068cdf5275ca5e9",
+      "portableExecutedSourceSha256": "2d36c8cb6a6a990ea53cd4150463589af421473af540addb4068cdf5275ca5e9"
+    },
+    {
+      "canonicalPath": "tools/maintenance/verify-repo-structure.ps1",
+      "canonicalSourceSha256": "f4ffe01d0e69ade3b206166d2e5613a0ea3c84ebda26f62e56e992a72d43c4f6",
+      "baselineSourceSha256": "2aa8bcc76d465fb187a66c8bd06d45ee2b24fc6d2e53875a1b6dbe05aa6bca5b",
+      "portableExecutedSourceSha256": null
+    }
+  ],
+  "variables": {
+    "S": "Number of cached framebuffer surfaces.",
+    "A": "Allocated pixels in one cache surface (width times row-chunk capacity).",
+    "P": "Pixels in its trimmed snapshot (width times MaxYWritten+1).",
+    "C": "Requested circuit image pixels.",
+    "O": "Final output pixels."
+  },
+  "assumptions": [
+    "Managed algorithmic bounds, not measured wall-clock or allocation/GC guarantees. Existing dictionary lookup is expected O(1), worst O(S); fixed 32-row growth policy is unchanged and is not claimed to be geometric/amortized constant growth.",
+    "Owned arrays are mutable; returned snapshots are detached. No new worker, native handle, file persistence or asynchronous cancellation path is introduced."
+  ],
+  "runtimeCallables": [
+    {
+      "callable": "GsGifInterpreter.WriteFramebufferPixel",
+      "file": "src/NeversoftMultitool/Core/Formats/GsDump/GsGifInterpreter.PixelPipeline.cs",
+      "lineAnchor": 86,
+      "change": "For 16/16S, retain the actual stored alpha bit after FBA and framebuffer/extra masks, using texa:0 readback; supply it separately from existing TEXA-expanded RGBA.",
+      "timeBound": "One additional O(1) swizzled pixel read only for 16/16S; cache insertion/growth retains the costs described below.",
+      "auxiliarySpace": "O(1) local nullable bit; no extra per-write allocation.",
+      "review": "The read follows WritePixel(Fbmsk|extraFbmsk); equal TA0/TA1 cannot erase this independent bit. Existing color, dither, texture alpha and other PSM paths remain intact."
+    },
+    {
+      "callable": "GsGifInterpreter.PresentFromDisplayBuffer / TryReadCircuit / TryReadCircuitFromFbpBuffer",
+      "file": "src/NeversoftMultitool/Core/Formats/GsDump/GsGifInterpreter.Present.cs",
+      "lineAnchors": [
+        8,
+        155,
+        228
+      ],
+      "change": "Remove the resolved approximation marker; select independent display snapshots or raw packed 16-bit display decode. Preserve display alpha for 32/16/16S; 24-bit composition remains opaque.",
+      "timeBound": "Existing O(O+C1+C2+P1+P2) presentation/copy work plus an O(P) stored-bit scan for each cached 16-bit circuit; dictionary lookup bounds remain.",
+      "auxiliarySpace": "Existing detached snapshots/circuit arrays O(P1+P2+C1+C2); no retained presentation allocation added.",
+      "review": "A missing surface may use VRAM; an existing written 16-bit surface with unknown metadata throws and cannot silently use aliased VRAM. Exact (FBP,FBW,PSM) identity is retained."
+    },
+    {
+      "callable": "GsGifInterpreter.ReadPsmct16Framebuffer / DecodePsmct16RgbaPlane",
+      "file": "src/NeversoftMultitool/Core/Formats/GsDump/GsGifInterpreter.Present.cs",
+      "lineAnchors": [
+        436,
+        456
+      ],
+      "change": "Optional display mode maps stored bit15 to alpha0/128. Default false preserves diagnostic/depth alpha255.",
+      "timeBound": "O(C) decoding, unchanged traversal count.",
+      "auxiliarySpace": "O(C) packed source and returned RGBA as before.",
+      "review": "RGB Expand5 is unchanged; PSMCT16 and PSMCT16S use their existing address mapping. Display semantics do not reuse TEXA expansion."
+    },
+    {
+      "callable": "GsRenderTargetCache.WritePixel / TryGetSurface overloads / TryGetDisplaySurface",
+      "file": "src/NeversoftMultitool/Core/Formats/GsDump/GsRenderTargetCache.cs",
+      "lineAnchors": [
+        70,
+        143,
+        157,
+        170
+      ],
+      "change": "Add optional stored-alpha input and a separate display-snapshot request. Existing ordinary snapshot and texture-composition callers keep their RGBA semantics.",
+      "timeBound": "Expected O(1), worst O(S), lookup plus surface write or O(P) snapshot; insertion may retain existing dictionary growth.",
+      "auxiliarySpace": "No extra lookup allocation beyond inherited surface creation; returned snapshot O(P).",
+      "review": "False means absent or empty; unknown written alpha is an explicit exception. No fallback conflates missing and unknown."
+    },
+    {
+      "callable": "GsRenderTargetCache.RenderTargetSurface constructor / Write",
+      "file": "src/NeversoftMultitool/Core/Formats/GsDump/GsRenderTargetCache.cs",
+      "lineAnchors": [
+        408,
+        438
+      ],
+      "change": "Allocate one byte per allocated 16-bit pixel; encode unknown0, known-clear1, known-set129. Every write replaces metadata, including null resetting stale metadata.",
+      "timeBound": "Constructor O(A); ordinary write O(1), excluding existing growth.",
+      "auxiliarySpace": "Additional persistent A bytes only for PSMCT16/16S; 32/24-bit allocate no alpha plane.",
+      "review": "Original RGBA remains available to sampling. Per-FBW isolation survives aliases. Unwritten pixels remain transparent and do not trigger unknown-metadata refusal."
+    },
+    {
+      "callable": "GsRenderTargetCache.RenderTargetSurface.SnapshotRgba / Grow",
+      "file": "src/NeversoftMultitool/Core/Formats/GsDump/GsRenderTargetCache.cs",
+      "lineAnchors": [
+        486,
+        513
+      ],
+      "change": "Display snapshot clones original RGBA then substitutes stored0/128 alpha; growth copies all existing planes before publishing any replacement fields.",
+      "timeBound": "Snapshot O(P), with one additional O(P) scan for 16-bit display; growth O(Anew+Aold).",
+      "auxiliarySpace": "Detached snapshot4P bytes. Growth adds a new Anew-byte metadata array while the old plane remains alive; existing RGBA/written growth retained.",
+      "review": "Snapshot mutation cannot affect texture storage. Unknown written metadata throws before a result escapes. Allocation failure before field publication leaves old cache planes consistent; no concurrency or thread-safety guarantee is added."
+    }
+  ],
+  "normalization": {
+    "sourceEvidence": "Existing local Sample/pcsx2/pcsx2/GS/Renderers/SW/GSRendererSW.cpp:150-154 ignores live TEXA for display and uses TA0=0/TA1=128. This is an existing software reference, not a new hardware oracle.",
+    "ownedReadback": "Ps2GsVram.WritePixel.cs ReadPixelRgba/DecodePsmct16Pixel returns0/255 from stored bit when texa:0; the existing masked write occurs first.",
+    "mixUnchanged": "Raw MMOD selection, ALP/255, clamp(circuitAlpha/128,0,1), rounding, AMOD handling and final opaque output remain unchanged.",
+    "literalExpectations": "Stored red5=16 expands to132. With ALP192, existing round(132*192/255)=99 and round(255*(1-192/255))=63; these are regression expectations for the existing mixer."
+  },
+  "tests": [
+    {
+      "class": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsDumpAuditTests",
+      "newBehaviorCases": 26,
+      "replacedApproximationCases": 8,
+      "groups": [
+        "16 raw-transfer/raster, PSMCT16/16S, clear/set and MMOD cases with TA0==TA1",
+        "8 FBA/framebuffer-mask/post-write cases",
+        "2 FBW alias-isolation cases"
+      ],
+      "helpers": [
+        "PcrtcSprite",
+        "InterpretPcrtc16"
+      ],
+      "review": "Finite synthetic packets and bounded4x4 output. Exact literal values/packet alpha placement reviewed; no compile/API issue identified. Mask cases pin the existing halfword-mask storage contract only, not new hardware FBMSK encoding qualification.",
+      "status": "PASSED on inputs.json source",
+      "executedNewCases": 26,
+      "passedNewCases": 26
+    },
+    {
+      "class": "NeversoftMultitool.Tests.Core.Formats.GsDump.GsRenderTargetCacheTests",
+      "newBehaviorCases": 8,
+      "groups": [
+        "Stored display bit differs while texture alpha remains64",
+        "FBW isolation, row-chunk growth, overwrite and detached snapshot",
+        "32/24-bit ordinary RGBA preservation",
+        "Missing versus unknown metadata; null overwrite invalidation without losing texture data"
+      ],
+      "review": "Fixed arrays and bounded row40 growth. Existing texture sampling is asserted independently from display alpha.",
+      "status": "PASSED on inputs.json source",
+      "executedNewCases": 8,
+      "passedNewCases": 8
+    }
+  ],
+  "cohortSummary": {
+    "expectedCases": 120,
+    "derivation": "Prior94 -8 replaced approximation +26 new behavior +8 new cache =120 discovered. All34 new cases passed;2 preexisting local-capture facts skipped.",
+    "actualTotal": 120,
+    "passed": 118,
+    "failed": 0,
+    "skipped": 2,
+    "newCasesPassed": 34,
+    "executionSeconds": 5.415,
+    "wrapperSeconds": 9.4671874
+  },
+  "exactKnownLimits": [
+    "The existing AMOD, intermediate rounding/normalization and DBX/DBY VRAM-fallback limitations remain; this change does not qualify them.",
+    "Synthetic mask expectations preserve current write behavior; no new hardware mask encoding evidence or PS2 runtime equivalence is claimed.",
+    "No measured memory/performance, GUI acceptance, original-game image parity, whole GS renderer acceptance or licensing disposition is established by this review.",
+    "No global resource cap or cache eviction policy is added. Existing surface allocation bounds and fixed row-chunk growth remain."
+  ],
+  "qualification": {
+    "sourceReview": "PASS on exact final six owned hashes; all earlier behavior findings preserved.",
+    "portableFull": {
+      "status": "PASSED",
+      "inputSnapshot": "inputs.json",
+      "exitCode": 0,
+      "seconds": 309.4399228,
+      "warnings": 2711,
+      "errors": 0,
+      "finished": "2026-11-15T02:51:06.2532490-06:00",
+      "driverAnalyzerDiagnostics": {
+        "MSB3026": 0,
+        "AD0001": 0,
+        "AD0002": 0
+      },
+      "newOwnedDiagnostic": "RCS1238 at cache458; corrected only by reviewed equivalent switch before final Windows build."
+    },
+    "focusedTests": {
+      "status": "PASSED WITH TWO PREEXISTING MISSING-CAPTURE SKIPS",
+      "inputSnapshot": "inputs.json",
+      "total": 120,
+      "passed": 118,
+      "failed": 0,
+      "skipped": 2,
+      "newPassed": 34,
+      "executionSeconds": 5.415,
+      "wrapperSeconds": 9.4671874,
+      "finished": "2026-11-15T02:51:42.9817428-06:00",
+      "skipTests": [
+        "KnownThawCapture_SeedRoundtripsToVramAtFbp4480_WhenPresent",
+        "KnownThawCapture_MatchesPythonReferenceCounts_WhenPresent"
+      ],
+      "skipReason": "Existing local GS capture is absent at C:\\Users\\mmc99\\Documents\\PCSX2\\snaps\\Tony Hawk's American Wasteland [Collector's Edition]_SLUS-21295_20260507234210.gs"
+    },
+    "windows": {
+      "status": "PASSED",
+      "inputSnapshot": "inputs-final.json",
+      "result": {
+        "Project": "src/NeversoftMultitool/NeversoftMultitool.csproj",
+        "ExitCode": 0,
+        "Seconds": 261.8471408,
+        "Finished": "2026-11-15T02:56:53.2554368-06:00",
+        "Framework": "net10.0-windows10.0.19041.0",
+        "SdkRoot": "C:\\dev\\Tools\\dotnet10.0.401",
+        "AnalyzerProfile": "Full",
+        "Configuration": "Release"
+      },
+      "warnings": 1098,
+      "errors": 0,
+      "newOwnedDiagnostics": 0,
+      "verification": {
+        "copies": [
+          {
+            "name": "NeversoftMultitool.dll",
+            "matches": true,
+            "sha256": "7ea8a380fa3574711cdc15e1090d872b033d286ca0dfaf9328a719ff99a1fe56"
+          },
+          {
+            "name": "NeversoftMultitool.pdb",
+            "matches": true,
+            "sha256": "b7f87aaafccbdc3c895793158c8cd72f9dec4c4b282d15293aaa6f8c35fd0504"
+          }
+        ],
+        "owned": 6,
+        "preserved": 211,
+        "mismatches": [],
+        "note": "This NMT target produces only win-x64 obj/bin pairs (two groups); the first checker incorrectly expected fourgroups. Check corrected without rebuilding."
+      }
+    },
+    "repositoryStructure": "FAIL existing oversized/partial/mesh-root obligations remain. New cache has explicit532-line stateful ownership exception; no global quality closure.",
+    "nativeOrGui": "NOT RUN; not authorized by this source review"
+  },
+  "executionEvidence": [
+    {
+      "path": "TestOutput/nmt-pcrtc16-20261115/inputs.json",
+      "sha256": "36c7d388b3bb1c9cd1277a4d4e4c434aaa8e87488413029a568fbedddcc664fa"
+    },
+    {
+      "path": "TestOutput/nmt-pcrtc16-20261115/build-full/result.json",
+      "sha256": "74587efbebeb0eb83ea635786500f0c19810b100a09f58d776a40d13e2a25167"
+    },
+    {
+      "path": "TestOutput/nmt-pcrtc16-20261115/focused-full/result.json",
+      "sha256": "43054cda9737a6986517380b6e88e77747f116467e863c3add3cfee2a3e879ce"
+    },
+    {
+      "path": "TestOutput/nmt-pcrtc16-20261115/focused-full/tests.trx",
+      "sha256": "edf1a9d689d65dbc712508ede3b0ce5079a1296930b89612a7178d65e71e257e"
+    },
+    {
+      "path": "TestOutput/nmt-pcrtc16-20261115/focused-full/summary.json",
+      "sha256": "280ff945c73d6c58b44958563718e67c972aa717c3b8d929b6130c2c89eb5814"
+    },
+    {
+      "path": "TestOutput/nmt-pcrtc16-20261115/inputs-final.json",
+      "sha256": "80d90709531aa9d7be6f5c13a098c91bcc9e38c814ecd5a124c5bd6bca8efb60"
+    },
+    {
+      "windowsFull": {
+        "status": "PASSED",
+        "inputSnapshot": "inputs-final.json",
+        "result": {
+          "Project": "src/NeversoftMultitool/NeversoftMultitool.csproj",
+          "ExitCode": 0,
+          "Seconds": 261.8471408,
+          "Finished": "2026-11-15T02:56:53.2554368-06:00",
+          "Framework": "net10.0-windows10.0.19041.0",
+          "SdkRoot": "C:\\dev\\Tools\\dotnet10.0.401",
+          "AnalyzerProfile": "Full",
+          "Configuration": "Release"
+        },
+        "warnings": 1098,
+        "errors": 0,
+        "newOwnedDiagnostics": 0,
+        "verification": {
+          "copies": [
+            {
+              "name": "NeversoftMultitool.dll",
+              "matches": true,
+              "sha256": "7ea8a380fa3574711cdc15e1090d872b033d286ca0dfaf9328a719ff99a1fe56"
+            },
+            {
+              "name": "NeversoftMultitool.pdb",
+              "matches": true,
+              "sha256": "b7f87aaafccbdc3c895793158c8cd72f9dec4c4b282d15293aaa6f8c35fd0504"
+            }
+          ],
+          "owned": 6,
+          "preserved": 211,
+          "mismatches": [],
+          "note": "This NMT target produces only win-x64 obj/bin pairs (two groups); the first checker incorrectly expected fourgroups. Check corrected without rebuilding."
+        }
+      }
+    }
+  ],
+  "portableInputSnapshot": {
+    "path": "TestOutput/nmt-pcrtc16-20261115/inputs.json",
+    "sha256": "36c7d388b3bb1c9cd1277a4d4e4c434aaa8e87488413029a568fbedddcc664fa",
+    "runtime": "b13c6335a8e93c3846513ded02633550a5d32b2b",
+    "ownedPaths": 5,
+    "preservedPathsRecorded": 211,
+    "verification": "All five owned bytes matched at review completion; the parent owns preserved-input checks."
+  },
+  "postPortableDeltaReview": {
+    "cache": "Only nullable-bool nested conditional replaced by exhaustive switch: true ->0x81, false ->1, null ->0. Reversing precisely that text reconstructs the complete executed cache file SHA4a6a96133d87f40d937a0cf041b25fd81b8f533b02aed62a7cdd2a23cb7a1864. This is the same value for every bool? input, with unchanged side effects and no new allocation.",
+    "structure": "The tracked script delta is exactly one explanatory comment and a 532-line allowance for GsRenderTargetCache.cs. Existing limits and all other allowances remain unchanged; no application behavior changes.",
+    "executionDistinction": "Portable tests executed R1. No repeated portable compile/test after the equivalent switch rewrite. The already-planned Windows Full is compiling/analyzing the final source; its result is pending.",
+    "review": "PASS; no concrete defect in either delta."
+  },
+  "maintenanceReview": {
+    "path": "tools/maintenance/verify-repo-structure.ps1",
+    "lineAnchors": [
+      9,
+      10
+    ],
+    "change": "Explicit 532-line stateful cache exception, with display-bit growth/snapshot ownership rationale.",
+    "cost": "One existing hashtable entry; no new traversal or algorithm. Existing repository scan costs unchanged.",
+    "scope": "This exception does not clear unrelated repository structure violations."
+  },
+  "sourceReference": {
+    "path": "Sample/pcsx2/pcsx2/GS/Renderers/SW/GSRendererSW.cpp",
+    "commit": "70f6169effedbc3be3d26d076e580bb29d32cd4b",
+    "sha256": "c013a49bd56be47bf739a447d42ff245b6de9adc79f6f55ca0d9181c7a4fb1d1",
+    "lines": "150-154",
+    "fact": "Display disables AEM and uses TA0=0/TA1=128 for16-bit formats independently of live TEXA; no external routine copied."
+  },
+  "preservation": "All six finalowned and211preserved input hashes reverified afterWindows; runtimeb13unchanged. SDK/testprocesses retired."
+}
