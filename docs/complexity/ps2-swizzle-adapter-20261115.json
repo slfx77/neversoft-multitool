@@ -1,0 +1,183 @@
+{
+  "schema": "scoped-authored-callable-review-v1",
+  "date": "2026-11-15",
+  "status": "TECHNICAL_COMPATIBILITY_QUALIFIED_LICENSING_OPEN",
+  "scope": "Three PS2 upload adapter files and their focused tests. Replace local eligibility matrices and express stored-byte/nibble transport through existing Shared mappings. No intended behavior change, license disposition or distribution acceptance.",
+  "baselineHeadObserved": "857fb581e5c46d293253a9957c04875c5eed35a9",
+  "hashDefinition": "SHA-256 over exact source bytes; edits require renewed binding. These bindings do not assert execution or independent authorship.",
+  "inputSnapshot": {
+    "path": "TestOutput/nmt-swizzle-adapter-20261115/inputs.json",
+    "sha256": "ee37ea4b44e3c7bddd00bd49580f6f3ec27ac84a2cbbee50d42352117cafb330",
+    "status": "QUALIFIED_EXACT_INPUTS",
+    "runtime": "b13c6335a8e93c3846513ded02633550a5d32b2b",
+    "ownedPaths": 4,
+    "preservedPathsRecorded": 211,
+    "verification": "All four owned and 211 preserved file identities matched after both builds. Shared runtime remains b13c6335."
+  },
+  "files": [
+    {
+      "canonicalPath": "src/NeversoftMultitool/Core/Formats/Texture/Ps2/Ps2TexSwizzle.cs",
+      "baselineSourceSha256": "59f9f74ec6cea94c76f5919ff04c61294255b2568eca05c57424d6d23a59f701",
+      "canonicalSourceSha256": "5a190b3d7f04037b2e0a6fd1dac922c255af25d48d75383f00bc6aaac8b17d05"
+    },
+    {
+      "canonicalPath": "src/NeversoftMultitool/Core/Formats/Texture/Ps2/Ps2TexSwizzlePageMappingBuilder.cs",
+      "baselineSourceSha256": "ec9f9d901d802aa4c6335a7c2f3d5d94a3be46b1f286ae1a27c79e442a69a6d8",
+      "canonicalSourceSha256": "329c242ce957f45dcc8e18ceb2de026af63b6e6f5389087c78a2e09f3894d484"
+    },
+    {
+      "canonicalPath": "src/NeversoftMultitool/Core/Formats/Texture/Ps2/Ps2TexSwizzleVramMappingBuilder.cs",
+      "baselineSourceSha256": "e74bab1a0d3690c19b323d32a89db666cd2f705123ee41cf1d342929ce0c9ca3",
+      "canonicalSourceSha256": "1752918cc8b75ce6bff67686454b09abf3a2bcb61eac2879afef0eb5063321f6"
+    },
+    {
+      "canonicalPath": "tests/NeversoftMultitool.Tests/Core/Formats/Texture/Ps2/Ps2TexSwizzleTests.cs",
+      "baselineSourceSha256": "66fd5ba23b47c15a59097ba48343eed58d5a19e862550f85e6cc67b9a3e8aa86",
+      "canonicalSourceSha256": "a46d4c8399cd8043417c101c443f0285b41e4bf7dcf2b6875391e9cced11ca80"
+    }
+  ],
+  "sourceProvenance": {
+    "historicalFamily": "NMT identified the earlier implementation as ported from THUG Gfx/NGPS/NX/texturemem.cpp. Shared's existing Ps2GsUploadMapping.NOTICE.md records local Sample/thug/Code/Gfx/NGPS/NX/texturemem.cpp SHA256 cb0fb011db1232c281fb693c8207082439fb005633f9c89aa33405110d1b603f and prior managed donor hashes. Those are retained historical records, not a new original-source investigation.",
+    "eligibilityOrigin": "The original four-bit gates were retained application tables in this THUG-attributed family. The eight-bit gate cites THAW PS2 DAT_0049a968 / FUN_001c8ac8. New range predicates preserve the observed dimension buckets, including non-power-of-two values; they are not derived from hardware mapping success.",
+    "sharedBasis": "Shared's October 23 scoped replacement composes addresses from Sony GS User's Manual v6.0 sections 8.1-8.3.4 and 8.6, as recorded in shared/Multitool.Shared/src/Slfx77.Multitool.Media/Images/Ps2GsUploadMapping.NOTICE.md. The accepted Shared kernels and runtime pin are unchanged here.",
+    "retainedCode": "GetOrBuildMapping's dictionaries, lock and concurrent-miss publication remain unchanged, as do CanConv forwarding wrappers and the three Shared mapping-forwarding methods. This is not a claim that every line in the four files is newly authored or independently originated.",
+    "dispositionLimit": "The candidate changes implementation expression against retained behavior contracts while preserving historical comments and all notices. Behavior equivalence, a deleted table or passing tests does not establish exclusive authorship, a clean-room process, permission or licensing clearance. The existing licensing review remains authoritative."
+  },
+  "variables": {
+    "N": "Logical output byte or nibble count for a successfully constructed mapping.",
+    "B": "Available caller payload bytes.",
+    "M": "Mapping entries.",
+    "K": "Cached dimension pairs in the selected mapping family."
+  },
+  "runtimeCallables": [
+    {
+      "callable": "Ps2TexSwizzle.UnswizzlePsmt8",
+      "change": "Copy at most min(B,M) stored bytes to mapped linear destinations in ascending stored order. Reject negative/out-of-output destinations, preserve missing-source zero fill, ignore excess source, and let later available writes win repeated destinations. No application eligibility check is added.",
+      "timeBound": "O(N) output initialization plus O(min(B,M)) transport, plus the unchanged cache/kernel cost on a miss.",
+      "auxiliarySpace": "Fresh caller-owned N-byte output; no caller payload is retained.",
+      "review": "The unsigned destination comparison is equivalent to the prior nonnegative/in-range check for the allocated output. Mapping construction still precedes output allocation, preserving inherited dimension/failure behavior."
+    },
+    {
+      "callable": "Ps2TexSwizzle.UnswizzlePsmt4, UnswizzlePsmt4WithUploadDpsm and SelectNibbleMapping",
+      "change": "Unify selection: eligible explicit PSMCT16 first, otherwise eligible 4-to-32, then eligible 4-to-16, then a fresh copy of the entire input. Unknown upload values retain ordinary preference. The ordinary wrapper supplies PSMCT32.",
+      "timeBound": "O(1) gate/selection work plus the selected cache/kernel and transport costs; fallback O(B).",
+      "auxiliarySpace": "No retained selection state; fallback returns an independent B-byte copy.",
+      "review": "Eligibility is pure and does not allocate mappings. Exact format preference remains separate from dimension eligibility; no new validation or refusal is introduced."
+    },
+    {
+      "callable": "Ps2TexSwizzle.ApplyNibbleMapping and WriteMappedNibble",
+      "change": "Visit available stored bytes, low nibble before high nibble, and replace only the selected destination lane. Skip invalid mapping labels; preserve the other output lane and ascending last-write-wins behavior.",
+      "timeBound": "O(N) output initialization plus O(min(B,ceil(M/2))) transport, with constant work per available nibble.",
+      "auxiliarySpace": "Fresh floor(N/2)-byte output and O(1) locals.",
+      "review": "The available-byte bound does not scan absent payload. Ceil(M/2) avoids M+1 overflow. Existing floor-half output sizing and destination-versus-total-nibbles check are preserved: a mapped final odd nibble can still fail the output bounds check. No rounding-up fix is silently included."
+    },
+    {
+      "callable": "Ps2TexSwizzlePageMappingBuilder.CanConv4To32/CanConv8To32 and Ps2TexSwizzleVramMappingBuilder.CanConv4To16",
+      "change": "Replace each retained matrix/bit-length loop with three equivalent inclusive width/height range pairs. Nonpositive dimensions and dimensions above 1023 remain rejected; intermediate non-power-of-two values retain their former bucket membership.",
+      "timeBound": "O(1) comparisons; no map construction or dimension loop.",
+      "auxiliarySpace": "O(1), with the three production matrices removed.",
+      "review": "The 8-to-32 and 4-to-16 contracts currently have equal ranges, but remain separately expressed application gates. The sparse 4-to-32 contract remains distinct. Literal former gate rows exist only as compatibility test expectations."
+    },
+    {
+      "callable": "Unchanged GetOrBuildMapping, CanConv forwarding wrappers and BuildConv8To32Mapping/BuildConv4To32Mapping/BuildConv4To16Mapping forwarding methods",
+      "change": "No algorithmic replacement in these inherited wrappers. Mapping arrays stay private to three family-specific caches; output arrays and caller spans never enter them.",
+      "timeBound": "Expected O(1), worst O(K), dictionary lookup. Cold builds retain Shared's pixel/page or padded-storage construction costs. Building occurs outside the lock, so simultaneous misses may duplicate construction before one cached result wins.",
+      "auxiliarySpace": "Unchanged process-lifetime O(sum of cached mapping lengths); transient duplicate maps are possible. No eviction or memory cap added.",
+      "review": "The existing lock protects both lookups and publication; callers only read the retained maps. This adds no broader thread-safety guarantee for caller-owned mutable input or output."
+    }
+  ],
+  "tests": [
+    {
+      "class": "NeversoftMultitool.Tests.Core.Formats.Texture.Ps2.Ps2TexSwizzleTests",
+      "plannedCases": 53,
+      "newCases": 30,
+      "status": "PASS",
+      "groups": "All 100 former gate cells at bucket corners plus invalid dimensions; literal stored-to-linear byte/nibble impulses; explicit PSMCT16 and unknown-format preference; short/excess input and repeated zero destinations; unassigned-minus-one tail; odd floor sizing and complete fallback; payload/output isolation across cached maps.",
+      "basis": "Literal destination checkpoints reuse existing Shared Ps2GsUploadMappingTests vectors. The 17x8 CT16 tail pins the retained truncated rectangle contract. Existing weak bijection-named tests now assert byte histograms without claiming full unique-index bijection.",
+      "cost": "Bounded synthetic arrays and deterministic loops; no real assets, workers, GPU or external tools. No production transport algorithm is duplicated in the expectations.",
+      "executedCases": 53
+    },
+    {
+      "class": "NeversoftMultitool.Tests.Core.Formats.Texture.Ps2.Ps2ImgV2GsSwizzleTests",
+      "status": "PASS_WITH_EXPLICIT_CORPUS_SWEEP_DISABLED",
+      "plannedControls": "Reuse five Parse_GsSwizzledFixtures_DecodeToPinnedRgba cases and two Parse_GsSwizzledFile_MatchesRemixPspTwinRgb cases through existing fixture resolution. The former pin RGBA digests; the latter compare RGB with the separate PSP decoder, excluding platform alpha convention.",
+      "scope": "Existing inherited test source is untouched. Missing original assets must remain recorded as skipped, not passed. No unchanged whole-corpus sweep is proposed.",
+      "executedControls": 7
+    },
+    {
+      "classes": [
+        "Ps2TextureParserTests",
+        "Ps2TexFileTruncationTests",
+        "Ps2ImgV2DestrideTests"
+      ],
+      "status": "PASS",
+      "scope": "Existing affected parser/truncation/destride regression classes selected by TestOutput/nmt-swizzle-adapter-20261115/test-focused.ps1. Explicit whole-corpus sweeps remain off; no new test coverage or result is inferred for these unchanged files."
+    }
+  ],
+  "limits": [
+    "The mapped-final-odd-nibble exception path is preserved by source inspection; the new odd-size tests cover empty eligible output and ineligible fallback, not an executed discriminating exception fixture.",
+    "No new hardware, game-engine, GUI, rendering, performance or memory-cap acceptance. No broad format-support claim.",
+    "Separate excluded Ps2GsVram/GsGifInterpreter and other surviving imported-source obligations remain outside this candidate.",
+    "Actual Windows App SDK 2.4.0/Windows ML 2.1.74 eligibility or permission and current Linux source/notice/native-material delivery remain separate open obligations.",
+    "Historical notices, README, license files, Shared kernels/pin and unrelated dirty files are unchanged. Passing compatibility checks cannot settle licensing or distribution."
+  ],
+  "validation": {
+    "status": "PASS_WITH_STATED_LIMITS",
+    "sourceBindings": "Four owned and 211 preserved hashes match; runtime b13 unchanged.",
+    "staticReview": "Independent source review found no intended compatibility blocker against857fb581 across signed dimensions, gate buckets, nibble ordering, truncated/excess payload, explicit16 preference and independent outputs. The odd-final-nibble exception remains source-reviewed, not directly executed.",
+    "diffCheck": "PASS; Git additionally reported its test-file LF-to-CRLF normalization notice.",
+    "portableBuild": {
+      "status": "PASS",
+      "seconds": 283.6731665,
+      "warnings": 2710,
+      "errors": 0,
+      "profile": "Full",
+      "framework": "net10.0",
+      "receipt": "TestOutput/nmt-swizzle-adapter-20261115/build-full/result.json"
+    },
+    "focusedWrapperTests": {
+      "status": "PASS",
+      "wrapperCases": 53,
+      "totalPassed": 83,
+      "failed": 0,
+      "explicitCorpusNotRun": 1,
+      "runnerSeconds": 7.302,
+      "wallSeconds": 12.7410442,
+      "receipt": "TestOutput/nmt-swizzle-adapter-20261115/focused-full/tests.trx"
+    },
+    "originalControls": {
+      "status": "PASS",
+      "pinnedRgbaImages": 5,
+      "independentPspRgbComparisons": 2,
+      "missingFixtureSkips": 0,
+      "limit": "These are decoder comparisons, not GUI or original-console rendering acceptance."
+    },
+    "windowsBuild": {
+      "status": "PASS",
+      "seconds": 249.9061037,
+      "warnings": 1098,
+      "errors": 0,
+      "profile": "Full",
+      "framework": "net10.0-windows10.0.19041.0",
+      "receipt": "TestOutput/nmt-swizzle-adapter-20261115/windows-full/result.json"
+    },
+    "diagnostics": {
+      "status": "PASS_WITH_INHERITED_FINDINGS",
+      "ownedWarningsBefore": 0,
+      "ownedWarningsAfter": 0,
+      "analyzerExceptions": 0,
+      "staleCopyWarnings": 0,
+      "limit": "Inherited repository-wide diagnostic and manual-quality obligations remain open."
+    },
+    "outputBinding": {
+      "status": "PASS",
+      "portableDllPdbGroups": 4,
+      "windowsDllPdbGroups": 2,
+      "receipts": [
+        "TestOutput/nmt-swizzle-adapter-20261115/build-full/verification.json",
+        "TestOutput/nmt-swizzle-adapter-20261115/windows-full/verification.json"
+      ]
+    },
+    "reviewWorkloads": "Source/hash reads and this review document only; reviewer executed no build, test, native or GUI workload."
+  }
+}
