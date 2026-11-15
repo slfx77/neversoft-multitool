@@ -1,5 +1,20 @@
 # Development status (unreleased)
 
+## PS2 GS display alpha — November 15, 2026
+
+GS dump display composition now uses the stored PSMCT16/PSMCT16S alpha bit
+(0 or 128) independently of TEXA texture-alpha expansion. The bit is retained
+after framebuffer masking and FBA with its framebuffer-width cache entry.
+Texture samples and diagnostic snapshots preserve their existing alpha behavior.
+
+The portable Full build and 118 runnable focused cases pass, including all 34
+new cases. Two existing original-capture cases skip because their local GS dump
+is absent. The final Windows Full build passes with no new owned diagnostic.
+This fixes the recorded opaque-alpha approximation; it does not qualify AMOD,
+exact hardware rounding, other display placement/timing, or GUI/game parity.
+See [the scoped review](complexity/pcrtc16-alpha-20261115.json).
+
+
 ## Canonical normalization-bound adoption — November 11, 2026
 
 The source pin advances from `765d29a9` to exact canonical Shared
