@@ -90,6 +90,33 @@ one view with `--azimuth` and `--elevation`; the default long edge is 512 pixels
 Existing PNGs with the same names are overwritten. Use `mesh-render --help` for
 the format-specific texture options.
 
+For a mesh retained in an original archive, select its full relative path:
+
+```powershell
+NeversoftMultitool --no-gui mesh-render "path/to/original.wad" --entry "models/model.ddm" -o "renders"
+```
+
+`--entry` uses the existing Models archive readers, including their ZIP route.
+It selects one case-insensitive full path (either slash style), rejects missing
+or duplicate matches, and resolves companions within that same archive using
+existing directory-local and ambiguity rules. It does not extract files or
+open a nested archive automatically. Output still uses the mesh basename and
+defaults beside the physical input. Without `--entry`, loose-file behavior is
+unchanged. The retained archive outlives preparation and capture, including
+retryable cleanup.
+
+On November 16, the corrected Full solution build compiled both portable and
+Windows applications; its only compiler error was a missing required archive
+backend argument in a new test. The corrected test-only Full build passed with
+zero errors, followed by 61 focused cases passing with no skips. Subsequent
+ownership annotations change no executable body and are not a new build claim.
+
+The original Apocalypse `CD.WAD --entry items.psx --size 512` capture then exited
+zero and wrote a 512 x 76 `items.png`. The saved image was viewed: all six textured
+pickup objects are visible against the black background. This qualifies the
+exact archive-member CLI route, without an original PlayStation pixel-parity or
+new GUI qualification claim.
+
 The command admits the existing static native profiles for DDM, supported DFF,
 rigid unlit PSX v3, PSX v6 and carved GBA character files. PSX v3 preserves
 authored object offsets, packet colors and opaque or binary-cutout textures;
@@ -102,8 +129,8 @@ use the existing placed-world preparation, preserving authored placements and
 source coordinates. This route retains the native world's material and geometry
 restrictions. A filename alone does not establish support; unsupported inputs
 fail explicitly, without a compatibility-renderer fallback. The current command
-accepts one loose source entry, not archive-member selection, other world formats
-or animation capture. The portable CLI reports that native Direct3D 12 rendering
+accepts one loose source or explicitly selected archive entry; other world
+formats and general animation capture remain unsupported. The portable CLI reports that native Direct3D 12 rendering
 requires Windows.
 
 The source-state DDM map route under development uses opaque PNG output so that

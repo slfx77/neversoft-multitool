@@ -28,6 +28,10 @@ public class MeshFileEntry : BaseFileEntry
     /// <remarks>Consumers acquire a lease before asynchronous reading; this borrowed reference does not own cleanup.</remarks>
     internal ExploreSourceLifetime? SourceLifetime { get; set; }
 
+    /// <summary>The exact CLI archive input borrowed for native identity while the capture owner retains its source lease.</summary>
+    /// <remarks>The row does not acquire or dispose this owner; native capture retains it through its existing input lifetime.</remarks>
+    internal MeshRenderArchiveInput? NativeArchiveInput { get; set; }
+
     // Display path relative to the browsed root. Falls back to FileName for
     // single-file inputs or when the scanner didn't populate it.
     public string RelativePath { get; init; } = "";
