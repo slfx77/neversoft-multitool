@@ -71,27 +71,8 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
     public override string Badge => StatusDisplay;
     /// <summary>The shared model placeholder remains visible for unsupported synthetic rows.</summary>
     public override string NoArtworkGlyph => "\uE7F4";
-    /// <summary>Full column metadata and untruncated original paths for tooltips and assistive technology.</summary>
-    public override string Metadata => string.Join(Environment.NewLine,
-        new[]
-        {
-            Field("UI.FileName", FileName),
-            RelativePath,
-            Field("MeshBrowser.SourcePath", FilePath),
-            Entry.Source.DisplayName,
-            Field("UI.Format", FormatDisplay),
-            Field("UI.Objects", ObjectsDisplay),
-            Field("Explore.Meshes", MeshesDisplay),
-            Field("UI.Triangles", TriangleCount > 0 ? TrianglesDisplay : _catalog.GetString("MeshBrowser.Unknown")),
-            StatusDisplay.Length == 0 ? string.Empty : Field("UI.Status", StatusDisplay)
-        }.Where(static text => !string.IsNullOrWhiteSpace(text)).Distinct(StringComparer.Ordinal));
-
-    /// <summary>Formats a labeled metadata value through the application language catalog.</summary>
-    /// <param name="labelKey">The centralized label identifier.</param>
-    /// <param name="value">The source value to display unchanged.</param>
-    /// <returns>A translated label and original value.</returns>
-    private string Field(string labelKey, string value) =>
-        _catalog.Format("MeshBrowser.Metadata.Field", _catalog.GetString(labelKey), value);
+    /// <summary>Shows the original source path once without repeating the visible columns.</summary>
+    public override string Metadata => FilePath;
 
     /// <summary>Updates existing captions without changing artwork, checks, or source identity.</summary>
     /// <param name="catalog">The current window catalog.</param>

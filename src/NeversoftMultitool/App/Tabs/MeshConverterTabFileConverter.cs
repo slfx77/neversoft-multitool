@@ -199,6 +199,11 @@ internal static class MeshConverterTabFileConverter
             var reference = owner.GetReference(archive);
             return $"{reference.SourceId}::{reference.OccurrenceId}::{reference.Path}";
         }
+        if (entry.Source is ArchiveAssetSource captured && entry.NativeArchiveInput is { } input)
+        {
+            var reference = input.GetReference(captured);
+            return $"{reference.SourceId}::{reference.OccurrenceId}::{reference.Path}";
+        }
         return entry.Source.FileSystemPath is { } path ? Path.GetFullPath(path) : null;
     }
 

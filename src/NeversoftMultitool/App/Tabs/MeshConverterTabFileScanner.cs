@@ -25,12 +25,28 @@ namespace NeversoftMultitool;
 
 internal static class MeshConverterTabFileScanner
 {
-    /// <summary>Scans only one original loose input using the same row and companion classification as the GUI.</summary>
+    /// <summary>Scans one retained original loose input or archive occurrence using the GUI's row and companion classification.</summary>
+    /// <param name="source">The original source, retained by the caller through scanning and subsequent preparation.</param>
+    /// <param name="cancellationToken">Cancels before and after the existing format-specific scan.</param>
+    /// <returns>The same-source row, or null when its existing reader does not admit the input.</returns>
+    /// <remarks>Archive display paths are not physical paths: they use the same empty relative root as GUI archive scans.
+    /// The selected entry and its companion resolver are borrowed unchanged, without enumeration or reopening.</remarks>
     internal static MeshFileEntry? ScanFile(AssetSource source, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var path = source.FileSystemPath ?? throw new ArgumentException("A loose original source is required.", nameof(source));
-        var entry = TryScanEntry(source, path, Path.GetDirectoryName(Path.GetFullPath(path))!,
+        string path;
+        string rootDirectory;
+        if (source is ArchiveAssetSource archive)
+        {
+            path = archive.DisplayName;
+            rootDirectory = string.Empty;
+        }
+        else
+        {
+            path = source.FileSystemPath ?? throw new ArgumentException("An original physical or archive source is required.", nameof(source));
+            rootDirectory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        }
+        var entry = TryScanEntry(source, path, rootDirectory,
             null, null, null, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return entry;

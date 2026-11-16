@@ -2,6 +2,8 @@ using System.CommandLine;
 using System.Globalization;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Settings;
+using NeversoftMultitool.Tests.Core.Formats;
 using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Tests.CLI;
@@ -57,7 +59,7 @@ public sealed class MeshRenderCommandTests
         var help = output.ToString();
         Assert.Contains("Windows only", help, StringComparison.Ordinal);
         Assert.Contains("no GLB", help, StringComparison.Ordinal);
-        foreach (var option in new[] { "--output", "--size", "--azimuth", "--elevation", "--preset", "--tex", "--ddx", "--textures", "--animation", "--time" })
+        foreach (var option in new[] { "--entry", "--output", "--size", "--azimuth", "--elevation", "--preset", "--tex", "--ddx", "--textures", "--animation", "--time" })
         {
             Assert.Contains(option, help, StringComparison.Ordinal);
         }
@@ -112,6 +114,7 @@ public sealed class MeshRenderCommandTests
         Assert.Equal(0, await parsed.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false }, cancellation.Token));
         Assert.NotNull(received);
         Assert.Equal(fixture.Input, received.Input);
+        Assert.Null(received.EntryPath);
         Assert.Equal(fixture.Output, received.Output);
         Assert.Equal(1024, received.Size);
         Assert.Equal(-25, received.Azimuth);
@@ -124,7 +127,77 @@ public sealed class MeshRenderCommandTests
         Assert.Contains("1 PNG image(s) rendered", output.ToString(), StringComparison.Ordinal);
     }
 
+    /// <summary>The public command forwards an exact member and reads its real archive-local companion before publication.</summary>
+    /// <returns>Completion after command-owned selection and its source retire.</returns>
+    [Fact]
+    public async Task ArchiveMemberAndLocalCompanionReachTheCaptureOperation()
+    {
+        var (path, directory) = ArchiveAssetSourceTests.BuildWadOnDisk(
+            ("other/model.ddm", [9]), ("models/model.ddm", [2, 3]),
+            ("other/model.psx", [4]), ("models/model.psx", [5, 6]));
+        try
+        {
+            using var output = new StringWriter(CultureInfo.InvariantCulture);
+            var destination = Path.Combine(directory, "renders");
+            var command = MeshRenderCommand.Create(async (options, publish, token) =>
+            {
+                Assert.Equal(path, options.Input);
+                Assert.Equal(@"models\model.ddm", options.EntryPath);
+                await using var input = MeshRenderArchiveInput.Open(options.Input, options.EntryPath!, ExploreStrings.Create(), token);
+                Assert.Equal(new byte[] { 2, 3 }, input.Source.ReadBytes());
+                Assert.Equal(new byte[] { 5, 6 }, input.Source.TryReadCompanion("model.psx"));
+                Assert.False(Directory.Exists(destination));
+                publish(Path.Combine(destination, "model.png"));
+            }, output);
+            var parsed = command.Parse([path, "--entry", @"models\model.ddm", "-o", destination]);
+            Assert.Empty(parsed.Errors);
+            Assert.Equal(0, await parsed.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false },
+                TestContext.Current.CancellationToken));
+            Assert.Contains("1 PNG image(s) rendered", output.ToString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>Missing and ambiguous members fail without calling the publication callback or creating an output directory.</summary>
+    /// <param name="entryPath">An absent full path or a duplicated original path.</param>
+    /// <returns>Completion after rejected selection retires the real archive reader.</returns>
     [Theory]
+    [InlineData("model.ddm")]
+    [InlineData("models/model.ddm")]
+    public async Task RejectedArchiveMemberReportsFailureBeforePublication(string entryPath)
+    {
+        var (path, directory) = ArchiveAssetSourceTests.BuildWadOnDisk(
+            ("models/model.ddm", [1]), ("models/model.ddm", [2]));
+        try
+        {
+            using var output = new StringWriter(CultureInfo.InvariantCulture);
+            var destination = Path.Combine(directory, "renders");
+            var command = MeshRenderCommand.Create(async (options, publish, token) =>
+            {
+                await using var input = MeshRenderArchiveInput.Open(options.Input, options.EntryPath!, ExploreStrings.Create(), token);
+                publish("unexpected.png");
+            }, output);
+            var parsed = command.Parse([path, "--entry", entryPath, "-o", destination]);
+            Assert.Empty(parsed.Errors);
+            Assert.Equal(1, await parsed.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false },
+                TestContext.Current.CancellationToken));
+            Assert.Contains("after 0 completed PNG", output.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("unexpected.png", output.ToString(), StringComparison.Ordinal);
+            Assert.False(Directory.Exists(destination));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("--entry", "../model.ddm")]
+    [InlineData("--entry", "/model.ddm")]
+    [InlineData("--entry", " ")]
     [InlineData("--size", "15")]
     [InlineData("--size", "4097")]
     [InlineData("--azimuth", "NaN")]

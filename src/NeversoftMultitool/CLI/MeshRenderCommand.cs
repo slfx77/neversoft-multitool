@@ -28,6 +28,10 @@ public static class MeshRenderCommand
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.input.Help")
         };
+        var entry = new Option<string?>("--entry")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.entry.Help")
+        };
         var destination = new Option<string?>("-o", "--output")
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.destination.Help")
@@ -74,6 +78,7 @@ public static class MeshRenderCommand
         var command = new Command("mesh-render",
             CliHelp.Get("CLI.Help.MeshRenderCommand.Create.command.Help"));
         command.Arguments.Add(input);
+        command.Options.Add(entry);
         command.Options.Add(destination);
         command.Options.Add(size);
         command.Options.Add(azimuth);
@@ -91,10 +96,11 @@ public static class MeshRenderCommand
                 parsed.GetValue(input)!, parsed.GetValue(destination), parsed.GetValue(size),
                 parsed.GetValue(azimuth), parsed.GetValue(elevation), parsed.GetValue(preset),
                 parsed.GetValue(texture), parsed.GetValue(ddx), parsed.GetValue(textures))
-                {
-                    AnimationPath = parsed.GetValue(animation),
-                    AnimationTimeSeconds = parsed.GetValue(time)
-                }, render, output, token)
+            {
+                EntryPath = parsed.GetValue(entry),
+                AnimationPath = parsed.GetValue(animation),
+                AnimationTimeSeconds = parsed.GetValue(time)
+            }, render, output, token)
                 .ConfigureAwait(false);
         });
         return command;
@@ -156,6 +162,10 @@ public static class MeshRenderCommand
 
     internal static void Validate(MeshRenderOptions options)
     {
+        if (options.EntryPath is { } entryPath)
+        {
+            _ = MeshRenderArchiveInput.NormalizeEntryPath(entryPath, CliHelp.Catalog);
+        }
         if (options.Size is < 16 or > 4096)
         {
             throw new ArgumentOutOfRangeException(nameof(options), CliHelp.Format(CliHelp.Catalog,
@@ -200,6 +210,8 @@ public static class MeshRenderCommand
 internal sealed record MeshRenderOptions(string Input, string? Output, int Size, float Azimuth,
     float Elevation, string? Preset, string? TexturePath, string? DdxPath, string? DdmTexturePath)
 {
+    /// <summary>Exact archive-relative path, or null to retain loose-file input.</summary>
+    internal string? EntryPath { get; init; }
     internal string? AnimationPath { get; init; }
     internal float? AnimationTimeSeconds { get; init; }
     internal bool ObjectReview => string.Equals(Preset, "object-review", StringComparison.OrdinalIgnoreCase);

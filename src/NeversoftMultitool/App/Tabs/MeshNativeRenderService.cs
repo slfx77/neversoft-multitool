@@ -12,7 +12,7 @@ using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool;
 
-/// <summary>Prepares a single original loose mesh for the existing static native PNG operation, without UI initialization.</summary>
+/// <summary>Prepares one original loose mesh or exact archive member for native PNG capture, without UI initialization.</summary>
 internal static class MeshNativeRenderService
 {
     /// <summary>Retains the original file through preparation, native capture retirement and completed PNG publication.</summary>
@@ -22,10 +22,23 @@ internal static class MeshNativeRenderService
         MeshRenderCommand.Validate(options);
         cancellationToken.ThrowIfCancellationRequested();
         var path = Path.GetFullPath(options.Input);
-        var source = new FileSystemAssetSource(path);
-        // The read-shared original handle prevents replacement while scanner, parser and capture own this identity.
+        AssetSource source;
+        MediaInputOwner inputs;
+        MeshRenderArchiveInput? archiveInput = null;
+        if (options.EntryPath is { } entryPath)
+        {
+            archiveInput = MeshRenderArchiveInput.Open(path, entryPath, CliHelp.Catalog, cancellationToken);
+            source = archiveInput.Source;
+            inputs = new MediaInputOwner(archiveInput);
+        }
+        else
+        {
+            source = new FileSystemAssetSource(path);
+            // The read-shared original handle prevents replacement while scanner, parser and capture own this identity.
+            inputs = new MediaInputOwner(new ExploreArchiveOwner(source.OpenRead(cancellationToken)));
+        }
+        // Archive readers retain their original handles and owner-relative companion policy through native retirement.
         // Prepared documents own their decoded/encoded companion arrays; no companion is reopened during capture.
-        var inputs = new MediaInputOwner(new ExploreArchiveOwner(source.OpenRead(cancellationToken)));
         MeshNativePngCaptureSource? pendingCapture = null;
         Exception? failure = null;
         try
@@ -38,7 +51,7 @@ internal static class MeshNativeRenderService
             }
             var outputDirectory = options.Output is null ? Path.GetDirectoryName(path)! : Path.GetFullPath(options.Output);
 #pragma warning disable CA2000 // RenderOwnedAsync accepts the capture; earlier failures retire pendingCapture below, retaining failed cleanup for retry.
-            pendingCapture = await PrepareAsync(source, inputs.AcquireLease, options, cancellationToken)
+            pendingCapture = await PrepareAsync(source, inputs.AcquireLease, options, archiveInput, cancellationToken)
                 .ConfigureAwait(false);
 #pragma warning restore CA2000
             cancellationToken.ThrowIfCancellationRequested();
@@ -71,10 +84,25 @@ internal static class MeshNativeRenderService
     }
 
     /// <summary>Uses the GUI's exact scanner, parser, adapters and material admission, without a compatibility encode.</summary>
+    /// <param name="source">The retained original source supplied by the capture input owner.</param>
+    /// <param name="acquireSourceLease">Acquires the existing input lease for native work that outlives preparation.</param>
+    /// <param name="options">The captured CLI selection and view options.</param>
+    /// <param name="archiveInput">The borrowed exact archive owner, required for archive occurrence identity.</param>
+    /// <param name="cancellationToken">Cancels preparation without bypassing source retirement.</param>
+    /// <returns>The prepared native source retaining its existing capture lease factory.</returns>
     internal static async Task<MeshNativePngCaptureSource> PrepareAsync(AssetSource source, Func<MediaInputLease> acquireSourceLease,
-        MeshRenderOptions options, CancellationToken cancellationToken)
+        MeshRenderOptions options, MeshRenderArchiveInput? archiveInput, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (source is ArchiveAssetSource archive)
+        {
+            ArgumentNullException.ThrowIfNull(archiveInput);
+            _ = archiveInput.GetReference(archive);
+        }
+        else if (archiveInput is not null)
+        {
+            throw new ArgumentException("A retained archive input requires its original archive source.", nameof(archiveInput));
+        }
         var kind = MeshTypeDetector.DetectByName(source.EntryName).Kind;
         if (kind is not (MeshFileKind.Ddm or MeshFileKind.RenderWareDff or MeshFileKind.Psx or MeshFileKind.GbaModel))
         {
@@ -91,6 +119,7 @@ internal static class MeshNativeRenderService
         }
         var entry = MeshConverterTabFileScanner.ScanFile(source, cancellationToken)
             ?? throw new NotSupportedException("The original file or its required companions could not be admitted by the mesh scanner.");
+        entry.NativeArchiveInput = archiveInput;
         var placedDdm = kind == MeshFileKind.Ddm && entry.HasPlacedPsxCompanion;
         if ((entry.IsLevelContent && !placedDdm) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
                 entry.HasSupportedLevelObjectCompanion, entry.SupportsExplicitXbxSkeleton,
