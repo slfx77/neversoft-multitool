@@ -12,6 +12,16 @@ using static RwChunkReader;
 /// </summary>
 public static class RwTxdFile
 {
+    /// <summary>Prepares complete level-zero PS2 source components and registers without export alpha repair.</summary>
+    /// <param name="data">Borrowed complete TXD bytes; decoded component storage is independently owned.</param>
+    /// <param name="cancellationToken">Cancels every texture and decoded row before publication.</param>
+    /// <returns>Exact named source rasters; sampler/TEXA and pipeline admission remain explicit caller obligations.</returns>
+    /// <exception cref="ArgumentNullException">The borrowed dictionary bytes are null.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation occurs before complete dictionary publication.</exception>
+    /// <exception cref="InvalidDataException">A declared layout, level or extent is unsupported or incomplete.</exception>
+    internal static IReadOnlyList<RwPs2NativeTexture> ParseNative(byte[] data, CancellationToken cancellationToken = default)
+        => RwTxdNativeReader.Read(data, cancellationToken);
+
     // RW rasterFormat flags
     private const int FmtPal4 = 0x4000;
     private const int FmtPal8 = 0x2000;

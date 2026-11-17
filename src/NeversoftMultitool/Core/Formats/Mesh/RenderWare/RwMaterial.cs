@@ -2,6 +2,12 @@ namespace NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 
 public sealed class RwMaterial
 {
+    /// <summary>Gets complete original material-owned AF01 data; ordinary exporters still require compatibility.</summary>
+    internal RwNeversoftMaterialData? NeversoftMaterial { get; init; }
+
+    /// <summary>Gets the ordinary texture child's complete AF01 declaration for exact pass correspondence.</summary>
+    internal RwNeversoftTextureWords? NeversoftTexture { get; init; }
+
     public required byte R { get; init; }
     public required byte G { get; init; }
     public required byte B { get; init; }

@@ -113,21 +113,23 @@ internal static class BinMeshDffFixture
         return document;
     }
 
-    /// <summary>Adds one original plugin to the geometry in another small complete fixture, retaining every existing chunk.</summary>
-    /// <param name="original">The existing fixture with one geometry inside its geometry list.</param>
+    /// <summary>Adds one original plugin to the geometry's existing extension, retaining every existing chunk.</summary>
+    /// <param name="original">The existing fixture with one geometry and its extension inside the geometry list.</param>
     /// <param name="payload">The independently authored plugin payload.</param>
-    /// <returns>Fresh bytes with the three enclosing extents updated and all prior bytes preserved.</returns>
+    /// <returns>Fresh bytes with the four enclosing extents updated and all prior payload bytes preserved.</returns>
     internal static byte[] AddToGeometry(byte[] original, byte[] payload)
     {
         var list = FindChild(original, 0, RwChunkReader.RW_GEOMETRY_LIST);
         var geometry = FindChild(original, list, RwChunkReader.RW_GEOMETRY);
-        var insertion = geometry + 12 + checked((int)BinaryPrimitives.ReadUInt32LittleEndian(original.AsSpan(geometry + 4)));
-        var extension = Extension(payload);
-        byte[] result = [.. original.AsSpan(0, insertion), .. extension, .. original.AsSpan(insertion)];
-        foreach (var offset in new[] { 0, list, geometry })
+        var extension = FindChild(original, geometry, RwChunkReader.RW_EXTENSION);
+        var insertion = extension + 12 + checked((int)BinaryPrimitives.ReadUInt32LittleEndian(original.AsSpan(extension + 4)));
+        var plugin = Chunk(0x050E, writer => writer.Write(payload));
+        // A valid geometry has one extension; append its child instead of creating a duplicate extension.
+        byte[] result = [.. original.AsSpan(0, insertion), .. plugin, .. original.AsSpan(insertion)];
+        foreach (var offset in new[] { 0, list, geometry, extension })
         {
             var length = BinaryPrimitives.ReadUInt32LittleEndian(result.AsSpan(offset + 4));
-            BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(offset + 4), checked(length + (uint)extension.Length));
+            BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(offset + 4), checked(length + (uint)plugin.Length));
         }
         return result;
     }

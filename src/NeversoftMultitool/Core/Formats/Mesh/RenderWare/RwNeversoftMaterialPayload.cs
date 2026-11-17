@@ -1,7 +1,7 @@
 namespace NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 
 /// <summary>Reads the existing Neversoft material blend fields without interpreting other plugin data.</summary>
-internal static class RwNeversoftMaterialPayload
+internal static partial class RwNeversoftMaterialPayload
 {
     /// <summary>Reads the two raw blend bytes from a complete minimum material declaration.</summary>
     /// <param name="payload">The bounded material-owned plugin payload, excluding its chunk header.</param>

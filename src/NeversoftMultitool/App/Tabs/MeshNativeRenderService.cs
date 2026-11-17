@@ -163,7 +163,7 @@ internal static class MeshNativeRenderService
         cancellationToken.ThrowIfCancellationRequested();
         return new MeshNativePngCaptureSource(scene, state, source.EntryName, acquireSourceLease,
             sourceCoordinates ? () => new Rendering.DdmNativeSceneRoute(scene) : result.DrawRouteFactory, sourceCoordinates,
-            sourceCoordinates ? NativeSceneColorDomain.DisplaySrgbOpaque : NativeSceneColorDomain.LinearLightSrgb,
+            sourceCoordinates ? NativeSceneColorDomain.DisplaySrgbOpaque : result.ColorDomain,
             sourceCoordinates ? Rendering.DdmNativeSceneProgram.CreateSchedule(scene) : null,
             sourceCoordinates ? NativeSceneDepthFormat.D24UnormS8 : NativeSceneDepthFormat.D32Float,
             sourceCoordinates ? Rendering.DdmNativeSceneProgram.CreateTextures(scene) : null,
@@ -199,7 +199,11 @@ internal static class MeshNativeRenderService
         return new MeshPreviewResult(null, document.TriangleCount, document.VisibilityGroups.ToArray(), null, entry.FormatDisplay)
         {
             SharedScene = scene,
-            SourceDocument = document
+            SourceDocument = document,
+            DrawRouteFactory = DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
+                ? () => new Rendering.DffPs2SkinSceneRoute(scene) : null,
+            ColorDomain = DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
+                ? NativeSceneColorDomain.DisplaySrgbOpaque : NativeSceneColorDomain.LinearLightSrgb
         };
     }
 

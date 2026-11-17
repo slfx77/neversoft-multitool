@@ -15,6 +15,10 @@ internal static class DdmNeutralSceneAdapter
     internal static string? SourceGeometryUnsupportedReason(ModelDocument document, CancellationToken token) =>
         UnsupportedReason(document, true, token, DffNativePreviewKind.None, false, allowDdmBackground: true);
 
+    /// <summary>Reuses complete prepared DFF geometry admission without imposing the ordinary PBR material projection.</summary>
+    internal static string? SourceSkinnedDffGeometryUnsupportedReason(ModelDocument document, CancellationToken token) =>
+        UnsupportedReason(document, false, token, DffNativePreviewKind.SkinnedRest);
+
     /// <summary>Returns a complete neutral snapshot or the exact native capability requiring the existing writer.</summary>
     internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SharedModelDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
@@ -425,6 +429,11 @@ internal static class DdmNeutralSceneAdapter
             if (geometry is null || geometry.SourceMorphTargetCount != 1 || geometry.Vertices.Length == 0)
             {
                 return "DFF static preview requires one observed morph target with original position data per geometry.";
+            }
+            if (geometry.NeversoftGeometry is not null ||
+                geometry.Materials.Any(static material => material.NeversoftMaterial is not null || material.NeversoftTexture is not null))
+            {
+                return "DFF Neversoft declarations require their selected native material route or compatibility conversion.";
             }
         }
         foreach (var atomic in source.Clump.Atomics)

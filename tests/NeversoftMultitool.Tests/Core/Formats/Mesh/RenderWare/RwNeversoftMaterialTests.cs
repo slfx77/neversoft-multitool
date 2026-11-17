@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Security.Cryptography;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
@@ -201,23 +202,25 @@ public sealed class RwNeversoftMaterialTests(TestPaths paths)
         AssertAlpha(Fixture.ParseBsp(material), 0, 0);
     }
 
-    /// <summary>Raw source metadata reaches a complete DFF clump while its unimplemented native plugin remains refused.</summary>
+    /// <summary>Raw alpha survives a complete DFF envelope while its unsupported material library remains refused.</summary>
     [Fact]
     public void CompleteDffRetainsPluginRefusalAndRawFields()
     {
         var material = Fixture.Material(Fixture.Extension(Fixture.Plugin(Fixture.Payload(0x44, 128))));
         var clump = Fixture.ParseClump(material);
-        AssertAlpha(Assert.Single(Assert.Single(clump.Geometries).Materials), 0x44, 128);
-        Assert.Contains("plugin", clump.NativePreviewUnsupportedReason);
+        var original = Assert.Single(Assert.Single(clump.Geometries).Materials);
+        AssertAlpha(original, 0x44, 128);
+        Assert.Null(original.NeversoftMaterial);
+        Assert.Equal("Unsupported Neversoft material library or payload extent.", clump.NativePreviewUnsupportedReason);
     }
 
-    /// <summary>Two directly addressed, hash-pinned source files expose their original raw fields while retaining native refusal.</summary>
+    /// <summary>Original raw alpha is retained: the supported skater reaches its native program, while the bird remains refused.</summary>
     /// <param name="bird">Chooses the one-material bird or the skater's five- and six-material geometries.</param>
-    /// <returns>The bounded original-file read and metadata assertions.</returns>
+    /// <returns>The bounded original-file read, metadata and actual preparation assertions.</returns>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RealSourcesRetainRawAlphaAndNativeRefusal(bool bird)
+    public async Task RealSourcesRetainRawAlphaAndSelectTheSupportedProgram(bool bird)
     {
         Assert.SkipWhen(paths.SampleBuildsDir is null, "The one retained THPS3 fixture is unavailable.");
         var relative = bird ? "SKATE3/pre/SI/Models/bird_b/bird_b.skn" : "SKATE3/pre/cas_male/models/skater_m/skater_m.skn";
@@ -241,7 +244,32 @@ public sealed class RwNeversoftMaterialTests(TestPaths paths)
         var expectedAlpha = bird ? (byte)0x44 : (byte)0;
         Assert.All(clump.Geometries, geometry =>
             Assert.All(geometry.Materials, material => AssertAlpha(material, expectedAlpha, 0)));
-        Assert.Contains("plugin", clump.NativePreviewUnsupportedReason!, StringComparison.OrdinalIgnoreCase);
+        Assert.SkipWhen(!File.Exists(Path.ChangeExtension(path, ".tex")), "The original texture companion is unavailable.");
+        var token = TestContext.Current.CancellationToken;
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = new FileSystemAssetSource(path),
+            FileName = Path.GetFileName(path),
+            OutputStem = "original-material",
+            SourceKind = ModelSourceKind.RenderWareDff,
+            CancellationToken = token
+        });
+        var admitted = DffSkinnedSceneAdapter.TryAdaptForNativePreview(document, path, out var scene, out var reason, token);
+        if (bird)
+        {
+            Assert.False(admitted);
+            Assert.Null(scene);
+            Assert.False(string.IsNullOrWhiteSpace(reason));
+        }
+        else
+        {
+            Assert.Null(clump.NativePreviewUnsupportedReason);
+            Assert.True(admitted, reason);
+            Assert.NotNull(scene);
+            Assert.True(DffPs2SkinSceneAdapter.UsesNativeRoute(scene));
+            Assert.Equal(11, scene.Materials.Count);
+            Assert.Empty(scene.Animations);
+        }
     }
 
     /// <summary>DFF texture/color alpha policy remains unchanged by raw metadata; the established BSP GS blend policy remains active.</summary>

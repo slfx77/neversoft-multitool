@@ -7,6 +7,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 /// </summary>
 public sealed class RwGeometry
 {
+    /// <summary>Gets complete standalone AF02 metadata without applying incoming-part replacement requests.</summary>
+    internal RwNeversoftGeometryData? NeversoftGeometry { get; init; }
+
     /// <summary>The declared source morph-target count, or null when no parser provenance is available.</summary>
     /// <remarks>Existing geometry preparation still retains target zero only. Native static preview requires exactly one.</remarks>
     public int? SourceMorphTargetCount { get; init; }

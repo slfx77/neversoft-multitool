@@ -7,6 +7,12 @@ namespace NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 /// </summary>
 public sealed class RwDffClump
 {
+    /// <summary>Gets the original clump library identifier, or null when no file parser observed it.</summary>
+    public uint? SourceLibraryId { get; init; }
+
+    /// <summary>Gets original fresh-load catalog identity and inactive frame-channel binding, without activating a controller.</summary>
+    internal RwFreshPs2ClumpMetadata? FreshPs2Metadata { get; init; }
+
     /// <summary>The first unsupported source declaration for native static preview, or null after supported parsing.</summary>
     /// <remarks>This additive observation never changes compatibility parsing or export; unobserved sources fail closed.</remarks>
     public string? NativePreviewUnsupportedReason { get; init; } =

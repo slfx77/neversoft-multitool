@@ -188,7 +188,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         }
 
         source = new MeshNativePngCaptureSource(document, captureState, name, originalSource.AcquireLease,
-            result.DrawRouteFactory, animationSource: result.SourceDocument);
+            result.DrawRouteFactory, colorDomain: result.ColorDomain, animationSource: result.SourceDocument);
         return true;
     }
 
@@ -430,7 +430,11 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 $"{character.FormatDisplay} | {animation.DisplayName} | {document.TriangleCount:N0} triangles")
             {
                 SharedScene = dffScene,
-                SourceDocument = document
+                SourceDocument = document,
+                DrawRouteFactory = DffPs2SkinSceneAdapter.UsesNativeRoute(dffScene)
+                    ? () => new Rendering.DffPs2SkinSceneRoute(dffScene) : null,
+                ColorDomain = DffPs2SkinSceneAdapter.UsesNativeRoute(dffScene)
+                    ? NativeSceneColorDomain.DisplaySrgbOpaque : NativeSceneColorDomain.LinearLightSrgb
             };
         }
         if (preferNative && character.IsGbaModel &&
@@ -581,6 +585,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                                 new NativeScenePresentation(scene, result, Frame)
                                 {
                                     DrawRouteFactory = result.DrawRouteFactory,
+                                    ColorDomain = result.ColorDomain,
                                     MapCoordinates = result.SourceDocument is { } original
                                         ? NativeSceneMapAdapter.Create(original.SourceKind, scene, scene.DefaultSceneIndex)
                                         : null
