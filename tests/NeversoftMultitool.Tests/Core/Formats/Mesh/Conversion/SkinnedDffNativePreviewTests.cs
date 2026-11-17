@@ -299,7 +299,7 @@ public sealed class SkinnedDffNativePreviewTests(TestPaths paths)
         Assert.Equal(before, source.Meshes[0].Primitives[0].Skin!.Influences);
     }
 
-    /// <summary>Two bounded hash-pinned real SKNs retain their original unsupported topology and atomic plugins.</summary>
+    /// <summary>Two bounded hash-pinned real SKNs without their original raw texture companion retain compatibility.</summary>
     /// <param name="bird">Chooses the single-atomic bird or two-atomic skater fixture.</param>
     [Theory]
     [InlineData(false)]
@@ -316,7 +316,6 @@ public sealed class SkinnedDffNativePreviewTests(TestPaths paths)
         Assert.Equal(hash, Convert.ToHexString(SHA256.HashData(bytes)));
         var clump = RwDffFile.Parse(bytes);
         Assert.Equal(bird ? 1 : 2, clump.Atomics.Length);
-        Assert.Contains("plugin", clump.NativePreviewUnsupportedReason!, StringComparison.OrdinalIgnoreCase);
         var source = ModelDocument.CreateNative("real retained skater", ModelSourceKind.RenderWareDff,
             new RenderWareDffNativeSource(clump, null));
         RwGeometryWriter.PopulateRwDff(source, clump, null);

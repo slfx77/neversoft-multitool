@@ -3349,16 +3349,20 @@ public sealed class MeshModelParser : IModelParser
     private static ModelDocument ParseRwDff(MeshImportRequest request)
     {
         var clump = RwDffFile.Parse(request.Source.ReadBytes());
-        var textureProvider = MeshCompanionResolver.BuildRwTxdTextureProvider(
+        var textureSources = MeshCompanionResolver.BuildRwDffTextureProviders(
             request.Source,
             request.FileName,
-            request.TexturePath);
+            request.TexturePath,
+            request.CancellationToken);
+        var textureProvider = textureSources.Compatibility;
         var document = ModelDocument.CreateNative(
             request.OutputStem,
             ModelSourceKind.RenderWareDff,
             new RenderWareDffNativeSource(clump, textureProvider)
             {
-                SkaAnimations = request.SkaAnimations?.ToArray() ?? []
+                SkaAnimations = request.SkaAnimations?.ToArray() ?? [],
+                NativeTextures = textureSources.Native,
+                NativeTextureUnsupportedReason = textureSources.Reason
             });
         RwGeometryWriter.PopulateRwDff(document, clump, textureProvider);
 

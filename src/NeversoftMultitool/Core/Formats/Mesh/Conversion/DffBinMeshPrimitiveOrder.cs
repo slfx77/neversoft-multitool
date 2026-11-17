@@ -16,10 +16,12 @@ internal static class DffBinMeshPrimitiveOrder
     /// <param name="unsupportedReason">A complete refusal reason, or null.</param>
     /// <param name="cancellationToken">Cancels matching and copying before publication.</param>
     /// <param name="validateWithoutBinMesh">Also verifies the original prepared corner/material correspondence for export when no BinMesh exists.</param>
+    /// <param name="sourceOpaqueProgram">An admitted PS2 program owns original stream winding and writes source color with zero-alpha rejection,
+    /// irrespective of compatibility winding or blend approximation. Every source vertex/material occurrence must still agree.</param>
     /// <returns>Whether source draw order can be represented without changing any source surface semantics.</returns>
     internal static bool TryCreate(ModelDocument document, bool skinned,
         out (int PrimitiveIndex, int[] Indices)[][]? orders, out string? unsupportedReason,
-        CancellationToken cancellationToken, bool validateWithoutBinMesh = false)
+        CancellationToken cancellationToken, bool validateWithoutBinMesh = false, bool sourceOpaqueProgram = false)
     {
         orders = null;
         unsupportedReason = null;
@@ -48,7 +50,7 @@ internal static class DffBinMeshPrimitiveOrder
             }
             if ((uint)meshIndex >= (uint)document.Meshes.Count ||
                 !TryCreateGeometry(geometry, document.Meshes[meshIndex], firstPrimitive, materialOffsets[geometryIndex],
-                    out var geometryOrder, cancellationToken))
+                    out var geometryOrder, sourceOpaqueProgram, cancellationToken))
             {
                 unsupportedReason = Unsupported;
                 return false;
@@ -72,7 +74,7 @@ internal static class DffBinMeshPrimitiveOrder
                 return false;
             }
         }
-        if (hasBinMesh && RequiresUnsupportedBlendOrder(document, result, cancellationToken))
+        if (hasBinMesh && !sourceOpaqueProgram && RequiresUnsupportedBlendOrder(document, result, cancellationToken))
         {
             unsupportedReason = "DFF BinMesh authored draw order across blended surfaces retains compatibility.";
             return false;
@@ -84,7 +86,8 @@ internal static class DffBinMeshPrimitiveOrder
 
     /// <summary>Matches each source batch to the exact prepared material occurrence and maps its original corner order.</summary>
     private static bool TryCreateGeometry(RwGeometry geometry, ModelMesh mesh, int firstPrimitive, int materialOffset,
-        [NotNullWhen(true)] out (int PrimitiveIndex, int[] Indices)[]? order, CancellationToken cancellationToken)
+        [NotNullWhen(true)] out (int PrimitiveIndex, int[] Indices)[]? order, bool sourceWindingAuthority,
+        CancellationToken cancellationToken)
     {
         order = null;
         if (!TryPreparedCorners(geometry, mesh, firstPrimitive, materialOffset, out var prepared, cancellationToken))
@@ -97,7 +100,7 @@ internal static class DffBinMeshPrimitiveOrder
                 .Select(index => (index, mesh.Primitives[index].Indices)).ToArray();
             return true;
         }
-        if (!RwBinMeshTopology.TryMap(geometry, out var sourceCorners, out _, cancellationToken))
+        if (!RwBinMeshTopology.TryMap(geometry, out var sourceCorners, out _, sourceWindingAuthority, cancellationToken))
         {
             return false;
         }

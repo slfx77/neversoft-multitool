@@ -24,6 +24,19 @@ internal static class DffSkinnedSceneAdapter
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (document.Skeletons.Count > 0 && document.NativeSource is RenderWareDffNativeSource { Clump.NativePreviewUnsupportedReason: { } sourceReason })
+        {
+            scene = null;
+            unsupportedReason = sourceReason;
+            return false;
+        }
+        if (document.Skeletons.Count > 0 && document.NativeSource is RenderWareDffNativeSource source &&
+            source.Clump.Geometries.Any(static geometry => geometry is not null &&
+                geometry.Materials.Any(static material => material.NeversoftMaterial is not null)))
+        {
+            return DffPs2SkinSceneAdapter.TryAdapt(document, sourceIdentity, out scene, out unsupportedReason, cancellationToken);
+        }
         return document.Skeletons.Count == 0
             ? DdmNeutralSceneAdapter.TryAdaptStaticDffForNativePreview(document, sourceIdentity,
                 out scene, out unsupportedReason, cancellationToken)
@@ -34,8 +47,9 @@ internal static class DffSkinnedSceneAdapter
     /// <summary>Checks original domains before the common DFF surface/geometry copy may accept skin data.</summary>
     /// <param name="document">The stable parser/writer document.</param>
     /// <param name="token">Cancels every original palette/vertex group.</param>
+    /// <param name="sourceCoordinateRoot">The specialized program can represent an exact original coordinate root through its existing palette root.</param>
     /// <returns>An explicit compatibility reason, or null for the complete supported domain.</returns>
-    internal static string? UnsupportedReason(ModelDocument document, CancellationToken token)
+    internal static string? UnsupportedReason(ModelDocument document, CancellationToken token, bool sourceCoordinateRoot = false)
     {
         token.ThrowIfCancellationRequested();
         if (document.SourceKind != ModelSourceKind.RenderWareDff ||
@@ -50,7 +64,7 @@ internal static class DffSkinnedSceneAdapter
         {
             return "DFF rest skin preview requires the original single mesh and palette binding.";
         }
-        return DffSkinSourceAdmission.Check(document, source.Clump, token)
+        return DffSkinSourceAdmission.Check(document, source.Clump, token, sourceCoordinateRoot)
             ?? DffSkaAnimationAdmission.Check(document, source, token);
     }
 

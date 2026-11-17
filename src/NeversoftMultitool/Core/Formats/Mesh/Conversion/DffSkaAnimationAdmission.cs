@@ -99,7 +99,8 @@ internal static class DffSkaAnimationAdmission
         if (source is null || scene.SourceFormat != "DFF" || scene.Skins.Count != 1 ||
             state.AnimationLayers is { Count: > 0 } || state.ClipIndex is not { } clipIndex ||
             (uint)clipIndex >= (uint)scene.Animations.Count || scene.Animations.Count != source.Animations.Count ||
-            DffSkinnedSceneAdapter.UnsupportedReason(source, CancellationToken.None) is not null)
+            DffSkinnedSceneAdapter.UnsupportedReason(source, CancellationToken.None,
+                sourceCoordinateRoot: DffPs2SkinSceneAdapter.UsesNativeRoute(scene)) is not null)
             return false;
         var clip = scene.Animations[clipIndex];
         var original = ((RenderWareDffNativeSource)source.NativeSource!).SkaAnimations[clipIndex];

@@ -219,10 +219,14 @@ internal static class RwDffDataSections
 
         offset += (int)structSize;
         RwNeversoftMaterialPayload.ReadFirstExtension(data, offset, observationEnd, out var gsAlpha, out var gsAlphaFix);
+        var pluginReason = RwDffNeversoftObservation.Read(data, offset, observationEnd, RW_MATERIAL,
+            out var neversoftMaterial, out _);
+        nativePreviewUnsupportedReason ??= pluginReason;
 
         string? textureName = null;
         string? maskName = null;
         RwTextureSampler? textureSampler = null;
+        RwNeversoftTextureWords? neversoftTexture = null;
         if (isTextured)
         {
             while (offset < endOffset && offset + 12 <= data.Length)
@@ -239,7 +243,7 @@ internal static class RwDffDataSections
                 }
                 if (childType == RW_TEXTURE)
                 {
-                    (textureName, maskName, textureSampler) = ParseTexture(data, ref offset, childEnd, ref nativePreviewUnsupportedReason);
+                    (textureName, maskName, textureSampler, neversoftTexture) = ParseTexture(data, ref offset, childEnd, ref nativePreviewUnsupportedReason);
                     offset = childEnd;
                     break;
                 }
@@ -273,7 +277,9 @@ internal static class RwDffDataSections
             Specular = specular,
             Diffuse = diffuse,
             GsAlpha = gsAlpha,
-            GsAlphaFix = gsAlphaFix
+            GsAlphaFix = gsAlphaFix,
+            NeversoftMaterial = neversoftMaterial,
+            NeversoftTexture = neversoftTexture
         };
     }
 
@@ -283,18 +289,18 @@ internal static class RwDffDataSections
     /// <param name="endOffset">The original texture chunk boundary.</param>
     /// <param name="nativePreviewUnsupportedReason">Retains the first unsupported or malformed source declaration.</param>
     /// <returns>The compatibility names and a sampler only when its complete four-byte declaration was observed.</returns>
-    private static (string? name, string? mask, RwTextureSampler? sampler) ParseTexture(byte[] data, ref int offset, int endOffset,
+    private static (string? name, string? mask, RwTextureSampler? sampler, RwNeversoftTextureWords? plugin) ParseTexture(byte[] data, ref int offset, int endOffset,
         ref string? nativePreviewUnsupportedReason)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
         {
             nativePreviewUnsupportedReason ??= "An unobserved DFF texture retains the compatibility viewer.";
-            return (null, null, null);
+            return (null, null, null, null);
         }
         if (structSize > endOffset - (long)offset || structSize > data.Length - (long)offset)
         {
             nativePreviewUnsupportedReason ??= "An out-of-range DFF texture header retains the compatibility viewer.";
-            return (null, null, null);
+            return (null, null, null, null);
         }
         RwTextureSampler? sampler = null;
         if (structSize == sizeof(uint))
@@ -318,7 +324,7 @@ internal static class RwDffDataSections
             if (nameSize > endOffset - (long)offset || nameSize > data.Length - (long)offset)
             {
                 nativePreviewUnsupportedReason ??= "An out-of-range DFF texture name retains the compatibility viewer.";
-                return (null, null, sampler);
+                return (null, null, sampler, null);
             }
             if (Array.IndexOf(data, (byte)0, offset, (int)nameSize) < 0)
             {
@@ -338,7 +344,7 @@ internal static class RwDffDataSections
             if (maskSize > endOffset - (long)offset || maskSize > data.Length - (long)offset)
             {
                 nativePreviewUnsupportedReason ??= "An out-of-range DFF texture mask retains the compatibility viewer.";
-                return (name, null, sampler);
+                return (name, null, sampler, null);
             }
             if (Array.IndexOf(data, (byte)0, offset, (int)maskSize) < 0)
             {
@@ -358,7 +364,9 @@ internal static class RwDffDataSections
         }
 
         nativePreviewUnsupportedReason ??= RwDffFile.StaticPreviewRemainingChildrenReason(data, offset, endOffset, RW_TEXTURE);
-        return (name, mask, sampler);
+        var pluginReason = RwDffNeversoftObservation.Read(data, offset, endOffset, RW_TEXTURE, out _, out var plugin);
+        nativePreviewUnsupportedReason ??= pluginReason;
+        return (name, mask, sampler, plugin);
     }
 
     private static RwMaterial DefaultMaterial()

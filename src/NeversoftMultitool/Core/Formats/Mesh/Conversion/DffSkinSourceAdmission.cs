@@ -12,10 +12,13 @@ internal static class DffSkinSourceAdmission
     /// <param name="document">The prepared document with one merged mesh and one unchanged palette.</param>
     /// <param name="clump">Original atomic occurrences, geometry and padded-RwMatrix skin declarations.</param>
     /// <param name="token">Cancels frame ancestry, palette, vertex and triangle traversal.</param>
+    /// <param name="sourceCoordinateRoot">Allows the original root only when it is exactly the already represented palette coordinate root.</param>
     /// <returns>The reason to preserve compatibility, or null when every source domain is represented.</returns>
-    internal static string? Check(ModelDocument document, RwDffClump clump, CancellationToken token)
+    internal static string? Check(ModelDocument document, RwDffClump clump, CancellationToken token,
+        bool sourceCoordinateRoot = false)
     {
-        if (!AtomicFramesAreIdentity(clump, token))
+        if (!AtomicFramesAreIdentity(clump, token) &&
+            !(sourceCoordinateRoot && AtomicFramesMatchPaletteRoot(clump, document.Skeletons[0], token)))
         {
             return "Original DFF atomic frame transforms or unresolved ancestry retain compatibility.";
         }
@@ -33,6 +36,11 @@ internal static class DffSkinSourceAdmission
         }
         var primitiveIndex = 0;
         var votes = new Dictionary<int, Dictionary<ModelVertex, ModelBoneInfluences>>();
+        // The retained PS2 palette uses 0x08 together with the ordinary two hierarchy bits.
+        // This observation has no inferred flag name and does not widen general DFF admission.
+        // The specialized caller must still complete its separate material/program qualification.
+        var allowedBoneFlags = sourceCoordinateRoot && clump is { SourceLibraryId: 0x310, FreshPs2Metadata: not null }
+            ? 0x0B : 0x03;
         foreach (var atomic in clump.Atomics)
         {
             token.ThrowIfCancellationRequested();
@@ -47,7 +55,7 @@ internal static class DffSkinSourceAdmission
             {
                 return "Incomplete original DFF skin arrays retain compatibility.";
             }
-            if (!PaletteMatches(document.Skeletons[0], skin, token))
+            if (!PaletteMatches(document.Skeletons[0], skin, allowedBoneFlags, token))
             {
                 return "Unresolved, singular or differing original DFF HAnim/inverse-bind palettes retain compatibility.";
             }
@@ -66,6 +74,28 @@ internal static class DffSkinSourceAdmission
             return "Changed original DFF primitive occurrences retain compatibility.";
         }
         return null;
+    }
+
+    /// <summary>Represents a fresh source's exact top-level coordinate frame once through the existing skin root.</summary>
+    /// <remarks>Only this exact source matrix is supported: arbitrary transforms, parent chains and mixed atomic
+    /// frames are not folded into the palette. Work is O(A), space O(1), with cancellation before each borrowed atomic.</remarks>
+    private static bool AtomicFramesMatchPaletteRoot(RwDffClump clump, ModelSkeleton skeleton, CancellationToken token)
+    {
+        if (skeleton.RootTransform != CoordinateRoot || clump.Atomics.Length == 0)
+        {
+            return false;
+        }
+        var firstFrame = clump.Atomics[0]?.FrameIndex ?? -1;
+        foreach (var atomic in clump.Atomics)
+        {
+            token.ThrowIfCancellationRequested();
+            if (atomic is null || atomic.FrameIndex != firstFrame || (uint)firstFrame >= (uint)clump.Frames.Length ||
+                clump.Frames[firstFrame] is not { ParentIndex: -1 } frame || frame.LocalTransform != skeleton.RootTransform)
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     /// <summary>Refuses frame transforms omitted by the writer's single identity mesh and separate palette root.</summary>
@@ -119,7 +149,7 @@ internal static class DffSkinSourceAdmission
     }
 
     /// <summary>Verifies HAnim order and the existing bind construction without replacing singular matrices or source identities.</summary>
-    private static bool PaletteMatches(ModelSkeleton skeleton, RwSkinData skin, CancellationToken token)
+    private static bool PaletteMatches(ModelSkeleton skeleton, RwSkinData skin, int allowedBoneFlags, CancellationToken token)
     {
         if (skeleton.BindMode != ModelSkeletonBindMode.Standard || skeleton.RootTransform != CoordinateRoot ||
             skeleton.Bones.Count != skin.NumBones)
@@ -135,7 +165,7 @@ internal static class DffSkinSourceAdmission
             token.ThrowIfCancellationRequested();
             var original = skin.Bones[index];
             var bone = skeleton.Bones[index];
-            if (original.Index != index || (original.Flags & ~3) != 0 || !identities.Add(original.Id) ||
+            if (original.Index != index || (original.Flags & ~allowedBoneFlags) != 0 || !identities.Add(original.Id) ||
                 !FiniteAffine(original.InverseBindMatrix) || !Matrix4x4.Invert(original.InverseBindMatrix, out binds[index]) ||
                 !Finite(binds[index]) || bone.InverseBindMatrix != original.InverseBindMatrix ||
                 bone.ParentIndex != parent || bone.NativeChecksum != unchecked((uint)original.Id))

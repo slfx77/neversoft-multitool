@@ -134,7 +134,14 @@ internal static class MeshConverterTabFileConverter
                     $"{entry.FormatDisplay} | {triangles:N0} triangles")
                 {
                     SharedScene = scene,
-                    SourceDocument = document
+                    SourceDocument = document,
+#if WINDOWS_GUI
+                    DrawRouteFactory = DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
+                        ? () => new Rendering.DffPs2SkinSceneRoute(scene) : null,
+                    ColorDomain = DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
+                        ? Slfx77.Multitool.WinUI.Direct3D12.Scenes.NativeSceneColorDomain.DisplaySrgbOpaque
+                        : Slfx77.Multitool.WinUI.Direct3D12.Scenes.NativeSceneColorDomain.LinearLightSrgb
+#endif
                 };
             }
         }

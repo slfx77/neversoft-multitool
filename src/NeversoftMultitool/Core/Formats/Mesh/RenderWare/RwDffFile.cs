@@ -60,6 +60,9 @@ public static class RwDffFile
         RwGeometry[]? geometries = null;
         var atomics = new List<RwAtomic>();
         string? nativePreviewUnsupportedReason = null;
+        RwFreshPs2ClumpMetadata? freshMetadata = null;
+        var sawClumpExtension = false;
+        var exactFreshExtensionEnd = false;
 
         while (offset < clumpEnd && offset + 12 <= data.Length)
         {
@@ -69,7 +72,13 @@ public static class RwDffFile
             }
 
             var childEnd = offset + (int)childSize;
-            if (childSize > clumpEnd - (long)offset)
+            var isKnownFinalExtension = version == 0x310 && childType == RW_EXTENSION && !sawClumpExtension &&
+                BitConverter.ToUInt32(data, offset - 4) == 0x310 &&
+                frames is not null && geometries is not null && atomics.Count == declaredAtomicCount && declaredAtomicCount > 0 &&
+                childSize <= data.Length - (long)offset && childEnd == data.Length &&
+                RwFreshPs2SourceMetadata.TryReadClump(data.AsSpan(offset, (int)childSize), out var finalMetadata) &&
+                finalMetadata is { HasInactiveFrameCatalog: true, CatalogKey: not null };
+            if (childSize > clumpEnd - (long)offset && !isKnownFinalExtension)
             {
                 nativePreviewUnsupportedReason ??= "An out-of-range DFF clump child retains the compatibility viewer.";
             }
@@ -98,7 +107,12 @@ public static class RwDffFile
                     atomics.Add(ParseAtomic(data, ref offset, childEnd, ref nativePreviewUnsupportedReason));
                     break;
                 case RW_EXTENSION:
-                    nativePreviewUnsupportedReason ??= StaticPreviewExtensionReason(data, offset, childSize, RW_CLUMP);
+                    if (sawClumpExtension || !RwFreshPs2SourceMetadata.TryReadClump(data.AsSpan(offset, (int)childSize), out freshMetadata))
+                    {
+                        nativePreviewUnsupportedReason ??= "Duplicate or unsupported DFF clump plugins retain the compatibility viewer.";
+                    }
+                    sawClumpExtension = true;
+                    exactFreshExtensionEnd = isKnownFinalExtension && childEnd >= clumpEnd;
                     break;
                 default:
                     nativePreviewUnsupportedReason ??= $"DFF clump chunk 0x{childType:X8} requires the compatibility viewer.";
@@ -112,10 +126,17 @@ public static class RwDffFile
         {
             nativePreviewUnsupportedReason ??= "The DFF declared atomic count differs from the parsed source records.";
         }
+        if (frames?.Any(static frame => frame?.AnimationData is not null) == true &&
+            freshMetadata is not { HasInactiveFrameCatalog: true })
+        {
+            nativePreviewUnsupportedReason ??= "Stored DFF frame channels require the complete original inactive clump binding.";
+        }
         return new RwDffClump
         {
+            SourceLibraryId = version,
+            FreshPs2Metadata = freshMetadata,
             NativePreviewUnsupportedReason = nativePreviewUnsupportedReason ??
-                (offset != clumpEnd || frames is null || geometries is null || atomics.Count == 0
+                (offset != clumpEnd && !exactFreshExtensionEnd || frames is null || geometries is null || atomics.Count == 0
                     ? "Incomplete DFF source declarations retain the compatibility viewer." : null),
             Frames = frames ?? [],
             Geometries = geometries ?? [],
@@ -198,7 +219,7 @@ public static class RwDffFile
             }
 
             nativePreviewUnsupportedReason ??= childType == RW_EXTENSION
-                ? StaticPreviewExtensionReason(data, offset, cs, RW_FRAME_LIST)
+                ? StaticPreviewExtensionReason(data, offset, cs, RW_FRAME_LIST, allowFreshFrameCatalog: true)
                 : $"DFF frame chunk 0x{childType:X8} requires the compatibility viewer.";
             if (childType == RW_EXTENSION && frames[i] is { } frame && offset >= 0 &&
                 cs <= endOffset - (long)offset && cs <= data.Length - (long)offset &&
@@ -468,7 +489,9 @@ public static class RwDffFile
         // MaterialList child
         RwMaterial[] materials = [];
         RwBinMesh? binMesh = null;
+        RwNeversoftGeometryData? neversoft = null;
         var hasMaterialList = false;
+        var hasGeometryExtension = false;
         while (offset < endOffset && offset + 12 <= data.Length)
         {
             if (!TryReadAnyChunk(data, ref offset, endOffset, out var childType, out var childSize))
@@ -493,9 +516,14 @@ public static class RwDffFile
             }
             else if (childType == RW_EXTENSION)
             {
+                if (hasGeometryExtension)
+                {
+                    nativePreviewUnsupportedReason ??= "Multiple DFF geometry extensions retain the compatibility viewer.";
+                }
+                hasGeometryExtension = true;
                 if (childSize <= endOffset - (long)offset)
                 {
-                    var extensionReason = RwGeometryBinMeshReader.Read(data, offset, childSize, ref binMesh);
+                    var extensionReason = RwGeometryBinMeshReader.Read(data, offset, childSize, ref binMesh, ref neversoft);
                     nativePreviewUnsupportedReason ??= extensionReason;
                 }
             }
@@ -515,6 +543,7 @@ public static class RwDffFile
         {
             SourceMorphTargetCount = numMorphTargets,
             SourceBinMesh = binMesh,
+            NeversoftGeometry = neversoft,
             Flags = flags,
             Vertices = vertices,
             Normals = normals,
@@ -611,6 +640,7 @@ public static class RwDffFile
 
         // Scan Extension child for Skin PLG (0x0116)
         RwSkinData? skinData = null;
+        var seenPlugins = new HashSet<uint>();
         if (TryReadChunk(data, ref offset, endOffset, RW_EXTENSION, out var extSize))
         {
             var extEnd = offset + (int)extSize;
@@ -623,6 +653,14 @@ public static class RwDffFile
                 if (!TryReadAnyChunk(data, ref offset, extEnd, out var plgType, out var plgSize))
                 {
                     break;
+                }
+                if (!seenPlugins.Add(plgType) || plgSize > extEnd - (long)offset || plgSize > data.Length - (long)offset)
+                {
+                    nativePreviewUnsupportedReason ??= "Duplicate or incomplete DFF atomic plugins retain the compatibility viewer.";
+                    if (plgSize > extEnd - (long)offset || plgSize > data.Length - (long)offset)
+                    {
+                        break;
+                    }
                 }
 
                 if (plgType == RW_SKIN_PLG)
@@ -637,7 +675,8 @@ public static class RwDffFile
                         nativePreviewUnsupportedReason ??= "An incomplete or extended DFF skin plugin retains the compatibility viewer.";
                     }
                 }
-                else
+                else if (!RwFreshPs2SourceMetadata.IsDefaultAtomic(plgType, BitConverter.ToUInt32(data, offset - 4),
+                    data.AsSpan(offset, (int)plgSize)))
                 {
                     nativePreviewUnsupportedReason ??= $"DFF atomic plugin 0x{plgType:X8} requires the compatibility viewer.";
                 }
@@ -671,13 +710,17 @@ public static class RwDffFile
     /// transforms remain authoritative. Geometry BinMesh declarations are retained and matched separately; this
     /// generic observer still refuses topology in other owner domains, effects and unknown plugins. No payload is synthesized.
     /// </remarks>
-    internal static string? StaticPreviewExtensionReason(byte[] data, int offset, uint size, uint owner)
+    internal static string? StaticPreviewExtensionReason(byte[] data, int offset, uint size, uint owner,
+        bool allowFreshFrameCatalog = false)
     {
         if (offset < 0 || size > data.Length - (long)offset)
         {
             return "An incomplete DFF extension retains the compatibility viewer.";
         }
         var end = offset + (int)size;
+        var frameCatalog = allowFreshFrameCatalog && owner == RW_FRAME_LIST &&
+            RwFrameAnimationReader.TryReadExtension(data.AsSpan(offset, (int)size), out var animation) &&
+            RwFreshPs2SourceMetadata.IsFrameCatalog(animation!);
         while (offset < end)
         {
             if (!TryReadAnyChunk(data, ref offset, end, out var pluginType, out var pluginSize) ||
@@ -686,7 +729,15 @@ public static class RwDffFile
                 return "An incomplete DFF plugin retains the compatibility viewer.";
             }
             var supportedMetadata = owner == RW_FRAME_LIST &&
-                (pluginType == 0x0253F2FE || pluginType == 0x011E && pluginSize >= 12);
+                (pluginType == 0x0253F2FE || pluginType == 0x011E && pluginSize >= 12 || pluginType == 0x108 && frameCatalog);
+            if (pluginType == RW_NS_MATERIAL_PLG)
+            {
+                var library = BitConverter.ToUInt32(data, offset - 4);
+                var payload = data.AsSpan(offset, (int)pluginSize);
+                supportedMetadata = owner == RW_MATERIAL
+                    ? RwNeversoftMaterialPayload.TryReadNative(payload, library, out _, out _)
+                    : owner == RW_TEXTURE && RwDffNeversoftObservation.TryTexture(payload, library, out _);
+            }
             if (!supportedMetadata)
             {
                 return $"DFF plugin 0x{pluginType:X8} in chunk 0x{owner:X4} requires the compatibility viewer.";

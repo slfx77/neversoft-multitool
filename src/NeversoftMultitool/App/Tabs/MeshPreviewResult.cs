@@ -19,6 +19,9 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// <remarks>Preview and independent captures retain this delegate without invoking it before native preparation.</remarks>
     public Func<INativeSceneDrawRoute>? DrawRouteFactory { get; init; }
 
+    /// <summary>The same output color domain used by the native preview and its independent captures.</summary>
+    public NativeSceneColorDomain ColorDomain { get; init; }
+
     /// <summary>Owned original parser output retained only when compatibility or capture may need a lazy GLB.</summary>
     public ModelDocument? SourceDocument { get; init; }
 

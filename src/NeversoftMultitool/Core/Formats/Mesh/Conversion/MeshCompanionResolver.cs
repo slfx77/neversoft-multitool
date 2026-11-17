@@ -876,6 +876,45 @@ internal static class MeshCompanionResolver
         string fileName,
         string? explicitTexturePath = null)
     {
+        var bytes = ReadRwTxdCompanion(source, fileName, explicitTexturePath);
+        return bytes is null ? null : BuildRwTxdTextureProvider(bytes);
+    }
+
+    /// <summary>Reads a DFF companion once and retains raw GS pixels separately from legacy PNG conversion.</summary>
+    /// <param name="source">Borrowed input whose current source lease remains with the caller.</param>
+    /// <param name="fileName">Original selected occurrence, including existing LOD companion fallback.</param>
+    /// <param name="explicitTexturePath">Optional caller-selected dictionary.</param>
+    /// <param name="token">Cancellation checked around I/O and during raw decoding.</param>
+    /// <returns>Independent pixel owners and the unchanged compatibility provider, with an explicit raw-layout refusal.</returns>
+    internal static (MeshNamedTextureResolver? Compatibility, IReadOnlyList<RwPs2NativeTexture> Native, string? Reason)
+        BuildRwDffTextureProviders(AssetSource source, string fileName, string? explicitTexturePath, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var bytes = ReadRwTxdCompanion(source, fileName, explicitTexturePath);
+        token.ThrowIfCancellationRequested();
+        if (bytes is null)
+        {
+            return (null, [], null);
+        }
+        var compatibility = BuildRwTxdTextureProvider(bytes);
+        token.ThrowIfCancellationRequested();
+        try
+        {
+            return (compatibility, RwTxdFile.ParseNative(bytes, token), null);
+        }
+        catch (InvalidDataException error)
+        {
+            return (compatibility, [], error.Message);
+        }
+        catch (NotSupportedException error)
+        {
+            return (compatibility, [], error.Message);
+        }
+    }
+
+    /// <summary>Reuses the existing same-name and explicit LOD dictionary search without decoding pixels.</summary>
+    private static byte[]? ReadRwTxdCompanion(AssetSource source, string fileName, string? explicitTexturePath)
+    {
         var stem = Path.GetFileNameWithoutExtension(fileName);
         var texBytes = ReadTextureCompanion(source, stem, RwTexExtensions, RwTexSubdirs, explicitTexturePath);
         if (texBytes == null)
@@ -892,11 +931,12 @@ internal static class MeshCompanionResolver
             }
         }
 
-        if (texBytes == null)
-        {
-            return null;
-        }
+        return texBytes;
+    }
 
+    /// <summary>Builds the unchanged first-name compatibility lookup and its legacy normalized PNG projection.</summary>
+    private static MeshNamedTextureResolver? BuildRwTxdTextureProvider(byte[] texBytes)
+    {
         var txdResult = RwTxdFile.Parse(texBytes);
         if (!txdResult.Success)
         {

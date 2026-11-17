@@ -5,7 +5,7 @@ using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.RenderWare;
 
-/// <summary>Checks complete source-channel retention through the real DFF parser without admitting native rendering.</summary>
+/// <summary>Checks complete source-channel retention and the fresh inactive binding required for native preparation.</summary>
 public sealed class RwFrameAnimationTests(TestPaths paths)
 {
     private const string PluginReason = "DFF plugin 0x00000108 in chunk 0x000E requires the compatibility viewer.";
@@ -19,9 +19,9 @@ public sealed class RwFrameAnimationTests(TestPaths paths)
     private static readonly RwFrameAnimationRange[] _singleRange = [new(4, 7, 0.75f)];
     private static readonly int[] _originalSourceIds = [0, 26, 1, 22, 6, 2, 3, 4, 5, 7, 16, 10, 8, 9, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 23, 24, 25, 28, 27];
 
-    /// <summary>Zero presence retains its signed identity while omitting the scalar and both lists.</summary>
+    /// <summary>Zero presence retains its signed identity, but a missing inactive clump binding still refuses native preparation.</summary>
     [Fact]
-    public void EmptyDeclarationPreservesIdentityAndNativeRefusal()
+    public void EmptyDeclarationPreservesIdentityAndRequiresInactiveBinding()
     {
         var clump = RwDffFile.Parse(Clump(Chunk(0x108, Words(-17, 0))));
 
@@ -31,7 +31,8 @@ public sealed class RwFrameAnimationTests(TestPaths paths)
         Assert.Null(animation.RuntimeValue);
         Assert.Empty(animation.FirstChannels);
         Assert.Empty(animation.SecondChannels);
-        Assert.Equal(PluginReason, clump.NativePreviewUnsupportedReason);
+        Assert.Equal("Stored DFF frame channels require the complete original inactive clump binding.",
+            clump.NativePreviewUnsupportedReason);
     }
 
     /// <summary>Both lists, names, distinct component widths and unnormalized values survive borrowed-buffer retirement.</summary>
@@ -172,7 +173,7 @@ public sealed class RwFrameAnimationTests(TestPaths paths)
         Assert.Equal(PluginReason, clump.NativePreviewUnsupportedReason);
     }
 
-    /// <summary>The one hash-bound original SKN exposes every empty and populated declaration without changing its refusal.</summary>
+    /// <summary>The hash-bound original SKN retains every declaration under its complete fresh inactive binding.</summary>
     [Fact]
     public void OriginalSkaterRetainsAllSourceFrameDeclarations()
     {
@@ -215,7 +216,10 @@ public sealed class RwFrameAnimationTests(TestPaths paths)
         Assert.Equal(rootKeys[0], rootKeys[1]);
         Assert.All(Assert.Single(sourceRoot.SecondChannels).FourComponentKeys,
             value => Assert.Equal(new Vector4(0, 0, 0, 1), value));
-        Assert.Equal(PluginReason, clump.NativePreviewUnsupportedReason);
+        Assert.Null(clump.NativePreviewUnsupportedReason);
+        var metadata = Assert.IsType<RwFreshPs2ClumpMetadata>(clump.FreshPs2Metadata);
+        Assert.True(metadata.HasInactiveFrameCatalog);
+        Assert.Equal(0x2C9BCBAFu, metadata.CatalogKey);
     }
 
     /// <summary>Builds a complete two-list declaration with a four-byte name and fixed field offsets for corruptions.</summary>

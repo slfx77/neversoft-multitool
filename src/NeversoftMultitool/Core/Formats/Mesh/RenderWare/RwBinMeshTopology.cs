@@ -14,7 +14,19 @@ internal static class RwBinMeshTopology
     /// <param name="cancellationToken">Cancels every source triangle and strip/list step before publication.</param>
     /// <returns>Whether every oriented triangle and material occurrence has an exact counterpart.</returns>
     internal static bool TryMap(RwGeometry geometry, [NotNullWhen(true)] out int[][]? corners,
-        out string? unsupportedReason, CancellationToken cancellationToken = default)
+        out string? unsupportedReason, CancellationToken cancellationToken = default) =>
+        TryMap(geometry, out corners, out unsupportedReason, false, cancellationToken);
+
+    /// <summary>Maps source-ordered corners under an explicitly admitted winding authority, retaining material and occurrence identity.</summary>
+    /// <param name="geometry">Original geometry with a retained BinMesh declaration.</param>
+    /// <param name="corners">One original-corner map per source batch, or null on refusal.</param>
+    /// <param name="unsupportedReason">A compatibility reason, or null when the complete topology matches.</param>
+    /// <param name="sourceWindingAuthority">Uses the original draw stream's winding only for an independently admitted native source program.
+    /// Material, vertex identity and repeated occurrence counts must still match exactly.</param>
+    /// <param name="cancellationToken">Cancels every source triangle and strip/list step before publication.</param>
+    /// <returns>Whether every triangle/material occurrence has an exact counterpart under the explicit winding authority.</returns>
+    internal static bool TryMap(RwGeometry geometry, [NotNullWhen(true)] out int[][]? corners,
+        out string? unsupportedReason, bool sourceWindingAuthority, CancellationToken cancellationToken)
     {
         corners = null;
         unsupportedReason = Mismatch;
@@ -24,7 +36,7 @@ internal static class RwBinMeshTopology
             return false;
         }
         var occurrences = new Dictionary<(int Material, int A, int B, int C), Queue<int>>();
-        if (!ReadOriginal(geometry, occurrences, out var remaining, cancellationToken))
+        if (!ReadOriginal(geometry, occurrences, out var remaining, sourceWindingAuthority, cancellationToken))
         {
             return false;
         }
@@ -34,7 +46,7 @@ internal static class RwBinMeshTopology
             cancellationToken.ThrowIfCancellationRequested();
             var mesh = source.Meshes[batch];
             if ((uint)mesh.MaterialIndex >= (uint)geometry.Materials.Length ||
-                !MapBatch(geometry, source.Flags, mesh, occurrences, out var batchCorners, cancellationToken))
+                !MapBatch(geometry, source.Flags, mesh, occurrences, out var batchCorners, sourceWindingAuthority, cancellationToken))
             {
                 return false;
             }
@@ -51,10 +63,10 @@ internal static class RwBinMeshTopology
         return true;
     }
 
-    /// <summary>Indexes original oriented triangle occurrences, excluding only repeated-index degenerates.</summary>
+    /// <summary>Indexes original triangle occurrences under the explicit winding authority, excluding only repeated-index degenerates.</summary>
     private static bool ReadOriginal(RwGeometry geometry,
         Dictionary<(int Material, int A, int B, int C), Queue<int>> occurrences, out int count,
-        CancellationToken cancellationToken)
+        bool sourceWindingAuthority, CancellationToken cancellationToken)
     {
         count = 0;
         for (var index = 0; index < geometry.Triangles.Length; index++)
@@ -71,7 +83,7 @@ internal static class RwBinMeshTopology
             {
                 continue;
             }
-            var key = Key(triangle.MaterialIndex, triangle.V0, triangle.V1, triangle.V2);
+            var key = Key(triangle.MaterialIndex, triangle.V0, triangle.V1, triangle.V2, sourceWindingAuthority);
             if (!occurrences.TryGetValue(key, out var queue))
             {
                 queue = new Queue<int>();
@@ -86,7 +98,7 @@ internal static class RwBinMeshTopology
     /// <summary>Consumes list triplets or parity-correct strip steps; degenerates still advance strip parity.</summary>
     private static bool MapBatch(RwGeometry geometry, uint flags, RwBinMeshBatch mesh,
         Dictionary<(int Material, int A, int B, int C), Queue<int>> occurrences,
-        [NotNullWhen(true)] out int[]? mapped, CancellationToken cancellationToken)
+        [NotNullWhen(true)] out int[]? mapped, bool sourceWindingAuthority, CancellationToken cancellationToken)
     {
         mapped = null;
         foreach (var index in mesh.Indices)
@@ -102,7 +114,7 @@ internal static class RwBinMeshTopology
         for (var index = 2; index < mesh.Indices.Count; index += step)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!AddTriangle(geometry, ReadTriangle(mesh, flags, index), occurrences, result))
+            if (!AddTriangle(geometry, ReadTriangle(mesh, flags, index), occurrences, result, sourceWindingAuthority))
             {
                 return false;
             }
@@ -119,39 +131,51 @@ internal static class RwBinMeshTopology
             mesh.Indices[index], mesh.MaterialIndex);
     }
 
-    /// <summary>Consumes exactly one matching original occurrence and preserves its cyclic source corner order.</summary>
+    /// <summary>Consumes exactly one matching original occurrence and maps every authored stream corner by original vertex identity.</summary>
     private static bool AddTriangle(RwGeometry geometry, RwTriangle source,
-        Dictionary<(int Material, int A, int B, int C), Queue<int>> occurrences, List<int> result)
+        Dictionary<(int Material, int A, int B, int C), Queue<int>> occurrences, List<int> result, bool sourceWindingAuthority)
     {
         if (Degenerate(source.V0, source.V1, source.V2))
         {
             return true;
         }
-        if (!occurrences.TryGetValue(Key(source.MaterialIndex, source.V0, source.V1, source.V2), out var queue) ||
+        if (!occurrences.TryGetValue(Key(source.MaterialIndex, source.V0, source.V1, source.V2, sourceWindingAuthority), out var queue) ||
             !queue.TryDequeue(out var original))
         {
             return false;
         }
         var triangle = geometry.Triangles[original];
-        var rotation = 0;
-        if (triangle.V0 != source.V0)
-        {
-            rotation = triangle.V1 == source.V0 ? 1 : 2;
-        }
-        result.Add(original * 3 + rotation);
-        result.Add(original * 3 + (rotation + 1) % 3);
-        result.Add(original * 3 + (rotation + 2) % 3);
+        result.Add(original * 3 + Corner(triangle, source.V0));
+        result.Add(original * 3 + Corner(triangle, source.V1));
+        result.Add(original * 3 + Corner(triangle, source.V2));
         return true;
     }
 
-    /// <summary>Uses cyclic rotation only, so an opposite winding never shares an occurrence key.</summary>
-    private static (int Material, int A, int B, int C) Key(int material, int a, int b, int c)
+    /// <summary>Ordinary matching permits only cyclic rotation; an explicit native draw stream may own winding while retaining identity and multiplicity.</summary>
+    private static (int Material, int A, int B, int C) Key(int material, int a, int b, int c, bool sourceWindingAuthority)
     {
+        if (sourceWindingAuthority)
+        {
+            if (a > b) { (a, b) = (b, a); }
+            if (b > c) { (b, c) = (c, b); }
+            if (a > b) { (a, b) = (b, a); }
+            return (material, a, b, c);
+        }
         if (a < b && a < c)
         {
             return (material, a, b, c);
         }
         return b < c ? (material, b, c, a) : (material, c, a, b);
+    }
+
+    /// <summary>Finds the exact original corner after occurrence matching; no attributes are merged by position.</summary>
+    private static int Corner(RwTriangle triangle, int vertex)
+    {
+        if (triangle.V0 == vertex)
+        {
+            return 0;
+        }
+        return triangle.V1 == vertex ? 1 : 2;
     }
 
     /// <summary>Identifies zero-area repeated-index strip connectors without treating arbitrary collinear geometry as disposable.</summary>
