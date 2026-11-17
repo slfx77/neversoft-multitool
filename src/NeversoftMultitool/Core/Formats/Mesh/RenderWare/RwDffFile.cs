@@ -147,6 +147,7 @@ public static class RwDffFile
     /// <summary>Check if data starts with RW_CLUMP chunk type (0x0010).</summary>
     public static bool IsDffFile(byte[] data)
     {
+        ArgumentNullException.ThrowIfNull(data);
         if (data.Length < 12)
         {
             return false;

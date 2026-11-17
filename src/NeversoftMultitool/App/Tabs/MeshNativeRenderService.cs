@@ -174,7 +174,9 @@ internal static class MeshNativeRenderService
     private static MeshPreviewResult PrepareAnimation(MeshFileEntry entry, MeshRenderOptions options, CancellationToken token)
     {
         if (!entry.IsRwDff)
+        {
             throw new NotSupportedException("--animation currently requires a supported original THPS3 DFF skin.");
+        }
         token.ThrowIfCancellationRequested();
         var animationPath = Path.GetFullPath(options.AnimationPath!);
         var animation = SkaFile.Parse(new FileSystemAssetSource(animationPath).ReadBytes());
@@ -192,10 +194,14 @@ internal static class MeshNativeRenderService
         var identity = MeshConverterTabFileConverter.GetNativeSourceIdentity(entry)
             ?? throw new NotSupportedException("The original DFF has no native source identity.");
         if (!DffSkinnedSceneAdapter.TryAdaptForNativePreview(document, identity, out var scene, out var reason, token))
+        {
             throw new NotSupportedException(reason);
+        }
         if (scene.Animations.Count != 1 || scene.Animations[0].DurationSeconds is not { } duration ||
             (options.AnimationTimeSeconds ?? 0) > duration)
+        {
             throw new ArgumentOutOfRangeException(nameof(options), "Animation time must be within the authored clip duration.");
+        }
         return new MeshPreviewResult(null, document.TriangleCount, document.VisibilityGroups.ToArray(), null, entry.FormatDisplay)
         {
             SharedScene = scene,

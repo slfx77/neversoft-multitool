@@ -50,6 +50,7 @@ public static class RwTxdFile
     {
         try
         {
+            ArgumentNullException.ThrowIfNull(data);
             if (data.Length < 12)
             {
                 return Ps2TexResult.Fail("File too small");

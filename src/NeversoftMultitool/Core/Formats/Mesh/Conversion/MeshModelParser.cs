@@ -30,6 +30,7 @@ public sealed class MeshModelParser : IModelParser
 
     public ModelDocument Parse(MeshImportRequest request)
     {
+        ArgumentNullException.ThrowIfNull(request);
         request.CancellationToken.ThrowIfCancellationRequested();
         var document = request.SourceKind switch
         {
@@ -3209,11 +3210,11 @@ public sealed class MeshModelParser : IModelParser
         if (domain == XbxMeshSkeletonDomain.ThawXen)
         {
             return request is
-                   {
-                       PreparedSkeletonIsExactThawXen: true,
-                       PreparedSkeletonIsExactLaterXen: false,
-                       PreparedSkeletonIsExactLaterPs3: false
-                   }
+            {
+                PreparedSkeletonIsExactThawXen: true,
+                PreparedSkeletonIsExactLaterXen: false,
+                PreparedSkeletonIsExactLaterPs3: false
+            }
                    && isXen
                 ? request.PreparedSkeleton
                 : null;
@@ -3222,11 +3223,11 @@ public sealed class MeshModelParser : IModelParser
         if (domain == XbxMeshSkeletonDomain.LaterXen)
         {
             return request is
-                   {
-                       PreparedSkeletonIsExactLaterXen: true,
-                       PreparedSkeletonIsExactThawXen: false,
-                       PreparedSkeletonIsExactLaterPs3: false
-                   }
+            {
+                PreparedSkeletonIsExactLaterXen: true,
+                PreparedSkeletonIsExactThawXen: false,
+                PreparedSkeletonIsExactLaterPs3: false
+            }
                    && isXen
                 ? request.PreparedSkeleton
                 : null;
@@ -3235,11 +3236,11 @@ public sealed class MeshModelParser : IModelParser
         if (domain == XbxMeshSkeletonDomain.LaterPs3)
         {
             return request is
-                   {
-                       PreparedSkeletonIsExactLaterPs3: true,
-                       PreparedSkeletonIsExactThawXen: false,
-                       PreparedSkeletonIsExactLaterXen: false
-                   }
+            {
+                PreparedSkeletonIsExactLaterPs3: true,
+                PreparedSkeletonIsExactThawXen: false,
+                PreparedSkeletonIsExactLaterXen: false
+            }
                    && isPs3
                 ? request.PreparedSkeleton
                 : null;
@@ -3248,11 +3249,11 @@ public sealed class MeshModelParser : IModelParser
         if (domain == XbxMeshSkeletonDomain.Psp)
         {
             return request is
-                   {
-                       PreparedSkeletonIsExactThawXen: false,
-                       PreparedSkeletonIsExactLaterXen: false,
-                       PreparedSkeletonIsExactLaterPs3: false
-                   }
+            {
+                PreparedSkeletonIsExactThawXen: false,
+                PreparedSkeletonIsExactLaterXen: false,
+                PreparedSkeletonIsExactLaterPs3: false
+            }
                    && SkeletonAssetLoader.IsExplicitPspMeshSkeletonFileName(sourceName)
                 ? request.PreparedSkeleton
                 : null;

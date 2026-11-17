@@ -798,35 +798,35 @@ internal static class DdmNeutralSceneAdapter
         foreach (var metadata in material.NativeMetadata.Cast<DdmBlendRenderMetadata>())
         {
             records.Add((JsonNode)new JsonObject
-                {
-                    ["kind"] = metadata.Kind,
-                    ["blendMode"] = metadata.BlendMode,
-                    ["drawOrder"] = metadata.DrawOrder,
-                    ["flags"] = metadata.Flags,
-                    ["psxTextureIndex"] = metadata.PsxTextureIndex,
-                    ["legacyFieldMeaning"] = "blendMode is flags; drawOrder is the PSX texture-name index, never draw priority",
-                    ["psxTextureFlags"] = metadata.PsxTextureFlags,
-                    ["sourceAlphaBits"] = metadata.SourceAlphaBits,
-                    ["sourceAlphaMode"] = metadata.SourceAlphaMode.ToString(),
-                    ["portableApproximation"] = metadata.PortableApproximation,
-                    ["detailIndex"] = metadata.TextureState?.DetailIndex,
-                    ["textureDeclarationUnresolved"] = metadata.TextureDeclarationUnresolved,
-                    ["detailName"] = metadata.TextureState?.DetailName,
-                    ["detailUvScale"] = metadata.TextureState?.DetailUvScale,
-                    ["detailDdsResolved"] = metadata.TextureState?.DetailDds is { Length: > 0 },
-                    ["clampU"] = metadata.TextureState?.ClampU,
-                    ["clampV"] = metadata.TextureState?.ClampV,
-                    ["linearMipFilter"] = metadata.TextureState?.LinearMipFilter,
-                    ["sourcePolygonOffsetFactor"] = metadata.TextureState?.PolygonOffsetFactor,
-                    ["sourcePolygonOffsetUnits"] = metadata.TextureState?.PolygonOffsetUnits,
-                    ["sourceSphereCenter"] = new JsonArray(metadata.SourceSphereCenter.X, metadata.SourceSphereCenter.Y, metadata.SourceSphereCenter.Z),
-                    ["sourceSphereRadius"] = metadata.SourceSphereRadius,
-                    ["textureName"] = metadata.TextureName,
-                    ["diffuseR"] = metadata.DiffuseR,
-                    ["diffuseG"] = metadata.DiffuseG,
-                    ["diffuseB"] = metadata.DiffuseB,
-                    ["diffuseA"] = metadata.DiffuseA
-                });
+            {
+                ["kind"] = metadata.Kind,
+                ["blendMode"] = metadata.BlendMode,
+                ["drawOrder"] = metadata.DrawOrder,
+                ["flags"] = metadata.Flags,
+                ["psxTextureIndex"] = metadata.PsxTextureIndex,
+                ["legacyFieldMeaning"] = "blendMode is flags; drawOrder is the PSX texture-name index, never draw priority",
+                ["psxTextureFlags"] = metadata.PsxTextureFlags,
+                ["sourceAlphaBits"] = metadata.SourceAlphaBits,
+                ["sourceAlphaMode"] = metadata.SourceAlphaMode.ToString(),
+                ["portableApproximation"] = metadata.PortableApproximation,
+                ["detailIndex"] = metadata.TextureState?.DetailIndex,
+                ["textureDeclarationUnresolved"] = metadata.TextureDeclarationUnresolved,
+                ["detailName"] = metadata.TextureState?.DetailName,
+                ["detailUvScale"] = metadata.TextureState?.DetailUvScale,
+                ["detailDdsResolved"] = metadata.TextureState?.DetailDds is { Length: > 0 },
+                ["clampU"] = metadata.TextureState?.ClampU,
+                ["clampV"] = metadata.TextureState?.ClampV,
+                ["linearMipFilter"] = metadata.TextureState?.LinearMipFilter,
+                ["sourcePolygonOffsetFactor"] = metadata.TextureState?.PolygonOffsetFactor,
+                ["sourcePolygonOffsetUnits"] = metadata.TextureState?.PolygonOffsetUnits,
+                ["sourceSphereCenter"] = new JsonArray(metadata.SourceSphereCenter.X, metadata.SourceSphereCenter.Y, metadata.SourceSphereCenter.Z),
+                ["sourceSphereRadius"] = metadata.SourceSphereRadius,
+                ["textureName"] = metadata.TextureName,
+                ["diffuseR"] = metadata.DiffuseR,
+                ["diffuseG"] = metadata.DiffuseG,
+                ["diffuseB"] = metadata.DiffuseB,
+                ["diffuseA"] = metadata.DiffuseA
+            });
         }
         return SceneJson.Serialize(new JsonObject { ["neversoftDdmBlend"] = new JsonObject { ["version"] = 2, ["records"] = records } });
     }

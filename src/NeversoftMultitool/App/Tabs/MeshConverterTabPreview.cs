@@ -151,8 +151,11 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(expectedEntry);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         source = null;
-        if (_current is not { Published: true, NativeShown: true, IsLevel: false, WorldSource: null,
-                FallbackTask: null, NativeFailure: null } request || !IsCurrent(request) ||
+        if (_current is not
+            {
+                Published: true, NativeShown: true, IsLevel: false, WorldSource: null,
+                FallbackTask: null, NativeFailure: null
+            } request || !IsCurrent(request) ||
             !ReferenceEquals(request.Entry, expectedEntry) || _native is null || _nativeHost is null ||
             request.Result is not { SharedScene: { } document, NativeWorldCandidate: false } result ||
             expectedEntry.SourceLifetime is not { } originalSource || expectedEntry.IsLevelContent ||
@@ -166,7 +169,10 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         var surfaceClock = PsxNativeColourPulse.HasPresentationClock(document);
         var dffAnimation = expectedEntry.IsRwDff && result.SourceDocument?.NativeSource is
             RenderWareDffNativeSource { SkaAnimations.Count: > 0 };
-        if (document.Animations.Count != 0 && !surfaceClock && !dffAnimation) return false;
+        if (document.Animations.Count != 0 && !surfaceClock && !dffAnimation)
+        {
+            return false;
+        }
 
         var state = _nativeHost.View.Snapshot;
         if (state.State != NativeSceneViewState.Presented || !state.CanCapture || !state.IsSourceCurrent ||

@@ -120,8 +120,10 @@ internal static class DffSkinnedSceneAdapter
             var bone = skeleton.Bones[index];
             var extras = string.Create(CultureInfo.InvariantCulture, $"{{\"neversoftNativeBoneId\":{bone.NativeChecksum}}}");
             if (document.Animations.Count == 0)
+            {
                 nodes[firstJoint + index] = new SceneNode(bone.Name, bone.LocalTransform, children[index + 1],
                     extrasJson: extras);
+            }
             else
             {
                 // THPS3 replaces the complete Q/T slots. Preserve rest exactly without decomposing scale or shear.
