@@ -12,6 +12,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class SkinnedDffNativePreviewTests(TestPaths paths)
 {
     private static readonly int[] ExpectedJoints = [2, 3];
+    private static readonly int[] DeepAtomicFrames = [0, 1, 2, 0];
     private const string Identity = "archive.pre::characters/skater.skn#2";
     private const string BuildName = "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)";
 
@@ -130,6 +131,138 @@ public sealed class SkinnedDffNativePreviewTests(TestPaths paths)
         AssertRejected(source);
     }
 
+    /// <summary>The merged identity mesh cannot qualify when an original atomic or ancestor has a dropped transform.</summary>
+    /// <param name="variant">Selects an exact authored transform or a second atomic with distinct placement.</param>
+    [Theory]
+    [InlineData("translation")]
+    [InlineData("rotation")]
+    [InlineData("scale")]
+    [InlineData("tiny-translation")]
+    [InlineData("nonfinite")]
+    [InlineData("ancestor")]
+    [InlineData("canceling-ancestor")]
+    [InlineData("second-atomic")]
+    public void DroppedOriginalFrameTransformsKeepCompatibility(string variant)
+    {
+        var transform = variant switch
+        {
+            "rotation" => Matrix4x4.CreateRotationZ(MathF.PI / 2),
+            "scale" => Matrix4x4.CreateScale(1, 2, 1),
+            "tiny-translation" => Matrix4x4.CreateTranslation(float.Epsilon, 0, 0),
+            "nonfinite" => Matrix4x4.CreateTranslation(float.NaN, 0, 0),
+            _ => Matrix4x4.CreateTranslation(1, 0, 0)
+        };
+        RwFrame[] frames = [Frame(transform)];
+        int[] atomicFrames = [0];
+        if (variant is "ancestor" or "canceling-ancestor")
+        {
+            var child = variant == "ancestor" ? Matrix4x4.Identity : Matrix4x4.CreateTranslation(-1, 0, 0);
+            frames = [Frame(transform), Frame(child, 0)];
+            atomicFrames = [1];
+        }
+        else if (variant == "second-atomic")
+        {
+            frames = [Frame(Matrix4x4.Identity), Frame(transform)];
+            atomicFrames = [0, 1];
+        }
+        var source = PrepareFrameSource(frames, atomicFrames);
+        var before = frames.ToArray();
+        Assert.Equal(Matrix4x4.Identity, Assert.Single(source.Nodes).Transform);
+
+        AssertFrameRejected(source);
+
+        Assert.Equal(before, frames);
+    }
+
+    /// <summary>Invalid frame references and identity cycles cannot disappear through the skinned writer's merged mesh.</summary>
+    /// <param name="variant">Selects independently supplied invalid source ancestry.</param>
+    [Theory]
+    [InlineData("negative-atomic")]
+    [InlineData("outside-atomic")]
+    [InlineData("negative-parent")]
+    [InlineData("outside-parent")]
+    [InlineData("self-cycle")]
+    [InlineData("cycle")]
+    [InlineData("empty")]
+    [InlineData("missing-frame")]
+    public void MalformedOriginalFrameAncestryKeepsCompatibility(string variant)
+    {
+        RwFrame[] frames = variant switch
+        {
+            "negative-parent" => [Frame(Matrix4x4.Identity, -2)],
+            "outside-parent" => [Frame(Matrix4x4.Identity, 1)],
+            "self-cycle" => [Frame(Matrix4x4.Identity, 0)],
+            "cycle" => [Frame(Matrix4x4.Identity, 1), Frame(Matrix4x4.Identity, 0)],
+            "empty" => [],
+            "missing-frame" => [null!],
+            _ => [Frame(Matrix4x4.Identity)]
+        };
+        var atomicFrame = variant switch
+        {
+            "negative-atomic" => -1,
+            "outside-atomic" => 1,
+            _ => 0
+        };
+
+        AssertFrameRejected(PrepareFrameSource(frames, [atomicFrame]));
+    }
+
+    /// <summary>Exact identity ancestry preserves admission, shared parents and every merged atomic occurrence.</summary>
+    /// <param name="variant">Selects a single root, shared ancestry, forward parent or unreferenced unsupported frames.</param>
+    [Theory]
+    [InlineData("single")]
+    [InlineData("shared-parent")]
+    [InlineData("forward-parent")]
+    [InlineData("unreferenced")]
+    public void ReferencedIdentityFramesRemainAdmitted(string variant)
+    {
+        RwFrame[] frames = [Frame(Matrix4x4.Identity)];
+        int[] atomicFrames = [0];
+        if (variant == "shared-parent")
+        {
+            frames = [Frame(Matrix4x4.Identity), Frame(Matrix4x4.Identity, 0), Frame(Matrix4x4.Identity, 0)];
+            atomicFrames = [1, 2, 1];
+        }
+        else if (variant == "forward-parent")
+        {
+            frames = [Frame(Matrix4x4.Identity, 1), Frame(Matrix4x4.Identity)];
+        }
+        else if (variant == "unreferenced")
+        {
+            frames = [Frame(Matrix4x4.Identity), Frame(Matrix4x4.CreateTranslation(5, 0, 0)), Frame(Matrix4x4.Identity, 2)];
+        }
+        var source = PrepareFrameSource(frames, atomicFrames);
+
+        Assert.True(DffSkinnedSceneAdapter.TryAdaptForNativePreview(source, Identity, out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
+
+        Assert.Null(reason);
+        Assert.NotNull(scene);
+        Assert.Equal(atomicFrames.Length, Assert.Single(scene.Meshes).Primitives.Count);
+        Assert.Equal(source.Skeletons[0].Bones.Select(static bone => bone.InverseBindMatrix), Assert.Single(scene.Skins).InverseBindMatrices);
+    }
+
+    /// <summary>A long shared identity chain is accepted without a recursion-depth limit or altering original parents.</summary>
+    [Fact]
+    public void DeepSharedFrameAncestryRemainsAdmitted()
+    {
+        const int count = 4096;
+        var frames = new RwFrame[count];
+        for (var index = 0; index < count; index++)
+        {
+            TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
+            frames[index] = Frame(Matrix4x4.Identity, index + 1 < count ? index + 1 : -1);
+        }
+        var source = PrepareFrameSource(frames, DeepAtomicFrames);
+
+        Assert.True(DffSkinnedSceneAdapter.TryAdaptForNativePreview(source, Identity, out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
+
+        Assert.NotNull(scene);
+        Assert.Equal(4, Assert.Single(scene.Meshes).Primitives.Count);
+        Assert.Equal(Enumerable.Range(1, count - 1).Append(-1), frames.Select(static frame => frame.ParentIndex));
+    }
+
     /// <summary>A source with short joint rows cannot qualify through the writer's Single(0) compatibility repair.</summary>
     [Fact]
     public void ShortOriginalRowsRemainCompatibilityAfterWriterRepair()
@@ -237,6 +370,50 @@ public sealed class SkinnedDffNativePreviewTests(TestPaths paths)
             AssertNear(expected, actual[corner++]);
         }
         Assert.Equal(actual.Length, corner);
+    }
+
+    /// <summary>Builds an authored frame without applying compatibility normalization.</summary>
+    /// <param name="transform">The exact source local matrix.</param>
+    /// <param name="parent">The original parent index, including malformed values used by refusal tests.</param>
+    /// <returns>A caller-owned source frame.</returns>
+    private static RwFrame Frame(Matrix4x4 transform, int parent = -1) => new()
+    {
+        LocalTransform = transform,
+        ParentIndex = parent,
+        Flags = 0
+    };
+
+    /// <summary>Uses the real skin normalization path with original geometry and explicit atomic-to-frame bindings.</summary>
+    /// <param name="frames">Borrowed original frames, deliberately including malformed ancestry in refusal cases.</param>
+    /// <param name="atomicFrames">Source frame indices for otherwise identical original skin occurrences.</param>
+    /// <returns>The actual prepared identity-mesh document retaining the supplied source declarations.</returns>
+    private static ModelDocument PrepareFrameSource(RwFrame[] frames, int[] atomicFrames)
+    {
+        var original = RwDffFile.Parse(SkinnedDffFixture.Build());
+        var atomic = Assert.Single(original.Atomics);
+        return SkinnedDffFixture.Prepare(new RwDffClump
+        {
+            NativePreviewUnsupportedReason = original.NativePreviewUnsupportedReason,
+            Frames = frames,
+            Geometries = original.Geometries,
+            Atomics = atomicFrames.Select(index => new RwAtomic
+            {
+                FrameIndex = index,
+                GeometryIndex = atomic.GeometryIndex,
+                Flags = atomic.Flags,
+                SkinData = atomic.SkinData
+            }).ToArray()
+        });
+    }
+
+    /// <summary>Requires the actual adapter to refuse the original frame domain without publishing any scene.</summary>
+    /// <param name="source">The normalized document retaining its original atomic frame declarations.</param>
+    private static void AssertFrameRejected(ModelDocument source)
+    {
+        Assert.False(DffSkinnedSceneAdapter.TryAdaptForNativePreview(source, Identity,
+            out var scene, out var reason, TestContext.Current.CancellationToken));
+        Assert.Null(scene);
+        Assert.Contains("frame", reason, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Requires a reasoned complete refusal without a partially published scene.</summary>

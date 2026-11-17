@@ -295,3 +295,36 @@ Static Ghidra progress:
 - The retained final palette closes the live-capture requirement after the
   parser reproduced the Q-key runtime linearization shown by
   `debug_runtime_qblob.json`.
+
+## Skinned DFF frame admission correction (2026-11-16)
+
+`RwGeometryWriter.PopulateRwDffSkinned` merges atomic geometry into one identity
+mesh; it does not apply original atomic frame ancestry. `DffSkinSourceAdmission`
+therefore now requires exact identity local matrices along every referenced
+frame chain, terminating at parent `-1`. Missing/out-of-range frames, other
+negative parents and cycles retain compatibility. Nonidentity locals remain
+unsupported even when their composition could cancel; no epsilon, matrix
+normalization or palette change is introduced. Unreferenced frames do not
+participate in this check.
+
+The iterative check marks and memoizes ancestry, taking O(F + A) time and O(F)
+scratch bytes for F source frames and A atomics, with cancellation before state
+allocation and at every atomic/ancestry step. It does not mutate source arrays,
+recurse or perform external I/O. Focused adapter cases cover direct/ancestor
+transforms (including subnormal and nonfinite values), malformed/cyclic links,
+multiple atomics, shared/forward identity ancestry and a 4096-frame chain;
+the existing cancellation and original-plugin refusals remain in place.
+Full portable/Windows/test compilation passed November 17 in 36m04.12s. All
+67 focused cases passed with no skips, including 21 new frame cases, and four
+source/PDB checks matched. One new fixture-only nested-conditional warning was
+corrected afterward. The test-only Full rebuild passed in 5m42.43s, all 67
+cases passed again with no skips, and all four source/PDB checks matched.
+Production code and the corrected fixture have no new diagnostics. Six
+formatting warnings in unchanged test lines remain.
+
+The bounded selected-state observation in
+`TestOutput/dff-original-plugins-20261114/binding-setup/BINDING-NOTES.txt` section
+11 confirms a draw reads the cached matrix at frame `+0x50`, separately from the
+skin palette. It does not establish general frame-animation replacement or
+close custom material/geometry obligations. This correction prevents silently
+dropped transforms; it does not admit original THPS3 native rendering.

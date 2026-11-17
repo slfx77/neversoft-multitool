@@ -8,13 +8,17 @@ internal static class DffSkinSourceAdmission
 {
     private static readonly Matrix4x4 CoordinateRoot = new(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
 
-    /// <summary>Matches complete original palette and per-corner domains to the existing prepared document.</summary>
+    /// <summary>Matches original frame ancestry, palette and per-corner domains to the existing prepared document.</summary>
     /// <param name="document">The prepared document with one merged mesh and one unchanged palette.</param>
     /// <param name="clump">Original atomic occurrences, geometry and padded-RwMatrix skin declarations.</param>
-    /// <param name="token">Cancels palette, vertex and triangle traversal.</param>
+    /// <param name="token">Cancels frame ancestry, palette, vertex and triangle traversal.</param>
     /// <returns>The reason to preserve compatibility, or null when every source domain is represented.</returns>
     internal static string? Check(ModelDocument document, RwDffClump clump, CancellationToken token)
     {
+        if (!AtomicFramesAreIdentity(clump, token))
+        {
+            return "Original DFF atomic frame transforms or unresolved ancestry retain compatibility.";
+        }
         var materialOffsets = new int[clump.Geometries.Length];
         var materialCount = 0;
         for (var index = 0; index < clump.Geometries.Length; index++)
@@ -62,6 +66,56 @@ internal static class DffSkinSourceAdmission
             return "Changed original DFF primitive occurrences retain compatibility.";
         }
         return null;
+    }
+
+    /// <summary>Refuses frame transforms omitted by the writer's single identity mesh and separate palette root.</summary>
+    /// <param name="clump">Borrowed original atomics and frames; only referenced ancestry is examined.</param>
+    /// <param name="token">Cancels before allocating state, at each atomic and at each ancestry step.</param>
+    /// <returns>Whether every referenced frame has an exact identity local transform and reaches parent -1 without a cycle.</returns>
+    /// <remarks>Nonidentity locals are not composed, normalized or accepted through approximate cancellation.
+    /// Each newly reached frame is expanded once and marked complete once; cached ancestry costs constant work per atomic.
+    /// Total cost is O(F + A) time and O(F) scratch bytes for F source frames and A atomics,
+    /// without recursion, source mutation or external I/O.</remarks>
+    private static bool AtomicFramesAreIdentity(RwDffClump clump, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var states = new byte[clump.Frames.Length]; // 0: unseen; 1: current chain; 2: identity ancestry proved.
+        foreach (var atomic in clump.Atomics)
+        {
+            token.ThrowIfCancellationRequested();
+            if (atomic is null || (uint)atomic.FrameIndex >= (uint)clump.Frames.Length)
+            {
+                return false;
+            }
+            var frameIndex = atomic.FrameIndex;
+            while (frameIndex != -1)
+            {
+                token.ThrowIfCancellationRequested();
+                if ((uint)frameIndex >= (uint)clump.Frames.Length || states[frameIndex] == 1)
+                {
+                    return false;
+                }
+                if (states[frameIndex] == 2)
+                {
+                    break;
+                }
+                var frame = clump.Frames[frameIndex];
+                if (frame is null || frame.LocalTransform != Matrix4x4.Identity)
+                {
+                    return false;
+                }
+                states[frameIndex] = 1;
+                frameIndex = frame.ParentIndex;
+            }
+            frameIndex = atomic.FrameIndex;
+            while (frameIndex != -1 && states[frameIndex] == 1)
+            {
+                token.ThrowIfCancellationRequested();
+                states[frameIndex] = 2;
+                frameIndex = clump.Frames[frameIndex].ParentIndex;
+            }
+        }
+        return true;
     }
 
     /// <summary>Verifies HAnim order and the existing bind construction without replacing singular matrices or source identities.</summary>
