@@ -49,7 +49,7 @@ internal static class RwDffDataSections
         }
         if (structSize != requiredStructSize)
         {
-            nativePreviewUnsupportedReason ??= "The DFF material-list struct extent contains unrepresented declarations.";
+            nativePreviewUnsupportedReason = "The DFF material-list struct extent contains unrepresented declarations.";
         }
         for (var index = 0; index < numMaterials; index++)
         {

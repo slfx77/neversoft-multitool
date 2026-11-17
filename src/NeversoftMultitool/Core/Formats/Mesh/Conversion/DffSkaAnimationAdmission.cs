@@ -17,7 +17,9 @@ internal static class DffSkaAnimationAdmission
     internal static string? Check(ModelDocument document, RenderWareDffNativeSource source, CancellationToken token)
     {
         if (source.SkaAnimations.Count != document.Animations.Count)
+        {
             return "DFF native animation requires every selected original SKA clip.";
+        }
         for (var clipIndex = 0; clipIndex < source.SkaAnimations.Count; clipIndex++)
         {
             token.ThrowIfCancellationRequested();
@@ -30,7 +32,9 @@ internal static class DffSkaAnimationAdmission
                 !float.IsFinite(original.Duration) || original.Duration <= 0 ||
                 original.BoneTracks.Length != document.Skeletons[0].Bones.Count ||
                 clip.Name != name || clip.MorphChannel is not null || clip.NativePspPose is not null)
+            {
                 return "DFF native animation requires a complete THPS3 rpHAnim clip without unrepresented events.";
+            }
 
             var remaining = new Dictionary<(int Bone, ModelAnimationProperty Property), ModelAnimationChannel>();
             foreach (var channel in clip.Channels)
@@ -40,31 +44,43 @@ internal static class DffSkaAnimationAdmission
                     channel.Property is not (ModelAnimationProperty.Rotation or ModelAnimationProperty.Translation) ||
                     channel.Interpolation != ModelAnimationInterpolation.Linear ||
                     !remaining.TryAdd((channel.BoneIndex, channel.Property), channel))
+                {
                     return "DFF native animation contains an unsupported or duplicate transform channel.";
+                }
             }
             for (var bone = 0; bone < original.BoneTracks.Length; bone++)
             {
                 token.ThrowIfCancellationRequested();
                 var track = original.BoneTracks[bone];
                 if (track.BoneIndex != bone || track.TranslationKeys.Length == 0)
+                {
                     return "DFF native animation requires original ordered tracks and authored translations.";
+                }
                 if (track.RotationKeys.Length == 0)
                 {
                     // The original runtime has an implicit identity root Q, never a bind-rotation approximation.
                     var rootSlot = document.Skeletons[0].Bones[0].LocalTransform;
                     rootSlot.Translation = Vector3.Zero;
                     if (bone != 0 || rootSlot != Matrix4x4.Identity)
+                    {
                         return "DFF native animation has an unrepresented implicit rotation.";
+                    }
                 }
                 else if (!remaining.Remove((bone, ModelAnimationProperty.Rotation), out var rotation) ||
                          !RotationMatches(track.RotationKeys, rotation, original.Duration, token))
+                {
                     return "DFF native animation must preserve every original rotation key.";
+                }
                 if (!remaining.Remove((bone, ModelAnimationProperty.Translation), out var translation) ||
                     !TranslationMatches(track.TranslationKeys, translation, original.Duration, token))
+                {
                     return "DFF native animation must preserve every original translation key.";
+                }
             }
             if (remaining.Count != 0)
+            {
                 return "DFF native animation contains channels absent from the original SKA.";
+            }
         }
         return null;
     }
@@ -101,7 +117,9 @@ internal static class DffSkaAnimationAdmission
             (uint)clipIndex >= (uint)scene.Animations.Count || scene.Animations.Count != source.Animations.Count ||
             DffSkinnedSceneAdapter.UnsupportedReason(source, CancellationToken.None,
                 sourceCoordinateRoot: DffPs2SkinSceneAdapter.UsesNativeRoute(scene)) is not null)
+        {
             return false;
+        }
         var clip = scene.Animations[clipIndex];
         var original = ((RenderWareDffNativeSource)source.NativeSource!).SkaAnimations[clipIndex];
         var channels = source.Animations[clipIndex].Channels;
@@ -110,7 +128,9 @@ internal static class DffSkaAnimationAdmission
             clip.MorphTracks.Count != 0 || clip.MatrixTracks.Count != 0 || clip.TransformBases.Count != 0 ||
             clip.PropertyTracks.Count != 0 || clip.MorphTargetTracks.Count != 0 || clip.EulerRotationTracks.Count != 0 ||
             clip.Clock is not null || clip.Events.Count != 0 || clip.SourcePolicy is not null)
+        {
             return false;
+        }
         var joints = scene.Skins[0].JointNodeIndices;
         for (var index = 0; index < channels.Count; index++)
         {
@@ -122,7 +142,9 @@ internal static class DffSkaAnimationAdmission
                 actual.Interpolation != SceneInterpolation.Linear || actual.Clock is not null ||
                 actual.State != SceneAnimationChannelState.Keyed ||
                 !expected.Times.SequenceEqual(actual.Times) || !expected.Values.SequenceEqual(actual.Values))
+            {
                 return false;
+            }
         }
         return true;
     }
@@ -130,19 +152,31 @@ internal static class DffSkaAnimationAdmission
     private static bool RotationMatches(SkaRotationKey[] keys, ModelAnimationChannel channel, float duration,
         CancellationToken token)
     {
-        if (channel.Times.Length != keys.Length || channel.Values.Length != checked(keys.Length * 4)) return false;
+        if (channel.Times.Length != keys.Length || channel.Values.Length != checked(keys.Length * 4))
+        {
+            return false;
+        }
         var previous = Quaternion.Identity;
         for (var index = 0; index < keys.Length; index++)
         {
             token.ThrowIfCancellationRequested();
             var key = keys[index];
-            if (!TimeMatches(key.Time, channel.Times, index, duration)) return false;
+            if (!TimeMatches(key.Time, channel.Times, index, duration))
+            {
+                return false;
+            }
             var value = Quaternion.Conjugate(Quaternion.Normalize(key.Rotation));
             var dot = value.X * previous.X + value.Y * previous.Y + value.Z * previous.Z + value.W * previous.W;
-            if (index > 0 && dot < 0) value = -value;
+            if (index > 0 && dot < 0)
+            {
+                value = -value;
+            }
             var offset = index * 4;
             if (!Same(value.X, channel.Values[offset]) || !Same(value.Y, channel.Values[offset + 1]) ||
-                !Same(value.Z, channel.Values[offset + 2]) || !Same(value.W, channel.Values[offset + 3])) return false;
+                !Same(value.Z, channel.Values[offset + 2]) || !Same(value.W, channel.Values[offset + 3]))
+            {
+                return false;
+            }
             previous = value;
         }
         return true;
@@ -151,15 +185,24 @@ internal static class DffSkaAnimationAdmission
     private static bool TranslationMatches(SkaTranslationKey[] keys, ModelAnimationChannel channel, float duration,
         CancellationToken token)
     {
-        if (channel.Times.Length != keys.Length || channel.Values.Length != checked(keys.Length * 3)) return false;
+        if (channel.Times.Length != keys.Length || channel.Values.Length != checked(keys.Length * 3))
+        {
+            return false;
+        }
         for (var index = 0; index < keys.Length; index++)
         {
             token.ThrowIfCancellationRequested();
             var key = keys[index];
-            if (!TimeMatches(key.Time, channel.Times, index, duration)) return false;
+            if (!TimeMatches(key.Time, channel.Times, index, duration))
+            {
+                return false;
+            }
             var offset = index * 3;
             if (!Same(key.Translation.X, channel.Values[offset]) || !Same(key.Translation.Y, channel.Values[offset + 1]) ||
-                !Same(key.Translation.Z, channel.Values[offset + 2])) return false;
+                !Same(key.Translation.Z, channel.Values[offset + 2]))
+            {
+                return false;
+            }
         }
         return true;
     }

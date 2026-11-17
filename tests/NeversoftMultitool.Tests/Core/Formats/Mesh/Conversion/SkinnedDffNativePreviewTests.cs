@@ -271,13 +271,17 @@ public sealed class SkinnedDffNativePreviewTests(TestPaths paths)
         var skin = original.Atomics[0].SkinData!;
         var shortSkin = new RwSkinData
         {
-            NumBones = skin.NumBones, NumVertices = skin.NumVertices, Bones = skin.Bones,
-            BoneIndices = skin.BoneIndices[..4], BoneWeights = skin.BoneWeights
+            NumBones = skin.NumBones,
+            NumVertices = skin.NumVertices,
+            Bones = skin.Bones,
+            BoneIndices = skin.BoneIndices[..4],
+            BoneWeights = skin.BoneWeights
         };
         var clump = new RwDffClump
         {
             NativePreviewUnsupportedReason = original.NativePreviewUnsupportedReason,
-            Frames = original.Frames, Geometries = original.Geometries,
+            Frames = original.Frames,
+            Geometries = original.Geometries,
             Atomics = [new RwAtomic { FrameIndex = 0, GeometryIndex = 0, Flags = original.Atomics[0].Flags, SkinData = shortSkin }]
         };
         var prepared = SkinnedDffFixture.Prepare(clump);
@@ -329,7 +333,9 @@ public sealed class SkinnedDffNativePreviewTests(TestPaths paths)
     {
         var generic = new ModelDocument
         {
-            Name = source.Name, SourceKind = ModelSourceKind.Generic, PreserveVertexNormals = source.PreserveVertexNormals
+            Name = source.Name,
+            SourceKind = ModelSourceKind.Generic,
+            PreserveVertexNormals = source.PreserveVertexNormals
         };
         generic.Scenes.AddRange(source.Scenes);
         generic.Nodes.AddRange(source.Nodes);

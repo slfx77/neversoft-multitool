@@ -824,6 +824,8 @@ internal static class MeshCompanionResolver
     /// and fingerprint every original companion byte during the complete capture.
     /// This path does not merge an _o archive; existing eager base/_o helpers remain unchanged.
     /// </remarks>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
+        Justification = "Create consumes and retires the input on every path; Execute retires the returned cache in finally. Both retain failed cleanup owners on the propagated exception for retry.")]
     internal static TResult WithDdxCompanion<TResult>(AssetSource source, string stem,
         Func<IReadOnlyDictionary<string, byte[]>?, TResult> operation, string? explicitPath = null,
         CancellationToken cancellationToken = default)

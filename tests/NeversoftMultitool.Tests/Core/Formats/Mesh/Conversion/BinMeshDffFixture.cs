@@ -106,7 +106,9 @@ internal static class BinMeshDffFixture
     {
         var document = new ModelDocument
         {
-            Name = "binmesh", SourceKind = ModelSourceKind.RenderWareDff, PreserveVertexNormals = true,
+            Name = "binmesh",
+            SourceKind = ModelSourceKind.RenderWareDff,
+            PreserveVertexNormals = true,
             NativeSource = new RenderWareDffNativeSource(clump, null)
         };
         RwGeometryWriter.PopulateRwDff(document, clump, null);
