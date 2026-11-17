@@ -46,6 +46,8 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
     private bool _disposed;
     private bool _galleryDisposed;
     private Task? _disposal;
+    private Task? _thumbnailRefresh;
+    private double _thumbnailScale = 1;
 
     /// <summary>Attaches retained native controls without enumerating bank children or opening media.</summary>
     /// <param name="gallery">The Shared list and thumbnail view.</param>
@@ -78,6 +80,7 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
                 && ReferenceEquals(audio, current));
         gallery.PreviewFocusChanged += OnPreviewFocusChanged;
         gallery.ThumbnailRequested += OnThumbnailRequested;
+        gallery.ThumbnailScaleChanged += OnThumbnailScaleChanged;
         gallery.ItemContextRequested += OnContextRequested;
         toolbar.SearchChanged += OnSearchChanged;
         _types.Changed += OnSearchChanged;
@@ -167,38 +170,13 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
             return;
         }
         source.Snapshot.CancellationToken.ThrowIfCancellationRequested();
-        var decoders = _decoders ?? throw new InvalidOperationException("Audio browser services have not been configured.");
         var checks = CreateChecks(source, entries);
-        MediaInputLease? lease = null;
-        AudioBrowserThumbnailProducer? producer = null;
-        ThumbnailLoader<IListEntry>? loader = null;
-        try
-        {
-            lease = source.AcquireLease();
-            producer = new AudioBrowserThumbnailProducer(source, _cache, decoders);
-            var scale = _gallery.XamlRoot?.RasterizationScale ?? 1;
-            var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale), 1, 1024);
-            loader = new ThumbnailLoader<IListEntry>(_gallery.DispatcherQueue, pixels, scale);
-        }
-        catch (Exception failure)
-        {
-            List<IAsyncDisposable> owners = [];
-            if (loader is not null) { owners.Add(loader); }
-            if (producer is not null) { owners.Add(producer); }
-            if (lease is not null) { owners.Add(lease); }
-            var retiring = _retiring.Own(new MediaInputOwner([.. owners]));
-            try { await RetireOwnersAsync(retiring); }
-            catch (Exception cleanup) { throw new AggregateException(failure, cleanup); }
-            throw;
-        }
-        _owner = new MediaInputOwner(loader, producer, lease);
-        _loader = loader;
+        await CreateThumbnailOwnerAsync(source);
         _source = source;
         _checks = checks;
         _parents = entries;
         try
         {
-            loader.BeginContentSession(producer.Produce, source.Snapshot.CancellationToken);
             foreach (var parent in entries)
             {
                 parent.PropertyChanged += OnParentChanged;
@@ -214,6 +192,138 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
             try { await ClearCoreAsync(); }
             catch (Exception cleanup) { throw new AggregateException(failure, cleanup); }
             throw;
+        }
+    }
+
+    /// <summary>Creates bounded artwork workers only after the previous readers, producer and source lease drain.</summary>
+    /// <param name="source">The exact retained audio source.</param>
+    /// <returns>Completion after ownership and the source callback are registered.</returns>
+    private async Task CreateThumbnailOwnerAsync(ExploreSourceLifetime source)
+    {
+        source.Snapshot.CancellationToken.ThrowIfCancellationRequested();
+        var decoders = _decoders ?? throw new InvalidOperationException("Audio browser services have not been configured.");
+        MediaInputLease? lease = null;
+        AudioBrowserThumbnailProducer? producer = null;
+        ThumbnailLoader<IListEntry>? loader = null;
+        try
+        {
+            lease = source.AcquireLease();
+            producer = new AudioBrowserThumbnailProducer(source, _cache, decoders);
+            var scale = _gallery.ThumbnailScale;
+            var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale), 1, 1024);
+            loader = new ThumbnailLoader<IListEntry>(_gallery.DispatcherQueue, pixels, scale);
+            _thumbnailScale = scale;
+        }
+        catch (Exception failure)
+        {
+            List<IAsyncDisposable> owners = [];
+            if (loader is not null) { owners.Add(loader); }
+            if (producer is not null) { owners.Add(producer); }
+            if (lease is not null) { owners.Add(lease); }
+            var retiring = _retiring.Own(new MediaInputOwner([.. owners]));
+            try { await RetireOwnersAsync(retiring); }
+            catch (Exception cleanup) { throw new AggregateException(failure, cleanup); }
+            throw;
+        }
+        _owner = new MediaInputOwner(loader, producer, lease);
+        _loader = loader;
+        try
+        {
+            loader.BeginContentSession(producer.Produce, source.Snapshot.CancellationToken);
+        }
+        catch (Exception failure)
+        {
+            var retiring = _retiring.Own(_owner);
+            _owner = null;
+            _loader = null;
+            try { await RetireOwnersAsync(retiring); }
+            catch (Exception cleanup) { throw new AggregateException(failure, cleanup); }
+            throw;
+        }
+    }
+
+    /// <summary>Coalesces display-scale changes through one observed thumbnail-only replacement.</summary>
+    /// <param name="sender">The retained gallery.</param>
+    /// <param name="args">The actual display-scale change.</param>
+    private async void OnThumbnailScaleChanged(object? sender, EventArgs args)
+    {
+        if (!IsCurrent || _source is not { } source || (_loader is not null && _thumbnailScale == _gallery.ThumbnailScale) ||
+            _thumbnailRefresh is { IsCompleted: false })
+        {
+            return;
+        }
+        var revision = _revision;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _thumbnailRefresh = completion.Task;
+        _ = RefreshThumbnailScaleAsync(source, revision, completion);
+        try { await completion.Task; }
+        catch (Exception error)
+        {
+            if (IsCurrent && revision == _revision)
+            {
+                try
+                {
+                    _failure(error);
+                }
+                catch (Exception reportingFailure)
+                {
+                    System.Diagnostics.Debug.WriteLine(reportingFailure);
+                }
+            }
+        }
+    }
+
+    /// <summary>Drains artwork before replacing its producer, preserving catalog, checks, focus and the live preview.</summary>
+    /// <param name="source">The catalog source captured before any cancellation callback can reenter.</param>
+    /// <param name="revision">The source generation admitted by the change event.</param>
+    /// <param name="completion">The refresh registered before retirement, also awaited by source reset and shutdown.</param>
+    /// <returns>Completion after the registered outcome is settled.</returns>
+    private async Task RefreshThumbnailScaleAsync(ExploreSourceLifetime source, long revision,
+        TaskCompletionSource completion)
+    {
+        try
+        {
+            while (IsCurrent && revision == _revision && ReferenceEquals(source, _source) &&
+                   (_loader is null || _thumbnailScale != _gallery.ThumbnailScale))
+            {
+                var retiring = _owner is { } owner ? _retiring.Own(owner) : null;
+                _owner = null;
+                _loader = null;
+                await RetireOwnersAsync(retiring);
+                if (!IsCurrent || revision != _revision || !ReferenceEquals(source, _source))
+                {
+                    break;
+                }
+                foreach (var tile in _tiles.Values.ToArray())
+                {
+                    tile.Reset();
+                    if (!IsCurrent || revision != _revision || !ReferenceEquals(source, _source))
+                    {
+                        break;
+                    }
+                }
+                if (!IsCurrent || revision != _revision || !ReferenceEquals(source, _source))
+                {
+                    break;
+                }
+                await CreateThumbnailOwnerAsync(source);
+                foreach (var tile in _filter.VisibleItems.ToArray())
+                {
+                    if (!IsCurrent || revision != _revision || !ReferenceEquals(source, _source))
+                    {
+                        break;
+                    }
+                    if (tile.IsRealized)
+                    {
+                        _loader?.Request(tile);
+                    }
+                }
+            }
+            completion.TrySetResult();
+        }
+        catch (Exception error)
+        {
+            completion.TrySetException(error);
         }
     }
 
@@ -509,6 +619,15 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
             // Native callbacks must not strand the captured owner's first cleanup attempt.
             presentationFailure = ExceptionDispatchInfo.Capture(error);
         }
+        if (_thumbnailRefresh is { IsCompleted: false } refresh)
+        {
+            try { await refresh; }
+            catch (Exception error)
+            {
+                presentationFailure = ExceptionDispatchInfo.Capture(presentationFailure is null ? error :
+                    new AggregateException(presentationFailure.SourceException, error));
+            }
+        }
         try { await RetireOwnersAsync(retiring); }
         catch (Exception cleanup) when (presentationFailure is not null)
         {
@@ -549,6 +668,7 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
             _disposed = true;
             _gallery.PreviewFocusChanged -= OnPreviewFocusChanged;
             _gallery.ThumbnailRequested -= OnThumbnailRequested;
+            _gallery.ThumbnailScaleChanged -= OnThumbnailScaleChanged;
             _gallery.ItemContextRequested -= OnContextRequested;
             _toolbar.SearchChanged -= OnSearchChanged;
             _types.Changed -= OnSearchChanged;

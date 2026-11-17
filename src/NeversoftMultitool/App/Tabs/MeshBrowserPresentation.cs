@@ -46,6 +46,8 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     private bool _disposed;
     private bool _galleryDisposed;
     private Task? _disposal;
+    private Task? _thumbnailRefresh;
+    private double _thumbnailScale = 1;
 
     /// <summary>Attaches existing native controls without reading any source or taking ownership of the window cache.</summary>
     /// <param name="gallery">The workflow's retained Shared gallery.</param>
@@ -78,6 +80,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
                 && ReferenceEquals(mesh, current));
         gallery.PreviewFocusChanged += OnPreviewFocusChanged;
         gallery.ThumbnailRequested += OnThumbnailRequested;
+        gallery.ThumbnailScaleChanged += OnThumbnailScaleChanged;
         toolbar.SearchChanged += OnSearchChanged;
         _typeSelection.Changed += OnSearchChanged;
         toolbar.Filters = _typeFilters;
@@ -163,46 +166,12 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
         {
             return;
         }
-        source?.Snapshot.CancellationToken.ThrowIfCancellationRequested();
-        MediaInputLease? lease = null;
-        MeshBrowserThumbnailProducer? producer = null;
-        ThumbnailLoader<MeshFileEntry>? loader = null;
-        try
-        {
-            lease = source?.AcquireLease();
-            producer = new MeshBrowserThumbnailProducer(_cache);
-            var scale = _gallery.XamlRoot?.RasterizationScale ?? 1;
-            var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale), 1, 1024);
-            loader = new ThumbnailLoader<MeshFileEntry>(_gallery.DispatcherQueue, pixels, scale);
-        }
-        catch (Exception creationError)
-        {
-            var owners = new List<IAsyncDisposable>();
-            if (loader is not null)
-            {
-                owners.Add(loader);
-            }
-            if (producer is not null)
-            {
-                owners.Add(producer);
-            }
-            if (lease is not null)
-            {
-                owners.Add(lease);
-            }
-            var retiring = _retiringOwners.Own(new MediaInputOwner([.. owners]));
-            try { await RetireOwnersAsync(retiring); }
-            catch (Exception cleanupError) { throw new AggregateException(creationError, cleanupError); }
-            throw;
-        }
-        _owner = lease is null ? new MediaInputOwner(loader, producer) : new MediaInputOwner(loader, producer, lease);
-        _loader = loader;
+        await CreateThumbnailOwnerAsync(source);
         _source = source;
         _entries = captured;
         _active = true;
         try
         {
-            loader.BeginContentSession(producer.Produce, source?.Snapshot.CancellationToken ?? CancellationToken.None);
             foreach (var entry in captured)
             {
                 if (_tiles.ContainsKey(entry))
@@ -237,6 +206,142 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
             try { await ClearCoreAsync(); }
             catch (Exception cleanupError) { throw new AggregateException(attachmentError, cleanupError); }
             throw;
+        }
+    }
+
+    /// <summary>Creates the existing bounded worker and producer only after their predecessor has retired.</summary>
+    /// <param name="source">The exact retained catalog source, or null for an empty catalog.</param>
+    /// <returns>Completion after ownership and the source callback are registered.</returns>
+    private async Task CreateThumbnailOwnerAsync(ExploreSourceLifetime? source)
+    {
+        source?.Snapshot.CancellationToken.ThrowIfCancellationRequested();
+        MediaInputLease? lease = null;
+        MeshBrowserThumbnailProducer? producer = null;
+        ThumbnailLoader<MeshFileEntry>? loader = null;
+        try
+        {
+            lease = source?.AcquireLease();
+            producer = new MeshBrowserThumbnailProducer(_cache);
+            var scale = _gallery.ThumbnailScale;
+            var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale), 1, 1024);
+            loader = new ThumbnailLoader<MeshFileEntry>(_gallery.DispatcherQueue, pixels, scale);
+            _thumbnailScale = scale;
+        }
+        catch (Exception creationError)
+        {
+            var owners = new List<IAsyncDisposable>();
+            if (loader is not null)
+            {
+                owners.Add(loader);
+            }
+            if (producer is not null)
+            {
+                owners.Add(producer);
+            }
+            if (lease is not null)
+            {
+                owners.Add(lease);
+            }
+            var retiring = _retiringOwners.Own(new MediaInputOwner([.. owners]));
+            try { await RetireOwnersAsync(retiring); }
+            catch (Exception cleanupError) { throw new AggregateException(creationError, cleanupError); }
+            throw;
+        }
+        _owner = lease is null ? new MediaInputOwner(loader, producer) : new MediaInputOwner(loader, producer, lease);
+        _loader = loader;
+        try
+        {
+            loader.BeginContentSession(producer.Produce, source?.Snapshot.CancellationToken ?? CancellationToken.None);
+        }
+        catch (Exception attachmentError)
+        {
+            var retiring = _retiringOwners.Own(_owner);
+            _owner = null;
+            _loader = null;
+            try { await RetireOwnersAsync(retiring); }
+            catch (Exception cleanupError) { throw new AggregateException(attachmentError, cleanupError); }
+            throw;
+        }
+    }
+
+    /// <summary>Coalesces display-scale changes through one observed thumbnail-only replacement.</summary>
+    /// <param name="sender">The retained gallery.</param>
+    /// <param name="args">The actual display-scale change.</param>
+    private async void OnThumbnailScaleChanged(object? sender, EventArgs args)
+    {
+        if (!IsCurrent || (_loader is not null && _thumbnailScale == _gallery.ThumbnailScale) ||
+            _thumbnailRefresh is { IsCompleted: false })
+        {
+            return;
+        }
+        var revision = _revision;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _thumbnailRefresh = completion.Task;
+        _ = RefreshThumbnailScaleAsync(_source, revision, completion);
+        try { await completion.Task; }
+        catch (Exception error)
+        {
+            if (IsCurrent && revision == _revision)
+            {
+                try
+                {
+                    _failure(error);
+                }
+                catch (Exception reportingFailure)
+                {
+                    System.Diagnostics.Debug.WriteLine(reportingFailure);
+                }
+            }
+        }
+    }
+
+    /// <summary>Drains artwork before replacing its producer, preserving catalog, checks, focus and the live preview.</summary>
+    /// <param name="source">The catalog source captured before any cancellation callback can reenter.</param>
+    /// <param name="revision">The source generation admitted by the change event.</param>
+    /// <param name="completion">The refresh registered before retirement, also awaited by source reset and shutdown.</param>
+    /// <returns>Completion after the registered outcome is settled.</returns>
+    private async Task RefreshThumbnailScaleAsync(ExploreSourceLifetime? source, long revision,
+        TaskCompletionSource completion)
+    {
+        try
+        {
+            while (IsCurrent && revision == _revision && ReferenceEquals(source, _source) &&
+                   (_loader is null || _thumbnailScale != _gallery.ThumbnailScale))
+            {
+                var retiring = _owner is { } owner ? _retiringOwners.Own(owner) : null;
+                _owner = null;
+                _loader = null;
+                await RetireOwnersAsync(retiring);
+                if (!IsCurrent || revision != _revision || !ReferenceEquals(source, _source))
+                {
+                    break;
+                }
+                foreach (var tile in _tiles.Values.ToArray())
+                {
+                    tile.Reset();
+                }
+                if (!IsCurrent || revision != _revision || !ReferenceEquals(source, _source))
+                {
+                    break;
+                }
+                await CreateThumbnailOwnerAsync(source);
+                foreach (var tile in _filter.VisibleItems.ToArray())
+                {
+                    if (!IsCurrent || revision != _revision || !ReferenceEquals(source, _source))
+                    {
+                        break;
+                    }
+                    if (tile.IsRealized)
+                    {
+                        _loader?.Request(tile);
+                    }
+                }
+            }
+            completion.TrySetResult();
+        }
+        catch (Exception error)
+        {
+            completion.TrySetException(error);
         }
     }
 
@@ -483,6 +588,15 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
             // Native callbacks must not strand the captured owner's first cleanup attempt.
             presentationFailure = ExceptionDispatchInfo.Capture(error);
         }
+        if (_thumbnailRefresh is { IsCompleted: false } refresh)
+        {
+            try { await refresh; }
+            catch (Exception error)
+            {
+                presentationFailure = ExceptionDispatchInfo.Capture(presentationFailure is null ? error :
+                    new AggregateException(presentationFailure.SourceException, error));
+            }
+        }
         try { await RetireOwnersAsync(retiring); }
         catch (Exception cleanup) when (presentationFailure is not null)
         {
@@ -526,6 +640,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
             _disposed = true;
             _gallery.PreviewFocusChanged -= OnPreviewFocusChanged;
             _gallery.ThumbnailRequested -= OnThumbnailRequested;
+            _gallery.ThumbnailScaleChanged -= OnThumbnailScaleChanged;
             _toolbar.SearchChanged -= OnSearchChanged;
             _typeSelection.Changed -= OnSearchChanged;
             _toolbar.SettingsFailed -= OnFailure;

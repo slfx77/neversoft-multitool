@@ -37,6 +37,9 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
     private ApplicationThumbnailCache? _cache;
     private LocalizationController? _localization;
     private IStringCatalog? _fallbackCatalog;
+    private long _sourceRevision;
+    private Task? _thumbnailRefresh;
+    private double _thumbnailScale = 1;
     private bool _disposed;
     private Task? _disposal;
     private ScopedWindowWorkflowServices? _status;
@@ -63,6 +66,7 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
             tile => tile is TextureBrowserTile texture && _tiles.ContainsKey(texture.Reference));
         gallery.PreviewFocusChanged += OnPreviewFocusChanged;
         gallery.ThumbnailRequested += OnThumbnailRequested;
+        gallery.ThumbnailScaleChanged += OnThumbnailScaleChanged;
         toolbar.SearchChanged += OnSearchChanged;
         _types.Changed += OnSearchChanged;
         toolbar.Filters = _typeFilters;
@@ -130,42 +134,24 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
     /// <summary>Attaches only after scanning completes, retaining its actual source for lazy thumbnail work.</summary>
     internal async Task ReplaceItemsAsync(IReadOnlyList<PsxFileEntry> parents, ExploreSourceLifetime source)
     {
-        _parents = parents;
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(parents);
+        ArgumentNullException.ThrowIfNull(source);
+        var captured = parents.ToArray();
+        var revision = ++_sourceRevision;
+        await ClearCoreAsync();
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (revision != _sourceRevision)
+        {
+            return;
+        }
+        source.Snapshot.CancellationToken.ThrowIfCancellationRequested();
+        var checks = new TextureBrowserCheckSelection(source.Snapshot, captured);
+        await CreateThumbnailLoaderAsync(source, captured);
+        _parents = captured;
         _source = source;
-        _checks = new TextureBrowserCheckSelection(source.Snapshot, parents);
-        var identities = parents.ToDictionary(parent => parent, parent => CacheIdentity(source, parent));
-        var scale = _gallery.XamlRoot?.RasterizationScale ?? 1;
-        var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale), 1, 1024);
-        var producer = new TextureBrowserThumbnailProducer(_cache);
-        MediaInputLease? lease = null;
-        try
-        {
-            lease = source.AcquireLease();
-            _loader = new ThumbnailLoader<IListEntry>(_gallery.DispatcherQueue, pixels, scale,
-                decoderOwner: producer, inputOwner: lease);
-        }
-        catch (Exception admission)
-        {
-            // Failed construction transfers neither owner. Retain dependent cleanup before releasing this source lease.
-            var retiring = _retiringLoaders.Own(lease is null ? producer : new MediaInputOwner(producer, lease))!;
-            try { await retiring.DisposeAsync(); }
-            catch (Exception cleanup)
-            {
-                throw new AggregateException("Texture thumbnail admission and input cleanup failed.", admission, cleanup);
-            }
-            throw;
-        }
-        _loader.BeginSession((entry, size, token) =>
-        {
-            var parent = entry is PsxTextureEntry child ? child.Parent : (PsxFileEntry)entry;
-            var index = entry is PsxTextureEntry texture ? texture.Index : 0;
-            var identity = identities[parent];
-            var persistent = identity is not null && parent.Format is not (TextureFileFormat.GbcImages
-                or TextureFileFormat.NdsTextureBank or TextureFileFormat.NextGenTex or TextureFileFormat.Ps3Img);
-            return producer.Produce(parent.Source, identity ?? parent.Source.DisplayName, index, size, persistent,
-                (asset, textureIndex, cancellation) => Decode(asset, textureIndex, parent.Format, cancellation), token);
-        }, source.Snapshot.CancellationToken);
-        _types.ReplaceOptions(parents.GroupBy(parent => parent.Format)
+        _checks = checks;
+        _types.ReplaceOptions(captured.GroupBy(parent => parent.Format)
             .OrderBy(group => group.Key)
             .Select(group => new BrowserTypeFilterOption(group.Key.ToString(),
                 "TextureFilter.Format." + group.Key, group.LongCount())));
@@ -173,6 +159,151 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         // Layout/expansion changes use Refresh() and retain their current search instead.
         _toolbar.Query = string.Empty;
         Refresh();
+    }
+
+    /// <summary>Creates one artwork owner only after its predecessor's readers and input lease have retired.</summary>
+    /// <param name="source">The exact source retained by the current catalog.</param>
+    /// <param name="parents">The retained original containers, including their cached child metadata.</param>
+    /// <returns>Completion after worker admission, or retained cleanup of a failed admission.</returns>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
+        Justification = "Successful loader construction transfers the producer and source lease. Failed construction or session admission retains their ordered cleanup in _retiringLoaders, which is drained before source release.")]
+    private async Task CreateThumbnailLoaderAsync(ExploreSourceLifetime source, IReadOnlyList<PsxFileEntry> parents)
+    {
+        source.Snapshot.CancellationToken.ThrowIfCancellationRequested();
+        var identities = parents.ToDictionary(parent => parent, parent => CacheIdentity(source, parent));
+        var scale = _gallery.ThumbnailScale;
+        var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale), 1, 1024);
+        var producer = new TextureBrowserThumbnailProducer(_cache);
+        MediaInputLease? lease = null;
+        ThumbnailLoader<IListEntry>? loader = null;
+        try
+        {
+            lease = source.AcquireLease();
+            loader = new ThumbnailLoader<IListEntry>(_gallery.DispatcherQueue, pixels, scale,
+                decoderOwner: producer, inputOwner: lease);
+            loader.BeginSession((entry, size, token) =>
+            {
+                var parent = entry is PsxTextureEntry child ? child.Parent : (PsxFileEntry)entry;
+                var index = entry is PsxTextureEntry texture ? texture.Index : 0;
+                var identity = identities[parent];
+                var persistent = identity is not null && parent.Format is not (TextureFileFormat.GbcImages
+                    or TextureFileFormat.NdsTextureBank or TextureFileFormat.NextGenTex or TextureFileFormat.Ps3Img);
+                return producer.Produce(parent.Source, identity ?? parent.Source.DisplayName, index, size, persistent,
+                    (asset, textureIndex, cancellation) => Decode(asset, textureIndex, parent.Format, cancellation), token);
+            }, source.Snapshot.CancellationToken);
+        }
+        catch (Exception admission)
+        {
+            // Successful construction transfers both owners, even if session admission subsequently fails.
+            IAsyncDisposable owner;
+            if (loader is not null)
+            {
+                owner = loader;
+            }
+            else if (lease is not null)
+            {
+                owner = new MediaInputOwner(producer, lease);
+            }
+            else
+            {
+                owner = producer;
+            }
+            var retiring = _retiringLoaders.Own(owner)!;
+            try { await retiring.DisposeAsync(); }
+            catch (Exception cleanup)
+            {
+                throw new AggregateException("Texture thumbnail admission and input cleanup failed.", admission, cleanup);
+            }
+            throw;
+        }
+        _loader = loader;
+        _thumbnailScale = scale;
+    }
+
+    /// <summary>Coalesces actual display-scale changes through one observed artwork replacement.</summary>
+    /// <param name="sender">The retained Shared gallery.</param>
+    /// <param name="args">The valid display-scale transition.</param>
+    private async void OnThumbnailScaleChanged(object? sender, EventArgs args)
+    {
+        if (!IsCurrent || _source is not { } source ||
+            (_loader is not null && _thumbnailScale == _gallery.ThumbnailScale) ||
+            _thumbnailRefresh is { IsCompleted: false })
+        {
+            return;
+        }
+        var revision = _sourceRevision;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _thumbnailRefresh = completion.Task;
+        _ = RefreshThumbnailScaleAsync(source, revision, completion);
+        try { await completion.Task; }
+        catch (Exception error)
+        {
+            if (IsCurrent && revision == _sourceRevision && ReferenceEquals(source, _source))
+            {
+                try { OnFailure(this, error); }
+                catch (Exception reportingFailure)
+                {
+                    System.Diagnostics.Debug.WriteLine(reportingFailure);
+                }
+            }
+        }
+    }
+
+    /// <summary>Retires artwork readers before replacing only their loader and producer at the latest scale.</summary>
+    /// <param name="source">The exact catalog source captured before retirement callbacks can reenter.</param>
+    /// <param name="revision">The source generation admitted by the scale event.</param>
+    /// <param name="completion">The refresh marker registered before cleanup and joined by clear and disposal.</param>
+    /// <returns>Completion after the registered refresh outcome is settled.</returns>
+    private async Task RefreshThumbnailScaleAsync(ExploreSourceLifetime source, long revision,
+        TaskCompletionSource completion)
+    {
+        try
+        {
+            while (IsCurrent && revision == _sourceRevision && ReferenceEquals(source, _source) &&
+                   (_loader is null || _thumbnailScale != _gallery.ThumbnailScale))
+            {
+                var retiring = _loader is { } loader ? _retiringLoaders.Own(loader) : null;
+                _loader = null;
+                await RetireLoadersAsync(retiring);
+                if (!IsCurrent || revision != _sourceRevision || !ReferenceEquals(source, _source))
+                {
+                    break;
+                }
+                foreach (var tile in _tiles.Values.ToArray())
+                {
+                    tile.Reset();
+                    if (!IsCurrent || revision != _sourceRevision || !ReferenceEquals(source, _source))
+                    {
+                        break;
+                    }
+                }
+                if (!IsCurrent || revision != _sourceRevision || !ReferenceEquals(source, _source))
+                {
+                    break;
+                }
+                await CreateThumbnailLoaderAsync(source, _parents);
+                if (!IsCurrent || revision != _sourceRevision || !ReferenceEquals(source, _source))
+                {
+                    break;
+                }
+                foreach (var tile in _filter.VisibleItems.ToArray())
+                {
+                    if (!IsCurrent || revision != _sourceRevision || !ReferenceEquals(source, _source))
+                    {
+                        break;
+                    }
+                    if (tile.IsRealized)
+                    {
+                        _loader?.Request(tile);
+                    }
+                }
+            }
+            completion.TrySetResult();
+        }
+        catch (Exception error)
+        {
+            completion.TrySetException(error);
+        }
     }
 
     /// <summary>Adapts the unchanged format decoder's original RGBA pixels to Shared's thumbnail fitter.</summary>
@@ -221,6 +352,9 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         _filter.ReplaceItems(_parents.Select(GetTile));
         _gallery.QueuePreviewFocusRestore();
     }
+
+    /// <summary>Rejects artwork refresh after the source generation or presentation has retired.</summary>
+    private bool IsCurrent => !_disposed && _source is not null && !_source.Snapshot.CancellationToken.IsCancellationRequested;
 
     /// <summary>Creates one visual adapter per original row and exposes checks only for whole-container extraction.</summary>
     /// <param name="entry">The original container or decoded texture row.</param>
@@ -336,7 +470,15 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
     /// <returns>Completion after old failed loaders and the just-detached loader receive one independent attempt.</returns>
     /// <remarks>Register the current loader before dropping its reference. Shared retries only earlier failed inputs;
     /// the captured current handle is released afterward and is never automatically retried within this call.</remarks>
-    internal async Task ClearAsync()
+    internal Task ClearAsync()
+    {
+        _sourceRevision++;
+        return ClearCoreAsync();
+    }
+
+    /// <summary>Detaches the catalog before joining artwork refresh and retiring retained loader ownership.</summary>
+    /// <returns>Completion after old failures and the newly detached loader receive independent cleanup attempts.</returns>
+    private async Task ClearCoreAsync()
     {
         IAsyncDisposable? retiring = null;
         if (_loader is { } loader)
@@ -369,13 +511,13 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
             presentationFailure = ExceptionDispatchInfo.Capture(error);
         }
         List<Exception> failures = [];
-        try { await _retiringLoaders.RetryFailedAsync(); }
-        catch (Exception error) { failures.Add(error); }
-        if (retiring is not null)
+        if (_thumbnailRefresh is { IsCompleted: false } refresh)
         {
-            try { await retiring.DisposeAsync(); }
+            try { await refresh; }
             catch (Exception error) { failures.Add(error); }
         }
+        try { await RetireLoadersAsync(retiring); }
+        catch (Exception error) { failures.Add(error); }
         if (presentationFailure is not null)
         {
             if (failures.Count == 0)
@@ -383,6 +525,25 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
                 presentationFailure.Throw();
             }
             failures.Insert(0, presentationFailure.SourceException);
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Texture thumbnail retirement failed.", failures);
+        }
+    }
+
+    /// <summary>Retries earlier failed owners, then attempts the newly detached loader independently.</summary>
+    /// <param name="retiring">The newly registered loader, excluded from the earlier-failure retry snapshot.</param>
+    /// <returns>Completion after ordered worker, producer and source-lease retirement, retaining failures for retry.</returns>
+    private async Task RetireLoadersAsync(IAsyncDisposable? retiring)
+    {
+        List<Exception> failures = [];
+        try { await _retiringLoaders.RetryFailedAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        if (retiring is not null)
+        {
+            try { await retiring.DisposeAsync(); }
+            catch (Exception error) { failures.Add(error); }
         }
         if (failures.Count > 0)
         {
@@ -430,6 +591,7 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
             _disposed = true;
             _gallery.PreviewFocusChanged -= OnPreviewFocusChanged;
             _gallery.ThumbnailRequested -= OnThumbnailRequested;
+            _gallery.ThumbnailScaleChanged -= OnThumbnailScaleChanged;
             _toolbar.SearchChanged -= OnSearchChanged;
             _types.Changed -= OnSearchChanged;
             _toolbar.Filters = null;

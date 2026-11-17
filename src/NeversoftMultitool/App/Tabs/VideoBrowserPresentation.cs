@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Settings;
 using NeversoftMultitool.Core.Formats;
@@ -40,6 +41,11 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
     private long _revision;
     private Task? _disposeTask;
     private Task _retirement = Task.CompletedTask;
+    private Task? _thumbnailRefresh;
+    private double _thumbnailScale = 1;
+    private BrowserSnapshot? _thumbnailSnapshot;
+    private IReadOnlyDictionary<SfdFileEntry, AssetReference>? _thumbnailReferences;
+    private Vid1DecoderOptions? _thumbnailOptions;
     private ThumbnailLoader<SfdFileEntry>? _loader;
     private BrowserLease? _lease;
     private ApplicationThumbnailCache? _cache;
@@ -66,6 +72,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         _typeSelection.Changed += OnSearchChanged;
         toolbar.Filters = _typeFilters;
         gallery.ThumbnailRequested += OnThumbnailRequested;
+        gallery.ThumbnailScaleChanged += OnThumbnailScaleChanged;
     }
 
     /// <summary>Requests the existing preview pipeline only for a newly focused occurrence.</summary>
@@ -134,7 +141,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         var references = new Dictionary<SfdFileEntry, AssetReference>(ReferenceEqualityComparer.Instance);
         try
         {
-            if (snapshot?.Source is FolderAssetSource or ExploreArchiveSource && _cache is { } cache)
+            if (snapshot?.Source is FolderAssetSource or ExploreArchiveSource && _cache is not null)
             {
                 _lease = snapshot.AcquireLease();
                 var source = snapshot.Source;
@@ -147,36 +154,10 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
                         references.TryAdd(entry, reference);
                     }
                 }
-                var options = Vid1DecoderOptions.Capture();
-                var scale = _gallery.XamlRoot?.RasterizationScale ?? 1;
-                var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale),
-                    1, Slfx77.Multitool.Media.Video.VideoPoster.MaximumDimension);
-                var decoders = _decoders ?? throw new InvalidOperationException("Video codec providers were not configured.");
-                var sourceLease = _lease ?? throw new InvalidOperationException("Video poster source ownership was lost.");
-                var producer = new VideoBrowserThumbnailProducer(snapshot, cache, decoders);
-                try
-                {
-                    _loader = new ThumbnailLoader<SfdFileEntry>(_gallery.DispatcherQueue, pixels, scale,
-                        decoderOwner: producer, inputOwner: sourceLease);
-                }
-                catch
-                {
-                    // Construction did not transfer ownership; keep dependent cleanup ahead of the original lease.
-                    _retiringOwners.Add(new MediaInputOwner(producer, sourceLease));
-                    _lease = null;
-                    throw;
-                }
-                _lease = null;
-                _loader.BeginContentSession((entry, size, token) =>
-                {
-                    if (!references.TryGetValue(entry, out var reference))
-                    {
-                        return new ThumbnailContent(null);
-                    }
-                    return IsManagedPoster(entry.FileName)
-                        ? new ThumbnailContent(ReadPoster(source, reference, size, options, cache, token))
-                        : producer.Produce(entry, reference, size, token);
-                }, snapshot.CancellationToken);
+                _thumbnailSnapshot = snapshot;
+                _thumbnailReferences = references;
+                _thumbnailOptions = Vid1DecoderOptions.Capture();
+                CreateThumbnailOwner(snapshot, references, _thumbnailOptions);
             }
             var culture = _localization?.Language.Culture ?? CultureInfo.GetCultureInfo("en-US");
             var pseudo = _localization?.Language.IsPseudoLocalized == true;
@@ -206,6 +187,146 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
             throw;
         }
     }
+
+    /// <summary>Recreates only poster workers, retaining the original source references and decoder settings.</summary>
+    /// <param name="snapshot">The exact source opening admitted by this gallery.</param>
+    /// <param name="references">The original occurrence mapping captured for the published rows.</param>
+    /// <param name="options">The immutable decoder settings from that same source attachment.</param>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
+        Justification = "Successful construction transfers the producer and source lease to _loader. Failed construction retains their ordered cleanup in _retiringOwners; both callers drain current and retired owners after failed admission.")]
+    private void CreateThumbnailOwner(BrowserSnapshot snapshot,
+        IReadOnlyDictionary<SfdFileEntry, AssetReference> references, Vid1DecoderOptions options)
+    {
+        snapshot.CancellationToken.ThrowIfCancellationRequested();
+        var cache = _cache ?? throw new InvalidOperationException("Video thumbnail cache was not configured.");
+        var source = snapshot.Source;
+        var sourceLease = _lease ??= snapshot.AcquireLease();
+        var scale = _gallery.ThumbnailScale;
+        var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale),
+            1, Slfx77.Multitool.Media.Video.VideoPoster.MaximumDimension);
+        var decoders = _decoders ?? throw new InvalidOperationException("Video codec providers were not configured.");
+        var producer = new VideoBrowserThumbnailProducer(snapshot, cache, decoders);
+        try
+        {
+            _loader = new ThumbnailLoader<SfdFileEntry>(_gallery.DispatcherQueue, pixels, scale,
+                decoderOwner: producer, inputOwner: sourceLease);
+        }
+        catch
+        {
+            // Construction did not transfer ownership; keep dependent cleanup ahead of the original lease.
+            _retiringOwners.Add(new MediaInputOwner(producer, sourceLease));
+            _lease = null;
+            throw;
+        }
+        _lease = null;
+        _thumbnailScale = scale;
+        _loader.BeginContentSession((entry, size, token) =>
+        {
+            if (!references.TryGetValue(entry, out var reference))
+            {
+                return new ThumbnailContent(null);
+            }
+            return IsManagedPoster(entry.FileName)
+                ? new ThumbnailContent(ReadPoster(source, reference, size, options, cache, token))
+                : producer.Produce(entry, reference, size, token);
+        }, snapshot.CancellationToken);
+    }
+
+    /// <summary>Coalesces actual display-scale changes without replacing rows, checks or playback.</summary>
+    /// <param name="sender">The retained gallery.</param>
+    /// <param name="args">The display-scale notification.</param>
+    private async void OnThumbnailScaleChanged(object? sender, EventArgs args)
+    {
+        if (_disposed || _thumbnailSnapshot is not { } snapshot || snapshot.CancellationToken.IsCancellationRequested ||
+            _thumbnailReferences is not { } references || _thumbnailOptions is not { } options ||
+            (_loader is not null && _thumbnailScale == _gallery.ThumbnailScale) ||
+            _thumbnailRefresh is { IsCompleted: false })
+        {
+            return;
+        }
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _thumbnailRefresh = completion.Task;
+        _ = RefreshThumbnailScaleAsync(snapshot, references, options, _revision, completion);
+        try { await completion.Task; }
+        catch (Exception error)
+        {
+            try { System.Diagnostics.Trace.TraceError("Video thumbnail scale refresh failed: {0}", error); }
+            catch (Exception reportingFailure) { System.Diagnostics.Debug.WriteLine(reportingFailure); }
+        }
+    }
+
+    /// <summary>Drains the old bounded workers before resetting and requeuing existing realized posters.</summary>
+    /// <param name="snapshot">The source opening captured before retirement can yield.</param>
+    /// <param name="references">The retained original occurrence mapping.</param>
+    /// <param name="options">The unchanged source decoder settings.</param>
+    /// <param name="revision">The attachment generation invalidated by source replacement or shutdown.</param>
+    /// <param name="completion">The refresh already registered for source drainage.</param>
+    /// <returns>Completion after the registered outcome is settled.</returns>
+    private async Task RefreshThumbnailScaleAsync(BrowserSnapshot snapshot,
+        IReadOnlyDictionary<SfdFileEntry, AssetReference> references, Vid1DecoderOptions options,
+        long revision, TaskCompletionSource completion)
+    {
+        try
+        {
+            while (IsThumbnailSourceCurrent(snapshot, revision) &&
+                   (_loader is null || _thumbnailScale != _gallery.ThumbnailScale))
+            {
+                DetachThumbnailOwners();
+                await RetireThumbnailOwnersAsync();
+                if (!IsThumbnailSourceCurrent(snapshot, revision))
+                {
+                    break;
+                }
+                foreach (var tile in _tiles.ToArray())
+                {
+                    tile.Reset();
+                    if (!IsThumbnailSourceCurrent(snapshot, revision))
+                    {
+                        break;
+                    }
+                }
+                if (!IsThumbnailSourceCurrent(snapshot, revision))
+                {
+                    break;
+                }
+                try
+                {
+                    CreateThumbnailOwner(snapshot, references, options);
+                }
+                catch (Exception creationError)
+                {
+                    DetachThumbnailOwners();
+                    try { await RetireThumbnailOwnersAsync(); }
+                    catch (Exception cleanupError) { throw new AggregateException(creationError, cleanupError); }
+                    throw;
+                }
+                foreach (var tile in _filter.VisibleItems.ToArray())
+                {
+                    if (!IsThumbnailSourceCurrent(snapshot, revision))
+                    {
+                        break;
+                    }
+                    if (tile.IsRealized && tile.CanRequestThumbnail)
+                    {
+                        _loader?.Request(tile);
+                    }
+                }
+            }
+            completion.TrySetResult();
+        }
+        catch (Exception error)
+        {
+            completion.TrySetException(error);
+        }
+    }
+
+    /// <summary>Rejects a scale refresh after its exact original source attachment retires.</summary>
+    /// <param name="snapshot">The source opening admitted before the first await.</param>
+    /// <param name="revision">The same gallery attachment generation.</param>
+    /// <returns>Whether recreating workers can still serve the published rows.</returns>
+    private bool IsThumbnailSourceCurrent(BrowserSnapshot snapshot, long revision) =>
+        !_disposed && revision == _revision && ReferenceEquals(snapshot, _thumbnailSnapshot) &&
+        !snapshot.CancellationToken.IsCancellationRequested;
 
     /// <summary>Runs the portable cached producer on the dedicated worker; unsupported profiles report unavailable artwork.</summary>
     /// <param name="source">The folder or archive retained by this session's lease.</param>
@@ -279,7 +400,55 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
 
     /// <summary>Detaches the current projection and shares cleanup without changing its caller's reserved revision.</summary>
     /// <returns>The active retirement attempt, retaining failed source owners for retry.</returns>
-    private Task ClearCoreAsync()
+    private async Task ClearCoreAsync()
+    {
+        _thumbnailSnapshot = null;
+        _thumbnailReferences = null;
+        _thumbnailOptions = null;
+        DetachThumbnailOwners();
+        ExceptionDispatchInfo? presentationFailure = null;
+        try
+        {
+            if (!_disposed)
+            {
+                _gallery.ClearPreviewFocus();
+                _filter.ReplaceItems([]);
+                _updatingTypes = true;
+                try { _typeSelection.ReplaceOptions([]); }
+                finally { _updatingTypes = false; }
+                foreach (var tile in _tiles)
+                {
+                    tile.Dispose();
+                }
+                _tiles.Clear();
+                _tileMembership.Clear();
+                _gallery.ResetScrollPositions();
+            }
+        }
+        catch (Exception error)
+        {
+            // Native presentation failures must not bypass accepted refresh or source-owner drainage.
+            presentationFailure = ExceptionDispatchInfo.Capture(error);
+        }
+        if (_thumbnailRefresh is { IsCompleted: false } refresh)
+        {
+            try { await refresh; }
+            catch (Exception error)
+            {
+                presentationFailure = ExceptionDispatchInfo.Capture(presentationFailure is null ? error :
+                    new AggregateException(presentationFailure.SourceException, error));
+            }
+        }
+        try { await RetireThumbnailOwnersAsync(); }
+        catch (Exception cleanupError) when (presentationFailure is not null)
+        {
+            throw new AggregateException(presentationFailure.SourceException, cleanupError);
+        }
+        presentationFailure?.Throw();
+    }
+
+    /// <summary>Registers current poster ownership before callbacks can start another retirement.</summary>
+    private void DetachThumbnailOwners()
     {
         if (_loader is { } loader)
         {
@@ -291,21 +460,12 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
             _retiringOwners.Add(lease);
             _lease = null;
         }
-        if (!_disposed)
-        {
-            _gallery.ClearPreviewFocus();
-            _filter.ReplaceItems([]);
-            _updatingTypes = true;
-            try { _typeSelection.ReplaceOptions([]); }
-            finally { _updatingTypes = false; }
-            foreach (var tile in _tiles)
-            {
-                tile.Dispose();
-            }
-            _tiles.Clear();
-            _tileMembership.Clear();
-            _gallery.ResetScrollPositions();
-        }
+    }
+
+    /// <summary>Starts or joins the existing serial retirement attempt, retaining failures for explicit retry.</summary>
+    /// <returns>Completion of every currently detached poster owner.</returns>
+    private Task RetireThumbnailOwnersAsync()
+    {
         if (!_retirement.IsCompleted)
         {
             return _retirement;
@@ -458,6 +618,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
             _toolbar.SearchChanged -= OnSearchChanged;
             _typeSelection.Changed -= OnSearchChanged;
             _gallery.ThumbnailRequested -= OnThumbnailRequested;
+            _gallery.ThumbnailScaleChanged -= OnThumbnailScaleChanged;
             if (_localization is not null)
             {
                 _localization.Language.Changed -= OnLanguageChanged;
