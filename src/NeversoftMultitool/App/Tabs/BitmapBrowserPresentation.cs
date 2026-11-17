@@ -35,6 +35,8 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
     private ApplicationThumbnailCache? _cache;
     private LocalizationController? _localization;
     private long _sourceRevision;
+    private Task? _thumbnailRefresh;
+    private double _thumbnailScale = 1;
     private bool _disposed;
     private ScopedWindowWorkflowServices? _status;
 
@@ -58,6 +60,7 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
                 && ReferenceEquals(bitmap, current));
         gallery.PreviewFocusChanged += OnPreviewFocusChanged;
         gallery.ThumbnailRequested += OnThumbnailRequested;
+        gallery.ThumbnailScaleChanged += OnThumbnailScaleChanged;
         toolbar.SearchChanged += OnSearchChanged;
         _types.Changed += OnSearchChanged;
         toolbar.Filters = _typeFilters;
@@ -138,7 +141,29 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
         }
         source.Snapshot.CancellationToken.ThrowIfCancellationRequested();
         var checks = new BitmapBrowserCheckSelection(source.Snapshot, entries);
-        var scale = _gallery.XamlRoot?.RasterizationScale ?? 1;
+        await CreateThumbnailLoaderAsync(source);
+        _source = source;
+        _checks = checks;
+        _entries = entries.ToArray();
+        foreach (var entry in _entries)
+        {
+            entry.PropertyChanged += OnEntryChanged;
+        }
+        _types.ReplaceOptions(_entries.GroupBy(FormatIdentity, StringComparer.Ordinal)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => new BrowserTypeFilterOption(group.Key, group.Key, group.LongCount())));
+        Refresh();
+    }
+
+    /// <summary>Creates one artwork owner only after its predecessor's readers and input lease have retired.</summary>
+    /// <param name="source">The exact source retained by the current catalog.</param>
+    /// <returns>Completion after worker admission, or retained cleanup of a failed admission.</returns>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
+        Justification = "Successful loader construction transfers the producer and source lease. Failed construction or session admission retains their ordered cleanup in _retiringLoaders, which is drained before source release.")]
+    private async Task CreateThumbnailLoaderAsync(ExploreSourceLifetime source)
+    {
+        source.Snapshot.CancellationToken.ThrowIfCancellationRequested();
+        var scale = _gallery.ThumbnailScale;
         var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale), 1, 1024);
         var producer = new BitmapBrowserThumbnailProducer(_cache);
         MediaInputLease? lease = null;
@@ -162,19 +187,110 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
         }
 
         _loader = loader;
-        _source = source;
-        _checks = checks;
-        _entries = entries.ToArray();
-        loader.BeginContentSession((reference, size, token) => Produce(producer, reference, size, token),
-            source.Snapshot.CancellationToken);
-        foreach (var entry in _entries)
+        _thumbnailScale = scale;
+        try
         {
-            entry.PropertyChanged += OnEntryChanged;
+            loader.BeginContentSession((reference, size, token) => Produce(producer, reference, size, token),
+                source.Snapshot.CancellationToken);
         }
-        _types.ReplaceOptions(_entries.GroupBy(FormatIdentity, StringComparer.Ordinal)
-            .OrderBy(group => group.Key, StringComparer.Ordinal)
-            .Select(group => new BrowserTypeFilterOption(group.Key, group.Key, group.LongCount())));
-        Refresh();
+        catch (Exception attachment)
+        {
+            // Construction transferred both prerequisites; only the loader may now retire them.
+            var retiring = _retiringLoaders.Own(loader)!;
+            _loader = null;
+            try { await retiring.DisposeAsync(); }
+            catch (Exception cleanup)
+            {
+                throw new AggregateException("Bitmap thumbnail session and input cleanup failed.", attachment, cleanup);
+            }
+            throw;
+        }
+    }
+
+    /// <summary>Coalesces actual display-scale changes through one observed artwork replacement.</summary>
+    /// <param name="sender">The retained Shared gallery.</param>
+    /// <param name="args">The valid display-scale transition.</param>
+    private async void OnThumbnailScaleChanged(object? sender, EventArgs args)
+    {
+        if (!IsCurrent || _source is not { } source ||
+            (_loader is not null && _thumbnailScale == _gallery.ThumbnailScale) ||
+            _thumbnailRefresh is { IsCompleted: false })
+        {
+            return;
+        }
+        var revision = _sourceRevision;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _thumbnailRefresh = completion.Task;
+        _ = RefreshThumbnailScaleAsync(source, revision, completion);
+        try { await completion.Task; }
+        catch (Exception error)
+        {
+            if (IsCurrent && revision == _sourceRevision && ReferenceEquals(source, _source))
+            {
+                try { OnFailure(this, error); }
+                catch (Exception reportingFailure)
+                {
+                    System.Diagnostics.Debug.WriteLine(reportingFailure);
+                }
+            }
+        }
+    }
+
+    /// <summary>Retires artwork readers before replacing only their loader and producer at the latest scale.</summary>
+    /// <param name="source">The exact catalog source captured before retirement callbacks can reenter.</param>
+    /// <param name="revision">The source generation admitted by the scale event.</param>
+    /// <param name="completion">The refresh marker registered before cleanup and joined by clear and disposal.</param>
+    /// <returns>Completion after the registered refresh outcome is settled.</returns>
+    private async Task RefreshThumbnailScaleAsync(ExploreSourceLifetime source, long revision,
+        TaskCompletionSource completion)
+    {
+        try
+        {
+            while (IsCurrent && revision == _sourceRevision && ReferenceEquals(source, _source) &&
+                   (_loader is null || _thumbnailScale != _gallery.ThumbnailScale))
+            {
+                var retiring = _loader is { } loader ? _retiringLoaders.Own(loader) : null;
+                _loader = null;
+                await RetireLoadersAsync(retiring);
+                if (!IsCurrent || revision != _sourceRevision || !ReferenceEquals(source, _source))
+                {
+                    break;
+                }
+                foreach (var tile in _tiles.Values.ToArray())
+                {
+                    tile.Reset();
+                    if (!IsCurrent || revision != _sourceRevision || !ReferenceEquals(source, _source))
+                    {
+                        break;
+                    }
+                }
+                if (!IsCurrent || revision != _sourceRevision || !ReferenceEquals(source, _source))
+                {
+                    break;
+                }
+                await CreateThumbnailLoaderAsync(source);
+                if (!IsCurrent || revision != _sourceRevision || !ReferenceEquals(source, _source))
+                {
+                    break;
+                }
+                foreach (var tile in _filter.VisibleItems.ToArray())
+                {
+                    if (!IsCurrent || revision != _sourceRevision || !ReferenceEquals(source, _source))
+                    {
+                        break;
+                    }
+                    if (tile.IsRealized)
+                    {
+                        _loader?.Request(tile);
+                    }
+                }
+            }
+            completion.TrySetResult();
+        }
+        catch (Exception error)
+        {
+            completion.TrySetException(error);
+        }
     }
 
     /// <summary>Returns unsupported and corrupt-image details with the same generation checks as successful artwork.</summary>
@@ -402,13 +518,13 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
             presentationFailure = ExceptionDispatchInfo.Capture(error);
         }
         List<Exception> failures = [];
-        try { await _retiringLoaders.RetryFailedAsync(); }
-        catch (Exception error) { failures.Add(error); }
-        if (retiring is not null)
+        if (_thumbnailRefresh is { IsCompleted: false } refresh)
         {
-            try { await retiring.DisposeAsync(); }
+            try { await refresh; }
             catch (Exception error) { failures.Add(error); }
         }
+        try { await RetireLoadersAsync(retiring); }
+        catch (Exception error) { failures.Add(error); }
         if (presentationFailure is not null)
         {
             if (failures.Count == 0)
@@ -416,6 +532,25 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
                 presentationFailure.Throw();
             }
             failures.Insert(0, presentationFailure.SourceException);
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Bitmap thumbnail retirement failed.", failures);
+        }
+    }
+
+    /// <summary>Retries earlier failed owners, then attempts the newly detached loader independently.</summary>
+    /// <param name="retiring">The newly registered loader, excluded from the earlier-failure retry snapshot.</param>
+    /// <returns>Completion after ordered worker, producer and source-lease retirement, retaining failures for retry.</returns>
+    private async Task RetireLoadersAsync(IAsyncDisposable? retiring)
+    {
+        List<Exception> failures = [];
+        try { await _retiringLoaders.RetryFailedAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        if (retiring is not null)
+        {
+            try { await retiring.DisposeAsync(); }
+            catch (Exception error) { failures.Add(error); }
         }
         if (failures.Count > 0)
         {
@@ -431,6 +566,7 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
             _disposed = true;
             _gallery.PreviewFocusChanged -= OnPreviewFocusChanged;
             _gallery.ThumbnailRequested -= OnThumbnailRequested;
+            _gallery.ThumbnailScaleChanged -= OnThumbnailScaleChanged;
             _toolbar.SearchChanged -= OnSearchChanged;
             _types.Changed -= OnSearchChanged;
             _toolbar.Filters = null;
