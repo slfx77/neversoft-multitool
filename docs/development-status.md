@@ -210,3 +210,23 @@ and their status remain exact. Existing warning/dependency debt remains open.
 This scope adds no Windows/GUI/Linux/native-runtime qualification. Existing
 published binaries and delivery receipts retain their original `1733868e`
 provenance; this source-pin adoption does not relabel or republish them.
+
+### Animation preparation retains the accepted preview
+
+The Models animation selector now keeps its accepted row, scene, running clock,
+camera and capture source while another same-character choice is parsed and
+material-checked. Character and animation-catalog inputs retire before handoff;
+failed, canceled or stale preparation cannot publish a different choice. Native
+refusal that already has an eligible compatibility path is prepared before handoff.
+The accepted row changes only with actual preview publication, separately from
+optional visibility metadata. Checked multi-clip exports keep their own selections.
+
+This boundary ends when the existing viewer handoff begins. Native staging/mount
+failure keeps its existing fallback behavior; no first-Present rollback is claimed.
+Source switches and shutdown still drain work and retain failed input cleanup for
+retry. The portable admission tests cover delayed reads/retirement, same-row newer
+requests, stale success/failure, cancellation, and the viewer's completion wrapper
+for callback cancellation and final cleanup failure. The Full-profile test-project
+build and all 57 focused portable tests pass (0 failed, 0 skipped), with no diagnostics
+on this feature's compiled changed lines; the test PDB matches current authored
+sources. GUI behavior has not been requalified.
