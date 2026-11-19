@@ -3408,13 +3408,17 @@ def _make_animations(manifest, armatures, package, package_dir, joint_local_bind
         for skeleton_index in action_used_by_armature:
             actions_per_armature.setdefault(skeleton_index, []).append(action)
 
+    timeline_actions = set()
     for skeleton_index, actions in actions_per_armature.items():
         armature_obj, _ = armatures[skeleton_index]
         if armature_obj is None or not actions:
             continue
         _stash_actions(armature_obj.animation_data_create(), actions)
+        timeline_actions.update(actions)
 
-    _make_morph_animations(animations, package, package_dir, scene_fps)
+    required_actions = timeline_actions if joint_local_bindings.keys() & actions_per_armature.keys() else ()
+    morph_actions = _make_morph_animations(animations, package, package_dir, scene_fps)
+    _configure_animation_timeline(timeline_actions.union(morph_actions), required_actions)
 
 
 def _stash_actions(animation_data, actions):
@@ -3444,9 +3448,12 @@ def _stash_actions(animation_data, actions):
             track = animation_data.nla_tracks.new()
             track.name = action.name
             track.mute = True
-            strip = track.strips.new(action.name, 1, action)
+            # The strip and active Action must evaluate the same pose at the same scene time.
+            first_frame = action.frame_range[0]
+            strip = track.strips.new(action.name, math.floor(first_frame), action)
             _bind_strip_action_slot(strip, action)
-    except (RuntimeError, AttributeError, TypeError):
+            strip.frame_start_ui = first_frame
+    except (RuntimeError, AttributeError, TypeError, OverflowError):
         pass
 
     animation_data.action = actions[0]
@@ -3490,11 +3497,11 @@ def _make_morph_animations(animations, package, package_dir, scene_fps):
         if animation.get("MorphChannel")
     ]
     if not channels:
-        return
+        return []
 
     objects_by_mesh = _morph_objects_by_mesh()
     if not objects_by_mesh:
-        return
+        return []
 
     actions_per_key = {}
     for animation, channel in channels:
@@ -3546,6 +3553,7 @@ def _make_morph_animations(animations, package, package_dir, scene_fps):
     for shape_keys, actions in actions_per_key.values():
         if actions:
             _stash_actions(shape_keys.animation_data_create(), actions)
+    return [action for _, actions in actions_per_key.values() for action in actions]
 
 
 def _get_action_fcurve_container(action, id_type='OBJECT'):
@@ -3595,42 +3603,30 @@ def _resolve_channel_data_path(bone_name, property_name, value_stride):
     return (None, None)
 
 
-def _configure_joint_local_timeline(armatures, joint_local_bindings):
-    """Expose the complete marked clips on Blender's timeline without changing FPS.
-
-    FCurve coordinates are already float32 source-seconds * scene-FPS. Read
-    their actual saved extent, not a rounded source frame count. Ordinary-only
-    documents and animation-free authored-bind exports retain their old range.
-    """
-    if not any(index in joint_local_bindings and obj is not None and
-               obj.animation_data is not None and obj.animation_data.action is not None
-               for index, (obj, _names) in enumerate(armatures)):
-        return
-    actions = set()
-    for obj, _names in armatures:
-        if obj is None or obj.animation_data is None:
-            continue
-        animation_data = obj.animation_data
-        if animation_data.action is not None:
-            actions.add(animation_data.action)
-        for track in animation_data.nla_tracks:
-            for strip in track.strips:
-                if strip.action is not None:
-                    actions.add(strip.action)
+def _configure_animation_timeline(actions, required_actions=()):
+    """Fit scene playback to the actual key range of the exported bone and shape-key Actions."""
     if not actions:
         return
     first = min(float(action.frame_range[0]) for action in actions)
     last = max(float(action.frame_range[1]) for action in actions)
     if not math.isfinite(first) or not math.isfinite(last):
-        raise RuntimeError("Joint-local animation has a nonfinite timeline extent.")
+        raise RuntimeError("Animation has a nonfinite timeline extent.")
     scene = bpy.context.scene
-    start, end = math.floor(first), max(math.floor(first) + 1, math.ceil(last))
-    if (start < scene.bl_rna.properties['frame_start'].hard_min or
-            end > scene.bl_rna.properties['frame_end'].hard_max):
-        raise RuntimeError("Joint-local animation exceeds Blender's supported timeline range.")
+    minimum = scene.bl_rna.properties['frame_start'].hard_min
+    maximum = scene.bl_rna.properties['frame_end'].hard_max
+    # A joint-local export promises that the complete marked animation can play.
+    for action in required_actions:
+        begin, finish = action.frame_range
+        if begin < minimum or max(math.floor(begin) + 1, math.ceil(finish)) > maximum:
+            raise RuntimeError("Joint-local animation exceeds Blender's supported timeline range.")
+    # Ordinary Actions can carry preroll outside the scene playback range.
+    # Keep those keys in their source positions and fit the available playback range.
+    first_playable = min(max(first, minimum), maximum)
+    start = math.floor(first_playable)
+    end = min(max(start + 1, math.ceil(last)), maximum)
     scene.frame_start = start
     scene.frame_end = end
-    scene.frame_set(start, subframe=first - start)
+    scene.frame_set(start, subframe=first_playable - start)
 
 
 def _apply_scene_metadata(manifest):
@@ -3674,7 +3670,6 @@ def main():
         armatures,
         colour_pulse_channels=colour_pulse_channels)
     _make_animations(manifest, armatures, package, package_dir, joint_local_bindings)
-    _configure_joint_local_timeline(armatures, joint_local_bindings)
 
     output_dir = os.path.dirname(blend_path)
     if output_dir:

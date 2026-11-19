@@ -119,6 +119,119 @@ class BlendAnimationChannelTests(unittest.TestCase):
         self.manifest["Skeletons"][0]["Bones"][0]["Name"] = 'root"\\joint'
         self.check_interpolation("Linear", 0.5, "LINEAR")
 
+    def reopen_import(self):
+        self.import_package()
+        bpy.ops.wm.open_mainfile(filepath=str(self.output))
+
+    def assert_timeline(self, first, last):
+        scene = bpy.context.scene
+        self.assertEqual(math.floor(first), scene.frame_start)
+        self.assertEqual(math.ceil(last), scene.frame_end)
+        self.assertAlmostEqual(first, scene.frame_current_final, places=5)
+
+    def assert_strip_range(self, animation_data, action):
+        tracks = [track for track in animation_data.nla_tracks
+                  if len(track.strips) == 1 and track.strips[0].action == action]
+        self.assertEqual(1, len(tracks))
+        track = tracks[0]
+        self.assertTrue(track.mute)
+        strip = track.strips[0]
+        first, last = action.frame_range
+        self.assertAlmostEqual(first, strip.frame_start, places=5)
+        self.assertAlmostEqual(last, strip.frame_end, places=5)
+        self.assertAlmostEqual(first, strip.action_frame_start, places=5)
+        self.assertAlmostEqual(last, strip.action_frame_end, places=5)
+        self.assertAlmostEqual(1, strip.scale, places=6)
+        self.assertEqual(action.slots[0], strip.action_slot)
+        return track
+
+    def test_ordinary_clip_opens_at_zero_with_outward_rounded_end(self):
+        self.write_floats(self.channel["TimesBuffer"], [0, 25.6 / 24])
+        self.reopen_import()
+        self.assert_timeline(0, 25.6)
+        armature = next(obj for obj in bpy.context.scene.objects if obj.type == "ARMATURE")
+        action = armature.animation_data.action
+        self.assertAlmostEqual(25.6, action.frame_range[1], places=4)
+        self.assert_strip_range(armature.animation_data, action)
+
+    def test_fractional_alternates_keep_authored_nla_time_and_union_extent(self):
+        self.write_floats(self.channel["TimesBuffer"], [0.125, 1.0625])  # 3 .. 25.5 frames
+        alternate = copy.deepcopy(self.channel)
+        alternate.update(TimesBuffer="alternate-times.bin", ValuesBuffer="alternate-values.bin")
+        self.write_floats(alternate["TimesBuffer"], [-0.03125, 2.015625])  # -0.75 .. 48.375
+        self.write_floats(alternate["ValuesBuffer"], [2, 0, 0, 10, 0, 0])
+        self.manifest["Animations"].append({"Name": "alternate", "Channels": [alternate]})
+        # An unrelated datablock must not expand the imported clips' timeline.
+        unrelated = bpy.data.actions.new(name="unrelated")
+        unrelated.use_fake_user = True
+        curve = IMPORTER._get_action_fcurve_container(unrelated).fcurves.new(data_path="location", index=0)
+        curve.keyframe_points.insert(-200, 0)
+        curve.keyframe_points.insert(300, 1)
+        self.reopen_import()
+        # Blender's playback range starts at zero; negative authored keys and
+        # their NLA placement remain available without being shifted.
+        self.assert_timeline(0, 48.375)
+        self.assertIn("unrelated", bpy.data.actions)
+        armature = next(obj for obj in bpy.context.scene.objects if obj.type == "ARMATURE")
+        animation_data = armature.animation_data
+        self.assertEqual("motion", animation_data.action.name)
+        self.assertEqual(2, len(animation_data.nla_tracks))
+        for name, expected_range in (("motion", (3, 25.5)), ("alternate", (-0.75, 48.375))):
+            action = bpy.data.actions[name]
+            self.assertEqual(expected_range, tuple(action.frame_range))
+            track = self.assert_strip_range(animation_data, action)
+            first, last = expected_range
+            frames = [first, first + (last - first) * 0.25, (first + last) / 2, last]
+            animation_data.action = action
+            IMPORTER._bind_action_slot(animation_data, action)
+            expected = []
+            for frame in frames:
+                bpy.context.scene.frame_set(math.floor(frame), subframe=frame - math.floor(frame))
+                expected.append(armature.pose.bones["root"].location.x)
+            self.assertGreater(expected[-1], expected[0])
+            animation_data.action = None
+            track.mute = False
+            for frame, value in zip(frames, expected):
+                bpy.context.scene.frame_set(math.floor(frame), subframe=frame - math.floor(frame))
+                self.assertAlmostEqual(value, armature.pose.bones["root"].location.x, places=5)
+            track.mute = True
+
+    def test_morph_only_clip_sets_timeline_and_preserves_fractional_strip_origin(self):
+        self.manifest["Skeletons"] = []
+        self.manifest["Nodes"] = [{"Name": "face", "MeshIndex": 0}]
+        positions = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]
+        vertices = b"".join(struct.pack("<12f", *position, 0, 0, 1, 1, 1, 1, 1, 0, 0)
+                            for position in positions)
+        (self.directory / "vertices.bin").write_bytes(vertices)
+        (self.directory / "indices.bin").write_bytes(struct.pack("<3i", 0, 1, 2))
+        self.write_floats("deltas.bin", [0, 0, 1] * 3)
+        self.write_floats("morph-times.bin", [0.0625, 1.1875])  # 1.5 .. 28.5 frames
+        self.write_floats("weights.bin", [0, 1])
+        self.manifest["Meshes"] = [{"Name": "face", "Primitives": [{
+            "VertexCount": 3, "VertexBuffer": "vertices.bin", "IndexBuffer": "indices.bin",
+            "MorphTargets": [{"Name": "smile", "PositionDeltaBuffer": "deltas.bin"}],
+        }]}]
+        self.manifest["Animations"] = [{"Name": "expression", "Channels": [], "MorphChannel": {
+            "MeshIndex": 0, "TargetCount": 1, "KeyCount": 2,
+            "TimesBuffer": "morph-times.bin", "WeightsBuffer": "weights.bin",
+        }}]
+        self.reopen_import()
+        self.assert_timeline(1.5, 28.5)
+        mesh = next(obj for obj in bpy.context.scene.objects if obj.type == "MESH")
+        keys = mesh.data.shape_keys
+        action = keys.animation_data.action
+        self.assertEqual((1.5, 28.5), tuple(action.frame_range))
+        self.assert_strip_range(keys.animation_data, action)
+        bpy.context.scene.frame_set(15)
+        self.assertAlmostEqual(0.5, keys.key_blocks["smile"].value, places=6)
+
+    def test_static_import_retains_default_scene_timeline(self):
+        self.manifest["Animations"] = []
+        self.reopen_import()
+        scene = bpy.context.scene
+        self.assertEqual((1, 250, 1, 0),
+                         (scene.frame_start, scene.frame_end, scene.frame_current, scene.frame_subframe))
+
     def test_nonobject_channel_is_refused_with_action_and_channel_context(self):
         for value in (None, [], "channel", 1):
             with self.subTest(value=value):
