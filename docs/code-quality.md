@@ -66,3 +66,14 @@ absence of a replacement warning is not proof that they pass.
 - Tracked C# files under `src` and `tests` should stay near the soft `<=500` line target.
 - Any intentional exceptions to the soft size target must stay explicit in `tools/maintenance/verify-repo-structure.ps1`.
 - GUI code-behind should remain UI wiring only; non-UI workflows belong in helpers/controllers/services.
+
+## Blender animation channels reviewed on November 19
+
+Reviewed six declarations at `7eabb86d395e` in about three minutes. `BlendPackageWriter.WriteAnimations` and `WriteFloatBuffer` stream the stored keys and retain per-channel ZIP metadata. In `import_package.py`, `_read_float_buffer`, `_channel_values_in_pose_basis`, `_make_animations` and `_resolve_channel_data_path` do linear work in the channel and value counts, plus Blender's own curve updates. The importer holds the compressed package and decompressed channel values in memory. Cancellation is checked around the synchronous package write.
+
+Two fixes remain for ordinary rigs.
+
+- Preserve `Step` as Blender `CONSTANT` and check the value between adjacent keys. The ordinary path currently writes `LINEAR`.
+- Reject a missing owner or short value buffer before saving. The importer currently skips these channels and can report a successful export.
+
+The original THPS3 idle uses valid linear channels. When fixing channel admission, the 536-line writer is a candidate for extracting its animation-buffer code.
