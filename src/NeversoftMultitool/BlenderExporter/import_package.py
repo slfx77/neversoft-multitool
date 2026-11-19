@@ -3193,8 +3193,10 @@ def _make_objects(
     return created
 
 
-def _read_float_buffer(package, package_dir, path, count):
+def _read_float_buffer(package, package_dir, path, count, *, exact=False):
     data = _read_package_bytes(package, package_dir, path)
+    if exact and (data is None or len(data) != count * ANIM_FLOAT_STRUCT.size):
+        raise ValueError(f"buffer '{path}' must contain exactly {count} float32 values")
     if not data:
         return []
     if len(data) < count * ANIM_FLOAT_STRUCT.size:
@@ -3286,6 +3288,48 @@ def _bind_strip_action_slot(strip, action):
             pass
 
 
+def _read_bone_animation_channel(channel, armatures, package, package_dir):
+    """Admit every authored bone channel; omission must fail the export before save.
+
+    Morph buffers retain their separate contract. Unsupported interpolation is
+    refused rather than silently changing its meaning to linear playback.
+    """
+    if not isinstance(channel, dict):
+        raise ValueError("channel must be an object")
+    skeleton_index = channel.get("SkeletonIndex", -1)
+    bone_index = channel.get("BoneIndex", -1)
+    if type(skeleton_index) is not int or not 0 <= skeleton_index < len(armatures):
+        raise ValueError("skeleton owner does not exist")
+    armature_obj, bone_names = armatures[skeleton_index]
+    if (armature_obj is None or type(bone_index) is not int or
+            not 0 <= bone_index < len(bone_names)):
+        raise ValueError("bone owner does not exist")
+
+    key_count = channel.get("KeyCount", 0)
+    value_stride = channel.get("ValueStride", 0)
+    if type(key_count) is not int or key_count <= 0:
+        raise ValueError("key count must be a positive integer")
+    expected_stride = {"Translation": 3, "Rotation": 4, "Scale": 3}.get(channel.get("Property"))
+    if type(value_stride) is not int or expected_stride is None or value_stride != expected_stride:
+        raise ValueError("property and value stride must describe Translation/Scale XYZ or Rotation XYZW")
+    interpolation = {"Step": 'CONSTANT', "Linear": 'LINEAR'}.get(channel.get("Interpolation"))
+    if interpolation is None:
+        raise ValueError("only Step and Linear bone interpolation are supported")
+    for field in ("TimesBuffer", "ValuesBuffer"):
+        if not isinstance(channel.get(field), str):
+            raise ValueError(f"{field} must be a string path")
+
+    times = _read_float_buffer(package, package_dir, channel.get("TimesBuffer", ""), key_count, exact=True)
+    values = _read_float_buffer(
+        package, package_dir, channel.get("ValuesBuffer", ""), key_count * value_stride, exact=True)
+    if (not all(math.isfinite(time) for time in times) or
+            any(first >= last for first, last in zip(times, times[1:]))):
+        raise ValueError("key times must be finite and strictly increasing")
+    if not all(math.isfinite(value) for value in values):
+        raise ValueError("channel values must be finite")
+    return skeleton_index, bone_index, bone_names[bone_index], times, values, interpolation
+
+
 def _make_animations(manifest, armatures, package, package_dir, joint_local_bindings=None):
     """Build a Blender Action per ModelAnimation, with FCurves per channel.
 
@@ -3327,41 +3371,22 @@ def _make_animations(manifest, armatures, package, package_dir, joint_local_bind
         fcurve_target = _get_action_fcurve_container(action)
         action_used_by_armature = set()
 
-        for channel in animation.get("Channels", []):
-            skeleton_index = channel.get("SkeletonIndex", -1)
-            bone_index = channel.get("BoneIndex", -1)
-            if not (0 <= skeleton_index < len(armatures)):
-                continue
-            armature_obj, bone_names = armatures[skeleton_index]
-            if armature_obj is None or not (0 <= bone_index < len(bone_names)):
-                continue
-
-            key_count = channel.get("KeyCount", 0)
-            value_stride = channel.get("ValueStride", 0)
-            if key_count <= 0 or value_stride <= 0:
-                continue
-
-            times = _read_float_buffer(package, package_dir, channel.get("TimesBuffer", ""), key_count)
-            values = _read_float_buffer(
-                package, package_dir, channel.get("ValuesBuffer", ""), key_count * value_stride)
-            if not times or not values:
-                continue
-
-            bone_name = bone_names[bone_index]
-            property_name = channel.get("Property", "")
+        for channel_index, channel in enumerate(animation.get("Channels", [])):
+            try:
+                skeleton_index, bone_index, bone_name, times, values, interpolation = _read_bone_animation_channel(
+                    channel, armatures, package, package_dir)
+            except (ValueError, TypeError) as failure:
+                raise RuntimeError(
+                    f"Animation '{action_name}', channel {channel_index}: {failure}.") from failure
+            key_count = len(times)
+            value_stride = channel["ValueStride"]
+            property_name = channel["Property"]
             data_path, component_indices = _resolve_channel_data_path(
-                bone_name, property_name, value_stride,
-                escape_name=skeleton_index in joint_local_bindings)
-            if data_path is None:
-                continue
-
-            interpolation = 'LINEAR'
-            if skeleton_index in joint_local_bindings:
-                # These are the original absolute TRS arrays in an identity edit
-                # basis. Keep them verbatim, including quaternion signs and zeros.
-                if channel["Interpolation"] == "Step":
-                    interpolation = 'CONSTANT'
-            else:
+                bone_name, property_name, value_stride)
+            # Joint-local values already use an identity edit basis. Ordinary
+            # values need the existing bind conversion, with the same authored
+            # Step/Linear choice on both paths.
+            if skeleton_index not in joint_local_bindings:
                 edit_translation, edit_rotation, _bind_scale = _bone_bind_local_trs(
                     skeletons, skeleton_index, bone_index)
                 values = _channel_values_in_pose_basis(
@@ -3544,15 +3569,14 @@ def _get_action_fcurve_container(action, id_type='OBJECT'):
     return action
 
 
-def _resolve_channel_data_path(bone_name, property_name, value_stride, escape_name=False):
+def _resolve_channel_data_path(bone_name, property_name, value_stride):
     """Return (fcurve_data_path, [(array_index, value_buffer_offset), ...]).
 
     IR stores rotation as (X, Y, Z, W) per glTF; Blender's
     rotation_quaternion array indexing is (W, X, Y, Z) — remap accordingly."""
-    if escape_name:
-        # Names are identifiers inside an RNA string literal, not raw path text.
-        # Scope the corrected escaping to the explicit joint-local contract.
-        bone_name = bpy.utils.escape_identifier(bone_name)
+    # All names are identifiers inside an RNA string literal, including
+    # ordinary rigs. Quotes and backslashes must not change the target path.
+    bone_name = bpy.utils.escape_identifier(bone_name)
     if property_name == "Rotation" and value_stride == 4:
         return (
             f'pose.bones["{bone_name}"].rotation_quaternion',
