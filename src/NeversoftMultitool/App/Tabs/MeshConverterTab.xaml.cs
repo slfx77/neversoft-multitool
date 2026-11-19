@@ -77,6 +77,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private BrowserSnapshot? _previewSnapshot;
     private readonly long _previewVisibilityToken;
     private bool _suppressAnimationSelectionChanged;
+    private readonly MeshPreviewAdmission<AnimationListEntry> _animationAdmission = new();
     private MeshFileEntry? _visibilityEntry;
     private long _xbxSkeletonGeneration;
     private CancellationTokenSource? _xbxSkeletonLoadCts;
@@ -323,6 +324,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     internal async Task ResetExploreAsync()
     {
         _previewSnapshot = null;
+        _animationAdmission.Clear();
         _resettingBrowser = true;
         _browserGeneration++;
         _previewGeneration++;
@@ -371,6 +373,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _disposeTask = completion.Task;
             _disposed = true;
+            _animationAdmission.Clear();
             _browserGeneration++;
             _previewGeneration++;
             _ = CompleteDisposalAsync(completion);
@@ -1212,6 +1215,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     private void InvalidateAnimationStateForXbxSkeletonChange(MeshFileEntry entry)
     {
+        _animationAdmission.Clear();
         var isPsp = entry.Format.StartsWith("PSP (", StringComparison.Ordinal);
         if (entry is { IsThawXenSkin: false, IsLaterXenSkin: false, IsLaterPs3Skin: false } && !isPsp)
         {
@@ -1504,7 +1508,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             return;
         }
 
-        var activeAnimation = _animPanel.ActiveEntry;
+        var activeAnimation = _animationAdmission.Accepted;
         if (entry.IsAnimatableCharacter &&
             activeAnimation != null &&
             ReferenceEquals(_animPanel.Character, entry))
@@ -1584,19 +1588,24 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             return;
         }
+        // Retention is only for another clip/options on the same character and rig.
+        // Source-qualified row changes withdraw old capture authority before any await.
+        _animationAdmission.Clear();
+        var previousPreviewDrain = _preview?.ClearAsync() ?? Task.CompletedTask;
         InvalidateXbxSkeletonOperation();
         RenderPngButton.IsEnabled = false;
         RenderGifButton.IsEnabled = false;
+        await previousPreviewDrain;
+        if (!IsPreviewCurrent(selected, generation))
+        {
+            return;
+        }
 
         if (_browser.SelectedEntry is not MeshFileEntry entry)
         {
             ApplyXbxSkeletonControlState();
             ResetVisibilityGroups(null);
             _animPanel.Reset(DocumentText.Resource("UI.SelectASkinnedCharacterToScanForAnimations"));
-            if (_preview != null)
-            {
-                await _preview.ClearAsync();
-            }
 
             if (_disposed || _resettingBrowser || generation != _previewGeneration || _browser.SelectedEntry != null)
             {
@@ -1679,6 +1688,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             return false;
         }
 
+        _animationAdmission.Clear();
         // Character path: bring the Animations pane forward, resolve the
         // skeleton + discover animations, then auto-preview the first match.
         PanelSelector.SelectedItem = AnimationsPanelItem;
@@ -1861,53 +1871,73 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         XbxSkeletonSelection? expectedTargetRig,
         bool preserveCamera = false)
     {
+        if (!_animPanel.Animations.Contains(entry))
+        {
+            return;
+        }
+        var attempt = _animationAdmission.Begin(entry);
+        var sourceRig = _animPanel.SourceRig;
+        var preview = _preview;
+        bool IsCurrentChoice() => _animationAdmission.IsCurrent(attempt) &&
+            ReferenceEquals(_preview, preview) && IsCurrentSelectedEntryState(character, expectedTargetRig) &&
+            ReferenceEquals(_animPanel.Character, character) && ReferenceEquals(_animPanel.SourceRig, sourceRig);
         try
         {
-            // This method runs synchronously until its first await, so the source is
-            // pinned before a selection/reset event can dispose its archive catalog.
-            await using var sourceLeases = await _animPanel.AcquireSourceLeasesAsync([entry.Probe]);
-            ClearActiveAnimation();
-
-            if (_preview == null)
+            RestoreAcceptedAnimationChoice(attempt, IsCurrentChoice);
+            if (preview is null || !IsCurrentChoice())
             {
                 return;
             }
-
-            if (!IsCurrentSelectedEntryState(character, expectedTargetRig))
-            {
-                return;
-            }
-
             if (!_animPanel.CanPreviewAnimation)
             {
+                _animationAdmission.TryBeginHandoff(attempt);
+                RestoreAcceptedAnimationChoice(attempt, IsCurrentChoice);
                 await LoadStaticPreviewAsync(character, preserveCamera: preserveCamera);
                 return;
             }
-
             if (!entry.MatchesSkeleton)
             {
                 ModelViewer.SetError(entry.MismatchTooltip);
                 return;
             }
 
-            entry.IsActive = true;
-            var sourceRig = _animPanel.SourceRig;
-            var groups = await _preview.LoadPreviewAsync(
-                character,
-                entry.Probe,
-                GetVisibilityOverridesSnapshot(character),
-                preserveCamera,
-                sourceRig,
-                OneShotCheckBox.IsChecked == true,
-                expectedTargetRig);
-            if (!IsCurrentSelectedEntryState(character, expectedTargetRig) ||
-                !ReferenceEquals(_animPanel.Character, character) ||
-                !ReferenceEquals(_animPanel.SourceRig, sourceRig))
+            // Ownership transfers immediately, including stale admission and failed preparation.
+            var visibility = GetVisibilityOverridesSnapshot(character);
+            var oneShot = OneShotCheckBox.IsChecked == true;
+            var sourceLeases = await _animPanel.AcquireSourceLeasesAsync([entry.Probe]);
+            var prepared = await _animationAdmission.PrepareAsync(attempt, sourceLeases,
+                _ => preview.PrepareAnimationAsync(character, entry.Probe, visibility, preserveCamera,
+                    sourceRig, oneShot, expectedTargetRig, IsCurrentChoice), IsCurrentChoice, CancellationToken.None);
+            if (prepared is null || !IsCurrentChoice())
             {
                 return;
             }
 
-            if (groups != null)
+            var publication = await preview.PublishAnimationAsync(prepared, IsCurrentChoice, published =>
+            {
+                if (!IsCurrentChoice())
+                {
+                    return;
+                }
+                if (published)
+                {
+                    _animationAdmission.TryAccept(attempt);
+                }
+                else
+                {
+                    _animationAdmission.TryBeginHandoff(attempt);
+                }
+                RestoreAcceptedAnimationChoice(attempt, IsCurrentChoice);
+            });
+            if (!IsCurrentChoice())
+            {
+                return;
+            }
+            if (!publication.Published)
+            {
+                return;
+            }
+            if (publication.VisibilityGroups is { } groups)
             {
                 ApplyVisibilityGroups(character, groups);
             }
@@ -1919,15 +1949,63 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         catch (Exception error)
         {
             System.Diagnostics.Trace.TraceError("Animation preview or input retirement failed: {0}", error);
-            if (IsCurrentSelectedEntryState(character, expectedTargetRig))
+            try
             {
-                ModelViewer.SetError($"Animation preview failed: {error.Message}");
+                if (IsCurrentChoice())
+                {
+                    ModelViewer.SetError($"Animation preview failed: {error.Message}");
+                }
+            }
+            catch (Exception reportingFailure)
+            {
+                System.Diagnostics.Trace.TraceError("Animation preview error reporting failed: {0}", reportingFailure);
+            }
+        }
+        finally
+        {
+            try
+            {
+                if (IsCurrentChoice() && _animationAdmission.TryReject(attempt, preview?.HasPreview == true))
+                {
+                    RestoreAcceptedAnimationChoice(attempt, IsCurrentChoice);
+                }
+            }
+            catch (Exception restorationFailure)
+            {
+                System.Diagnostics.Trace.TraceError("Animation preview choice restoration failed: {0}", restorationFailure);
             }
         }
     }
 
+    /// <summary>Restores existing row identities to the actually published choice without clearing the native item collection.</summary>
+    /// <param name="attempt">The current choice, rechecked after observable row and selection callbacks.</param>
+    /// <param name="remainsCurrent">The captured character, source and options authority.</param>
+    private void RestoreAcceptedAnimationChoice(MeshPreviewAdmission<AnimationListEntry>.Attempt attempt, Func<bool> remainsCurrent)
+    {
+        foreach (var row in _animPanel.Animations.ToArray())
+        {
+            if (!_animationAdmission.IsCurrent(attempt) || !remainsCurrent())
+            {
+                return;
+            }
+            row.IsActive = ReferenceEquals(row, _animationAdmission.Accepted);
+        }
+        if (!_animationAdmission.IsCurrent(attempt) || !remainsCurrent())
+        {
+            return;
+        }
+        var previousSuppression = _suppressAnimationSelectionChanged;
+        _suppressAnimationSelectionChanged = true;
+        try
+        {
+            AnimationListView.SelectedItem = _animationAdmission.Accepted;
+        }
+        finally { _suppressAnimationSelectionChanged = previousSuppression; }
+    }
+
     private void ClearActiveAnimation()
     {
+        _animationAdmission.Clear();
         foreach (var anim in _animPanel.Animations)
         {
             if (anim.IsActive)
@@ -2085,6 +2163,14 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
 
         ClearActiveAnimation();
+        if (_preview is { } preview)
+        {
+            await preview.ClearAsync();
+        }
+        if (!IsCurrent())
+        {
+            return;
+        }
         var firstMatch = _animPanel.FirstMatch;
         if (firstMatch != null)
         {
@@ -2695,7 +2781,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
 
         var stem = MeshConverterTabFileScanner.StripCompoundExtension(entry.FileName);
-        var activeAnim = _animPanel.ActiveEntry;
+        var activeAnim = _animationAdmission.Accepted;
         if (activeAnim != null && ReferenceEquals(_animPanel.Character, entry))
         {
             stem += "_" + StripAnimExtension(activeAnim.DisplayName);

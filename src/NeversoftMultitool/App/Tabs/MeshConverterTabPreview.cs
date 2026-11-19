@@ -45,6 +45,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     private bool _modelPresentation;
     private long _requestGeneration;
     private Task? _shutdown;
+    private Task _animationPreparationTail = Task.CompletedTask;
 
     /// <summary>Preserves the compatibility-only controller used by Levels.</summary>
     public MeshConverterTabPreview(ModelViewerControl viewer)
@@ -385,21 +386,198 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     /// <param name="animationSourceRig">The existing optional exact animation-source rig.</param>
     /// <param name="oneShot">The original PSX/N64 end-of-clip policy, unchanged for other families.</param>
     /// <param name="retainedXbxTargetRig">The captured exact target rig used by existing binding policy.</param>
-    /// <returns>Original visibility groups after current-only native or compatibility adoption.</returns>
-    public Task<IReadOnlyList<ModelVisibilityGroup>?> LoadPreviewAsync(
+    /// <param name="remainsSelected">Checks the exact pending animation choice after every asynchronous boundary.</param>
+    /// <returns>Managed prepared content after reader retirement, or null when superseded before publication.</returns>
+    public Task<PreparedAnimation?> PrepareAnimationAsync(
         MeshFileEntry character, AnimationProbe animation,
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null, bool preserveCamera = false,
         SkaAnimationSourceRig? animationSourceRig = null, bool oneShot = false,
-        XbxSkeletonSelection? retainedXbxTargetRig = null)
+        XbxSkeletonSelection? retainedXbxTargetRig = null, Func<bool>? remainsSelected = null)
     {
         var visibility = CopyVisibility(visibilityOverrides);
         var snapshot = _snapshot?.Invoke();
         var preferNative = _native is not null && snapshot is not null &&
             ReferenceEquals(character.SourceLifetime?.Snapshot, snapshot);
-        return RunPreviewAsync(character, snapshot, $"Building preview for {animation.DisplayName}...", token =>
-            PrepareAnimatedPreview(character, animation, visibility, animationSourceRig, oneShot,
-                retainedXbxTargetRig, preferNative, token), false, null, preserveCamera);
+        var generation = _requestGeneration;
+        var completion = new TaskCompletionSource<PreparedAnimation?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var drained = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var predecessor = Task.WhenAll(_animationPreparationTail, Start(_preparation.CancelAndDrainAsync));
+        _animationPreparationTail = drained.Task;
+        Track(drained.Task);
+        _ = CompleteAnimationPreparationAsync(character, animation, snapshot, visibility, animationSourceRig,
+            oneShot, retainedXbxTargetRig, preferNative, preserveCamera, generation, remainsSelected,
+            predecessor, completion, drained);
+        return completion.Task;
     }
+
+    /// <summary>Stages parsing and material admission without withdrawing the accepted viewer, clock or export source.</summary>
+    /// <param name="character">The captured character occurrence.</param>
+    /// <param name="animation">The exact clip, whose additional catalog lease is retained by the caller.</param>
+    /// <param name="snapshot">The captured character source.</param>
+    /// <param name="visibility">Copied visibility choices.</param>
+    /// <param name="sourceRig">The captured animation source rig.</param>
+    /// <param name="oneShot">The existing clip-end policy.</param>
+    /// <param name="targetRig">The captured target rig.</param>
+    /// <param name="preferNative">Whether the existing native adapter is eligible.</param>
+    /// <param name="preserveCamera">Whether the successful handoff retains the camera.</param>
+    /// <param name="generation">The existing viewer generation, unchanged by this staging operation.</param>
+    /// <param name="remainsSelected">The caller's latest-choice authority.</param>
+    /// <param name="predecessor">Earlier staged cleanup and cancellation callbacks that must drain before reading again.</param>
+    /// <param name="completion">The caller's result, settled only after input retirement.</param>
+    /// <param name="drained">The successful drainage marker; operational failures remain on the caller's task.</param>
+    /// <remarks>The existing viewer handoff is the boundary of this guarantee. Its native staging/mount failures
+    /// keep their existing fallback behavior; this method does not reconstruct a retired native clock.</remarks>
+    private async Task CompleteAnimationPreparationAsync(MeshFileEntry character, AnimationProbe animation,
+        BrowserSnapshot? snapshot, IReadOnlyDictionary<string, bool>? visibility, SkaAnimationSourceRig? sourceRig,
+        bool oneShot, XbxSkeletonSelection? targetRig, bool preferNative, bool preserveCamera, long generation,
+        Func<bool>? remainsSelected, Task predecessor, TaskCompletionSource<PreparedAnimation?> completion,
+        TaskCompletionSource drained)
+    {
+        PreviewRequest? staging = null;
+        Exception? failure = null;
+        PreparedAnimation? preparedAnimation = null;
+        try
+        {
+            await predecessor;
+            RequireSelection();
+            if (_sourceCleanup.HasPending)
+            {
+                throw new InvalidOperationException("Previous preview inputs still require retirement.");
+            }
+            var status = _status ?? throw new InvalidOperationException("Preview status has not been configured.");
+            var lease = character.SourceLifetime?.AcquireLease();
+            if (lease is not null)
+            {
+                _sourceLeases.Add(lease);
+            }
+            staging = new PreviewRequest(generation, character, snapshot, lease, false, null, preserveCamera, status);
+            MeshPreviewResult? prepared = null;
+            await _preparation.RunOnContextAsync(async token =>
+            {
+                RequireSelection();
+                MeshPreviewResult result;
+                try
+                {
+                    result = await Task.Run(() => PrepareRequest(staging, prepareToken =>
+                        PrepareAnimatedPreview(character, animation, visibility, sourceRig, oneShot,
+                            targetRig, preferNative, prepareToken), token), token);
+                }
+                finally { RetainPreparationInput(staging); }
+                token.ThrowIfCancellationRequested();
+                RequireSelection();
+                if (result.SharedScene is null && result.GlbBytes is not { Length: > 0 })
+                {
+                    throw new InvalidDataException(result.Error ?? "The selected animation produced no geometry.");
+                }
+                if (result.SharedScene is { } scene)
+                {
+                    try
+                    {
+                        await Task.Run(() => NativeSceneMaterialAdmission.Validate(scene, scene.DefaultSceneIndex, token), token);
+                    }
+                    catch (NotSupportedException) when (result.SourceDocument is { } document)
+                    {
+                        var compatibility = await Task.Run(() => ModelExportService.BuildGlbBytes(document), token);
+                        if (compatibility.GlbBytes is not { Length: > 0 })
+                        {
+                            throw new InvalidDataException("The selected animation produced no geometry.");
+                        }
+                        result = result with { GlbBytes = compatibility.GlbBytes, SharedScene = null, DrawRouteFactory = null };
+                    }
+                }
+                token.ThrowIfCancellationRequested();
+                RequireSelection();
+                return result;
+            }, result => prepared = result, staging.Lifetime.Token);
+            RequireSelection();
+            if (prepared is not null)
+            {
+                preparedAnimation = new PreparedAnimation(character, snapshot, generation, prepared,
+                    $"Building preview for {animation.DisplayName}...", preserveCamera);
+            }
+        }
+        catch (OperationCanceledException) when (_disposed || generation != _requestGeneration ||
+            snapshot?.CancellationToken.IsCancellationRequested == true || remainsSelected?.Invoke() == false)
+        {
+        }
+        catch (Exception error) { failure = error; }
+        finally
+        {
+            if (staging is not null)
+            {
+                staging.Finished.TrySetResult();
+                try { await ReleaseStagedInputAsync(staging); }
+                catch (Exception cleanup) { failure = failure is null ? cleanup : new AggregateException(failure, cleanup); }
+                staging.Lifetime.Dispose();
+            }
+            drained.TrySetResult();
+            if (failure is null)
+            {
+                completion.TrySetResult(preparedAnimation);
+            }
+            else
+            {
+                completion.TrySetException(failure);
+            }
+        }
+
+        void RequireSelection()
+        {
+            if (_disposed || generation != _requestGeneration || snapshot?.CancellationToken.IsCancellationRequested == true ||
+                !ReferenceEquals(snapshot, _snapshot?.Invoke()) || remainsSelected?.Invoke() == false)
+            {
+                throw new OperationCanceledException("The animation preparation was superseded.");
+            }
+        }
+    }
+
+    /// <summary>Retires only staged parser inputs, leaving the accepted native scene and its independent lease intact.</summary>
+    /// <param name="staging">The drained preparation request; cleared fields prevent a second release.</param>
+    /// <returns>Completion of the first cleanup attempt; failed owners remain in the existing retry registry.</returns>
+    private async Task ReleaseStagedInputAsync(PreviewRequest staging)
+    {
+        if (staging.PreparationInput is { } inputs)
+        {
+            staging.PreparationInput = null;
+            await ReleasePreparationInputAsync(inputs);
+        }
+        else if (staging.SourceLease is { } lease && _sourceLeases.Contains(lease))
+        {
+            await ReleaseSourceAsync(lease);
+        }
+    }
+
+    /// <summary>Hands off a fully prepared, reader-retired candidate through the unchanged viewer replacement path.</summary>
+    /// <param name="prepared">The exact staged candidate; no source is decoded again.</param>
+    /// <param name="remainsSelected">The caller's captured choice and source authority.</param>
+    /// <param name="publicationChanged">Withdraws or publishes accepted-choice authority before preview-dependent commands refresh.</param>
+    /// <returns>Actual publication independently of optional visibility metadata.</returns>
+    /// <remarks>Once this method begins RunPreviewAsync, native staging/mount failure keeps existing semantics.</remarks>
+    public async Task<AnimationPreviewPublication> PublishAnimationAsync(PreparedAnimation prepared, Func<bool> remainsSelected,
+        Action<bool> publicationChanged)
+    {
+        ArgumentNullException.ThrowIfNull(prepared);
+        ArgumentNullException.ThrowIfNull(remainsSelected);
+        ArgumentNullException.ThrowIfNull(publicationChanged);
+        if (_disposed || prepared.Generation != _requestGeneration ||
+            prepared.Snapshot?.CancellationToken.IsCancellationRequested == true ||
+            !ReferenceEquals(prepared.Snapshot, _snapshot?.Invoke()) || !remainsSelected())
+        {
+            return new AnimationPreviewPublication(false, null);
+        }
+        var groups = await RunPreviewAsync(prepared.Character, prepared.Snapshot, prepared.Message,
+            _ => prepared.Result, false, null, prepared.PreserveCamera, publicationChanged);
+        var published = _current is { Published: true } current && IsCurrent(current) &&
+            ReferenceEquals(current.Result, prepared.Result);
+        return new AnimationPreviewPublication(published, groups);
+    }
+
+    /// <summary>Managed candidate arrays and exact original request identity, without retained input handles.</summary>
+    internal sealed record PreparedAnimation(MeshFileEntry Character, BrowserSnapshot? Snapshot, long Generation,
+        MeshPreviewResult Result, string Message, bool PreserveCamera);
+
+    /// <summary>Reports actual publication separately from optional visibility-group metadata.</summary>
+    internal readonly record struct AnimationPreviewPublication(bool Published, IReadOnlyList<ModelVisibilityGroup>? VisibilityGroups);
 
     /// <summary>Builds the original selected clip once and retains it for lazy compatibility after native admission.</summary>
     /// <param name="character">The request-retained original model and companion namespace.</param>
@@ -501,7 +679,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     /// <summary>Serializes parser work and adoption while retaining cancellation after the worker completes.</summary>
     private async Task<IReadOnlyList<ModelVisibilityGroup>?> RunPreviewAsync(MeshFileEntry entry,
         BrowserSnapshot? snapshot, string loadingMessage, Func<CancellationToken, MeshPreviewResult> prepare,
-        bool isLevel, double? walkEyeHeight, bool preserveCamera)
+        bool isLevel, double? walkEyeHeight, bool preserveCamera, Action<bool>? publicationChanged = null)
     {
         if (_disposed || entry.SourceLifetime?.Snapshot.CancellationToken.IsCancellationRequested == true ||
             (snapshot is not null && entry.SourceLifetime is { } owner && !ReferenceEquals(owner.Snapshot, snapshot)))
@@ -533,12 +711,13 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         try
         {
             var invalidate = InvalidateAsync(previous, clearViewer: false);
+            publicationChanged?.Invoke(false);
             PreviewChanged?.Invoke(this, EventArgs.Empty);
             if (!IsCurrent(request))
             {
                 return null;
             }
-            await _preparation.RunOnContextAsync(async token =>
+            await _preparation.RunOnContextAsync(token => MeshPreviewPublication.CompleteAsync(async () =>
             {
                 try
                 {
@@ -625,6 +804,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     entry.TriangleCount = result.Triangles;
                     _previewSourcePath = entry.FilePath;
                     request.Published = request.NativeShown || request.GlbBytes is { Length: > 0 };
+                    publicationChanged?.Invoke(request.Published);
+                    RequireCurrent(request, token);
                     _viewer.SetInfo(result.Description);
                     PreviewChanged?.Invoke(this, EventArgs.Empty);
                     return result.VisibilityGroups;
@@ -632,6 +813,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 catch (Exception error) when (error is not OperationCanceledException && IsCurrent(request))
                 {
                     request.Published = false;
+                    publicationChanged?.Invoke(false);
+                    RequireCurrent(request, token);
                     await _viewer.ClearAsync();
                     RequireCurrent(request, token);
                     _viewer.Visibility = Visibility.Visible;
@@ -652,7 +835,11 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                         _viewer.SetLoading(false);
                     }
                 }
-            }, result => groups = result, request.Lifetime.Token);
+            }, () => IsCurrent(request), () =>
+            {
+                request.Published = false;
+                publicationChanged?.Invoke(false);
+            }), result => groups = result, request.Lifetime.Token);
             return groups;
         }
         finally { request.Finished.TrySetResult(); }
@@ -997,7 +1184,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         _previewSourcePath = null;
         var clear = InvalidateAsync(previous, clearViewer: true);
         PreviewChanged?.Invoke(this, EventArgs.Empty);
-        await clear;
+        await Task.WhenAll(clear, _animationPreparationTail);
     }
 
     /// <summary>Starts cancellation and native invalidation before any await and retains the old lifetime through drainage.</summary>
