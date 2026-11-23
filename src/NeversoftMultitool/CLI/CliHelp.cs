@@ -46,6 +46,10 @@ internal static class CliHelp
         return catalog is StringCatalog { PseudoLocalize: true } ? "[" + text + "]" : text;
     }
 
+    /// <summary>Writes localized markup with the invocation's captured catalog.</summary>
+    internal static void WriteMarkup(IStringCatalog catalog, string key, params object?[] arguments) =>
+        Spectre.Console.AnsiConsole.MarkupLine(Markup(catalog, key, arguments));
+
     /// <summary>Retains one catalog during command construction or invocation without changing process culture.</summary>
     /// <param name="catalog">The application's existing catalog snapshot.</param>
     /// <returns>A scope that restores the previous context; asynchronous invocations must await within the scope.</returns>

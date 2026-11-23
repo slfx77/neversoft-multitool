@@ -106,7 +106,7 @@ public sealed class Ps2WorldzoneDrawOrderTests
             42, 1, 3,
             0f, 0f, 0.000127f);
 
-        var dictionary = BlendPackageManifest.ToDictionary(metadata);
+        var dictionary = NativeRenderMetadataJson.ToDictionary(metadata);
 
         Assert.Equal(42, dictionary["drawIndex"]);
         Assert.Equal(1, dictionary["passIndex"]);

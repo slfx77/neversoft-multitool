@@ -13,6 +13,69 @@ namespace NeversoftMultitool.Tests.Core.Formats.Texture.Ps2Scene.ZoneTex;
 public class ThawZoneTexFileTests
 {
     [Fact]
+    public void DecodeFromHeaderEntries_RepeatedOwnerChecksumDoesNotReadUploads()
+    {
+        var data = BuildSingleOwnerTexture();
+        var owner = Assert.Single(ThawZoneTexFile.ParseHeaderEntries(data));
+        var invalidFirst = owner with { DataSize = 0 };
+
+        var textures = ThawZoneTexFile.DecodeFromHeaderEntries(data, new UnexpectedUploads(), [invalidFirst, owner]);
+
+        var texture = Assert.Single(textures);
+        Assert.Equal(owner.Checksum, texture.Checksum);
+        Assert.Equal([10, 20, 30, 255], texture.Pixels);
+    }
+
+    [Fact]
+    public void DecodeFromHeaderEntries_MissingTextureUsesUploadAndRetainsHeaderOrder()
+    {
+        var data = BuildSingleOwnerTexture();
+        var owner = Assert.Single(ThawZoneTexFile.ParseHeaderEntries(data));
+        var missing = owner with { Checksum = 2, DataSize = 0, Tex0 = 1UL | (1UL << 14) };
+        ThawZoneTexFile.VramUpload[] uploads = [new(1, 1, Ps2TexPixelDecoder.PSMCT32, 1, 1, [3, 4, 5, 128])];
+
+        var textures = ThawZoneTexFile.DecodeFromHeaderEntries(data, uploads, [missing, owner, missing]);
+
+        Assert.Collection(textures,
+            fromUpload =>
+            {
+                Assert.Equal(missing.Checksum, fromUpload.Checksum);
+                Assert.Equal([3, 4, 5, 255], fromUpload.Pixels);
+            },
+            fromOwner =>
+            {
+                Assert.Equal(owner.Checksum, fromOwner.Checksum);
+                Assert.Equal([10, 20, 30, 255], fromOwner.Pixels);
+            });
+    }
+
+    private static byte[] BuildSingleOwnerTexture()
+    {
+        const int dmaStart = 0x50; // 0x10-byte header and one 0x40-byte record.
+        const int pixelStart = 0x70;
+        var data = new byte[pixelStart + 4];
+        BitConverter.TryWriteBytes(data.AsSpan(4), 1);
+        BitConverter.TryWriteBytes(data.AsSpan(8), dmaStart);
+        BitConverter.TryWriteBytes(data.AsSpan(12), pixelStart);
+        BitConverter.TryWriteBytes(data.AsSpan(0x10), 1u); // Checksum.
+        BitConverter.TryWriteBytes(data.AsSpan(0x10 + 0x2C), 4u); // One CT32 pixel.
+        BitConverter.TryWriteBytes(data.AsSpan(dmaStart), 0x10000006u);
+        data[dmaStart + 16] = 1;
+        data[dmaStart + 24] = 0x0E;
+        ReadOnlySpan<byte> pixel = [10, 20, 30, 128];
+        pixel.CopyTo(data.AsSpan(pixelStart));
+        return data;
+    }
+
+    private sealed class UnexpectedUploads : IReadOnlyList<ThawZoneTexFile.VramUpload>
+    {
+        public int Count => throw new InvalidOperationException("Owner pixels should resolve all requested textures.");
+        public ThawZoneTexFile.VramUpload this[int index] => throw new InvalidOperationException();
+        public IEnumerator<ThawZoneTexFile.VramUpload> GetEnumerator() => throw new InvalidOperationException();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    [Fact]
     public void BuildMappings_EnumeratesKnownTex0ValuesOnce_AndPreservesDecodedTexture()
     {
         const ulong tex0 = 1UL | (1UL << 14);

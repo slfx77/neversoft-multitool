@@ -25,7 +25,7 @@ public sealed class Ps2WorldzoneBillboardManifestTests
             0f, 0f, 5f,
             0f, 1f, 0f);
 
-        var dict = BlendPackageManifest.ToDictionary(meta);
+        var dict = NativeRenderMetadataJson.ToDictionary(meta);
 
         Assert.Equal("ps2_worldzone_billboard", dict["kind"]);
         Assert.Equal("LongAxis", dict["billboardKind"]);

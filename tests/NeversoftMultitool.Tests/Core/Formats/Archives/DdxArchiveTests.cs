@@ -146,7 +146,7 @@ public class DdxArchiveTests
         File.WriteAllBytes(path, BuildDdx(entries));
     }
 
-    private static byte[] BuildDdx(params (string Name, byte[] Data)[] entries)
+    internal static byte[] BuildDdx(params (string Name, byte[] Data)[] entries)
     {
         const int headerSize = 16;
         const int entrySize = 264;

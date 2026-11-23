@@ -1,13 +1,9 @@
 using System.CommandLine;
 using System.Diagnostics;
-using System.Globalization;
-using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
-using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
-using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using Slfx77.Multitool.Core.Localization;
 using Spectre.Console;
 
@@ -121,6 +117,9 @@ public static class MeshCommand
 
         var command = new Command("mesh",
             CliHelp.Get("CLI.Help.MeshCommand.Create.command.Help"));
+        command.Subcommands.Add(MeshInspectionCommand.CreateInfo());
+        command.Subcommands.Add(MeshInspectionCommand.CreateFormats());
+        command.Subcommands.Add(MeshInspectionCommand.CreateDump());
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(texPathOption);
@@ -180,7 +179,7 @@ public static class MeshCommand
 
             if (!float.IsFinite(scale) || scale <= 0f)
             {
-                WriteMessage(catalog, "CLI.Mesh.InvalidScale");
+                CliHelp.WriteMarkup(catalog, "CLI.Mesh.InvalidScale");
                 return Task.FromResult(1);
             }
 
@@ -188,7 +187,7 @@ public static class MeshCommand
                     parseResult.GetValue(worldzoneTimeOfDayOption),
                     out var worldzoneTimeOfDay))
             {
-                WriteMessage(catalog, "CLI.Mesh.InvalidWorldzoneTimeOfDay");
+                CliHelp.WriteMarkup(catalog, "CLI.Mesh.InvalidWorldzoneTimeOfDay");
                 return Task.FromResult(1);
             }
 
@@ -196,7 +195,7 @@ public static class MeshCommand
             if (!string.IsNullOrWhiteSpace(psxLight)
                 && PsxEngineLight.FromName(psxLight) == null)
             {
-                WriteMessage(catalog, "CLI.Mesh.InvalidPsxLight",
+                CliHelp.WriteMarkup(catalog, "CLI.Mesh.InvalidPsxLight",
                     Markup.Escape(string.Join(", ", PsxEngineLight.Presets.Keys)));
                 return Task.FromResult(1);
             }
@@ -246,9 +245,9 @@ public static class MeshCommand
     {
         cancellationToken.ThrowIfCancellationRequested();
         catalog ??= CliHelp.Catalog;
-        if (IsPhysicalPspArchive(input))
+        if (PspArchiveMeshExport.IsPhysicalArchive(input))
         {
-            return ExecutePspArchive(
+            return PspArchiveMeshExport.Execute(
                 input,
                 output,
                 texturePath,
@@ -266,7 +265,7 @@ public static class MeshCommand
         if (animationOptions.IncludeAllPspCutAnimations
             || animationOptions.PspCutAnimationIndices is { Count: > 0 })
         {
-            WriteMessage(catalog, "CLI.Mesh.PspCutInputRequired");
+            CliHelp.WriteMarkup(catalog, "CLI.Mesh.PspCutInputRequired");
             return 1;
         }
 
@@ -294,7 +293,7 @@ public static class MeshCommand
 
         if (candidates.Count == 0)
         {
-            WriteMessage(catalog, "CLI.Mesh.NoSupportedFiles");
+            CliHelp.WriteMarkup(catalog, "CLI.Mesh.NoSupportedFiles");
             if (files.Count == 1 && skipped.Count == 1)
             {
                 AnsiConsole.MarkupLine(
@@ -307,14 +306,14 @@ public static class MeshCommand
         cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(output);
         AnsiConsole.MarkupLine(
-            FormatMessage(catalog, "CLI.Mesh.FoundFiles", candidates.Count) +
-            (skipped.Count > 0 ? FormatMessage(catalog, "CLI.Mesh.SkippedSuffix", skipped.Count) : ""));
+            CliHelp.Markup(catalog, "CLI.Mesh.FoundFiles", candidates.Count) +
+            (skipped.Count > 0 ? CliHelp.Markup(catalog, "CLI.Mesh.SkippedSuffix", skipped.Count) : ""));
 
         if (verbose && skipped.Count > 0)
         {
             foreach (var (file, reason) in skipped)
             {
-                WriteMessage(catalog, "CLI.Mesh.SkippedFile", Markup.Escape(Path.GetFileName(file)),
+                CliHelp.WriteMarkup(catalog, "CLI.Mesh.SkippedFile", Markup.Escape(Path.GetFileName(file)),
                     Markup.Escape(reason));
             }
         }
@@ -335,7 +334,7 @@ public static class MeshCommand
         var relocated = plan.Count(static p => p.Subdirectory.Length > 0);
         if (relocated > 0)
         {
-            WriteMessage(catalog, "CLI.Mesh.RelocatedFiles", relocated);
+            CliHelp.WriteMarkup(catalog, "CLI.Mesh.RelocatedFiles", relocated);
         }
 
         foreach (var (file, subdirectory, exportStem) in plan)
@@ -382,7 +381,7 @@ public static class MeshCommand
                     var paths = result.OutputPaths.Count > 0
                         ? string.Join(", ", result.OutputPaths.Select(Path.GetFileName))
                         : catalog.GetString("CLI.Mesh.NoOutputLabel");
-                    WriteMessage(catalog, "CLI.Mesh.ConvertedFile", Markup.Escape(Path.GetFileName(candidate.File)),
+                    CliHelp.WriteMarkup(catalog, "CLI.Mesh.ConvertedFile", Markup.Escape(Path.GetFileName(candidate.File)),
                         Markup.Escape(candidate.DisplayFormat), result.Triangles, Markup.Escape(paths));
                 }
             }
@@ -400,7 +399,7 @@ public static class MeshCommand
                                        !MeshExportCliOptions.HasPendingRetirement(ex))
             {
                 failed++;
-                WriteMessage(catalog, "CLI.Mesh.FileError", Markup.Escape(Path.GetFileName(candidate.File)),
+                CliHelp.WriteMarkup(catalog, "CLI.Mesh.FileError", Markup.Escape(Path.GetFileName(candidate.File)),
                     Markup.Escape(ex.Message));
                 MeshExportCliOptions.ReportRetainedOutputs(candidate.File, output, publishedPaths, catalog);
             }
@@ -408,304 +407,10 @@ public static class MeshCommand
 
         stopwatch.Stop();
         AnsiConsole.MarkupLine(
-            FormatMessage(catalog, "CLI.Mesh.Summary", converted, candidates.Count, totalTriangles,
+            CliHelp.Markup(catalog, "CLI.Mesh.Summary", converted, candidates.Count, totalTriangles,
                 stopwatch.Elapsed.TotalSeconds) +
-            (failed > 0 ? FormatMessage(catalog, "CLI.Mesh.FailedSuffix", failed) : ""));
+            (failed > 0 ? CliHelp.Markup(catalog, "CLI.Mesh.FailedSuffix", failed) : ""));
         return failed > 0 ? 1 : 0;
-    }
-
-    /// <summary>
-    ///     Converts only the archive-local skin/rig relationships explicitly
-    ///     authored by a physical Remix .cut.psp or Project 8 .pak.psp. This is
-    ///     separate from ordinary mesh/archive discovery: directory scans do
-    ///     not implicitly enumerate these containers or choose nearby rigs.
-    /// </summary>
-    /// <returns>Zero when all authored pairs complete; one for rejected inputs or any failed pair.</returns>
-    /// <remarks>Confirmed writer outputs remain reported on later failure or cancellation; archive ownership always retires in the finally block.</remarks>
-    /// <exception cref="OperationCanceledException">The original cancellation exception propagates after reporting retained outputs.</exception>
-    private static int ExecutePspArchive(
-        string input,
-        string output,
-        string? texturePath,
-        string? skeletonPath,
-        float coordinateScale,
-        bool verbose,
-        MeshOutputFormat format,
-        string? blenderHelperPath,
-        bool includeCollisionOverlay,
-        MeshAnimationExportOptions animationOptions,
-        CancellationToken cancellationToken,
-        IStringCatalog catalog)
-    {
-        var isCut = Path.GetFileName(input).EndsWith(".cut.psp", StringComparison.OrdinalIgnoreCase);
-        var suffix = isCut ? ".cut.psp" : ".pak.psp";
-        var archiveKind = isCut ? "CUT" : "PAK";
-        if (!isCut && (animationOptions.IncludeAllPspCutAnimations
-                       || animationOptions.PspCutAnimationIndices is { Count: > 0 }))
-        {
-            WriteMessage(catalog, "CLI.Mesh.PspAnimationOwnerRequired");
-            return 1;
-        }
-
-        if (!string.IsNullOrWhiteSpace(skeletonPath))
-        {
-            WriteMessage(catalog, "CLI.Mesh.PspExternalSkeletonRejected", suffix);
-            return 1;
-        }
-
-        if (BitConverter.SingleToInt32Bits(coordinateScale)
-            != BitConverter.SingleToInt32Bits(1f))
-        {
-            WriteMessage(catalog, "CLI.Mesh.PspScaleRejected", suffix);
-            return 1;
-        }
-
-        ArchiveAssetBackend? backend = null;
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            backend = isCut
-                ? ArchiveAssetBackend.TryOpenIncludingCut(input)
-                : ArchiveAssetBackend.TryOpen(input);
-            if (backend == null
-                || backend.Type != (isCut ? ArchiveAssetType.Cut : ArchiveAssetType.Pak)
-                || backend.FileSystem.NestingDepth != 0)
-            {
-                WriteMessage(catalog, "CLI.Mesh.InvalidPspArchive", Markup.Escape(Path.GetFileName(input)), suffix);
-                return 1;
-            }
-
-            PspCutSkinRigResolver.Map? cutMap = null;
-            PspPakSkinRigResolver.Map? pakMap = null;
-            var hasOwnership = isCut
-                ? PspCutSkinRigResolver.TryRead(backend, out cutMap) && cutMap != null
-                : PspPakSkinRigResolver.TryRead(backend, out pakMap) && pakMap != null;
-            if (!hasOwnership)
-            {
-                WriteMessage(catalog, "CLI.Mesh.MissingPspOwnership", Markup.Escape(Path.GetFileName(input)), archiveKind);
-                return 1;
-            }
-
-            var bindings = isCut
-                ? cutMap!.Bindings.Select(static binding => new PspArchiveBinding(
-                    binding.SkinNameChecksum, binding.SkinEntryName, binding.SkinOffset,
-                    binding.SkinSize, binding.SkeletonEntryName)).ToArray()
-                : pakMap!.Bindings.Select(static binding => new PspArchiveBinding(
-                    binding.SkinNameChecksum, binding.SkinEntryName, binding.SkinOffset,
-                    binding.SkinSize, binding.SkeletonEntryName)).ToArray();
-            if (bindings.Length == 0)
-            {
-                WriteMessage(catalog, "CLI.Mesh.NoPspBindings", Markup.Escape(Path.GetFileName(input)));
-                return 1;
-            }
-
-            var candidates = new List<PspArchiveCandidate>(bindings.Length);
-            var failed = 0;
-            foreach (var binding in bindings)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var matchingEntries = backend.Entries.Where(entry =>
-                        (isCut ? entry.Crc : entry.PakAssetChecksum) == binding.SkinNameChecksum
-                        && entry.Offset == binding.SkinOffset
-                        && entry.Size == binding.SkinSize
-                        && string.Equals(
-                            entry.Name,
-                            binding.SkinEntryName,
-                            StringComparison.OrdinalIgnoreCase))
-                    .Take(2)
-                    .ToArray();
-                if (matchingEntries.Length != 1)
-                {
-                    failed++;
-                    WriteMessage(catalog, "CLI.Mesh.AmbiguousPspSkin", Markup.Escape(binding.SkinEntryName));
-                    continue;
-                }
-
-                var skinEntry = matchingEntries[0];
-                var source = new ArchiveAssetSource(backend, skinEntry);
-                try
-                {
-                    if (!PspGeMeshFile.TryParse(source.ReadBytes(), out var mesh)
-                        || mesh == null)
-                    {
-                        failed++;
-                        WriteMessage(catalog, "CLI.Mesh.InvalidPspSkin", Markup.Escape(skinEntry.Name));
-                        continue;
-                    }
-
-                    Ps2Skeleton? skeleton = null;
-                    if (isCut && PspCutSkinRigResolver.TryPrepare(
-                            backend,
-                            skinEntry,
-                            mesh,
-                            cutMap!,
-                            out var cutPrepared))
-                    {
-                        skeleton = cutPrepared?.Skeleton;
-                    }
-                    else if (!isCut && PspPakSkinRigResolver.TryPrepare(
-                                 backend,
-                                 skinEntry,
-                                 mesh,
-                                 pakMap!,
-                                 out var pakPrepared))
-                    {
-                        skeleton = pakPrepared?.Skeleton;
-                    }
-
-                    if (skeleton == null)
-                    {
-                        failed++;
-                        WriteMessage(catalog, "CLI.Mesh.IncompatiblePspSkeleton", Markup.Escape(skinEntry.Name));
-                        continue;
-                    }
-
-                    candidates.Add(new PspArchiveCandidate(
-                        source.DisplayName,
-                        source,
-                        MeshTypeDetector.GetStem(skinEntry.Name),
-                        skeleton,
-                        binding.SkeletonEntryName));
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException &&
-                                       !MeshExportCliOptions.HasPendingRetirement(ex))
-                {
-                    failed++;
-                    WriteMessage(catalog, "CLI.Mesh.FileError", Markup.Escape(skinEntry.Name), Markup.Escape(ex.Message));
-                }
-            }
-
-            if (candidates.Count == 0)
-            {
-                WriteMessage(catalog, "CLI.Mesh.NoPspPairs", Markup.Escape(Path.GetFileName(input)));
-                return 1;
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            Directory.CreateDirectory(output);
-            AnsiConsole.MarkupLine(
-                FormatMessage(catalog, "CLI.Mesh.FoundPspPairs", candidates.Count) +
-                (failed > 0 ? FormatMessage(catalog, "CLI.Mesh.InvalidPspSuffix", failed) : ""));
-
-            var byFile = candidates.ToDictionary(
-                static candidate => candidate.VirtualPath,
-                StringComparer.OrdinalIgnoreCase);
-            var plan = MeshOutputPathPlanner.Plan(
-                [.. candidates.Select(static candidate => candidate.VirtualPath)],
-                file => byFile[file].OutputStem,
-                null);
-            var relocated = plan.Count(static planned => planned.Subdirectory.Length > 0);
-            if (relocated > 0)
-            {
-                WriteMessage(catalog, "CLI.Mesh.RelocatedPspEntries", relocated);
-            }
-
-            var converted = 0;
-            var totalTriangles = 0;
-            foreach (var (file, subdirectory, exportStem) in plan)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var candidate = byFile[file];
-                var publishedPaths = new List<string>();
-                try
-                {
-                    var request = new MeshImportRequest
-                    {
-                        CancellationToken = cancellationToken,
-                        Source = candidate.Source,
-                        FileName = candidate.Source.EntryName,
-                        OutputStem = candidate.OutputStem,
-                        SourceKind = ModelSourceKind.XbxScene,
-                        TexturePath = texturePath,
-                        WorldzoneScale = coordinateScale,
-                        IncludeCollisionOverlay = includeCollisionOverlay,
-                        PreparedSkeleton = candidate.Skeleton,
-                        PreparedSkeletonSourceName = candidate.SkeletonEntryName,
-                        IncludeAllPspCutAnimations = animationOptions.IncludeAllPspCutAnimations,
-                        PspCutAnimationIndices = animationOptions.PspCutAnimationIndices
-                    };
-                    var result = MeshExportCliOptions.ExportRequest(
-                        request,
-                        subdirectory.Length == 0
-                            ? output
-                            : Path.Combine(output, subdirectory),
-                        format,
-                        blenderHelperPath,
-                        cancellationToken,
-                        exportStem,
-                        onPublished: publication => publishedPaths.AddRange(publication.OutputPaths));
-
-                    if (result.OutputPaths.Count == 0)
-                    {
-                        throw new InvalidDataException(catalog.GetString("CLI.Mesh.NoOutput"));
-                    }
-
-                    converted++;
-                    totalTriangles += result.Triangles;
-                    if (verbose)
-                    {
-                        var paths = string.Join(", ", result.OutputPaths.Select(Path.GetFileName));
-                        WriteMessage(catalog, "CLI.Mesh.ConvertedPspFile", Markup.Escape(candidate.Source.EntryName),
-                            archiveKind, result.Triangles, Markup.Escape(paths));
-                    }
-                }
-                catch (OperationCanceledException)
-                {
-                    MeshExportCliOptions.ReportRetainedOutputs(candidate.Source.EntryName, output, publishedPaths, catalog);
-                    throw;
-                }
-                catch (Exception ex) when (MeshExportCliOptions.HasPendingRetirement(ex))
-                {
-                    MeshExportCliOptions.ReportRetainedOutputs(candidate.Source.EntryName, output, publishedPaths, catalog);
-                    throw;
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException &&
-                                       !MeshExportCliOptions.HasPendingRetirement(ex))
-                {
-                    failed++;
-                    WriteMessage(catalog, "CLI.Mesh.FileError", Markup.Escape(candidate.Source.EntryName),
-                        Markup.Escape(ex.Message));
-                    MeshExportCliOptions.ReportRetainedOutputs(candidate.Source.EntryName, output, publishedPaths, catalog);
-                }
-            }
-
-            AnsiConsole.MarkupLine(
-                FormatMessage(catalog, "CLI.Mesh.PspSummary", converted, bindings.Length, totalTriangles) +
-                (failed > 0 ? FormatMessage(catalog, "CLI.Mesh.FailedSuffix", failed) : ""));
-            return failed > 0 ? 1 : 0;
-        }
-        catch (Exception failure) when (MeshExportCliOptions.HasPendingRetirement(failure))
-        {
-            if (backend is not null)
-            {
-                MeshExportCliOptions.RetainSourceBehindPending(failure, backend.FileSystem);
-                backend = null;
-            }
-            throw;
-        }
-        catch (Exception ex) when (ex is IOException
-                                       or UnauthorizedAccessException
-                                       or InvalidDataException
-                                       or ArgumentException
-                                       or OverflowException
-                                       or ObjectDisposedException
-                                       or NotSupportedException)
-        {
-            WriteMessage(catalog, "CLI.Mesh.ArchiveReadError", Markup.Escape(Path.GetFileName(input)),
-                Markup.Escape(ex.Message));
-            return 1;
-        }
-        finally
-        {
-            backend?.FileSystem.Dispose();
-        }
-    }
-
-    private static bool IsPhysicalPspArchive(string input)
-    {
-        return File.Exists(input)
-               && (Path.GetFileName(input).EndsWith(".cut.psp", StringComparison.OrdinalIgnoreCase)
-                   || Path.GetFileName(input).EndsWith(".pak.psp", StringComparison.OrdinalIgnoreCase));
     }
 
     private static List<string>? CollectInputFiles(string input, IStringCatalog catalog)
@@ -717,7 +422,7 @@ public static class MeshCommand
 
         if (!Directory.Exists(input))
         {
-            WriteMessage(catalog, "CLI.Mesh.PathNotFound", Markup.Escape(input));
+            CliHelp.WriteMarkup(catalog, "CLI.Mesh.PathNotFound", Markup.Escape(input));
             return null;
         }
 
@@ -803,24 +508,6 @@ public static class MeshCommand
         }
     }
 
-    /// <summary>Formats authored captions using the original numeric culture and safe pseudo-localization delimiters.</summary>
-    /// <param name="catalog">The catalog captured for this command invocation.</param>
-    /// <param name="key">The existing presentation resource key.</param>
-    /// <param name="arguments">Original values, with untrusted markup already escaped.</param>
-    /// <returns>Localized markup without changing paths, diagnostics or machine identifiers.</returns>
-    private static string FormatMessage(IStringCatalog catalog, string key, params object?[] arguments)
-    {
-        var text = string.Format(CultureInfo.CurrentCulture, catalog.GetString(key), arguments);
-        return catalog is StringCatalog { PseudoLocalize: true } ? "[" + text + "]" : text;
-    }
-
-    /// <summary>Writes one localized caption through the existing console.</summary>
-    /// <param name="catalog">The catalog captured for this command invocation.</param>
-    /// <param name="key">The composite-format resource key.</param>
-    /// <param name="arguments">Original values, with untrusted markup already escaped.</param>
-    private static void WriteMessage(IStringCatalog catalog, string key, params object?[] arguments) =>
-        AnsiConsole.MarkupLine(FormatMessage(catalog, key, arguments));
-
     private readonly record struct MeshCandidate(
         string File,
         ModelSourceKind SourceKind,
@@ -828,18 +515,4 @@ public static class MeshCommand
         string DisplayFormat,
         Ps2SceneSubFormat Ps2SubFormat = Ps2SceneSubFormat.None,
         bool HasPlacedPsxCompanion = false);
-
-    private readonly record struct PspArchiveBinding(
-        uint SkinNameChecksum,
-        string SkinEntryName,
-        long SkinOffset,
-        long SkinSize,
-        string SkeletonEntryName);
-
-    private readonly record struct PspArchiveCandidate(
-        string VirtualPath,
-        ArchiveAssetSource Source,
-        string OutputStem,
-        Ps2Skeleton Skeleton,
-        string SkeletonEntryName);
 }

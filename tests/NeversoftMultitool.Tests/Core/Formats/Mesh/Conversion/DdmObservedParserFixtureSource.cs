@@ -85,15 +85,19 @@ internal sealed class DdmObservedParserFixtureSource : AssetSource
     /// <summary>Creates one opaque untextured triangle using the documented DDM record layout.</summary>
     /// <param name="name">The original mesh name joined to its PSX hash.</param>
     /// <returns>A complete 428-byte DDM fixture.</returns>
-    internal static byte[] CreateDdm(string name)
+    internal static byte[] CreateDdm(string name) => CreateDdm(name, [0, 1, 2]);
+
+    /// <summary>Creates the same three-point object with the supplied original strip words.</summary>
+    internal static byte[] CreateDdm(string name, ReadOnlySpan<ushort> strip, string textureName = "No_Texture_Map")
     {
+        var dataSize = checked((uint)(422 + strip.Length * sizeof(ushort)));
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true);
         writer.Write(1u);
-        writer.Write(428u);
+        writer.Write(dataSize);
         writer.Write(1u);
         writer.Write(20u);
-        writer.Write(408u);
+        writer.Write(dataSize - 20u);
         writer.Write(0u);
         writer.Write(QbKey.Hash(name));
         writer.Write(0f);
@@ -111,10 +115,10 @@ internal sealed class DdmObservedParserFixtureSource : AssetSource
         writer.Write(2f);
         writer.Write(1u);
         writer.Write(3u);
-        writer.Write(3u);
+        writer.Write((uint)strip.Length);
         writer.Write(1u);
         WriteName(writer, "opaque", 64);
-        WriteName(writer, "No_Texture_Map", 64);
+        WriteName(writer, textureName, 64);
         writer.Write(0u);
         writer.Write(uint.MaxValue);
         writer.Write(0f);
@@ -124,12 +128,10 @@ internal sealed class DdmObservedParserFixtureSource : AssetSource
         WriteVertex(writer, 0, 0);
         WriteVertex(writer, 2, 0);
         WriteVertex(writer, 0, 2);
-        writer.Write((ushort)0);
-        writer.Write((ushort)1);
-        writer.Write((ushort)2);
+        foreach (var index in strip) writer.Write(index);
         writer.Write((ushort)0);
         writer.Write((ushort)0);
-        writer.Write((ushort)3);
+        writer.Write(checked((ushort)strip.Length));
         writer.Flush();
         return stream.ToArray();
     }

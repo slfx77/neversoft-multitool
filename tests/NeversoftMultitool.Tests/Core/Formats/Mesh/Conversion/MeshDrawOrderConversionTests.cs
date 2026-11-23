@@ -194,7 +194,7 @@ public sealed class MeshDrawOrderConversionTests
     {
         // "blendOffset" is the key import_package.py re-applies at object
         // level; the recorded lift must never travel under it.
-        var dictionary = BlendPackageManifest.ToDictionary(
+        var dictionary = NativeRenderMetadataJson.ToDictionary(
             new PsxSemiTransparentLiftMetadata(2, 0f, 1f, 0f));
 
         Assert.Equal("psx_semi_transparent_lift", dictionary["kind"]);
@@ -207,7 +207,7 @@ public sealed class MeshDrawOrderConversionTests
     [Fact]
     public void ToDictionary_SerializesGenericDrawOrderKind()
     {
-        var dictionary = BlendPackageManifest.ToDictionary(
+        var dictionary = NativeRenderMetadataJson.ToDictionary(
             new MeshDrawOrderMetadata(1, 1, 7, 0f, 0.25f));
 
         Assert.Equal("draw_order", dictionary["kind"]);

@@ -77,9 +77,8 @@ public static class ThawZoneTexFile
             return [];
         }
 
-        var effectiveUploads = uploads.Count > 0 ? uploads : ParseVramUploads(fileData);
         return ThawZoneTexCoreDecoder.DecodeEntriesFromPreparedSourcesOrUploadSnapshots(
-            fileData, effectiveUploads, entryList, gifQwordWordOrder);
+            fileData, uploads, entryList, gifQwordWordOrder);
     }
 
     /// <summary>

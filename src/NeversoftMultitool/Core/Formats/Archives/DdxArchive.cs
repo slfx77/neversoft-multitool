@@ -14,6 +14,9 @@ public static class DdxArchive
     private const int NameFieldSize = 256;
     private const int TocEntrySize = 8 + NameFieldSize;
 
+    /// <summary>Gets the stored member's texture stem with either archive path separator on any host.</summary>
+    internal static string GetEntryStem(string name) => Path.GetFileNameWithoutExtension(name.Replace('\\', '/'));
+
     /// <summary>Reads the original ordered DDX listing from a separately owned file handle.</summary>
     /// <param name="ddxPath">The physical archive to list.</param>
     /// <returns>The original names, absolute payload offsets and declared sizes.</returns>
@@ -43,7 +46,17 @@ public static class DdxArchive
         return ReadFileList(stream);
     }
 
-    private static List<ArchiveEntry> ReadFileList(Stream stream)
+    /// <summary>Validates the bounded catalog and retains the first stored entry for each requested texture stem.</summary>
+    internal static List<ArchiveEntry> GetFirstEntries(Stream stream, IReadOnlySet<string> stems, int maximumEntries,
+        CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        stream.Position = 0;
+        return ReadFileList(stream, new HashSet<string>(stems, StringComparer.OrdinalIgnoreCase), maximumEntries, token);
+    }
+
+    private static List<ArchiveEntry> ReadFileList(Stream stream, HashSet<string>? remaining = null,
+        int maximumEntries = int.MaxValue, CancellationToken token = default)
     {
         if (stream.Length < HeaderSize)
         {
@@ -70,6 +83,8 @@ public static class DdxArchive
         {
             throw new InvalidDataException($"DDX entry count {entryCount} exceeds the supported range");
         }
+        if (entryCount > maximumEntries)
+            throw new NotSupportedException($"DDX entry count {entryCount} exceeds the inspection limit of {maximumEntries}.");
 
         if (dataOffset < tableEnd || dataOffset > stream.Length)
         {
@@ -77,10 +92,11 @@ public static class DdxArchive
                 $"DDX data offset {dataOffset} is outside the bounded data region {tableEnd}..{stream.Length}");
         }
 
-        var entries = new List<ArchiveEntry>((int)entryCount);
+        var entries = new List<ArchiveEntry>(Math.Min((int)entryCount, remaining?.Count ?? int.MaxValue));
 
         for (var i = 0; i < entryCount; i++)
         {
+            token.ThrowIfCancellationRequested();
             var relativeOffset = reader.ReadUInt32();
             var size = reader.ReadUInt32();
             var nameBytes = reader.ReadBytes(NameFieldSize);
@@ -92,6 +108,8 @@ public static class DdxArchive
                 throw new InvalidDataException(
                     $"DDX entry {i} payload [{offset}, {offset + size}) is outside file length {stream.Length}");
             }
+
+            if (remaining is not null && !remaining.Remove(GetEntryStem(name))) continue;
 
             entries.Add(new ArchiveEntry
             {
@@ -133,7 +151,7 @@ public static class DdxArchive
             stream.Seek(entry.Offset, SeekOrigin.Begin);
             var data = new byte[entry.Size];
             stream.ReadExactly(data);
-            var name = Path.GetFileNameWithoutExtension(entry.Name);
+            var name = GetEntryStem(entry.Name);
             result.TryAdd(name, data);
         }
 

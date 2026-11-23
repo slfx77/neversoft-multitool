@@ -119,7 +119,7 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
 
         // The Blend package and GLB each retain the full word plus its two
         // independently meaningful halves.
-        var blend = BlendPackageManifest.ToDictionary(
+        var blend = NativeRenderMetadataJson.ToDictionary(
             Assert.Single(visible.NativeMetadata));
         Assert.Equal("n64_collision_trigger_surface", blend["kind"]);
         Assert.Equal(visibleRaw, blend["rawFlags"]);

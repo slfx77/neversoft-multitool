@@ -62,7 +62,7 @@ internal sealed class DdxCompanionTextureCache : IReadOnlyDictionary<string, byt
             // Eager reads attempted allocation for duplicate and unused slots too. Retain representability
             // admission without recreating obsolete allocations or claiming identical memory-pressure failures.
             _ = checked((int)entry.Size);
-            _entries.TryAdd(Path.GetFileNameWithoutExtension(entry.Name), entry);
+            _entries.TryAdd(DdxArchive.GetEntryStem(entry.Name), entry);
         }
     }
 

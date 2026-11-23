@@ -224,8 +224,7 @@ internal static class ThawZoneTexCoreDecoder
             return [];
         }
 
-        var uploads = ThawZoneTexVramSupport.ParseVramUploads(data);
-        return DecodeEntriesFromPreparedSourcesOrUploadSnapshots(data, uploads, entries, gifQwordWordOrder);
+        return DecodeEntriesFromPreparedSourcesOrUploadSnapshots(data, [], entries, gifQwordWordOrder);
     }
 
     /// <summary>
@@ -255,39 +254,35 @@ internal static class ThawZoneTexCoreDecoder
             texturesByChecksum.TryAdd(texture.Checksum, texture);
         }
 
-        // Legacy heuristic path - kept as fallback for any records the owner blob path
-        // can't handle (e.g. PSMT8 records, which still need work).
-        if (texturesByChecksum.Count < entries.Count && TryGetHeaderDataLayout(fileData, out _, out _))
+        // Keep the first header position for each checksum, even when a later owner record
+        // supplied its pixels. Only missing textures need the upload stream.
+        var requested = entries.DistinctBy(static entry => entry.Checksum).ToList();
+        var missing = requested.Where(entry => !texturesByChecksum.ContainsKey(entry.Checksum)).ToList();
+        if (missing.Count > 0)
         {
-            foreach (var texture in DecodeFromHeaderDataSlots(fileData, uploads, entries))
+            if (uploads.Count == 0)
             {
-                texturesByChecksum.TryAdd(texture.Checksum, texture);
+                uploads = ThawZoneTexVramSupport.ParseVramUploads(fileData);
+            }
+
+            foreach (var texture in DecodeFromHeaderDataSlots(fileData, uploads, missing))
+            {
+                texturesByChecksum.Add(texture.Checksum, texture);
+            }
+
+            missing.RemoveAll(entry => texturesByChecksum.ContainsKey(entry.Checksum));
+            // Replay every upload in order for unresolved textures. Palette or texture data
+            // may have been written by an upload belonging to another header.
+            foreach (var texture in DecodeEntriesFromUploadSnapshots(uploads, missing, gifQwordWordOrder))
+            {
+                texturesByChecksum.Add(texture.Checksum, texture);
             }
         }
 
-        if (texturesByChecksum.Count < entries.Count && uploads.Count > 0)
+        var textures = new List<Ps2Texture>(texturesByChecksum.Count);
+        foreach (var entry in requested)
         {
-            foreach (var texture in DecodeEntriesFromUploadSnapshots(uploads, entries, gifQwordWordOrder))
-            {
-                texturesByChecksum.TryAdd(texture.Checksum, texture);
-            }
-        }
-
-        if (texturesByChecksum.Count == 0)
-        {
-            return [];
-        }
-
-        var textures = new List<Ps2Texture>(Math.Min(entries.Count, texturesByChecksum.Count));
-        var decodedChecksums = new HashSet<uint>();
-        foreach (var checksum in entries.Select(static entry => entry.Checksum))
-        {
-            if (!decodedChecksums.Add(checksum))
-            {
-                continue;
-            }
-
-            if (texturesByChecksum.TryGetValue(checksum, out var texture))
+            if (texturesByChecksum.TryGetValue(entry.Checksum, out var texture))
             {
                 textures.Add(texture);
             }

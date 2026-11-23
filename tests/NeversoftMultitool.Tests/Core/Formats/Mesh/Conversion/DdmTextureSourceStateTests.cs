@@ -266,7 +266,7 @@ public sealed class DdmTextureSourceStateTests
         }
     }
 
-    private static byte[] CreateDds()
+    internal static byte[] CreateDds()
     {
         var bytes = new byte[144];
         "DDS "u8.CopyTo(bytes);

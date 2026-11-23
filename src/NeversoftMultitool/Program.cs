@@ -132,7 +132,7 @@ public static class Program
         return RunCli(args);
     }
 
-    /// <summary>Runs one parsed CLI request, keeping executable capability JSON free of the legacy display banner.</summary>
+    /// <summary>Runs one parsed CLI request and preserves clean stdout for capability and model inspection reports.</summary>
     /// <param name="args">The original command arguments, including root options and help requests.</param>
     /// <returns>The selected command or parser exit code, with existing commands retaining their banner.</returns>
     private static int RunCli(string[] args)
@@ -141,7 +141,10 @@ public static class Program
         var catalog = ExploreStrings.Create();
         var parseResult = BuildRootCommand(catalog).Parse(args);
 
-        if (parseResult.CommandResult.Command.Name != CapabilitiesCommand.CommandName)
+        var selected = parseResult.CommandResult;
+        var isMeshReport = selected.Command.Name is "info" or "formats" or "dump" &&
+                           selected.Parent is System.CommandLine.Parsing.CommandResult { Command.Name: "mesh" };
+        if (selected.Command.Name != CapabilitiesCommand.CommandName && !isMeshReport)
         {
             AnsiConsole.Write(
                 new FigletText("Neversoft Multitool")

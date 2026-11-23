@@ -437,7 +437,7 @@ internal static class PsxLibraryLookup
     /// <param name="selected">The decoder's first matching CLUT, including its original high bits and repeated colors.</param>
     /// <param name="location">Original member/generation provenance with no invented CLUT byte range.</param>
     /// <returns>Bounded immutable metadata without retaining the library, cursor or decoded pixel buffer.</returns>
-    private static ScenePalette DescribePalette(PsxTextureHeader header, PsxPalette selected,
+    internal static ScenePalette DescribePalette(PsxTextureHeader header, PsxPalette selected,
         SceneSourceLocation location)
     {
         var original = new byte[selected.ColorData.Length * 2];

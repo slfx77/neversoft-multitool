@@ -52,7 +52,7 @@ public sealed class PsxSkyBackdropTests(TestPaths paths)
     [Fact]
     public void ToDictionary_SerializesTheBackdropKind()
     {
-        var dictionary = BlendPackageManifest.ToDictionary(new PsxSkyBackdropMetadata(2329));
+        var dictionary = NativeRenderMetadataJson.ToDictionary(new PsxSkyBackdropMetadata(2329));
 
         Assert.Equal("psx_sky_backdrop", dictionary["kind"]);
         Assert.Equal(2329u, dictionary["skyColor"]);

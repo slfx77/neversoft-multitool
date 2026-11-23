@@ -5,6 +5,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ddm;
 /// </summary>
 public sealed class DdmObject
 {
+    /// <summary>The stored index word, independent of the object's position in the file table.</summary>
+    public uint Index { get; init; }
     /// <summary>The authored object sphere radius, independent of triangle-derived bounds.</summary>
     public float SphereRadius { get; init; }
     public required string Name { get; init; }
@@ -12,6 +14,8 @@ public sealed class DdmObject
     public uint Flags { get; init; }
     public float AnimSpeedX { get; init; }
     public float AnimSpeedY { get; init; }
+    public float AnimRate { get; init; }
+    public uint AnimParams { get; init; }
     public float BBoxCenterX { get; init; }
     public float BBoxCenterY { get; init; }
     public float BBoxCenterZ { get; init; }
