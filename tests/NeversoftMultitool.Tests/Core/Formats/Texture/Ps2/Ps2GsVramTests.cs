@@ -229,6 +229,32 @@ public class Ps2GsVramTests
         Assert.Equal(0u, words[8]);
     }
 
+    [Theory]
+    [InlineData(Ps2GsVram.PSMT4, 128, 7, 0xDDCCBB7Au)]
+    [InlineData(Ps2GsVram.PSMT8, 64, 22, 0xDDCC16AAu)]
+    public void IndexedTransferUsesTheCapturedBasePitchAndPhysicalLane(uint format, int pageHeight,
+        byte sample, uint expectedWord)
+    {
+        const uint baseBlock = 7;
+        const uint bufferWidth = 5;
+        // The second column on the second page row is page 3 (TBW / 2 = 2).
+        // In the first block, pixel (0, 2) occupies lane 1 in word 8 of either indexed layout.
+        const uint targetBlock = baseBlock + 3 * 32;
+        var block = new byte[36];
+        new byte[] { 0xAA, 0xBB, 0xCC, 0xDD }.CopyTo(block, 32);
+        var vram = new Ps2GsVram();
+        vram.WriteRawBytes(targetBlock, block);
+        vram.WriteRect(baseBlock, bufferWidth, format, 1, 1, [sample], 128, pageHeight + 2);
+        Assert.Equal(expectedWord, vram.ReadRawBlockWords(targetBlock, 9)[8]);
+
+        const int width = 129;
+        var position = (pageHeight + 2) * width + 128;
+        var decoded = format == Ps2GsVram.PSMT4
+            ? vram.ReadTexturePSMT4(baseBlock, bufferWidth, width, pageHeight + 3)[position / 2] & 15
+            : vram.ReadTexturePSMT8(baseBlock, bufferWidth, width, pageHeight + 3)[position];
+        Assert.Equal(sample, decoded);
+    }
+
     [Fact]
     public void ReadPixelRgba_Psmct16_ExpandsAlphaViaTexa()
     {

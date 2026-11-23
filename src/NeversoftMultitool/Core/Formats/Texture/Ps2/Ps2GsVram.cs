@@ -86,6 +86,7 @@ internal sealed partial class Ps2GsVram(Ps2GifQwordWordOrder gifQwordWordOrder)
         bool zSwizzle,
         bool preserveUpperByte = false)
     {
+        var writableBits = preserveUpperByte ? 0x00FF_FFFFu : uint.MaxValue;
         var srcOff = 0;
         for (var y = 0; y < rrh; y++)
         {
@@ -104,12 +105,7 @@ internal sealed partial class Ps2GsVram(Ps2GifQwordWordOrder gifQwordWordOrder)
                 var addr = zSwizzle
                     ? GetWordAddressPSMZ32(dbp, dbw, dsax + x, dsay + y)
                     : GetWordAddressPSMCT32(dbp, dbw, dsax + x, dsay + y);
-                if (addr < VramWords)
-                {
-                    _vram[addr] = preserveUpperByte
-                        ? (_vram[addr] & 0xFF000000u) | (word & 0x00FFFFFFu)
-                        : word;
-                }
+                StoreWordBits(addr, word, writableBits);
             }
         }
     }
@@ -223,10 +219,10 @@ internal sealed partial class Ps2GsVram(Ps2GifQwordWordOrder gifQwordWordOrder)
                 WriteRectPSMZ16S(dbp, dbw, rrw, rrh, data, dsax, dsay);
                 break;
             case PSMT8:
-                WriteRectPSMT8(dbp, dbw, rrw, rrh, data, dsax, dsay);
+                new Ps2GsIndexedTransfer(_vram, dbp, dbw, fourBit: false).Write(rrw, rrh, data, dsax, dsay);
                 break;
             case PSMT4:
-                WriteRectPSMT4(dbp, dbw, rrw, rrh, data, dsax, dsay);
+                new Ps2GsIndexedTransfer(_vram, dbp, dbw, fourBit: true).Write(rrw, rrh, data, dsax, dsay);
                 break;
         }
     }
@@ -246,20 +242,7 @@ internal sealed partial class Ps2GsVram(Ps2GifQwordWordOrder gifQwordWordOrder)
     /// </summary>
     public byte[] ReadTexturePSMT4(uint tbp, uint tbw, int tw, int th)
     {
-        var pixelCount = checked(tw * th);
-        var output = new byte[pixelCount / 2 + (pixelCount & 1)];
-        for (var y = 0; y < th; y++)
-        {
-            for (var x = 0; x < tw; x++)
-            {
-                var nibble = ReadNibblePSMT4(tbp, tbw, x, y);
-                var byteIdx = (y * tw + x) / 2;
-                var shift = ((y * tw + x) & 1) * 4;
-                output[byteIdx] = (byte)((output[byteIdx] & ~(0xF << shift)) | ((nibble & 0xF) << shift));
-            }
-        }
-
-        return output;
+        return new Ps2GsIndexedTransfer(_vram, tbp, tbw, fourBit: true).Read(tw, th);
     }
 
     /// <summary>
@@ -267,16 +250,7 @@ internal sealed partial class Ps2GsVram(Ps2GifQwordWordOrder gifQwordWordOrder)
     /// </summary>
     public byte[] ReadTexturePSMT8(uint tbp, uint tbw, int tw, int th)
     {
-        var output = new byte[tw * th];
-        for (var y = 0; y < th; y++)
-        {
-            for (var x = 0; x < tw; x++)
-            {
-                output[y * tw + x] = ReadBytePSMT8(tbp, tbw, x, y);
-            }
-        }
-
-        return output;
+        return new Ps2GsIndexedTransfer(_vram, tbp, tbw, fourBit: false).Read(tw, th);
     }
 
     /// <summary>

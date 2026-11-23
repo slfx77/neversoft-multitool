@@ -11,56 +11,16 @@ internal sealed partial class Ps2GsVram
 
         switch (dpsm)
         {
-            case PSMCT32:
+            case PSMCT32 or PSMCT24 or PSMZ32 or PSMZ24:
                 {
-                    var addr = GetWordAddressPSMCT32(dbp, dbw, x, y);
-                    if (addr < VramWords)
-                    {
-                        _vram[addr] = ApplyMask(
-                        _vram[addr],
-                        r | ((uint)g << 8) | ((uint)b << 16) | ((uint)a << 24),
-                        fbmsk);
-                    }
-
-                    break;
-                }
-            case PSMZ32:
-                {
-                    var addr = GetWordAddressPSMZ32(dbp, dbw, x, y);
-                    if (addr < VramWords)
-                    {
-                        _vram[addr] = ApplyMask(
-                        _vram[addr],
-                        r | ((uint)g << 8) | ((uint)b << 16) | ((uint)a << 24),
-                        fbmsk);
-                    }
-
-                    break;
-                }
-            case 0x01: // PSMCT24 uses PSMCT32 addressing with ignored alpha bits.
-                {
-                    var addr = GetWordAddressPSMCT32(dbp, dbw, x, y);
-                    if (addr < VramWords)
-                    {
-                        _vram[addr] = ApplyMask(
-                        _vram[addr],
-                        r | ((uint)g << 8) | ((uint)b << 16),
-                        fbmsk | 0xFF000000u);
-                    }
-
-                    break;
-                }
-            case PSMZ24:
-                {
-                    var addr = GetWordAddressPSMZ32(dbp, dbw, x, y);
-                    if (addr < VramWords)
-                    {
-                        _vram[addr] = ApplyMask(
-                        _vram[addr],
-                        r | ((uint)g << 8) | ((uint)b << 16),
-                        fbmsk | 0xFF000000u);
-                    }
-
+                    // GS User's Manual v6.0, pp. 22, 25, 71–72: the low 24 bits hold RGB or Z.
+                    // Only the 32-bit formats own the high byte. NMT passes depth as little-endian bytes.
+                    var address = dpsm is PSMZ32 or PSMZ24
+                        ? GetWordAddressPSMZ32(dbp, dbw, x, y)
+                        : GetWordAddressPSMCT32(dbp, dbw, x, y);
+                    var pixelBits = dpsm is PSMCT24 or PSMZ24 ? 0x00FF_FFFFu : uint.MaxValue;
+                    var packed = (uint)r | ((uint)g << 8) | ((uint)b << 16) | ((uint)a << 24);
+                    StoreWordBits(address, packed, pixelBits & ~fbmsk);
                     break;
                 }
             case PSMCT16:
@@ -88,6 +48,15 @@ internal sealed partial class Ps2GsVram
                     break;
                 }
         }
+    }
+
+    // GS FRAME.FBMSK keeps the selected bits (manual §3.9.5). Callers supply only the
+    // writable storage bits for their operation, including NMT's full-word depth transfer.
+    private void StoreWordBits(int address, uint value, uint writableBits)
+    {
+        if (address >= VramWords) return;
+        ref var word = ref _vram[address];
+        word = writableBits == uint.MaxValue ? value : (word & ~writableBits) | (value & writableBits);
     }
 
     private void WritePsmct16Word(int wordAddr, int half, byte r, byte g, byte b, byte a, uint fbmsk)
