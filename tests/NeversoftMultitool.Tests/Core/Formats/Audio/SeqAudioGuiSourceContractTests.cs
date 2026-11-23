@@ -248,7 +248,8 @@ public sealed class SeqAudioGuiSourceContractTests
             "private async Task CompleteAsync(");
         AssertBefore(owned, "result = await prepare(work.Token)", "adopt(result)");
         var retainedFailure = Between(owned, "catch (Exception ex)", "finally");
-        Assert.Contains("ReferenceEquals(_current, work)) failure = ex", retainedFailure);
+        // Shared's cleanup of November 18 put the assignment in braces; the guard and the assignment stay.
+        AssertBefore(retainedFailure, "ReferenceEquals(_current, work))", "failure = ex;");
         Assert.DoesNotContain("adopt(", retainedFailure);
         Assert.Contains("completion.TrySetException(failure)", owned);
     }
@@ -316,7 +317,7 @@ public sealed class SeqAudioGuiSourceContractTests
         Assert.DoesNotContain("inputLease.DisposeAsync()", run);
         var jobs = ReadShared("Slfx77.Multitool.Core/Concurrency/LatestOnlyJob.cs");
         var ownedAdmission = Method(jobs, "public Task RunOwnedRetainedOnContextAsync(");
-        Assert.Contains("AdmitRetainedOnContextAsync(action, inputOwner, ownsRejectedInput: true, sourceLifetime)", ownedAdmission);
+        Assert.Contains("AdmitRetainedOnContextAsync(action, inputOwner, true, sourceLifetime)", ownedAdmission);
         var admission = Method(jobs, "private Task AdmitRetainedOnContextAsync(");
         AssertBefore(admission, "_retainedInputs.Add(inputOwner, ownership)", "if (rejected)");
         var retained = Method(jobs, "private async Task RunRetainedCoreAsync(");
@@ -338,8 +339,8 @@ public sealed class SeqAudioGuiSourceContractTests
         Assert.Contains("Player = null", Method(native, "private Task RetireCurrentAsync("));
         Assert.Contains("_preview.DetachPlayer(player)", Method(native, "private async Task RetireNativePlayerAsync("));
         var control = ReadShared("Slfx77.Multitool.WinUI/Playback/NativeMediaPreview.cs");
-        Assert.Contains("if (ReferenceEquals(_player, expected)) SetPlayer(null)",
-            Method(control, "internal void DetachPlayer("));
+        AssertBefore(Method(control, "internal void DetachPlayer("), "if (ReferenceEquals(_player, expected))",
+            "SetPlayer(null);");
         Assert.Contains("NativeElement.TransportControls.IsEnabled = player is not null",
             Method(control, "internal void SetPlayer("));
         var resetSource = Method(tab, "private async Task ResetSourceAsync()");
