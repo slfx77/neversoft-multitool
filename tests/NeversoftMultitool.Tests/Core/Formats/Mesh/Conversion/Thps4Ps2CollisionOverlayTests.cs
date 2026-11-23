@@ -541,7 +541,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
     {
         var metadata = new Thps4Ps2CollisionOverlayMetadata("Level_Sk4Ed", "sk4ed",
             "Sk4EdCol.pre::Levels/sk4ed/sk4ed.col.ps2", true, 215);
-        var serialized = BlendPackageManifest.ToDictionary(metadata);
+        var serialized = NativeRenderMetadataJson.ToDictionary(metadata);
         Assert.Equal("thps4_ps2_collision_overlay", serialized["kind"]);
         Assert.Equal(metadata.StructureName, serialized["structureName"]);
         Assert.Equal(metadata.OwnerName, serialized["ownerName"]);

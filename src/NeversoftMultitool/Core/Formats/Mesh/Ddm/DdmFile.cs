@@ -7,14 +7,16 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ddm;
 /// </summary>
 public sealed class DdmFile
 {
-    private const int FileHeaderSize = 12;
-    private const int ObjectTableEntrySize = 8;
-    private const int ObjectHeaderSize = 136;
-    private const int MaterialSize = 152;
-    private const int VertexSize = 36;
-    private const int IndexSize = 2;
-    private const int SplitSize = 6;
+    internal const int FileHeaderSize = 12;
+    internal const int ObjectTableEntrySize = 8;
+    internal const int ObjectHeaderSize = 136;
+    internal const int MaterialSize = 152;
+    internal const int VertexSize = 36;
+    internal const int IndexSize = 2;
+    internal const int SplitSize = 6;
 
+    /// <summary>Original data-size word; it does not replace verification of the object-table extents.</summary>
+    public uint DeclaredDataSize { get; init; }
     public required List<DdmObject> Objects { get; init; }
 
     /// <summary>
@@ -31,14 +33,18 @@ public sealed class DdmFile
     ///     Parses a DDM file from an in-memory byte buffer.
     /// </summary>
     public static DdmFile Parse(byte[] data)
+        => Parse(data, CancellationToken.None);
+
+    internal static DdmFile Parse(byte[] data, CancellationToken cancellationToken)
     {
         using var stream = new MemoryStream(data, false);
         using var reader = new BinaryReader(stream);
-        return Parse(reader);
+        return Parse(reader, cancellationToken);
     }
 
-    private static DdmFile Parse(BinaryReader reader)
+    private static DdmFile Parse(BinaryReader reader, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var stream = reader.BaseStream;
 
         EnsureRange(stream, 0, FileHeaderSize, "DDM file header");
@@ -50,7 +56,7 @@ public sealed class DdmFile
             throw new InvalidDataException($"Unsupported DDM version: {version}");
         }
 
-        reader.ReadUInt32(); // dataSize — not needed
+        var dataSize = reader.ReadUInt32();
         var objectCount = reader.ReadUInt32();
 
         if (objectCount > int.MaxValue)
@@ -66,6 +72,7 @@ public sealed class DdmFile
         var objectTable = new (uint Offset, uint Size)[(int)objectCount];
         for (var i = 0; i < objectCount; i++)
         {
+            if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
             objectTable[i] = (reader.ReadUInt32(), reader.ReadUInt32());
         }
 
@@ -73,6 +80,7 @@ public sealed class DdmFile
 
         for (var i = 0; i < objectCount; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var (offset, size) = objectTable[i];
             EnsureRange(stream, offset, size, $"DDM object {i}");
 
@@ -94,11 +102,7 @@ public sealed class DdmFile
             var indexCount = reader.ReadUInt32();
             var splitCount = reader.ReadUInt32();
 
-            var requiredSize = ObjectHeaderSize
-                               + (long)materialCount * MaterialSize
-                               + (long)vertexCount * VertexSize
-                               + (long)indexCount * IndexSize
-                               + (long)splitCount * SplitSize;
+            var requiredSize = SplitTableOffset(materialCount, vertexCount, indexCount) + (long)splitCount * SplitSize;
             if (requiredSize > size)
             {
                 throw new InvalidDataException(
@@ -106,11 +110,15 @@ public sealed class DdmFile
             }
 
             stream.Seek(offset, SeekOrigin.Begin);
-            objects.Add(ReadObject(reader));
+            objects.Add(ReadObject(reader, cancellationToken));
         }
 
-        return new DdmFile { Objects = objects };
+        return new DdmFile { DeclaredDataSize = dataSize, Objects = objects };
     }
+
+    /// <summary>Offset of the final, fixed-width split table relative to its object's start.</summary>
+    internal static long SplitTableOffset(uint materials, uint vertices, uint indices) =>
+        ObjectHeaderSize + (long)materials * MaterialSize + (long)vertices * VertexSize + (long)indices * IndexSize;
 
     private static void EnsureRange(Stream stream, long offset, long size, string description)
     {
@@ -121,15 +129,15 @@ public sealed class DdmFile
         }
     }
 
-    private static DdmObject ReadObject(BinaryReader reader)
+    private static DdmObject ReadObject(BinaryReader reader, CancellationToken cancellationToken)
     {
         // Object header (136 bytes)
-        reader.ReadUInt32(); // index
+        var index = reader.ReadUInt32();
         var checksum = reader.ReadUInt32();
         var animSpeedX = reader.ReadSingle();
         var animSpeedY = reader.ReadSingle();
-        reader.ReadSingle(); // animRate
-        reader.ReadUInt32(); // animParams
+        var animRate = reader.ReadSingle();
+        var animParams = reader.ReadUInt32();
         var flags = reader.ReadUInt32();
 
         var nameBytes = reader.ReadBytes(64);
@@ -153,6 +161,7 @@ public sealed class DdmFile
         var materials = new List<DdmMaterial>((int)materialCount);
         for (var i = 0; i < materialCount; i++)
         {
+            if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
             materials.Add(ReadMaterial(reader));
         }
 
@@ -160,6 +169,7 @@ public sealed class DdmFile
         var vertices = new List<DdmVertex>((int)vertexCount);
         for (var i = 0; i < vertexCount; i++)
         {
+            if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
             var x = reader.ReadSingle();
             var y = reader.ReadSingle();
             var z = reader.ReadSingle();
@@ -181,6 +191,7 @@ public sealed class DdmFile
         var indices = new ushort[indexCount];
         for (var i = 0; i < indexCount; i++)
         {
+            if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
             indices[i] = reader.ReadUInt16();
         }
 
@@ -188,6 +199,7 @@ public sealed class DdmFile
         var splits = new List<DdmSplit>((int)splitCount);
         for (var i = 0; i < splitCount; i++)
         {
+            if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
             var matIdx = reader.ReadUInt16();
             var idxOffset = reader.ReadUInt16();
             var idxCount = reader.ReadUInt16();
@@ -196,11 +208,14 @@ public sealed class DdmFile
 
         return new DdmObject
         {
+            Index = index,
             Name = name,
             Checksum = checksum,
             Flags = flags,
             AnimSpeedX = animSpeedX,
             AnimSpeedY = animSpeedY,
+            AnimRate = animRate,
+            AnimParams = animParams,
             BBoxCenterX = bboxCenterX,
             BBoxCenterY = bboxCenterY,
             BBoxCenterZ = bboxCenterZ,

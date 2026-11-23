@@ -7,7 +7,7 @@ public sealed class BlendPackageManifestCollisionMetadataTests
     [Fact]
     public void ToDictionary_SerializesCollisionMetadata()
     {
-        var dictionary = BlendPackageManifest.ToDictionary(
+        var dictionary = NativeRenderMetadataJson.ToDictionary(
             new CollisionRenderMetadata(17));
 
         Assert.Equal(["kind", "objectCount"], dictionary.Keys.ToArray());
@@ -18,7 +18,7 @@ public sealed class BlendPackageManifestCollisionMetadataTests
     [Fact]
     public void ToDictionary_SerializesCollisionOverlayMetadata()
     {
-        var dictionary = BlendPackageManifest.ToDictionary(
+        var dictionary = NativeRenderMetadataJson.ToDictionary(
             new CollisionOverlayRenderMetadata(
                 "warehouse.col.xbx",
                 23,
@@ -36,7 +36,7 @@ public sealed class BlendPackageManifestCollisionMetadataTests
     [Fact]
     public void ToDictionary_SerializesRwBspCollisionFlagsMetadata()
     {
-        var dictionary = BlendPackageManifest.ToDictionary(
+        var dictionary = NativeRenderMetadataJson.ToDictionary(
             new RwBspCollisionFlagsRenderMetadata(0xBEEF));
 
         Assert.Equal(["kind", "collisionFlags"], dictionary.Keys.ToArray());
@@ -47,7 +47,7 @@ public sealed class BlendPackageManifestCollisionMetadataTests
     [Fact]
     public void ToDictionary_SerializesPsxCollisionFlagsMetadata()
     {
-        var dictionary = BlendPackageManifest.ToDictionary(
+        var dictionary = NativeRenderMetadataJson.ToDictionary(
             new PsxCollisionFlagsRenderMetadata(
                 0x1234,
                 true));
@@ -63,7 +63,7 @@ public sealed class BlendPackageManifestCollisionMetadataTests
     [Fact]
     public void ToDictionary_SerializesNgcCollisionMetadata()
     {
-        var dictionary = BlendPackageManifest.ToDictionary(
+        var dictionary = NativeRenderMetadataJson.ToDictionary(
             new NgcCollisionRenderMetadata(
                 "school2.col.dat",
                 "scene-positions",

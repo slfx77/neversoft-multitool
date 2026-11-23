@@ -38,7 +38,7 @@ internal static class BlendPackageWriter
             MeshIndex = node.MeshIndex,
             Transform = ToArray(node.Transform),
             ChildNodeIndices = node.ChildNodeIndices.ToList(),
-            NativeMetadata = node.NativeMetadata.Select(BlendPackageManifest.ToDictionary).ToList()
+            NativeMetadata = node.NativeMetadata.Select(NativeRenderMetadataJson.ToDictionary).ToList()
         }).ToList();
         var skeletons = document.Skeletons.Select(CreateSkeletonManifest).ToList();
         var animations = WriteAnimations(document, archive);
@@ -250,7 +250,7 @@ internal static class BlendPackageWriter
                     ColourPulseBuffer = colourPulsePath,
                     MorphTargets = BlendMorphPackageWriter.WriteTargets(
                         archive, mesh, meshIndex, primitiveIndex, morphTargetCount),
-                    NativeMetadata = primitive.NativeMetadata.Select(BlendPackageManifest.ToDictionary).ToList()
+                    NativeMetadata = primitive.NativeMetadata.Select(NativeRenderMetadataJson.ToDictionary).ToList()
                 });
             }
 
@@ -258,7 +258,7 @@ internal static class BlendPackageWriter
             {
                 Name = mesh.Name,
                 Primitives = primitives,
-                NativeMetadata = mesh.NativeMetadata.Select(BlendPackageManifest.ToDictionary).ToList()
+                NativeMetadata = mesh.NativeMetadata.Select(NativeRenderMetadataJson.ToDictionary).ToList()
             });
         }
 

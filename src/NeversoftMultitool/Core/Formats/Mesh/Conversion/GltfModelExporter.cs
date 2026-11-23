@@ -372,11 +372,11 @@ public sealed class GltfModelExporter : IModelExporter
         }
 
         var thps4Collision = document.NativeMetadata.OfType<Thps4Ps2CollisionOverlayMetadata>()
-            .Select(static metadata => BlendPackageManifest.ToDictionary(metadata)).ToArray();
+            .Select(static metadata => NativeRenderMetadataJson.ToDictionary(metadata)).ToArray();
         if (thps4Collision.Length != 0)
         {
             extras["neversoftThps4Ps2Collision"] = JsonSerializer.SerializeToNode(
-                thps4Collision, BlendPackageManifest.NativeMetadataArrayTypeInfo);
+                thps4Collision, NativeRenderMetadataJsonContext.Default.NativeMetadataArray);
         }
 
         ApplyColourPulseTable(extras, document);
@@ -1303,8 +1303,8 @@ public sealed class GltfModelExporter : IModelExporter
             if (metadata is PspGeMaterialRenderMetadata psp)
             {
                 var pspValue = JsonSerializer.SerializeToNode(
-                    BlendPackageManifest.ToDictionary(psp),
-                    BlendPackageManifest.NativeMetadataTypeInfo);
+                    NativeRenderMetadataJson.ToDictionary(psp),
+                    NativeRenderMetadataJsonContext.Default.NativeMetadata);
                 SetMaterialExtra(builder, "neversoftPspGeMaterial", pspValue);
                 continue;
             }
@@ -1315,8 +1315,8 @@ public sealed class GltfModelExporter : IModelExporter
             }
 
             var value = JsonSerializer.SerializeToNode(
-                BlendPackageManifest.ToDictionary(thawXen),
-                BlendPackageManifest.NativeMetadataTypeInfo);
+                NativeRenderMetadataJson.ToDictionary(thawXen),
+                NativeRenderMetadataJsonContext.Default.NativeMetadata);
             SetMaterialExtra(builder, "neversoftThawXenMaterial", value);
             break;
         }
