@@ -1,785 +1,124 @@
+// SPDX-License-Identifier: 0BSD
+// Authored in November 2026 for the replacement of NMT's GS dump interpreter. Written from prose descriptions
+// of the earlier interpreter's observable behaviour; the earlier source was not open to the author.
+
 using System.Buffers.Binary;
+using System.Globalization;
 using NeversoftMultitool.Core.Formats.Texture.Ps2;
 
 namespace NeversoftMultitool.Core.Formats.GsDump;
 
-internal sealed partial class GsGifInterpreter
+/// <summary>
+///     Replays a PlayStation 2 GS dump in software: it decodes the captured GIF stream, draws into a model of the
+///     GS's local memory and reports pictures and audit records for NMT's tests and validation tools.
+/// </summary>
+/// <remarks>
+///     One instance replays one dump. Everything a replay owns is in a <see cref="GsReplayState" />; this class
+///     is the replay loop and its results, and it builds the collaborators that share the state: the audit
+///     records (<see cref="GsReplayAudit" />), the GIF packets (<see cref="GsGifPacketReader" />), the register
+///     writes (<see cref="GsRegisterWriter" />), the primitives (<see cref="GsPrimitiveAssembler" />), the
+///     rasterizer (<see cref="GsRasterizer" />), the pixel pipeline (<see cref="GsPixelPipeline" />), the
+///     textures (<see cref="GsTextureStore" />), the image transfers (<see cref="GsImageTransferReceiver" />)
+///     and the display (<see cref="GsDisplayOutput" />).
+/// </remarks>
+internal sealed class GsGifInterpreter
 {
-    private const int RegisterAd = 0x0E;
+    /// <summary>The shortest frozen state block whose drawing registers can be read.</summary>
+    private const int MinimumStateLength = 425;
 
-    private static readonly Dictionary<int, string> PackedRegisterNames = new()
+    /// <summary>The first state version whose frozen block holds the drawing registers and local memory.</summary>
+    private const int MinimumStateVersion = 9;
+
+    /// <summary>The byte offset of drawing context 1 in the frozen state block.</summary>
+    private const int StateContextBase = 124;
+
+    /// <summary>The bytes between the two drawing contexts in the frozen state block.</summary>
+    private const int StateContextStride = 96;
+
+    /// <summary>How many of the busiest drawn targets are considered for framebuffer snapshots.</summary>
+    private const int SnapshotTargetLimit = 8;
+
+    /// <summary>The replay state.</summary>
+    private readonly GsReplayState _state;
+
+    /// <summary>The audit records.</summary>
+    private readonly GsReplayAudit _audit;
+
+    /// <summary>The register writes.</summary>
+    private readonly GsRegisterWriter _registers;
+
+    /// <summary>The frame buffer reads and the display.</summary>
+    private readonly GsDisplayOutput _display;
+
+    /// <summary>The GIF packet parser.</summary>
+    private readonly GsGifPacketReader _packets;
+
+    /// <summary>Creates the interpreter over the replay state, with the collaborators it calls.</summary>
+    internal GsGifInterpreter(
+        GsReplayState state,
+        GsReplayAudit audit,
+        GsRegisterWriter registers,
+        GsDisplayOutput display,
+        GsGifPacketReader packets)
     {
-        [0x00] = "PRIM",
-        [0x01] = "RGBAQ",
-        [0x02] = "ST",
-        [0x03] = "UV",
-        [0x04] = "XYZF2",
-        [0x05] = "XYZ2",
-        [0x06] = "TEX0_1",
-        [0x07] = "TEX0_2",
-        [0x08] = "CLAMP_1",
-        [0x09] = "CLAMP_2",
-        [0x0A] = "FOG",
-        [0x0C] = "XYZF3",
-        [0x0D] = "XYZ3",
-        [0x0E] = "A+D",
-        [0x0F] = "NOP"
-    };
-
-    private static readonly Dictionary<int, string> AdRegisterNames = new()
-    {
-        [0x00] = "PRIM",
-        [0x01] = "RGBAQ",
-        [0x02] = "ST",
-        [0x03] = "UV",
-        [0x04] = "XYZF2",
-        [0x05] = "XYZ2",
-        [0x06] = "TEX0_1",
-        [0x07] = "TEX0_2",
-        [0x08] = "CLAMP_1",
-        [0x09] = "CLAMP_2",
-        [0x0A] = "FOG",
-        [0x0C] = "XYZF3",
-        [0x0D] = "XYZ3",
-        [0x14] = "TEX1_1",
-        [0x15] = "TEX1_2",
-        [0x16] = "TEX2_1",
-        [0x17] = "TEX2_2",
-        [0x18] = "XYOFFSET_1",
-        [0x19] = "XYOFFSET_2",
-        [0x1A] = "PRMODECONT",
-        [0x1B] = "PRMODE",
-        [0x1C] = "TEXCLUT",
-        [0x22] = "SCANMSK",
-        [0x34] = "MIPTBP1_1",
-        [0x35] = "MIPTBP1_2",
-        [0x36] = "MIPTBP2_1",
-        [0x37] = "MIPTBP2_2",
-        [0x3B] = "TEXA",
-        [0x3D] = "FOGCOL",
-        [0x3F] = "TEXFLUSH",
-        [0x40] = "SCISSOR_1",
-        [0x41] = "SCISSOR_2",
-        [0x42] = "ALPHA_1",
-        [0x43] = "ALPHA_2",
-        [0x44] = "DIMX",
-        [0x45] = "DTHE",
-        [0x46] = "COLCLAMP",
-        [0x47] = "TEST_1",
-        [0x48] = "TEST_2",
-        [0x49] = "PABE",
-        [0x4A] = "FBA_1",
-        [0x4B] = "FBA_2",
-        [0x4C] = "FRAME_1",
-        [0x4D] = "FRAME_2",
-        [0x4E] = "ZBUF_1",
-        [0x4F] = "ZBUF_2",
-        [0x50] = "BITBLTBUF",
-        [0x51] = "TRXPOS",
-        [0x52] = "TRXREG",
-        [0x53] = "TRXDIR",
-        [0x54] = "HWREG",
-        [0x60] = "SIGNAL",
-        [0x61] = "FINISH",
-        [0x62] = "LABEL"
-    };
-
-    private static readonly string[] PrimitiveNames =
-    [
-        "POINT",
-        "LINE",
-        "LINE_STRIP",
-        "TRIANGLE",
-        "TRIANGLE_STRIP",
-        "TRIANGLE_FAN",
-        "SPRITE",
-        "INVALID"
-    ];
-
-    private readonly Dictionary<string, AlphaFailureAccumulator> _alphaFailureDraws = [];
-    private readonly Dictionary<ulong, float[]> _depthBuffers = [];
-    private readonly HashSet<string> _dumpedTextureKeys = [];
-    private readonly GsGifAudit _gifAudit = new();
-    private readonly Dictionary<string, GsMaterialAccumulator> _materialDraws = [];
-    private readonly Dictionary<string, MissingTextureDrawAccumulator> _missingTextureDraws = [];
-
-    private readonly GsGifInterpretOptions _options;
-    private readonly byte[] _pixels;
-    private readonly GsRenderAudit _renderAudit = new();
-    private readonly GsRenderTargetCache _renderTargetCache = new();
-    private readonly GsState _state = new();
-    private readonly Dictionary<ulong, long> _tex0Writes = [];
-    private readonly Dictionary<GsTextureCacheKey, GsTexture?> _textureCache = [];
-    private readonly Ps2GsVram _vram = new();
-
-    private readonly Dictionary<ulong, long> _xyzByTex0 = [];
-
-    // Tracks the prior (Fbp << 32) | (Fbw << 16) | Psm captured by MaybeSaveDrawRt when
-    // options.SaveRtOnStateTransition is set. ulong.MaxValue is a sentinel "no prior key"
-    // so the first qualifying draw always emits an RT.
-    private ulong _lastSaveRtTransitionKey = ulong.MaxValue;
-    private GsImageTransfer? _activeImageTransfer;
-    private int _currentVsync;
-    private byte[]? _directPixels;
-
-    /// <summary>
-    ///     Monotonic per-draw counter (increments once per rasterized
-    ///     primitive draw) giving material state buckets their frame-global
-    ///     First/LastDrawIndex ordering facts for the oracle export.
-    /// </summary>
-    private long _drawSequence;
-
-    private GsGifInterpreter(GsGifInterpretOptions options)
-    {
-        _options = options;
-        _renderAudit.Width = options.Width;
-        _renderAudit.Height = options.Height;
-        _renderAudit.CoordinateScaleX = options.CoordinateScaleX;
-        _renderAudit.CoordinateScaleY = options.CoordinateScaleY;
-        _pixels = new byte[options.Width * options.Height * 4];
-
-        for (var i = 0; i < _pixels.Length; i += 4)
-        {
-            _pixels[i + 3] = 255;
-        }
+        _state = state;
+        _audit = audit;
+        _registers = registers;
+        _display = display;
+        _packets = packets;
     }
 
+    /// <summary>
+    ///     Replays a whole dump and returns its pictures and audits: the replay, the final ordering of the audit
+    ///     collections and the framebuffer snapshots, in that order.
+    /// </summary>
     public static GsGifInterpretation Interpret(GsDumpFile dump, GsGifInterpretOptions options)
     {
-        var interpreter = new GsGifInterpreter(options);
-        interpreter.Interpret(dump);
-        interpreter._gifAudit.RegisterWrites = interpreter._gifAudit.RegisterWrites
-            .OrderByDescending(static kv => kv.Value)
-            .ThenBy(static kv => kv.Key, StringComparer.Ordinal)
-            .ToDictionary(static kv => kv.Key, static kv => kv.Value);
-        interpreter._gifAudit.XyzWritesByPrimitive = interpreter._gifAudit.XyzWritesByPrimitive
-            .OrderByDescending(static kv => kv.Value)
-            .ThenBy(static kv => kv.Key, StringComparer.Ordinal)
-            .ToDictionary(static kv => kv.Key, static kv => kv.Value);
-        interpreter._gifAudit.TopTex0ByXyz = interpreter._xyzByTex0
-            .OrderByDescending(static kv => kv.Value)
-            .Take(64)
-            .Select(static kv => MakeTex0Row(kv.Key, kv.Value))
-            .ToList();
-        interpreter._gifAudit.UniqueTex0Count = interpreter._tex0Writes.Count;
-        foreach (var row in interpreter._renderAudit.FramebufferTargets.Values)
+        var state = new GsReplayState(options);
+        var audit = new GsReplayAudit(state);
+        var display = new GsDisplayOutput(state, audit);
+        var textureStore = new GsTextureStore(state, audit);
+        var pixels = new GsPixelPipeline(state, audit);
+        var rasterizer = new GsRasterizer(state, audit, pixels, textureStore, display);
+        var primitives = new GsPrimitiveAssembler(state, audit, rasterizer);
+        var registers = new GsRegisterWriter(state);
+        var transfers = new GsImageTransferReceiver(state, audit);
+        var packets = new GsGifPacketReader(state, audit, registers, primitives, transfers);
+        var interpreter = new GsGifInterpreter(state, audit, registers, display, packets);
+        interpreter.Replay(dump);
+        interpreter.OrderAudits();
+        var snapshots = interpreter.TakeFramebufferSnapshots();
+        foreach (var snapshot in snapshots)
         {
-            row.Tex0Pixels = row.Tex0Pixels
-                .OrderByDescending(static kv => kv.Value)
-                .ThenBy(static kv => kv.Key, StringComparer.Ordinal)
-                .Take(16)
-                .ToDictionary(static kv => kv.Key, static kv => kv.Value);
+            state.Render.FramebufferSnapshots.Add(new GsFramebufferSnapshotAudit
+            {
+                Key = snapshot.Key,
+                Fbp = snapshot.Fbp,
+                Fbw = snapshot.Fbw,
+                Psm = snapshot.Psm,
+                Fbmsk = snapshot.Fbmsk,
+                Width = snapshot.Width,
+                Height = snapshot.Height,
+                NonBlackPixels = snapshot.NonBlackPixels
+            });
         }
 
-        interpreter._renderAudit.FramebufferTargets = interpreter._renderAudit.FramebufferTargets
-            .OrderByDescending(static kv => kv.Value.PixelsWritten)
-            .ThenBy(static kv => kv.Key, StringComparer.Ordinal)
-            .ToDictionary(static kv => kv.Key, static kv => kv.Value);
-        interpreter._renderAudit.ImageTransferTargets = interpreter._renderAudit.ImageTransferTargets
-            .OrderByDescending(static kv => kv.Value.Bytes)
-            .ThenBy(static kv => kv.Key, StringComparer.Ordinal)
-            .ToDictionary(static kv => kv.Key, static kv => kv.Value);
-        interpreter._renderAudit.MissingTextureDraws = interpreter._missingTextureDraws.Values
-            .OrderByDescending(static row => row.Draws)
-            .ThenBy(static row => row.Tex0)
-            .Take(32)
-            .Select(static row => row.ToAuditRow())
-            .ToList();
-        interpreter._renderAudit.AlphaFailureDraws = interpreter._alphaFailureDraws.Values
-            .OrderByDescending(static row => row.Pixels)
-            .ThenBy(static row => row.Tex0)
-            .Take(32)
-            .Select(static row => row.ToAuditRow())
-            .ToList();
-        interpreter._renderAudit.Materials = interpreter._materialDraws.Values
-            .OrderByDescending(static row => row.PixelsWritten)
-            .ThenByDescending(static row => row.Draws)
-            .ThenBy(static row => row.Key, StringComparer.Ordinal)
-            .Select(static row => row.ToAuditRow())
-            .ToList();
-        var framebufferSnapshots = interpreter.BuildFramebufferSnapshots();
-        interpreter._renderAudit.FramebufferSnapshots = framebufferSnapshots
-            .Select(static row => new GsFramebufferSnapshotAudit
-            {
-                Key = row.Key,
-                Fbp = row.Fbp,
-                Fbw = row.Fbw,
-                Psm = row.Psm,
-                Fbmsk = row.Fbmsk,
-                Width = row.Width,
-                Height = row.Height,
-                NonBlackPixels = row.NonBlackPixels
-            })
-            .ToList();
         return new GsGifInterpretation
         {
-            Gif = interpreter._gifAudit,
-            Render = interpreter._renderAudit,
-            DirectPixels = interpreter._directPixels ?? interpreter._pixels,
-            Pixels = interpreter._pixels,
-            FramebufferSnapshots = framebufferSnapshots,
-            XyzByTex0 = interpreter._xyzByTex0
+            Gif = state.Gif,
+            Render = state.Render,
+            DirectPixels = state.DirectPixels ?? state.Output,
+            Pixels = state.Output,
+            FramebufferSnapshots = snapshots,
+            XyzByTex0 = state.XyzByTex0
         };
     }
 
-    private void Interpret(GsDumpFile dump)
-    {
-        LoadInitialState(dump);
-        var vsyncCount = 0;
-        foreach (var packet in dump.Packets)
-        {
-            if (packet.Kind == GsDumpPacketKind.VSync)
-            {
-                vsyncCount++;
-                _currentVsync = vsyncCount;
-                if (_options.MaxVsync.HasValue && vsyncCount >= _options.MaxVsync.Value)
-                {
-                    break;
-                }
-
-                continue;
-            }
-
-            if (packet.Kind != GsDumpPacketKind.Transfer)
-            {
-                continue;
-            }
-
-            if (packet.Path is GsTransferPath.Path1Old or GsTransferPath.Path1New)
-            {
-                ParseGifPackets(packet.Data);
-                _gifAudit.ProcessedVu1Packets++;
-            }
-            else
-            {
-                _gifAudit.SkippedTransferPackets++;
-            }
-        }
-
-        if (_activeImageTransfer is { BytesWritten: > 0 } transfer)
-        {
-            NoteUnsupported($"image_transfer_incomplete_{transfer.BytesWritten}_of_{transfer.ExpectedBytes}");
-        }
-
-        _directPixels = SnapshotPrimaryFbpBuffer();
-        DumpVramRegionsToSink();
-        DumpFbpBuffersToSink();
-        PresentFromDisplayBuffer(dump);
-    }
-
-    private void DumpFbpBuffersToSink()
-    {
-        if (_options.DumpFbpBufferSink == null)
-        {
-            return;
-        }
-
-        foreach (var (fbp, fbw, psm, width, height, rgba) in _renderTargetCache.Surfaces)
-        {
-            _options.DumpFbpBufferSink(fbp, fbw, psm, width, height, rgba);
-        }
-    }
-
     /// <summary>
-    ///     Pre-PCRTC snapshot for diagnostic comparison. Previously this was
-    ///     <c>pixels.ToArray()</c> — a screen-space last-write-wins composite across all
-    ///     FBPs. After the per-FBP-buffer refactor that pixels[] is empty until PCRTC
-    ///     composition runs, so directPixels must be sourced from the per-FBP buffer
-    ///     with the most pixel writes (typically the main scene FBP=0). The
-    ///     <c>DirectPixelDiff</c> in the audit then measures "primary FBP vs PCSX2
-    ///     screenshot" — close enough to the prior semantics for diff-driven debugging,
-    ///     and unambiguously per-FBP.
+    ///     True for the storage formats a draw target can use here: PSMCT32, PSMCT24, PSMCT16, PSMCT16S and the
+    ///     four depth formats PSMZ32, PSMZ24, PSMZ16 and PSMZ16S.
     /// </summary>
-    private byte[] SnapshotPrimaryFbpBuffer()
-    {
-        var output = new byte[_options.Width * _options.Height * 4];
-        for (var i = 3; i < output.Length; i += 4)
-        {
-            output[i] = 255;
-        }
-
-        var primaryRow = _renderAudit.FramebufferTargets.Values
-            .Where(static row => row.PixelsWritten > 0)
-            .OrderByDescending(static row => row.PixelsWritten)
-            .FirstOrDefault();
-        if (primaryRow == null)
-        {
-            return output;
-        }
-
-        if (!_renderTargetCache.TryGetSurface(primaryRow.Fbp, primaryRow.Fbw, primaryRow.Psm,
-                out var rgba, out var width, out var height))
-        {
-            return output;
-        }
-
-        var copyW = Math.Min(width, _options.Width);
-        var copyH = Math.Min(height, _options.Height);
-        for (var y = 0; y < copyH; y++)
-        {
-            var src = y * width * 4;
-            var dst = y * _options.Width * 4;
-            Array.Copy(rgba, src, output, dst, copyW * 4);
-        }
-
-        return output;
-    }
-
-    private void DumpVramRegionsToSink()
-    {
-        if (_options.DumpVramRegions == null || _options.DumpVramRegionSink == null)
-        {
-            return;
-        }
-
-        foreach (var (tbp, fbw, psm, w, h) in _options.DumpVramRegions)
-        {
-            // ReadFramebufferRgbaRaw preserves real alpha for diagnostic comparison against
-            // PCSX2's itexraw_XXX_alpha.png companions. PSMZ24/PSMCT24 lose alpha (no native
-            // alpha bits), but RGB matches PCSX2's view of the same VRAM region.
-            var rgba = ReadFramebufferRgbaRaw(tbp, fbw, psm, w, h);
-            if (rgba == null)
-            {
-                NoteApproximation($"dump_vram_region_unsupported_psm_0x{psm:X2}");
-                continue;
-            }
-
-            _options.DumpVramRegionSink(tbp, fbw, psm, w, h, rgba);
-        }
-    }
-
-    private void LoadInitialState(GsDumpFile dump)
-    {
-        if (dump.StateVersion < 9 || dump.State.Length < 425)
-        {
-            NoteApproximation("initial_gs_state_snapshot_not_decoded");
-            return;
-        }
-
-        var data = dump.State.AsSpan();
-
-        static ulong U64(ReadOnlySpan<byte> source, int offset)
-        {
-            return offset >= 0 && offset + 8 <= source.Length
-                ? BinaryPrimitives.ReadUInt64LittleEndian(source[offset..])
-                : 0;
-        }
-
-        static uint U32(ReadOnlySpan<byte> source, int offset)
-        {
-            return offset >= 0 && offset + 4 <= source.Length
-                ? BinaryPrimitives.ReadUInt32LittleEndian(source[offset..])
-                : 0;
-        }
-
-        _state.Prim = U64(data, 4);
-        _state.PrModeCont = U64(data, 12);
-        _state.Texa = U64(data, 36);
-        _state.FogColor = U64(data, 44);
-        _state.Dthe = U64(data, 60);
-        _state.Bitbltbuf = U64(data, 84);
-        _state.Trxdir = U64(data, 92);
-        _state.Trxpos = U64(data, 100);
-        _state.Trxreg = U64(data, 108);
-
-        for (var i = 0; i < 2; i++)
-        {
-            var context = _state.Contexts[i];
-            var offset = 124 + i * 96;
-            context.XyOffset = U64(data, offset);
-            context.Tex0 = U64(data, offset + 8);
-            context.Tex1 = U64(data, offset + 16);
-            context.Clamp = U64(data, offset + 24);
-            context.Scissor = U64(data, offset + 48);
-            context.Alpha = U64(data, offset + 56);
-            context.Test = U64(data, offset + 64);
-            context.Fba = U64(data, offset + 72);
-            context.Frame = U64(data, offset + 80);
-            context.Zbuf = U64(data, offset + 88);
-        }
-
-        SetRgbaq(U64(data, 316));
-        SetSt(U64(data, 324));
-        SetUv(U32(data, 332));
-
-        if (dump.TryGetInitialGsMemory(out var memory))
-        {
-            _vram.WriteRawBytes(0, memory);
-            _renderAudit.InitialGsMemorySeeded = true;
-            _textureCache.Clear();
-            // Seed the on-chip CLUT buffer from the initial TEX0s now that the initial
-            // VRAM snapshot is in place (the register parse above ran before VRAM).
-            LoadClutForTex0(_state.Contexts[0].Tex0);
-            LoadClutForTex0(_state.Contexts[1].Tex0);
-        }
-        else
-        {
-            NoteApproximation("initial_gs_local_memory_not_decoded");
-        }
-    }
-
-    private void ParseGifPackets(ReadOnlySpan<byte> data)
-    {
-        var offset = 0;
-        while (offset + 16 <= data.Length)
-        {
-            var tagLo = BinaryPrimitives.ReadUInt64LittleEndian(data[offset..]);
-            var tagHi = BinaryPrimitives.ReadUInt64LittleEndian(data[(offset + 8)..]);
-            var nloop = (int)(tagLo & 0x7FFF);
-            var pre = ((tagLo >> 46) & 1) != 0;
-            var prim = (tagLo >> 47) & 0x7FF;
-            var flg = (int)((tagLo >> 58) & 3);
-            var nreg = (int)((tagLo >> 60) & 0xF);
-            if (nreg == 0)
-            {
-                nreg = 16;
-            }
-
-            _gifAudit.GifTagCount++;
-            if (pre)
-            {
-                SetPrim(prim);
-            }
-
-            offset += 16;
-            switch (flg)
-            {
-                case 0:
-                    {
-                        var bodyBytes = nloop * nreg * 16;
-                        if (offset + bodyBytes > data.Length)
-                        {
-                            NoteUnsupported("truncated_packed_gif_body");
-                            return;
-                        }
-
-                        for (var loop = 0; loop < nloop; loop++)
-                        {
-                            for (var regIndex = 0; regIndex < nreg; regIndex++)
-                            {
-                                var reg = (int)((tagHi >> (regIndex * 4)) & 0xF);
-                                ProcessPackedRegister(reg, data.Slice(offset, 16));
-                                offset += 16;
-                            }
-                        }
-
-                        break;
-                    }
-                case 1:
-                    {
-                        var itemCount = nloop * nreg;
-                        var bodyBytes = (itemCount * 8 + 15) & ~15;
-                        if (offset + bodyBytes > data.Length)
-                        {
-                            NoteUnsupported("truncated_reglist_gif_body");
-                            return;
-                        }
-
-                        for (var i = 0; i < itemCount; i++)
-                        {
-                            var reg = (int)((tagHi >> (i % nreg * 4)) & 0xF);
-                            var value = BinaryPrimitives.ReadUInt64LittleEndian(data[(offset + i * 8)..]);
-                            ProcessRegisterValue(reg, value, false);
-                        }
-
-                        offset += bodyBytes;
-                        break;
-                    }
-                case 2:
-                    {
-                        var imageBytes = nloop * 16;
-                        if (offset + imageBytes > data.Length)
-                        {
-                            NoteUnsupported("truncated_image_gif_body");
-                            return;
-                        }
-
-                        WriteImageData(data.Slice(offset, imageBytes));
-                        offset += imageBytes;
-                        break;
-                    }
-                case 3:
-                    break;
-            }
-        }
-    }
-
-    private void ProcessPackedRegister(int reg, ReadOnlySpan<byte> qword)
-    {
-        AddRegWrite(PackedRegisterNames.GetValueOrDefault(reg, $"?{reg:X}"));
-        if (reg == RegisterAd)
-        {
-            var value = BinaryPrimitives.ReadUInt64LittleEndian(qword);
-            var addr = qword[8];
-            var name = AdRegisterNames.GetValueOrDefault(addr, $"?AD{addr:02X}");
-            AddRegWrite("AD:" + name);
-            ProcessAdRegister(addr, value);
-            return;
-        }
-
-        var lo = BinaryPrimitives.ReadUInt64LittleEndian(qword);
-        ProcessRegisterValue(reg, lo, true, qword);
-    }
-
-    private void ProcessRegisterValue(int reg, ulong value, bool packed, ReadOnlySpan<byte> qword = default)
-    {
-        if (!packed)
-        {
-            AddRegWrite(PackedRegisterNames.GetValueOrDefault(reg, $"?{reg:X}"));
-        }
-
-        switch (reg)
-        {
-            case 0x00:
-                SetPrim(value);
-                break;
-            case 0x01:
-                if (packed && qword.Length >= 16)
-                {
-                    SetPackedRgba(qword);
-                }
-                else
-                {
-                    SetRgbaq(value);
-                }
-
-                break;
-            case 0x02:
-                if (packed && qword.Length >= 12)
-                {
-                    SetSt(qword);
-                }
-                else
-                {
-                    SetSt(value);
-                }
-
-                break;
-            case 0x03:
-                if (packed && qword.Length >= 8)
-                {
-                    SetPackedUv(qword);
-                }
-                else
-                {
-                    SetUv(value);
-                }
-
-                break;
-            case 0x04:
-            case 0x05:
-                if (packed && qword.Length >= 16)
-                {
-                    ProcessPackedXyz(qword, reg == 0x04);
-                }
-                else
-                {
-                    ProcessXyz(value, reg == 0x04);
-                }
-
-                break;
-            case 0x0A:
-                SetFog(value);
-                break;
-            case 0x0C:
-            case 0x0D:
-                // XYZF3 (0x0C) / XYZ3 (0x0D): force-NoKick vertex variants used for HUD font
-                // strip-restart between glyphs. The vertex IS added to the strip buffer so it
-                // affects winding parity, but the triangle that would include it is suppressed
-                // (PCSX2 GIFRegHandlerXYZ3 / GIFPackedRegHandlerXYZ2 with adc=1).
-                if (packed && qword.Length >= 16)
-                {
-                    ProcessPackedXyz(qword, reg == 0x0C, true);
-                }
-                else
-                {
-                    ProcessXyz(value, reg == 0x0C, true);
-                }
-
-                break;
-            case 0x06:
-                SetTex0(value, 0);
-                break;
-            case 0x07:
-                SetTex0(value, 1);
-                break;
-            case 0x08:
-                _state.Contexts[0].Clamp = value;
-                break;
-            case 0x09:
-                _state.Contexts[1].Clamp = value;
-                break;
-        }
-    }
-
-    private void ProcessAdRegister(int addr, ulong value)
-    {
-        switch (addr)
-        {
-            case 0x00:
-                SetPrim(value);
-                break;
-            case 0x01:
-                SetRgbaq(value);
-                break;
-            case 0x02:
-                SetSt(value);
-                break;
-            case 0x03:
-                SetUv(value);
-                break;
-            case 0x04:
-                ProcessXyz(value, true);
-                break;
-            case 0x05:
-                ProcessXyz(value, false);
-                break;
-            case 0x0A:
-                SetFog(value);
-                break;
-            case 0x0C:
-                ProcessXyz(value, true, true);
-                break;
-            case 0x0D:
-                ProcessXyz(value, false, true);
-                break;
-            case 0x06:
-                SetTex0(value, 0);
-                break;
-            case 0x07:
-                SetTex0(value, 1);
-                break;
-            case 0x08:
-                _state.Contexts[0].Clamp = value;
-                break;
-            case 0x09:
-                _state.Contexts[1].Clamp = value;
-                break;
-            case 0x14:
-                _state.Contexts[0].Tex1 = value;
-                break;
-            case 0x15:
-                _state.Contexts[1].Tex1 = value;
-                break;
-            case 0x16:
-                SetTex2(value, 0);
-                break;
-            case 0x17:
-                SetTex2(value, 1);
-                break;
-            case 0x18:
-                _state.Contexts[0].XyOffset = value;
-                break;
-            case 0x19:
-                _state.Contexts[1].XyOffset = value;
-                break;
-            case 0x1A:
-                _state.PrModeCont = value;
-                break;
-            case 0x1B:
-                SetPrMode(value);
-                break;
-            case 0x3B:
-                _state.Texa = value;
-                break;
-            case 0x3D:
-                _state.FogColor = value;
-                break;
-            case 0x3F:
-                _textureCache.Clear();
-                break;
-            case 0x40:
-                _state.Contexts[0].Scissor = value;
-                break;
-            case 0x41:
-                _state.Contexts[1].Scissor = value;
-                break;
-            case 0x42:
-                _state.Contexts[0].Alpha = value;
-                break;
-            case 0x43:
-                _state.Contexts[1].Alpha = value;
-                break;
-            case 0x44:
-                _state.Dimx = value;
-                break;
-            case 0x45:
-                _state.Dthe = value;
-                break;
-            case 0x47:
-                _state.Contexts[0].Test = value;
-                break;
-            case 0x48:
-                _state.Contexts[1].Test = value;
-                break;
-            case 0x4A:
-                _state.Contexts[0].Fba = value;
-                if ((value & 1) != 0)
-                {
-                    NoteUnsupported("framebuffer_alpha_write");
-                }
-
-                break;
-            case 0x4B:
-                _state.Contexts[1].Fba = value;
-                if ((value & 1) != 0)
-                {
-                    NoteUnsupported("framebuffer_alpha_write");
-                }
-
-                break;
-            case 0x4C:
-                _state.Contexts[0].Frame = value;
-                break;
-            case 0x4D:
-                _state.Contexts[1].Frame = value;
-                break;
-            case 0x4E:
-                _state.Contexts[0].Zbuf = value;
-                break;
-            case 0x4F:
-                _state.Contexts[1].Zbuf = value;
-                break;
-            case 0x50:
-                _state.Bitbltbuf = value;
-                break;
-            case 0x51:
-                _state.Trxpos = value;
-                break;
-            case 0x52:
-                _state.Trxreg = value;
-                break;
-            case 0x53:
-                _state.Trxdir = value;
-                break;
-        }
-    }
-
-    private void AddRegWrite(string name)
-    {
-        AddCount(_gifAudit.RegisterWrites, name);
-    }
-
-    private void NoteUnsupported(string name)
-    {
-        AddCount(_renderAudit.UnsupportedStates, name);
-    }
-
-    private void NoteApproximation(string name)
-    {
-        AddCount(_renderAudit.Approximations, name);
-    }
-
-    private static GsFramebufferTarget DecodeFramebufferTarget(GsContext context)
-    {
-        return new GsFramebufferTarget(
-            (uint)(context.Frame & 0x1FF) << 5,
-            (uint)((context.Frame >> 16) & 0x3F),
-            (uint)((context.Frame >> 24) & 0x3F),
-            (uint)(context.Frame >> 32));
-    }
-
-    private static bool IsFramebufferPsmSupported(uint psm)
+    internal static bool IsFramebufferPsmSupported(uint psm)
     {
         return psm is Ps2TexPixelDecoder.PSMCT32
             or Ps2TexPixelDecoder.PSMCT24
@@ -791,704 +130,399 @@ internal sealed partial class GsGifInterpreter
             or Ps2GsVram.PSMZ16S;
     }
 
-    private void RecordFramebufferDraw(GsFramebufferTarget target)
+    /// <summary>
+    ///     Loads the initial registers and memory, walks the packets, then takes the direct snapshot, runs the
+    ///     optional diagnostic dumps and composes the presented picture.
+    /// </summary>
+    private void Replay(GsDumpFile dump)
     {
-        var row = GetFramebufferTargetRow(target);
-        row.Draws++;
+        LoadInitialState(dump);
+        ReplayPackets(dump);
+        ReportIncompleteTransfer();
+        TakeDirectSnapshot();
+        DumpVramRegions();
+        DumpSurfaces();
+        _display.Present(dump);
     }
 
-    private void RecordFramebufferPixels(
-        GsFramebufferTarget target,
-        ulong tex0,
-        long pixelsWritten,
-        int minX,
-        int minY,
-        int maxX,
-        int maxY)
+    /// <summary>
+    ///     Reads the registers frozen in the dump's state block and, when present, the initial local memory image.
+    ///     A block that is too old or too short loads neither.
+    /// </summary>
+    private void LoadInitialState(GsDumpFile dump)
     {
-        if (pixelsWritten <= 0)
+        var state = dump.State;
+        if (dump.StateVersion < MinimumStateVersion || state.Length < MinimumStateLength)
+        {
+            _audit.Approximation("initial_gs_state_snapshot_not_decoded");
+            return;
+        }
+
+        // PRIM is stored as it was frozen, all 64 bits, without the PRIM write's side effects.
+        _state.Regs.Prim = ReadState64(state, 4);
+        _state.Regs.PrModeCont = ReadState64(state, 12);
+        _state.Regs.Texa = ReadState64(state, 36);
+        _state.Regs.FogCol = ReadState64(state, 44);
+        _state.Regs.Dthe = ReadState64(state, 60);
+        _state.Regs.BitBltBuf = ReadState64(state, 84);
+        _state.Regs.TrxDir = ReadState64(state, 92);
+        _state.Regs.TrxPos = ReadState64(state, 100);
+        _state.Regs.TrxReg = ReadState64(state, 108);
+        for (var index = 0; index < _state.Regs.Contexts.Length; index++)
+        {
+            var context = _state.Regs.Contexts[index];
+            var contextBase = StateContextBase + StateContextStride * index;
+            context.XyOffset = ReadState64(state, contextBase);
+            context.Tex0 = ReadState64(state, contextBase + 8);
+            context.Tex1 = ReadState64(state, contextBase + 16);
+            context.Clamp = ReadState64(state, contextBase + 24);
+            context.Scissor = ReadState64(state, contextBase + 48);
+            context.Alpha = ReadState64(state, contextBase + 56);
+            context.Test = ReadState64(state, contextBase + 64);
+            context.Fba = ReadState64(state, contextBase + 72);
+            context.Frame = ReadState64(state, contextBase + 80);
+            context.Zbuf = ReadState64(state, contextBase + 88);
+        }
+
+        _registers.WriteRgbaq(ReadState64(state, 316));
+        _registers.WriteSt(ReadState64(state, 324));
+        _registers.WriteUv(ReadState32(state, 332));
+
+        if (!dump.TryGetInitialGsMemory(out var memory))
+        {
+            _audit.Approximation("initial_gs_local_memory_not_decoded");
+            return;
+        }
+
+        _state.Vram.WriteRawBytes(0, memory);
+        _state.Render.InitialGsMemorySeeded = true;
+        _state.Textures.Clear();
+
+        // The look-up tables are loaded only now because the registers were read before memory existed.
+        _registers.LoadClut(_state.Regs.Contexts[0].Tex0);
+        _registers.LoadClut(_state.Regs.Contexts[1].Tex0);
+    }
+
+    /// <summary>A little-endian 64-bit value of the state block, or 0 when it would run past the end.</summary>
+    private static ulong ReadState64(byte[] state, int offset)
+    {
+        if (offset < 0 || offset > state.Length - 8)
+        {
+            return 0;
+        }
+
+        return BinaryPrimitives.ReadUInt64LittleEndian(state.AsSpan(offset, 8));
+    }
+
+    /// <summary>A little-endian 32-bit value of the state block, or 0 when it would run past the end.</summary>
+    private static ulong ReadState32(byte[] state, int offset)
+    {
+        if (offset < 0 || offset > state.Length - 4)
+        {
+            return 0;
+        }
+
+        return BinaryPrimitives.ReadUInt32LittleEndian(state.AsSpan(offset, 4));
+    }
+
+    /// <summary>
+    ///     Visits the packets in order: vertical syncs are counted (and may end the replay), PATH1 transfers are
+    ///     parsed as GIF packets, other transfers are counted as skipped, and the remaining kinds are ignored.
+    /// </summary>
+    private void ReplayPackets(GsDumpFile dump)
+    {
+        var vsyncCount = 0;
+        foreach (var packet in dump.Packets)
+        {
+            switch (packet.Kind)
+            {
+                case GsDumpPacketKind.VSync:
+                    vsyncCount++;
+                    _state.Vsync = vsyncCount;
+                    if (_state.Options.MaxVsync is { } maxVsync && vsyncCount >= maxVsync)
+                    {
+                        return;
+                    }
+
+                    break;
+                case GsDumpPacketKind.Transfer:
+                    if (packet.Path is GsTransferPath.Path1Old or GsTransferPath.Path1New)
+                    {
+                        _packets.ParseGifPackets(packet.Data);
+                        _state.Gif.ProcessedVu1Packets++;
+                    }
+                    else
+                    {
+                        // Kept from the earlier interpreter: only VU1-fed PATH1 geometry is replayed.
+                        _state.Gif.SkippedTransferPackets++;
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Notes a host-to-local transfer that received some but not all of its data when the packets ran out;
+    ///     that data is never written to memory.
+    /// </summary>
+    private void ReportIncompleteTransfer()
+    {
+        if (_state.Transfer is null || _state.Transfer.Received <= 0)
         {
             return;
         }
 
-        var row = GetFramebufferTargetRow(target);
-        row.PixelsWritten += pixelsWritten;
-        row.WriteBounds = MergeBounds(row.WriteBounds, minX, minY, maxX, maxY, pixelsWritten);
-        AddCount(row.Tex0Pixels, $"0x{tex0:X16}", pixelsWritten);
+        _audit.Unsupported(string.Create(
+            CultureInfo.InvariantCulture,
+            $"image_transfer_incomplete_{_state.Transfer.Received}_of_{_state.Transfer.Shape.ExpectedBytes}"));
     }
 
-    private GsFramebufferTargetAudit GetFramebufferTargetRow(GsFramebufferTarget target)
+    /// <summary>
+    ///     Takes the direct snapshot: the render target with the most pixels written (the earliest on a tie),
+    ///     copied into the top-left of an opaque black picture. Kept from the earlier interpreter, where it
+    ///     replaced a screen-space composite as an approximation of the primary frame buffer before display
+    ///     composition.
+    /// </summary>
+    private void TakeDirectSnapshot()
     {
-        var key = MakeFramebufferKey(target);
-        if (!_renderAudit.FramebufferTargets.TryGetValue(key, out var row))
+        var snapshot = GsReplayState.NewOpaqueBlackPicture(_state.Width, _state.Height);
+        _state.DirectPixels = snapshot;
+
+        GsFramebufferTargetAudit? busiest = null;
+        foreach (var row in _state.Render.FramebufferTargets.Values)
         {
-            row = new GsFramebufferTargetAudit
+            if (row.PixelsWritten > 0 && (busiest is null || row.PixelsWritten > busiest.PixelsWritten))
             {
-                Fbp = target.Fbp,
-                Fbw = target.Fbw,
-                Psm = target.Psm,
-                Fbmsk = target.Fbmsk
-            };
-            _renderAudit.FramebufferTargets[key] = row;
+                busiest = row;
+            }
         }
 
-        return row;
+        if (busiest is null ||
+            !_state.Targets.TryGetSurface(busiest.Fbp, busiest.Fbw, busiest.Psm, out var rgba, out var width,
+                out var height))
+        {
+            return;
+        }
+
+        var copyWidth = Math.Min(width, _state.Width);
+        var copyHeight = Math.Min(height, _state.Height);
+        for (var y = 0; y < copyHeight; y++)
+        {
+            Array.Copy(rgba, y * width * 4, snapshot, y * _state.Width * 4, copyWidth * 4);
+        }
     }
 
-    private void RecordMissingTextureDraw(
-        ulong tex0,
-        GsFramebufferTarget target,
-        int minX,
-        int minY,
-        int maxX,
-        int maxY)
+    /// <summary>
+    ///     Hands each requested local-memory region to the region sink, read with the stored alpha kept so it can
+    ///     be compared with raw texture dumps; regions in a format that cannot be read are noted and skipped.
+    /// </summary>
+    private void DumpVramRegions()
     {
-        var framebufferKey = MakeFramebufferKey(target);
-        var key = $"{tex0:X16}|{framebufferKey}";
-        if (!_missingTextureDraws.TryGetValue(key, out var row))
+        var regions = _state.Options.DumpVramRegions;
+        var sink = _state.Options.DumpVramRegionSink;
+        if (regions is null || sink is null)
         {
-            row = new MissingTextureDrawAccumulator(tex0, framebufferKey);
-            _missingTextureDraws[key] = row;
+            return;
         }
 
-        row.Draws++;
-        row.Bounds = MergeBounds(row.Bounds, minX, minY, maxX, maxY, 1);
-    }
-
-    private void RecordAlphaFailure(
-        ulong tex0,
-        GsFramebufferTarget target,
-        GsAlphaTestResult failMode,
-        int x,
-        int y)
-    {
-        var framebufferKey = MakeFramebufferKey(target);
-        var failModeName = AlphaFailModeName(failMode);
-        var key = $"{tex0:X16}|{framebufferKey}|{failModeName}";
-        if (!_alphaFailureDraws.TryGetValue(key, out var row))
+        foreach (var region in regions)
         {
-            row = new AlphaFailureAccumulator(tex0, framebufferKey, failModeName);
-            _alphaFailureDraws[key] = row;
-        }
-
-        row.Pixels++;
-        row.Bounds = MergeBounds(row.Bounds, x, y, x, y, 1);
-    }
-
-    private GsMaterialAccumulator BeginMaterialDraw(
-        string primitiveName,
-        GsFramebufferTarget target,
-        int minX,
-        int minY,
-        int maxX,
-        int maxY,
-        bool missingTexture,
-        GsVertex a,
-        GsVertex b,
-        GsVertex c,
-        int vertexCount)
-    {
-        var context = _state.Context;
-        var key = MakeMaterialKey(primitiveName, context, target);
-        if (!_materialDraws.TryGetValue(key, out var row))
-        {
-            row = new GsMaterialAccumulator(
-                key,
-                primitiveName,
-                _state,
-                context,
-                target,
-                DecodeScissor(context));
-            _materialDraws[key] = row;
-        }
-
-        // Frame-global draw ordering for the oracle: worldzone pass-order
-        // adjudication needs to know WHEN a state bucket drew, not just that
-        // it drew.
-        _drawSequence++;
-        if (row.FirstDrawIndex < 0)
-        {
-            row.FirstDrawIndex = _drawSequence;
-        }
-
-        row.LastDrawIndex = _drawSequence;
-
-        row.Draws++;
-        if (missingTexture)
-        {
-            row.MissingTextureDraws++;
-        }
-
-        row.Bounds = MergeBounds(row.Bounds, minX, minY, maxX, maxY, 0);
-        row.AddVertex(a);
-        if (vertexCount > 1)
-        {
-            row.AddVertex(b);
-        }
-
-        if (vertexCount > 2)
-        {
-            row.AddVertex(c);
-        }
-
-        return row;
-    }
-
-    private string MakeMaterialKey(string primitiveName, GsContext context, GsFramebufferTarget target)
-    {
-        return string.Join(
-            '|',
-            primitiveName,
-            $"PRIM=0x{_state.Prim:X16}",
-            $"CTXT={_state.ContextIndex}",
-            $"TEX0=0x{context.Tex0:X16}",
-            $"TEX1=0x{context.Tex1:X16}",
-            $"CLAMP=0x{context.Clamp:X16}",
-            $"ALPHA=0x{context.Alpha:X16}",
-            $"TEST=0x{context.Test:X16}",
-            $"TEXA=0x{_state.Texa:X16}",
-            $"FOGCOL=0x{_state.FogColor:X16}",
-            $"FRAME={MakeFramebufferKey(target)}",
-            $"ZBUF=0x{context.Zbuf:X16}",
-            $"SCISSOR=0x{context.Scissor:X16}",
-            $"DTHE=0x{_state.Dthe:X16}",
-            $"FBA=0x{context.Fba:X16}");
-    }
-
-    private void RecordImageTransfer(GsImageTransferDescriptor descriptor)
-    {
-        var key = MakeImageTransferKey(descriptor);
-        if (!_renderAudit.ImageTransferTargets.TryGetValue(key, out var row))
-        {
-            row = new GsImageTransferTargetAudit
+            var rgba = _display.ReadFrameRaw(region.Tbp, region.Fbw, region.Psm, region.Width, region.Height);
+            if (rgba is null)
             {
-                Dbp = descriptor.Dbp,
-                Dbw = descriptor.Dbw,
-                Dpsm = descriptor.Dpsm,
-                Width = descriptor.Width,
-                Height = descriptor.Height,
-                Dsax = descriptor.Dsax,
-                Dsay = descriptor.Dsay
-            };
-            _renderAudit.ImageTransferTargets[key] = row;
-        }
+                _audit.Approximation($"dump_vram_region_unsupported_psm_0x{region.Psm:X2}");
+                continue;
+            }
 
-        row.Transfers++;
-        row.Bytes += descriptor.ExpectedBytes;
+            sink(region.Tbp, region.Fbw, region.Psm, region.Width, region.Height, rgba);
+        }
     }
 
-    private List<GsFramebufferSnapshot> BuildFramebufferSnapshots()
+    /// <summary>
+    ///     Hands every render-target surface to the surface sink. Kept from the earlier interpreter: this runs
+    ///     before the display composition, although the option's documentation says after.
+    /// </summary>
+    private void DumpSurfaces()
     {
-        var targets = new List<GsFramebufferTarget>();
+        var sink = _state.Options.DumpFbpBufferSink;
+        if (sink is null)
+        {
+            return;
+        }
+
+        foreach (var surface in _state.Targets.Surfaces)
+        {
+            sink(surface.Fbp, surface.Fbw, surface.Psm, surface.Width, surface.Height, surface.Rgba);
+        }
+    }
+
+    /// <summary>
+    ///     Reads the presented frame buffer and the busiest drawn ones from local memory, once per frame buffer
+    ///     key, skipping formats that cannot be read and buffers of width 0.
+    /// </summary>
+    private List<GsFramebufferSnapshot> TakeFramebufferSnapshots()
+    {
+        var candidates = new List<GsFrameTarget>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-
-        void AddTarget(GsFramebufferTarget target)
+        if (_state.Render.PresentedFramebuffer)
         {
-            if (!IsFramebufferPsmSupported(target.Psm))
-            {
-                return;
-            }
-
-            if (target.Fbw == 0)
-            {
-                return;
-            }
-
-            if (seen.Add(MakeFramebufferKey(target)))
-            {
-                targets.Add(target);
-            }
+            AddSnapshotCandidate(
+                new GsFrameTarget(
+                    _state.Render.PresentedFramebufferFbp,
+                    _state.Render.PresentedFramebufferFbw,
+                    _state.Render.PresentedFramebufferPsm,
+                    0),
+                candidates,
+                seen);
         }
 
-        if (_renderAudit.PresentedFramebuffer)
+        foreach (var row in _state.Render.FramebufferTargets.Values.Take(SnapshotTargetLimit))
         {
-            AddTarget(new GsFramebufferTarget(
-                _renderAudit.PresentedFramebufferFbp,
-                _renderAudit.PresentedFramebufferFbw,
-                _renderAudit.PresentedFramebufferPsm,
-                0));
+            AddSnapshotCandidate(new GsFrameTarget(row.Fbp, row.Fbw, row.Psm, row.Fbmsk), candidates, seen);
         }
 
-        foreach (var row in _renderAudit.FramebufferTargets.Values.Take(8))
+        var snapshots = new List<GsFramebufferSnapshot>();
+        foreach (var target in candidates)
         {
-            AddTarget(new GsFramebufferTarget(row.Fbp, row.Fbw, row.Psm, row.Fbmsk));
-        }
-
-        var snapshots = new List<GsFramebufferSnapshot>(targets.Count);
-        foreach (var target in targets)
-        {
-            var width = Math.Clamp((int)target.Fbw * 64, 1, _options.Width);
-            var height = _options.Height;
-            if (_renderAudit.FramebufferTargets.TryGetValue(MakeFramebufferKey(target), out var auditRow)
-                && auditRow.WriteBounds != null)
+            var key = GsReplayAudit.FrameKey(target);
+            var width = ClampSize((int)(target.Fbw * 64), _state.Width);
+            var height = _state.Height;
+            if (_state.Render.FramebufferTargets.TryGetValue(key, out var row) && row.WriteBounds is { } bounds)
             {
-                height = Math.Clamp(auditRow.WriteBounds.Y + auditRow.WriteBounds.Height, 1, _options.Height);
+                height = ClampSize(bounds.Y + bounds.Height, _state.Height);
             }
 
-            if (target.Fbp == _renderAudit.PresentedFramebufferFbp
-                && target.Fbw == _renderAudit.PresentedFramebufferFbw
-                && target.Psm == _renderAudit.PresentedFramebufferPsm)
+            if (target.Fbp == _state.Render.PresentedFramebufferFbp &&
+                target.Fbw == _state.Render.PresentedFramebufferFbw &&
+                target.Psm == _state.Render.PresentedFramebufferPsm)
             {
-                width = Math.Clamp(_renderAudit.PresentedFramebufferWidth, 1, _options.Width);
-                height = Math.Clamp(_renderAudit.PresentedFramebufferHeight, 1, _options.Height);
+                width = ClampSize(_state.Render.PresentedFramebufferWidth, _state.Width);
+                height = ClampSize(_state.Render.PresentedFramebufferHeight, _state.Height);
             }
 
-            var rgba = ReadFramebufferRgba(target.Fbp, target.Fbw, target.Psm, width, height);
-            if (rgba == null)
+            var rgba = _display.ReadFrame(target.Fbp, target.Fbw, target.Psm, width, height);
+            if (rgba is null)
             {
                 continue;
             }
 
             snapshots.Add(new GsFramebufferSnapshot(
-                MakeFramebufferKey(target),
+                key,
                 target.Fbp,
                 target.Fbw,
                 target.Psm,
                 target.Fbmsk,
                 width,
                 height,
-                CountNonBlackPixels(rgba),
+                GsDisplayOutput.CountNonBlack(rgba),
                 rgba));
         }
 
         return snapshots;
     }
 
-    private static string MakeFramebufferKey(GsFramebufferTarget target)
+    /// <summary>
+    ///     Adds a snapshot candidate unless its key was already added, its format cannot be read or its width
+    ///     is 0.
+    /// </summary>
+    private static void AddSnapshotCandidate(GsFrameTarget target, List<GsFrameTarget> candidates,
+        HashSet<string> seen)
     {
-        return MakeFramebufferKey(target.Fbp, target.Fbw, target.Psm, target.Fbmsk);
-    }
-
-    private static string MakeFramebufferKey(uint fbp, uint fbw, uint psm, uint fbmsk)
-    {
-        return $"FBP={fbp},FBW={fbw},PSM=0x{psm:X2},FBMSK=0x{fbmsk:X8}";
-    }
-
-    private static string MakeImageTransferKey(GsImageTransferDescriptor descriptor)
-    {
-        return
-            $"DBP={descriptor.Dbp},DBW={descriptor.Dbw},PSM=0x{descriptor.Dpsm:X2},RECT={descriptor.Width}x{descriptor.Height}@{descriptor.Dsax},{descriptor.Dsay}";
-    }
-
-    private static GsPixelBounds MergeBounds(
-        GsPixelBounds? current,
-        int minX,
-        int minY,
-        int maxX,
-        int maxY,
-        long pixels)
-    {
-        if (current == null)
+        if (!IsFramebufferPsmSupported(target.Psm) || target.Fbw == 0)
         {
-            return new GsPixelBounds
-            {
-                X = minX,
-                Y = minY,
-                Width = maxX - minX + 1,
-                Height = maxY - minY + 1,
-                NonBlackPixels = pixels
-            };
+            return;
         }
 
-        var x0 = Math.Min(current.X, minX);
-        var y0 = Math.Min(current.Y, minY);
-        var x1 = Math.Max(current.X + current.Width - 1, maxX);
-        var y1 = Math.Max(current.Y + current.Height - 1, maxY);
-        return new GsPixelBounds
+        if (seen.Add(GsReplayAudit.FrameKey(target)))
         {
-            X = x0,
-            Y = y0,
-            Width = x1 - x0 + 1,
-            Height = y1 - y0 + 1,
-            NonBlackPixels = current.NonBlackPixels + pixels
-        };
+            candidates.Add(target);
+        }
     }
 
-    private static void AddCount<TKey>(Dictionary<TKey, long> map, TKey key) where TKey : notnull
+    /// <summary>Limits a snapshot dimension to 1 through the output's dimension.</summary>
+    private static int ClampSize(int value, int max)
     {
-        map.TryGetValue(key, out var count);
-        map[key] = count + 1;
+        return Math.Max(1, Math.Min(value, max));
     }
 
-    private static void AddCount<TKey>(Dictionary<TKey, long> map, TKey key, long increment) where TKey : notnull
+    /// <summary>
+    ///     Puts the audit collections into their reported order and size: counters by count then key, frame
+    ///     buffer and transfer rows by volume, the 32 most frequent missing-texture and alpha-failure rows, every
+    ///     material, and the TEX0 summary.
+    /// </summary>
+    private void OrderAudits()
     {
-        map.TryGetValue(key, out var count);
-        map[key] = count + increment;
+        _state.Gif.RegisterWrites = OrderCounts(_state.Gif.RegisterWrites);
+        _state.Gif.XyzWritesByPrimitive = OrderCounts(_state.Gif.XyzWritesByPrimitive);
+        _state.Gif.UniqueTex0Count = _state.Tex0Writes.Count;
+        _state.Gif.TopTex0ByXyz = _state.XyzByTex0
+            .OrderByDescending(entry => entry.Value)
+            .Take(64)
+            .Select(entry => Tex0Row(entry.Key, entry.Value))
+            .ToList();
+
+        foreach (var row in _state.Render.FramebufferTargets.Values)
+        {
+            row.Tex0Pixels = OrderCounts(row.Tex0Pixels, 16);
+        }
+
+        _state.Render.FramebufferTargets = _state.Render.FramebufferTargets
+            .OrderByDescending(entry => entry.Value.PixelsWritten)
+            .ThenBy(entry => entry.Key, StringComparer.Ordinal)
+            .ToDictionary(entry => entry.Key, entry => entry.Value);
+        _state.Render.ImageTransferTargets = _state.Render.ImageTransferTargets
+            .OrderByDescending(entry => entry.Value.Bytes)
+            .ThenBy(entry => entry.Key, StringComparer.Ordinal)
+            .ToDictionary(entry => entry.Key, entry => entry.Value);
+        _state.Render.MissingTextureDraws = _state.MissingTextures.Values
+            .OrderByDescending(tally => tally.Draws)
+            .ThenBy(tally => tally.Tex0)
+            .Take(32)
+            .Select(tally => tally.ToRow())
+            .ToList();
+        _state.Render.AlphaFailureDraws = _state.AlphaFailures.Values
+            .OrderByDescending(tally => tally.Pixels)
+            .ThenBy(tally => tally.Tex0)
+            .Take(32)
+            .Select(tally => tally.ToRow())
+            .ToList();
+        _state.Render.Materials = _state.Materials.Values
+            .OrderByDescending(tally => tally.PixelsWritten)
+            .ThenByDescending(tally => tally.Draws)
+            .ThenBy(tally => tally.Key, StringComparer.Ordinal)
+            .Select(tally => tally.ToRow())
+            .ToList();
     }
 
-    private static GsTex0AuditRow MakeTex0Row(ulong tex0, long xyzWrites)
+    /// <summary>
+    ///     A copy of a counting map ordered by count, largest first, then by key in ordinal order; optionally
+    ///     only its first <paramref name="limit" /> entries.
+    /// </summary>
+    private static Dictionary<string, long> OrderCounts(Dictionary<string, long> counts, int limit = int.MaxValue)
     {
-        var tw = (int)((tex0 >> 26) & 0xF);
-        var th = (int)((tex0 >> 30) & 0xF);
+        return counts
+            .OrderByDescending(entry => entry.Value)
+            .ThenBy(entry => entry.Key, StringComparer.Ordinal)
+            .Take(limit)
+            .ToDictionary(entry => entry.Key, entry => entry.Value);
+    }
+
+    /// <summary>The TEX0 summary row of a value and the vertices written while it was current.</summary>
+    private static GsTex0AuditRow Tex0Row(ulong tex0, long xyzWrites)
+    {
+        var fields = new GsTex0(tex0);
         return new GsTex0AuditRow
         {
-            Tex0 = $"0x{tex0:X16}",
-            Tbp = (uint)(tex0 & 0x3FFF),
-            Tbw = (uint)((tex0 >> 14) & 0x3F),
-            Psm = (uint)((tex0 >> 20) & 0x3F),
-            Width = 1 << tw,
-            Height = 1 << th,
-            Cbp = (uint)((tex0 >> 37) & 0x3FFF),
-            Cpsm = (uint)((tex0 >> 51) & 0xF),
+            Tex0 = GsReplayAudit.Hex16(tex0),
+            Tbp = fields.Tbp,
+            Tbw = fields.Tbw,
+            Psm = fields.Psm,
+            Width = fields.Width,
+            Height = fields.Height,
+            Cbp = fields.Cbp,
+            Cpsm = fields.Cpsm,
             XyzWrites = xyzWrites
         };
-    }
-
-    private readonly record struct CircuitLayer(byte[]? Rgba, GsPresentedCircuitAudit Audit);
-
-    private sealed class GsMaterialAccumulator(
-        string key,
-        string primitive,
-        GsState state,
-        GsContext context,
-        GsFramebufferTarget framebuffer,
-        (int X0, int Y0, int X1, int Y1) scissor)
-    {
-        private readonly ulong _alpha = context.Alpha;
-        private readonly bool _alphaBlendEnabled = state.Abe;
-        private readonly ulong _clamp = context.Clamp;
-        private readonly int _contextIndex = state.ContextIndex;
-        private readonly ulong _dthe = state.Dthe;
-        private readonly ulong _fba = context.Fba;
-        private readonly bool _fixedTextureCoordinates = state.Fst;
-        private readonly ulong _fogColor = state.FogColor;
-        private readonly bool _fogEnabled = state.Fge;
-        private readonly GsFramebufferTarget _framebuffer = framebuffer;
-        private readonly string _framebufferKey = MakeFramebufferKey(framebuffer);
-        private readonly ulong _prim = state.Prim;
-        private readonly (int X0, int Y0, int X1, int Y1) _scissor = scissor;
-        private readonly ulong _scissorRaw = context.Scissor;
-        private readonly ulong _test = context.Test;
-        private readonly ulong _tex0 = context.Tex0;
-        private readonly ulong _tex1 = context.Tex1;
-        private readonly ulong _texa = state.Texa;
-        private readonly bool _textureEnabled = state.Tme;
-        private readonly ulong _zbuf = context.Zbuf;
-        private double _maxA = double.NegativeInfinity;
-        private double _maxB = double.NegativeInfinity;
-        private double _maxG = double.NegativeInfinity;
-        private double _maxQ = double.NegativeInfinity;
-        private double _maxR = double.NegativeInfinity;
-        private double _maxU = double.NegativeInfinity;
-        private double _maxV = double.NegativeInfinity;
-        private double _minA = double.PositiveInfinity;
-        private double _minB = double.PositiveInfinity;
-        private double _minG = double.PositiveInfinity;
-        private double _minQ = double.PositiveInfinity;
-        private double _minR = double.PositiveInfinity;
-        private double _minU = double.PositiveInfinity;
-        private double _minV = double.PositiveInfinity;
-        private double _sumA;
-        private double _sumB;
-        private double _sumG;
-        private double _sumR;
-        private long _vertexCount;
-
-        public string Key { get; } = key;
-        private string Primitive { get; } = primitive;
-        public long Draws { get; set; }
-        public long MissingTextureDraws { get; set; }
-        public long PixelsWritten { get; set; }
-        public long FirstDrawIndex { get; set; } = -1;
-        public long LastDrawIndex { get; set; } = -1;
-        public GsPixelBounds? Bounds { get; set; }
-
-        private bool HasVertices => _vertexCount > 0;
-
-        public void AddVertex(GsVertex vertex)
-        {
-            _vertexCount++;
-            _minR = Math.Min(_minR, vertex.R);
-            _maxR = Math.Max(_maxR, vertex.R);
-            _sumR += vertex.R;
-            _minG = Math.Min(_minG, vertex.G);
-            _maxG = Math.Max(_maxG, vertex.G);
-            _sumG += vertex.G;
-            _minB = Math.Min(_minB, vertex.B);
-            _maxB = Math.Max(_maxB, vertex.B);
-            _sumB += vertex.B;
-            _minA = Math.Min(_minA, vertex.A);
-            _maxA = Math.Max(_maxA, vertex.A);
-            _sumA += vertex.A;
-            _minU = Math.Min(_minU, vertex.U);
-            _maxU = Math.Max(_maxU, vertex.U);
-            _minV = Math.Min(_minV, vertex.V);
-            _maxV = Math.Max(_maxV, vertex.V);
-            _minQ = Math.Min(_minQ, vertex.Q);
-            _maxQ = Math.Max(_maxQ, vertex.Q);
-        }
-
-        public GsMaterialAuditRow ToAuditRow()
-        {
-            var tw = (int)((_tex0 >> 26) & 0xF);
-            var th = (int)((_tex0 >> 30) & 0xF);
-            var count = Math.Max(1, _vertexCount);
-            return new GsMaterialAuditRow
-            {
-                Key = Key,
-                Primitive = Primitive,
-                Prim = $"0x{_prim:X16}",
-                ContextIndex = _contextIndex,
-                TextureEnabled = _textureEnabled,
-                FogEnabled = _fogEnabled,
-                AlphaBlendEnabled = _alphaBlendEnabled,
-                FixedTextureCoordinates = _fixedTextureCoordinates,
-                Draws = Draws,
-                MissingTextureDraws = MissingTextureDraws,
-                PixelsWritten = PixelsWritten,
-                FirstDrawIndex = FirstDrawIndex,
-                LastDrawIndex = LastDrawIndex,
-                Bounds = Bounds,
-                MinR = HasVertices ? _minR : 0,
-                MaxR = HasVertices ? _maxR : 0,
-                AvgR = _sumR / count,
-                MinG = HasVertices ? _minG : 0,
-                MaxG = HasVertices ? _maxG : 0,
-                AvgG = _sumG / count,
-                MinB = HasVertices ? _minB : 0,
-                MaxB = HasVertices ? _maxB : 0,
-                AvgB = _sumB / count,
-                MinA = HasVertices ? _minA : 0,
-                MaxA = HasVertices ? _maxA : 0,
-                AvgA = _sumA / count,
-                MinU = HasVertices ? _minU : 0,
-                MaxU = HasVertices ? _maxU : 0,
-                MinV = HasVertices ? _minV : 0,
-                MaxV = HasVertices ? _maxV : 0,
-                MinQ = HasVertices ? _minQ : 0,
-                MaxQ = HasVertices ? _maxQ : 0,
-                Tex0 = $"0x{_tex0:X16}",
-                TextureTbp = (uint)(_tex0 & 0x3FFF),
-                TextureTbw = (uint)((_tex0 >> 14) & 0x3F),
-                TexturePsm = (uint)((_tex0 >> 20) & 0x3F),
-                TextureWidth = 1 << tw,
-                TextureHeight = 1 << th,
-                TextureTcc = (uint)((_tex0 >> 34) & 0x1),
-                TextureTfx = (uint)((_tex0 >> 35) & 0x3),
-                TextureCbp = (uint)((_tex0 >> 37) & 0x3FFF),
-                TextureCpsm = (uint)((_tex0 >> 51) & 0xF),
-                TextureCsm = (uint)((_tex0 >> 55) & 0x1),
-                TextureCsa = (uint)((_tex0 >> 56) & 0x1F),
-                TextureCld = (uint)((_tex0 >> 61) & 0x7),
-                Tex1 = $"0x{_tex1:X16}",
-                Tex1Lcm = (uint)(_tex1 & 0x1),
-                Tex1Mxl = (uint)((_tex1 >> 2) & 0x7),
-                Tex1Mmag = (uint)((_tex1 >> 5) & 0x1),
-                Tex1Mmin = (uint)((_tex1 >> 6) & 0x7),
-                Clamp = $"0x{_clamp:X16}",
-                ClampWms = (uint)(_clamp & 0x3),
-                ClampWmt = (uint)((_clamp >> 2) & 0x3),
-                ClampMinUOrMask = (uint)((_clamp >> 4) & 0x3FF),
-                ClampMaxUOrFix = (uint)((_clamp >> 14) & 0x3FF),
-                ClampMinVOrMask = (uint)((_clamp >> 24) & 0x3FF),
-                ClampMaxVOrFix = (uint)((_clamp >> 34) & 0x3FF),
-                Alpha = $"0x{_alpha:X16}",
-                AlphaA = (uint)(_alpha & 0x3),
-                AlphaB = (uint)((_alpha >> 2) & 0x3),
-                AlphaC = (uint)((_alpha >> 4) & 0x3),
-                AlphaD = (uint)((_alpha >> 6) & 0x3),
-                AlphaFix = (uint)((_alpha >> 32) & 0xFF),
-                Test = $"0x{_test:X16}",
-                AlphaTestEnabled = (_test & 1) != 0,
-                AlphaTestMethod = (uint)((_test >> 1) & 0x7),
-                AlphaRef = (uint)((_test >> 4) & 0xFF),
-                AlphaFailMode = (uint)((_test >> 12) & 0x3),
-                DestinationAlphaTestEnabled = ((_test >> 14) & 1) != 0,
-                DestinationAlphaTestMode = (uint)((_test >> 15) & 0x1),
-                DepthTestEnabled = ((_test >> 16) & 1) != 0,
-                DepthTestMethod = (uint)((_test >> 17) & 0x3),
-                Texa = $"0x{_texa:X16}",
-                TexaTa0 = (uint)(_texa & 0xFF),
-                TexaAem = ((_texa >> 15) & 1) != 0,
-                TexaTa1 = (uint)((_texa >> 32) & 0xFF),
-                FogColor = $"0x{_fogColor:X16}",
-                FramebufferKey = _framebufferKey,
-                FramebufferFbp = _framebuffer.Fbp,
-                FramebufferFbw = _framebuffer.Fbw,
-                FramebufferPsm = _framebuffer.Psm,
-                FramebufferMask = _framebuffer.Fbmsk,
-                Zbuf = $"0x{_zbuf:X16}",
-                Zbp = (uint)(_zbuf & 0x1FF) << 5,
-                Zpsm = (uint)((_zbuf >> 24) & 0xF),
-                Zmask = ((_zbuf >> 32) & 1) != 0,
-                Scissor = $"0x{_scissorRaw:X16}",
-                ScissorX0 = _scissor.X0,
-                ScissorY0 = _scissor.Y0,
-                ScissorX1 = _scissor.X1,
-                ScissorY1 = _scissor.Y1,
-                DitherEnabled = (_dthe & 1) != 0,
-                FramebufferAlphaWriteEnabled = (_fba & 1) != 0
-            };
-        }
-    }
-
-    private sealed class MissingTextureDrawAccumulator(ulong tex0, string framebufferKey)
-    {
-        public ulong Tex0 { get; } = tex0;
-        private string FramebufferKey { get; } = framebufferKey;
-        public long Draws { get; set; }
-        public GsPixelBounds? Bounds { get; set; }
-
-        public GsMissingTextureDrawAuditRow ToAuditRow()
-        {
-            var tw = (int)((Tex0 >> 26) & 0xF);
-            var th = (int)((Tex0 >> 30) & 0xF);
-            return new GsMissingTextureDrawAuditRow
-            {
-                Tex0 = $"0x{Tex0:X16}",
-                Tbp = (uint)(Tex0 & 0x3FFF),
-                Tbw = (uint)((Tex0 >> 14) & 0x3F),
-                Psm = (uint)((Tex0 >> 20) & 0x3F),
-                Width = 1 << tw,
-                Height = 1 << th,
-                Cbp = (uint)((Tex0 >> 37) & 0x3FFF),
-                Cpsm = (uint)((Tex0 >> 51) & 0xF),
-                FramebufferKey = FramebufferKey,
-                Draws = Draws,
-                Bounds = Bounds
-            };
-        }
-    }
-
-    private sealed class AlphaFailureAccumulator(ulong tex0, string framebufferKey, string failMode)
-    {
-        public ulong Tex0 { get; } = tex0;
-        private string FramebufferKey { get; } = framebufferKey;
-        private string FailMode { get; } = failMode;
-        public long Pixels { get; set; }
-        public GsPixelBounds? Bounds { get; set; }
-
-        public GsAlphaFailureAuditRow ToAuditRow()
-        {
-            var tw = (int)((Tex0 >> 26) & 0xF);
-            var th = (int)((Tex0 >> 30) & 0xF);
-            return new GsAlphaFailureAuditRow
-            {
-                Tex0 = $"0x{Tex0:X16}",
-                Tbp = (uint)(Tex0 & 0x3FFF),
-                Tbw = (uint)((Tex0 >> 14) & 0x3F),
-                Psm = (uint)((Tex0 >> 20) & 0x3F),
-                Width = 1 << tw,
-                Height = 1 << th,
-                Cbp = (uint)((Tex0 >> 37) & 0x3FFF),
-                Cpsm = (uint)((Tex0 >> 51) & 0xF),
-                FramebufferKey = FramebufferKey,
-                FailMode = FailMode,
-                Pixels = Pixels,
-                Bounds = Bounds
-            };
-        }
-    }
-
-    private sealed class GsState
-    {
-        public ulong Prim { get; set; } = 3;
-        public ulong PrModeCont { get; set; } = 1;
-        public ulong Texa { get; set; }
-        public ulong FogColor { get; set; }
-        public ulong Dthe { get; set; }
-        public ulong Dimx { get; set; }
-
-        // GS on-chip CLUT buffer model. The GS copies the palette from VRAM into an
-        // internal 1KB buffer when TEX0/TEX2 is written with CLD>=1; draws then sample
-        // through the on-chip copy, so later VRAM writes to the palette address do NOT
-        // affect already-loaded palettes. Games exploit this to time-multiplex a small
-        // palette pool (THAW cycles shadow/character LUTs through 0x3590-0x359F). We
-        // snapshot the cooked CLUT bytes per load; ClutGeneration keys the texture cache
-        // so palette reloads invalidate decoded textures. v1 scope: snapshots serve
-        // PSMT8-family reads; PSMT4 slot-accumulation (CSA) keeps the live-VRAM path.
-        public byte[]? ClutSnapshot { get; set; }
-        public uint ClutSnapshotCpsm { get; set; }
-        public uint ClutGeneration { get; set; }
-        public uint Cbp0 { get; set; }
-        public uint Cbp1 { get; set; }
-        public ulong Bitbltbuf { get; set; }
-        public ulong Trxpos { get; set; }
-        public ulong Trxreg { get; set; }
-        public ulong Trxdir { get; set; }
-        public GsContext[] Contexts { get; } = [new(), new()];
-        public byte ColorR { get; set; } = 128;
-        public byte ColorG { get; set; } = 128;
-        public byte ColorB { get; set; } = 128;
-        public byte ColorA { get; set; } = 128;
-        public float S { get; set; }
-        public float T { get; set; }
-        public float Q { get; set; } = 1f;
-        public int U { get; set; }
-        public int V { get; set; }
-        public byte Fog { get; set; } = 255;
-        public List<GsVertex> PrimitiveVertices { get; } = [];
-        public int PrimType => (int)(Prim & 0x7);
-        public bool Tme => ((Prim >> 4) & 1) != 0;
-        public bool Fge => ((Prim >> 5) & 1) != 0;
-        public bool Abe => ((Prim >> 6) & 1) != 0;
-        public bool Fst => ((Prim >> 8) & 1) != 0;
-        public int ContextIndex => (int)((Prim >> 9) & 1);
-        public GsContext Context => Contexts[ContextIndex];
-    }
-
-    private sealed class GsContext
-    {
-        public ulong Tex0 { get; set; }
-        public ulong Tex1 { get; set; }
-        public ulong Clamp { get; set; }
-        public ulong Alpha { get; set; } = 0x44;
-        public ulong Test { get; set; } = 0x00050000;
-        public ulong Frame { get; set; }
-        public ulong Zbuf { get; set; }
-        public ulong XyOffset { get; set; }
-        public ulong Scissor { get; set; }
-        public ulong Fba { get; set; }
-    }
-
-    private readonly record struct GsVertex(
-        float X,
-        float Y,
-        float Z,
-        byte R,
-        byte G,
-        byte B,
-        byte A,
-        float U,
-        float V,
-        float Q,
-        byte Fog,
-        bool NoKick);
-
-    private sealed record GsTexture(int Width, int Height, byte[] Rgba);
-
-    // The CLUT generation participates in generated equality and prevents stale cached palettes.
-    private readonly record struct GsTextureCacheKey(ulong Tex0, ulong Texa,
-        [property: JetBrains.Annotations.UsedImplicitly] uint ClutGen);
-
-    private readonly record struct GsSample(float R, float G, float B, float A);
-
-    private enum GsAlphaTestResult
-    {
-        Pass,
-        FailKeep,
-        FailFramebufferOnly,
-        FailZBufferOnly,
-        FailRgbOnly
-    }
-
-    private readonly record struct GsFramebufferTarget(uint Fbp, uint Fbw, uint Psm, uint Fbmsk);
-
-    private readonly record struct GsImageTransferDescriptor(
-        uint Dbp,
-        uint Dbw,
-        uint Dpsm,
-        int Width,
-        int Height,
-        int Dsax,
-        int Dsay,
-        int ExpectedBytes);
-
-    private sealed class GsImageTransfer(GsImageTransferDescriptor descriptor)
-    {
-        public GsImageTransferDescriptor Descriptor { get; } = descriptor;
-        public byte[] Buffer { get; } = new byte[descriptor.ExpectedBytes];
-        public int BytesWritten { get; set; }
-        public int ExpectedBytes => Descriptor.ExpectedBytes;
     }
 }
