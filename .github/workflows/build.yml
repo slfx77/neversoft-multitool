@@ -17,6 +17,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          submodules: recursive
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
@@ -24,8 +26,11 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
           dotnet-quality: 'preview'
 
+      - name: Restore locked dependencies
+        run: dotnet restore ${{ env.PROJECT_PATH }} --locked-mode --configfile NuGet.Config -p:Configuration=Release
+
       - name: Build and Publish Windows GUI
-        run: dotnet publish ${{ env.PROJECT_PATH }} -c Release -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained -o publish/win-gui
+        run: dotnet publish ${{ env.PROJECT_PATH }} --no-restore -c Release -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained -o publish/win-gui
 
       - name: Upload Windows GUI artifact
         uses: actions/upload-artifact@v6
@@ -39,6 +44,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          submodules: recursive
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
@@ -46,8 +53,11 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
           dotnet-quality: 'preview'
 
+      - name: Restore locked dependencies
+        run: dotnet restore ${{ env.PROJECT_PATH }} --locked-mode --configfile NuGet.Config -p:Configuration=Release
+
       - name: Build and Publish Windows CLI
-        run: dotnet publish ${{ env.PROJECT_PATH }} -c Release -f net10.0 -r win-x64 --self-contained -o publish/win-cli
+        run: dotnet publish ${{ env.PROJECT_PATH }} --no-restore -c Release -f net10.0 -r win-x64 --self-contained -o publish/win-cli
 
       - name: Upload Windows CLI artifact
         uses: actions/upload-artifact@v6
@@ -61,6 +71,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          submodules: recursive
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
@@ -68,14 +80,22 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
           dotnet-quality: 'preview'
 
+      - name: Restore locked dependencies
+        run: dotnet restore ${{ env.PROJECT_PATH }} --locked-mode --configfile NuGet.Config -p:EnableWindowsTargeting=true -p:Configuration=Release
+
       - name: Build and Publish Linux CLI
-        run: dotnet publish ${{ env.PROJECT_PATH }} -c Release -f net10.0 -r linux-x64 --self-contained -p:TargetFrameworks=net10.0 -o publish/linux-cli
+        run: dotnet publish ${{ env.PROJECT_PATH }} --no-restore -c Release -f net10.0 -r linux-x64 --self-contained -o publish/NeversoftMultitool-Linux-CLI-x64
+
+      # Artifact upload normalizes file modes. Archive on the publishing host to preserve executables.
+      - name: Archive Linux CLI
+        run: tar -czf NeversoftMultitool-Linux-CLI-x64.tar.gz -C publish NeversoftMultitool-Linux-CLI-x64
 
       - name: Upload Linux CLI artifact
         uses: actions/upload-artifact@v6
         with:
           name: NeversoftMultitool-Linux-CLI-x64
-          path: publish/linux-cli/
+          path: NeversoftMultitool-Linux-CLI-x64.tar.gz
+          compression-level: 0
           retention-days: 30
 
   release:
@@ -96,7 +116,7 @@ jobs:
           cd artifacts
           zip -r ../NeversoftMultitool-Windows-GUI-x64.zip NeversoftMultitool-Windows-GUI-x64/
           zip -r ../NeversoftMultitool-Windows-CLI-x64.zip NeversoftMultitool-Windows-CLI-x64/
-          tar -czvf ../NeversoftMultitool-Linux-CLI-x64.tar.gz NeversoftMultitool-Linux-CLI-x64/
+          mv NeversoftMultitool-Linux-CLI-x64/NeversoftMultitool-Linux-CLI-x64.tar.gz ../
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
