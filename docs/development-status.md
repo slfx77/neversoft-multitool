@@ -1,5 +1,18 @@
 # Development status (unreleased)
 
+## Inspecting Xbox DDM and PlayStation PSX models
+
+`mesh info <file.ddm>` reads the original object bank and looks beside it for a same-stem DDX texture archive.
+Use `--json` for a machine-readable report or `-v` for details about source records and writer support.
+For example, `mesh info frontend/earth.DDM --json` reports 347 points and 540 triangles for the THPS2X globe, plus the 1024×512 BC1 “Mother Earth” texture from `earth.DDX`.
+DDM inspection covers the object bank. Level placements belong to its separate PSX companion.
+
+`mesh info` also reads static PlayStation v4 banks with packet colors and embedded 4-bit or 8-bit indexed textures. It counts stored points and authored polygons, so a quad counts as one face. In the original Tony Hawk’s Pro Skater, `CD/skburn_o.psx` has 65 points and 64 polygons. `CD/items.psx` has 215 points, 209 polygons, six 4-bit textures and six texture palettes alongside its vertex-color palette. Each texture keeps its source palette association. Use `mesh formats` to see the supported reader families and output writers.
+
+Use `mesh dump CD/skburn_o.psx > skburn.json` to inspect the full `ModelDocument`, including the stored polygon topology. Add `--native` to include the original bank bytes in the JSON. Both commands use the same source readers and companion lookup.
+
+On Windows and Ubuntu, `mesh dump --native` preserved the original bank bytes for all three files above. For `items.psx` and `earth.DDM`, `mesh info --json` reports `Completed` and returns exit code 1 because the GLB and Blender writers require material preparation. The `writers` array gives the reason for each format.
+
 ## PS2 texture upload adapters — November 15, 2026
 
 The application byte/nibble transport and dimension gates now use explicit

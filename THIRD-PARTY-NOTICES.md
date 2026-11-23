@@ -79,3 +79,19 @@ must resolve the applicable terms, combined-work/dependency compatibility,
 attribution and license-text requirements, and access to matching source and
 build inputs before it is qualified. Existing reviewed owned-source grants and
 unrelated component notices are unchanged.
+
+On November 19, 2026, the replacement for `Ps2GsVramTables.cs` generated all
+eight hardware maps from the address bits documented in the reviewed Shared
+`Ps2GsPageMappingBuilder.cs` and `Ps2Gs16Addressing.cs` and the CT16S diagram
+in Sony's GS User's Manual v6.0, p. 165. An isolated build against NMT's pinned
+Shared binaries passed all 86 hardware-map, VRAM, odd-pixel and texture-swizzle
+cases. The ten-file exclusion above still applies. Revising the table file's
+entry requires a provenance decision on the replacement. The other nine files
+retain their separate VRAM and interpreter provenance questions.
+
+PSMT4 and PSMT8 texture reads and uploads now use `Ps2GsIndexedTransfer.cs`.
+It composes a block-relative word address and a byte or nibble lane from those
+maps using the page geometry and buffer-origin rules in Sony's GS User's Manual
+v6.0, pp. 162–171. The historical methods were in `Ps2GsVram.cs` and
+`Ps2GsVram.PixelFormats.cs`. The remaining color, depth and interpreter code
+in the listed files stays under the existing review.
