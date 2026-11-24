@@ -66,6 +66,22 @@ public sealed class GsDumpAuditTests
         }
     }
 
+    [Theory]
+    [InlineData(0x04, false)]
+    [InlineData(0x0C, true)]
+    public void GifInterpreter_PackedXyzfDecodesDepthBetweenPaddingNibbles(int register, bool noKick)
+    {
+        var gif = PackedTag(1, 1, MakeRegs(register), PrimTriangle, Qword(0, 0xA89ABCD5));
+        var dump = GsDumpFile.Parse(BuildRawDump(new TransferPacket(3, gif)));
+        var vertices = new List<GsDrawVertexInfo>();
+        GsGifInterpreter.Interpret(dump,
+            new GsGifInterpretOptions { Width = 1, Height = 1, DrawVertexSink = vertices.Add });
+
+        var vertex = Assert.Single(vertices);
+        Assert.Equal((float)0x89ABCD, vertex.Z);
+        Assert.Equal(noKick, vertex.NoKick);
+    }
+
     [Fact]
     public void GifInterpreter_DecodesPackedReglistImageAndAdWrites()
     {
@@ -877,16 +893,13 @@ public sealed class GsDumpAuditTests
         // Regression: when the game writes Z via PSMZ16S and later samples that Z buffer
         // as a TEX0.PSM=PSMZ16S texture, the bytes must round-trip through the Z swizzle
         // so depth silhouettes appear in the bloom-pyramid sampling path. PSMZ16S packs
-        // the upper 16 bits of the Z value into a PSMCT16-style 5-5-5-1 word; the test
-        // verifies the high-bit quantisation reproduces the encoded value.
+        // the low 16 bits of the Z value into one halfword.
         const uint zbpPage = 4;
         const uint tbpBlock = zbpPage * 32;
         var zbufPsmz16SNoMask = zbpPage | (0xAUL << 24);
         var tex0PsmZ16S = MakeTex0(2, 2, 0x3A, tbpBlock, tcc: 0, tfx: 1);
 
-        // Z value with interesting top 16 bits (0x789A → unpacks to non-zero 5-5-5-1
-        // channels). PackedXyz takes int so we stay within the positive range.
-        const int zValue = 0x789ABCDE;
+        const int zValue = 0x789A;
         var gif = Concat(
             AdTag(
                 (0x4C, MakeFrame(fbw: 1, psm: 0)),
@@ -918,9 +931,6 @@ public sealed class GsDumpAuditTests
         Assert.True(result.Render.DepthVramWritesPsm16S > 0);
         Assert.Equal(0, result.Render.TextureDecodeMisses);
         var pixel = ReadPixel(result.DirectPixels, 16, 10, 2);
-        // Encoded Z top 16 = 0xF8F8 → R5G5B5A1 = (0x18, 0x07, 0x1E, 1) → expand to
-        // (0xC6, 0x39, 0xF7) after 5→8 expansion. The pixel must reflect the depth bytes
-        // we wrote rather than zero / leftover background.
         Assert.True(pixel.R > 0 || pixel.G > 0 || pixel.B > 0,
             $"Expected non-zero RGB from Z-as-texture sample but got ({pixel.R}, {pixel.G}, {pixel.B})");
     }
@@ -1462,7 +1472,7 @@ public sealed class GsDumpAuditTests
         var qword = new byte[16];
         BinaryPrimitives.WriteUInt16LittleEndian(qword.AsSpan(0, 2), (ushort)(x * 16));
         BinaryPrimitives.WriteUInt16LittleEndian(qword.AsSpan(4, 2), (ushort)(y * 16));
-        BinaryPrimitives.WriteUInt32LittleEndian(qword.AsSpan(8, 4), (uint)z);
+        BinaryPrimitives.WriteUInt32LittleEndian(qword.AsSpan(8, 4), (uint)z << 4);
         return qword;
     }
 

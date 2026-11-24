@@ -113,7 +113,7 @@ public sealed class GsGifInterpreterAlphaFailTests
         var qword = new byte[16];
         BinaryPrimitives.WriteUInt16LittleEndian(qword, (ushort)(x * 16));
         BinaryPrimitives.WriteUInt16LittleEndian(qword.AsSpan(4), (ushort)(y * 16));
-        BinaryPrimitives.WriteUInt32LittleEndian(qword.AsSpan(8), 10);
+        BinaryPrimitives.WriteUInt32LittleEndian(qword.AsSpan(8), 10u << 4);
         return qword;
     }
 
