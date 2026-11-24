@@ -219,7 +219,7 @@ public static class ArchiveFileSystem
     /// <summary>Rejects only failures without recognized input-retirement prerequisites.</summary>
     /// <param name="failure">The original completed opener, parsing or preparation failure.</param>
     /// <returns>True when ordinary admission rejection cannot lose a retained source owner.</returns>
-    private static bool IsUnmarkedInputFailure(Exception failure) =>
+    internal static bool IsUnmarkedInputFailure(Exception failure) =>
         AssetInputRetirement.GetRetirement(failure, "ArchiveFileSystem.NdsOpenRetirement",
             [[StreamingMediaProcess.RetirementDataKey]], []) is null;
 

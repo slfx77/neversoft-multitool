@@ -14,6 +14,12 @@ Open the installed game folder to browse the parks named in `Game/data/scripts/L
 
 Run `mesh level "<install>"` for the names, geometry stems, and main scene filenames. Export College with `mesh level "<install>" College --format glb -o "<output>"`. Use `--format blend` for Blender. For the two Created Park layouts, select `sk4ed` or `sk4ed2`.
 
+## Underground PlayStation 2 parks
+
+Open the US retail install folder or its `SKATE5.WAD` in Levels. The catalog resolves 19 named scenes, each with ordinary and network geometry. The gallery uses the names and loading images from `SKATE5/Scripts/game/Levels.qb`. The two versions of New Jersey share a title and loading image. Their scene identifiers, `NJ` and `NJ_net`, distinguish them.
+
+Run `mesh level "<install>"` to list the available scenes. Use `mesh level "<install>" "New Jersey" --format blend -o "<output>"` for the ordinary park or `mesh level "<install>/SKATE5.WAD" NJ_net --format glb -o "<output>"` for its network version. Keep `SKATE5.HED` beside the WAD. Both versions use the original `NJ_Sky` geometry.
+
 ## Tony Hawk model previews on Windows
 
 For the original THPS1 PlayStation roster, the Models gallery uses the selected skater's own mesh and textures. It matches the sibling character-select bank by joint order and hierarchy, then frames the face and shoulders at the opening pose. The Models viewer shows the full skater and board. For supported skaters, `mesh-render` faces the current pose by default. Its `object-review` preset uses that same direction for the front and rear views. Pass `--azimuth` to choose an absolute single-view angle.

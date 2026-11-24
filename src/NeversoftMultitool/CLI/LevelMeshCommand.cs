@@ -2,6 +2,7 @@
 using System.CommandLine;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
@@ -9,6 +10,8 @@ namespace NeversoftMultitool.CLI;
 
 internal static class LevelMeshCommand
 {
+    private sealed record Park(string Name, string Stem, AssetSource Scene, bool Network = false);
+
     internal static Command Create()
     {
         var catalog = CliHelp.Catalog;
@@ -44,7 +47,7 @@ internal static class LevelMeshCommand
             var path = Path.GetFullPath(input);
             if (Thps4PcParkCatalog.FindManifest(path) is { } manifest)
                 RunWindows(manifest, name, output, format, blender, includeObjects, invocation, token);
-            else
+            else if (!TryRunUnderground(path, name, output, format, blender, includeObjects, invocation, token))
                 RunPlayStation(path, name, output, format, blender, includeObjects, invocation, token);
             return 0;
         }
@@ -60,34 +63,96 @@ internal static class LevelMeshCommand
     private static void RunWindows(string manifest, string? name, string output, string? format,
         string? blender, bool includeObjects, InvocationConfiguration invocation, CancellationToken token)
     {
-        var levels = Thps4PcParkCatalog.Read(manifest, token);
+        var levels = Thps4PcParkCatalog.Read(manifest, token).Select(row =>
+            new Park(row.Name, row.LevelStem, new FileSystemAssetSource(row.ScenePath))).ToArray();
+        RunNamed(levels, ModelSourceKind.XbxScene, name, output, format, blender, includeObjects, invocation, token);
+    }
+
+    private static bool TryRunUnderground(string path, string? name, string output, string? format,
+        string? blender, bool includeObjects, InvocationConfiguration invocation, CancellationToken token)
+    {
+        var loose = ThugPs2ParkCatalog.ReadLoose(path, token);
+        ArchiveAssetBackend? archive = null;
+        try
+        {
+            var packed = ReadUndergroundDisc(path, loose.Count > 0, token, out archive);
+            if (packed.Count == 0 && loose.Count == 0) return false;
+            // Only a disc next to this installation's SKATE5 tree can supply its missing variants.
+            // Explicit manifest, extracted directory and archive selections stay within their own source.
+            var looseStems = loose.Select(row => row.LevelStem).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var parks = loose.Concat(packed.Where(row => !looseStems.Contains(row.LevelStem)))
+                .Select(row => new Park(row.Name, row.LevelStem, row.Scene, row.IsNetworkVariant)).ToArray();
+            RunNamed(parks, ModelSourceKind.Ps2Geom, name, output, format, blender, includeObjects, invocation, token);
+            return true;
+        }
+        catch (Exception failure) when (archive != null && MeshExportCliOptions.HasPendingRetirement(failure))
+        {
+            MeshExportCliOptions.RetainSourceBehindPending(failure, archive.FileSystem);
+            archive = null;
+            throw;
+        }
+        finally
+        {
+            archive?.FileSystem.Dispose();
+        }
+    }
+
+    private static IReadOnlyList<ThugPs2ParkCatalog.Park> ReadUndergroundDisc(string path, bool hasLoose,
+        CancellationToken token, out ArchiveAssetBackend? archive)
+    {
+        const string wadName = "SKATE5.WAD";
+        archive = null;
+        token.ThrowIfCancellationRequested();
+        try
+        {
+            var directory = Directory.Exists(path);
+            var wad = directory ? FileSystemAssetSource.FindRelativeFile(path, wadName)
+                : Path.GetFileName(path).Equals(wadName, StringComparison.OrdinalIgnoreCase) ? path : null;
+            if (wad is null) return [];
+            archive = ArchiveAssetBackend.TryOpen(wad);
+            var packed = archive is null ? [] : ThugPs2ParkCatalog.ReadArchive(archive, token);
+            if (!directory && packed.Count == 0) throw new InvalidDataException(CliHelp.Get("CLI.MeshLevel.MissingCatalog"));
+            return packed;
+        }
+        catch (Exception error) when (hasLoose && ThugPs2ParkCatalog.IsOptionalWadFailure(error))
+        {
+            // The original loose scenes are independent of a damaged or inaccessible sibling disc.
+            token.ThrowIfCancellationRequested();
+            return [];
+        }
+    }
+
+    private static void RunNamed(IReadOnlyList<Park> levels, ModelSourceKind kind, string? name, string output,
+        string? format, string? blender, bool includeObjects, InvocationConfiguration invocation, CancellationToken token)
+    {
         if (levels.Count == 0) throw new InvalidDataException(CliHelp.Get("CLI.MeshLevel.MissingCatalog"));
         if (name is null)
         {
             foreach (var level in levels)
-                invocation.Output.WriteLine($"{level.Name}\t{level.LevelStem}\t{Path.GetFileName(level.ScenePath)}");
+                invocation.Output.WriteLine($"{level.Name}\t{level.Stem}\t{level.Scene.EntryName}");
             return;
         }
 
         var selected = ParseFormat(format);
-        var park = levels.FirstOrDefault(row => row.LevelStem.Equals(name, StringComparison.OrdinalIgnoreCase));
+        var park = levels.FirstOrDefault(row => row.Stem.Equals(name, StringComparison.OrdinalIgnoreCase));
         if (park is null)
         {
             var matches = levels.Where(row => row.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
             if (matches.Length == 0) throw new InvalidDataException(CliHelp.Format("CLI.MeshLevel.Unknown", name));
-            if (matches.Length > 1)
+            var ordinary = matches.Where(row => !row.Network).ToArray();
+            var candidates = ordinary.Length > 0 ? ordinary : matches;
+            if (candidates.Length > 1)
                 throw new InvalidDataException(CliHelp.Format("CLI.MeshLevel.Ambiguous", name,
-                    string.Join(", ", matches.Select(row => row.LevelStem))));
-            park = matches[0];
+                    string.Join(", ", matches.Select(row => row.Stem))));
+            park = candidates[0];
         }
 
-        var source = new FileSystemAssetSource(park.ScenePath);
         Export(new MeshImportRequest
         {
-            Source = source,
-            FileName = source.EntryName,
-            SourceKind = ModelSourceKind.XbxScene,
-            OutputStem = park.LevelStem,
+            Source = park.Scene,
+            FileName = park.Scene.EntryName,
+            SourceKind = kind,
+            OutputStem = park.Stem,
             IncludeLevelObjects = includeObjects,
             CancellationToken = token
         }, output, selected, blender, invocation, token);

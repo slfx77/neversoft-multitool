@@ -39,6 +39,9 @@ public readonly record struct MeshLevelFacts(
     /// <summary>A separately inspectable scene in the identified THPS4 PC park installation, such as its sky or editor shell.</summary>
     public bool IsThps4PcParkComponent { get; init; }
 
+    /// <summary>An independently browsable GEOM represented in Levels by the catalogued Underground PS2 park.</summary>
+    public bool IsThugPs2ParkComponent { get; init; }
+
     /// <summary>A Visual Impact polygon course with its original coordinate scale.</summary>
     public bool IsDownhillJamCourse { get; init; }
 
