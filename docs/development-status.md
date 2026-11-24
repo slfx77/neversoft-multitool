@@ -48,6 +48,8 @@ The retail PS2 executable (`SLUS_200.13`) maps those clip planes to about 65,528
 
 The Windows Models gallery and the skater export command read the same model document. Tony's profile supplies his shirt, shorts, deck artwork, body proportions and gameplay idle. The Blender and GLB writers each read that document directly.
 
+For Tony's 1.067-second idle, the reopened files matched the bind positions and UVs of all 8,739 triangle corners across 16 materials. At 33 authored key times and 256 intermediate times, the largest posed-position differences from NMT were 0.000619 model units in Blender and 0.0000382 in GLB. Both peaks were on a shoe. Blender's component-linear quaternion curves account for most of its difference. Editing a hand bone's translation key in Blender moved its fully weighted vertex. The model's physical unit is unverified, and Tony's outfit uses one bind palette. To inspect selected source corners at other times, use the [pose sampler](../tools/validation/mesh/sample_thps3_skater_pose.ps1).
+
 **Render GIF** uses the named skater's native scene and authored idle for a single selection or checked roster rows. Auto faces the skater and fits the whole loop to one camera. A retail offscreen export of Elissa Steamer at 6 fps produced six distinct frames over 1.07 seconds, with her board in view.
 
 ```powershell
