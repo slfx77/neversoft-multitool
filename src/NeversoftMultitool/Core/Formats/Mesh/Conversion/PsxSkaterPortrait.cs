@@ -23,12 +23,7 @@ internal static class PsxSkaterPortrait
     internal static float? FacingAzimuth(ScenePoseWorkspace pose)
     {
         var head = FindHead(pose);
-        if (head < 0) return null;
-        // The original PSX skater faces +Z at bind. PNG cameras orbit from +X toward -Z.
-        var facing = Vector3.TransformNormal(Vector3.UnitZ, pose.GetSkinMatrices(0).Span[head]);
-        var horizontal = facing.X * facing.X + facing.Z * facing.Z;
-        return float.IsFinite(horizontal) && horizontal > 1e-10f
-            ? MathF.Atan2(-facing.Z, facing.X) * (180f / MathF.PI) : null;
+        return head < 0 ? null : SkinnedPortraitSurface.FacingAzimuth(pose, head, Vector3.UnitZ);
     }
 
     private static int FindHead(ScenePoseWorkspace pose)

@@ -219,7 +219,7 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
 
         // The engine-exact surface with skirts: pinned so a decode regression shows.
         Assert.Equal(14739, GbaLevels.SurfaceTriangles(document));
-        Assert.Single(document.Materials);
+        Assert.Single(document.Materials, m => m.TextureIndex == 0);
         Assert.Single(document.Textures);
         Assert.NotNull(document.Textures[0].PngBytes);
         Assert.True(document.Textures[0].PngBytes!.Length > 100_000); // the level art, not a stub

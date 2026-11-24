@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: 0BSD
+using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Animation;
+using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Gba;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Detection;
+using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Media.Images;
+
+namespace NeversoftMultitool;
+
+/// <summary>Writes original named skaters with the Models gallery's pose, camera, and lighting.</summary>
+internal static class ActorThumbnailExport
+{
+    internal static async Task<int> RunAsync(string install, string outputDirectory, int pixels,
+        TextWriter output, TextWriter error, CancellationToken token)
+    {
+        await using var session = new BrowserSession();
+        var folder = new FolderAssetSource(install);
+        await session.ReplaceAsync(folder, token).ConfigureAwait(false);
+        await using var owner = new ExploreSourceLifetime(session.Current!);
+        owner.ValidateScanSource(install, directory: true);
+        var rows = await FindSkatersAsync(folder, install, owner, token).ConfigureAwait(false);
+        owner.CompleteScan();
+        if (rows.Count == 0)
+        {
+            error.WriteLine(CliHelp.Format("CLI.ActorThumbnails.Empty", install));
+            return 1;
+        }
+
+        var names = rows.ToDictionary(row => row.FilePath, PreferredStem, StringComparer.Ordinal);
+        var destinations = MeshOutputPathPlanner.Plan(rows.Select(row => row.FilePath).ToArray(), file => names[file], install);
+        await using var gallery = new MeshBrowserThumbnailProducer(null);
+        var written = 0;
+        for (var index = 0; index < rows.Count; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            var row = rows[index];
+            row.SourceLifetime = owner;
+            var result = gallery.Produce(row, pixels, token);
+            if (result.Image is not { } image)
+            {
+                var reason = result.Diagnostics.FirstOrDefault()?.Resolve(CliHelp.Catalog)
+                    ?? CliHelp.Get("Models.Thumbnail.UnsupportedFormat");
+                error.WriteLine($"{row.FileName}: {reason}");
+                continue;
+            }
+            var destination = destinations[index];
+            var path = Path.Combine(outputDirectory, destination.Subdirectory, destination.Stem + ".png");
+            await PngExporter.SavePngAsync(image, path, cancellationToken: token).ConfigureAwait(false);
+            output.WriteLine(path);
+            written++;
+        }
+        output.WriteLine(CliHelp.Format("CLI.ActorThumbnails.Summary", written, rows.Count));
+        return written == rows.Count ? 0 : 1;
+    }
+
+    private static string PreferredStem(MeshFileEntry row)
+    {
+        var fileName = PsxSkaterSelectPose.GetGameplayFileName(row.FileName) ?? row.FileName;
+        return row.Thps3SkaterId ?? MeshTypeDetector.GetStem(fileName);
+    }
+
+    private static async Task<List<MeshFileEntry>> FindSkatersAsync(FolderAssetSource folder, string install,
+        ExploreSourceLifetime owner, CancellationToken token)
+    {
+        var rows = new List<MeshFileEntry>();
+        var profiles = new List<Thps3SkaterRows.Candidate>();
+        var cartridges = new List<string>();
+        var playstation = new Dictionary<string, AssetSource>(folder.PathComparer);
+        var discs = new List<string>();
+        await foreach (var file in folder.EnumerateAsync(cancellationToken: token).ConfigureAwait(false))
+        {
+            var path = Path.Combine(install, file.Reference.Path);
+            var name = Path.GetFileName(path);
+            if (Thps3SkaterRows.Classify(path, name) is { } profile)
+            {
+                profiles.Add(profile);
+            }
+            else if (name.Equals("CD.WAD", StringComparison.OrdinalIgnoreCase)) discs.Add(path);
+            else if (name.EndsWith(".psx", StringComparison.OrdinalIgnoreCase) &&
+                     PsxSkaterSelectPose.GetGameplayFileName(name) is { } gameFile)
+            {
+                // Two banks can represent the same actor. Prefer the gameplay outfit and borrow its menu pose.
+                var canonical = Path.Combine(Path.GetDirectoryName(path)!, gameFile);
+                var source = new FileSystemAssetSource(path);
+                if (folder.PathComparer.Equals(name, gameFile)) playstation[canonical] = source;
+                else playstation.TryAdd(canonical, source);
+            }
+            else if (name.EndsWith(".gba", StringComparison.OrdinalIgnoreCase))
+            {
+                var kind = MeshTypeDetector.DetectByName(name).Kind;
+                if (kind == MeshFileKind.None) cartridges.Add(path);
+                else if (kind == MeshFileKind.GbaModel && file.Length == GbaSkaterModel.CharacterRecordSize &&
+                         GbaMeshRows.TryCreate(new FileSystemAssetSource(path), kind, path, file.Reference.Path) is { } row)
+                    rows.Add(row);
+            }
+        }
+        foreach (var path in discs)
+        {
+            if (owner.OpenFolderArchive(path, token, ".wad", ArchiveAssetType.Wad) is { } disc)
+                PsxSkaterSelectPose.SelectDiscSources(disc, playstation, token);
+        }
+        foreach (var source in playstation.Values)
+        {
+            token.ThrowIfCancellationRequested();
+            if (MeshConverterTabFileScanner.ScanFile(source, token) is { } row &&
+                PsxSkaterPreview.IsCandidate(row)) rows.Add(row);
+        }
+        rows.AddRange(GbaMeshRows.ScanFolderCartridges(cartridges, install, owner, static () => { }, token, namedSkatersOnly: true));
+        rows.AddRange(Thps3SkaterRows.ScanFolder(profiles, install, owner, token));
+        rows.Sort((left, right) => StringComparer.Ordinal.Compare(left.FilePath, right.FilePath));
+        return rows;
+    }
+}

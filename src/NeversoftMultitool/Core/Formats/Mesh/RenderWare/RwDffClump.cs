@@ -13,6 +13,13 @@ public sealed class RwDffClump
     /// <summary>Gets original fresh-load catalog identity and inactive frame-channel binding, without activating a controller.</summary>
     internal RwFreshPs2ClumpMetadata? FreshPs2Metadata { get; init; }
 
+    /// <summary>The actor's joint hierarchy, retained when costume atomics are attached ahead of the base.</summary>
+    internal RwSkinData? BaseHierarchySkin { get; init; }
+
+    /// <summary>True for a composed outfit atomic whose AF02 mask removed its entire BinMesh draw stream.</summary>
+    internal bool IsMaskedOut(RwGeometry geometry) => BaseHierarchySkin != null && geometry.Triangles.Length == 0 &&
+        geometry.SourceBinMesh is { TotalIndexCount: 0, Meshes.Count: 0 };
+
     /// <summary>The first unsupported source declaration for native static preview, or null after supported parsing.</summary>
     /// <remarks>This additive observation never changes compatibility parsing or export; unobserved sources fail closed.</remarks>
     public string? NativePreviewUnsupportedReason { get; init; } =

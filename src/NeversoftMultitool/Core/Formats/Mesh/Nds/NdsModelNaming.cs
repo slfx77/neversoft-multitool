@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
@@ -19,16 +19,16 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 /// </summary>
 public static class NdsModelNaming
 {
-    private static readonly ConcurrentDictionary<string, NdsModelNames> Cache = new();
+    private static readonly ConditionalWeakTable<IArchiveFileSystem, Lazy<NdsModelNames>> Cache = new();
 
     /// <summary>
-    ///     The names for one container, harvested once per distinct display path.
+    ///     The names for this open container, harvested once even when several model rows are scanned in parallel.
     ///     Returns an empty map — not null — for a container with no cart behind it.
     /// </summary>
     public static NdsModelNames For(IArchiveFileSystem container)
     {
         ArgumentNullException.ThrowIfNull(container);
-        return Cache.GetOrAdd(container.DisplayPath, _ => Build(container));
+        return Cache.GetValue(container, static source => new Lazy<NdsModelNames>(() => Build(source))).Value;
     }
 
     private static NdsModelNames Build(IArchiveFileSystem container)

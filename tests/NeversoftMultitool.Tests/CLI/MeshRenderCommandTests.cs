@@ -59,7 +59,7 @@ public sealed class MeshRenderCommandTests
         var help = output.ToString();
         Assert.Contains("Windows only", help, StringComparison.Ordinal);
         Assert.Contains("no GLB", help, StringComparison.Ordinal);
-        foreach (var option in new[] { "--entry", "--output", "--size", "--azimuth", "--elevation", "--preset", "--tex", "--ddx", "--textures", "--animation", "--time" })
+        foreach (var option in new[] { "--entry", "--output", "--size", "--azimuth", "--elevation", "--preset", "--tex", "--ddx", "--textures", "--animation", "--skater", "--time" })
         {
             Assert.Contains(option, help, StringComparison.Ordinal);
         }
@@ -142,6 +142,7 @@ public sealed class MeshRenderCommandTests
             var command = MeshRenderCommand.Create(async (options, publish, token) =>
             {
                 Assert.Equal(path, options.Input);
+                Assert.Null(options.Azimuth);
                 Assert.Equal(@"models\model.ddm", options.EntryPath);
                 await using var input = MeshRenderArchiveInput.Open(options.Input, options.EntryPath!, ExploreStrings.Create(), token);
                 Assert.Equal(new byte[] { 2, 3 }, input.Source.ReadBytes());
@@ -205,6 +206,7 @@ public sealed class MeshRenderCommandTests
     [InlineData("--preset", "unknown")]
     [InlineData("--tex", "missing-texture-file")]
     [InlineData("--animation", "missing-animation-file")]
+    [InlineData("--skater", "hawk")]
     [InlineData("--time", "0")]
     [InlineData("--time", "NaN")]
     public async Task InvalidOptions_DoNotInvokeCapture(string option, string value)
@@ -227,6 +229,75 @@ public sealed class MeshRenderCommandTests
         Assert.NotEqual(0, exit);
         Assert.False(invoked);
         Assert.False(Directory.Exists(fixture.Output));
+    }
+
+    [Fact]
+    public async Task RosterCommand_ForwardsSkaterAndOptionalPoseOverrides()
+    {
+        using var fixture = new Fixture();
+        var profile = Path.Combine(fixture.Root, "skater_profile.qb");
+        File.WriteAllBytes(profile, [1]);
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        var received = new List<MeshRenderOptions>();
+        var command = MeshRenderCommand.Create((options, _, _) =>
+        {
+            received.Add(options);
+            return Task.CompletedTask;
+        }, output);
+        var requests = new string[][]
+        {
+            [profile, "--skater", "hawk"],
+            [fixture.Input, "--entry", @"scripts\skater_profile.qb", "--skater", "HAWK", "--time", "1.25"],
+            [profile, "--skater", "hawk", "--animation", fixture.Input, "--time", "0"]
+        };
+        foreach (var arguments in requests)
+        {
+            var parsed = command.Parse(arguments);
+            Assert.Empty(parsed.Errors);
+            Assert.Equal(0, await parsed.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false },
+                TestContext.Current.CancellationToken));
+        }
+        Assert.Equal("hawk", received[0].SkaterId);
+        Assert.Null(received[0].AnimationPath);
+        Assert.Null(received[0].AnimationTimeSeconds);
+        Assert.Equal("HAWK", received[1].SkaterId);
+        Assert.Equal(1.25f, received[1].AnimationTimeSeconds);
+        Assert.Null(received[1].AnimationPath);
+        Assert.Equal(fixture.Input, received[2].AnimationPath);
+        Assert.Equal(0f, received[2].AnimationTimeSeconds);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("../hawk")]
+    [InlineData("CON")]
+    [InlineData("a?b")]
+    public void RosterCommand_RejectsUnsafeOutputStems(string id)
+    {
+        using var fixture = new Fixture();
+        var options = fixture.Options with { EntryPath = "scripts/skater_profile.qb", SkaterId = id };
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(options));
+    }
+
+    [Fact]
+    public void SelectedSkater_SamplesTheGameplayIdleAndChecksTheChosenClipsDuration()
+    {
+        using var fixture = new Fixture();
+        var roster = fixture.Options with { SkaterId = "hawk" };
+        var explicitClip = roster with { AnimationPath = "gameplay.ska" };
+        Assert.Equal((float)DffPs2SkinSceneAdapter.SkaterIdleThumbnailSeconds, roster.ResolveDffPoseTime(2));
+        Assert.Equal(0f, explicitClip.ResolveDffPoseTime(2));
+        Assert.Equal(2f, (roster with { AnimationTimeSeconds = 2 }).ResolveDffPoseTime(2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => (explicitClip with { AnimationTimeSeconds = 3 }).ResolveDffPoseTime(2));
+    }
+
+    [Fact]
+    public void RosterCommand_RejectsTextureOverridesAndInvalidPoseTime()
+    {
+        using var fixture = new Fixture();
+        var options = fixture.Options with { EntryPath = "scripts/skater_profile.qb", SkaterId = "hawk" };
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(options with { DdmTexturePath = fixture.Root }));
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(options with { AnimationTimeSeconds = -1 }));
     }
 
     [Fact]

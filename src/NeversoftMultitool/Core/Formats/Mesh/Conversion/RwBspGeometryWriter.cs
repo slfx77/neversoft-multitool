@@ -19,18 +19,21 @@ internal static class RwBspGeometryWriter
         string? namePrefix = null,
         NativeRenderMetadata? primitiveMetadata = null,
         string? textureNamePrefix = null,
-        bool includeUntexturedMaterials = false)
+        bool includeUntexturedMaterials = false,
+        CancellationToken cancellationToken = default)
     {
         if (materialStartIndex < 0 || materialStartIndex > document.Materials.Count)
         {
             throw new ArgumentOutOfRangeException(nameof(materialStartIndex));
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         var prefix = namePrefix ?? string.Empty;
         for (var i = 0;
              i < world.Materials.Length && materialStartIndex + i < document.Materials.Count;
              i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             RwGeometryWriter.ApplyRwMaterial(
                 document,
                 document.Materials[materialStartIndex + i],
@@ -41,10 +44,35 @@ internal static class RwBspGeometryWriter
         }
 
         var mesh = new ModelMesh { Name = prefix + "level" };
-        foreach (var group in world.Sections
-                     .SelectMany(section => section.Triangles.Select(tri => (section, tri)))
+        if (document.NativeSource is RenderWareBspNativeSource { LoadedDraws: { } draws } loaded &&
+            ReferenceEquals(loaded.World, world))
+        {
+            foreach (var bucket in draws)
+            {
+                var material = bucket.Material.MaterialIndex;
+                var writer = new RwBspPrimitiveWriter(mesh, material, materialStartIndex + material, primitiveMetadata);
+                foreach (var batch in bucket.Batches) writer.AddBatch(batch, cancellationToken);
+                writer.Flush();
+            }
+        }
+        else
+        {
+            AddLegacyGroups(document, mesh, world, textureProvider, materialStartIndex, primitiveMetadata,
+                textureNamePrefix, includeUntexturedMaterials, cancellationToken);
+        }
+        ModelDocumentGeometryAdapter.AddMeshNode(document, prefix + "world", mesh);
+        ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
+    }
+
+    private static void AddLegacyGroups(ModelDocument document, ModelMesh mesh, RwBspWorld world,
+        MeshNamedTextureResolver? textureProvider, int materialStartIndex, NativeRenderMetadata? primitiveMetadata,
+        string? textureNamePrefix, bool includeUntexturedMaterials, CancellationToken cancellationToken)
+    {
+        var submittedSectors = new Dictionary<RwBspSection, bool>();
+        foreach (var group in EnumerateTriangles(world, cancellationToken)
                      .GroupBy(item => item.section.MatListWindowBase + item.tri.MaterialIndex))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var localMaterialIndex = group.Key;
             if (localMaterialIndex < 0 || localMaterialIndex >= world.Materials.Length)
             {
@@ -52,9 +80,15 @@ internal static class RwBspGeometryWriter
             }
 
             var rwMaterial = world.Materials[localMaterialIndex];
-            if ((!includeUntexturedMaterials && string.IsNullOrEmpty(rwMaterial.TextureName)) ||
-                (!string.IsNullOrEmpty(rwMaterial.TextureName) &&
-                 RwGeometryWriter.IsRwDevTexture(Path.GetFileNameWithoutExtension(rwMaterial.TextureName))))
+            var needsDrawBatch = !includeUntexturedMaterials && string.IsNullOrEmpty(rwMaterial.TextureName);
+            if (needsDrawBatch && (!world.HasIndependentMaterialTable || rwMaterial.BspTextureFlag != 0 ||
+                rwMaterial.NeversoftMaterial is not { Slot0.Texture: null, Slot1.Texture: null } program ||
+                (program.PassHeader2 & 0x80) != 0))
+            {
+                continue;
+            }
+            if (rwMaterial.TextureName is { Length: > 0 } textureName &&
+                RwGeometryWriter.IsRwDevTexture(Path.GetFileNameWithoutExtension(textureName)))
             {
                 continue;
             }
@@ -66,40 +100,51 @@ internal static class RwBspGeometryWriter
                     document, rwMaterial, textureProvider, true, textureNamePrefix);
             }
 
-            var vertices = new List<ModelVertex>();
-            var indices = new List<int>();
+            var writer = new RwBspPrimitiveWriter(mesh, localMaterialIndex, materialIndex, primitiveMetadata);
             foreach (var (section, tri) in group)
             {
-                ModelDocumentGeometryAdapter.AddTriangle(
-                    vertices,
-                    indices,
-                    MakeRwBspVertex(section, tri.V0),
-                    MakeRwBspVertex(section, tri.V1),
-                    MakeRwBspVertex(section, tri.V2));
+                cancellationToken.ThrowIfCancellationRequested();
+                if (needsDrawBatch)
+                {
+                    // The PS2 renderer draws these colored faces with texturing off. A collision
+                    // triangle on its own does not establish submission to the material queue.
+                    if (!submittedSectors.TryGetValue(section, out var submitted))
+                    {
+                        submitted = section.MatListWindowBase == 0 &&
+                            RwBinMeshTopology.TryMap(section, world.Materials.Length, out _, cancellationToken);
+                        submittedSectors.Add(section, submitted);
+                    }
+                    if (!submitted || tri.V0 == tri.V1 || tri.V1 == tri.V2 || tri.V2 == tri.V0) continue;
+                }
+                writer.AddLegacyTriangle(section, tri);
             }
-
-            var primitive = ModelDocumentGeometryAdapter.AddPrimitive(
-                mesh, $"mat_{group.Key:D3}", materialIndex, vertices, indices);
-            if (primitive != null && primitiveMetadata != null)
-            {
-                primitive.NativeMetadata.Add(primitiveMetadata);
-            }
+            writer.Flush();
         }
-
-        ModelDocumentGeometryAdapter.AddMeshNode(document, prefix + "world", mesh);
-        ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
     }
 
-    private static ModelVertex MakeRwBspVertex(RwBspSection section, int index)
+    private static IEnumerable<(RwBspSection section, RwTriangle tri)> EnumerateTriangles(RwBspWorld world,
+        CancellationToken token)
     {
-        var position = index < section.Vertices.Length ? section.Vertices[index] : Vector3.Zero;
-        var normal = section.Normals != null && index < section.Normals.Length
+        foreach (var section in world.Sections)
+        {
+            foreach (var triangle in section.Triangles)
+            {
+                token.ThrowIfCancellationRequested();
+                yield return (section, triangle);
+            }
+        }
+    }
+
+    internal static ModelVertex MakeRwBspVertex(RwBspSection section, int index)
+    {
+        var position = (uint)index < section.Vertices.Length ? section.Vertices[index] : Vector3.Zero;
+        var normal = section.Normals != null && (uint)index < section.Normals.Length
             ? ModelDocumentGeometryAdapter.NormalizeOrDefault(section.Normals[index])
             : Vector3.UnitY;
-        var color = section.Colors != null && index < section.Colors.Length
+        var color = section.Colors != null && (uint)index < section.Colors.Length
             ? RwGeometryWriter.ToColor(section.Colors[index])
             : Vector4.One;
-        var uv = section.UVs != null && index < section.UVs.Length ? section.UVs[index] : Vector2.Zero;
+        var uv = section.UVs != null && (uint)index < section.UVs.Length ? section.UVs[index] : Vector2.Zero;
         return new ModelVertex(position, normal, color, uv);
     }
 }

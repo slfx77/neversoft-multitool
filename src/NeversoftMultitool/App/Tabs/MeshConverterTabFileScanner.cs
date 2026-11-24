@@ -9,7 +9,6 @@ using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ddm;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.N64;
-using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
@@ -145,6 +144,18 @@ internal static class MeshConverterTabFileScanner
         foreach (var row in GbaMeshRows.ScanFolderCartridges(buckets.GbaCartridges, inputDir, sourceOwner, Report, ct))
         {
             results.Add(row);
+        }
+        foreach (var row in Thps3SkaterRows.ScanFolder(buckets.SkaterRosters, inputDir, sourceOwner, ct))
+            results.Add(row);
+
+        foreach (var path in buckets.NdsCartridges)
+        {
+            if (sourceOwner.OpenFolderArchive(path, ct, ".nds", ArchiveAssetType.Nds) is { } cart)
+            {
+                foreach (var level in NdsLevelCatalog.ReadCartridge(cart, sourceOwner, ct))
+                    results.Add(NdsLevelRow(level, inputDir));
+            }
+            Report();
         }
 
         Parallel.ForEach(buckets.NdsGeometryFiles, parallelOptions, file =>
@@ -349,7 +360,7 @@ internal static class MeshConverterTabFileScanner
             _ = PspPakSkinRigResolver.TryRead(backend, out pspPakRigMap);
         }
 
-        var (workItems, iskinStems, skaterIdle) = CollectArchiveWorkItems(backend, sourceOwner, ct);
+        var (workItems, iskinStems, skaterIdle, skaterProfile) = CollectArchiveWorkItems(backend, sourceOwner, ct);
 
         var results = new ConcurrentBag<MeshFileEntry>();
         var processed = 0;
@@ -401,7 +412,13 @@ internal static class MeshConverterTabFileScanner
         });
 
         var list = RemoveNestedRwDffCopiesThatMatchRoot(results.ToList(), ct);
-        list.AddRange(BuildNdsLevelRows(list, ct));
+        if (skaterProfile is not null)
+            list.AddRange(Thps3SkaterRows.Read(skaterProfile, skaterProfile.EntryName, ct));
+        var pieces = list.Where(row => row.IsNdsGeometry && row.Source is ArchiveAssetSource)
+            .Select(row => new NdsLevelCatalog.Piece((ArchiveAssetSource)row.Source, row.FileName,
+                row.MeshCount, row.TriangleCount));
+        var levels = NdsLevelCatalog.FromScannedPieces(pieces, ct).Select(level => NdsLevelRow(level, null)).ToArray();
+        list.AddRange(levels);
         list.Sort(RelativePathComparer);
         return list;
     }
@@ -415,70 +432,23 @@ internal static class MeshConverterTabFileScanner
     ///     a bare extracted .gob contributes no level rows and the tab simply shows
     ///     nothing rather than guessing from size.
     /// </summary>
-    private static List<MeshFileEntry> BuildNdsLevelRows(
-        List<MeshFileEntry> scanned, CancellationToken ct)
+    private static MeshFileEntry NdsLevelRow(NdsLevelCatalog.Level level, string? folder)
     {
-        var rows = new List<MeshFileEntry>();
-        var containers = new Dictionary<string, IArchiveFileSystem>(StringComparer.Ordinal);
-        var bySet = new Dictionary<(string Container, uint IdA), List<MeshFileEntry>>();
-
-        foreach (var entry in scanned)
+        var container = level.Source.Backend;
+        var display = NdsSetNames.DisplayName(level.Name);
+        var path = folder is null ? container.DisplayPath :
+            Path.Combine(Path.GetDirectoryName(container.ArchivePath)!, container.DisplayPath);
+        return new MeshFileEntry
         {
-            if (!entry.IsNdsGeometry || entry.Source is not ArchiveAssetSource archive)
-            {
-                continue;
-            }
-
-            if (!NdsModelCompanions.TryReadSetIds(entry.Source, out var idA, out _))
-            {
-                continue;
-            }
-
-            var container = archive.Backend.FileSystem;
-            containers[container.DisplayPath] = container;
-            var key = (container.DisplayPath, idA);
-            if (!bySet.TryGetValue(key, out var list))
-            {
-                bySet[key] = list = [];
-            }
-
-            list.Add(entry);
-        }
-
-        foreach (var ((containerPath, idA), pieces) in bySet)
-        {
-            ct.ThrowIfCancellationRequested();
-            if (pieces.Count < 2)
-            {
-                continue;
-            }
-
-            var naming = NdsModelNaming.For(containers[containerPath]);
-            if (!naming.Sets.TryGetValue(idA, out var setName) || !NdsSetNames.IsLevel(setName))
-            {
-                continue;
-            }
-
-            // The row's source is one piece of the set; the parser reads the set id
-            // back off it and composites the rest from the container.
-            var first = pieces.OrderBy(p => p.FileName, StringComparer.Ordinal).First();
-            // Shown and exported without the exporter's _Visual tag; the authored
-            // name keeps it, and everything that matches on it still uses that.
-            var display = NdsSetNames.DisplayName(setName);
-            rows.Add(new MeshFileEntry
-            {
-                FileName = NdsSetNames.ToStem(display),
-                FilePath = $"{containerPath}::{setName}",
-                RelativePath = display,
-                Format = "DS Level",
-                ObjectCount = pieces.Count,
-                MeshCount = pieces.Sum(p => p.MeshCount),
-                TriangleCount = pieces.Sum(p => p.TriangleCount),
-                Source = first.Source
-            });
-        }
-
-        return rows;
+            FileName = NdsSetNames.ToStem(display),
+            FilePath = $"{path}::{level.Name}",
+            RelativePath = folder is null ? display : $"{Path.GetRelativePath(folder, container.ArchivePath)}::{display}",
+            Format = "DS Level",
+            ObjectCount = level.Pieces,
+            MeshCount = level.Groups,
+            TriangleCount = level.Triangles,
+            Source = level.Source
+        };
     }
 
     /// <summary>
@@ -491,11 +461,13 @@ internal static class MeshConverterTabFileScanner
     /// <param name="sourceOwner">Retains every opened child through subsequent preview and export reads.</param>
     /// <param name="ct">Cancels further traversal after preserving ownership of opened children.</param>
     /// <returns>Ordered scan candidates and the complete set of precompiled-skin companion stems.</returns>
-    private static (List<ArchiveScanItem> WorkItems, HashSet<string> IskinStems, AssetSource? SkaterIdle) CollectArchiveWorkItems(
+    private static (List<ArchiveScanItem> WorkItems, HashSet<string> IskinStems,
+        AssetSource? SkaterIdle, AssetSource? SkaterProfile) CollectArchiveWorkItems(
         ArchiveAssetBackend root, ExploreSourceLifetime sourceOwner, CancellationToken ct)
     {
         var workItems = new List<ArchiveScanItem>();
         AssetSource? skaterIdle = null;
+        var skaterProfile = Thps3SkaterRows.FindArchiveProfile(root);
         var iskinStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var pending = new Queue<ArchiveAssetBackend>();
         pending.Enqueue(root);
@@ -558,13 +530,14 @@ internal static class MeshConverterTabFileScanner
                     if (ReferenceEquals(backend, root))
                     {
                         skaterIdle ??= Thps3SkaterIdleSource.FindNestedIdle(backend, archiveEntry, nested);
+                        skaterProfile ??= Thps3SkaterRows.FindNestedProfile(backend, archiveEntry, nested);
                     }
                     pending.Enqueue(nested);
                 }
             }
         }
 
-        return (workItems, iskinStems, skaterIdle);
+        return (workItems, iskinStems, skaterIdle, skaterProfile);
     }
 
     /// <summary>
@@ -676,9 +649,19 @@ internal static class MeshConverterTabFileScanner
         foreach (var file in EnumerateFiles(inputDir, ct))
         {
             var fileName = Path.GetFileName(file);
+            if (Thps3SkaterRows.Classify(file, fileName) is { } roster)
+            {
+                buckets.SkaterRosters.Add(roster);
+                continue;
+            }
             if (EndsWith(fileName, ".gbc"))
             {
                 buckets.GbcFiles.Add(file);
+                continue;
+            }
+            if (EndsWith(fileName, ".nds"))
+            {
+                buckets.NdsCartridges.Add(file);
                 continue;
             }
 
@@ -835,15 +818,7 @@ internal static class MeshConverterTabFileScanner
     {
         try
         {
-            var data = source.ReadBytes();
-            if (!NdsGeometryFile.TryParseValidated(data, out var geometry))
-            {
-                return null;
-            }
-
-            var groups = NdsGxInterpreter.Run(data, geometry);
-            var triangles = groups.Sum(g => g.Indices.Count / 3);
-            if (triangles == 0)
+            if (NdsLevelCatalog.ReadGeometry(source) is not { } geometry)
             {
                 return null;
             }
@@ -856,9 +831,9 @@ internal static class MeshConverterTabFileScanner
                 FilePath = displayPath,
                 RelativePath = MakeRelativePath(displayPath, rootDir),
                 Format = "DS",
-                ObjectCount = geometry.JointCount,
-                MeshCount = groups.Count,
-                TriangleCount = triangles,
+                ObjectCount = geometry.Joints,
+                MeshCount = geometry.Groups,
+                TriangleCount = geometry.Triangles,
                 NdsHasClips = NdsModelCompanions.ReadClips(source, limit: 1).Count > 0,
                 Source = source
             };
@@ -1435,7 +1410,9 @@ internal static class MeshConverterTabFileScanner
         public List<string> GbcFiles { get; } = [];
         public List<string> GbaModelFiles { get; } = [];
         public List<string> GbaCartridges { get; } = [];
+        public List<Thps3SkaterRows.Candidate> SkaterRosters { get; } = [];
         public List<string> NdsGeometryFiles { get; } = [];
+        public List<string> NdsCartridges { get; } = [];
         public List<string> PsxFiles { get; } = [];
         public List<string> RwBspFiles { get; } = [];
         public List<string> RwDffFiles { get; } = [];

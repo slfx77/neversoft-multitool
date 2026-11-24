@@ -18,14 +18,14 @@ internal static class MeshNativePngRenderer
     /// <param name="outputDir">The selected destination.</param>
     /// <param name="stem">The captured output stem.</param>
     /// <param name="size">The validated long edge.</param>
-    /// <param name="azimuth">The captured single-view azimuth.</param>
+    /// <param name="azimuth">An absolute orbit angle, or null to face the model's posed front when available.</param>
     /// <param name="elevation">The captured single-view elevation.</param>
     /// <param name="objectReview">Whether to use the original five-view order and suffixes.</param>
     /// <param name="onPublished">Records a path immediately after complete PNG publication.</param>
     /// <param name="cancellationToken">Cancels pose preparation, capture or the next view; an admitted PNG write finishes.</param>
     /// <returns>Completion after output receipts and native/source cleanup, retaining unresolved input on failure.</returns>
     internal static async Task RenderOwnedAsync(MeshNativePngCaptureSource source, string outputDir,
-        string stem, int size, float azimuth, float elevation, bool objectReview, Action<string> onPublished,
+        string stem, int size, float? azimuth, float elevation, bool objectReview, Action<string> onPublished,
         CancellationToken cancellationToken)
     {
         const long mebibyte = 1024L * 1024;
@@ -106,7 +106,7 @@ internal static class MeshNativePngRenderer
     /// <remarks>An admitted draw-route factory retains structurally checked source geometry without invoking the factory.
     /// Ordinary scenes preserve strict pose admission; material and native capture admission remain independent.</remarks>
     private static (RenderView View, MeshNativePngCapturePlanResult? Plan)[] PlanNativePngViews(
-        MeshNativePngCaptureSource source, int size, float azimuth, float elevation, bool objectReview,
+        MeshNativePngCaptureSource source, int size, float? azimuth, float elevation, bool objectReview,
         CancellationToken cancellationToken)
     {
         const long workspaceBudget = 256L * 1024 * 1024;
@@ -132,8 +132,10 @@ internal static class MeshNativePngRenderer
         var presentation = ScenePresentationWorkspace.CreateForPose(pose, workspaceBudget, cancellationToken);
         presentation.Update(pose, presentation.RequiresCamera
             ? new CameraFrame(source.State.Camera, source.State.Lens, 1) : null, cancellationToken);
+        var skater = source.GbaPortrait is not null || source.HasPsxCharacterSelectPose ||
+            DffPs2SkinSceneAdapter.UsesNativeRoute(source.Document);
         var views = MeshGuiRenderPolicy.ResolvePngViews(objectReview, azimuth, elevation,
-            source.HasPsxCharacterSelectPose ? pose : null);
+            skater ? pose : null, source.GbaPortrait);
         var plans = new (RenderView, MeshNativePngCapturePlanResult?)[views.Count];
         for (var index = 0; index < views.Count; index++)
         {

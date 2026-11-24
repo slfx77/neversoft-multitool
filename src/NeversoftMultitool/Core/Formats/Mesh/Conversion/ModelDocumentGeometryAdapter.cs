@@ -29,7 +29,8 @@ internal static class ModelDocumentGeometryAdapter
         List<ModelVertex> vertices,
         List<int> indices,
         ModelSkinBinding? skin = null,
-        IReadOnlyList<ModelMorphTarget>? morphTargets = null)
+        IReadOnlyList<ModelMorphTarget>? morphTargets = null,
+        Vector2[]? secondaryTexCoords = null)
     {
         if (indices.Count == 0)
         {
@@ -41,6 +42,7 @@ internal static class ModelDocumentGeometryAdapter
             Name = name,
             MaterialIndex = materialIndex,
             Vertices = vertices.ToArray(),
+            SecondaryTexCoords = secondaryTexCoords,
             Indices = indices.ToArray(),
             Skin = skin,
             MorphTargets = morphTargets
@@ -111,7 +113,8 @@ internal static class ModelDocumentGeometryAdapter
         ModelDocument document,
         string name,
         ModelMesh mesh,
-        Matrix4x4? transform = null)
+        Matrix4x4? transform = null,
+        bool includeInScene = true)
     {
         var meshIndex = AddMesh(document, mesh);
         if (!meshIndex.HasValue)
@@ -119,14 +122,15 @@ internal static class ModelDocumentGeometryAdapter
             return;
         }
 
-        AddMeshNode(document, name, meshIndex.Value, transform);
+        AddMeshNode(document, name, meshIndex.Value, transform, includeInScene);
     }
 
     internal static void AddMeshNode(
         ModelDocument document,
         string name,
         int meshIndex,
-        Matrix4x4? transform = null)
+        Matrix4x4? transform = null,
+        bool includeInScene = true)
     {
         if ((uint)meshIndex >= (uint)document.Meshes.Count)
         {
@@ -140,7 +144,10 @@ internal static class ModelDocumentGeometryAdapter
             MeshIndex = meshIndex,
             Transform = transform ?? Matrix4x4.Identity
         });
-        EnsureScene(document).RootNodeIndices.Add(nodeIndex);
+        if (includeInScene)
+        {
+            EnsureScene(document).RootNodeIndices.Add(nodeIndex);
+        }
     }
 
     private static ModelScene EnsureScene(ModelDocument document)

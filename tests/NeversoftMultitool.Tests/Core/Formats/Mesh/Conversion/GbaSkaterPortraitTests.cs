@@ -63,6 +63,17 @@ public sealed class GbaSkaterPortraitTests(TestPaths paths)
             Assert.NotNull(bounds);
             Assert.NotNull(source.Portrait);
             Assert.True(source.Portrait.TryFrame(pose, bounds, 1f, out var frame, token));
+            var fullBody = Assert.Single(MeshGuiRenderPolicy.ResolvePngViews(false, null, 10, pose, source.Portrait));
+            var angle = fullBody.Azimuth * MathF.PI / 180;
+            var sourceFacing = GbaModelGeometryWriter.ToGlb(body[58]) - GbaModelGeometryWriter.ToGlb(body[54]);
+            var horizontal = Vector3.Normalize(new Vector3(sourceFacing.X, 0, sourceFacing.Z));
+            Assert.True(Vector3.Dot(horizontal, new Vector3(MathF.Cos(angle), 0, -MathF.Sin(angle))) > .999f);
+            if (!animated)
+            {
+                var opening = MeshGuiRenderPolicy.GetOpeningSkaterCamera(scene, token, source.Portrait);
+                Assert.NotNull(opening);
+                Assert.True(Vector3.Dot(-opening.Forward, horizontal) > .95f);
+            }
 
             // Read the original frame independently of the emitted material and corner indexing.
             var crown = Project(frame, body[60]);

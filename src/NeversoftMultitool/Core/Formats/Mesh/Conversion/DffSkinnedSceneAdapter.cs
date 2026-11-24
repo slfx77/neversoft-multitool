@@ -112,7 +112,12 @@ internal static class DffSkinnedSceneAdapter
         {
             children[skeleton.Bones[bone].ParentIndex + 1].Add(firstJoint + bone);
         }
-        nodes[0] = new SceneNode(meshNodes[0].Name, meshNodes[0].LocalTransform, meshIndex: 0, skinIndex: 0);
+        for (var index = 0; index < meshNodes.Length; index++)
+        {
+            var mesh = meshNodes[index];
+            nodes[index] = new SceneNode(mesh.Name, mesh.LocalTransform, meshIndex: mesh.MeshIndex,
+                skinIndex: mesh.SkinIndex ?? 0);
+        }
         nodes[root] = new SceneNode(skeleton.Name + "_root", skeleton.RootTransform, children[0]);
         for (var index = 0; index < skeleton.Bones.Count; index++)
         {

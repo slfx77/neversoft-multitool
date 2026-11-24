@@ -1592,6 +1592,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         // Source-qualified row changes withdraw old capture authority before any await.
         _animationAdmission.Clear();
         var previousPreviewDrain = _preview?.ClearAsync() ?? Task.CompletedTask;
+        RosterIdleButton.Visibility = Visibility.Collapsed;
+        AnimDiscoveryStatusText.Visibility = Visibility.Visible;
         InvalidateXbxSkeletonOperation();
         RenderPngButton.IsEnabled = false;
         RenderGifButton.IsEnabled = false;
@@ -1640,7 +1642,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
         if (!entry.IsAnimatableCharacter)
         {
-            _animPanel.Reset(DocumentText.Resource("Models.Animation.NoSkeleton"));
+            _animPanel.Reset(DocumentText.Resource(entry.IsThps3Skater
+                ? "Models.Animation.GameplayIdleUnavailable" : "Models.Animation.NoSkeleton"));
             await LoadStaticPreviewAsync(entry);
             if (!IsCurrentSelectedEntryState(entry, xbxSkeletonSelection))
             {
@@ -1689,9 +1692,15 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
 
         _animationAdmission.Clear();
-        // Character path: bring the Animations pane forward, resolve the
-        // skeleton + discover animations, then auto-preview the first match.
         PanelSelector.SelectedItem = AnimationsPanelItem;
+        // A roster bank can have dozens of gameplay clips. Its opening view is the paired menu animation.
+        var triedSelectPose = loadStaticWhenEmpty && PsxSkaterPreview.IsCandidate(entry);
+        if (triedSelectPose)
+        {
+            var generation = _previewGeneration;
+            await LoadStaticPreviewAsync(entry, preserveCamera: preserveCamera);
+            if (!IsPreviewCurrent(entry, generation) || !IsCurrentSelectedEntryState(entry, expectedTargetRig)) return false;
+        }
         var completed = await _animPanel.LoadForCharacterAsync(entry);
         if (!completed
             || !IsCurrentSelectedEntryState(entry, expectedTargetRig)
@@ -1699,6 +1708,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             return false;
         }
+
+        if (triedSelectPose && _preview?.ShowsCharacterSelect(entry) == true)
+            return true;
 
         var firstMatch = _animPanel.FirstMatch;
         if (firstMatch != null)
@@ -1722,7 +1734,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             await LoadAnimationPreviewAsync(
                 entry, firstMatch, expectedTargetRig, preserveCamera);
         }
-        else if (loadStaticWhenEmpty)
+        else if (loadStaticWhenEmpty && !triedSelectPose)
         {
             // Missing target rigs and unmatched clips retain the static model
             // route; an animation preflight failure is not a geometry result.
@@ -2473,6 +2485,18 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     {
         UpdateRenderButtons();
         UpdateSurfaceAnimationToggleAvailability();
+        var hasRosterIdle = _browser.SelectedEntry is { IsThps3Skater: true } entry &&
+                            _preview?.GetGameplayIdleDuration(entry) is not null;
+        RosterIdleButton.Visibility = hasRosterIdle ? Visibility.Visible : Visibility.Collapsed;
+        AnimDiscoveryStatusText.Visibility = hasRosterIdle ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void RosterIdleButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_browser.SelectedEntry is { IsThps3Skater: true } entry)
+        {
+            _preview?.PlayGameplayIdle(entry);
+        }
     }
 
     private void UpdateRenderButtons()
@@ -2528,6 +2552,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
         if (checkedEntries.Count > 1)
         {
+            var selectedSkaterState = selectedEntry is { IsThps3Skater: true } && checkedEntries.Contains(selectedEntry)
+                ? _preview?.GetRosterPngState(selectedEntry) : null;
             var outputDir = await status.PickFolderAsync();
             if (_disposed || outputDir == null)
             {
@@ -2538,7 +2564,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                 checkedEntries, outputDir, size, azimuth, elevation, objectReview,
                 WorldzoneTimeOfDay.Day, 1f,
                 selectedEntry, visibilityOverrides,
-                includeLevelObjects: true);
+                includeLevelObjects: true, selectedSkaterState: selectedSkaterState);
             return;
         }
 
@@ -2568,7 +2594,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
 
         byte[]? previewGlb;
-        try { previewGlb = _preview is not null ? await _preview.GetCaptureGlbAsync() : ModelViewer.LastGlbBytes; }
+        selectedNeedsExportRebuild |= selectedEntry?.IsThps3Skater == true;
+        try { previewGlb = selectedEntry?.IsThps3Skater == true ? null :
+            _preview is not null ? await _preview.GetCaptureGlbAsync() : ModelViewer.LastGlbBytes; }
         catch (OperationCanceledException) { return; }
         catch (Exception error)
         {

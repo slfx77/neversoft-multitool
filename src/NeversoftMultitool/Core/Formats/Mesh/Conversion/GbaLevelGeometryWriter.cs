@@ -134,14 +134,9 @@ internal static class GbaLevelGeometryWriter
         // (School II has a deep notch between its building wings). The THUG family's
         // origin is not decoded: its centred projection is useful as a texture
         // preview, but must never be allowed to delete real collision geometry.
-        var exactOrigin = (later, thps3) switch
-        {
-            ({ } laterForOrigin, _) => GbaLevelArtProjection.TryReadThps4Origin(rom, laterForOrigin),
-            (_, { } thps3ForOrigin) => GbaLevelArtProjection.TryReadThps3Origin(rom, thps3ForOrigin),
-            _ => GbaLevelArtProjection.TryReadOrigin(rom, trueRecord)
-        };
-        var hasExactArtOrigin = exactOrigin != null;
-        var undrawn = hasExactArtOrigin
+        var exactOrigin = GbaLevelArtProjection.ReadStoredOrigin(rom, trueRecord, thps3, later);
+        native.StoredArtOrigin = exactOrigin;
+        var undrawn = exactOrigin.HasValue
             ? GbaLevelArtCoverage.BuildUndrawnMask(art.Rgba, art.Width, art.Height)
             : null;
 
@@ -344,9 +339,13 @@ internal static class GbaLevelGeometryWriter
             var showEntities = visibilityOverrides != null
                                && visibilityOverrides.TryGetValue(GbaLevelEntityMarkers.GroupId, out var entitiesOn)
                                && entitiesOn;
-            GbaLevelEntityMarkers.Populate(
-                document, rom, trueRecord, thps2Grid, materialIndex, Scale, showEntities);
-            GbaRailGeometryWriter.Populate(document, rom, thps2Grid, materialIndex, Scale, showRails);
+            // Rail bars and entity markers are inspection geometry. They have no artwork UVs.
+            var overlayMaterial = document.Materials.Count;
+            var markers = GbaLevelEntityMarkers.Populate(
+                document, rom, trueRecord, thps2Grid, overlayMaterial, Scale, showEntities);
+            var rails = GbaRailGeometryWriter.Populate(document, rom, thps2Grid, overlayMaterial, Scale, showRails);
+            if (markers > 0 || rails > 0)
+                document.Materials.Add(new RenderMaterial { Name = "Level overlays" });
         }
         else if (grid is GbaLaterCollisionSurface.Grid laterGrid
                  && GbaLaterRailNetwork.Read(rom, laterGrid) is { } laterRails)

@@ -9,6 +9,13 @@ internal static class SkaterPortraitCamera
     private const float HeadHeightFraction = .69f;
     private const float CrownMargin = .07f;
 
+    internal static float? FacingAzimuth(Vector3 facing)
+    {
+        var horizontal = facing.X * facing.X + facing.Z * facing.Z;
+        return float.IsFinite(horizontal) && horizontal > 1e-10f
+            ? MathF.Atan2(-facing.Z, facing.X) * (180f / MathF.PI) : null;
+    }
+
     public static CameraFrame? CreateBaseline(Bounds3 fullActor, Vector3 forward, float aspect)
     {
         var lengthSquared = forward.LengthSquared();

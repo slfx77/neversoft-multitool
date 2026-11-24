@@ -86,9 +86,17 @@ internal static class GbaLaterRailGeometryWriter
             }
         }
 
+        // Registered maps publish selected layers as scene roots. Older compatibility exports
+        // of approximately registered maps retain all rail groups alongside the level artwork.
+        var registered = document.NativeSource is GbaLevelNativeSource { StoredArtOrigin: not null };
+        if (registered && (drawn > 0 || drawnConditional > 0))
+        {
+            materialIndex = ModelDocumentGeometryAdapter.AddMaterial(document, new RenderMaterial { Name = "Level overlays" });
+        }
+
         if (drawn > 0)
         {
-            Emit(document, GbaRailGeometryWriter.MeshPrefix + "grind", materialIndex, main);
+            Emit(document, GbaRailGeometryWriter.MeshPrefix + "grind", materialIndex, main, enabled || !registered);
             document.VisibilityGroups.Add(new ModelVisibilityGroup
             {
                 Id = GroupId,
@@ -107,7 +115,7 @@ internal static class GbaLaterRailGeometryWriter
 
         if (drawnConditional > 0)
         {
-            Emit(document, GbaRailGeometryWriter.MeshPrefix + "conditional", materialIndex, conditional);
+            Emit(document, GbaRailGeometryWriter.MeshPrefix + "conditional", materialIndex, conditional, conditionalEnabled || !registered);
             document.VisibilityGroups.Add(new ModelVisibilityGroup
             {
                 Id = ConditionalGroupId,
@@ -126,11 +134,12 @@ internal static class GbaLaterRailGeometryWriter
     }
 
     private static void Emit(
-        ModelDocument document, string name, int materialIndex, (List<ModelVertex> Vertices, List<int> Indices) buffers)
+        ModelDocument document, string name, int materialIndex, (List<ModelVertex> Vertices, List<int> Indices) buffers,
+        bool includeInScene)
     {
         var mesh = new ModelMesh { Name = name };
         ModelDocumentGeometryAdapter.AddPrimitive(mesh, name, materialIndex, buffers.Vertices, buffers.Indices);
-        ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh);
+        ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh, includeInScene: includeInScene);
     }
 
     /// <summary>The rail's path in 20.12 world units, or null when its kind is unknown.</summary>

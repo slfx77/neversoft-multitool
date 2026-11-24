@@ -28,6 +28,7 @@ public sealed class GbaLevel2DSource : ILevel2DRegionSource
     private readonly byte[] _rom;
     private readonly GbaThps3LevelArt.Thps3Level? _thps3;
     private readonly int _trueRecordOffset;
+    private readonly (double X, double Y)? _artOrigin;
 
     private GbaLevel2DSource(
         byte[] rom, int trueRecordOffset, string displayName,
@@ -39,10 +40,10 @@ public sealed class GbaLevel2DSource : ILevel2DRegionSource
         DisplayName = displayName;
         _later = later;
         _thps3 = thps3;
+        _artOrigin = GbaLevelArtProjection.ReadStoredOrigin(rom, trueRecordOffset, thps3, later);
     }
 
-    public IReadOnlyList<Level2DLayer> Layers =>
-        _thps3 != null || _later != null ? ArtAndCollision : AllLayers;
+    public IReadOnlyList<Level2DLayer> Layers => _artOrigin.HasValue ? AllLayers : ArtAndCollision;
 
     public string DisplayName { get; }
 
@@ -211,58 +212,34 @@ public sealed class GbaLevel2DSource : ILevel2DRegionSource
 
     private Level2DRender? RenderArt()
     {
-        if (_thps3 is { } thps3)
+        var art = (_thps3, _later) switch
         {
-            var thps3Art = GbaThps3LevelArt.RenderColourSurface(_rom, thps3);
-            return thps3Art == null
-                ? null
-                : new Level2DRender(thps3Art.Value.Width, thps3Art.Value.Height, thps3Art.Value.Rgba);
-        }
-
-        if (_later is { } later)
-        {
-            var laterArt = GbaLaterLevelArt.RenderColourSurface(_rom, later);
-            return laterArt == null
-                ? null
-                : new Level2DRender(laterArt.Value.Width, laterArt.Value.Height, laterArt.Value.Rgba);
-        }
-
-        var art = GbaLevelImages.RenderColourSurface(_rom, ScanLevel());
+            (_, { } level) => GbaLaterLevelArt.RenderColourSurface(_rom, level),
+            ({ } level, _) => GbaThps3LevelArt.RenderColourSurface(_rom, level),
+            _ => GbaLevelImages.RenderColourSurface(_rom, ScanLevel())
+        };
         return art == null ? null : new Level2DRender(art.Value.Width, art.Value.Height, art.Value.Rgba);
     }
 
     private Level2DRender? RenderOverlay()
     {
-        // THPS3 and the later games have no decoded stored art origin yet. Their
-        // collision layer remains independently useful (with THPS3's documented
-        // empty-scene state), but an overlay would imply a registration we cannot
-        // substantiate.
-        if (_thps3 != null || _later != null)
+        if (_artOrigin is not { } origin || LoadCollisionGrid() is not { } grid || RenderArt() is not { } art)
         {
             return null;
         }
-
-        var art = GbaLevelImages.RenderColourSurface(_rom, ScanLevel());
-        if (art == null)
-        {
-            return null;
-        }
-
-        return Wrap(GbaCollisionRenderer.RenderArtOverlay(
-            _rom, _trueRecordOffset, art.Value.Width, art.Value.Height, art.Value.Rgba));
+        GbaCollisionArtOverlay.Draw(_rom, grid, origin, art.Width, art.Height, art.Rgba);
+        return art;
     }
 
-    private Level2DRender? RenderCollision()
+    private IGbaCollisionGrid? LoadCollisionGrid() => (_thps3, _later) switch
     {
-        if (_thps3 is { } thps3)
-        {
-            return Wrap(GbaCollisionRenderer.Render(_rom, thps3));
-        }
+        (_, { } level) => GbaLaterCollisionSurface.TryLoad(_rom, level),
+        ({ } level, _) => GbaThps3CollisionSurface.TryLoad(_rom, level),
+        _ => GbaCollisionSurface.TryLoad(_rom, _trueRecordOffset)
+    };
 
-        return Wrap(_later is { } later
-            ? GbaCollisionRenderer.Render(_rom, later)
-            : GbaCollisionRenderer.Render(_rom, _trueRecordOffset));
-    }
+    private Level2DRender? RenderCollision() => LoadCollisionGrid() is { } grid
+        ? Wrap(GbaCollisionRenderer.RenderGrid(_rom, grid, GbaCollisionRenderer.TintMode.Material)) : null;
 
     private static Level2DRender? Wrap(GbaCollisionRenderer.GbaCollisionRender? render)
     {

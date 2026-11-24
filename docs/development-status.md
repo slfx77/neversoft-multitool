@@ -2,9 +2,9 @@
 
 ## Tony Hawk model previews on Windows
 
-For the original THPS1 PlayStation roster, the Models gallery uses the selected skater's own mesh and textures. It matches the sibling character-select bank by joint order and hierarchy, then frames the face and shoulders at the opening pose. The Models viewer shows the full skater and board. In `mesh-render --preset object-review`, front and rear views follow the posed skater. An explicit single-view `--azimuth` uses the original coordinate axes.
+For the original THPS1 PlayStation roster, the Models gallery uses the selected skater's own mesh and textures. It matches the sibling character-select bank by joint order and hierarchy, then frames the face and shoulders at the opening pose. The Models viewer shows the full skater and board. For supported skaters, `mesh-render` faces the current pose by default. Its `object-review` preset uses that same direction for the front and rear views. Pass `--azimuth` to choose an absolute single-view angle.
 
-The Models gallery draws the retail THPS3 PS2 skater using `skater_m.skn`, its sibling `skater_m.tex`, and the original `skater_m_Idle.ska` sampled at 0.8 seconds. The portrait camera frames the posed head and shoulders at a slight three-quarter angle, with a light on the visible side of the face. When the idle clip is missing, the gallery uses the bind pose and identifies it in the thumbnail tooltip.
+The Models gallery reads the named THPS3 PS2 skaters from the retail outfit profiles, including their head, clothes, colors and board. It samples the original gameplay idle at 0.8 seconds and frames the posed head and shoulders at a slight three-quarter angle, with a light on the visible side of the face. A loose `skater_m.skn` can also use the idle clip. When that clip is missing, the loose model uses the bind pose and the thumbnail tooltip identifies it.
 
 The native preview and gallery also handle rigid THPS1 PlayStation models with opaque surfaces or texture cutouts. The original `CD/items.psx` pickup bank contains nine meshes and six embedded textures. The gallery faces the lettering and adds a camera-facing fill to bring out details in its baked shadows. The ordinary `mesh-render` command preserves the original packet shading. Use `--preset object-review` for inspection lighting on its review views.
 
@@ -13,6 +13,40 @@ Both retail assets were checked with the Windows gallery renderer offscreen at 9
 Opening the THPS2 Game Boy Advance cartridge or its install folder exposes the same 15 skaters. Each portrait uses the first outfit, the visible body parts selected by that roster entry, and the cartridge's standing pose (frame 0). The gallery fits the square to the face and upper shoulders, including a visible hood or ponytail. For inspection lighting it chooses a shade from each material's original 12-color ramp. The full model preview still frames the whole skater.
 
 The Windows gallery renderer produced all 15 portraits at 96×96 from the retail install folder offscreen. To inspect a full model from the cartridge at the command line, use `mesh-render "<game>.gba" --entry models/00_tony_hawk.chr.gba --azimuth 90 --size 96 --output "<directory>"`.
+
+## Game Boy Advance maps
+
+Opening a THPS2, THPS3 or THPS4 retail install folder lists the cartridge's level records (nine, nine and eight respectively). The native 3D adapter projects the cartridge's isometric artwork onto the collision surface using the level's stored art origin. Surfaces seen edge-on in the original artwork can show texture stretching when you orbit. Rail and boundary visibility follow the display options. The THPS2 reader also supplies entity markers. THPS3 and THPS4 use the collision decoder's offline state for heights that depend on gameplay.
+
+For an offscreen Windows capture of Hangar, use `mesh-render "<game>.gba" --entry levels/0_hangar.lvl.gba --azimuth -45 --elevation 35.26 --size 256 --output "<directory>"`.
+
+## Nintendo DS levels from install folders
+
+Opening a retail DS install folder exposes the same named levels as opening its cartridge. The Windows Levels scanner lists eight entries for *American Sk8land*, seven for *Downhill Jam* and eight for *Proving Ground*. Each count includes the frontend scene. Level previews and exports resolve geometry, textures and sky from the selected cartridge, including when a folder contains multiple games.
+
+## THPS3 PlayStation 2 Foundry export
+
+The retail Foundry exporter reads the geometry submitted by the game's sector and material batches. Its GLB contains 39,778 triangles and 191 embedded images. The second UV set is present on the 37,242 triangles where it contains finite coordinates. The Khronos validator reported zero errors and zero warnings. Native map rendering still needs the PS2 draw-state integration for color, depth and fog.
+
+## THPS3 PlayStation 2 playable profiles
+
+`cas profiles <path/to/SKATE3/Scripts/skater_profile.qb>` lists the game’s skaters in roster order. Add `--skater hawk` to inspect Tony Hawk’s outfit, board, and texture selections. The command resolves available parts from the option scripts beside the profile file.
+
+The Windows Models gallery and the skater export command read the same model document. Tony's profile supplies his shirt, shorts, deck artwork, body proportions and gameplay idle. The Blender and GLB writers each read that document directly.
+
+```powershell
+mesh skater "<install>/SKATE3/Scripts/skater_profile.qb" hawk --format both -o "<output>"
+```
+
+## Generating skater portraits
+
+The Windows CLI writes the Models gallery's skater portraits as individual PNGs. Pass an install folder and an output directory. The verified retail rosters are THPS1 PlayStation (12 portraits), THPS2 Game Boy Advance (15) and THPS3 PlayStation 2 (21).
+
+```
+NeversoftMultitool generate-actor-thumbnails "C:\Games\THPS3" -o "C:\Portraits\THPS3"
+```
+
+The default size is 96 × 96 pixels. Use `--size 256` for larger portraits. The command prints the paths it writes. If an actor cannot be rendered, it reports the actor and reason, continues with the roster, and returns exit code 1.
 
 ## Inspecting Xbox DDM and PlayStation PSX models
 
@@ -29,7 +63,7 @@ Use `mesh dump CD/skburn_o.psx > skburn.json` to inspect the full `ModelDocument
 
 On Windows and Ubuntu, `mesh dump --native` preserved the original bank bytes for all three files above. For `items.psx` and `earth.DDM`, `mesh info --json` reports `Completed` and returns exit code 1 because the GLB and Blender writers require material preparation. The `writers` array gives the reason for each format.
 
-For the retail THPS1 PlayStation character, `mesh CD/hawk.psx --format both` produced a textured, rigged Tony Hawk in each format. The GLB contains 542 UV-textured triangles, 11 embedded images and a 19-joint skin. Blender 5.3 opened the independent `.blend` with 19 bones and all 11 packed images connected to materials. No animation was selected. The source inspection command still reports `Unsupported` for this skater's hierarchy and animation tags before it reaches the writers.
+For the retail THPS1 PlayStation character, `mesh CD/hawk.psx --format both` produced a textured, rigged Tony Hawk in each format. The GLB contains 542 UV-textured triangles, 11 embedded images and a 19-joint skin. Blender 5.3 opened the independent `.blend` with 19 bones and all 11 packed images connected to materials. No animation was selected.
 
 ## PS2 texture upload adapters — November 15, 2026
 

@@ -86,6 +86,42 @@ internal static class RwNeversoftMaterialFixture
         return Assert.Single(RwBspFile.Parse(world).Materials);
     }
 
+    /// <summary>Parses one matched or unmatched source draw with an independently authored RW material table.</summary>
+    internal static RwBspWorld ParseBspDraw(bool matchingBatch, bool alias, bool missingTextureName, byte passFlags = 0)
+    {
+        var programBytes = new byte[72]; // Includes the final "no animation table" byte after both slots.
+        programBytes[16] = 1;
+        programBytes[19] = passFlags;
+        var program = Plugin(programBytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(program.AsSpan(8), 0x310);
+        var texture = missingTextureName ? Chunk(RwChunkReader.RW_TEXTURE, Chunk(RwChunkReader.RW_STRUCT, [1, 0x11, 0, 0])) : [];
+        var material = Material([.. texture, .. Extension(program)], textured: missingTextureName);
+        // The optional second index aliases slot zero and has no additional material chunk.
+        byte[] slots = alias ? [2, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0] : [1, 0, 0, 0, 255, 255, 255, 255];
+        var table = Chunk(RwChunkReader.RW_MATERIAL_LIST, [.. Chunk(RwChunkReader.RW_STRUCT, slots), .. material]);
+
+        var sector = new byte[88];
+        BinaryPrimitives.WriteInt32LittleEndian(sector.AsSpan(4), 1);
+        BinaryPrimitives.WriteInt32LittleEndian(sector.AsSpan(8), 3);
+        BinaryPrimitives.WriteSingleLittleEndian(sector.AsSpan(56), 1); // Vertex 1 = unit X.
+        BinaryPrimitives.WriteSingleLittleEndian(sector.AsSpan(72), 1); // Vertex 2 = unit Y.
+        BinaryPrimitives.WriteUInt16LittleEndian(sector.AsSpan(84), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(sector.AsSpan(86), 2);
+        var batch = new byte[32]; // One triangle list with one batch, 3 indices and material 0.
+        BinaryPrimitives.WriteInt32LittleEndian(batch.AsSpan(4), 1);
+        BinaryPrimitives.WriteInt32LittleEndian(batch.AsSpan(8), 3);
+        BinaryPrimitives.WriteInt32LittleEndian(batch.AsSpan(12), 3);
+        BinaryPrimitives.WriteInt32LittleEndian(batch.AsSpan(24), matchingBatch ? 1 : 0);
+        BinaryPrimitives.WriteInt32LittleEndian(batch.AsSpan(28), 2);
+        var atomic = Chunk(RwChunkReader.RW_ATOMIC_SECTION,
+            [.. Chunk(RwChunkReader.RW_STRUCT, sector), .. Extension(Plugin(batch, type: RwBinMeshParser.PluginId))]);
+        var world = new byte[52];
+        BinaryPrimitives.WriteInt32LittleEndian(world.AsSpan(28), 1);
+        BinaryPrimitives.WriteInt32LittleEndian(world.AsSpan(32), 3);
+        BinaryPrimitives.WriteInt32LittleEndian(world.AsSpan(40), 1);
+        return RwBspFile.Parse(Chunk(RwChunkReader.RW_WORLD, [.. Chunk(RwChunkReader.RW_STRUCT, world), .. table, .. atomic]));
+    }
+
     /// <summary>Parses the actual DFF material-list path while preserving its independently observed native refusal.</summary>
     /// <param name="material">The independently authored material chunk.</param><param name="followingBytes">Physical bytes outside that material.</param>
     /// <param name="listTrim">Physical trailing bytes excluded only from the enclosing material-list boundary.</param>

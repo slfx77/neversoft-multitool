@@ -23,6 +23,10 @@ internal sealed class GbaSkaterPortrait
         _outline = outline;
     }
 
+    internal float? FacingAzimuth(ScenePoseWorkspace pose) =>
+        pose.HasPose && _back.TryRead(pose, out var back) && _nose.TryRead(pose, out var nose)
+            ? SkaterPortraitCamera.FacingAzimuth(nose - back) : null;
+
     internal bool TryFrame(ScenePoseWorkspace pose, Bounds3 fullActor, float aspect,
         [NotNullWhen(true)] out CameraFrame? frame, CancellationToken token)
     {

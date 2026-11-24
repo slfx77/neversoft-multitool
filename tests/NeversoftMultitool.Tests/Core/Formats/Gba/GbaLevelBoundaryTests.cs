@@ -70,9 +70,9 @@ public sealed class GbaLevelBoundaryTests(TestPaths paths)
         Assert.True(on.TriangleCount > off.TriangleCount);
         Assert.True(GbaLevels.Group(on, GbaLevelGeometryWriter.BoundaryGroupId).IsEnabled);
 
-        // Still one material and one texture: the ring is the same level art, not a
-        // second surface with a second claim about how it looks.
-        Assert.Single(on.Materials);
+        // The wall shares the ground artwork. Enabling it adds no separate material.
+        Assert.Equal(off.Materials.Count, on.Materials.Count);
+        Assert.Single(on.Materials, m => m.TextureIndex == 0);
         Assert.Single(on.Textures);
     }
 

@@ -104,6 +104,16 @@ public class TestPaths
             .SingleOrDefault(static file => Path.GetExtension(file).Equals(".gbc", StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>Finds the named US/European retail cartridge when the build folder's date has changed.</summary>
+    public string? FindRetailThpsGbaRom(int game)
+    {
+        if (SampleBuildsDir is null) return null;
+        var title = $"Tony Hawk's Pro Skater {game}";
+        var name = $"{title} (USA, Europe).gba";
+        return Directory.EnumerateDirectories(SampleBuildsDir, $"{title} (*, GBA - Final)")
+            .SelectMany(dir => Directory.EnumerateFiles(dir, name, SearchOption.AllDirectories)).SingleOrDefault();
+    }
+
     private FrozenDictionary<string, string> GetBuildIndex(string buildName)
     {
         return _buildIndex.GetOrAdd(buildName, BuildIndex);

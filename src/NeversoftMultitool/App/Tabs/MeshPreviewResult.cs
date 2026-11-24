@@ -25,6 +25,9 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// <summary>Identifies a skater paired with its verified PlayStation character-select clip.</summary>
     public bool HasPsxCharacterSelectPose { get; init; }
 
+    /// <summary>Opening full-body orientation sampled on the Models worker for this skater's original clip.</summary>
+    public Slfx77.Multitool.Core.Presentation.CameraPose? OpeningSkaterCamera { get; init; }
+
     /// <summary>Materials that blend over an opaque background in display space.</summary>
     public NativeSceneDisplayBlends? DisplayBlends { get; init; }
 

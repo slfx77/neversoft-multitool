@@ -32,6 +32,10 @@ public sealed class GbaStoredArtOriginTests(TestPaths paths)
                 (1776.0, 1000.0), (2560.0, 999.0), (767.0, 999.0), (768.0, 1000.0)
             ],
             levels.Select(l => GbaLevelArtProjection.TryReadThps3Origin(rom, l)!.Value));
+
+        var table = levels[0].LevelRecordOffset + levels.Count * GbaThps3LevelArt.LevelRecordStride;
+        rom.AsSpan(table + GbaLevelArtProjection.Thps3OriginRecordStride, sizeof(uint)).Clear();
+        Assert.Null(GbaLevelArtProjection.TryReadThps3Origin(rom, levels[1]));
     }
 
     [CorpusFact]

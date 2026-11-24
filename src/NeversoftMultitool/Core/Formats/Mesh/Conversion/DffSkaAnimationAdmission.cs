@@ -112,14 +112,20 @@ internal static class DffSkaAnimationAdmission
     /// <summary>Qualifies one exact captured clip against the retained original channels, without admitting layered or foreign animation.</summary>
     internal static bool CanCapture(ModelDocument? source, SharedModelDocument scene, SceneCaptureState state)
     {
-        if (source is null || scene.SourceFormat != "DFF" || scene.Skins.Count != 1 ||
-            state.AnimationLayers is { Count: > 0 } || state.ClipIndex is not { } clipIndex ||
-            (uint)clipIndex >= (uint)scene.Animations.Count || scene.Animations.Count != source.Animations.Count ||
+        if (source is null || scene.SourceFormat != "DFF" || !DffPs2SkinMeshes.SharesActorJoints(scene) ||
+            state.AnimationLayers is { Count: > 0 } || scene.Animations.Count != source.Animations.Count ||
             DffSkinnedSceneAdapter.UnsupportedReason(source, CancellationToken.None,
                 sourceCoordinateRoot: DffPs2SkinSceneAdapter.UsesNativeRoute(scene)) is not null)
         {
             return false;
         }
+        if (state.ClipIndex is not { } clipIndex)
+        {
+            // The desktop transport can explicitly select Rest on a roster actor that also has an idle.
+            return source.NativeSource is RenderWareDffNativeSource { GeometryTextures: not null } &&
+                   DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene);
+        }
+        if ((uint)clipIndex >= (uint)scene.Animations.Count) return false;
         var clip = scene.Animations[clipIndex];
         var original = ((RenderWareDffNativeSource)source.NativeSource!).SkaAnimations[clipIndex];
         var channels = source.Animations[clipIndex].Channels;

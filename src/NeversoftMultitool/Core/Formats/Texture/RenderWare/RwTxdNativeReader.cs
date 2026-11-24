@@ -4,14 +4,15 @@ using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 
 namespace NeversoftMultitool.Core.Formats.Texture.RenderWare;
 
-/// <summary>Strictly decodes the known PS2 level-zero stream layout, preserving source components and registers.</summary>
-/// <remarks>O(input bytes + decoded pixels) time and O(decoded pixels) retained memory, without source copies.
-/// Each image is bounded to4096 squared; total decoded output is bounded to256MiB. Caller owns the input lifetime
+/// <summary>Decodes original PS2 raster components and registers, including streamed paletted mips for BSP worlds.</summary>
+/// <remarks>O(input bytes + decoded pixels) time. World chains retain both packed indices and decoded components.
+/// Each image is bounded to 4096 squared; total retained texel storage is bounded to 256 MiB. Caller owns the input lifetime
 /// only for this synchronous call. Cancellation or refusal publishes no partial dictionary.</remarks>
 internal static class RwTxdNativeReader
 {
     /// <summary>Reads one complete known dictionary without applying legacy display/export repairs.</summary>
-    internal static IReadOnlyList<RwPs2NativeTexture> Read(byte[] data, CancellationToken token)
+    internal static IReadOnlyList<RwPs2NativeTexture> Read(byte[] data, CancellationToken token,
+        bool allowWorldMipmaps = false, bool allowOutfitExtensions = false)
     {
         ArgumentNullException.ThrowIfNull(data);
         token.ThrowIfCancellationRequested();
@@ -27,11 +28,22 @@ internal static class RwTxdNativeReader
         for (var index = 0; index < count; index++)
         {
             token.ThrowIfCancellationRequested();
-            textures.Add(ReadTexture(dictionary.Chunk(RwChunkReader.RW_TEX_NATIVE), ref retained, token));
+            textures.Add(ReadTexture(dictionary.Chunk(RwChunkReader.RW_TEX_NATIVE), ref retained, allowWorldMipmaps,
+                allowOutfitExtensions, token));
         }
         if (!dictionary.Empty)
         {
-            Require(dictionary.Chunk(RwChunkReader.RW_EXTENSION).IsEmpty, "Unsupported PS2 dictionary extension.");
+            var extension = new Cursor(dictionary.Chunk(RwChunkReader.RW_EXTENSION));
+            if (!extension.Empty)
+            {
+                // AF03 initializes to zero (129F40). Both retail dictionary-creation paths also
+                // write 0x10002 via 12AF50 (12FD70 and 170E18). This is dictionary metadata;
+                // filtering and texel decoding still use the original individual raster records.
+                Require(allowOutfitExtensions, "Unsupported PS2 dictionary extension.");
+                var word = extension.Chunk(0x0294AF03);
+                Require(word.Length == sizeof(uint) && BinaryPrimitives.ReadUInt32LittleEndian(word) is 0 or 0x10002 &&
+                    extension.Empty, "Unsupported PS2 outfit dictionary extension.");
+            }
         }
         Require(dictionary.Empty, "Unexpected PS2 dictionary children.");
         token.ThrowIfCancellationRequested();
@@ -39,7 +51,8 @@ internal static class RwTxdNativeReader
     }
 
     /// <summary>Decodes one raster only after all nested extents and declared level-zero storage are validated.</summary>
-    private static RwPs2NativeTexture ReadTexture(ReadOnlySpan<byte> bytes, ref long retained, CancellationToken token)
+    private static RwPs2NativeTexture ReadTexture(ReadOnlySpan<byte> bytes, ref long retained,
+        bool allowWorldMipmaps, bool allowOutfitExtensions, CancellationToken token)
     {
         var texture = new Cursor(bytes);
         var platform = texture.Chunk(RwChunkReader.RW_STRUCT);
@@ -65,7 +78,12 @@ internal static class RwTxdNativeReader
         Require(width is > 0 and <= 4096 && height is > 0 and <= 4096, "Unsupported PS2 raster dimensions.");
         Require(version == 0 || version == 1 && depth == 8 && width % 16 == 0 && height % 16 == 0,
             "Unsupported PS2 raster swizzle layout.");
-        Require((format & 0xFF) == 4 && (format & 0x9000) == 0, "Unsupported raster type or mip declarations.");
+        var mipmapped = (format & 0x9000) != 0;
+        var lastLevel = mipmapped ? (int)((tex1 >> 2) & 7) : 0;
+        Require((format & 0xFF) == 4 && (!mipmapped || allowWorldMipmaps && version == 0 &&
+            (format is 0xD104 or 0xD504 or 0xB104 or 0xB504) && (sampler & 0xff) == 6 &&
+            lastLevel is >= 1 and <= 6 && (Math.Max(width, height) >> lastLevel) != 0),
+            "Unsupported raster type or mip declarations.");
         Require((format & 0xF00) is 0x100 or 0x500, "Unsupported PS2 source color components.");
         var paletteEntries = (depth, format & 0x6000) switch
         {
@@ -89,20 +107,75 @@ internal static class RwTxdNativeReader
             Require(oneBit ? cpsm is 2 or 10 : cpsm == 0, "Unsupported PS2 CLUT component encoding.");
             Require(((tex0 >> 55) & 1) == 0 && ((tex0 >> 56) & 31) == 0, "Unsupported PS2 CLUT addressing.");
         }
-        var count = checked(width * height);
-        Require(pixelSize == checked((count * depth + 7) / 8) &&
-            paletteSize == paletteEntries * (oneBit ? 2 : 4), "Incomplete or additional PS2 texture levels.");
+        var expectedBytes = 0;
+        for (var level = 0; level <= lastLevel; level++)
+        {
+            var levelPixels = Math.Max(1, width >> level) * Math.Max(1, height >> level);
+            expectedBytes = checked(expectedBytes + (levelPixels * depth + 7) / 8);
+            retained = checked(retained + levelPixels * 4L);
+        }
+        if (mipmapped) retained = checked(retained + expectedBytes);
+        Require(expectedBytes == pixelSize && paletteSize == paletteEntries * (oneBit ? 2 : 4),
+            "Incomplete or additional PS2 texture levels.");
+        Require(retained <= 256L * 1024 * 1024, "Native PS2 texture decoding exceeds its256MiB bound.");
         var payload = raster.Chunk(RwChunkReader.RW_STRUCT);
         Require(payload.Length == (long)pixelSize + paletteSize && raster.Empty, "PS2 raster data extent differs.");
-        Require(texture.Chunk(RwChunkReader.RW_EXTENSION).IsEmpty && texture.Empty, "Unsupported PS2 native texture extension.");
-        retained = checked(retained + count * 4L);
-        Require(retained <= 256L * 1024 * 1024, "Native PS2 texture decoding exceeds its256MiB bound.");
+        var extension = texture.Chunk(RwChunkReader.RW_EXTENSION);
+        var lod = BinaryPrimitives.ReadUInt32LittleEndian(header[60..]);
+        if (!extension.IsEmpty)
+        {
+            Require(allowOutfitExtensions && !mipmapped && (sampler & 0xff) is 1 or 2 && (tex1 & 0x1c) == 0,
+                "Unsupported PS2 native texture extension.");
+            ReadOutfitExtension(extension, lod);
+        }
+        Require(texture.Empty, "Unexpected PS2 native texture children.");
         token.ThrowIfCancellationRequested();
-        var pixels = Decode(payload[..pixelSize], payload[pixelSize..], width, height, depth, oneBit, version, token);
+        var levels = mipmapped
+            ? DecodeMipChain(payload[..pixelSize], payload[pixelSize..], width, height, depth, oneBit, lastLevel, token)
+            : [];
+        ReadOnlyMemory<byte> pixels = mipmapped ? levels[0].Pixels :
+            Decode(payload[..pixelSize], payload[pixelSize..], width, height, depth, oneBit, version, token);
         return new RwPs2NativeTexture(name, mask, width, height, depth, format, version, sampler, tex0, tex1,
             mip1, mip2, paletteOffset, BinaryPrimitives.ReadUInt32LittleEndian(header[56..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(header[60..]), oneBit ? RwPs2TextureComponentEncoding.Rgb5A1 :
-                RwPs2TextureComponentEncoding.Rgba8, pixels);
+            lod, oneBit ? RwPs2TextureComponentEncoding.Rgb5A1 :
+                RwPs2TextureComponentEncoding.Rgba8, pixels) { MipChain = levels };
+    }
+
+    private static void ReadOutfitExtension(ReadOnlySpan<byte> bytes, uint lod)
+    {
+        var extension = new Cursor(bytes);
+        var metadata = extension.Chunk(RwChunkReader.RW_NS_MATERIAL_PLG);
+        Require(metadata.Length == 28, "Unsupported PS2 outfit texture metadata extent.");
+        var title = metadata[..16];
+        var end = title.IndexOf((byte)0);
+        Require(end is 12 or 14 && !title[..end].ContainsAnyExceptInRange((byte)'0', (byte)'9') &&
+            !metadata[16..].ContainsAnyExcept((byte)0), "Unsupported PS2 outfit texture metadata.");
+        // 24D4F0 reads plugin 0x110's low 16 bits into raster +0x14. These level-zero exports repeat the
+        // existing raster-header LOD value; no replacement of the source GS sampling state is necessary.
+        var word = extension.Chunk(0x110);
+        Require(word.Length == sizeof(uint) && lod <= ushort.MaxValue && BinaryPrimitives.ReadUInt32LittleEndian(word) == lod &&
+            extension.Empty, "Conflicting PS2 outfit raster LOD declaration.");
+    }
+
+    // Version-zero paletted worlds stream successive halved levels contiguously before a single CLUT.
+    // GS MIPTBP base pointers address uploaded GS memory; they are not file offsets.
+    private static RwPs2MipLevel[] DecodeMipChain(ReadOnlySpan<byte> payload, ReadOnlySpan<byte> palette,
+        int width, int height, int depth, bool oneBit, int lastLevel, CancellationToken token)
+    {
+        var levels = new RwPs2MipLevel[lastLevel + 1];
+        var packed = payload.ToArray().AsMemory();
+        for (var level = 0; level < levels.Length; level++)
+        {
+            token.ThrowIfCancellationRequested();
+            var length = (width * height * depth + 7) / 8;
+            var indices = packed[..length];
+            var pixels = Decode(indices.Span, palette, width, height, depth, oneBit, 0, token);
+            levels[level] = new(width, height, indices, pixels);
+            packed = packed[length..];
+            width = Math.Max(1, width / 2);
+            height = Math.Max(1, height / 2);
+        }
+        return levels;
     }
 
     /// <summary>Copies raw color components after exact index/CSM1 unswizzling, never TEXA or display conversion.</summary>

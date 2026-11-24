@@ -56,6 +56,7 @@ public sealed class SkinnedDffNativePreviewTests(TestPaths paths)
         Assert.NotNull(scene);
         Assert.Equal(Identity, scene.SourceIdentity);
         Assert.Empty(scene.Animations);
+        Assert.False(DffPs2SkinSceneAdapter.CanCaptureRestThumbnail(scene));
         var skin = Assert.Single(scene.Skins);
         Assert.Equal(source.Skeletons[0].Bones.Select(static bone => bone.InverseBindMatrix), skin.InverseBindMatrices);
         Assert.Equal(source.Skeletons[0].RootTransform, scene.Nodes[skin.SkeletonRootNodeIndex!.Value].LocalTransform);

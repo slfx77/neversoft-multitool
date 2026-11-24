@@ -79,6 +79,7 @@ public static class Program
         StrCommand.Create,
         MeshCommand.Create,
         MeshRenderCommand.Create,
+        ActorThumbnailsCommand.Create,
         PsxMeshCommand.Create,
         NgageSceneCommand.Create,
         PsxMeshDumpCommand.Create,

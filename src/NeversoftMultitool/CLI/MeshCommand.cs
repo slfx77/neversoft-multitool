@@ -120,6 +120,7 @@ public static class MeshCommand
         command.Subcommands.Add(MeshInspectionCommand.CreateInfo());
         command.Subcommands.Add(MeshInspectionCommand.CreateFormats());
         command.Subcommands.Add(MeshInspectionCommand.CreateDump());
+        command.Subcommands.Add(Thps3SkaterMeshCommand.Create());
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(texPathOption);

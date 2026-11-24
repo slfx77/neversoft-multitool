@@ -1,6 +1,6 @@
-namespace NeversoftMultitool.Core.Formats.Script;
+namespace NeversoftMultitool.Core.Formats;
 
-internal sealed class BufferedScriptAssetSource(
+internal sealed class BufferedAssetSource(
     string displayName,
     string entryName,
     byte[] bytes) : AssetSource

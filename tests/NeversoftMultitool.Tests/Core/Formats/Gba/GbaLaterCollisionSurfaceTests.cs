@@ -226,7 +226,6 @@ public sealed class GbaLaterCollisionSurfaceTests(TestPaths paths)
         string build, string file, int expectedLevels, GbaLaterCollisionSurface.CellRevision revision)
     {
         _ = expectedLevels;
-        _ = revision;
         var rom = Load(build, file);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
         var carve = GbaLevelCarver.Carve(rom);
@@ -238,6 +237,12 @@ public sealed class GbaLaterCollisionSurfaceTests(TestPaths paths)
         var native = new GbaLevelNativeSource(level.Data, rom, trueRecord, "level0", "");
         var document = ModelDocument.CreateNative("level0", ModelSourceKind.GbaLevel, native);
         GbaLevelGeometryWriter.Populate(document, native);
+        if (revision == GbaLaterCollisionSurface.CellRevision.Underground)
+        {
+            Assert.Null(native.StoredArtOrigin);
+            Assert.False(GbaLevelSceneAdapter.TryAdapt(document, file, out _, out _, TestContext.Current.CancellationToken));
+            Assert.Single(document.Materials);
+        }
 
         var collision = GbaCollisionRenderer.Render(rom, GbaLaterLevelArt.FindLevels(rom)[0]);
         Assert.NotNull(collision);
@@ -249,7 +254,7 @@ public sealed class GbaLaterCollisionSurfaceTests(TestPaths paths)
         Assert.Equal(expected.RenderHeight, collision.Value.Height);
         Assert.Equal(expected.RenderOmitted, collision.Value.OmittedCells);
         Assert.Equal(expected.RenderSha, Convert.ToHexString(SHA256.HashData(collision.Value.Rgba)));
-        Assert.Single(document.Materials);
+        Assert.Single(document.Materials, m => m.TextureIndex == 0);
         Assert.Single(document.Textures);
         Assert.True(document.Textures[0].PngBytes?.Length > 1_000);
     }

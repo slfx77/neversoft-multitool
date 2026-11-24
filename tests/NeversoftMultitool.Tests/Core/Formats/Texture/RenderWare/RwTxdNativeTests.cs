@@ -185,31 +185,88 @@ public sealed class RwTxdNativeTests
         return result;
     }
 
+    [Theory]
+    [InlineData(2, 21, true)]
+    [InlineData(1, 21, false)]
+    [InlineData(2, 20, false)]
+    public void OnlyWorldsAcceptCompleteAuthoredMipChains(int maximumMip, int indexBytes, bool complete)
+    {
+        // PAL4 levels 8x4, 4x2, 2x1 occupy 16, 4 and 1 bytes before the CLUT.
+        var indices = Enumerable.Range(0, indexBytes).Select(i => (byte)i).ToArray();
+        var bytes = Dictionary(8, 4, 4, indices, new byte[32], worldMaximumMip: maximumMip);
+        var token = TestContext.Current.CancellationToken;
+        Assert.Throws<InvalidDataException>(() => RwTxdFile.ParseNative(bytes, token));
+        var world = new RwPs2TextureDictionary(bytes, allowWorldMipmaps: true);
+        var (textures, reason) = world.Decode(token);
+        if (!complete)
+        {
+            Assert.Empty(textures);
+            Assert.Contains("Incomplete or additional PS2 texture levels", reason);
+            return;
+        }
+        Assert.Null(reason);
+        var chain = Assert.Single(textures).MipChain;
+        Assert.Equal([(8, 4), (4, 2), (2, 1)], chain.Select(level => (level.Width, level.Height)));
+        Assert.Equal(indices, chain.SelectMany(level => level.PackedIndices.ToArray()));
+    }
+
+    [Theory]
+    [InlineData(0xFC0, 0, true)]
+    [InlineData(0xFC0, 0x10002, true)]
+    [InlineData(0xFB0, 0, false)]
+    [InlineData(0xFC0, 1, false)]
+    public void OutfitAcceptsOnlyTheRepeatedLodAndDefaultDictionaryState(int extensionLod, int dictionaryWord, bool supported)
+    {
+        var title = new byte[28];
+        "20010306105532"u8.CopyTo(title);
+        var lod = new byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(lod, extensionLod);
+        var state = new byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(state, dictionaryWord);
+        var bytes = Dictionary(2, 1, 4, [0x10], new byte[32],
+            textureExtension: [.. Chunk(0x0294AF01, title), .. Chunk(0x110, lod)], dictionaryExtension: Chunk(0x0294AF03, state));
+        var token = TestContext.Current.CancellationToken;
+        Assert.Throws<InvalidDataException>(() => RwTxdFile.ParseNative(bytes, token));
+        var (textures, refusal) = new RwPs2TextureDictionary(bytes, allowOutfitExtensions: true).Decode(token);
+        if (supported)
+        {
+            Assert.Null(refusal);
+            Assert.Equal(0xFC0u, Assert.Single(textures).HeaderWord60);
+        }
+        else
+        {
+            Assert.Empty(textures);
+            Assert.NotNull(refusal);
+        }
+    }
+
     /// <summary>Authors an independent exact single-texture dictionary with all register fields present.</summary>
-    private static byte[] Dictionary(int width, int height, int depth, byte[] pixels, byte[] palette,
-        ushort version = 0, bool palette32 = false)
+    internal static byte[] Dictionary(int width, int height, int depth, byte[] pixels, byte[] palette,
+        ushort version = 0, bool palette32 = false, int? worldMaximumMip = null,
+        byte[]? textureExtension = null, byte[]? dictionaryExtension = null)
     {
         var header = new byte[64];
         BinaryPrimitives.WriteInt32LittleEndian(header, width);
         BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(4), height);
         BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(8), depth);
         var paletteFlag = depth switch { 4 => 0x4000, 8 => 0x2000, _ => 0 };
-        var format = (depth == 32 || palette32 ? 0x0504 : 0x0104) | paletteFlag;
+        var format = (depth == 32 || palette32 ? 0x0504 : 0x0104) | paletteFlag | (worldMaximumMip.HasValue ? 0x9000 : 0);
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(12), (ushort)format);
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(14), version);
         BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(16), Tex0(width, height, depth, palette32));
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(24), 0x1C);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(28), 0x12345678);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(28), worldMaximumMip is { } mip ? (uint)mip << 2 :
+            textureExtension is null ? 0x12345678u : 0u);
         BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(32), 0x0123456789ABCDEF);
         BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(40), 0xFEDCBA9876543210);
-        BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(48), (width * height * depth + 7) / 8);
+        BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(48), worldMaximumMip.HasValue ? pixels.Length : (width * height * depth + 7) / 8);
         BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(52), palette.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(56), 0x800);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(60), 0xFC0);
         var raster = Chunk(1, [.. Chunk(1, header), .. Chunk(1, [.. pixels, .. palette])]);
-        var texture = Chunk(21, [.. Chunk(1, [0x50, 0x53, 0x32, 0, 2, 0x11, 0, 0]),
-            .. Chunk(2, "native.png\0\0"u8.ToArray()), .. Chunk(2, new byte[4]), .. raster, .. Chunk(3, [])]);
-        return Chunk(22, [.. Chunk(1, [1, 0, 0, 0]), .. texture]);
+        var texture = Chunk(21, [.. Chunk(1, [0x50, 0x53, 0x32, 0, (byte)(worldMaximumMip.HasValue ? 6 : 2), 0x11, 0, 0]),
+            .. Chunk(2, "native.png\0\0"u8.ToArray()), .. Chunk(2, new byte[4]), .. raster, .. Chunk(3, textureExtension ?? [])]);
+        return Chunk(22, [.. Chunk(1, [1, 0, 0, 0]), .. texture, .. (dictionaryExtension is null ? Array.Empty<byte>() : Chunk(3, dictionaryExtension))]);
     }
 
     /// <summary>Authors independent TEX0 dimensions and storage modes; component decoding is not reused.</summary>

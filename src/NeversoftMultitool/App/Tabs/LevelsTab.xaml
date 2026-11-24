@@ -9,6 +9,7 @@
   xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls"
   xmlns:tables="using:Slfx77.Multitool.WinUI.Tables"
   xmlns:maps="using:Slfx77.Multitool.WinUI.Maps"
+  xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes"
   xmlns:local="using:NeversoftMultitool"
   xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
 
@@ -218,13 +219,20 @@
           </Grid>
 
           <Grid Grid.Row="1">
+            <ContentControl x:Name="ThreeDimensionalSurface" IsTabStop="False"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+              <Grid>
+                <local:ModelViewerControl x:Name="ModelViewer" />
+                <native:NativeScenePreview x:Name="NativeMapMeshHost" Visibility="Collapsed"
+                                AutomationProperties.AutomationId="Levels.Native.MeshView" />
+                <ContentControl x:Name="NativeLevelHost" Visibility="Collapsed"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                AutomationProperties.AutomationId="Levels.Native.View" IsTabStop="False" />
+              </Grid>
+            </ContentControl>
             <maps:MapPreviewControl x:Name="MapViewer" Visibility="Collapsed"
                                     AutomationProperties.AutomationId="Levels.Map.View"
                                     loc:LiveText.Keys="AutomationProperties.Name=UI.LevelImageLayer" />
-            <local:ModelViewerControl x:Name="ModelViewer" />
-            <ContentControl x:Name="NativeLevelHost" Visibility="Collapsed"
-                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                            AutomationProperties.AutomationId="Levels.Native.View" IsTabStop="False" />
           </Grid>
         </Grid>
       </layout:BrowserWorkspace.PreviewContent>

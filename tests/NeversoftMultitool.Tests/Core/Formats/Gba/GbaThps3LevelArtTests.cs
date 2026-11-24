@@ -91,7 +91,7 @@ public sealed class GbaThps3LevelArtTests(TestPaths paths)
             Assert.Equal(GbaThps3LevelArt.LevelRecordStride, data.Length);
             var source = GbaLevel2DSource.TryCreate(data, rom, Path.GetFileName(path));
             Assert.NotNull(source);
-            Assert.Equal([Level2DLayer.Art, Level2DLayer.CollisionHeightfield], source.Layers);
+            Assert.Equal([Level2DLayer.Art, Level2DLayer.CollisionHeightfield, Level2DLayer.CollisionOverArt], source.Layers);
             if (source.Render(Level2DLayer.Art) != null)
             {
                 rendered++;

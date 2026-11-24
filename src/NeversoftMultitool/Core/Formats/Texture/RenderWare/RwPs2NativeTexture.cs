@@ -9,6 +9,10 @@ internal enum RwPs2TextureComponentEncoding
     Rgb5A1
 }
 
+/// <summary>One authored level of a paletted PS2 world texture, before and after applying its shared CLUT.</summary>
+internal sealed record RwPs2MipLevel(int Width, int Height, ReadOnlyMemory<byte> PackedIndices,
+    ReadOnlyMemory<byte> Pixels);
+
 /// <summary>Owns one decoded level-zero raster while retaining every serialized sampling/register declaration.</summary>
 /// <param name="Name">Exact original texture name including suffix.</param>
 /// <param name="MaskName">Exact original mask name.</param>
@@ -29,4 +33,8 @@ internal enum RwPs2TextureComponentEncoding
 internal sealed record RwPs2NativeTexture(string Name, string MaskName, int Width, int Height, int Depth,
     ushort RasterFormat, ushort RasterVersion, uint FilterAddressing, ulong Tex0, uint Tex1Low,
     ulong Miptbp1, ulong Miptbp2, uint PaletteOffset, uint HeaderWord56, uint HeaderWord60,
-    RwPs2TextureComponentEncoding ComponentEncoding, ReadOnlyMemory<byte> Pixels);
+    RwPs2TextureComponentEncoding ComponentEncoding, ReadOnlyMemory<byte> Pixels)
+{
+    /// <summary>For a streamed mip chain, all stored levels starting at zero. Level zero shares Pixels above.</summary>
+    internal IReadOnlyList<RwPs2MipLevel> MipChain { get; init; } = [];
+}

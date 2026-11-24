@@ -48,6 +48,16 @@ public sealed class DffPs2SkaterPortraitTests(TestPaths paths)
         Assert.NotNull(bounds);
         Assert.True(DffPs2SkaterPortrait.TryFrame(pose, bounds, 1, out var frame, token));
 
+        var forward = Vector3.TransformNormal(-Vector3.UnitY, pose.GetSkinMatrices(0).Span[9]);
+        forward = Vector3.Normalize(new Vector3(forward.X, 0, forward.Z));
+        foreach (var view in MeshGuiRenderPolicy.ResolvePngViews(true, 0, 0, pose).Where(v => v.Name != "top"))
+        {
+            var azimuth = view.Azimuth * (MathF.PI / 180);
+            var towardCamera = new Vector3(MathF.Cos(azimuth), 0, -MathF.Sin(azimuth));
+            var dot = Vector3.Dot(forward, towardCamera);
+            Assert.True(view.Name.StartsWith("front", StringComparison.Ordinal) ? dot > .7f : dot < -.7f);
+        }
+
         // Inspect the original head surface and its mirrored eye landmarks independently of
         // the gallery's joint-weight selection. Coordinates are relative to the output tile.
         var crown = float.PositiveInfinity;

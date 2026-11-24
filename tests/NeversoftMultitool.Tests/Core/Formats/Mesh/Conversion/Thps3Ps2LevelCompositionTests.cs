@@ -4,6 +4,7 @@ using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Qb;
+using NeversoftMultitool.Tests.Core.Formats.Mesh.RenderWare;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -73,6 +74,49 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
             .OfType<PsxSkyRenderMetadata>());
     }
 
+    [Fact]
+    public void LegacyWriterRetainsFacesAndSkyTagsWhenOnlySomeSecondaryUvsAreUsable()
+    {
+        var world = World("floor");
+        world.Sections[0] = new RwBspSection
+        {
+            MatListWindowBase = 0,
+            Vertices = [Vector3.Zero, Vector3.UnitX, Vector3.UnitY, Vector3.One, Vector3.UnitZ],
+            Normals = null, Colors = null, UVs = null,
+            SecondaryUVs = [Vector2.One, Vector2.UnitY, Vector2.UnitX, new(float.PositiveInfinity, 0f)],
+            Triangles = [new(0, 1, 2, 0), new(3, 3, 0, 0), new(0, 3, 2, 0), new(0, 1, 4, 0), new(2, 1, 0, 0)]
+        };
+        var document = new ModelDocument { Name = "sky", SourceKind = ModelSourceKind.RenderWareBsp };
+        var sky = new PsxSkyRenderMetadata();
+        RwBspGeometryWriter.PopulateRwBsp(document, world, null, primitiveMetadata: sky);
+        var primitives = Assert.Single(document.Meshes).Primitives;
+        Assert.Equal(4, document.TriangleCount);
+        Assert.Equal(new[] { 1, 2, 1 }, primitives.Select(p => p.TriangleCount));
+        Assert.All(primitives, p => Assert.Same(sky, Assert.Single(p.NativeMetadata)));
+        Assert.Equal(new[] { Vector2.One, Vector2.UnitY, Vector2.UnitX }, primitives[0].SecondaryTexCoords);
+        Assert.Null(primitives[1].SecondaryTexCoords);
+        Assert.Equal(new[] { Vector2.UnitX, Vector2.UnitY, Vector2.One }, primitives[2].SecondaryTexCoords);
+    }
+
+    [Theory]
+    [InlineData(true, false, false, 1)]
+    [InlineData(false, false, false, 0)]
+    [InlineData(true, true, false, 0)]
+    [InlineData(true, false, true, 0)]
+    public void Writer_IncludesUntexturedLevelFaceOnlyWhenItsDrawBatchMatches(bool submitted, bool alias,
+        bool missingTextureName, int expectedFaces)
+    {
+        var world = RwNeversoftMaterialFixture.ParseBspDraw(submitted, alias, missingTextureName);
+        var material = Assert.Single(world.Materials);
+        Assert.Null(material.TextureName);
+        Assert.NotNull(material.NeversoftMaterial);
+        Assert.Equal(!alias, world.HasIndependentMaterialTable);
+        Assert.Equal(missingTextureName ? 1 : 0, material.BspTextureFlag);
+        var document = new ModelDocument { Name = "world", SourceKind = ModelSourceKind.RenderWareBsp };
+        RwBspGeometryWriter.PopulateRwBsp(document, world, null);
+        Assert.Equal(expectedFaces, document.TriangleCount);
+    }
+
     [CorpusFact]
     public void Corpus_AllThirteenAuthoredMainLevelsComposeWithExactSkyPolicy()
     {
@@ -112,6 +156,14 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
                     StringComparison.OrdinalIgnoreCase));
             Assert.Equal(expected.SkyAssetPath, composition.SkyAssetPath, true);
             Assert.NotEmpty(document.Meshes);
+            if (source.EntryName.Equals("Foun.bsp", StringComparison.OrdinalIgnoreCase))
+            {
+                AssertFoundrySubmission(document);
+            }
+            else
+            {
+                Assert.Null(Assert.IsType<RenderWareBspNativeSource>(document.NativeSource).LoadedDraws);
+            }
             Assert.All(document.Meshes.SelectMany(static mesh => mesh.Primitives), primitive =>
                 Assert.InRange(primitive.MaterialIndex, 0, document.Materials.Count - 1));
 
@@ -146,6 +198,35 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
 
         Assert.Equal(11, composedSkies);
         Assert.Equal(11, authoredBackdrops);
+    }
+
+    private static void AssertFoundrySubmission(ModelDocument document)
+    {
+        var primitives = Assert.Single(document.Meshes).Primitives;
+        var untextured = primitives.Where(p => document.Materials[p.MaterialIndex].Name == "rw_material")
+            .GroupBy(p => p.MaterialIndex).OrderBy(g => g.Key);
+        Assert.Equal(new[] { 8, 154, 618, 155 }, untextured.Select(g => g.Sum(p => p.TriangleCount)));
+        Assert.Equal(39_778, document.TriangleCount);
+        Assert.Equal(37_242, primitives.Where(p => p.SecondaryTexCoords is not null).Sum(p => p.TriangleCount));
+
+        var source = Assert.IsType<RenderWareBspNativeSource>(document.NativeSource);
+        Assert.NotNull(source.LoadedDraws);
+        using var actual = primitives.SelectMany(p => p.Indices.Select(i => (Primitive: p, Index: i))).GetEnumerator();
+        foreach (var bucket in source.LoadedDraws)
+        foreach (var batch in bucket.Batches)
+        for (var corner = 0; corner < batch.TriangleCorners.Length; corner++)
+        {
+            Assert.True(actual.MoveNext());
+            var (primitive, index) = actual.Current;
+            var point = batch.GetVertexIndex(corner);
+            Assert.Equal(bucket.Material.MaterialIndex, primitive.MaterialIndex);
+            Assert.Equal(batch.Sector.Vertices[point], primitive.Vertices[index].Position);
+            Assert.Equal(batch.Sector.UVs![point], primitive.Vertices[index].TexCoord);
+            Assert.Equal(RwGeometryWriter.ToColor(batch.Sector.Colors![point]), primitive.Vertices[index].Color);
+            if (primitive.SecondaryTexCoords is { } uv)
+                Assert.Equal(batch.Sector.SecondaryUVs![point], uv[index]);
+        }
+        Assert.False(actual.MoveNext());
     }
 
     [CorpusFact]
@@ -234,7 +315,7 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
         File.Copy(source, destination);
     }
 
-    private static RwBspWorld World(string? texture)
+    private static RwBspWorld World(string? texture, RwNeversoftMaterialData? program = null, RwBinMesh? draw = null)
     {
         return new RwBspWorld
         {
@@ -246,6 +327,7 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
                 new RwMaterial
                 {
                     TextureName = texture,
+                    NeversoftMaterial = program,
                     MaskName = null,
                     R = 255,
                     G = 255,
@@ -258,6 +340,7 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
                 new RwBspSection
                 {
                     MatListWindowBase = 0,
+                    SourceBinMesh = draw,
                     Vertices =
                     [
                         Vector3.Zero,

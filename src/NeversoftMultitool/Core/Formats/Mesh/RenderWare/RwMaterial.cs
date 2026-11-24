@@ -13,6 +13,8 @@ public sealed class RwMaterial
     public required byte B { get; init; }
     public required byte A { get; init; }
     public required string? TextureName { get; init; }
+    /// <summary>Original WORLD material STRUCT isTextured word, when its declaration was fully observed.</summary>
+    internal int? BspTextureFlag { get; init; }
     public required string? MaskName { get; init; }
     /// <summary>Gets the original DFF texture sampler, or null when no complete declaration was observed.</summary>
     public RwTextureSampler? TextureSampler { get; init; }

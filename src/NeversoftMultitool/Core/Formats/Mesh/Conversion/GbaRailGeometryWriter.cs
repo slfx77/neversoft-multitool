@@ -83,7 +83,7 @@ internal static class GbaRailGeometryWriter
         var name = MeshPrefix + "grind";
         var mesh = new ModelMesh { Name = name };
         ModelDocumentGeometryAdapter.AddPrimitive(mesh, name, materialIndex, vertices, indices);
-        ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh);
+        ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh, includeInScene: enabled);
 
         document.VisibilityGroups.Add(new ModelVisibilityGroup
         {

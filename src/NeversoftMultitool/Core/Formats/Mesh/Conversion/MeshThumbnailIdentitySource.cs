@@ -46,6 +46,21 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
     /// <inheritdoc />
     public override string EntryName => _source.EntryName;
 
+    internal void ObserveOutfitInput(string path, byte[] bytes)
+    {
+        EnsureReading();
+        try
+        {
+            Record("outfit-input", path, bytes);
+            _primaryRead |= path == Thps3ProModelImporter.RosterPath;
+        }
+        catch
+        {
+            _readFailed = true;
+            throw;
+        }
+    }
+
     /// <summary>Returns the same primary array it fingerprints, without reopening it to establish cache identity.</summary>
     /// <returns>The original reader's bytes; the parser must treat them as immutable.</returns>
     public override byte[] ReadBytes()
