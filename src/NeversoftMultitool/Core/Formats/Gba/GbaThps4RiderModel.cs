@@ -211,7 +211,14 @@ public static class GbaThps4RiderModel
         return null;
     }
 
-    /// <summary>All face records, parts consecutive, indices part-local.</summary>
+    internal static ModelInfo? TryReadPlayableRider(ReadOnlySpan<byte> rom, int directoryRecordOffset)
+    {
+        return TryReadPayload(rom, directoryRecordOffset) is { } payload
+            ? TryParsePayload(payload, 0, ReadU32(rom, directoryRecordOffset), ReadU32(rom, directoryRecordOffset + 4) == 1)
+            : null;
+    }
+
+    /// <summary>All declared face records, parts consecutive, indices part-local.</summary>
     public static List<Face> ReadFaces(ModelInfo model)
     {
         var faces = new List<Face>(model.PhysicalFaceCount);
@@ -221,12 +228,7 @@ public static class GbaThps4RiderModel
             for (var i = 0; i < part.FaceCount; i++)
             {
                 var at = offset + i * FaceRecordSize;
-                faces.Add(new Face(
-                    part.Index, model.Data[at], model.Data[at + 1], model.Data[at + 2],
-                    new TexCoord(model.Data[at + 4], model.Data[at + 5]),
-                    new TexCoord(model.Data[at + 6], model.Data[at + 7]),
-                    new TexCoord(model.Data[at + 8], model.Data[at + 9]),
-                    model.Data[at + 10], model.Data[at + 11]));
+                faces.Add(ReadFace(model.Data, at, part.Index));
             }
 
             offset += part.FaceCount * FaceRecordSize;
@@ -234,6 +236,11 @@ public static class GbaThps4RiderModel
 
         return faces;
     }
+
+    internal static Face ReadFace(byte[] data, int at, int part) => new(
+        part, data[at], data[at + 1], data[at + 2],
+        new TexCoord(data[at + 4], data[at + 5]), new TexCoord(data[at + 6], data[at + 7]),
+        new TexCoord(data[at + 8], data[at + 9]), data[at + 10], data[at + 11]);
 
     /// <summary>
     ///     One part's vertices for a frame, in model space (s8, z-up): from
@@ -313,7 +320,7 @@ public static class GbaThps4RiderModel
 
     private static byte[]? TryReadPayload(ReadOnlySpan<byte> rom, int recordOffset)
     {
-        if (recordOffset < 0 || recordOffset + DirectoryRecordSize > rom.Length)
+        if (recordOffset < 0 || recordOffset > rom.Length - DirectoryRecordSize)
         {
             return null;
         }
@@ -594,8 +601,7 @@ public static class GbaThps4RiderModel
     {
         /// <summary>
         ///     Faces the per-part counts do not claim. Model 0 has 28 of them,
-        ///     addressing an extra vertex block with no per-frame record; they are
-        ///     parsed but deliberately never exported (see the class summary).
+        ///     addressing an alternate rigid mesh selected by an outfit option.
         /// </summary>
         public int UnclaimedFaceCount => PhysicalFaceCount - Parts.Sum(p => p.FaceCount);
 

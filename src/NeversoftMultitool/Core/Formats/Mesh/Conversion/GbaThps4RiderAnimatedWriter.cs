@@ -8,7 +8,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     as THPS2's skater and THPS3's rider: every pose frame stores the animated
 ///     part's complete vertex set, the clip's tick→frame remap names one frame per
 ///     tick, and the clip's distinct poses become the mesh's targets with the tick
-///     sequence as a weights track. The base mesh is the pool's frame 0.
+///     sequence as a weights track. Named pros start in the clip's first pose.
 ///     <para>
 ///         <b>One clip per document</b> — a weights track addresses every target
 ///         of the mesh. Clips are anonymous: THPS4 carries no tricks.bin dispatcher, so
@@ -49,14 +49,15 @@ internal static class GbaThps4RiderAnimatedWriter
             return false;
         }
 
-        return TryPopulate(document, model, clipIndex,
-            model.Index == 0 ? GbaThps4RiderTexturePage.TryBuildRider(native.Rom) : null);
+        return TryPopulate(document, model, clipIndex, GbaThps4RiderGeometryWriter.TexturePage(native, model),
+            native: native);
     }
 
     /// <summary>Uses a validated standalone payload; playback rate remains an explicit export policy.</summary>
     internal static bool TryPopulate(ModelDocument document, GbaThps4RiderModel.ModelInfo model,
         int clipIndex, GbaRiderPage? texturePage = null, float ticksPerSecond = TicksPerSecond,
-        Func<int, Vector3[]>? poseReader = null, IReadOnlyList<GbaThps4RiderModel.Face>? selectedFaces = null)
+        Func<int, Vector3[]>? poseReader = null, IReadOnlyList<GbaThps4RiderModel.Face>? selectedFaces = null,
+        GbaThps4RiderNativeSource? native = null)
     {
         if (!float.IsFinite(ticksPerSecond) || ticksPerSecond <= 0)
         {
@@ -70,7 +71,8 @@ internal static class GbaThps4RiderAnimatedWriter
         }
 
         var ticks = GbaThps4RiderModel.ClipFrames(model, clips[clipIndex]);
-        var basePose = poseReader?.Invoke(0) ?? GbaThps4RiderGeometryWriter.PoseOf(model, 0);
+        var initial = native?.Pro is null ? 0 : ticks[0];
+        var basePose = poseReader?.Invoke(initial) ?? GbaThps4RiderGeometryWriter.PoseOf(model, initial);
 
         // Targets are keyed by POSE, not by frame: a hold reuses one target, and a
         // frame whose pose IS the base contributes none (an all-zero target would
@@ -110,7 +112,7 @@ internal static class GbaThps4RiderAnimatedWriter
         var name = ClipName(clipIndex);
         GbaThps4RiderGeometryWriter.Populate(document, model, texturePage,
             frames.Count == 0 ? null : new GbaMorphTargets([.. frames], [.. deltas], name),
-            poseReader, selectedFaces);
+            poseReader, selectedFaces, native, basePose);
 
         // A clip that never leaves the base pose has no motion to express.
         if (frames.Count == 0)

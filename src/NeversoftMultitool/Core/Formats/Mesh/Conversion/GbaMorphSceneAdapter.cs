@@ -66,6 +66,7 @@ internal static class GbaMorphSceneAdapter
         var ticksPerSecond = document.NativeSource switch
         {
             GbaS3DNativeSource => GbaS3DAnimatedWriter.FramesPerSecond,
+            GbaThps4RiderNativeSource => GbaThps4RiderAnimatedWriter.TicksPerSecond,
             GbaThps3RiderNativeSource => GbaThps3RiderAnimatedWriter.TicksPerSecond,
             _ => GbaAnimatedModelWriter.TicksPerSecond
         };
@@ -155,7 +156,8 @@ internal static class GbaMorphSceneAdapter
     private static string? UnsupportedDocumentReason(ModelDocument document, bool restOnly = false)
     {
         if (document.SourceKind != ModelSourceKind.GbaModel ||
-            document.NativeSource is not (GbaThps3RiderNativeSource or GbaModelNativeSource or GbaS3DNativeSource { Pro: not null }))
+            document.NativeSource is not (GbaThps3RiderNativeSource or GbaModelNativeSource or
+                GbaThps4RiderNativeSource { Pro: not null } or GbaS3DNativeSource { Pro: not null }))
         {
             return "Native GBA preview requires a supported original character record.";
         }
@@ -198,7 +200,7 @@ internal static class GbaMorphSceneAdapter
     /// <returns>An explicit compatibility reason, or null when every original material is represented.</returns>
     private static string? UnsupportedMaterialReason(ModelDocument document, CancellationToken token)
     {
-        var usesRiderPage = document.NativeSource is GbaThps3RiderNativeSource or GbaS3DNativeSource;
+        var usesRiderPage = document.NativeSource is GbaThps3RiderNativeSource or GbaThps4RiderNativeSource or GbaS3DNativeSource;
         if (usesRiderPage && (document.Textures.Count != 1 ||
             document.Textures[0].PngBytes is not { Length: > 0 } ||
             document.Textures[0].NativePspMipLevels is not null ||
@@ -304,8 +306,7 @@ internal static class GbaMorphSceneAdapter
     /// <summary>Identifies the prepared rest geometry and its original appearance.</summary>
     private static string RestSourceExtras(ModelNativeSource native, bool inspectionLight)
     {
-        if (native is GbaS3DNativeSource { Pro: { } pro })
-            return ProSourceExtras(pro.Index, clipIndex: null);
+        if (ProSourceExtras(native, clipIndex: null) is { } extras) return extras;
         if (native is GbaModelNativeSource skater)
         {
             return SceneJson.Serialize(new JsonObject
@@ -333,8 +334,7 @@ internal static class GbaMorphSceneAdapter
     /// <returns>Owned JSON identifying normalization and any explicitly selected appearance policy.</returns>
     private static string SourceExtras(ModelNativeSource native, int clipIndex)
     {
-        if (native is GbaS3DNativeSource { Pro: { } pro })
-            return ProSourceExtras(pro.Index, clipIndex);
+        if (ProSourceExtras(native, clipIndex) is { } extras) return extras;
         if (native is GbaModelNativeSource skater)
         {
             return SceneJson.Serialize(new JsonObject
@@ -354,12 +354,19 @@ internal static class GbaMorphSceneAdapter
         });
     }
 
-    private static string ProSourceExtras(int proIndex, int? clipIndex)
+    private static string? ProSourceExtras(ModelNativeSource native, int? clipIndex)
     {
+        var (family, index) = native switch
+        {
+            GbaThps4RiderNativeSource { Pro: { } pro } => ("thps4-rider", pro.Index),
+            GbaS3DNativeSource { Pro: { } pro } => ("s3d-v11-pro", pro.Index),
+            _ => (null, 0)
+        };
+        if (family is null) return null;
         var data = new JsonObject
         {
-            ["neversoftGbaSourceFamily"] = "s3d-v11-pro",
-            ["neversoftGbaCharacterIndex"] = proIndex,
+            ["neversoftGbaSourceFamily"] = family,
+            ["neversoftGbaCharacterIndex"] = index,
             ["neversoftGbaCoordinatePolicy"] = CoordinatePolicy
         };
         if (clipIndex is int clip) data["neversoftGbaClipIndex"] = clip;

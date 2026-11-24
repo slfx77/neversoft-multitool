@@ -219,7 +219,12 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     }
                     if (prepared.GbaPortrait is { } head)
                     {
-                        recipe = nativeSource is GbaS3DNativeSource ? "nmt-gba-s3d-pro-v2;frame0;portrait;nearest" : Thps2RosterRecipe;
+                        recipe = nativeSource switch
+                        {
+                            GbaThps4RiderNativeSource => "nmt-gba-thps4-pro-v1;frame0;portrait;nearest",
+                            GbaS3DNativeSource => "nmt-gba-s3d-pro-v2;frame0;portrait;nearest",
+                            _ => Thps2RosterRecipe
+                        };
                         framePortrait = head.TryFrame;
                     }
                     var schedule = prepared.NativeWorldCandidate ? Rendering.DdmNativeSceneProgram.CreateSchedule(scene) : null;

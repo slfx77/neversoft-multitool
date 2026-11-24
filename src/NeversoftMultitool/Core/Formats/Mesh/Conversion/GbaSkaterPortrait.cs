@@ -26,6 +26,7 @@ internal sealed class GbaSkaterPortrait
     internal static GbaSkaterPortrait? FromSource(ModelNativeSource? source) => source switch
     {
         GbaModelNativeSource skater => skater.Portrait,
+        GbaThps4RiderNativeSource rider => rider.Portrait,
         GbaS3DNativeSource rider => rider.Portrait,
         _ => null
     };
@@ -107,6 +108,9 @@ internal sealed class GbaSkaterPortrait
             _backVertex = backVertex;
             _noseVertex = noseVertex;
         }
+
+        // THPS4 rider zero: vertex 8 maps to nose texel (10,10); vertex 6 sits on the back seam.
+        internal static Builder ForThps4Rider() => new(1, 6, 8);
 
         // In both v11 head layouts the nose is at face texel (42,41) in 6.2 fixed point.
         // Its opposite vertex lies on the unwrap seam across the back of the skull.

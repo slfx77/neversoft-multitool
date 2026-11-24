@@ -34,7 +34,7 @@ internal static class GbaMeshRows
     }
 
     internal static bool IsRosterRecord(long size) =>
-        size is GbaSkaterModel.CharacterRecordSize or GbaS3DProRoster.RecordSize;
+        size is GbaSkaterModel.CharacterRecordSize or GbaThps4ProRoster.RecordSize or GbaS3DProRoster.RecordSize;
 
     internal static MeshFileEntry? TryCreate(AssetSource source, MeshFileKind kind, string displayPath, string relativePath)
     {
@@ -46,6 +46,7 @@ internal static class GbaMeshRows
                     or GbaLaterLevelArt.ArtRecordStride) => 1,
                 (MeshFileKind.GbaModel, GbaSkaterModel.CharacterRecordSize) => GbaSkaterModel.SubObjectCount,
                 (MeshFileKind.GbaModel, GbaThps3RiderModel.DirectoryRecordSize) => 2,
+                (MeshFileKind.GbaModel, GbaThps4ProRoster.RecordSize) => 3, // Body, head and deck.
                 (MeshFileKind.GbaModel, GbaThps4RiderModel.DirectoryRecordSize) => GbaThps4RiderModel.MaxParts,
                 (MeshFileKind.GbaModel, GbaS3DModel.HeaderSize or GbaS3DProRoster.RecordSize) => GbaS3DModel.MaxParts,
                 _ => 0

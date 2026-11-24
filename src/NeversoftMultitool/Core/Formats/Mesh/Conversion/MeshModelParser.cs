@@ -481,13 +481,13 @@ public sealed class MeshModelParser : IModelParser
                       $"Missing '{GbaLevelCarver.RomEntryName}' companion — carved GBA characters " +
                       "must stay beside the ROM they were carved from");
         // Carved .chr.gba entries retain their generation's original directory,
-        // roster or model header. A named v11 pro also has to match its cartridge row.
+        // roster or model header. A named pro must match its cartridge's roster row.
         if (record.Length == GbaThps3RiderModel.DirectoryRecordSize)
         {
             return ParseGbaThps3Rider(request, record, rom);
         }
 
-        if (record.Length == GbaThps4RiderModel.DirectoryRecordSize)
+        if (record.Length is GbaThps4RiderModel.DirectoryRecordSize or GbaThps4ProRoster.RecordSize)
         {
             return ParseGbaThps4Model(request, record, rom);
         }
@@ -555,13 +555,16 @@ public sealed class MeshModelParser : IModelParser
     }
 
     /// <summary>
-    ///     A carved THPS4 model: its 8-byte directory record plus the ROM
-    ///     companion. The writer resolves which of the six models the record names
-    ///     by matching it against the ROM's own directory.
+    ///     A THPS4 model directory entry or named skater profile, resolved against
+    ///     its cartridge's original directory or roster.
     /// </summary>
     private static ModelDocument ParseGbaThps4Model(MeshImportRequest request, byte[] record, byte[] rom)
     {
-        var native = new GbaThps4RiderNativeSource(record, rom);
+        var pro = record.Length == GbaThps4ProRoster.RecordSize
+            ? GbaThps4ProRoster.TryResolve(rom, record)
+                ?? throw new InvalidDataException("The skater record does not belong to this THPS4 cartridge.")
+            : null;
+        var native = new GbaThps4RiderNativeSource(record, rom) { Pro = pro };
         var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.GbaModel, native);
 
         var clip = request.GbaAnimationIndices is { Count: > 0 } selection ? selection[0] : -1;

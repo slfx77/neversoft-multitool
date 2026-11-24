@@ -260,6 +260,12 @@ public static class GbaLevelCarver
                         rom.AsSpan(at, GbaThps4RiderModel.DirectoryRecordSize).ToArray()));
                 }
 
+                foreach (var pro in GbaThps4ProRoster.Read(rom))
+                {
+                    result.Add(($"models/{pro.Index:D2}_{Slug(pro.Name)}.chr.gba",
+                        rom.AsSpan(pro.RecordOffset, GbaThps4ProRoster.RecordSize).ToArray()));
+                }
+
                 result.Add(("models/" + RomEntryName, rom));
             }
 
