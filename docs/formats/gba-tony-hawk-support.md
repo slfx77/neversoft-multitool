@@ -76,6 +76,11 @@ NeversoftMultitool mesh carved/levels --output level-glb
 
 The carve keeps `rom.gbarom` beside the `.lvl.gba` records because their art,
 collision objects and executable height functions still point into the ROM.
+For example, `mesh info carved/levels/0_hangar.lvl.gba` reports the prepared
+THPS2 Hangar geometry. It reads the original artwork to determine which
+collision triangles are visible. `mesh dump` accepts the same record.
+Add `--native` to include the original record bytes.
+
 THPS2 additionally creates `.chr.gba` roster records in `carved/models`:
 
 ```text

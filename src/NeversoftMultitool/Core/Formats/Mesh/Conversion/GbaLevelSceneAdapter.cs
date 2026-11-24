@@ -10,7 +10,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 internal static class GbaLevelSceneAdapter
 {
     internal static bool TryAdapt(ModelDocument document, string identity, [NotNullWhen(true)] out SharedModelDocument? scene,
-        out string? reason, CancellationToken token)
+        out string? reason, CancellationToken token, IReadOnlyList<SceneNativeState>? nativeStates = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentException.ThrowIfNullOrWhiteSpace(identity);
@@ -73,7 +73,7 @@ internal static class GbaLevelSceneAdapter
         var (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, true, token);
         var candidate = new SharedModelDocument("GBA", document.Name,
             [new SceneDefinition(document.Scenes[0].Name, Enumerable.Range(0, nodes.Count))],
-            nodes, meshes, materials, images, samplers, sourceIdentity: identity);
+            nodes, meshes, materials, images, samplers, sourceIdentity: identity, nativeStates: nativeStates);
         SceneValidation.Validate(candidate, token);
         token.ThrowIfCancellationRequested();
         scene = candidate;
