@@ -68,6 +68,10 @@ internal static class XbxGeometryWriter
 
         foreach (var sector in scene.Sectors)
         {
+            var sectorName = prefix + (sector.Name ?? $"sector_{sector.Checksum:X8}");
+            var rigidMesh = sector.RigidTransform.HasValue ? new ModelMesh { Name = sectorName } : null;
+            Matrix4x4? hierarchyPlacement = hierarchyTransforms.TryGetValue(sector.BoneIndex, out var resolved)
+                ? resolved : null;
             foreach (var xbxMesh in sector.Meshes)
             {
                 if (xbxMesh.Vertices.Length < 3 || xbxMesh.FaceIndices.Length < 3)
@@ -84,7 +88,7 @@ internal static class XbxGeometryWriter
                     });
                 }
 
-                var mesh = new ModelMesh { Name = $"{prefix}sector_{sector.Checksum:X8}" };
+                var mesh = rigidMesh ?? new ModelMesh { Name = sectorName };
                 var vertices = new List<ModelVertex>();
                 var indices = new List<int>();
                 var influences = skeletonIndex.HasValue && sector.IsSkinned
@@ -109,14 +113,14 @@ internal static class XbxGeometryWriter
                     primitive.NativeMetadata.Add(primitiveMetadata);
                 }
 
-                Matrix4x4? placement = hierarchyTransforms.TryGetValue(sector.BoneIndex, out var resolvedPlacement)
-                    ? resolvedPlacement
-                    : null;
-                ModelDocumentGeometryAdapter.AddMeshNode(
-                    document,
-                    mesh.Name,
-                    mesh,
-                    placement);
+                if (rigidMesh is null)
+                    ModelDocumentGeometryAdapter.AddMeshNode(document, mesh.Name, mesh, hierarchyPlacement);
+            }
+
+            if (rigidMesh is { Primitives.Count: > 0 } && sector.RigidTransform is { } placement)
+            {
+                placement.Translation *= coordinateScale;
+                ModelDocumentGeometryAdapter.AddMeshNode(document, sectorName, rigidMesh, placement);
             }
         }
 

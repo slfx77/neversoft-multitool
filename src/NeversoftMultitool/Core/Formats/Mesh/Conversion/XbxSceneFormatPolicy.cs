@@ -7,6 +7,11 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </summary>
 internal static class XbxSceneFormatPolicy
 {
+    internal const string PspLevelFormat = "PSP Level";
+
+    internal static bool IsPspLevel(string? format) => format == PspLevelFormat
+        || format?.StartsWith("PSP Level (", StringComparison.Ordinal) == true;
+
     public static bool IsSceneFormat(string? format)
     {
         return format?.StartsWith("Xbox (", StringComparison.Ordinal) == true
@@ -15,6 +20,6 @@ internal static class XbxSceneFormatPolicy
                || format?.StartsWith("PC (", StringComparison.Ordinal) == true
                || format?.StartsWith("GameCube (", StringComparison.Ordinal) == true
                || format?.StartsWith("PSP (", StringComparison.Ordinal) == true
-               || format?.StartsWith("PSP Level (", StringComparison.Ordinal) == true;
+               || IsPspLevel(format);
     }
 }

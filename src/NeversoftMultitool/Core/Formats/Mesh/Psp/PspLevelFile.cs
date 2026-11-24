@@ -11,15 +11,18 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psp;
 /// </summary>
 /// <remarks>
 ///     The two primitive streams account for the complete declared static
-///     vertex buffer. The 64-byte object records and their auxiliary command
-///     regions are a separate runtime path and are deliberately retained only
-///     as counts until their placement contract is proven.
+///     vertex buffer. In Remix, identified startup objects draw from separate GE
+///     command lists and local vertex pools. Their node script supplies the world pose.
 /// </remarks>
 public sealed class PspLevelFile
 {
     public const string Suffix = ".psp_level";
     public const uint Version = 11;
     public const uint HeaderSentinel = 0x37373737;
+
+    internal static bool HasObjectRecords(ReadOnlySpan<byte> data) => data.Length >= HeaderSize
+        && BinaryPrimitives.ReadUInt32LittleEndian(data) == Version
+        && BinaryPrimitives.ReadUInt32LittleEndian(data[4..]) != 0;
 
     private const int HeaderSize = 0x40;
     private const uint VertexBufferReturn = 0x0B000000;
@@ -102,10 +105,13 @@ public sealed class PspLevelFile
         }
     }
 
-    public static PspLevelFile Parse(byte[] data)
+    public static PspLevelFile Parse(byte[] data) => Parse(data, null);
+
+    internal static PspLevelFile Parse(byte[] data,
+        IReadOnlyDictionary<uint, PspRemixLevelNodes.Placement>? liveObjects)
     {
         ArgumentNullException.ThrowIfNull(data);
-        var parsed = ParseCore(data, true);
+        var parsed = ParseCore(data, true, liveObjects);
         return new PspLevelFile(parsed.Scene!, parsed.Summary, parsed.Textures!);
     }
 
@@ -120,7 +126,8 @@ public sealed class PspLevelFile
             .EndsWith("_sky" + Suffix, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static ParsedLevel ParseCore(byte[] data, bool buildScene)
+    private static ParsedLevel ParseCore(byte[] data, bool buildScene,
+        IReadOnlyDictionary<uint, PspRemixLevelNodes.Placement>? liveObjects = null)
     {
         ArgumentNullException.ThrowIfNull(data);
         if (data.Length < HeaderSize)
@@ -209,6 +216,30 @@ public sealed class PspLevelFile
                     Meshes = meshes.ToArray()
                 }
             ];
+        }
+
+        if (h.DynamicObjectCount != 0 && liveObjects is { Count: > 0 })
+        {
+            var draws = new PspLevelObjectDraws(
+                data.AsSpan(layout.TextureCommands, layout.AuxiliaryCommands - layout.TextureCommands),
+                data.AsMemory(layout.AuxiliaryCommands, layout.Auxiliary44 - layout.AuxiliaryCommands),
+                data.AsMemory(layout.Auxiliary12, layout.ObjectLookup - layout.Auxiliary12));
+            // These 12-byte vertices share the static GE layout but are local to the QB object.
+            var local = h with { OriginX = 0, OriginY = 0, OriginZ = 0 };
+            var objects = draws.ReadSectors(
+                data.AsSpan(layout.ObjectRecords, layout.TextureBlob - layout.ObjectRecords),
+                data.AsSpan(layout.ObjectLookup, layout.BoxLookup - layout.ObjectLookup),
+                data.AsSpan(layout.BoxLookup, layout.BoxVisibility - layout.BoxLookup),
+                data.AsSpan(layout.BoxVisibility, checked((int)h.BoxCount)), liveObjects, strip =>
+                {
+                    var material = materialDescriptors[strip.MaterialIndex];
+                    var packed = draws.VertexData(strip);
+                    var vertices = new XbxVertex[strip.VertexCount];
+                    for (var i = 0; i < vertices.Length; i++)
+                        vertices[i] = DecodeVertex(packed.Slice(i * FixedStride, FixedStride), FixedStride, local, material);
+                    return (material.MaterialChecksum, vertices);
+                });
+            sectors = [.. sectors, .. objects];
         }
 
         var scene = new ParsedXbxScene
@@ -1109,7 +1140,7 @@ public sealed class PspLevelFile
         }
     }
 
-    private sealed class MeshAccumulator(List<XbxMesh> destination)
+    internal sealed class MeshAccumulator(List<XbxMesh> destination)
     {
         private readonly List<ushort> _indices = [];
         private readonly List<XbxVertex> _vertices = [];

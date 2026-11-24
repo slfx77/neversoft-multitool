@@ -10,6 +10,9 @@ public sealed class XbxSector
 {
     public uint Checksum { get; init; }
     public int BoneIndex { get; init; }
+    /// <summary>Authored name and world placement of a standalone rigid scene object.</summary>
+    public string? Name { get; init; }
+    public Matrix4x4? RigidTransform { get; init; }
     /// <summary>Source flags: 0x01 UVs, 0x02 vertex colors, 0x04 normals, 0x10 skinning, 0x00800000 billboards.</summary>
     public int Flags { get; init; }
 

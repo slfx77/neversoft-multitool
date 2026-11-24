@@ -32,6 +32,14 @@ The GBA versions of *Underground*, *Underground 2* and *American Sk8land* also e
 
 These cartridges animate skaters with vertex poses. Exports keep the selected clip's first pose as its base mesh. The selected outfit controls which face groups are visible. Rigid accessories retain their decoded translation. Their rotation is still unresolved.
 
+## Underground 2 Remix PSP parks
+
+In **Levels**, select a Remix park and enable **Include Level Objects** to include its supported startup props. Training has eight, including the “for lease” sign and yard gates. The reader gets geometry and textures from the park and each prop’s name, position and angles from its companion node script. It can read the extracted files or their original entries in `datap.wad`.
+
+GLB keeps each prop on one named node. Blender splits a prop by material, with each editable mesh at the prop’s original transform. For example, the Training yard gate has five textured meshes in Blender.
+
+This covers ordinary props that the level script creates at startup. Scripted movement, later spawns and Project 8 object placement remain open.
+
 ## Game Boy Advance maps
 
 Opening a THPS2, THPS3 or THPS4 retail install folder lists the cartridge's level records (nine, nine and eight respectively). The native 3D adapter and the 2D collision overlay align the artwork using the level's stored pixel origin. This also works for all ten *Underground*, seven *Underground 2* and twelve *American Sk8land* level records. Sk8land stores artwork and level records in different orders and links them by pointer.

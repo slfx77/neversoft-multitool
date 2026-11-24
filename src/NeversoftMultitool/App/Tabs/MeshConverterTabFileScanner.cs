@@ -1280,7 +1280,7 @@ internal static class MeshConverterTabFileScanner
             {
                 pspLevel = PspLevelFile.Parse(data);
                 scene = pspLevel.Scene;
-                format = "PSP Level (static world; objects omitted)";
+                format = XbxSceneFormatPolicy.PspLevelFormat;
             }
             else if (isThps4PcDat)
             {
@@ -1368,6 +1368,8 @@ internal static class MeshConverterTabFileScanner
                                 ? scene.Sectors.Sum(static sector => sector.Meshes.Length)
                                 : scene.Materials.Length),
                 Source = source,
+                HasSupportedLevelObjectCompanion = pspLevel is { Summary.DynamicObjectCount: > 0 }
+                                                     && PspRemixLevelObjectsSource.IsCandidate(source),
                 XbxHasSkinnedSectors = scene.Sectors.Any(static sector => sector.IsSkinned),
                 IsThawXenSkin = isThawXenSkin,
                 IsLaterXenSkin = isLaterXenSkin,

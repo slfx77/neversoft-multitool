@@ -191,7 +191,7 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsNdsGeometry => Format == "DS";
 
     /// <summary>A content-validated native PSP static-world container.</summary>
-    internal bool IsPspLevel => Format.StartsWith("PSP Level (", StringComparison.Ordinal);
+    internal bool IsPspLevel => XbxSceneFormatPolicy.IsPspLevel(Format);
 
     /// <summary>A whole DS level — a synthetic row over one model set, not one file.</summary>
     internal bool IsNdsLevel => Format == "DS Level";

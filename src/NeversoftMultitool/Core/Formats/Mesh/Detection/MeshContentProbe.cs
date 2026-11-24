@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
@@ -76,7 +77,7 @@ internal static class MeshContentProbe
                     ? route with
                     {
                         RequiresContentProbe = false,
-                        DisplayFormat = "PSP Level (static world; objects omitted)"
+                        DisplayFormat = XbxSceneFormatPolicy.PspLevelFormat
                     }
                     : MeshFileRoute.Rejected(
                         route.Suffix,
