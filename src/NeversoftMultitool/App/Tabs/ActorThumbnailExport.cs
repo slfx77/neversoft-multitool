@@ -3,7 +3,6 @@ using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Archives;
-using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using Slfx77.Multitool.Core.Assets;
@@ -94,7 +93,7 @@ internal static class ActorThumbnailExport
             {
                 var kind = MeshTypeDetector.DetectByName(name).Kind;
                 if (kind == MeshFileKind.None) cartridges.Add(path);
-                else if (kind == MeshFileKind.GbaModel && file.Length == GbaSkaterModel.CharacterRecordSize &&
+                else if (kind == MeshFileKind.GbaModel && file.Length is { } length && GbaMeshRows.IsRosterRecord(length) &&
                          GbaMeshRows.TryCreate(new FileSystemAssetSource(path), kind, path, file.Reference.Path) is { } row)
                     rows.Add(row);
             }

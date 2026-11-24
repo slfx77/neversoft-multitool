@@ -277,6 +277,15 @@ public static class GbaLevelCarver
                         rom.AsSpan(s3D[i].Offset, GbaS3DModel.HeaderSize).ToArray()));
                 }
 
+                foreach (var pro in GbaS3DProRoster.Read(rom))
+                {
+                    if (s3D.Any(model => model.Offset == pro.ModelOffset && model.Parts.Count > 1))
+                    {
+                        result.Add(($"models/{pro.Index:D2}_{Slug(pro.Name)}.chr.gba",
+                            rom.AsSpan(pro.RecordOffset, GbaS3DProRoster.RecordSize).ToArray()));
+                    }
+                }
+
                 result.Add(("models/" + RomEntryName, rom));
             }
 

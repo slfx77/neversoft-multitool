@@ -1,5 +1,6 @@
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
 using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
@@ -8,6 +9,24 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 public sealed class PsxSkaterPortraitTests
 {
+    [Theory]
+    [InlineData("steamr.psx", 4, true, true)]
+    [InlineData("steamr_f.psx", 4, true, true)]
+    [InlineData("steamr.psx", 3, true, false)]
+    [InlineData("steamr.psx", 4, false, false)]
+    [InlineData("items.psx", 4, true, false)]
+    public void CheckedPngOnlyAdmitsOriginalSkaterCandidates(string name, int revision, bool super, bool expected)
+    {
+        var file = new PsxMeshFile
+        {
+            Version = (ushort)revision, IsSuperModel = super, Objects = [], Meshes = [],
+            MeshNameHashes = [], TextureHashes = []
+        };
+        var document = NeversoftMultitool.Core.Formats.Mesh.Conversion.ModelDocument.CreateNative(name,
+            ModelSourceKind.Psx, new PsxNativeSource(file, _ => null, null));
+        Assert.Equal(expected, MeshGuiRenderPolicy.IsSkaterPngCandidate(document, name, false));
+    }
+
     [Theory]
     [InlineData(0, 0f)]
     [InlineData(1, 90f)]

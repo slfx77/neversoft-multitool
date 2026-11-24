@@ -235,8 +235,9 @@ public sealed class GbaS3DModelTests(TestPaths paths)
         using var temp = new TempDirectory();
         GbaLevelCarver.ExtractFiles(romPath, temp.Path);
         var models = Directory.GetFiles(Path.Combine(temp.Path, "models"), "*.chr.gba");
-        Assert.Equal(9, models.Length);
-        Assert.All(models, m => Assert.Equal(GbaS3DModel.HeaderSize, new FileInfo(m).Length));
+        Assert.Equal(26, models.Length);
+        Assert.Equal(9, models.Count(m => new FileInfo(m).Length == GbaS3DModel.HeaderSize));
+        Assert.Equal(17, models.Count(m => new FileInfo(m).Length == GbaS3DProRoster.RecordSize));
         Assert.Contains(models, m => Path.GetFileName(m) == "00_rider.chr.gba");
 
         var document = new MeshModelParser().Parse(new MeshImportRequest

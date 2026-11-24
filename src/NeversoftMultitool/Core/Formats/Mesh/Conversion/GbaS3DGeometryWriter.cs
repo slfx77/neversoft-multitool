@@ -23,29 +23,42 @@ internal static class GbaS3DGeometryWriter
 
     private const int StaticFrame = 0;
 
-    public static void Populate(
-        ModelDocument document, GbaS3DNativeSource native, GbaMorphTargets? morphTargets = null)
+    public static void Populate(ModelDocument document, GbaS3DNativeSource native)
     {
         var model = Locate(native);
-        var name = ModelName(model);
+        Populate(document, native, model, PoseOf(model, StaticFrame), null);
+    }
+
+    internal static void Populate(ModelDocument document, GbaS3DNativeSource native,
+        GbaS3DModel.ModelInfo model, Vector3[] pose, GbaMorphTargets? morphTargets)
+    {
+        var name = native.Pro?.Name ?? ModelName(model);
         var faces = GbaS3DModel.ReadFaces(model);
+        if (native.Pro is { } pro)
+        {
+            faces.RemoveAll(face => !pro.DrawsFace(face));
+        }
         var bases = PartBases(model);
-        var pose = PoseOf(model, StaticFrame);
         var normals = morphTargets == null ? null : AverageVertexNormals(faces, bases, pose);
 
-        // The rider's page: which pro a record is drawn as is runtime state, so
-        // the first pro is a STATED choice. Single-part models share no page.
+        var portrait = native.Pro is null ? null : GbaSkaterPortrait.Builder.ForS3DRider(model.Parts.Count);
         int? pageTexture = null;
-        if (model.Parts.Count > 1 && GbaS3DRiderTexturePage.TryBuildRider(native.Rom) is { } page)
+        if (model.Parts.Count > 1 && GbaS3DRiderTexturePage.TryBuildRider(native.Rom, native.ProIndex) is { } page)
         {
             document.Textures.Add(new ModelTexture
             {
-                Name = name + "_page",
+                Name = native.Pro is null ? name + "_page" : $"rider_{native.ProIndex:D2}_page",
                 PngBytes = ImageWriter.WritePngToMemory(GbaRiderPage.Size, GbaRiderPage.Size, page.ToRgba()),
                 WrapU = ModelTextureWrap.ClampToEdge,
-                WrapV = ModelTextureWrap.ClampToEdge
+                WrapV = ModelTextureWrap.ClampToEdge,
+                // The cartridge scanline loop copies one indexed texel per pixel from this 64-wide page.
+                NearestFilter = true
             });
             pageTexture = document.Textures.Count - 1;
+        }
+        else if (native.Pro is not null)
+        {
+            throw new InvalidDataException($"The cartridge does not provide a supported complete outfit and deck for {name}.");
         }
 
         var mesh = new ModelMesh { Name = name };
@@ -61,7 +74,9 @@ internal static class GbaS3DGeometryWriter
                 : new RenderMaterial
                 {
                     Name = $"{name}_m{group.Key:D3}",
-                    TextureIndex = pageTexture.Value
+                    TextureIndex = pageTexture.Value,
+                    AlphaMode = native.Pro is null ? ModelAlphaMode.Opaque : ModelAlphaMode.Mask,
+                    AlphaCutoff = 0.5f
                 });
 
             var vertices = new List<ModelVertex>();
@@ -69,7 +84,12 @@ internal static class GbaS3DGeometryWriter
             var sources = morphTargets == null ? null : new List<int>();
             foreach (var face in group)
             {
-                AppendFace(vertices, indices, sources, pose, normals, bases, face);
+                var firstVertex = vertices.Count;
+                AppendFace(vertices, indices, sources, pose, normals, bases, face, morphTargets);
+                if (vertices.Count > firstVertex)
+                {
+                    portrait?.Record(face.Part, face.V0, face.V1, face.V2, mesh.Primitives.Count, firstVertex);
+                }
             }
 
             ModelDocumentGeometryAdapter.AddPrimitive(
@@ -79,11 +99,23 @@ internal static class GbaS3DGeometryWriter
 
         ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh);
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
+        native.Portrait = portrait?.Build();
     }
 
     /// <summary>The model whose header this carved record is, located by content.</summary>
     internal static GbaS3DModel.ModelInfo Locate(GbaS3DNativeSource native)
     {
+        if (native.Pro is { } pro)
+        {
+            var rider = GbaS3DModel.TryReadAt(native.Rom, pro.ModelOffset);
+            if (rider is null || rider.Parts.Count < 2 ||
+                !native.Rom.AsSpan(pro.ModelOffset, GbaS3DModel.HeaderSize).SequenceEqual(native.Record))
+            {
+                throw new InvalidDataException("The roster's rider does not match its cartridge model header.");
+            }
+            return rider;
+        }
+
         return GbaS3DModel.FindModels(native.Rom).FirstOrDefault(model =>
                    native.Rom.AsSpan(model.Offset, GbaS3DModel.HeaderSize).SequenceEqual(native.Record))
                ?? throw new InvalidDataException("The record is not an S3D header of the companion ROM");
@@ -164,7 +196,7 @@ internal static class GbaS3DGeometryWriter
 
     private static void AppendFace(
         List<ModelVertex> vertices, List<int> indices, List<int>? sources,
-        Vector3[] pose, Vector3[]? normals, int[] bases, GbaS3DModel.Face face)
+        Vector3[] pose, Vector3[]? normals, int[] bases, GbaS3DModel.Face face, GbaMorphTargets? morphTargets)
     {
         var s0 = bases[face.Part] + face.V0;
         var s1 = bases[face.Part] + face.V1;
@@ -177,22 +209,26 @@ internal static class GbaS3DGeometryWriter
         var a = pose[s0];
         var b = pose[s1];
         var c = pose[s2];
+        // A face collapsed in a clip's first pose can open on the very next frame.
+        if (ModelDocumentGeometryAdapter.IsDegenerate(a, b, c) &&
+            (morphTargets == null || morphTargets.DeltasByTarget.All(delta =>
+                ModelDocumentGeometryAdapter.IsDegenerate(a + delta[s0], b + delta[s1], c + delta[s2]))))
+        {
+            return;
+        }
         var faceNormal = Vector3.Cross(b - a, c - a);
         faceNormal = faceNormal.LengthSquared() < 1e-12f ? Vector3.UnitY : Vector3.Normalize(faceNormal);
 
         var before = vertices.Count;
-        ModelDocumentGeometryAdapter.AddTriangle(vertices, indices,
-            new ModelVertex(a, normals?[s0] ?? faceNormal, Vector4.One, ToTexCoord(face.T0)),
-            new ModelVertex(b, normals?[s1] ?? faceNormal, Vector4.One, ToTexCoord(face.T1)),
-            new ModelVertex(c, normals?[s2] ?? faceNormal, Vector4.One, ToTexCoord(face.T2)));
-        if (sources == null || vertices.Count == before)
-        {
-            return;
-        }
-
-        sources.Add(s0);
-        sources.Add(s1);
-        sources.Add(s2);
+        vertices.Add(new ModelVertex(a, normals?[s0] ?? faceNormal, Vector4.One, ToTexCoord(face.T0)));
+        vertices.Add(new ModelVertex(b, normals?[s1] ?? faceNormal, Vector4.One, ToTexCoord(face.T1)));
+        vertices.Add(new ModelVertex(c, normals?[s2] ?? faceNormal, Vector4.One, ToTexCoord(face.T2)));
+        indices.Add(before);
+        indices.Add(before + 1);
+        indices.Add(before + 2);
+        sources?.Add(s0);
+        sources?.Add(s1);
+        sources?.Add(s2);
     }
 
     private static Vector3[] AverageVertexNormals(

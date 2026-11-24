@@ -36,8 +36,8 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///         THPS4 keep the material at byte 10 and a flag at 11. Indices are
 ///         <b>part-local</b> — each part's faces span exactly <c>[0, vertexCount-1]</c>,
 ///         29 parts of 29 — and the texels are the same 6.2 fixed point into a 64×64
-///         page. Byte 11 is zero on all 3,964 corpus faces; byte 10 is a small group
-///         field (13 values over 0..19) and is not decoded.
+///         page. The final u16 selects a bit of the player's outfit mask. Byte 11 is zero
+///         on all 3,964 corpus faces; byte 10 takes 13 observed values over 0..19.
 ///     </para>
 ///     <para>
 ///         <b>Geometry.</b> Static vertex blocks chain from the face bank's end,
@@ -63,12 +63,11 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///         too across its parts 5 and 6. It is parked: its translation is the same
 ///         <c>(-1,-3,0)</c> on 5,683 of 5,816 frames and moves only over the last five
 ///         clips (197-201, frames 5711-5815), where the skater is posed riding it.
-///         <b>Nothing in the file says when to draw it</b> — the frame header's fourth
+///         <b>The model header alone does not select the prop</b> — the frame header's fourth
 ///         byte is zero on every frame, and the rigid record's byte 7 is 15 inside the
 ///         cart's own clips exactly as it is outside them, so neither is a visibility
-///         gate. Per-part visibility is runtime state here as it is on PS1, so the
-///         export keeps the geometry and the cart overlaps the skater in the clips
-///         that leave it parked.
+///         gate. A raw model export includes the prop. Named roster exports apply the
+///         original player descriptor and outfit mask for the playable skater.
 ///     </para>
 ///     <para>
 ///         <b>Rotation is not applied.</b> The five bytes after each translation
@@ -115,13 +114,12 @@ public static class GbaS3DModel
         var models = new List<ModelInfo>();
         for (var offset = 0; offset + HeaderSize <= rom.Length; offset += 4)
         {
-            if (rom[offset] != (byte)'S' || rom[offset + 1] != (byte)'3'
-                                         || rom[offset + 2] != (byte)'D' || rom[offset + 3] != 0x0B)
+            if (rom[offset] != (byte)'S')
             {
                 continue;
             }
 
-            var model = TryClose(rom, offset);
+            var model = TryReadAt(rom, offset);
             if (model != null)
             {
                 models.Add(model);
@@ -216,9 +214,9 @@ public static class GbaS3DModel
         return [.. Enumerable.Range(clip.FrameStart, clip.FrameCount)];
     }
 
-    private static ModelInfo? TryClose(byte[] rom, int offset)
+    internal static ModelInfo? TryReadAt(byte[] rom, int offset)
     {
-        if (offset + HeaderSize > rom.Length)
+        if (offset < 0 || offset > rom.Length - HeaderSize || !rom.AsSpan(offset, 4).SequenceEqual("S3D\u000b"u8))
         {
             return null;
         }

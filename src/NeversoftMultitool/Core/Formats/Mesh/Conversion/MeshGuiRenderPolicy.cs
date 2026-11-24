@@ -1,4 +1,5 @@
 using System.Numerics;
+using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Rendering;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
@@ -8,6 +9,16 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 internal static class MeshGuiRenderPolicy
 {
+    /// <summary>Limits checked-row native PNG preparation to original skaters with an implemented full-body camera.</summary>
+    internal static bool IsSkaterPngCandidate(ModelDocument document, string fileName, bool namedThps3Skater) =>
+        document.NativeSource switch
+        {
+            PsxNativeSource { File: { Version: 4, IsSuperModel: true } } =>
+                PsxSkaterSelectPose.GetBankFileName(fileName) is not null,
+            RenderWareDffNativeSource => namedThps3Skater,
+            _ => GbaSkaterPortrait.FromSource(document.NativeSource) is not null
+        };
+
     /// <summary>Uses the published native idle for roster rows and keeps checked actors independently renderable.</summary>
     internal static bool CanRenderGif(bool selectedRoster, bool hasIdle, bool hasAnimatedCompatibilityPreview,
         int checkedCount, bool hasCheckedRoster) =>

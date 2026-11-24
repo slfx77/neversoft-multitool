@@ -480,9 +480,8 @@ public sealed class MeshModelParser : IModelParser
                   ?? throw new InvalidOperationException(
                       $"Missing '{GbaLevelCarver.RomEntryName}' companion — carved GBA characters " +
                       "must stay beside the ROM they were carved from");
-        // Three carts carve a .chr.gba, told apart by record length: THPS2's 0x4C
-        // roster record, THPS3's 0x14 rider-directory record, and THPS4's 8-byte
-        // model-directory record.
+        // Carved .chr.gba entries retain their generation's original directory,
+        // roster or model header. A named v11 pro also has to match its cartridge row.
         if (record.Length == GbaThps3RiderModel.DirectoryRecordSize)
         {
             return ParseGbaThps3Rider(request, record, rom);
@@ -493,7 +492,7 @@ public sealed class MeshModelParser : IModelParser
             return ParseGbaThps4Model(request, record, rom);
         }
 
-        if (record.Length == GbaS3DModel.HeaderSize)
+        if (record.Length is GbaS3DModel.HeaderSize or GbaS3DProRoster.RecordSize)
         {
             return ParseGbaS3DModel(request, record, rom);
         }
@@ -575,13 +574,19 @@ public sealed class MeshModelParser : IModelParser
     }
 
     /// <summary>
-    ///     A carved THUG / THUG2 / Sk8land model: its S3D header plus the ROM
-    ///     companion. This generation has no directory, so the header is the
-    ///     record and the writer re-locates the model by matching it.
+    ///     A THUG / THUG2 / Sk8land model or named pro. The original roster row
+    ///     supplies the pro's outfit selector and shared rider header in the ROM.
     /// </summary>
     private static ModelDocument ParseGbaS3DModel(MeshImportRequest request, byte[] record, byte[] rom)
     {
-        var native = new GbaS3DNativeSource(record, rom);
+        GbaS3DProRoster.Pro? pro = null;
+        if (record.Length == GbaS3DProRoster.RecordSize)
+        {
+            pro = GbaS3DProRoster.TryResolve(rom, record)
+                  ?? throw new InvalidDataException("The skater record does not belong to this cartridge's S3D roster.");
+            record = rom.AsSpan(pro.ModelOffset, GbaS3DModel.HeaderSize).ToArray();
+        }
+        var native = new GbaS3DNativeSource(record, rom) { Pro = pro };
         var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.GbaModel, native);
 
         var clip = request.GbaAnimationIndices is { Count: > 0 } selection ? selection[0] : -1;

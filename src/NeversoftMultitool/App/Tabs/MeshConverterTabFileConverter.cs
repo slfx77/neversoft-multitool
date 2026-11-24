@@ -96,6 +96,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="skaAnimations">Original clips selected for this model's native preview.</param>
     /// <param name="gbaInspectionLight">Optional model-space direction used to select authored GBA outfit shades.</param>
     /// <param name="thps3SourceRead">Observes the exact inputs the named skater importer uses to assemble the outfit.</param>
+    /// <param name="skaterPngOnly">Use native capture only for qualified full-body skaters when rendering checked PNGs.</param>
     /// <returns>Owned scene arrays and their original document, an encoded preview, or a native-only decline diagnostic.</returns>
     internal static MeshPreviewResult PreparePreview(MeshFileEntry entry,
         WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
@@ -106,13 +107,18 @@ internal static class MeshConverterTabFileConverter
         string? texturePath = null, string? ddxPath = null, string? ddmTexturePath = null,
         IReadOnlyList<(string Name, SkaAnimation Animation)>? skaAnimations = null,
         System.Numerics.Vector3? gbaInspectionLight = null,
-        CancellationToken cancellationToken = default, Action<string, byte[]>? thps3SourceRead = null)
+        CancellationToken cancellationToken = default, Action<string, byte[]>? thps3SourceRead = null,
+        bool skaterPngOnly = false)
     {
         var document = Parser.Parse(CreateImportRequest(entry, worldzoneTimeOfDay,
             MeshGuiCoordinateScalePolicy.Resolve(entry.IsPakWorldzone, worldzoneScale),
             visibilityOverrides, includeLevelObjects, xbxSkeletonSelection, includeCollisionOverlay,
             preparationSource, texturePath, ddxPath, ddmTexturePath, skaAnimations, cancellationToken, thps3SourceRead));
         cancellationToken.ThrowIfCancellationRequested();
+        if (skaterPngOnly)
+        {
+            preferNative = MeshGuiRenderPolicy.IsSkaterPngCandidate(document, entry.FileName, entry.IsThps3Skater);
+        }
         var groups = document.VisibilityGroups.ToArray();
         string? unsupportedReason = null;
         if (preferNativeWorld && document.SourceKind == ModelSourceKind.DdmPlacedLevel &&
@@ -184,7 +190,7 @@ internal static class MeshConverterTabFileConverter
                 return skater;
             }
         }
-        else if (preferNative && !entry.IsLevelContent && document.SourceKind == ModelSourceKind.Psx &&
+        else if (preferNative && !skaterPngOnly && !entry.IsLevelContent && document.SourceKind == ModelSourceKind.Psx &&
             GetNativeSourceIdentity(entry) is { } psxIdentity)
         {
             var revision = document.NativeSource is PsxNativeSource native ? native.File.Version : (ushort)0;
