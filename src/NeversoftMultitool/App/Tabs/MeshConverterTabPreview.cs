@@ -767,10 +767,12 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                             _nativeHost!.Visibility = Visibility.Visible;
                             _viewer.Visibility = Visibility.Collapsed;
                             var shown = await _native.TryShowAsync(_ => Task.FromResult<NativeScenePresentation?>(
-                                new NativeScenePresentation(scene, result, Frame)
+                                new NativeScenePresentation(scene, result, (bounds, aspect) => Frame(bounds, aspect, result.FacesPositiveZ))
                                 {
-                                    DrawRouteFactory = result.DrawRouteFactory,
+                                    DrawRouteFactory = result.InspectionDrawRoute(),
                                     ColorDomain = result.ColorDomain,
+                                    InitialLightDirection = DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
+                                        ? MeshPreviewLighting.SkaterKey : null,
                                     MapCoordinates = result.SourceDocument is { } original
                                         ? NativeSceneMapAdapter.Create(original.SourceKind, scene, scene.DefaultSceneIndex)
                                         : null
@@ -898,9 +900,10 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Uses shared finite framing with explicit NMT model-view orientation and navigation bounds.</summary>
-    private static CameraNavigationState Frame(Bounds3 bounds, float aspect)
+    private static CameraNavigationState Frame(Bounds3 bounds, float aspect, bool positiveZFront)
     {
-        var frame = CameraFraming.Perspective(bounds, new Vector3(0.45f, 0.28f, -0.85f), Vector3.UnitY,
+        var eye = positiveZFront ? new Vector3(-0.45f, 0.28f, 0.85f) : new Vector3(0.45f, 0.28f, -0.85f);
+        var frame = CameraFraming.Perspective(bounds, eye, Vector3.UnitY,
             MathF.PI / 3, aspect, minimumRadius: 0.01);
         var radius = Math.Max(bounds.Radius, 0.01);
         var distance = Vector3.Distance(frame.Pose.Position, bounds.Center);

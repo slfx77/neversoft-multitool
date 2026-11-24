@@ -65,6 +65,31 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
         }
     }
 
+    /// <summary>Reads the selected idle clip once and includes the same bytes and source location in the tile identity.</summary>
+    internal byte[] ReadAnimation(AssetSource animation)
+    {
+        ArgumentNullException.ThrowIfNull(animation);
+        EnsureReading();
+        try
+        {
+            using var stream = animation.OpenRead(_token);
+            var limit = Math.Min(MaximumPayloadBytes, MaximumTotalBytes - _readBytes);
+            if (stream.Length < 0 || stream.Length > limit)
+            {
+                throw new NotSupportedException("Animation exceeds the model thumbnail preparation budget.");
+            }
+            var bytes = new byte[checked((int)stream.Length)];
+            stream.ReadExactly(bytes);
+            Record("animation", animation.DisplayName, bytes);
+            return bytes;
+        }
+        catch
+        {
+            _readFailed = true;
+            throw;
+        }
+    }
+
     /// <summary>Records both present and missing exact-name companions using the reader's existing resolution rules.</summary>
     /// <param name="nameWithExtension">The exact DDM parser request, including .psx, .ddx, .lit, object or trigger companions.</param>
     /// <returns>The exact resolved array, or null when missing or ambiguous.</returns>

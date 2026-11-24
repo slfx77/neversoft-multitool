@@ -3,7 +3,8 @@
 namespace NeversoftMultitool.Rendering;
 
 /// <summary>Implements the existing compatibility renderer's unlit opaque PS1 packet arithmetic on native targets.</summary>
-/// <remarks>Packet colors interpolate in screen space; UVs retain the compatibility path's perspective interpolation.
+/// <remarks>Packet colors interpolate in screen space. PS1 v4 also interpolates texel addresses in screen space.
+/// The historical v3 compatibility profile retains its perspective-correct UVs.
 /// This does not qualify original-console rasterization, lighting, semi-transparency or animation.</remarks>
 internal static class PsxV3StaticShader
 {
@@ -16,6 +17,9 @@ internal static class PsxV3StaticShader
             uint InspectionFaces;
             uint SurfaceFlags;
             float AlphaCutoff;
+        #ifdef PSX_INSPECTION_FILL
+            float4 ViewDirection;
+        #endif
         };
         Texture2D<float4> SourceTexture : register(t0);
         SamplerState SourceSampler : register(s0);
@@ -29,7 +33,14 @@ internal static class PsxV3StaticShader
         struct PixelInput
         {
             float4 Position : SV_Position;
+        #ifdef PSX_INSPECTION_FILL
+            float3 PosedPosition : TEXCOORD2;
+        #endif
+        #ifdef PSX_AFFINE_UV
+            noperspective float2 TexCoord : TEXCOORD0;
+        #else
             float2 TexCoord : TEXCOORD0;
+        #endif
             noperspective float4 PacketColor : COLOR1;
             nointerpolation float3 PrimitiveFlags : TEXCOORD1;
         };
@@ -37,6 +48,9 @@ internal static class PsxV3StaticShader
         {
             PixelInput output;
             output.Position = mul(float4(input.Position, 1), ViewProjection);
+        #ifdef PSX_INSPECTION_FILL
+            output.PosedPosition = input.Position;
+        #endif
             output.TexCoord = input.TexCoord;
             output.PacketColor = input.PacketColor;
             output.PrimitiveFlags = input.PrimitiveFlags;
@@ -67,8 +81,23 @@ internal static class PsxV3StaticShader
             if ((SurfaceFlags & 2u) != 0u) clip(texel.a - AlphaCutoff);
             return texel;
         }
+        #ifdef PSX_INSPECTION_FILL
+        float InspectionFill(float3 position)
+        {
+            // The source packet stream has no lighting normals. A geometric normal makes
+            // the fill respond to the camera while keeping the authored shading intact.
+            float3 normal = cross(ddx(position), ddy(position));
+            float3 towardEye = ViewDirection.xyz - position * ViewDirection.w;
+            float lengthProduct = dot(normal, normal) * dot(towardEye, towardEye);
+            float facing = saturate(abs(dot(normal, towardEye)) * rsqrt(max(lengthProduct, 1e-24)));
+            return 0.40 * facing;
+        }
+        #endif
         float4 PSColor(PixelInput input) : SV_Target
         {
+        #ifdef PSX_INSPECTION_FILL
+            float fill = InspectionFill(input.PosedPosition);
+        #endif
             float4 texel = SampleSurface(input);
             float3 packet8 = floor(saturate(input.PacketColor.rgb) * 255.0 + 0.0001);
             float dither = DitherValue(input.Position.xy);
@@ -83,6 +112,13 @@ internal static class PsxV3StaticShader
             {
                 display = Quantize5(packet8, input.PrimitiveFlags.y >= 0.5 ? dither : 0.0);
             }
+        #ifdef PSX_INSPECTION_FILL
+            // Add fill in proportion to the actual texel or untextured packet color.
+            // Black stays black, highlights retain their headroom, and coverage is untouched.
+            float3 surfaceColor = input.PrimitiveFlags.x >= 0.5 ? texel.rgb : packet8 / 255.0;
+            float headroom = 1.0 - max(display.r, max(display.g, display.b));
+            display += fill * headroom * surfaceColor;
+        #endif
             // Encoding occurs once, in Shared's fixed sRGB color target.
             return float4(ToLinear(display.r), ToLinear(display.g), ToLinear(display.b), 1);
         }

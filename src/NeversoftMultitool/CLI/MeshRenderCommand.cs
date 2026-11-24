@@ -3,7 +3,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 namespace NeversoftMultitool.CLI;
 
-/// <summary>Captures an admitted original static mesh or placed DDM through the same native renderer as the GUI.</summary>
+/// <summary>Captures original models, selected THPS3 animation poses and placed DDM levels through the GUI's native renderer.</summary>
 public static class MeshRenderCommand
 {
     internal const string UnsupportedPlatformMessage =

@@ -93,6 +93,9 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
     /// <summary>Gets immutable acknowledged lighting and scene identity; no native pixels or resources are borrowed.</summary>
     internal SceneCaptureState State { get; }
 
+    /// <summary>Places the command's studio light relative to each requested camera on a PS2 skater.</summary>
+    internal bool LightFromCamera { get; init; }
+
     /// <summary>Gets the original presented scene ordinal retained for every fresh native input.</summary>
     internal int SceneIndex => State.SceneIndex;
 

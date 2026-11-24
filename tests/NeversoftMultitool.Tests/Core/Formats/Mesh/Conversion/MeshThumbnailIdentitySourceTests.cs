@@ -46,6 +46,25 @@ public sealed class MeshThumbnailIdentitySourceTests
         Assert.NotEqual(first, CreateKey(source));
     }
 
+    /// <summary>Updating the idle or selecting another occurrence invalidates the thumbnail even if the skin stays identical.</summary>
+    [Fact]
+    public void IdleClipBytesAndLocationParticipateInTileIdentity()
+    {
+        ThumbnailCacheKey WithClip(string location, byte value)
+        {
+            using var clip = new DffThumbnailCompanionFixture { Name = location, Primary = [value] };
+            using var observed = new MeshThumbnailIdentitySource(new MeshThumbnailIdentityFixtureSource(),
+                TestContext.Current.CancellationToken);
+            Assert.Equal(clip.Primary, observed.ReadAnimation(clip));
+            observed.ReadBytes();
+            return Assert.IsType<ThumbnailCacheKey>(observed.Complete(DefaultReference(), "skater idle", 96));
+        }
+
+        var initial = WithClip("anims.pre::anims/skater_m/skater_m_Idle.ska", 1);
+        Assert.NotEqual(initial, WithClip("anims.pre::anims/skater_m/skater_m_Idle.ska", 2));
+        Assert.NotEqual(initial, WithClip("other.pre::anims/skater_m/skater_m_Idle.ska", 1));
+    }
+
     /// <summary>Absent and present-empty companions differ, allowing newly available companions to invalidate old artwork.</summary>
     /// <param name="companion">DDX, LIT or PSX companion whose availability changes.</param>
     [Theory]
