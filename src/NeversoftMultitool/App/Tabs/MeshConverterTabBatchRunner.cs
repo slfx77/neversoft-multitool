@@ -8,6 +8,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Rendering;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool;
@@ -312,11 +313,12 @@ internal sealed class MeshConverterTabBatchRunner(
         MeshFileEntry? visibilityEntry = null,
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
         bool includeLevelObjects = true,
-        bool includeCollisionOverlay = false)
+        bool includeCollisionOverlay = false,
+        SceneCaptureState? selectedSkaterState = null)
     {
         await RenderBatchAsync(entries, outputDir, size, azimuth, elevation, objectReview, null,
             worldzoneTimeOfDay, worldzoneScale, visibilityEntry, visibilityOverrides,
-            includeLevelObjects, includeCollisionOverlay);
+            includeLevelObjects, includeCollisionOverlay, selectedSkaterState);
     }
 
     /// <summary>Renders one already-built GLB (the loaded preview) to PNG(s).</summary>
@@ -417,6 +419,14 @@ internal sealed class MeshConverterTabBatchRunner(
         bool includeCollisionOverlay = false)
     {
         var skeletonSelection = entry.XbxSkeletonSelection;
+        if (entry.IsThps3Skater)
+        {
+            await RenderSingleAsync("Progress.MeshRenderingPng", "Status.MeshRenderFailed", "Status.MeshRenderCanceled",
+                "Status.MeshPng", (token, published) => MeshNativeRenderService.RenderSkaterEntryAsync(entry, outputDir,
+                    stem, size, azimuth, elevation, objectReview, null, published, token),
+                (operation, result) => TrySetPngSuccessStatus(operation, result, outputDir));
+            return;
+        }
         await RenderSingleAsync("Progress.MeshRenderingPng", "Status.MeshRenderFailed", "Status.MeshRenderCanceled",
             "Status.MeshPng", (token, onPublished) =>
             {
@@ -481,7 +491,8 @@ internal sealed class MeshConverterTabBatchRunner(
     private async Task RenderBatchAsync(IReadOnlyList<MeshFileEntry> entries, string outputDir, int size,
         float azimuth, float elevation, bool objectReview, int? gifFramesPerSecond,
         WorldzoneTimeOfDay worldzoneTimeOfDay, float worldzoneScale, MeshFileEntry? visibilityEntry,
-        IReadOnlyDictionary<string, bool>? visibilityOverrides, bool includeLevelObjects, bool includeCollisionOverlay)
+        IReadOnlyDictionary<string, bool>? visibilityOverrides, bool includeLevelObjects, bool includeCollisionOverlay,
+        SceneCaptureState? selectedSkaterState = null)
     {
         var inputFailure = captureInputFailure();
         entries = entries.ToArray();
@@ -498,9 +509,19 @@ internal sealed class MeshConverterTabBatchRunner(
         {
             var token = operation.Token;
             var outputPlan = entries.Count > 1 ? PlanBatchOutputs(entries, MeshBatchOutputNaming.RenderStem) : null;
-            handler = new MeshRenderBatchOperation(entries.Count, (entryIndex, cancellationToken, onPublished) =>
+            handler = MeshRenderBatchOperation.CreateAsync(entries.Count, async (entryIndex, cancellationToken, onPublished) =>
             {
                 var entry = entries[entryIndex];
+                var planned = outputPlan?[entryIndex];
+                var stem = planned?.Stem ?? MeshConverterTabFileScanner.StripCompoundExtension(entry.FileName);
+                if (!gifFramesPerSecond.HasValue && entry.IsThps3Skater)
+                {
+                    var directory = GetPlannedOutputDirectory(outputDir, planned?.Subdirectory ?? "");
+                    await MeshNativeRenderService.RenderSkaterEntryAsync(entry, directory, stem, size, azimuth, elevation,
+                        objectReview, ReferenceEquals(entry, visibilityEntry) ? selectedSkaterState : null,
+                        onPublished, cancellationToken).ConfigureAwait(false);
+                    return;
+                }
                 var (glb, _) = MeshConverterTabFileConverter.ConvertToGlbBytes(entry, worldzoneTimeOfDay,
                     worldzoneScale, ReferenceEquals(entry, visibilityEntry) ? visibilityOverrides : null,
                     includeLevelObjects, skeletons[entry], includeCollisionOverlay, cancellationToken);
@@ -508,8 +529,6 @@ internal sealed class MeshConverterTabBatchRunner(
                 {
                     return;
                 }
-                var planned = outputPlan?[entryIndex];
-                var stem = planned?.Stem ?? MeshConverterTabFileScanner.StripCompoundExtension(entry.FileName);
                 var entryOutputDir = planned is { } output
                     ? GetPlannedOutputDirectory(outputDir, output.Subdirectory)
                     : outputDir;

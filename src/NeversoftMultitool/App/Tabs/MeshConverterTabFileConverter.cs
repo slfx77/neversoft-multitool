@@ -95,6 +95,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="ddmTexturePath">Optional extracted DDM texture directory for original-file capture.</param>
     /// <param name="skaAnimations">Original clips selected for this model's native preview.</param>
     /// <param name="gbaInspectionLight">Optional model-space direction used to select authored GBA outfit shades.</param>
+    /// <param name="thps3SourceRead">Observes the exact inputs the named skater importer uses to assemble the outfit.</param>
     /// <returns>Owned scene arrays and their original document, an encoded preview, or a native-only decline diagnostic.</returns>
     internal static MeshPreviewResult PreparePreview(MeshFileEntry entry,
         WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
@@ -105,12 +106,12 @@ internal static class MeshConverterTabFileConverter
         string? texturePath = null, string? ddxPath = null, string? ddmTexturePath = null,
         IReadOnlyList<(string Name, SkaAnimation Animation)>? skaAnimations = null,
         System.Numerics.Vector3? gbaInspectionLight = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, Action<string, byte[]>? thps3SourceRead = null)
     {
         var document = Parser.Parse(CreateImportRequest(entry, worldzoneTimeOfDay,
             MeshGuiCoordinateScalePolicy.Resolve(entry.IsPakWorldzone, worldzoneScale),
             visibilityOverrides, includeLevelObjects, xbxSkeletonSelection, includeCollisionOverlay,
-            preparationSource, texturePath, ddxPath, ddmTexturePath, skaAnimations, cancellationToken));
+            preparationSource, texturePath, ddxPath, ddmTexturePath, skaAnimations, cancellationToken, thps3SourceRead));
         cancellationToken.ThrowIfCancellationRequested();
         var groups = document.VisibilityGroups.ToArray();
         string? unsupportedReason = null;
@@ -124,10 +125,10 @@ internal static class MeshConverterTabFileConverter
                 NativeWorldCandidate = true
             };
         }
-        if (preferNative && !entry.IsLevelContent && (entry.Format == "DDM" || entry.IsRwDff) &&
+        if (preferNative && !entry.IsLevelContent && (entry.Format == "DDM" || entry.IsRwDff || entry.IsThps3Skater) &&
             GetNativeSourceIdentity(entry) is { } sourceIdentity)
         {
-            var admitted = entry.IsRwDff
+            var admitted = entry.IsRwDff || entry.IsThps3Skater
                 ? DffSkinnedSceneAdapter.TryAdaptForNativePreview(document, sourceIdentity,
                     out var scene, out unsupportedReason, cancellationToken)
                 : DdmNeutralSceneAdapter.TryAdaptForNativePreview(document, sourceIdentity,
@@ -150,17 +151,22 @@ internal static class MeshConverterTabFileConverter
                 };
             }
         }
-        if (preferNative && entry.IsGbaModel && !entry.IsLevelContent &&
-            GetNativeSourceIdentity(entry) is { } gbaIdentity &&
-            GbaMorphSceneAdapter.TryAdaptRestForNativePreview(document, gbaIdentity,
-                out var gbaScene, out unsupportedReason, cancellationToken, inspectionLightDirection: gbaInspectionLight))
+        if (preferNative && (entry.IsGbaLevel || entry.IsGbaModel && !entry.IsLevelContent) &&
+            GetNativeSourceIdentity(entry) is { } gbaIdentity)
         {
-            return new MeshPreviewResult(null, document.TriangleCount, groups, null,
-                $"{entry.FormatDisplay} | {document.TriangleCount:N0} triangles")
+            var admitted = entry.IsGbaLevel
+                ? GbaLevelSceneAdapter.TryAdapt(document, gbaIdentity, out var gbaScene, out unsupportedReason, cancellationToken)
+                : GbaMorphSceneAdapter.TryAdaptRestForNativePreview(document, gbaIdentity, out gbaScene,
+                    out unsupportedReason, cancellationToken, inspectionLightDirection: gbaInspectionLight);
+            if (admitted)
             {
-                SharedScene = gbaScene,
-                SourceDocument = document
-            };
+                return new MeshPreviewResult(null, document.TriangleCount, groups, null,
+                    $"{entry.FormatDisplay} | {document.TriangleCount:N0} triangles")
+                {
+                    SharedScene = gbaScene,
+                    SourceDocument = document
+                };
+            }
         }
 #if WINDOWS_GUI
         if (preferNative && PsxSkaterPreview.IsCandidate(entry) && GetNativeSourceIdentity(entry) is { } skaterIdentity)
@@ -220,17 +226,19 @@ internal static class MeshConverterTabFileConverter
     /// <exception cref="ArgumentException">An archive row does not belong to its retained owner.</exception>
     internal static string? GetNativeSourceIdentity(MeshFileEntry entry)
     {
+        if (entry.ScannedSkaterIdentity is { } skaterIdentity) return skaterIdentity;
+        var suffix = entry.Thps3SkaterId is { } id ? "::skater/" + id : string.Empty;
         if (entry.Source is ArchiveAssetSource archive && entry.SourceLifetime is { } owner)
         {
             var reference = owner.GetReference(archive);
-            return $"{reference.SourceId}::{reference.OccurrenceId}::{reference.Path}";
+            return $"{reference.SourceId}::{reference.OccurrenceId}::{reference.Path}{suffix}";
         }
         if (entry.Source is ArchiveAssetSource captured && entry.NativeArchiveInput is { } input)
         {
             var reference = input.GetReference(captured);
-            return $"{reference.SourceId}::{reference.OccurrenceId}::{reference.Path}";
+            return $"{reference.SourceId}::{reference.OccurrenceId}::{reference.Path}{suffix}";
         }
-        return entry.Source.FileSystemPath is { } path ? Path.GetFullPath(path) : null;
+        return entry.Source.FileSystemPath is { } path ? Path.GetFullPath(path) + suffix : null;
     }
 
     /// <summary>Parses the retained selected source and invokes the original portable writers with captured GUI options.</summary>
@@ -301,6 +309,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="cancellationToken">Cancels parsing.</param>
     /// <param name="preparationSource">Optional observer of the same primary and companion reads; null uses the original source.</param>
     /// <param name="skaAnimations">Original clips passed to the model parser.</param>
+    /// <param name="thps3SourceRead">Optional observer for the named skater's original script, meshes and textures.</param>
     /// <returns>An import request preserving all existing defaults and source-specific choices.</returns>
     private static MeshImportRequest CreateImportRequest(
         MeshFileEntry entry,
@@ -313,7 +322,7 @@ internal static class MeshConverterTabFileConverter
         AssetSource? preparationSource = null,
         string? texturePath = null, string? ddxPath = null, string? ddmTexturePath = null,
         IReadOnlyList<(string Name, SkaAnimation Animation)>? skaAnimations = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, Action<string, byte[]>? thps3SourceRead = null)
     {
         var preparedSkeleton = XbxPreparedSkeletonRequest.Create(
             entry.SupportsExplicitXbxSkeleton,
@@ -321,12 +330,14 @@ internal static class MeshConverterTabFileConverter
         return new MeshImportRequest
         {
             CancellationToken = cancellationToken,
-            Source = preparationSource ?? entry.Source,
+            Source = entry.IsThps3Skater ? entry.Source : preparationSource ?? entry.Source,
+            Thps3SkaterId = entry.Thps3SkaterId,
+            Thps3SourceRead = thps3SourceRead,
             TexturePath = texturePath,
             DdxPath = ddxPath,
             DdmTexturePath = ddmTexturePath,
             SkaAnimations = skaAnimations,
-            FileName = entry.FileName,
+            FileName = entry.IsThps3Skater ? entry.Source.EntryName : entry.FileName,
             OutputStem = GetOutputStem(entry),
             SourceKind = GetSourceKind(entry),
             Ps2SubFormat = entry.Ps2SubFormat,
@@ -377,7 +388,7 @@ internal static class MeshConverterTabFileConverter
             return ModelSourceKind.RenderWareBsp;
         }
 
-        if (entry.IsRwDff)
+        if (entry.IsRwDff || entry.IsThps3Skater)
         {
             return ModelSourceKind.RenderWareDff;
         }
@@ -422,6 +433,7 @@ internal static class MeshConverterTabFileConverter
 
     private static string GetOutputStem(MeshFileEntry entry)
     {
+        if (entry.Thps3SkaterId is { } skaterId) return skaterId;
         if (entry.IsN64Model)
         {
             return MeshTypeDetector.GetN64BundleStem(entry.FileName);

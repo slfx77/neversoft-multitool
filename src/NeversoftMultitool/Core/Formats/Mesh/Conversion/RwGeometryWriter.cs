@@ -20,23 +20,27 @@ internal static class RwGeometryWriter
     public static void PopulateRwDff(
         ModelDocument document,
         RwDffClump clump,
-        MeshNamedTextureResolver? textureProvider)
+        MeshNamedTextureResolver? textureProvider,
+        IReadOnlyList<RwGeometryTextures>? geometryTextures = null,
+        float modelScale = 1)
     {
         var materialMap = new Dictionary<(int Geometry, int Material), int>();
         for (var geometryIndex = 0; geometryIndex < clump.Geometries.Length; geometryIndex++)
         {
             var geometry = clump.Geometries[geometryIndex];
+            var owner = geometryTextures?[geometryIndex];
             for (var materialIndex = 0; materialIndex < geometry.Materials.Length; materialIndex++)
             {
                 materialMap[(geometryIndex, materialIndex)] =
-                    AddRwMaterial(document, geometry.Materials[materialIndex], textureProvider, false);
+                    AddRwMaterial(document, geometry.Materials[materialIndex], owner?.Resolve ?? textureProvider,
+                        false, owner?.NamePrefix, owner?.ColorOverride(geometry.Materials[materialIndex]));
             }
         }
 
         var skinnedAtomic = clump.Atomics.FirstOrDefault(a => a.SkinData != null);
         if (skinnedAtomic?.SkinData != null)
         {
-            PopulateRwDffSkinned(document, clump, skinnedAtomic.SkinData, materialMap);
+            PopulateRwDffSkinned(document, clump, clump.BaseHierarchySkin ?? skinnedAtomic.SkinData, materialMap, modelScale);
             ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
             return;
         }
@@ -120,7 +124,7 @@ internal static class RwGeometryWriter
         RwMaterial material,
         MeshNamedTextureResolver? textureProvider,
         bool forBsp,
-        string? textureNamePrefix = null)
+        string? textureNamePrefix = null, Vector4? colorOverride = null)
     {
         var renderMaterial = new RenderMaterial
         {
@@ -132,8 +136,8 @@ internal static class RwGeometryWriter
             material.IsAdditive,
             material.IsSubtractive,
             material.IsBlend,
-            material.TextureName));
-        ApplyRwMaterial(document, renderMaterial, material, textureProvider, forBsp, textureNamePrefix);
+            material.TextureName) { HasSkaterColorOverride = colorOverride.HasValue });
+        ApplyRwMaterial(document, renderMaterial, material, textureProvider, forBsp, textureNamePrefix, colorOverride);
         return ModelDocumentGeometryAdapter.AddMaterial(document, renderMaterial);
     }
 
@@ -143,9 +147,9 @@ internal static class RwGeometryWriter
         RwMaterial material,
         MeshNamedTextureResolver? textureProvider,
         bool forBsp,
-        string? textureNamePrefix = null)
+        string? textureNamePrefix = null, Vector4? colorOverride = null)
     {
-        renderMaterial.BaseColor = new Vector4(
+        renderMaterial.BaseColor = colorOverride ?? new Vector4(
             material.R / 255f,
             material.G / 255f,
             material.B / 255f,
@@ -189,7 +193,7 @@ internal static class RwGeometryWriter
 
         // DFF retains the GS fields as metadata, but its complete blend/depth state
         // is not represented here. Preserve texture-alpha classification until it is.
-        if (material.A < 255 || forBsp && material.IsBlend)
+        if (renderMaterial.BaseColor.W < 1f || forBsp && material.IsBlend)
         {
             renderMaterial.AlphaMode = ModelAlphaMode.Blend;
         }
@@ -207,10 +211,11 @@ internal static class RwGeometryWriter
         ModelDocument document,
         RwDffClump clump,
         RwSkinData skinRef,
-        Dictionary<(int Geometry, int Material), int> materialMap)
+        Dictionary<(int Geometry, int Material), int> materialMap,
+        float modelScale)
     {
         var skeletonIndex = document.Skeletons.Count;
-        document.Skeletons.Add(BuildRwDffSkeleton(skinRef));
+        document.Skeletons.Add(BuildRwDffSkeleton(skinRef, modelScale));
 
         var mesh = new ModelMesh { Name = "skinned_mesh" };
         foreach (var atomic in clump.Atomics)
@@ -227,10 +232,14 @@ internal static class RwGeometryWriter
             }
 
             var skin = atomic.SkinData ?? skinRef;
+            var partBind = clump.BaseHierarchySkin != null &&
+                !skin.Bones.Select(static bone => bone.InverseBindMatrix).SequenceEqual(
+                    skinRef.Bones.Select(static bone => bone.InverseBindMatrix))
+                ? skin.Bones.Select(static bone => bone.InverseBindMatrix).ToArray() : null;
             foreach (var group in geometry.Triangles.GroupBy(static tri => tri.MaterialIndex))
             {
                 AddRwDffSkinnedPrimitive(document, mesh, geometry, skin, atomic.GeometryIndex,
-                    group.Key, group, materialMap, skeletonIndex);
+                    group.Key, group, materialMap, skeletonIndex, partBind);
             }
         }
 
@@ -246,7 +255,8 @@ internal static class RwGeometryWriter
         int materialKey,
         IEnumerable<RwTriangle> triangles,
         Dictionary<(int Geometry, int Material), int> materialMap,
-        int skeletonIndex)
+        int skeletonIndex,
+        Matrix4x4[]? partBind)
     {
         var materialIndex = materialMap.TryGetValue((geometryIndex, materialKey), out var mapped)
             ? mapped
@@ -273,11 +283,12 @@ internal static class RwGeometryWriter
             new ModelSkinBinding
             {
                 SkeletonIndex = skeletonIndex,
+                InverseBindMatrices = partBind,
                 Influences = influences.ToArray()
             });
     }
 
-    private static ModelSkeleton BuildRwDffSkeleton(RwSkinData skin)
+    private static ModelSkeleton BuildRwDffSkeleton(RwSkinData skin, float modelScale)
     {
         var parentIndex = ReconstructRwDffParentChain(skin);
 
@@ -301,7 +312,7 @@ internal static class RwGeometryWriter
         var skeleton = new ModelSkeleton
         {
             Name = "skeleton",
-            RootTransform = RwDffZupToYupRotation
+            RootTransform = RwDffZupToYupRotation * Matrix4x4.CreateScale(modelScale)
         };
         for (var i = 0; i < skin.NumBones; i++)
         {

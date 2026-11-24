@@ -286,6 +286,8 @@
                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                 FontSize="12"
                 TextWrapping="Wrap"  loc:LiveText.Keys="Text=UI.SelectASkinnedCharacterToScanForAnimations" />
+              <Button x:Name="RosterIdleButton" Visibility="Collapsed" HorizontalAlignment="Left"
+                      Click="RosterIdleButton_Click" loc:LiveText.Keys="Content=Models.Animation.PlayGameplayIdle" />
               <Grid x:Name="AnimSourceRigControls"
                     RowSpacing="4"
                     ColumnSpacing="4"

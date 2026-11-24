@@ -60,6 +60,9 @@ public sealed class PsxSkaterPortraitTests
         var single = Assert.Single(MeshGuiRenderPolicy.ResolvePngViews(false, 80, 10, pose));
         Assert.Equal(80, single.Azimuth);
         Assert.Equal(10, single.Elevation);
+        var automatic = Assert.Single(MeshGuiRenderPolicy.ResolvePngViews(false, null, 10, pose));
+        var angleRadians = automatic.Azimuth * MathF.PI / 180;
+        Assert.True(Vector3.Dot(front, new Vector3(MathF.Cos(angleRadians), 0, -MathF.Sin(angleRadians))) > .999f);
     }
 
     [Theory]
@@ -71,6 +74,25 @@ public sealed class PsxSkaterPortraitTests
         Assert.False(PsxSkaterPortrait.TryFrame(pose, new Bounds3(Vector3.Zero, Vector3.One), 1,
             out var frame, TestContext.Current.CancellationToken));
         Assert.Null(frame);
+    }
+
+    [Theory]
+    [InlineData(90)]
+    [InlineData(-90)]
+    [InlineData(180)]
+    public void OpeningCameraFacesTheFirstClipPose(float degrees)
+    {
+        var rest = CreatePose(1, "pro_head", "pro_torso", Matrix4x4.Identity).Document;
+        var turn = Matrix4x4.CreateRotationY(degrees * MathF.PI / 180f);
+        var clip = new SceneAnimation("Character select", [], matrixTracks:
+            [new SceneMatrixTrack(2, [0, 1], [turn, Matrix4x4.Identity], SceneMatrixInterpolation.PreviousKey)], durationSeconds: 1);
+        var scene = new SharedModelDocument(rest.SourceFormat, rest.Name, rest.Scenes, rest.Nodes, rest.Meshes,
+            animations: [clip], skins: rest.Skins);
+        var camera = MeshGuiRenderPolicy.GetOpeningSkaterCamera(scene, TestContext.Current.CancellationToken);
+        Assert.NotNull(camera);
+        var front = Vector3.TransformNormal(Vector3.UnitZ, turn);
+        Assert.True(Vector3.Dot(-camera.Forward, front) > .95f);
+        Assert.True(camera.Position.Y > 0);
     }
 
     private static ScenePoseWorkspace CreatePose(int headSlot, string headName, string otherName, Matrix4x4 transform)

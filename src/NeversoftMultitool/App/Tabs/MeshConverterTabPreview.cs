@@ -85,12 +85,10 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Composes Shared world rendering in Levels while borrowing the same worker, source and fallback owner.</summary>
-    internal MeshConverterTabPreview(ModelViewerControl viewer, ContentControl host, ContentControl settings,
+    internal MeshConverterTabPreview(ModelViewerControl viewer, NativeScenePreview meshHost, ContentControl host, ContentControl settings,
         Direct3D12Graphics graphics, IWindowWorkflowServices window, Func<BrowserSnapshot?> snapshot,
-        Action<MeshFileEntry> navigateSource) : this(viewer)
+        Action<MeshFileEntry> navigateSource) : this(viewer, meshHost, graphics, window, snapshot, navigateSource)
     {
-        _snapshot = snapshot;
-        _navigateSource = navigateSource;
         _world = new NativeLevelPreview(host, settings, graphics, window, NavigateWorldSource);
         _world.PresentationFailed += OnWorldPresentationFailed;
     }
@@ -127,9 +125,27 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
 
     /// <summary>Whether the current published preview uses the shared world renderer.</summary>
     internal bool IsWorldPreview => _current is { Published: true, NativeShown: true, WorldSource: not null } request && IsCurrent(request);
+    internal bool IsNativeMeshPreview => _current is { Published: true, NativeShown: true, WorldSource: null } request && IsCurrent(request);
+
+    /// <summary>The presenter owns child visibility while it measures and adopts the prepared view.</summary>
+    internal bool IsAdoptingPresentation => _current is { Published: false, Result: not null } request &&
+        !request.Finished.Task.IsCompleted && IsCurrent(request);
 
     /// <summary>Reports current prepared content without requiring a compatibility encoding.</summary>
     public bool HasPreview => _current is { Published: true } request && IsCurrent(request);
+
+    internal bool ShowsCharacterSelect(MeshFileEntry entry) =>
+        _current is { Published: true, NativeShown: true, Result.HasPsxCharacterSelectPose: true } request &&
+        ReferenceEquals(request.Entry, entry) && IsCurrent(request);
+
+    /// <summary>Gets the gameplay idle from the currently displayed roster row without rescanning its QB source.</summary>
+    internal float? GetGameplayIdleDuration(MeshFileEntry entry) =>
+        entry.IsThps3Skater && _current is { Published: true, NativeShown: true, Result.SharedScene: { } scene } request &&
+        ReferenceEquals(request.Entry, entry) && IsCurrent(request) && DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene)
+            ? scene.Animations[0].DurationSeconds : null;
+
+    internal bool PlayGameplayIdle(MeshFileEntry entry) =>
+        GetGameplayIdleDuration(entry) is { } duration && _nativeHost?.View.Play(0, duration, loop: true) == true;
 
     /// <summary>Retains one exact ordinary native scene before an independent PNG action opens its destination picker.</summary>
     /// <param name="expectedEntry">The original selected occurrence captured by the export action.</param>
@@ -152,6 +168,26 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(expectedEntry);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         source = null;
+        if (!TryGetNativePngState(expectedEntry, out var result, out var state)) return false;
+        var document = result.SharedScene!;
+        source = new MeshNativePngCaptureSource(document, state, name, expectedEntry.SourceLifetime!.AcquireLease,
+            result.DrawRouteFactory, colorDomain: result.ColorDomain, animationSource: result.SourceDocument,
+            preparedSkater: result.HasPsxCharacterSelectPose ? result : null)
+        {
+            LightFromCamera = result.HasPsxCharacterSelectPose || DffPs2SkinSceneAdapter.UsesNativeRoute(document),
+            GbaPortrait = (result.SourceDocument?.NativeSource as GbaModelNativeSource)?.Portrait
+        };
+        return true;
+    }
+
+    internal SceneCaptureState? GetRosterPngState(MeshFileEntry entry) =>
+        entry.IsThps3Skater && TryGetNativePngState(entry, out _, out var state) ? state : null;
+
+    private bool TryGetNativePngState(MeshFileEntry expectedEntry,
+        [NotNullWhen(true)] out MeshPreviewResult? prepared, [NotNullWhen(true)] out SceneCaptureState? captured)
+    {
+        prepared = null;
+        captured = null;
         if (_current is not
             {
                 Published: true, NativeShown: true, IsLevel: false, WorldSource: null,
@@ -159,7 +195,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             } request || !IsCurrent(request) ||
             !ReferenceEquals(request.Entry, expectedEntry) || _native is null || _nativeHost is null ||
             request.Result is not { SharedScene: { } document, NativeWorldCandidate: false } result ||
-            expectedEntry.SourceLifetime is not { } originalSource || expectedEntry.IsLevelContent ||
+            expectedEntry.SourceLifetime is null || expectedEntry.IsLevelContent ||
             MeshGuiRenderPolicy.RequiresEntryRebuild(expectedEntry.IsPakWorldzone,
                 expectedEntry.HasSupportedLevelObjectCompanion, expectedEntry.SupportsExplicitXbxSkeleton,
                 expectedEntry.HasSupportedCollisionOverlayCompanion))
@@ -168,7 +204,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         }
 
         var surfaceClock = PsxNativeColourPulse.HasPresentationClock(document);
-        var dffAnimation = expectedEntry.IsRwDff && result.SourceDocument?.NativeSource is
+        var dffAnimation = (expectedEntry.IsRwDff || expectedEntry.IsThps3Skater) && result.SourceDocument?.NativeSource is
             RenderWareDffNativeSource { SkaAnimations.Count: > 0 };
         var animatedModel = dffAnimation || result.HasPsxCharacterSelectPose;
         if (document.Animations.Count != 0 && !surfaceClock && !animatedModel)
@@ -196,9 +232,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             return false;
         }
 
-        source = new MeshNativePngCaptureSource(document, captureState, name, originalSource.AcquireLease,
-            result.DrawRouteFactory, colorDomain: result.ColorDomain, animationSource: result.SourceDocument,
-            preparedSkater: result.HasPsxCharacterSelectPose ? result : null);
+        captured = captureState;
+        prepared = result;
         return true;
     }
 
@@ -771,18 +806,21 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                             _nativeHost!.Visibility = Visibility.Visible;
                             _viewer.Visibility = Visibility.Collapsed;
                             var shown = await _native.TryShowAsync(_ => Task.FromResult<NativeScenePresentation?>(
-                                new NativeScenePresentation(scene, result, (bounds, aspect) => Frame(bounds, aspect, result.FacesPositiveZ))
+                                new NativeScenePresentation(scene, result, (bounds, aspect) => Frame(bounds, aspect, result))
                                 {
                                     DrawRouteFactory = result.InspectionDrawRoute(),
                                     ColorDomain = result.ColorDomain,
                                     DisplayBlends = result.DisplayBlends,
-                                    InitialLightDirection = result.HasPsxCharacterSelectPose || DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
-                                        ? MeshPreviewLighting.SkaterKey : null,
+                                    InitialLightDirection = result.OpeningSkaterCamera is { } opening
+                                        ? MeshPreviewLighting.FromCamera(camera?.Camera.Pose ?? opening)
+                                        : result.HasPsxCharacterSelectPose || DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
+                                            ? MeshPreviewLighting.SkaterKey : null,
                                     MapCoordinates = result.SourceDocument is { } original
                                         ? NativeSceneMapAdapter.Create(original.SourceKind, scene, scene.DefaultSceneIndex)
                                         : null
                                 }), snapshot,
-                                preserveCamera, null, camera, request.Status, request.Lifetime.Token);
+                                preserveCamera, result.SourceDocument?.NativeSource is GbaLevelNativeSource
+                                    ? (float?)request.WalkEyeHeight : null, camera, request.Status, request.Lifetime.Token);
                             RequireCurrent(request, token);
                             if (!shown)
                             {
@@ -905,9 +943,11 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Uses shared finite framing with explicit NMT model-view orientation and navigation bounds.</summary>
-    private static CameraNavigationState Frame(Bounds3 bounds, float aspect, bool positiveZFront)
+    private static CameraNavigationState Frame(Bounds3 bounds, float aspect, MeshPreviewResult result)
     {
-        var eye = positiveZFront ? new Vector3(-0.45f, 0.28f, 0.85f) : new Vector3(0.45f, 0.28f, -0.85f);
+        var eye = result.OpeningSkaterCamera is { } opening ? -opening.Forward :
+            result.SourceDocument?.NativeSource is GbaLevelNativeSource ? Vector3.One :
+            result.FacesPositiveZ ? new Vector3(-0.45f, 0.28f, 0.85f) : new Vector3(0.45f, 0.28f, -0.85f);
         var frame = CameraFraming.Perspective(bounds, eye, Vector3.UnitY,
             MathF.PI / 3, aspect, minimumRadius: 0.01);
         var radius = Math.Max(bounds.Radius, 0.01);
@@ -1266,7 +1306,17 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     private static MeshPreviewResult PrepareRequest(PreviewRequest request,
         Func<CancellationToken, MeshPreviewResult> prepare, CancellationToken token)
     {
-        try { return prepare(token); }
+        try
+        {
+            var result = prepare(token);
+            var gbaPortrait = (result.SourceDocument?.NativeSource as GbaModelNativeSource)?.Portrait;
+            if (result.OpeningSkaterCamera is null && result.SharedScene is { } scene &&
+                (result.HasPsxCharacterSelectPose || request.Entry.IsThps3Skater || gbaPortrait is not null ||
+                    DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene)) &&
+                MeshGuiRenderPolicy.GetOpeningSkaterCamera(scene, token, gbaPortrait) is { } camera)
+                return result with { OpeningSkaterCamera = camera };
+            return result;
+        }
         catch (Exception error)
         {
             request.PreparationRetirement = DdxCompanionTextureCache.GetRetirement(error);

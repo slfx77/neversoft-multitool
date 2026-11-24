@@ -32,6 +32,8 @@ internal static class GbaLevelEntityMarkers
     /// <summary>Visibility-group id for the whole marker layer.</summary>
     public const string GroupId = "gba-level-entities";
 
+    internal const string MeshPrefix = "entity__";
+
     /// <summary>The marker's half-size in world units.</summary>
     private const double MarkerRadius = 0.35;
 
@@ -112,11 +114,11 @@ internal static class GbaLevelEntityMarkers
 
         foreach (var (category, buffers) in groups.OrderBy(g => g.Key, StringComparer.Ordinal))
         {
-            var name = "entity__" + category.Replace(' ', '_');
+            var name = MeshPrefix + category.Replace(' ', '_');
             var mesh = new ModelMesh { Name = name };
             ModelDocumentGeometryAdapter.AddPrimitive(
                 mesh, name, materialIndex, buffers.Vertices, buffers.Indices);
-            ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh);
+            ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh, includeInScene: enabled);
         }
 
         document.VisibilityGroups.Add(new ModelVisibilityGroup

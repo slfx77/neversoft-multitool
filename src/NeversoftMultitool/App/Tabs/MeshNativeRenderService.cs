@@ -57,7 +57,7 @@ internal static class MeshNativeRenderService
             cancellationToken.ThrowIfCancellationRequested();
             Directory.CreateDirectory(outputDirectory);
             var rendering = MeshNativePngRenderer.RenderOwnedAsync(pendingCapture, outputDirectory,
-                MeshConverterTabFileScanner.StripCompoundExtension(source.EntryName), options.Size,
+                MeshConverterTabFileScanner.StripCompoundExtension(pendingCapture.Name), options.Size,
                 options.Azimuth, options.Elevation, options.ObjectReview, onPublished, cancellationToken);
             pendingCapture = null; // RenderOwnedAsync now retires native capture before this source.
             await rendering.ConfigureAwait(false);
@@ -104,9 +104,9 @@ internal static class MeshNativeRenderService
             throw new ArgumentException("A retained archive input requires its original archive source.", nameof(archiveInput));
         }
         var kind = MeshTypeDetector.DetectByName(source.EntryName).Kind;
-        if (kind is not (MeshFileKind.Ddm or MeshFileKind.RenderWareDff or MeshFileKind.Psx or MeshFileKind.GbaModel))
+        if (options.SkaterId is null && kind is not (MeshFileKind.Ddm or MeshFileKind.RenderWareDff or MeshFileKind.Psx or MeshFileKind.GbaModel or MeshFileKind.GbaLevel))
         {
-            throw new NotSupportedException("Native PNG rendering supports selected DDM, DFF, PlayStation PSX and Game Boy Advance models.");
+            throw new NotSupportedException("Native PNG rendering supports selected DDM, DFF, PlayStation PSX and Game Boy Advance models and levels.");
         }
         if (options.TexturePath is not null && kind != MeshFileKind.RenderWareDff)
         {
@@ -116,15 +116,29 @@ internal static class MeshNativeRenderService
         {
             throw new NotSupportedException("--ddx and --textures apply only to DDM capture.");
         }
-        var entry = MeshConverterTabFileScanner.ScanFile(source, cancellationToken)
-            ?? throw new NotSupportedException("The original file or its required companions could not be admitted by the mesh scanner.");
+        var entry = options.SkaterId is { } id
+            ? Thps3SkaterRows.Read(source, source.EntryName, cancellationToken).SingleOrDefault(row =>
+                string.Equals(row.Thps3SkaterId, id, StringComparison.OrdinalIgnoreCase) &&
+                MeshRenderCommand.IsValidSkaterId(row.Thps3SkaterId)) ??
+                throw new InvalidDataException(CliHelp.Format(CliHelp.Catalog, "CLI.Console.MeshRender.UnknownSkaterId", id))
+            : MeshConverterTabFileScanner.ScanFile(source, cancellationToken) ??
+                throw new NotSupportedException("The original file or its required companions could not be admitted by the mesh scanner.");
         entry.NativeArchiveInput = archiveInput;
-        var placedDdm = kind == MeshFileKind.Ddm && entry.HasPlacedPsxCompanion;
-        if ((entry.IsLevelContent && !placedDdm) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
+        return await PrepareEntryAsync(entry, acquireSourceLease, options, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Prepares the original selected row, including its retained archive occurrence and gameplay outfit.</summary>
+    private static async Task<MeshNativePngCaptureSource> PrepareEntryAsync(MeshFileEntry entry,
+        Func<MediaInputLease> acquireSourceLease, MeshRenderOptions options, CancellationToken cancellationToken,
+        SceneCaptureState? presentedState = null)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var placedDdm = entry.HasPlacedPsxCompanion && MeshTypeDetector.DetectByName(entry.Source.EntryName).Kind == MeshFileKind.Ddm;
+        if ((entry.IsLevelContent && !placedDdm && !entry.IsGbaLevel) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
                 entry.HasSupportedLevelObjectCompanion, entry.SupportsExplicitXbxSkeleton,
                 entry.HasSupportedCollisionOverlayCompanion))
         {
-            throw new NotSupportedException("Native mesh capture accepts static models and admitted placed DDM; other level companions and rebuilt presentations are not admitted.");
+            throw new NotSupportedException("Native level capture supports placed DDM worlds and Game Boy Advance maps with registered artwork.");
         }
         var result = options.AnimationPath is not null
             ? PrepareAnimation(entry, options, cancellationToken)
@@ -141,7 +155,11 @@ internal static class MeshNativeRenderService
             throw new NotSupportedException(result.UnsupportedReason ??
                 "The original mesh is outside the currently admitted static native profile.");
         }
-        if (scene.Animations.Count != 0 && options.AnimationPath is null && !result.HasPsxCharacterSelectPose &&
+        var useGameplayIdle = entry.IsThps3Skater && options.AnimationPath is null;
+        if (useGameplayIdle && !DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene))
+            throw new NotSupportedException(CliHelp.Get("CLI.Console.MeshRender.MissingSkaterIdle"));
+        var hasDffPose = useGameplayIdle || options.AnimationPath is not null;
+        if (scene.Animations.Count != 0 && !hasDffPose && !result.HasPsxCharacterSelectPose &&
             !PsxNativeColourPulse.HasPresentationClock(scene))
         {
             throw new NotSupportedException("Native mesh PNG capture requires rest geometry or the admitted surface-color clock.");
@@ -157,49 +175,59 @@ internal static class MeshNativeRenderService
             CameraLens.Perspective(MathF.PI / 3, 0.01f, 10),
             sourceCoordinates ? DdmNativeSceneAdapter.Background(scene) ?? Vector3.Zero : Vector3.Zero,
             new Vector3(-0.4f, 0.8f, -0.6f), 0.75f, new Vector3(0.2f));
-        var state = new SceneCaptureState(scene.DefaultSceneIndex, options.Size, options.Size,
+        var clipTime = hasDffPose
+            ? options.ResolveDffPoseTime(scene.Animations.Count == 1 ? scene.Animations[0].DurationSeconds : null)
+            : result.HasPsxCharacterSelectPose ? PsxSkaterSelectPose.SampleTimeSeconds : 0;
+        var state = presentedState ?? new SceneCaptureState(scene.DefaultSceneIndex, options.Size, options.Size,
             appearance.Camera, appearance.Lens, appearance.Background, appearance.LightDirection,
             appearance.Ambient, appearance.LightIntensity, false,
-            options.AnimationPath is not null || result.HasPsxCharacterSelectPose ? 0 : null,
-            options.AnimationTimeSeconds ?? (result.HasPsxCharacterSelectPose ? PsxSkaterSelectPose.SampleTimeSeconds : 0), 0);
+            hasDffPose || result.HasPsxCharacterSelectPose ? 0 : null, clipTime, 0);
         cancellationToken.ThrowIfCancellationRequested();
-        return new MeshNativePngCaptureSource(scene, state, source.EntryName, acquireSourceLease,
+        return new MeshNativePngCaptureSource(scene, state, entry.Thps3SkaterId ?? entry.Source.EntryName, acquireSourceLease,
             sourceCoordinates ? () => new Rendering.DdmNativeSceneRoute(scene) :
                 options.ObjectReview ? result.InspectionDrawRoute() : result.DrawRouteFactory, sourceCoordinates,
             sourceCoordinates ? NativeSceneColorDomain.DisplaySrgbOpaque : result.ColorDomain,
             sourceCoordinates ? Rendering.DdmNativeSceneProgram.CreateSchedule(scene) : null,
             sourceCoordinates ? NativeSceneDepthFormat.D24UnormS8 : NativeSceneDepthFormat.D32Float,
             sourceCoordinates ? Rendering.DdmNativeSceneProgram.CreateTextures(scene) : null,
-            animationSource: options.AnimationPath is null ? null : result.SourceDocument,
+            animationSource: hasDffPose ? result.SourceDocument : null,
             preparedSkater: result.HasPsxCharacterSelectPose ? result : null)
         {
-            LightFromCamera = result.HasPsxCharacterSelectPose || DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
+            LightFromCamera = result.HasPsxCharacterSelectPose || DffPs2SkinSceneAdapter.UsesNativeRoute(scene),
+            GbaPortrait = (result.SourceDocument?.NativeSource as GbaModelNativeSource)?.Portrait
         };
+    }
+
+    /// <summary>Renders a GUI roster row from the retained install or archive, optionally at its displayed sample.</summary>
+    internal static async Task RenderSkaterEntryAsync(MeshFileEntry entry, string outputDirectory,
+        string stem, int size, float azimuth, float elevation, bool objectReview, SceneCaptureState? presentedState,
+        Action<string> onPublished, CancellationToken token)
+    {
+        if (!entry.IsThps3Skater || entry.SourceLifetime is null)
+            throw new InvalidOperationException("A retained skater roster row is required.");
+        var options = new MeshRenderOptions(entry.Source.DisplayName, outputDirectory, size, azimuth, elevation,
+            objectReview ? "object-review" : null, null, null, null) { SkaterId = entry.Thps3SkaterId };
+        // The GUI export workflow already holds the original scan lease through the picker, every render, and
+        // native retirement. The document owns its decoded arrays; a later scan cannot supply this row's inputs.
+        var source = await PrepareEntryAsync(entry, static () => MediaInputLease.Own(), options, token, presentedState)
+            .ConfigureAwait(false);
+        await MeshNativePngRenderer.RenderOwnedAsync(source, outputDirectory, stem, size, azimuth,
+            elevation, objectReview, onPublished, token).ConfigureAwait(false);
     }
 
     /// <summary>Parses an explicitly selected original clip and uses the GUI's exact DFF animation adapter.</summary>
     private static MeshPreviewResult PrepareAnimation(MeshFileEntry entry, MeshRenderOptions options, CancellationToken token)
     {
-        if (!entry.IsRwDff)
+        if (!entry.IsRwDff && !entry.IsThps3Skater)
         {
             throw new NotSupportedException("--animation currently requires a supported original THPS3 DFF skin.");
         }
         token.ThrowIfCancellationRequested();
         var animationPath = Path.GetFullPath(options.AnimationPath!);
         var animation = SkaFile.Parse(new FileSystemAssetSource(animationPath).ReadBytes());
-        var prepared = MeshConverterTabFileConverter.PreparePreview(entry, encodeCompatibility: false,
+        return MeshConverterTabFileConverter.PreparePreview(entry, encodeCompatibility: false,
             texturePath: options.TexturePath, skaAnimations: [(Path.GetFileNameWithoutExtension(animationPath), animation)],
             cancellationToken: token);
-        if (prepared.SharedScene is not { } scene)
-        {
-            throw new NotSupportedException(prepared.UnsupportedReason ?? "The original DFF has no native source identity.");
-        }
-        if (scene.Animations.Count != 1 || scene.Animations[0].DurationSeconds is not { } duration ||
-            (options.AnimationTimeSeconds ?? 0) > duration)
-        {
-            throw new ArgumentOutOfRangeException(nameof(options), "Animation time must be within the authored clip duration.");
-        }
-        return prepared;
     }
 
     /// <summary>Composes the native world's exact placements while the command retains the final original-input root.</summary>

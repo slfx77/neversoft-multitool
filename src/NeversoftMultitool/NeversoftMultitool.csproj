@@ -105,6 +105,7 @@
   <ItemGroup>
 
     <Content Include="BlenderExporter\import_package.py" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="BlenderExporter\outfit_bindings.py" CopyToOutputDirectory="PreserveNewest" />
 
     <Content Include="BlenderExporter\LICENSE_NOTICE.txt" CopyToOutputDirectory="PreserveNewest" />
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 
+using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -79,5 +80,12 @@ public sealed class PsxSkaterSceneAdapterTests(TestPaths paths)
         var pose = evaluator.CreateWorkspace(0, token);
         evaluator.EvaluateClip(pose, 0, PsxSkaterSelectPose.SampleTimeSeconds, token);
         Assert.NotNull(ScenePoseBounds.Measure(pose, token));
+        var opening = MeshGuiRenderPolicy.GetOpeningSkaterCamera(scene, token);
+        Assert.NotNull(opening);
+        var head = skeleton.Bones.Select((bone, index) => (bone, index))
+            .Single(row => row.bone.Name.EndsWith("_head", StringComparison.OrdinalIgnoreCase)).index;
+        var direction = Vector3.TransformNormal(Vector3.UnitZ, pose.GetSkinMatrices(0).Span[head]);
+        var forward = Vector3.Normalize(new Vector3(direction.X, 0, direction.Z));
+        Assert.True(Vector3.Dot(-opening.Forward, forward) > .95f);
     }
 }

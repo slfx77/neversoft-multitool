@@ -50,7 +50,7 @@ public sealed class GbaLevelGrazedFaceTests(TestPaths paths)
 
     /// <summary>
     ///     Grazed faces are SEPARATED, never dropped: the level keeps every triangle
-    ///     it had, and still resolves to one material and one texture.
+    ///     it had, and every surface still resolves to the same artwork material and texture.
     /// </summary>
     [CorpusFact]
     public void GrazedFacesAreSplitOutWithoutChangingWhatTheLevelContains()
@@ -70,7 +70,7 @@ public sealed class GbaLevelGrazedFaceTests(TestPaths paths)
             var document = ModelDocument.CreateNative("L" + level, ModelSourceKind.GbaLevel, native);
             GbaLevelGeometryWriter.Populate(document, native);
 
-            Assert.Single(document.Materials);
+            Assert.Single(document.Materials, m => m.TextureIndex == 0);
             Assert.Single(document.Textures);
 
             var grazed = document.Meshes

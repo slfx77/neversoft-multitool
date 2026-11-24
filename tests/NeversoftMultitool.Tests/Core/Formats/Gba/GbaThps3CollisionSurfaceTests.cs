@@ -179,7 +179,7 @@ public sealed class GbaThps3CollisionSurfaceTests(TestPaths paths)
         // exactly and lets 60 undrawn quads go, as THPS2's does.
         Assert.Equal(21_550, GbaLevels.SurfaceTriangles(document));
         Assert.True(GbaLevels.RailTriangles(document) > 0);
-        Assert.Single(document.Materials);
+        Assert.Single(document.Materials, m => m.TextureIndex == 0);
         Assert.Single(document.Textures);
         Assert.True(document.Textures[0].PngBytes?.Length > 1_000);
 

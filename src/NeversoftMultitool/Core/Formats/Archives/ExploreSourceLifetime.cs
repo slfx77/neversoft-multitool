@@ -83,25 +83,30 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
 
     /// <summary>Opens a cartridge under the selected folder and retains its carved inputs for the catalog.</summary>
     internal ArchiveAssetBackend? OpenFolderGbaCartridge(string path, CancellationToken token)
+        => OpenFolderArchive(path, token, ".gba", ArchiveAssetType.Gba);
+
+    /// <summary>Retains a physical archive inside the selected directory, including its original entry identities.</summary>
+    internal ArchiveAssetBackend? OpenFolderArchive(string path, CancellationToken token, string extension,
+        params ArchiveAssetType[] admittedTypes)
     {
         EnsureScanning();
         token.ThrowIfCancellationRequested();
         if (Snapshot.Source is not FolderAssetSource folder)
-            throw new InvalidOperationException("A folder must be selected to open a cartridge from it.");
+            throw new InvalidOperationException("A folder must be selected to open an archive from it.");
         var fullPath = Path.GetFullPath(path);
         var relative = Path.GetRelativePath(new Uri(folder.Id).LocalPath, fullPath);
         // AssetReference enforces that this physical file is inside the selected folder.
         _ = new AssetReference(folder.Id, relative);
-        if (!Path.GetExtension(fullPath).Equals(".gba", StringComparison.OrdinalIgnoreCase)) return null;
+        if (!Path.GetExtension(fullPath).Equals(extension, StringComparison.OrdinalIgnoreCase)) return null;
         var backend = ArchiveAssetBackend.TryOpen(fullPath);
         if (backend is null) return null;
-        if (backend.Type != ArchiveAssetType.Gba)
+        if (!admittedTypes.Contains(backend.Type))
         {
             backend.FileSystem.Dispose();
             return null;
         }
         _nested.Add(backend.FileSystem);
-        // The same ROM opened by itself or through its install folder has the same entry identities.
+        // Opening the same file directly or from its install folder gives its entries the same identities.
         _fileSystems.Add(backend.FileSystem, new ExploreArchiveOccurrence(
             new ExploreArchiveEntryIndex(new Uri(fullPath).AbsoluteUri, backend.Entries)));
         token.ThrowIfCancellationRequested();
@@ -253,7 +258,7 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
         }
         _nested.Add(child);
         _fileSystems.Add(child, new ExploreArchiveOccurrence(
-            new ExploreArchiveEntryIndex(Snapshot.Source.Id, child.Entries), parent, parentOrdinal));
+            new ExploreArchiveEntryIndex(parent.Index.SourceId, child.Entries), parent, parentOrdinal));
     }
 
     /// <summary>Takes ownership of a scan resource that depends on this source or its nested archives.</summary>

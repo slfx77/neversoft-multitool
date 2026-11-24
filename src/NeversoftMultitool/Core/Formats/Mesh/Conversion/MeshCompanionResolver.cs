@@ -891,27 +891,24 @@ internal static class MeshCompanionResolver
     internal static (MeshNamedTextureResolver? Compatibility, IReadOnlyList<RwPs2NativeTexture> Native, string? Reason)
         BuildRwDffTextureProviders(AssetSource source, string fileName, string? explicitTexturePath, CancellationToken token)
     {
+        var (compatibility, original) = BuildRwTextureSources(source, fileName, explicitTexturePath, token);
+        if (original is null) return (compatibility, [], null);
+        var (textures, reason) = original.Decode(token);
+        return (compatibility, textures, reason);
+    }
+
+    /// <summary>Opens one original companion for compatibility pixels and optional, bounded native raster decoding.</summary>
+    internal static (MeshNamedTextureResolver? Compatibility, RwPs2TextureDictionary? Original)
+        BuildRwTextureSources(AssetSource source, string fileName, string? explicitTexturePath, CancellationToken token,
+            bool allowWorldMipmaps = false)
+    {
         token.ThrowIfCancellationRequested();
         var bytes = ReadRwTxdCompanion(source, fileName, explicitTexturePath);
         token.ThrowIfCancellationRequested();
-        if (bytes is null)
-        {
-            return (null, [], null);
-        }
+        if (bytes is null) return (null, null);
         var compatibility = BuildRwTxdTextureProvider(bytes);
         token.ThrowIfCancellationRequested();
-        try
-        {
-            return (compatibility, RwTxdFile.ParseNative(bytes, token), null);
-        }
-        catch (InvalidDataException error)
-        {
-            return (compatibility, [], error.Message);
-        }
-        catch (NotSupportedException error)
-        {
-            return (compatibility, [], error.Message);
-        }
+        return (compatibility, new RwPs2TextureDictionary(bytes, allowWorldMipmaps));
     }
 
     /// <summary>Reuses the existing same-name and explicit LOD dictionary search without decoding pixels.</summary>
@@ -937,7 +934,7 @@ internal static class MeshCompanionResolver
     }
 
     /// <summary>Builds the unchanged first-name compatibility lookup and its legacy normalized PNG projection.</summary>
-    private static MeshNamedTextureResolver? BuildRwTxdTextureProvider(byte[] texBytes)
+    internal static MeshNamedTextureResolver? BuildRwTxdTextureProvider(byte[] texBytes)
     {
         var txdResult = RwTxdFile.Parse(texBytes);
         if (!txdResult.Success)
@@ -1632,7 +1629,7 @@ internal static class MeshCompanionResolver
     ///     <see cref="ArchiveAssetSource" />'s unique remote-basename fallback;
     ///     inline collision identity must not use it.
     /// </summary>
-    private sealed class SameDirectoryArchiveAssetSource(ArchiveAssetSource source) : AssetSource
+    internal sealed class SameDirectoryArchiveAssetSource(ArchiveAssetSource source) : AssetSource
     {
         private readonly string _selectedDirectory = GetEntryDirectory(source.Entry);
 

@@ -9,7 +9,7 @@ namespace NeversoftMultitool;
 internal static class GbaMeshRows
 {
     internal static IEnumerable<MeshFileEntry> ScanFolderCartridges(IEnumerable<string> paths, string folder,
-        ExploreSourceLifetime owner, Action report, CancellationToken token)
+        ExploreSourceLifetime owner, Action report, CancellationToken token, bool namedSkatersOnly = false)
     {
         foreach (var path in paths)
         {
@@ -22,6 +22,8 @@ internal static class GbaMeshRows
                     token.ThrowIfCancellationRequested();
                     var kind = MeshTypeDetector.DetectByName(member.Name).Kind;
                     if (kind is not (MeshFileKind.GbaLevel or MeshFileKind.GbaModel)) continue;
+                    if (namedSkatersOnly && (kind != MeshFileKind.GbaModel || member.Size != GbaSkaterModel.CharacterRecordSize))
+                        continue;
                     var row = TryCreate(new ArchiveAssetSource(archive, member), kind,
                         $"{path}::{member.FullName}", $"{relativeRom}::{member.FullName}");
                     if (row is not null) yield return row;

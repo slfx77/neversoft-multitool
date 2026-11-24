@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Animation;
+using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Texture.RenderWare;
 using Slfx77.Multitool.Core.Models;
 using SharedDocument = Slfx77.Multitool.Core.Models.ModelDocument;
@@ -12,6 +13,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 internal static class DffPs2SkinSceneAdapter
 {
     private const string RouteMarker = "{\"neversoftPs2SkinSlot0\":1}";
+    internal const string SourceAlphaDecal = "{\"neversoftPs2SkinSourceOver\":true}";
     // The corresponding palette was sampled from the retail skater at this time.
     internal const double SkaterIdleThumbnailSeconds = 0.799999475479126;
 
@@ -63,10 +65,17 @@ internal static class DffPs2SkinSceneAdapter
         var samplers = new List<SceneSampler>();
         var imageIndices = new Dictionary<RwPs2NativeTexture, int>(ReferenceEqualityComparer.Instance);
         var materials = new List<SceneMaterial>(originals.Length);
+        var nativeMaterials = new int[originals.Length];
         for (var index = 0; index < originals.Length; index++)
         {
             token.ThrowIfCancellationRequested();
-            var original = originals[index];
+            if (source.Clump.IsMaskedOut(source.Clump.Geometries[originals[index].Geometry]))
+            {
+                nativeMaterials[index] = -1;
+                continue;
+            }
+            nativeMaterials[index] = materials.Count;
+            var original = originals[index].Material;
             SceneTextureBinding? binding = null;
             if (rasters[index] is { } raster)
             {
@@ -76,40 +85,44 @@ internal static class DffPs2SkinSceneAdapter
                     images.Add(ExpandImage(raster, token));
                     imageIndices.Add(raster, image);
                 }
-                var sampler = original.TextureSampler!;
+                // The skin draw reads TEX1 and CLAMP from the retained texture object at 25B1B4..25B230.
+                var sampler = new RwTextureSampler(raster.FilterAddressing);
                 var filter = sampler.FilterMode == 1 ? SceneTextureFilter.Nearest : SceneTextureFilter.Linear;
                 binding = new SceneTextureBinding(image, samplers.Count);
                 samplers.Add(new SceneSampler(sampler.AddressU == 1 ? SceneTextureWrap.Repeat : SceneTextureWrap.ClampToEdge,
                     sampler.AddressV == 1 ? SceneTextureWrap.Repeat : SceneTextureWrap.ClampToEdge, filter, filter));
             }
+            // The immediate skin bridge draws in BinMesh order with depth writes. Shared's
+            // transparent queue would sort the decals away from their authored submission slots.
+            var blend = DffPs2SkinBlend.MaterialExtras(original.NeversoftMaterial!.Slot0.GsAlpha);
             materials.Add(new SceneMaterial(document.Materials[index].Name,
-                new Vector4(original.R, original.G, original.B, original.A) / 255f, binding,
-                SceneAlphaMode.Opaque, doubleSided: true, unlit: true));
+                document.Materials[index].BaseColor, binding,
+                SceneAlphaMode.Opaque, doubleSided: true, unlit: true, extrasJson: blend));
         }
         var mesh = document.Meshes[0];
-        var primitives = new List<ScenePrimitive>(mesh.Primitives.Count);
+        var draws = new DffPs2SkinMeshes();
         foreach (var (primitiveIndex, indices) in orders![0])
         {
             token.ThrowIfCancellationRequested();
             var primitive = mesh.Primitives[primitiveIndex];
+            var prelit = source.Clump.Geometries[originals[primitive.MaterialIndex].Geometry].Colors != null;
             var vertices = new SceneVertex[primitive.Vertices.Length];
             for (var index = 0; index < vertices.Length; index++)
             {
                 token.ThrowIfCancellationRequested();
                 var vertex = primitive.Vertices[index];
-                // The selected non-prelit instancer writes FF000000, not the compatibility writer's white fallback.
-                vertices[index] = new SceneVertex(vertex.Position, vertex.Normal, new Vector4(0, 0, 0, 1), vertex.TexCoord);
+                // 26EBF0..26ECC0 copies authored RGBA when bit 0x08 is set and writes FF000000 otherwise.
+                var color = prelit ? vertex.Color : new Vector4(0, 0, 0, 1);
+                vertices[index] = new SceneVertex(vertex.Position, vertex.Normal, color, vertex.TexCoord);
             }
-            primitives.Add(new ScenePrimitive(primitive.Name, vertices, indices, primitive.MaterialIndex,
+            draws.Add(new ScenePrimitive(primitive.Name, vertices, indices, nativeMaterials[primitive.MaterialIndex],
                 SceneColorEncoding.UnsignedByteNormalized,
-                skinInfluences: DffSkinnedSceneAdapter.CopyInfluences(primitive.Skin!, token)));
+                skinInfluences: DffSkinnedSceneAdapter.CopyInfluences(primitive.Skin!, token)), primitive.Skin!.InverseBindMatrices);
         }
-        var meshNodes = document.Nodes.Select(static node =>
-            new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex)).ToArray();
-        var (nodes, scenes, skins) = DffSkinnedSceneAdapter.CreateHierarchy(document, meshNodes, NeutralSceneCopy.Scenes(document), token);
-        var result = new SharedDocument("DFF", document.Name, scenes, nodes, [new SceneMesh(mesh.Name, primitives)],
+        var (meshes, nodes, scenes, skins) = draws.Build(document, token);
+        var result = new SharedDocument("DFF", document.Name, scenes, nodes, meshes,
             materials, images, samplers, skins: skins,
-            animations: DffSkaAnimationAdmission.Copy(document, nodes.Length - document.Skeletons[0].Bones.Count, token),
+            animations: DffSkaAnimationAdmission.Copy(document, skins[0].JointNodeIndices[0], token),
             sourceIdentity: sourceIdentity, extrasJson: RouteMarker);
         SceneValidation.Validate(result, token);
         token.ThrowIfCancellationRequested();

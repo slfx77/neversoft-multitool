@@ -31,6 +31,7 @@ public static class CasCommand
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
+        command.Subcommands.Add(CasProfilesCommand.Create());
         command.SetAction((parseResult, cancellationToken) =>
         {
             using var localization = CliHelp.Use(catalog);

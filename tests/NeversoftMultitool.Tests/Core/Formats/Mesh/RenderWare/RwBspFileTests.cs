@@ -378,7 +378,7 @@ public sealed class RwBspFileTests(TestPaths paths)
         }
     }
 
-    private static byte[] BuildMinimalWorld()
+    internal static byte[] BuildMinimalWorld()
     {
         // WORLD payload = a 12-byte STRUCT header plus its required 52-byte body.
         var data = new byte[76];

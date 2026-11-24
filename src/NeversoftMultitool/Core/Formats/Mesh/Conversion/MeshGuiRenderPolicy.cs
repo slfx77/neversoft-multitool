@@ -1,24 +1,49 @@
+using System.Numerics;
 using NeversoftMultitool.Core.Rendering;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
+using SharedDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 internal static class MeshGuiRenderPolicy
 {
-    /// <summary>Single views use absolute orbit angles. Named review views use the skater's posed front when available.</summary>
+    /// <summary>Uses the skater's posed front for an automatic single view and as the origin of named review views.</summary>
     /// <param name="azimuth">The captured single-view azimuth.</param>
     /// <param name="elevation">The captured single-view elevation.</param>
     /// <param name="objectReview">Whether to reuse the existing five object-review views.</param>
-    /// <param name="skater">The admitted PlayStation skater's existing evaluated pose, when applicable.</param>
+    /// <param name="skater">The original skater's evaluated pose, when available.</param>
+    /// <param name="gbaPortrait">The cartridge's face landmarks when rendering a GBA skater.</param>
     /// <returns>The existing preset collection or one unnamed view, preserving current filename policy.</returns>
-    internal static IReadOnlyList<RenderView> ResolvePngViews(bool objectReview, float azimuth, float elevation,
-        ScenePoseWorkspace? skater = null)
+    internal static IReadOnlyList<RenderView> ResolvePngViews(bool objectReview, float? azimuth, float elevation,
+        ScenePoseWorkspace? skater = null, GbaSkaterPortrait? gbaPortrait = null)
     {
-        if (!objectReview) return [new RenderView("", azimuth, elevation)];
+        if (!objectReview && azimuth is { } explicitAngle) return [new RenderView("", explicitAngle, elevation)];
+        var facing = skater is null ? null : gbaPortrait?.FacingAzimuth(skater) ?? SkaterFacingAzimuth(skater);
+        if (!objectReview) return [new RenderView("", facing ?? -90f, elevation)];
         var views = GlbRenderPresets.ObjectReview;
-        if (skater == null || PsxSkaterPortrait.FacingAzimuth(skater) is not { } front) return views;
+        if (facing is not { } front)
+            return views;
         return views.Select(view => view with { Azimuth = view.Azimuth + front }).ToArray();
     }
+
+    /// <summary>Measures the posed face once, at the first frame played when the Models tab opens.</summary>
+    internal static CameraPose? GetOpeningSkaterCamera(SharedDocument scene, CancellationToken token,
+        GbaSkaterPortrait? gbaPortrait = null)
+    {
+        token.ThrowIfCancellationRequested();
+        var evaluator = ScenePoseEvaluator.CreateRetainingSourceGeometry(scene, cancellationToken: token);
+        var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, 256L * 1024 * 1024, token, maximumAnimationLayers: 1);
+        if (scene.Animations.Count == 0) evaluator.EvaluateRest(pose, token);
+        else evaluator.EvaluateClip(pose, 0, 0, token);
+        if ((gbaPortrait?.FacingAzimuth(pose) ?? SkaterFacingAzimuth(pose)) is not { } degrees) return null;
+        // PNG azimuth zero faces +X and -90 faces +Z. Keep the Models view slightly above the subject.
+        var azimuth = degrees * MathF.PI / 180f;
+        return CameraPose.LookAt(new Vector3(MathF.Cos(azimuth), 0.28f, -MathF.Sin(azimuth)), Vector3.Zero, Vector3.UnitY);
+    }
+
+    private static float? SkaterFacingAzimuth(ScenePoseWorkspace pose) =>
+        PsxSkaterPortrait.FacingAzimuth(pose) ?? DffPs2SkaterPortrait.FacingAzimuth(pose);
 
     public static bool IsSkeletonPreviewPending(
         bool hasPreviewEntry,

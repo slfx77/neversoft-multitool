@@ -62,6 +62,7 @@ internal static class NativeRenderMetadataJson
                 result["isSubtractive"] = rw.IsSubtractive;
                 result["isBlend"] = rw.IsBlend;
                 result["textureName"] = rw.TextureName;
+                if (rw.HasSkaterColorOverride) result["skaterColorOverride"] = true;
                 break;
             case PspGeMaterialRenderMetadata psp:
                 result["checksum"] = psp.Checksum;

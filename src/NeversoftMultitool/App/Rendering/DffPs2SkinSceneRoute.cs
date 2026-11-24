@@ -35,7 +35,7 @@ internal sealed class DffPs2SkinSceneRoute : IDirect3D12NativeSceneDrawRoute
             uint HasTexture;
             uint RepeatU;
             uint RepeatV;
-            uint Padding0;
+            uint BlendFactor;
             uint Padding1;
         };
         Texture2D<float4> SourceTexture : register(t0);
@@ -57,7 +57,7 @@ internal sealed class DffPs2SkinSceneRoute : IDirect3D12NativeSceneDrawRoute
             PixelInput output;
             output.Position = mul(float4(input.Position, 1), ViewProjection);
             float diffuse = max(0, dot(normalize(input.Normal), LightDirection.xyz)) * LightDirection.w;
-            // The admitted no-prelight profile starts at RGB zero. Lighting here belongs to the viewer.
+            // Prelit vertices start with authored RGB. Lighting here belongs to the viewer.
             precise float3 lit = min(255, max(0, (input.Color.rgb + Ambient.rgb + diffuse) * 255));
             precise float4 packet = float4(lit, input.Color.a * 255) * MaterialFactor;
             output.Color = trunc(packet);
@@ -117,9 +117,16 @@ internal sealed class DffPs2SkinSceneRoute : IDirect3D12NativeSceneDrawRoute
             value = min(255, max(0, trunc(value)));
             // The original TEST is GREATER with AREF zero and KEEP on failure, including inspection depth.
             if (value.a <= 0) discard;
-            return float4(value.rgb / 255, 1);
+            return value;
         }
-        float4 PSColor(PixelInput input) : SV_Target { return Surface(input); }
+        float4 PSColor(PixelInput input) : SV_Target { return float4(Surface(input).rgb / 255, 1); }
+        float4 PSDecal(PixelInput input) : SV_Target
+        {
+            float4 value = Surface(input);
+            // 0x44 uses filtered As. 0x64 uses FIX after testing the fragment's actual alpha.
+            float alpha = BlendFactor <= 128 ? (float)BlendFactor : value.a;
+            return float4(value.rgb / 255, alpha / 128);
+        }
         uint4 PSInspection(PixelInput input, uint primitiveId : SV_PrimitiveID, bool frontFace : SV_IsFrontFace) : SV_Target
         {
             Surface(input);
@@ -188,7 +195,8 @@ internal sealed class DffPs2SkinSceneRoute : IDirect3D12NativeSceneDrawRoute
         _thread = Environment.CurrentManagedThreadId;
         _samples = sampleCount;
         // Retain the owner before any fallible native creation so the host can retry failed cleanup.
-        _pipelines = new ShaderPipelineResources(context.Device, Variants * 2);
+        var hasDecals = _materials.Any(static material => material.Blended);
+        _pipelines = new ShaderPipelineResources(context.Device, Variants * (hasDecals ? 3 : 2));
         _pipelines.Initialize(new VersionedRootSignatureDescription(new RootSignatureDescription1(
             RootSignatureFlags.AllowInputAssemblerInputLayout,
             [
@@ -199,10 +207,13 @@ internal sealed class DffPs2SkinSceneRoute : IDirect3D12NativeSceneDrawRoute
         var vertex = ShaderCompiler.CompileSource(source, "VSMain", "vs_5_1");
         var color = ShaderCompiler.CompileSource(source, "PSColor", "ps_5_1");
         var inspection = ShaderCompiler.CompileSource(source, "PSInspection", "ps_5_1");
+        var decal = hasDecals ? ShaderCompiler.CompileSource(source, "PSDecal", "ps_5_1") : null;
         for (var variant = 0; variant < Variants; variant++)
         {
             _pipelines.CreateGraphics(variant, Pipeline(vertex, color, variant, sampleCount, false));
             _pipelines.CreateGraphics(variant + Variants, Pipeline(vertex, inspection, variant, 1, true));
+            if (decal is not null)
+                _pipelines.CreateGraphics(variant + Variants * 2, Pipeline(vertex, decal, variant, sampleCount, false, true));
         }
         _initialized = true;
     }
@@ -261,14 +272,30 @@ internal sealed class DffPs2SkinSceneRoute : IDirect3D12NativeSceneDrawRoute
         // Reconstruct the original material bytes before applying the retained VU packet constants.
         var factor = new Vector4(MathF.Round(color.X * 255) * rgbScale, MathF.Round(color.Y * 255) * rgbScale,
             MathF.Round(color.Z * 255) * rgbScale, MathF.Round(color.W * 255) * alphaScale);
-        return new MaterialState(factor, material.Texture is not null, sampler);
+        var blendFactor = DffPs2SkinBlend.FragmentAlpha;
+        var blended = material.ExtrasJson is not null;
+        if (material.ExtrasJson is { } extras && (!DffPs2SkinBlend.TryReadFactor(extras, out blendFactor) || material.Texture is null))
+            throw new InvalidDataException("Unrecognized PS2 skin material declaration.");
+        return new MaterialState(factor, material.Texture is not null, sampler, blended, blendFactor);
     }
 
-    private GraphicsPipelineStateDescription Pipeline(byte[] vertex, byte[] pixel, int variant, uint samples, bool inspection)
+    private GraphicsPipelineStateDescription Pipeline(byte[] vertex, byte[] pixel, int variant, uint samples,
+        bool inspection, bool decal = false)
     {
         var wireframe = (variant & 4) != 0;
         var blend = BlendDescription.Opaque;
-        blend.RenderTarget[0].BlendEnable = false;
+        blend.RenderTarget[0].BlendEnable = decal;
+        if (decal)
+        {
+            // The display-domain target preserves the authored equation and opaque capture alpha.
+            // DX12 UNorm blending can round differently from the GS integer right shift at filtered edges.
+            blend.RenderTarget[0].SourceBlend = Blend.SourceAlpha;
+            blend.RenderTarget[0].DestinationBlend = Blend.InverseSourceAlpha;
+            blend.RenderTarget[0].BlendOperation = BlendOperation.Add;
+            blend.RenderTarget[0].SourceBlendAlpha = Blend.Zero;
+            blend.RenderTarget[0].DestinationBlendAlpha = Blend.One;
+            blend.RenderTarget[0].BlendOperationAlpha = BlendOperation.Add;
+        }
         return new GraphicsPipelineStateDescription
         {
             RootSignature = _pipelines!.RootSignature,
@@ -323,7 +350,8 @@ internal sealed class DffPs2SkinSceneRoute : IDirect3D12NativeSceneDrawRoute
         var state = _materials[materialIndex];
         var variant = (context.WindingClockwise ? 1 : 0) | (material.DoubleSided ? 2 : 0) | (context.Wireframe ? 4 : 0);
         var commands = context.Commands;
-        commands.SetPipelineState(_pipelines!.GetPipeline(variant + (inspection ? Variants : 0)));
+        var group = inspection ? 1 : state.Blended ? 2 : 0;
+        commands.SetPipelineState(_pipelines!.GetPipeline(variant + group * Variants));
         commands.SetGraphicsRootSignature(_pipelines.RootSignature);
         var m = context.ViewProjection;
         var factor = state.Factor;
@@ -346,7 +374,7 @@ internal sealed class DffPs2SkinSceneRoute : IDirect3D12NativeSceneDrawRoute
         commands.SetGraphicsRoot32BitConstant(0, state.HasTexture ? 1u : 0u, 31);
         commands.SetGraphicsRoot32BitConstant(0, state.Sampler.WrapU == SceneTextureWrap.Repeat ? 1u : 0u, 32);
         commands.SetGraphicsRoot32BitConstant(0, state.Sampler.WrapV == SceneTextureWrap.Repeat ? 1u : 0u, 33);
-        commands.SetGraphicsRoot32BitConstant(0, 0, 34);
+        commands.SetGraphicsRoot32BitConstant(0, state.BlendFactor, 34);
         commands.SetGraphicsRoot32BitConstant(0, 0, 35);
         // This view keeps decoded straight RGBA bytes, disables sRGB conversion and exposes only source level zero.
         context.BindBaseColorLevelZeroAndSampler(1, 2);
@@ -363,6 +391,6 @@ internal sealed class DffPs2SkinSceneRoute : IDirect3D12NativeSceneDrawRoute
         }
     }
 
-    private readonly record struct MaterialState(Vector4 Factor, bool HasTexture, SceneSampler Sampler);
+    private readonly record struct MaterialState(Vector4 Factor, bool HasTexture, SceneSampler Sampler, bool Blended, uint BlendFactor);
 }
 #endif

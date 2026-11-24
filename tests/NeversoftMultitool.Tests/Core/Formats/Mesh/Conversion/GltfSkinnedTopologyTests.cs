@@ -14,6 +14,38 @@ public sealed class GltfSkinnedTopologyTests
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
+    public void OutfitBindsExportAsDistinctSkinsOnTheSameJoints(int layout)
+    {
+        var document = CreateDocument(layout);
+        var mesh = document.Meshes[0];
+        var original = mesh.Primitives[0];
+        var alternate = Matrix4x4.CreateTranslation(.125f, 0, 0);
+        mesh.Primitives.Add(new ModelPrimitive
+        {
+            Name = "outfit",
+            MaterialIndex = original.MaterialIndex,
+            Vertices = original.Vertices,
+            Indices = [0, 1, 2],
+            Skin = new ModelSkinBinding
+            {
+                SkeletonIndex = 0,
+                Influences = original.Skin!.Influences,
+                InverseBindMatrices = [Matrix4x4.Identity, alternate, Matrix4x4.Identity]
+            }
+        });
+
+        var model = Export(document, 4);
+        Assert.Equal(2, model.LogicalSkins.Count);
+        var binds = model.LogicalSkins.Select(skin => skin.GetJoint(1)).ToArray();
+        Assert.Same(binds[0].Item1, binds[1].Item1);
+        Assert.Contains(binds, joint => joint.Item2 == Matrix4x4.Identity);
+        Assert.Contains(binds, joint => joint.Item2 == alternate);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
     public void BuildGlbBytes_CoincidentLocalVerticesKeepTopologyAttributesAndMaterialOrder(int layout)
     {
         var document = CreateDocument(layout);

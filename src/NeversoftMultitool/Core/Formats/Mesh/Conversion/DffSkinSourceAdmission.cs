@@ -17,8 +17,12 @@ internal static class DffSkinSourceAdmission
     internal static string? Check(ModelDocument document, RwDffClump clump, CancellationToken token,
         bool sourceCoordinateRoot = false)
     {
+        var scale = document.NativeSource is RenderWareDffNativeSource source ? source.ModelScale : 1;
+        if (!float.IsFinite(scale) || scale <= 0 ||
+            document.Skeletons[0].RootTransform != CoordinateRoot * Matrix4x4.CreateScale(scale))
+            return "The prepared skin root does not match the original model orientation and scale.";
         if (!AtomicFramesAreIdentity(clump, token) &&
-            !(sourceCoordinateRoot && AtomicFramesMatchPaletteRoot(clump, document.Skeletons[0], token)))
+            !(sourceCoordinateRoot && AtomicFramesMatchPaletteRoot(clump, token)))
         {
             return "Original DFF atomic frame transforms or unresolved ancestry retain compatibility.";
         }
@@ -41,6 +45,11 @@ internal static class DffSkinSourceAdmission
         // The specialized caller must still complete its separate material/program qualification.
         var allowedBoneFlags = sourceCoordinateRoot && clump is { SourceLibraryId: 0x310, FreshPs2Metadata: not null }
             ? 0x0B : 0x03;
+        var actor = sourceCoordinateRoot ? clump.BaseHierarchySkin : null;
+        if (actor != null && !PaletteMatches(document.Skeletons[0], actor, allowedBoneFlags, token))
+        {
+            return "The original actor hierarchy no longer matches the prepared rest skeleton.";
+        }
         foreach (var atomic in clump.Atomics)
         {
             token.ThrowIfCancellationRequested();
@@ -55,7 +64,8 @@ internal static class DffSkinSourceAdmission
             {
                 return "Incomplete original DFF skin arrays retain compatibility.";
             }
-            if (!PaletteMatches(document.Skeletons[0], skin, allowedBoneFlags, token))
+            if (actor == null ? !PaletteMatches(document.Skeletons[0], skin, allowedBoneFlags, token)
+                : !SharesActorJoints(actor, skin))
             {
                 return "Unresolved, singular or differing original DFF HAnim/inverse-bind palettes retain compatibility.";
             }
@@ -63,7 +73,9 @@ internal static class DffSkinSourceAdmission
             {
                 return "DFF weights outside the native renderer's unchanged four-slot domain retain compatibility.";
             }
-            if (!GeometryMatches(document.Meshes[0], geometry, skin, materialOffsets[atomic.GeometryIndex],
+            // A costume mask can remove an entire atomic (Glifberg's watch). It submits no corners or draws.
+            if (sourceCoordinateRoot && clump.IsMaskedOut(geometry)) continue;
+            if (!GeometryMatches(document.Meshes[0], geometry, skin, actor ?? skin, materialOffsets[atomic.GeometryIndex],
                 ref primitiveIndex, votes, token))
             {
                 return "Original DFF triangle/skin correspondence or skin-aware normal voting requires compatibility.";
@@ -79,9 +91,9 @@ internal static class DffSkinSourceAdmission
     /// <summary>Represents a fresh source's exact top-level coordinate frame once through the existing skin root.</summary>
     /// <remarks>Only this exact source matrix is supported: arbitrary transforms, parent chains and mixed atomic
     /// frames are not folded into the palette. Work is O(A), space O(1), with cancellation before each borrowed atomic.</remarks>
-    private static bool AtomicFramesMatchPaletteRoot(RwDffClump clump, ModelSkeleton skeleton, CancellationToken token)
+    private static bool AtomicFramesMatchPaletteRoot(RwDffClump clump, CancellationToken token)
     {
-        if (skeleton.RootTransform != CoordinateRoot || clump.Atomics.Length == 0)
+        if (clump.Atomics.Length == 0)
         {
             return false;
         }
@@ -90,7 +102,7 @@ internal static class DffSkinSourceAdmission
         {
             token.ThrowIfCancellationRequested();
             if (atomic is null || atomic.FrameIndex != firstFrame || (uint)firstFrame >= (uint)clump.Frames.Length ||
-                clump.Frames[firstFrame] is not { ParentIndex: -1 } frame || frame.LocalTransform != skeleton.RootTransform)
+                clump.Frames[firstFrame] is not { ParentIndex: -1 } frame || frame.LocalTransform != CoordinateRoot)
             {
                 return false;
             }
@@ -151,8 +163,7 @@ internal static class DffSkinSourceAdmission
     /// <summary>Verifies HAnim order and the existing bind construction without replacing singular matrices or source identities.</summary>
     private static bool PaletteMatches(ModelSkeleton skeleton, RwSkinData skin, int allowedBoneFlags, CancellationToken token)
     {
-        if (skeleton.BindMode != ModelSkeletonBindMode.Standard || skeleton.RootTransform != CoordinateRoot ||
-            skeleton.Bones.Count != skin.NumBones)
+        if (skeleton.BindMode != ModelSkeletonBindMode.Standard || skeleton.Bones.Count != skin.NumBones)
         {
             return false;
         }
@@ -166,8 +177,8 @@ internal static class DffSkinSourceAdmission
             var original = skin.Bones[index];
             var bone = skeleton.Bones[index];
             if (original.Index != index || (original.Flags & ~allowedBoneFlags) != 0 || !identities.Add(original.Id) ||
-                !FiniteAffine(original.InverseBindMatrix) || !Matrix4x4.Invert(original.InverseBindMatrix, out binds[index]) ||
-                !Finite(binds[index]) || bone.InverseBindMatrix != original.InverseBindMatrix ||
+                !RwSkinBindMatrix.FiniteAffine(original.InverseBindMatrix) || !Matrix4x4.Invert(original.InverseBindMatrix, out binds[index]) ||
+                !RwSkinBindMatrix.Finite(binds[index]) || bone.InverseBindMatrix != original.InverseBindMatrix ||
                 bone.ParentIndex != parent || bone.NativeChecksum != unchecked((uint)original.Id))
             {
                 return false;
@@ -183,7 +194,7 @@ internal static class DffSkinSourceAdmission
             }
             // The source format is padded 3x4 RwMatrix, not a perspective matrix. Match the writer's affine composition.
             local.M14 = local.M24 = local.M34 = 0; local.M44 = 1;
-            if (!FiniteAffine(local) || bone.LocalTransform != local)
+            if (!RwSkinBindMatrix.FiniteAffine(local) || bone.LocalTransform != local)
             {
                 return false;
             }
@@ -234,7 +245,7 @@ internal static class DffSkinSourceAdmission
     }
 
     /// <summary>Matches source triangles in the writer's material-occurrence order without dropping a corner or inventing weights.</summary>
-    private static bool GeometryMatches(ModelMesh mesh, RwGeometry geometry, RwSkinData skin, int materialOffset,
+    private static bool GeometryMatches(ModelMesh mesh, RwGeometry geometry, RwSkinData skin, RwSkinData actor, int materialOffset,
         ref int primitiveIndex, Dictionary<int, Dictionary<ModelVertex, ModelBoneInfluences>> materialVotes,
         CancellationToken token)
     {
@@ -250,7 +261,7 @@ internal static class DffSkinSourceAdmission
             var triangles = groups[group].ToArray();
             var material = materialOffset + groups[group].Key;
             if ((uint)groups[group].Key >= (uint)geometry.Materials.Length || primitive.MaterialIndex != material ||
-                primitive.Skin is not { SkeletonIndex: 0 } binding ||
+                primitive.Skin is not { SkeletonIndex: 0 } binding || !MatchesSourceBinds(binding, skin, actor) ||
                 primitive.Vertices.LongLength != triangles.LongLength * 3 ||
                 primitive.Indices.Length != primitive.Vertices.Length || binding.Influences.Length != primitive.Vertices.Length)
             {
@@ -307,16 +318,28 @@ internal static class DffSkinSourceAdmission
         return true;
     }
 
-    /// <summary>Checks the twelve semantic padded-RwMatrix values and the prepared affine border.</summary>
-#pragma warning disable S1244 // The affine border is exact source structure; a tolerance would admit perspective.
-    private static bool FiniteAffine(Matrix4x4 value) => Finite(value) &&
-        value.M14.Equals(0f) && value.M24.Equals(0f) && value.M34.Equals(0f) && value.M44.Equals(1f);
-#pragma warning restore S1244
+    private static bool SharesActorJoints(RwSkinData actor, RwSkinData part)
+    {
+        if (actor.NumBones != part.NumBones) return false;
+        for (var i = 0; i < part.NumBones; i++)
+        {
+            var joint = actor.Bones[i];
+            var bone = part.Bones[i];
+            if (joint.Id != bone.Id || joint.Index != bone.Index || joint.Flags != bone.Flags ||
+                !RwSkinBindMatrix.IsUsable(bone.InverseBindMatrix)) return false;
+        }
+        return true;
+    }
 
-    /// <summary>Rejects nonfinite inverse, bind and local values before they can reach native pose evaluation.</summary>
-    private static bool Finite(Matrix4x4 value) =>
-        float.IsFinite(value.M11) && float.IsFinite(value.M12) && float.IsFinite(value.M13) && float.IsFinite(value.M14) &&
-        float.IsFinite(value.M21) && float.IsFinite(value.M22) && float.IsFinite(value.M23) && float.IsFinite(value.M24) &&
-        float.IsFinite(value.M31) && float.IsFinite(value.M32) && float.IsFinite(value.M33) && float.IsFinite(value.M34) &&
-        float.IsFinite(value.M41) && float.IsFinite(value.M42) && float.IsFinite(value.M43) && float.IsFinite(value.M44);
+    private static bool MatchesSourceBinds(ModelSkinBinding binding, RwSkinData skin, RwSkinData actor)
+    {
+        var matrices = binding.InverseBindMatrices;
+        if (matrices != null && matrices.Length != skin.NumBones) return false;
+        for (var i = 0; i < skin.NumBones; i++)
+        {
+            var prepared = matrices == null ? actor.Bones[i].InverseBindMatrix : matrices[i];
+            if (skin.Bones[i].InverseBindMatrix != prepared) return false;
+        }
+        return true;
+    }
 }

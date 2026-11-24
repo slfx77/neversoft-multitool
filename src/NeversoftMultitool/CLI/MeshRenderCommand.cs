@@ -1,5 +1,6 @@
 using System.CommandLine;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Video;
 
 namespace NeversoftMultitool.CLI;
 
@@ -41,10 +42,9 @@ public static class MeshRenderCommand
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.size.Help"),
             DefaultValueFactory = _ => 512
         };
-        var azimuth = new Option<float>("--azimuth")
+        var azimuth = new Option<float?>("--azimuth")
         {
-            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.azimuth.Help"),
-            DefaultValueFactory = _ => -90
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.azimuth.Help")
         };
         var elevation = new Option<float>("--elevation")
         {
@@ -71,6 +71,10 @@ public static class MeshRenderCommand
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.animation.Help")
         };
+        var skater = new Option<string?>("--skater")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.skater.Help")
+        };
         var time = new Option<float?>("--time")
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.time.Help")
@@ -88,6 +92,7 @@ public static class MeshRenderCommand
         command.Options.Add(ddx);
         command.Options.Add(textures);
         command.Options.Add(animation);
+        command.Options.Add(skater);
         command.Options.Add(time);
         command.SetAction(async (parsed, token) =>
         {
@@ -98,6 +103,7 @@ public static class MeshRenderCommand
                 parsed.GetValue(texture), parsed.GetValue(ddx), parsed.GetValue(textures))
             {
                 EntryPath = parsed.GetValue(entry),
+                SkaterId = parsed.GetValue(skater),
                 AnimationPath = parsed.GetValue(animation),
                 AnimationTimeSeconds = parsed.GetValue(time)
             }, render, output, token)
@@ -162,16 +168,23 @@ public static class MeshRenderCommand
 
     internal static void Validate(MeshRenderOptions options)
     {
-        if (options.EntryPath is { } entryPath)
+        var member = options.EntryPath is { } entryPath
+            ? MeshRenderArchiveInput.NormalizeEntryPath(entryPath, CliHelp.Catalog) : options.Input;
+        if (options.SkaterId is { } id)
         {
-            _ = MeshRenderArchiveInput.NormalizeEntryPath(entryPath, CliHelp.Catalog);
+            if (!IsValidSkaterId(id))
+                throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.InvalidSkaterId"), nameof(options));
+            if (!Path.GetFileName(member).Equals("skater_profile.qb", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.SkaterNeedsRoster"), nameof(options));
+            if (options.TexturePath is not null || options.DdxPath is not null || options.DdmTexturePath is not null)
+                throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.SkaterOwnsTextures"), nameof(options));
         }
         if (options.Size is < 16 or > 4096)
         {
             throw new ArgumentOutOfRangeException(nameof(options), CliHelp.Format(CliHelp.Catalog,
                 "CLI.Console.MeshRender.SizeMustBeBetween16And"));
         }
-        if (!float.IsFinite(options.Azimuth) || !float.IsFinite(options.Elevation))
+        if ((options.Azimuth is { } azimuth && !float.IsFinite(azimuth)) || !float.IsFinite(options.Elevation))
         {
             throw new ArgumentException(CliHelp.Format(CliHelp.Catalog,
                 "CLI.Console.MeshRender.AzimuthAndElevationMustBeFinite"), nameof(options));
@@ -182,7 +195,7 @@ public static class MeshRenderCommand
                 "CLI.Console.MeshRender.UnknownPresetSupportedObjectReview"), nameof(options));
         }
         if (options.AnimationTimeSeconds is { } time &&
-            (!float.IsFinite(time) || time < 0 || options.AnimationPath is null))
+            (!float.IsFinite(time) || time < 0 || options.AnimationPath is null && options.SkaterId is null))
         {
             throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.InvalidAnimationTime"), nameof(options));
         }
@@ -204,15 +217,32 @@ public static class MeshRenderCommand
             }
         }
     }
+
+    internal static bool IsValidSkaterId(string? id) =>
+        id is not null && VideoOutputStemPlanner.IsSafeOutputStem(id) &&
+        id.All(static c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
 }
 
 /// <summary>One immutable capture request; optional original SKA and time select a strict native DFF animation pose.</summary>
-internal sealed record MeshRenderOptions(string Input, string? Output, int Size, float Azimuth,
+internal sealed record MeshRenderOptions(string Input, string? Output, int Size, float? Azimuth,
     float Elevation, string? Preset, string? TexturePath, string? DdxPath, string? DdmTexturePath)
 {
     /// <summary>Exact archive-relative path, or null to retain loose-file input.</summary>
     internal string? EntryPath { get; init; }
+    internal string? SkaterId { get; init; }
     internal string? AnimationPath { get; init; }
     internal float? AnimationTimeSeconds { get; init; }
     internal bool ObjectReview => string.Equals(Preset, "object-review", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Samples the original registered roster idle at the gallery pose, or an explicit SKA at its start.</summary>
+    internal float ResolveDffPoseTime(double? duration)
+    {
+        var defaultTime = SkaterId is not null && AnimationPath is null ? (float)DffPs2SkinSceneAdapter.SkaterIdleThumbnailSeconds : 0;
+        var time = AnimationTimeSeconds ?? defaultTime;
+        if (duration is not { } end || !double.IsFinite(end) || !float.IsFinite(time) || time < 0 || time > end)
+        {
+            throw new ArgumentOutOfRangeException(nameof(AnimationTimeSeconds), CliHelp.Get("CLI.Console.MeshRender.TimeOutsideClip"));
+        }
+        return time;
+    }
 }

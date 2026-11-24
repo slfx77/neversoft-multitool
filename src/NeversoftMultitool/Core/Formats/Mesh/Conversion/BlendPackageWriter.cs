@@ -21,7 +21,7 @@ internal static class BlendPackageWriter
 
         foreach (var primitive in document.Meshes.SelectMany(static mesh => mesh.Primitives))
         {
-            ValidateCompleteTriangleIndices(primitive);
+            ValidatePrimitive(primitive);
         }
 
         // New joint-local bindings fail before opening the ZIP or writing any
@@ -58,13 +58,18 @@ internal static class BlendPackageWriter
         JsonSerializer.Serialize(manifestStream, manifest, BlendPackageManifest.TypeInfo);
     }
 
-    private static void ValidateCompleteTriangleIndices(ModelPrimitive primitive)
+    private static void ValidatePrimitive(ModelPrimitive primitive)
     {
         if (primitive.Indices.Length % 3 != 0)
         {
             throw new InvalidDataException(
                 $"Mesh primitive '{primitive.Name}' has {primitive.Indices.Length} indices; " +
                 "triangle indices must contain complete triples.");
+        }
+        if (primitive.SecondaryTexCoords is { } coords && coords.Length != primitive.Vertices.Length)
+        {
+            throw new InvalidDataException(
+                $"Mesh primitive '{primitive.Name}' has {coords.Length} secondary UVs for {primitive.Vertices.Length} vertices.");
         }
     }
 
@@ -212,7 +217,8 @@ internal static class BlendPackageWriter
                     {
                         SkeletonIndex = primitive.Skin.SkeletonIndex,
                         InfluenceBuffer = skinPath,
-                        InfluenceCount = influences.Length
+                        InfluenceCount = influences.Length,
+                        InverseBindMatrices = primitive.Skin.InverseBindMatrices?.Select(ToArray).ToArray()
                     };
                 }
 
@@ -242,6 +248,7 @@ internal static class BlendPackageWriter
                     MaterialIndex = primitive.MaterialIndex,
                     VertexBuffer = vertexPath,
                     VertexCount = primitive.Vertices.Length,
+                    SecondaryTexCoordBuffer = WriteSecondaryTexCoords(archive, meshIndex, primitiveIndex, primitive.SecondaryTexCoords),
                     IndexBuffer = indexPath,
                     IndexCount = primitive.Indices.Length,
                     TriangleCount = primitive.TriangleCount,
@@ -396,6 +403,20 @@ internal static class BlendPackageWriter
         {
             writer.Write(index);
         }
+    }
+
+    private static string? WriteSecondaryTexCoords(ZipArchive archive, int meshIndex, int primitiveIndex, Vector2[]? coords)
+    {
+        if (coords is null) return null;
+        var path = $"buffers/mesh_{meshIndex:D4}_prim_{primitiveIndex:D4}.uv1.bin";
+        using var stream = archive.CreateEntry(path, CompressionLevel.Fastest).Open();
+        using var writer = new BinaryWriter(stream);
+        foreach (var uv in coords)
+        {
+            writer.Write(uv.X);
+            writer.Write(uv.Y);
+        }
+        return path;
     }
 
     private static List<BlendAnimationManifest> WriteAnimations(ModelDocument document, ZipArchive archive)

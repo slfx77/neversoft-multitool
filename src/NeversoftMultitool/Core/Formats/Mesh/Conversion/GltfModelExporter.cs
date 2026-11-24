@@ -813,8 +813,26 @@ public sealed class GltfModelExporter : IModelExporter
             return AddPsxOverbrightRigidMesh(scene, modelMesh, materials, worldTransform);
         }
 
-        var mesh =
-            new MeshBuilder<VertexPositionNormal, HighPrecisionVertexColor1Texture1, VertexEmpty>(modelMesh.Name);
+        if (!modelMesh.Primitives.Exists(static primitive => primitive.SecondaryTexCoords is not null))
+            return AddOrdinaryRigidMesh<HighPrecisionVertexColor1Texture1>(scene, modelMesh, materials, worldTransform);
+
+        // SharpGLTF chooses a vertex layout per mesh builder. Valid BSP worlds declare one
+        // consistent layout; salvaged primitives can have only UV0. Keep those adjacent runs
+        // separate so no primitive gains a fictitious second set or loses its source order.
+        var total = 0;
+        foreach (var run in RigidUvLayout.GetRuns(modelMesh))
+        {
+            total += run.Primitives[0].SecondaryTexCoords is null
+                ? AddOrdinaryRigidMesh<HighPrecisionVertexColor1Texture1>(scene, run, materials, worldTransform)
+                : AddOrdinaryRigidMesh<HighPrecisionVertexColor1Texture2>(scene, run, materials, worldTransform);
+        }
+        return total;
+    }
+
+    private static int AddOrdinaryRigidMesh<TMaterial>(SceneBuilder scene, ModelMesh modelMesh,
+        IReadOnlyList<MaterialBuilder> materials, Matrix4x4 worldTransform) where TMaterial : struct, IVertexMaterial
+    {
+        var mesh = new MeshBuilder<VertexPositionNormal, TMaterial, VertexEmpty>(modelMesh.Name);
         var totalTriangles = 0;
         foreach (var primitive in modelMesh.Primitives)
         {
@@ -998,33 +1016,42 @@ public sealed class GltfModelExporter : IModelExporter
         IReadOnlyList<MaterialBuilder> materials,
         IReadOnlyList<(NodeBuilder Node, Matrix4x4 InverseBindMatrix)[]> skeletonJoints)
     {
+        var triangles = 0;
+        foreach (var group in GltfSkinGroups.Create(modelMesh, skeletonJoints))
+        {
+            triangles += AddSkinGroup(scene, group.Mesh, materials, group.Joints);
+        }
+        return triangles;
+    }
+
+    private static int AddSkinGroup(SceneBuilder scene, ModelMesh modelMesh, IReadOnlyList<MaterialBuilder> materials,
+        (NodeBuilder Node, Matrix4x4 InverseBindMatrix)[] joints)
+    {
         if (HasTextureWibble(modelMesh))
         {
-            return AddPsxAnimatedSkinnedMesh(scene, modelMesh, materials, skeletonJoints);
+            return AddPsxAnimatedSkinnedMesh(scene, modelMesh, materials, joints);
         }
 
         if (HasPsxPacketColor(modelMesh) || HasOutOfRangeVertexColor(modelMesh) || HasColourPulse(modelMesh))
         {
-            return AddPsxOverbrightSkinnedMesh(scene, modelMesh, materials, skeletonJoints);
+            return AddPsxOverbrightSkinnedMesh(scene, modelMesh, materials, joints);
         }
 
         var mesh = new GltfSkinnedMeshBuilder<HighPrecisionVertexColor1Texture1>(modelMesh.Name);
         var totalTriangles = 0;
-        var skeletonIndex = -1;
         foreach (var primitive in modelMesh.Primitives)
         {
-            if (primitive.Skin is { } skin && (uint)skin.SkeletonIndex < (uint)skeletonJoints.Count)
+            if (primitive.Skin is { } skin)
             {
-                skeletonIndex = skin.SkeletonIndex;
                 var material = ResolveMaterial(primitive, materials);
                 var prim = mesh.UsePrimitive(material);
                 totalTriangles += AddSkinnedTriangles(mesh, prim, primitive, skin);
             }
         }
 
-        if (totalTriangles > 0 && skeletonIndex >= 0)
+        if (totalTriangles > 0)
         {
-            scene.AddSkinnedMesh(mesh, skeletonJoints[skeletonIndex]);
+            scene.AddSkinnedMesh(mesh, joints);
         }
 
         return totalTriangles;
@@ -1057,29 +1084,26 @@ public sealed class GltfModelExporter : IModelExporter
         SceneBuilder scene,
         ModelMesh modelMesh,
         IReadOnlyList<MaterialBuilder> materials,
-        IReadOnlyList<(NodeBuilder Node, Matrix4x4 InverseBindMatrix)[]> skeletonJoints)
+        (NodeBuilder Node, Matrix4x4 InverseBindMatrix)[] joints)
     {
         var mesh = new GltfSkinnedMeshBuilder<PsxAnimatedVertexColor1Texture1>(modelMesh.Name);
         var totalTriangles = 0;
-        var skeletonIndex = -1;
         foreach (var primitive in modelMesh.Primitives)
         {
-            if (primitive.Skin is not { } skin ||
-                (uint)skin.SkeletonIndex >= (uint)skeletonJoints.Count)
+            if (primitive.Skin is not { } skin)
             {
                 continue;
             }
 
-            skeletonIndex = skin.SkeletonIndex;
             var material = ResolveMaterial(primitive, materials);
             var prim = mesh.UsePrimitive(material);
             totalTriangles += AddPsxAnimatedSkinnedTriangles(mesh, prim, primitive, skin);
         }
 
         ApplyMeshExtras(mesh, modelMesh, true);
-        if (totalTriangles > 0 && skeletonIndex >= 0)
+        if (totalTriangles > 0)
         {
-            scene.AddSkinnedMesh(mesh, skeletonJoints[skeletonIndex]);
+            scene.AddSkinnedMesh(mesh, joints);
         }
 
         return totalTriangles;
@@ -1110,29 +1134,26 @@ public sealed class GltfModelExporter : IModelExporter
         SceneBuilder scene,
         ModelMesh modelMesh,
         IReadOnlyList<MaterialBuilder> materials,
-        IReadOnlyList<(NodeBuilder Node, Matrix4x4 InverseBindMatrix)[]> skeletonJoints)
+        (NodeBuilder Node, Matrix4x4 InverseBindMatrix)[] joints)
     {
         var mesh = new GltfSkinnedMeshBuilder<PsxOverbrightVertexColor1Texture1>(modelMesh.Name);
         var totalTriangles = 0;
-        var skeletonIndex = -1;
         foreach (var primitive in modelMesh.Primitives)
         {
-            if (primitive.Skin is not { } skin ||
-                (uint)skin.SkeletonIndex >= (uint)skeletonJoints.Count)
+            if (primitive.Skin is not { } skin)
             {
                 continue;
             }
 
-            skeletonIndex = skin.SkeletonIndex;
             var material = ResolveMaterial(primitive, materials);
             var prim = mesh.UsePrimitive(material);
             totalTriangles += AddPsxOverbrightSkinnedTriangles(mesh, prim, primitive, skin);
         }
 
         ApplyMeshExtras(mesh, modelMesh, true);
-        if (totalTriangles > 0 && skeletonIndex >= 0)
+        if (totalTriangles > 0)
         {
-            scene.AddSkinnedMesh(mesh, skeletonJoints[skeletonIndex]);
+            scene.AddSkinnedMesh(mesh, joints);
         }
 
         return totalTriangles;
@@ -1392,11 +1413,13 @@ public sealed class GltfModelExporter : IModelExporter
         };
     }
 
-    private static int AddTriangles(
-        PrimitiveBuilder<MaterialBuilder, VertexPositionNormal, HighPrecisionVertexColor1Texture1, VertexEmpty> prim,
-        ModelPrimitive primitive)
+    private static int AddTriangles<TMaterial>(
+        PrimitiveBuilder<MaterialBuilder, VertexPositionNormal, TMaterial, VertexEmpty> prim,
+        ModelPrimitive primitive) where TMaterial : struct, IVertexMaterial
     {
         ValidateCompleteTriangleIndices(primitive);
+        if (primitive.SecondaryTexCoords is { } uvs && uvs.Length != primitive.Vertices.Length)
+            throw new InvalidDataException($"Mesh primitive '{primitive.Name}' has an incomplete second UV set.");
         var triangles = 0;
         for (var i = 0; i + 2 < primitive.Indices.Length; i += 3)
         {
@@ -1411,9 +1434,9 @@ public sealed class GltfModelExporter : IModelExporter
             }
 
             prim.AddTriangle(
-                MakeVertex(primitive.Vertices[ia]),
-                MakeVertex(primitive.Vertices[ib]),
-                MakeVertex(primitive.Vertices[ic]));
+                RigidUvLayout.MakeVertex<TMaterial>(primitive, ia),
+                RigidUvLayout.MakeVertex<TMaterial>(primitive, ib),
+                RigidUvLayout.MakeVertex<TMaterial>(primitive, ic));
             triangles++;
         }
 

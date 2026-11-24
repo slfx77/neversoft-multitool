@@ -10,6 +10,10 @@ public sealed class RwBspWorld
     public required int FormatFlags { get; init; }
     public required int TotalTriangles { get; init; }
     public required int TotalVertices { get; init; }
+    internal int DeclaredSectorCount { get; init; }
+    internal bool HasIndependentMaterialTable { get; init; }
+    /// <summary>Original static WORLD callbacks for one admitted right-linked THPS3 sector chain.</summary>
+    internal RwBspStaticVisibility? StaticVisibility { get; init; }
     public required RwMaterial[] Materials { get; init; }
     public required RwBspSection[] Sections { get; init; }
 }

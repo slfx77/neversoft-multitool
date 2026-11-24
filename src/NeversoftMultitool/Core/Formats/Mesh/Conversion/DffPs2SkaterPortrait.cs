@@ -15,21 +15,20 @@ internal static class DffPs2SkaterPortrait
     {
         token.ThrowIfCancellationRequested();
         frame = null;
+        // Body surfaces share neck vertices with the head. Only use surfaces primarily bound to the head.
+        return HasSkaterHead(pose) && SkinnedPortraitSurface.TryFrame(pose, fullActor, aspect, HeadJoint, -Vector3.UnitY,
+            requireHeadMajority: true, out frame, token);
+    }
+
+    internal static float? FacingAzimuth(ScenePoseWorkspace pose) =>
+        HasSkaterHead(pose) ? SkinnedPortraitSurface.FacingAzimuth(pose, HeadJoint, -Vector3.UnitY) : null;
+
+    private static bool HasSkaterHead(ScenePoseWorkspace pose)
+    {
         var scene = pose.Document;
         if (!pose.HasPose || !DffPs2SkinSceneAdapter.UsesNativeRoute(scene) ||
-            scene.Skins.Count != 1 || scene.Skins[0].JointNodeIndices.Count != 29)
-        {
-            return false;
-        }
-
+            !DffPs2SkinMeshes.SharesActorJoints(scene) || scene.Skins[0].JointNodeIndices.Count != 29) return false;
         var joints = scene.Skins[0].JointNodeIndices;
-        if (!scene.Nodes[joints[8]].Children.Contains(joints[HeadJoint]))
-        {
-            return false;
-        }
-
-        // Body surfaces share neck vertices with the head. Only use surfaces primarily bound to the head.
-        return SkinnedPortraitSurface.TryFrame(pose, fullActor, aspect, HeadJoint, -Vector3.UnitY,
-            requireHeadMajority: true, out frame, token);
+        return scene.Nodes[joints[8]].Children.Contains(joints[HeadJoint]);
     }
 }

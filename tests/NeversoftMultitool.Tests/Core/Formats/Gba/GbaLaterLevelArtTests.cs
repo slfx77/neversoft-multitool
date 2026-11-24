@@ -234,6 +234,9 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
         Assert.Equal(expectedLevels + 1 + models + 1, carve.Count);
 
         var rendered = 0;
+        Level2DLayer[] expectedLayers = isThps4
+            ? [Level2DLayer.Art, Level2DLayer.CollisionHeightfield, Level2DLayer.CollisionOverArt]
+            : [Level2DLayer.Art, Level2DLayer.CollisionHeightfield];
         foreach (var (path, data) in carve)
         {
             if (path == GbaLevelCarver.RomEntryPath || path == "models/" + GbaLevelCarver.RomEntryName)
@@ -256,8 +259,11 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
 
             var source = GbaLevel2DSource.TryCreate(data, rom, Path.GetFileName(path));
             Assert.NotNull(source);
-            Assert.Equal(
-                [Level2DLayer.Art, Level2DLayer.CollisionHeightfield], source.Layers);
+            Assert.Equal(expectedLayers, source.Layers);
+            if (!isThps4)
+            {
+                Assert.Null(source.Render(Level2DLayer.CollisionOverArt));
+            }
             Assert.True(GbaLevelCarver.FindRecordOffset(rom, data) >= 0);
             if (source.Render(Level2DLayer.Art) != null
                 && source.Render(Level2DLayer.CollisionHeightfield) != null)

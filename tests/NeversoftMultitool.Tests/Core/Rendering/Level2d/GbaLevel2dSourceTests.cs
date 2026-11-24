@@ -61,6 +61,47 @@ public sealed class GbaLevel2DSourceTests(TestPaths paths)
         Assert.NotEqual(Sha(art.Value.Rgba), Sha(overlay.Value.Rgba));
     }
 
+    [CorpusTheory]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void RegisteredOverlayDrawsOnTheOriginalSurface(int game)
+    {
+        var path = paths.FindRetailThpsGbaRom(game);
+        Assert.SkipWhen(path is null, $"THPS{game} GBA cartridge unavailable.");
+        var rom = File.ReadAllBytes(path);
+        IGbaCollisionGrid? grid;
+        (double X, double Y)? origin;
+        byte[] record;
+        if (game == 3)
+        {
+            var level = GbaThps3LevelArt.FindLevels(rom)[0];
+            record = rom.AsSpan(level.LevelRecordOffset, GbaThps3LevelArt.LevelRecordStride).ToArray();
+            origin = GbaLevelArtProjection.TryReadThps3Origin(rom, level);
+            grid = GbaThps3CollisionSurface.TryLoad(rom, level);
+        }
+        else
+        {
+            var level = GbaLaterLevelArt.FindLevels(rom)[0];
+            record = rom.AsSpan(level.ArtRecordOffset, GbaLaterLevelArt.ArtRecordStride).ToArray();
+            origin = GbaLevelArtProjection.TryReadThps4Origin(rom, level);
+            grid = GbaLaterCollisionSurface.TryLoad(rom, level);
+        }
+        Assert.NotNull(origin);
+        Assert.NotNull(grid);
+        var source = GbaLevel2DSource.TryCreate(record, rom, "0_level.lvl.gba");
+        Assert.NotNull(source);
+        var art = source.Render(Level2DLayer.Art);
+        var overlay = source.Render(Level2DLayer.CollisionOverArt);
+        Assert.NotNull(art);
+        Assert.NotNull(overlay);
+        Assert.Equal((art.Value.Width, art.Value.Height), (overlay.Value.Width, overlay.Value.Height));
+        Assert.False(art.Value.Rgba.AsSpan().SequenceEqual(overlay.Value.Rgba));
+
+        // Independently bind the cartridge's grid and origin to the unmodified art, then compare every pixel.
+        GbaCollisionArtOverlay.Draw(rom, grid, origin.Value, art.Value.Width, art.Value.Height, art.Value.Rgba);
+        Assert.True(art.Value.Rgba.AsSpan().SequenceEqual(overlay.Value.Rgba));
+    }
+
     [CorpusFact]
     public void EveryCarvedLevelRendersEveryLayer()
     {

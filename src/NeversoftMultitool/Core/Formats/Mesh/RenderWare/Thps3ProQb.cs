@@ -1,0 +1,181 @@
+using NeversoftMultitool.Core.Formats.Qb;
+using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
+
+namespace NeversoftMultitool.Core.Formats.Mesh.RenderWare;
+
+/// <summary>Reads literal global values in the THPS3 appearance scripts without executing their functions.</summary>
+internal sealed class Thps3ProQb
+{
+    private readonly QbFile _file;
+    private readonly QbToken[] _tokens;
+    private readonly int[] _ends;
+    private readonly Dictionary<uint, int> _globals = [];
+    private readonly Dictionary<uint, int> _functions = [];
+
+    internal Thps3ProQb(QbFile file, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        _file = file;
+        _tokens = file.Tokens.Where(t => t.Type is not (QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber
+            or QbTokenType.ChecksumName or QbTokenType.Comma or QbTokenType.DebugInfo)).ToArray();
+        _ends = new int[_tokens.Length];
+        var opens = new Stack<int>();
+        var script = false;
+        for (var i = 0; i < _tokens.Length; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            var kind = _tokens[i].Type;
+            if (kind == QbTokenType.KeywordScript)
+            {
+                script = true;
+                if (i + 1 < _tokens.Length && _tokens[i + 1].Type == QbTokenType.Name)
+                    Index(_functions, _tokens[i + 1].NameChecksum, i);
+            }
+            if (script)
+            {
+                if (kind == QbTokenType.KeywordEndScript) script = false;
+                continue;
+            }
+            if (opens.Count == 0 && kind == QbTokenType.Name && i + 2 < _tokens.Length &&
+                _tokens[i + 1].Type == QbTokenType.Equals)
+            {
+                Index(_globals, _tokens[i].NameChecksum, i + 2);
+            }
+            if (kind is QbTokenType.StartArray or QbTokenType.StartStruct)
+            {
+                opens.Push(i);
+            }
+            else if (kind is QbTokenType.EndArray or QbTokenType.EndStruct)
+            {
+                if (!opens.TryPop(out var start) || (_tokens[start].Type == QbTokenType.StartArray) !=
+                    (kind == QbTokenType.EndArray)) throw Bad("A literal has mismatched brackets.");
+                _ends[start] = i;
+            }
+        }
+        if (script || opens.Count != 0) throw Bad("A script or literal is incomplete.");
+    }
+
+    private static void Index(Dictionary<uint, int> locations, uint key, int index)
+    {
+        if (!locations.TryAdd(key, index)) locations[key] = -1;
+    }
+
+    internal Value? Global(uint key)
+    {
+        if (!_globals.TryGetValue(key, out var i)) return null;
+        return i < 0 ? throw Bad($"Ambiguous global '{_file.ResolveName(key)}'.") : new Value(this, i);
+    }
+
+    internal Value RequireGlobal(string name) => Global(QbChecksum.HashLower(name)) ??
+        throw Bad($"Missing global '{name}'.");
+
+    internal InvalidDataException Bad(string detail) => new($"{_file.FileName}: {detail}");
+    internal string FileName => _file.FileName;
+
+    internal static bool Named(QbToken token, string name) => token.Type == QbTokenType.Name &&
+        token.NameChecksum == QbChecksum.HashLower(name);
+
+    internal static bool Assigns(ReadOnlySpan<QbToken> tokens, int start, string field, QbTokenType kind) =>
+        Named(tokens[start], field) && tokens[start + 1].Type == QbTokenType.Equals && tokens[start + 2].Type == kind;
+
+    /// <summary>Returns a defined function's literal body, excluding its name and endscript tokens.</summary>
+    internal ReadOnlyMemory<QbToken>? Function(uint key)
+    {
+        if (!_functions.TryGetValue(key, out var start)) return null;
+        if (start < 0) throw Bad($"Ambiguous function '{_file.ResolveName(key)}'.");
+        start += 2;
+        var end = Array.FindIndex(_tokens, start, token => token.Type == QbTokenType.KeywordEndScript);
+        return _tokens.AsMemory(start, end - start);
+    }
+
+    /// <summary>Recognizes a callback consisting solely of ReplaceSkinTexture with one literal input and a texture argument.</summary>
+    internal Thps3ProTextureSwap? ReadReplacement(string target, string texture)
+    {
+        if (!_functions.TryGetValue(QbChecksum.HashLower(target), out var i) || i < 0 || i + 15 >= _tokens.Length)
+            return null;
+        if (!NameAt(i + 2, "ReplaceSkinTexture") || _tokens[i + 3].Type != QbTokenType.StartStruct ||
+            !AssignmentAt(i + 4, "replace", QbTokenType.String) || !AssignmentAt(i + 7, "with", QbTokenType.Arg) ||
+            !NameAt(i + 10, "texture") || !AssignmentAt(i + 11, "image_dir", QbTokenType.String) ||
+            _tokens[i + 14].Type != QbTokenType.EndStruct || _tokens[i + 15].Type != QbTokenType.KeywordEndScript)
+            return null;
+        return new Thps3ProTextureSwap(new Value(this, i + 13).Text, new Value(this, i + 6).Text, texture);
+    }
+
+    private bool NameAt(int i, string name) =>
+        _tokens[i].Type == QbTokenType.Name && _tokens[i].NameChecksum == QbChecksum.HashLower(name);
+
+    private bool AssignmentAt(int i, string field, QbTokenType valueType) =>
+        NameAt(i, field) && _tokens[i + 1].Type == QbTokenType.Equals && _tokens[i + 2].Type == valueType;
+
+    /// <summary>One borrowed value with its complete nested extent. Sibling iteration skips each child's contents.</summary>
+    internal readonly record struct Value(Thps3ProQb Source, int Index)
+    {
+        private QbToken Token => Source._tokens[Index];
+        internal QbTokenType Kind => Token.Type;
+        internal uint Key => Kind == QbTokenType.Name ? Token.NameChecksum :
+            throw Source.Bad("Expected an identifier.");
+        internal string Name => Source._file.ResolveName(Key);
+        internal string Text => Kind is (QbTokenType.String or QbTokenType.LocalString) && Token.StringValue is { } text
+            ? text : throw Source.Bad("Expected a string.");
+        internal int Integer => Kind == QbTokenType.Integer ? Token.IntValue : throw Source.Bad("Expected an integer.");
+        internal float Number => Kind == QbTokenType.Float && float.IsFinite(Token.FloatValue)
+            ? Token.FloatValue : Integer;
+        internal bool Boolean => Integer switch { 0 => false, 1 => true, _ => throw Source.Bad("Expected zero or one.") };
+        private int Next => Kind is QbTokenType.StartArray or QbTokenType.StartStruct ? Source._ends[Index] + 1 : Index + 1;
+
+        internal IEnumerable<Value> Elements()
+        {
+            if (Kind != QbTokenType.StartArray) throw Source.Bad("Expected a list.");
+            for (var i = Index + 1; i < Source._ends[Index];)
+            {
+                var value = new Value(Source, i);
+                yield return value;
+                i = value.Next;
+            }
+        }
+
+        internal IEnumerable<(Value Key, Value? Data)> Fields()
+        {
+            if (Kind != QbTokenType.StartStruct) throw Source.Bad("Expected a structure.");
+            var end = Source._ends[Index];
+            for (var i = Index + 1; i < end;)
+            {
+                var key = new Value(Source, i);
+                i = key.Next;
+                if (key.Kind != QbTokenType.Name) continue;
+                if (i == end || Source._tokens[i].Type != QbTokenType.Equals)
+                {
+                    yield return (key, null);
+                    continue;
+                }
+                if (++i >= end) throw Source.Bad($"Missing value for '{key.Name}'.");
+                var data = new Value(Source, i);
+                yield return (key, data);
+                i = data.Next;
+            }
+        }
+
+        internal Value? Field(string name)
+        {
+            var key = QbChecksum.HashLower(name);
+            Value? value = null;
+            foreach (var field in Fields())
+            {
+                if (field.Key.Key != key) continue;
+                if (value.HasValue || !field.Data.HasValue) throw Source.Bad($"Invalid value for '{name}'.");
+                value = field.Data;
+            }
+            return value;
+        }
+
+        internal Value Require(string name) => Field(name) ?? throw Source.Bad($"Missing field '{name}'.");
+
+        internal bool Flag(string name)
+        {
+            var key = QbChecksum.HashLower(name);
+            foreach (var field in Fields())
+                if (field.Key.Key == key) return field.Data?.Boolean ?? true;
+            return false;
+        }
+    }
+}

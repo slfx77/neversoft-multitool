@@ -8,6 +8,12 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Measures visible, indexed head corners in the current skinned pose.</summary>
 internal static class SkinnedPortraitSurface
 {
+    internal static float? FacingAzimuth(ScenePoseWorkspace pose, int head, Vector3 bindForward)
+    {
+        var facing = Vector3.TransformNormal(bindForward, pose.GetSkinMatrices(0).Span[head]);
+        return SkaterPortraitCamera.FacingAzimuth(facing);
+    }
+
     internal static bool TryFrame(ScenePoseWorkspace pose, Bounds3 fullActor, float aspect, int head,
         Vector3 bindForward, bool requireHeadMajority, [NotNullWhen(true)] out CameraFrame? frame,
         CancellationToken token)
@@ -26,7 +32,10 @@ internal static class SkinnedPortraitSurface
         {
             var instance = pose.Instances[i];
             var primitive = pose.Document.Meshes[instance.MeshIndex].Primitives[instance.PrimitiveIndex];
-            if (instance.SkinIndex != 0 || !pose.IsNodeVisible(instance.NodeIndex) ||
+            if (instance.SkinIndex is not { } skin || skin < 0 ||
+                pose.Document.Skins[skin].JointNodeIndices.Count <= head ||
+                pose.Document.Skins[skin].JointNodeIndices[head] != pose.Document.Skins[0].JointNodeIndices[head] ||
+                !pose.IsNodeVisible(instance.NodeIndex) ||
                 primitive.SkinInfluences is not { } influences)
             {
                 continue;

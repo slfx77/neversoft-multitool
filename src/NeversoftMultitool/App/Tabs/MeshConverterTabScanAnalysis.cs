@@ -41,7 +41,8 @@ internal static class MeshConverterTabScanAnalysis
     {
         return allFiles.Count(static file => MeshTypeDetector.IsMeshCandidate(Path.GetFileName(file))
                                              || file.EndsWith(".gbc", StringComparison.OrdinalIgnoreCase)
-                                             || file.EndsWith(".gba", StringComparison.OrdinalIgnoreCase));
+                                             || file.EndsWith(".gba", StringComparison.OrdinalIgnoreCase)
+                                             || file.EndsWith(".nds", StringComparison.OrdinalIgnoreCase));
     }
 
     private static void AddUnsupportedIfNeeded(

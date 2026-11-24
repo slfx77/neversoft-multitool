@@ -28,10 +28,30 @@ internal static class RwBinMeshTopology
     internal static bool TryMap(RwGeometry geometry, [NotNullWhen(true)] out int[][]? corners,
         out string? unsupportedReason, bool sourceWindingAuthority, CancellationToken cancellationToken)
     {
-        corners = null;
+        var mesh = new SourceGeometry(geometry.Triangles, geometry.Vertices.Length, geometry.Materials.Length);
+        if (TryMap(mesh, geometry.SourceBinMesh, out corners, sourceWindingAuthority, cancellationToken))
+        {
+            unsupportedReason = null;
+            return true;
+        }
         unsupportedReason = Mismatch;
+        return false;
+    }
+
+    /// <summary>Matches a world sector against its draw stream, whose strip/list commands determine winding.</summary>
+    internal static bool TryMap(RwBspSection sector, int materialCount, [NotNullWhen(true)] out int[][]? corners,
+        CancellationToken cancellationToken) =>
+        TryMap(new SourceGeometry(sector.Triangles, sector.Vertices.Length, materialCount), sector.SourceBinMesh,
+            out corners, true, cancellationToken);
+
+    private readonly record struct SourceGeometry(RwTriangle[] Triangles, int VertexCount, int MaterialCount);
+
+    private static bool TryMap(SourceGeometry geometry, RwBinMesh? source, [NotNullWhen(true)] out int[][]? corners,
+        bool sourceWindingAuthority, CancellationToken cancellationToken)
+    {
+        corners = null;
         cancellationToken.ThrowIfCancellationRequested();
-        if (geometry.SourceBinMesh is not { } source || geometry.Triangles.Length > int.MaxValue / 3)
+        if (source is null || geometry.Triangles.Length > int.MaxValue / 3)
         {
             return false;
         }
@@ -45,7 +65,7 @@ internal static class RwBinMeshTopology
         {
             cancellationToken.ThrowIfCancellationRequested();
             var mesh = source.Meshes[batch];
-            if ((uint)mesh.MaterialIndex >= (uint)geometry.Materials.Length ||
+            if ((uint)mesh.MaterialIndex >= (uint)geometry.MaterialCount ||
                 !MapBatch(geometry, source.Flags, mesh, occurrences, out var batchCorners, sourceWindingAuthority, cancellationToken))
             {
                 return false;
@@ -59,12 +79,11 @@ internal static class RwBinMeshTopology
         }
         cancellationToken.ThrowIfCancellationRequested();
         corners = mapped;
-        unsupportedReason = null;
         return true;
     }
 
     /// <summary>Indexes original triangle occurrences under the explicit winding authority, excluding only repeated-index degenerates.</summary>
-    private static bool ReadOriginal(RwGeometry geometry,
+    private static bool ReadOriginal(SourceGeometry geometry,
         Dictionary<(int Material, int A, int B, int C), Queue<int>> occurrences, out int count,
         bool sourceWindingAuthority, CancellationToken cancellationToken)
     {
@@ -73,9 +92,9 @@ internal static class RwBinMeshTopology
         {
             cancellationToken.ThrowIfCancellationRequested();
             var triangle = geometry.Triangles[index];
-            if ((uint)triangle.MaterialIndex >= (uint)geometry.Materials.Length ||
-                (uint)triangle.V0 >= (uint)geometry.Vertices.Length || (uint)triangle.V1 >= (uint)geometry.Vertices.Length ||
-                (uint)triangle.V2 >= (uint)geometry.Vertices.Length)
+            if ((uint)triangle.MaterialIndex >= (uint)geometry.MaterialCount ||
+                (uint)triangle.V0 >= (uint)geometry.VertexCount || (uint)triangle.V1 >= (uint)geometry.VertexCount ||
+                (uint)triangle.V2 >= (uint)geometry.VertexCount)
             {
                 return false;
             }
@@ -96,7 +115,7 @@ internal static class RwBinMeshTopology
     }
 
     /// <summary>Consumes list triplets or parity-correct strip steps; degenerates still advance strip parity.</summary>
-    private static bool MapBatch(RwGeometry geometry, uint flags, RwBinMeshBatch mesh,
+    private static bool MapBatch(SourceGeometry geometry, uint flags, RwBinMeshBatch mesh,
         Dictionary<(int Material, int A, int B, int C), Queue<int>> occurrences,
         [NotNullWhen(true)] out int[]? mapped, bool sourceWindingAuthority, CancellationToken cancellationToken)
     {
@@ -104,7 +123,7 @@ internal static class RwBinMeshTopology
         foreach (var index in mesh.Indices)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if ((uint)index >= (uint)geometry.Vertices.Length)
+            if ((uint)index >= (uint)geometry.VertexCount)
             {
                 return false;
             }
@@ -132,7 +151,7 @@ internal static class RwBinMeshTopology
     }
 
     /// <summary>Consumes exactly one matching original occurrence and maps every authored stream corner by original vertex identity.</summary>
-    private static bool AddTriangle(RwGeometry geometry, RwTriangle source,
+    private static bool AddTriangle(SourceGeometry geometry, RwTriangle source,
         Dictionary<(int Material, int A, int B, int C), Queue<int>> occurrences, List<int> result, bool sourceWindingAuthority)
     {
         if (Degenerate(source.V0, source.V1, source.V2))

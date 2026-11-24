@@ -228,7 +228,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         {
             throw new InvalidOperationException("Level preview is already configured.");
         }
-        _preview = new MeshConverterTabPreview(ModelViewer, NativeLevelHost, NativeLevelSettings,
+        _preview = new MeshConverterTabPreview(ModelViewer, NativeMapMeshHost, NativeLevelHost, NativeLevelSettings,
             graphics, window, () => _previewSnapshot, RevealPreviewSource);
         _preview.ConfigureStatus(Status);
         _preview.PreviewChanged += OnPreviewChanged;
@@ -277,10 +277,20 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// <summary>Shows only the selected retained surface and its applicable camera controls.</summary>
     private void UpdatePreviewSurfaces()
     {
-        var native = _preview?.IsWorldPreview == true;
-        ModelViewer.Visibility = ShowingTwoDimensional || native ? Visibility.Collapsed : Visibility.Visible;
-        NativeLevelHost.Visibility = !ShowingTwoDimensional && native ? Visibility.Visible : Visibility.Collapsed;
-        NativeLevelSettings.Visibility = !ShowingTwoDimensional && native ? Visibility.Visible : Visibility.Collapsed;
+        // Native adoption waits for a measured viewport even if the user switches back to the map.
+        var threeD = !ShowingTwoDimensional;
+        ThreeDimensionalSurface.Opacity = threeD ? 1 : 0;
+        ThreeDimensionalSurface.IsEnabled = threeD;
+        ThreeDimensionalSurface.IsHitTestVisible = threeD;
+        var world = _preview?.IsWorldPreview == true;
+        if (_preview?.IsAdoptingPresentation != true)
+        {
+            var mesh = _preview?.IsNativeMeshPreview == true;
+            ModelViewer.Visibility = world || mesh ? Visibility.Collapsed : Visibility.Visible;
+            NativeMapMeshHost.Visibility = mesh ? Visibility.Visible : Visibility.Collapsed;
+            NativeLevelHost.Visibility = world ? Visibility.Visible : Visibility.Collapsed;
+        }
+        NativeLevelSettings.Visibility = threeD && world ? Visibility.Visible : Visibility.Collapsed;
         UpdatePreviewActivity();
     }
 
@@ -1057,6 +1067,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             if (_preview?.IsWorldPreview == true)
             {
                 NativeLevelHost.Focus(FocusState.Programmatic);
+            }
+            else if (_preview?.IsNativeMeshPreview == true)
+            {
+                NativeMapMeshHost.Focus(FocusState.Programmatic);
             }
             else
             {

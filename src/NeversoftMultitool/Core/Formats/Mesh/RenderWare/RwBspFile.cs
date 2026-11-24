@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Numerics;
+using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.Media.RenderWare;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.RenderWare;
@@ -51,6 +52,7 @@ public static class RwBspFile
         // complete, usable prefix. Preserve that salvage behavior, but never let the
         // declared extent move child parsing beyond the physical buffer.
         var worldEnd = (int)Math.Min(offset + size, data.Length);
+        var completeWorld = size <= data.Length - offset;
 
         // World STRUCT: 52 bytes for version 0x0310
         if (!TryReadStruct(data, ref offset, worldEnd, out _, out var structSize))
@@ -80,18 +82,23 @@ public static class RwBspFile
 
         // Parse children: MaterialList + BSP tree
         RwMaterial[] materials = [];
+        var independentMaterials = false;
         var sections = new List<RwBspSection>();
+        var treeRoots = 0;
+        var chainLeafCount = 0;
 
         while (offset < worldEnd && offset + 12 <= data.Length)
         {
             if (!TryReadAnyChunk(data, ref offset, worldEnd, out var childType, out var childSize))
             {
+                completeWorld = false;
                 break;
             }
 
             var childEndLong = offset + childSize;
             if (childEndLong > worldEnd || childEndLong > data.Length)
             {
+                completeWorld = false;
                 break;
             }
 
@@ -100,12 +107,15 @@ public static class RwBspFile
             switch (childType)
             {
                 case RW_MATERIAL_LIST:
-                    materials = ParseMaterialList(data, ref offset, childEnd);
+                    materials = ParseMaterialList(data, ref offset, childEnd, out independentMaterials);
                     break;
                 case RW_PLANE_SECTION:
+                    treeRoots++;
+                    chainLeafCount = RwBspStaticVisibility.CountChainLeaves(data.AsSpan(offset, childEnd - offset));
                     CollectAtomicSections(data, offset, childEnd, formatFlags, sections);
                     break;
                 case RW_ATOMIC_SECTION:
+                    treeRoots++;
                     var section = ParseAtomicSection(data, offset, childEnd, formatFlags);
                     if (section != null)
                     {
@@ -123,6 +133,10 @@ public static class RwBspFile
             FormatFlags = formatFlags,
             TotalTriangles = numTriangles,
             TotalVertices = numVertices,
+            DeclaredSectorCount = worldHeader.AtomicSectorCount,
+            HasIndependentMaterialTable = independentMaterials,
+            StaticVisibility = completeWorld && treeRoots == 1 && offset == worldEnd
+                ? RwBspStaticVisibility.TryCreate(worldHeader, chainLeafCount, sections) : null,
             Materials = materials,
             Sections = sections.ToArray()
         };
@@ -192,7 +206,8 @@ public static class RwBspFile
         var layout = new RenderWareWorldSectorLayout((formatFlags & WorldNormals) != 0,
             (formatFlags & WorldPrelit) != 0, uvSetCount);
         if (!RenderWareWorldSectorReader.TryRead(data.AsSpan(structStart, (int)structSize), layout, out var sector) ||
-            sector.VertexCount is <= 0 or > 100000 || sector.TriangleCount > 200000)
+            sector.VertexCount > 100000 || sector.TriangleCount > 200000 ||
+            (sector.VertexCount == 0 && sector.TriangleCount != 0))
         {
             return null;
         }
@@ -202,14 +217,17 @@ public static class RwBspFile
         var structEnd = structStart + (int)structSize;
         var vertices = new Vector3[numVertices];
         Vector3[]? normals = layout.HasPackedNormals ? new Vector3[numVertices] : null;
+        RenderWarePackedNormal[]? packedNormals = layout.HasPackedNormals ? new RenderWarePackedNormal[numVertices] : null;
         RwVertexColor[]? colors = layout.HasColors ? new RwVertexColor[numVertices] : null;
         Vector2[]? uvs = layout.UvSetCount > 0 ? new Vector2[numVertices] : null;
+        Vector2[]? secondaryUvs = layout.UvSetCount > 1 ? new Vector2[numVertices] : null;
         for (var i = 0; i < numVertices; i++)
         {
             vertices[i] = sector.GetPosition(i);
             if (normals != null)
             {
                 var packed = sector.GetPackedNormal(i);
+                packedNormals![i] = packed;
                 var normal = new Vector3(packed.X / 127f, packed.Y / 127f, packed.Z / 127f);
                 var length = normal.Length();
                 normals[i] = length > 0.001f ? normal / length : Vector3.UnitY;
@@ -223,8 +241,11 @@ public static class RwBspFile
 
             if (uvs != null)
             {
-                // The existing NMT model stores UV0; Shared retains every declared set for richer adapters.
                 uvs[i] = sector.GetUv(0, i);
+            }
+            if (secondaryUvs != null)
+            {
+                secondaryUvs[i] = sector.GetUv(1, i);
             }
         }
 
@@ -235,115 +256,45 @@ public static class RwBspFile
             triangles[i] = new RwTriangle(triangle.V0, triangle.V1, triangle.V2, triangle.MaterialIndex);
         }
 
-        // Each THPS3 atomic sector carries a Neversoft extension whose first
-        // four bytes are payload version 6, immediately followed by one u16
-        // collision flag for every triangle in the sector. Additional bytes
-        // after that exact count are separate sector metadata and deliberately
-        // stay opaque. Keep ordinary BSP rendering tolerant, but expose flags
-        // only when one unique, fully bounded version-6 payload proves the
-        // triangle-order join.
-        var triangleCollisionFlags = ParseTriangleCollisionFlags(
-            data, structEnd, endOffset, numTriangles);
+        var (triangleCollisionFlags, binMesh, renderInfo, defaultPipeline) =
+            RwBspSectionExtensions.Read(data, structEnd, endOffset, numTriangles, numVertices);
 
         return new RwBspSection
         {
             MatListWindowBase = sector.MaterialBase,
+            AuthoredBounds = ReadBounds(sector.BoundsFirst, sector.BoundsSecond),
+            RenderInfo = renderInfo,
+            UsesDefaultMaterialPipeline = defaultPipeline,
             Vertices = vertices,
             Normals = normals,
+            PackedNormals = packedNormals,
             Colors = colors,
             UVs = uvs,
+            SecondaryUVs = secondaryUvs,
             Triangles = triangles,
+            SourceBinMesh = binMesh,
             TriangleCollisionFlags = triangleCollisionFlags
         };
     }
 
-    private static ushort[] ParseTriangleCollisionFlags(
-        byte[] data,
-        int offset,
-        int endOffset,
-        int triangleCount)
+    private static Bounds3? ReadBounds(Vector3 minimum, Vector3 maximum)
     {
-        if (triangleCount < 0 || triangleCount > (int.MaxValue - sizeof(uint)) / sizeof(ushort))
-        {
-            return [];
-        }
-
-        var requiredPayloadBytes = sizeof(uint) + triangleCount * sizeof(ushort);
-        ushort[]? result = null;
-
-        while (offset < endOffset)
-        {
-            if (!TryReadAnyChunk(data, ref offset, endOffset, out var type, out var size))
-            {
-                return [];
-            }
-
-            var chunkEndLong = offset + size;
-            if (chunkEndLong > endOffset || chunkEndLong > data.Length)
-            {
-                return [];
-            }
-
-            var chunkEnd = (int)chunkEndLong;
-
-            if (type == RW_EXTENSION)
-            {
-                var pluginOffset = offset;
-                while (pluginOffset < chunkEnd)
-                {
-                    if (!TryReadAnyChunk(
-                            data, ref pluginOffset, chunkEnd,
-                            out var pluginType, out var pluginSize))
-                    {
-                        return [];
-                    }
-
-                    var pluginEndLong = pluginOffset + pluginSize;
-                    if (pluginEndLong > chunkEnd || pluginEndLong > data.Length)
-                    {
-                        return [];
-                    }
-
-                    var pluginEnd = (int)pluginEndLong;
-
-                    if (pluginType == RW_NS_MATERIAL_PLG
-                        && pluginSize >= requiredPayloadBytes
-                        && BinaryPrimitives.ReadUInt32LittleEndian(
-                            data.AsSpan(pluginOffset, sizeof(uint))) == 6)
-                    {
-                        // More than one matching payload would make ownership
-                        // ambiguous, so do not silently take first or last.
-                        if (result != null)
-                        {
-                            return [];
-                        }
-
-                        result = new ushort[triangleCount];
-                        var flagsOffset = pluginOffset + sizeof(uint);
-                        for (var i = 0; i < result.Length; i++)
-                        {
-                            result[i] = BinaryPrimitives.ReadUInt16LittleEndian(
-                                data.AsSpan(flagsOffset + i * sizeof(ushort), sizeof(ushort)));
-                        }
-                    }
-
-                    pluginOffset = pluginEnd;
-                }
-            }
-
-            offset = chunkEnd;
-        }
-
-        return result ?? [];
+        // Invalid bounds prevent camera submission, but never discard otherwise usable editable geometry.
+        return float.IsFinite(minimum.X) && float.IsFinite(minimum.Y) && float.IsFinite(minimum.Z) &&
+               float.IsFinite(maximum.X) && float.IsFinite(maximum.Y) && float.IsFinite(maximum.Z) &&
+               minimum.X <= maximum.X && minimum.Y <= maximum.Y && minimum.Z <= maximum.Z
+            ? new Bounds3(minimum, maximum) : null;
     }
 
     /// <summary>
     ///     Parse the shared MaterialList from the World chunk.
     ///     Reuses the same material/texture parsing logic as DFF files.
     /// </summary>
-    private static RwMaterial[] ParseMaterialList(byte[] data, ref int offset, int endOffset)
+    private static RwMaterial[] ParseMaterialList(byte[] data, ref int offset, int endOffset, out bool independentMaterials)
     {
-        if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
+        independentMaterials = false;
+        if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize) ||
+            structSize < sizeof(int) || structSize > endOffset - offset)
         {
             return [];
         }
@@ -354,7 +305,9 @@ public static class RwBspFile
             return [];
         }
 
-        // Skip material indices array (numMaterials × i32, all -1 for World)
+        // Each -1 introduces its own material. The legacy view reads the physical materials even for other tables.
+        var complete = structSize >= sizeof(int) * (1 + numMaterials) &&
+            data.AsSpan(offset + sizeof(int), numMaterials * sizeof(int)).IndexOfAnyExcept((byte)0xff) < 0;
         offset += (int)structSize;
 
         var materials = new List<RwMaterial>(numMaterials);
@@ -366,6 +319,7 @@ public static class RwBspFile
             }
 
             var matEnd = offset + (int)mSize;
+            complete &= matEnd <= endOffset;
             if (matEnd > data.Length)
             {
                 break;
@@ -379,6 +333,7 @@ public static class RwBspFile
             offset = matEnd;
         }
 
+        independentMaterials = complete && materials.Count == numMaterials;
         return materials.ToArray();
     }
 
@@ -390,7 +345,7 @@ public static class RwBspFile
     /// <returns>The parsed material, including blend fields only from bounded declarations.</returns>
     private static RwMaterial ParseMaterial(byte[] data, ref int offset, int endOffset, int observationEnd)
     {
-        if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
+        if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize) || endOffset - offset < 28)
         {
             return DefaultMaterial();
         }
@@ -403,7 +358,8 @@ public static class RwBspFile
         var a = data[pos + 3];
         pos += 4;
         pos += 4; // unused
-        var isTextured = BitConverter.ToInt32(data, pos) != 0;
+        var textureFlag = BitConverter.ToInt32(data, pos);
+        var completeStruct = structSize >= 28 && structSize <= observationEnd - offset;
         pos += 4;
         var ambient = BitConverter.ToSingle(data, pos);
         pos += 4;
@@ -413,10 +369,13 @@ public static class RwBspFile
 
         offset += (int)structSize;
 
+        var materialChildrenStart = offset;
         string? textureName = null;
         string? maskName = null;
+        RwTextureSampler? sampler = null;
+        RwNeversoftTextureWords? texturePlugin = null;
 
-        if (isTextured)
+        if (textureFlag != 0)
         {
             while (offset < endOffset && offset + 12 <= data.Length)
             {
@@ -428,7 +387,8 @@ public static class RwBspFile
                 var childEnd = offset + (int)childSize;
                 if (childType == RW_TEXTURE)
                 {
-                    (textureName, maskName) = ParseTexture(data, ref offset, childEnd);
+                    (textureName, maskName, sampler, texturePlugin) =
+                        ParseTexture(data, ref offset, childEnd, Math.Min(childEnd, observationEnd));
                     offset = childEnd;
                     break;
                 }
@@ -438,6 +398,8 @@ public static class RwBspFile
         }
 
         RwNeversoftMaterialPayload.ReadFirstExtension(data, offset, observationEnd, out var gsAlpha, out var gsAlphaFix);
+        var programError = RwDffNeversoftObservation.Read(data, materialChildrenStart, observationEnd,
+            RW_MATERIAL, out var materialPlugin, out _);
 
         return new RwMaterial
         {
@@ -446,7 +408,11 @@ public static class RwBspFile
             B = b,
             A = a,
             TextureName = textureName,
+            BspTextureFlag = completeStruct ? textureFlag : null,
             MaskName = maskName,
+            TextureSampler = sampler,
+            NeversoftTexture = texturePlugin,
+            NeversoftMaterial = programError is null ? materialPlugin : null,
             Ambient = ambient,
             Specular = specular,
             Diffuse = diffuse,
@@ -455,13 +421,17 @@ public static class RwBspFile
         };
     }
 
-    private static (string? name, string? mask) ParseTexture(byte[] data, ref int offset, int endOffset)
+    private static (string? Name, string? Mask, RwTextureSampler? Sampler, RwNeversoftTextureWords? Plugin)
+        ParseTexture(byte[] data, ref int offset, int endOffset, int observationEnd)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
         {
-            return (null, null);
+            return (null, null, null, null);
         }
 
+        var sampler = structSize == sizeof(uint) && observationEnd - offset >= sizeof(uint)
+            ? new RwTextureSampler(BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset)))
+            : null;
         offset += (int)structSize;
 
         string? name = null;
@@ -483,7 +453,8 @@ public static class RwBspFile
             offset += (int)maskSize;
         }
 
-        return (name, mask);
+        var pluginError = RwDffNeversoftObservation.Read(data, offset, observationEnd, RW_TEXTURE, out _, out var plugin);
+        return (name, mask, sampler, pluginError is null ? plugin : null);
     }
 
     private static RwMaterial DefaultMaterial()

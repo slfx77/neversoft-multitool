@@ -27,6 +27,14 @@ public class MeshFileEntry : BaseFileEntry
     /// <summary>The matching idle clip in the sibling PRE retained by this archive scan.</summary>
     internal AssetSource? Thps3IdleSource { get; set; }
 
+    /// <summary>A named roster selection within the original profile script held by Source.</summary>
+    internal string? Thps3SkaterId { get; init; }
+
+    /// <summary>The source occurrence retained by an export even if another scan replaces this row during a picker.</summary>
+    internal string? ScannedSkaterIdentity { get; set; }
+
+    internal bool IsThps3Skater => Thps3SkaterId is not null;
+
     /// <summary>The completed Explore catalog retaining original source and nested archive identities.</summary>
     /// <remarks>Consumers acquire a lease before asynchronous reading; this borrowed reference does not own cleanup.</remarks>
     internal ExploreSourceLifetime? SourceLifetime { get; set; }
@@ -311,7 +319,7 @@ public class MeshFileEntry : BaseFileEntry
 
     public string FormatDisplay => Format;
     public string ObjectsDisplay => ObjectCount.ToString("N0");
-    public string MeshesDisplay => MeshCount.ToString("N0");
+    public string MeshesDisplay => IsThps3Skater ? "" : MeshCount.ToString("N0");
 
     /// <summary>Included in batch Convert / Render runs (default: everything).</summary>
     public bool IsChecked

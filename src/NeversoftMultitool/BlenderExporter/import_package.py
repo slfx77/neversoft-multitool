@@ -7,6 +7,7 @@ import io
 import math
 import os
 import re
+import runpy
 import struct
 import sys
 import zipfile
@@ -17,6 +18,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 
 VERTEX_STRUCT = struct.Struct("<12f")
+UV_STRUCT = struct.Struct("<2f")
 INDEX_STRUCT = struct.Struct("<i")
 # 4 joint indices (int32) + 4 weights (float32), parallel to vertex buffer.
 SKIN_STRUCT = struct.Struct("<4i4f")
@@ -614,6 +616,25 @@ def _ps2_alpha_ref_to_coverage_cutoff(alpha_ref):
     # GS alpha-test references are integer 0..255 values. Use a half-step
     # threshold with Blender's GREATER_THAN node to approximate >= AREF.
     return max(0.0, min(1.0, (ref - 0.5) / 255.0))
+
+
+def _apply_skater_color(material, base_color, unlit):
+    """Modulate the drawn textured surface by the selected roster's diffuse RGB, leaving alpha alone."""
+    tree = material.node_tree
+    shader = next(node for node in tree.nodes if node.type == "BSDF_PRINCIPLED")
+    color = ((shader.inputs.get("Emission Color") or shader.inputs["Emission"])
+             if unlit else shader.inputs[_PRINCIPLED_BASE_COLOR])
+    if not color.is_linked:
+        # An untextured material already uses the authored factor as its socket value.
+        return
+    source = color.links[0].from_socket
+    tint = tree.nodes.new("ShaderNodeMixRGB")
+    tint.label = "Skater skin tone"
+    tint.blend_type = "MULTIPLY"
+    tint.inputs["Fac"].default_value = 1.0
+    tint.inputs["Color2"].default_value = base_color
+    tree.links.new(source, tint.inputs["Color1"])
+    tree.links.new(tint.outputs["Color"], color)
 
 
 def _build_opaque_shader(
@@ -1718,6 +1739,9 @@ def _make_materials(manifest, package, package_dir):
                 additive_uses_texture_alpha=psx_additive or xbx_baked_additive,
                 use_vertex_alpha=not is_xbx_scene,
             )
+            if image is not None and any(m.get("kind") == "rw_gs_alpha" and m.get("skaterColorOverride")
+                                         for m in metadata):
+                _apply_skater_color(material, base_color, unlit)
         material["neversoft_native_metadata"] = _json(metadata)
         material["neversoft_alpha_mode"] = entry.get("AlphaMode", "Opaque")
         material["neversoft_alpha_cutoff"] = entry.get("AlphaCutoff", 0.5)
@@ -1821,10 +1845,20 @@ def _read_faces(package, package_dir, primitive):
     ]
 
 
-def _assign_uvs(mesh, uvs):
+def _read_secondary_uvs(package, package_dir, primitive, vertex_count):
+    path = primitive.get("SecondaryTexCoordBuffer")
+    if path is None:
+        return None
+    data = _read_package_bytes(package, package_dir, path)
+    if data is None or len(data) != vertex_count * UV_STRUCT.size:
+        raise ValueError(f"Secondary UV buffer {path!r} must contain {vertex_count} coordinate pairs")
+    return list(UV_STRUCT.iter_unpack(data))
+
+
+def _assign_uvs(mesh, uvs, name="UVMap"):
     if not uvs:
         return
-    uv_layer = mesh.uv_layers.new(name="UVMap")
+    uv_layer = mesh.uv_layers.new(name=name)
     for polygon in mesh.polygons:
         for loop_index in polygon.loop_indices:
             vertex_index = mesh.loops[loop_index].vertex_index
@@ -2978,7 +3012,7 @@ def _read_skin_influences(package, package_dir, skin):
     ]
 
 
-def _apply_skin(obj, primitive, armatures, package, package_dir, root, joint_local=False):
+def _apply_skin(obj, primitive, armatures, package, package_dir, root, joint_local=False, outfit_bones=None):
     """Attach a Blender Armature modifier + vertex groups so the mesh deforms
     with bone pose changes. Called from _make_objects after the mesh object
     exists. No-op when the primitive has no Skin or the referenced skeleton
@@ -2990,6 +3024,8 @@ def _apply_skin(obj, primitive, armatures, package, package_dir, root, joint_loc
     if not (0 <= skeleton_index < len(armatures)):
         return
     armature_obj, bone_names = armatures[skeleton_index]
+    if outfit_bones is not None:
+        bone_names = outfit_bones
     if armature_obj is None or not bone_names:
         return
 
@@ -3101,11 +3137,17 @@ def _make_objects(
         colour_pulse_channels=None):
     collection = bpy.context.collection
     created = []
+    outfit_bones = {}
+    if any(p.get("Skin") and p["Skin"].get("InverseBindMatrices") is not None
+           for mesh in manifest.get("Meshes", []) for p in mesh.get("Primitives", [])):
+        helper = runpy.run_path(os.path.join(os.path.dirname(__file__), "outfit_bindings.py"))
+        outfit_bones = helper["make_outfit_bindings"](manifest, armatures, _flat_matrix)
     if colour_pulse_channels is None:
         colour_pulse_channels = _validated_colour_pulse_channels(manifest)
 
     for node_index, node, mesh_entry, prim_index, primitive, leaf_meta in _object_build_items(manifest):
         vertices, normals, colors, uvs = _read_vertices(package, package_dir, primitive)
+        secondary_uvs = _read_secondary_uvs(package, package_dir, primitive, len(vertices))
         faces = _read_faces(package, package_dir, primitive)
         if not vertices or not faces:
             continue
@@ -3124,6 +3166,10 @@ def _make_objects(
                 polygon.material_index = 0
 
         _assign_uvs(mesh, uvs)
+        if secondary_uvs is not None:
+            _assign_uvs(mesh, secondary_uvs, "UVMap.001")
+            mesh.uv_layers.active_index = 0
+            mesh.uv_layers[0].active_render = True
         wibbles = _read_texture_wibbles(package, package_dir, primitive)
         if _assign_texture_wibble_attributes(mesh, wibbles):
             _enable_psx_texture_wibble_material(material)
@@ -3187,7 +3233,8 @@ def _make_objects(
         _apply_morph_targets(
             obj, mesh, package, package_dir, primitive, node.get("MeshIndex", -1))
         if armatures:
-            _apply_skin(obj, primitive, armatures, package, package_dir, root, joint_local=is_joint_local)
+            _apply_skin(obj, primitive, armatures, package, package_dir, root, joint_local=is_joint_local,
+                        outfit_bones=outfit_bones.get(id(primitive)))
         created.append(obj)
 
     return created

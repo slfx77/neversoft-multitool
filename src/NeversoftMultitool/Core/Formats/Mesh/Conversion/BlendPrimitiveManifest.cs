@@ -6,6 +6,7 @@ internal sealed class BlendPrimitiveManifest
     public int MaterialIndex { get; init; }
     public required string VertexBuffer { get; init; }
     public int VertexCount { get; init; }
+    public string? SecondaryTexCoordBuffer { get; init; }
     public required string IndexBuffer { get; init; }
     public int IndexCount { get; init; }
     public int TriangleCount { get; init; }

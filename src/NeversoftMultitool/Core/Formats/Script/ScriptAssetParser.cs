@@ -32,7 +32,7 @@ internal static class ScriptAssetParser
     public static AssetSource Materialize(AssetSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        return new BufferedScriptAssetSource(
+        return new BufferedAssetSource(
             source.DisplayName,
             source.EntryName,
             source.ReadBytes());

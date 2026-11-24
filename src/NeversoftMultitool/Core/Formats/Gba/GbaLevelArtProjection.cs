@@ -86,36 +86,41 @@ public static class GbaLevelArtProjection
     private const int MaxOriginPixels = 8192;
     private const string Thps4GameCode = "AT6E";
 
+    /// <summary>Reads the registration from the record layout matched to the source cartridge.</summary>
+    internal static (double X, double Y)? ReadStoredOrigin(ReadOnlySpan<byte> rom, int trueRecordOffset,
+        GbaThps3LevelArt.Thps3Level? thps3, GbaLaterLevelArt.LaterLevel? later) => (thps3, later) switch
+    {
+        (_, { } level) => TryReadThps4Origin(rom, level),
+        ({ } level, _) => TryReadThps3Origin(rom, level),
+        _ => TryReadOrigin(rom, trueRecordOffset)
+    };
+
     /// <summary>
     ///     THPS3's stored origin for a level, in pixels; level 8 falls back to level
     ///     0's the way the game does. Null when the record does not carry its id.
     /// </summary>
     public static (double X, double Y)? TryReadThps3Origin(ReadOnlySpan<byte> rom, GbaThps3LevelArt.Thps3Level level)
     {
+        if ((uint)level.Index >= Thps3LevelCount)
+        {
+            return null;
+        }
         var table = level.LevelRecordOffset - level.Index * GbaThps3LevelArt.LevelRecordStride
                     + Thps3LevelCount * GbaThps3LevelArt.LevelRecordStride;
-        foreach (var index in new[] { level.Index, 0 })
+        var record = table + level.Index * Thps3OriginRecordStride;
+        if (table < 0 || record < table || record > rom.Length - Thps3OriginRecordStride)
         {
-            var record = table + index * Thps3OriginRecordStride;
-            if (record < 0 || record + Thps3OriginRecordStride > rom.Length)
-            {
-                return null;
-            }
-
-            var id = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(record, 4));
-            if (id < Thps3LevelIdBase || id >= Thps3LevelIdEnd)
-            {
-                continue;
-            }
-
-            var origin = ReadRawOrigin(rom, record + Thps3OriginField);
-            if (origin != null)
-            {
-                return origin;
-            }
+            return null;
         }
-
-        return null;
+        var id = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(record, 4));
+        // The empty ninth slot reuses Foundry. A missing origin anywhere else is unknown.
+        if (level.Index == Thps3LevelCount - 1 && id == 0)
+        {
+            record = table;
+            id = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(record, 4));
+        }
+        return id is >= Thps3LevelIdBase and < Thps3LevelIdEnd
+            ? ReadRawOrigin(rom, record + Thps3OriginField) : null;
     }
 
     /// <summary>

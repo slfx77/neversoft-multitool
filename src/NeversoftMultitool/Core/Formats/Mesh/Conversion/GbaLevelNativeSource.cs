@@ -11,4 +11,8 @@ public sealed record GbaLevelNativeSource(
     int TrueRecordOffset,
     string LevelName,
     string LevelLocation)
-    : ModelNativeSource(ModelSourceKind.GbaLevel);
+    : ModelNativeSource(ModelSourceKind.GbaLevel)
+{
+    /// <summary>The cartridge art origin used to project the prepared surface. Null for a centered approximation.</summary>
+    internal (double X, double Y)? StoredArtOrigin { get; set; }
+}

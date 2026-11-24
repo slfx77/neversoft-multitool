@@ -95,6 +95,8 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
     internal NativeSceneTextureDeclarations? ApplicationTextures { get; }
     internal NativeSceneDisplayBlends? DisplayBlends { get; }
     internal bool HasPsxCharacterSelectPose { get; }
+    /// <summary>Original cartridge face points measured on the captured full-body pose.</summary>
+    internal GbaSkaterPortrait? GbaPortrait { get; init; }
 
     /// <summary>Gets immutable acknowledged lighting and scene identity; no native pixels or resources are borrowed.</summary>
     internal SceneCaptureState State { get; }

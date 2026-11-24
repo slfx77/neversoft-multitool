@@ -17,6 +17,10 @@ public sealed class MeshImportRequest
     public required string FileName { get; init; }
     public required string OutputStem { get; init; }
     public required ModelSourceKind SourceKind { get; init; }
+    /// <summary>Selects an authored THPS3 PS2 outfit from the source profile script.</summary>
+    public string? Thps3SkaterId { get; init; }
+    /// <summary>Observes the same original inputs consumed by a named skater's gallery tile.</summary>
+    internal Action<string, byte[]>? Thps3SourceRead { get; init; }
     public Ps2SceneSubFormat Ps2SubFormat { get; init; }
     public bool HasPlacedPsxCompanion { get; init; }
     public string? TexturePath { get; init; }

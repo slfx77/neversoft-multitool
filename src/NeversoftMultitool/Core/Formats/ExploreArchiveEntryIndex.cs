@@ -9,7 +9,7 @@ namespace NeversoftMultitool.Core.Formats;
 internal sealed class ExploreArchiveEntryIndex
 {
     private const string OccurrencePrefix = "nmt-archive-entry-v1:";
-    private readonly string _sourceId;
+    internal string SourceId { get; }
     private readonly ArchiveEntry[] _entries;
     private readonly string[] _originalNames;
     private readonly Lazy<Dictionary<ArchiveEntry, int>> _ordinals;
@@ -19,7 +19,7 @@ internal sealed class ExploreArchiveEntryIndex
     /// <param name="entries">The original unfiltered table in parser order.</param>
     internal ExploreArchiveEntryIndex(string sourceId, IReadOnlyList<ArchiveEntry> entries)
     {
-        _sourceId = sourceId;
+        SourceId = sourceId;
         _entries = entries.ToArray();
         _originalNames = new string[_entries.Length];
         for (var index = 0; index < _entries.Length; index++)
@@ -57,7 +57,7 @@ internal sealed class ExploreArchiveEntryIndex
     internal AssetReference GetReference(int ordinal)
     {
         _ = GetEntry(ordinal);
-        return new AssetReference(_sourceId, _originalNames[ordinal], CreateOccurrenceId(ordinal));
+        return new AssetReference(SourceId, _originalNames[ordinal], CreateOccurrenceId(ordinal));
     }
 
     /// <summary>Returns the original object while refusing a name mutation that could rebind a captured logical path.</summary>
