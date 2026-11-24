@@ -12,15 +12,12 @@ internal static class Thps2PsxSkaterRows
 
     internal static bool IsExecutable(string name) => Names.Equals(name, Thps2PsxRoster.ExecutableName);
 
-    internal static void AddInstall(string executable, string folder, ExploreSourceLifetime owner,
+    internal static void AddInstall(string executable, string folder, ThpsPsxInstallDiscs discs,
         List<MeshFileEntry> rows, CancellationToken token)
     {
         var roster = ReadRoster(executable, token);
         if (roster.Count == 0) return;
-        var install = Path.GetDirectoryName(executable)!;
-        var discPath = FileSystemAssetSource.FindRelativeFile(install, Thps2PsxInstall.DiscName);
-        ArchiveAssetBackend? disc = null;
-        var triedDisc = false;
+        var install = Path.GetDirectoryName(Path.GetFullPath(executable))!;
         // The normal Models scan has already parsed loose PSX files. Reuse its row and original relative path.
         var existing = rows.Where(row => row.IsPsx && row.Source.FileSystemPath is not null)
             .ToDictionary(row => row.FilePath, StringComparer.Ordinal);
@@ -32,12 +29,7 @@ internal static class Thps2PsxSkaterRows
                 continue;
             if (loose is not null && !existing.ContainsKey(loose) &&
                 TryAdd(new FileSystemAssetSource(loose), loose, skater)) continue;
-            if (!triedDisc && discPath is not null)
-            {
-                disc = owner.OpenFolderArchive(discPath, token, ".wad", ArchiveAssetType.Wad);
-                triedDisc = true;
-            }
-            if (Thps2PsxInstall.FindMember(disc, skater) is { } source)
+            if (Thps2PsxInstall.FindMember(discs.Open(install), skater) is { } source)
                 TryAdd(source, source.DisplayName, skater);
         }
 

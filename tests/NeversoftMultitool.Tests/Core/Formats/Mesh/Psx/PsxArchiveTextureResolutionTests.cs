@@ -83,17 +83,17 @@ public sealed class PsxArchiveTextureResolutionTests(TestPaths paths)
         var entry = backend.FindEntry("skware.psx");
         Assert.NotNull(entry);
         var executable = FileSystemAssetSource.FindRelativeFile(Path.GetDirectoryName(wadPath)!,
-            Thps1PsxLevelCatalog.ExecutableName);
+            ThpsPsxLevelCatalog.Thps1ExecutableName);
         Assert.NotNull(executable);
-        var parks = Thps1PsxLevelInstall.ReadCatalog(executable, TestContext.Current.CancellationToken);
-        Assert.True(Thps1PsxLevelCatalog.TryMatch(parks, entry.Name, out var park));
+        var parks = ThpsPsxLevelInstall.ReadCatalog(executable, TestContext.Current.CancellationToken);
+        Assert.True(ThpsPsxLevelCatalog.TryMatch(parks, entry.Name, out var park));
 
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
             Source = new ArchiveAssetSource(backend, entry),
             FileName = entry.Name,
             OutputStem = "skware",
-            Thps1PsxLevel = park,
+            ThpsPsxLevel = park,
             SourceKind = ModelSourceKind.Psx
         });
         Assert.NotEmpty(document.Textures);

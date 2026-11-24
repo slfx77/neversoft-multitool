@@ -14,10 +14,10 @@ public sealed class Thps1PsxLevelCatalogTests(TestPaths paths)
     [CorpusFact]
     public void OriginalMenuAndTriggersIdentifyAllNineLooseAndPackedParks()
     {
-        var executable = paths.FindSampleFile(Build, Thps1PsxLevelCatalog.ExecutableName);
+        var executable = paths.FindSampleFile(Build, ThpsPsxLevelCatalog.Thps1ExecutableName);
         Assert.SkipWhen(executable is null, "The original US PlayStation disc is unavailable.");
         var install = Path.GetDirectoryName(executable)!;
-        var parks = Thps1PsxLevelInstall.ReadCatalog(executable, TestContext.Current.CancellationToken);
+        var parks = ThpsPsxLevelInstall.ReadCatalog(executable, TestContext.Current.CancellationToken);
         Assert.Equal(["Warehouse", "School", "Mall", "Skate Park", "Downtown", "Downhill Jam", "Burnside",
             "Streets", "Roswell"], parks.Select(p => p.Name));
         Assert.Equal(["Woodland Hills", "Miami", "New York", "Chicago", "Minneapolis", "Phoenix", "Portland",
@@ -27,9 +27,9 @@ public sealed class Thps1PsxLevelCatalogTests(TestPaths paths)
         using var owner = disc.FileSystem;
         foreach (var park in parks)
         {
-            var path = Thps1PsxLevelInstall.FindLoose(install, park);
+            var path = ThpsPsxLevelInstall.FindLoose(install, park);
             Assert.NotNull(path);
-            var source = Thps1PsxLevelInstall.FindMember(disc, park);
+            var source = ThpsPsxLevelInstall.FindMember(disc, park);
             Assert.NotNull(source);
             Assert.Equal(File.ReadAllBytes(path), source.ReadBytes());
             var trigger = source.TryReadRelativeCompanion(park.TriggerFile);
@@ -40,11 +40,11 @@ public sealed class Thps1PsxLevelCatalogTests(TestPaths paths)
             Assert.Contains(scene.Nodes.Where(n => n.Commands is not null).SelectMany(n => n.Commands!),
                 cmd => cmd is { Opcode: 0x80, Args: [string name, ..] } &&
                        name.Equals(stem, StringComparison.OrdinalIgnoreCase));
-            Assert.True(Thps1PsxLevelCatalog.TryMatch(parks, park.GeometryFile.ToUpperInvariant(), out var match));
+            Assert.True(ThpsPsxLevelCatalog.TryMatch(parks, park.GeometryFile.ToUpperInvariant(), out var match));
             Assert.Same(park, match);
-            Assert.False(Thps1PsxLevelCatalog.TryMatch(parks, stem + "_2.psx", out _));
-            Assert.False(Thps1PsxLevelCatalog.TryMatch(parks, park.ObjectFile, out _));
-            var art = Thps1PsxLevelInstall.FindDiscMember(disc, park.MenuArtwork);
+            Assert.False(ThpsPsxLevelCatalog.TryMatch(parks, stem + "_2.psx", out _));
+            Assert.False(ThpsPsxLevelCatalog.TryMatch(parks, park.ObjectFile, out _));
+            var art = ThpsPsxLevelInstall.FindDiscMember(disc, park.MenuArtwork);
             Assert.NotNull(art);
             var looseArt = FileSystemAssetSource.FindRelativeFile(Path.GetDirectoryName(path)!, park.MenuArtwork);
             Assert.NotNull(looseArt);
@@ -57,25 +57,37 @@ public sealed class Thps1PsxLevelCatalogTests(TestPaths paths)
         Assert.Equal(new long[] { 0x519000, 0x54F000 }, downhill.Select(m => m.Offset));
         Assert.All(downhill, m => Assert.Equal(73208L, m.Size));
         Assert.Equal(disc.ReadEntryBytes(downhill[0]), disc.ReadEntryBytes(downhill[1]));
-        Assert.Same(downhill[0], Thps1PsxLevelInstall.FindDiscMember(disc, parks[5].MenuArtwork)!.Entry);
+        Assert.Same(downhill[0], ThpsPsxLevelInstall.FindDiscMember(disc, parks[5].MenuArtwork)!.Entry);
+    }
+
+    [CorpusFact]
+    public void IntactRetailTableIsIndependentOfTheEntryPoint()
+    {
+        var executable = paths.FindSampleFile(Build, ThpsPsxLevelCatalog.Thps1ExecutableName);
+        Assert.SkipWhen(executable is null, "The original US PlayStation executable is unavailable.");
+        var bytes = File.ReadAllBytes(executable);
+        var expected = ThpsPsxLevelCatalog.Read(bytes);
+        Assert.Equal(9, expected.Count);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0x10), 0x80010000);
+        Assert.Equal(expected, ThpsPsxLevelCatalog.Read(bytes, ThpsPsxLevelCatalog.Thps1ExecutableName));
     }
 
     [CorpusFact]
     public void RejectsIncompleteImagesAndUnsafeSceneOrArtworkNames()
     {
-        var executable = paths.FindSampleFile(Build, Thps1PsxLevelCatalog.ExecutableName);
+        var executable = paths.FindSampleFile(Build, ThpsPsxLevelCatalog.Thps1ExecutableName);
         Assert.SkipWhen(executable is null, "The original US PlayStation executable is unavailable.");
         var bytes = File.ReadAllBytes(executable);
-        Assert.Empty(Thps1PsxLevelCatalog.Read(bytes.AsSpan(0, 0x95B98)));
+        Assert.Empty(ThpsPsxLevelCatalog.Read(bytes.AsSpan(0, 0x95B98)));
         var rows = (byte[])bytes.Clone();
         BinaryPrimitives.WriteUInt32LittleEndian(rows.AsSpan(0x95B98 + 4), uint.MaxValue);
-        Assert.Empty(Thps1PsxLevelCatalog.Read(rows));
+        Assert.Empty(ThpsPsxLevelCatalog.Read(rows));
         foreach (var field in new[] { 0x14, 0x24, 0x30 })
         {
             rows = (byte[])bytes.Clone();
             var pointer = BinaryPrimitives.ReadUInt32LittleEndian(rows.AsSpan(0x95B98 + 0x78 + field));
             rows[0x800 + (int)(pointer - 0x80010000)] = (byte)'/';
-            Assert.Empty(Thps1PsxLevelCatalog.Read(rows));
+            Assert.Empty(ThpsPsxLevelCatalog.Read(rows));
         }
     }
 
@@ -88,7 +100,7 @@ public sealed class Thps1PsxLevelCatalogTests(TestPaths paths)
             IsPsx = true, PsxFormatRevision = PsxMeshFormatRevision.NeversoftV4
         };
         Assert.False(MeshLevelPolicy.IsLevelContent(raw));
-        var named = raw with { IsThps1PsxPark = true };
+        var named = raw with { IsThpsPsxPark = true };
         Assert.True(MeshLevelPolicy.IsLevelContent(named));
         Assert.False(named.HasSupportedLevelObjectCompanion);
         Assert.Equal(MeshLevelPolicy.ThpsLevelWalkEyeHeight, MeshLevelPolicy.ResolveWalkEyeHeight(named, true));

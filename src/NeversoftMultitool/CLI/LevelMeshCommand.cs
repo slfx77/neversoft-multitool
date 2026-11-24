@@ -41,13 +41,10 @@ internal static class LevelMeshCommand
         try
         {
             var path = Path.GetFullPath(input);
-            var executable = Directory.Exists(path)
-                ? FileSystemAssetSource.FindRelativeFile(path, Thps1PsxLevelCatalog.ExecutableName)
-                : path;
-            if (executable is null || !File.Exists(executable) || !Path.GetFileName(executable)
-                .Equals(Thps1PsxLevelCatalog.ExecutableName, StringComparison.OrdinalIgnoreCase))
+            var executable = Directory.Exists(path) ? ThpsPsxLevelInstall.FindExecutable(path) : path;
+            if (executable is null || !File.Exists(executable))
                 throw new FileNotFoundException(CliHelp.Get("CLI.MeshLevel.MissingCatalog"));
-            var levels = Thps1PsxLevelInstall.ReadCatalog(executable, token);
+            var levels = ThpsPsxLevelInstall.ReadCatalog(executable, token);
             if (levels.Count == 0) throw new InvalidDataException(CliHelp.Get("CLI.MeshLevel.MissingCatalog"));
             if (name is null)
             {
@@ -61,19 +58,19 @@ internal static class LevelMeshCommand
                 Path.GetFileNameWithoutExtension(row.GeometryFile).Equals(name, StringComparison.OrdinalIgnoreCase));
             if (park is null) throw new InvalidDataException(CliHelp.Format("CLI.MeshLevel.Unknown", name));
             var directory = Path.GetDirectoryName(executable)!;
-            var loose = Thps1PsxLevelInstall.FindLoose(directory, park);
-            var disc = loose is null && FileSystemAssetSource.FindRelativeFile(directory, Thps1PsxLevelInstall.DiscName) is { } wad
+            var loose = ThpsPsxLevelInstall.FindLoose(directory, park);
+            var disc = loose is null && FileSystemAssetSource.FindRelativeFile(directory, ThpsPsxLevelInstall.DiscName) is { } wad
                 ? ArchiveAssetBackend.TryOpen(wad) : null;
             using var owner = disc?.FileSystem;
             AssetSource source = loose is not null ? new FileSystemAssetSource(loose)
-                : Thps1PsxLevelInstall.FindMember(disc, park)
+                : ThpsPsxLevelInstall.FindMember(disc, park)
                     ?? throw new FileNotFoundException(CliHelp.Format("CLI.MeshLevel.MissingGeometry", park.GeometryFile));
             MeshExportCliOptions.ExportRequest(new MeshImportRequest
             {
                 Source = source,
                 FileName = source.EntryName,
                 SourceKind = ModelSourceKind.Psx,
-                Thps1PsxLevel = park,
+                ThpsPsxLevel = park,
                 OutputStem = Path.GetFileNameWithoutExtension(park.GeometryFile),
                 IncludeLevelObjects = includeObjects,
                 CancellationToken = token

@@ -5,7 +5,7 @@ using Slfx77.Multitool.Media.Images;
 namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 
 /// <summary>Fits the park's original level-select photograph into a gallery tile.</summary>
-internal static class Thps1PsxLevelArtwork
+internal static class ThpsPsxLevelArtwork
 {
     internal static DecodedImage Read(AssetSource artwork, int pixels, CancellationToken token)
     {

@@ -33,8 +33,8 @@ public readonly record struct MeshLevelFacts(
     /// <summary>A park surface from the original Zodiac scene archive.</summary>
     public bool IsZodiacLevel { get; init; }
 
-    /// <summary>The original THPS1 PlayStation menu identifies this terrain, including loose geometry alone.</summary>
-    public bool IsThps1PsxPark { get; init; }
+    /// <summary>The original THPS1 or THPS2 PlayStation menu identifies this terrain, including loose geometry alone.</summary>
+    public bool IsThpsPsxPark { get; init; }
 
     /// <summary>A Visual Impact polygon course with its original coordinate scale.</summary>
     public bool IsDownhillJamCourse { get; init; }

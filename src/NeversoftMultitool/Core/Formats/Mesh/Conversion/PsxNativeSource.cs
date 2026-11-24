@@ -8,5 +8,5 @@ public sealed record PsxNativeSource(
     PshFile? PshFile)
     : ModelNativeSource(ModelSourceKind.Psx)
 {
-    internal Thps1PsxLevelCatalog.Entry? Thps1PsxLevel { get; init; }
+    internal ThpsPsxLevelCatalog.Entry? ThpsPsxLevel { get; init; }
 }

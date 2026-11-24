@@ -1,10 +1,10 @@
 # Development status (unreleased)
 
-## THPS1 PlayStation parks
+## THPS1 and THPS2 PlayStation parks
 
-Open the US game folder containing `SLUS_008.60`, or its `CD.WAD` with `CD.HED` beside it. Levels reads the nine single-player park names from the executable. Each gallery tile shows the photograph the game assigns to that park, with its location underneath. Selecting the tile opens its 3D geometry. Extracted assets under `CD` are also supported.
+Open the US game folder containing `SLUS_008.60` (THPS1) or `SLUS_010.66` (THPS2). Levels reads the fixed parks in the game's menu order and shows each park's original photograph and location. THPS1 has nine parks. THPS2 has ten, including Chopper Drop and Skate Heaven. Skate Heaven has no location caption in the original menu. Select a park to open its 3D geometry. The scanner reads extracted assets under `CD` or the paired `CD.WAD` and `CD.HED` alongside the executable.
 
-Run `mesh level "<install>"` to list the parks in game order. To export Warehouse with its placed objects, use `mesh level "<install>" Warehouse --format glb -o "<output>"`. Choose `--format blend` for Blender, or add `--no-level-objects` for terrain alone. The output uses the game's geometry stem, such as `skware.glb`.
+Run `mesh level "<install>"` to list the parks. To export a park with its placed objects, use `mesh level "<THPS1 folder>" Warehouse --format glb -o "<output>"` or `mesh level "<THPS2 folder>" "The Hangar" --format blend -o "<output>"`. Choose `--format both` for both exports, or add `--no-level-objects` for terrain alone. The output uses the game's geometry stem, such as `skware.glb` or `skhan.blend`.
 
 The Windows 3D preview still uses the compatibility renderer. Warehouse includes additive light polygons, cutouts, camera-facing sprites and animated vertex colors. The gallery photograph comes directly from the game menu.
 

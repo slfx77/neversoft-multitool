@@ -51,7 +51,7 @@ internal static class MeshConverterTabFileScanner
         if (entry is not null)
         {
             Thps2PsxSkaterRows.ApplySingle(entry, cancellationToken);
-            Thps1PsxLevelRows.ApplySingle(entry, cancellationToken);
+            ThpsPsxLevelRows.ApplySingle(entry, cancellationToken);
         }
         cancellationToken.ThrowIfCancellationRequested();
         return entry;
@@ -229,9 +229,11 @@ internal static class MeshConverterTabFileScanner
         });
 
         var list = results.ToList();
-        Thps1PsxLevelRows.AddFolder(inputDir, buckets.Thps1Executables, sourceOwner, list, ct);
+        var discs = new ThpsPsxInstallDiscs(sourceOwner, ct);
+        ThpsPsxLevelRows.AddFolder(inputDir, buckets.Thps1Executables.Concat(buckets.Thps2Executables),
+            discs, list, ct);
         foreach (var executable in buckets.Thps2Executables)
-            Thps2PsxSkaterRows.AddInstall(executable, inputDir, sourceOwner, list, ct);
+            Thps2PsxSkaterRows.AddInstall(executable, inputDir, discs, list, ct);
         list.Sort(RelativePathComparer);
         return list;
     }
@@ -431,7 +433,7 @@ internal static class MeshConverterTabFileScanner
         });
 
         var list = RemoveNestedRwDffCopiesThatMatchRoot(results.ToList(), ct);
-        Thps1PsxLevelRows.ApplyDisc(backend, list, ct);
+        ThpsPsxLevelRows.ApplyDisc(backend, list, ct);
         Thps2PsxSkaterRows.ApplyDisc(backend, list, ct);
         list.AddRange(parkRows);
         if (skaterProfile is not null)
@@ -679,7 +681,7 @@ internal static class MeshConverterTabFileScanner
         foreach (var file in EnumerateFiles(inputDir, ct))
         {
             var fileName = Path.GetFileName(file);
-            if (fileName.Equals(Thps1PsxLevelCatalog.ExecutableName, StringComparison.OrdinalIgnoreCase))
+            if (fileName.Equals(ThpsPsxLevelCatalog.Thps1ExecutableName, StringComparison.OrdinalIgnoreCase))
             {
                 buckets.Thps1Executables.Add(file);
                 continue;

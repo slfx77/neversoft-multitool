@@ -33,9 +33,9 @@ public class MeshFileEntry : BaseFileEntry
     /// <summary>The THPS2 PlayStation installation's record naming this default outfit.</summary>
     internal Thps2PsxRoster.Entry? Thps2PsxSkater { get; set; }
 
-    /// <summary>The matching single-player park in the original THPS1 PlayStation level menu.</summary>
-    internal Thps1PsxLevelCatalog.Entry? Thps1PsxLevel { get; set; }
-    internal AssetSource? Thps1PsxMenuArtwork { get; set; }
+    /// <summary>The matching single-player park in the original THPS PlayStation level menu.</summary>
+    internal ThpsPsxLevelCatalog.Entry? ThpsPsxLevel { get; set; }
+    internal AssetSource? ThpsPsxMenuArtwork { get; set; }
 
     /// <summary>The source occurrence retained by an export even if another scan replaces this row during a picker.</summary>
     internal string? ScannedSkaterIdentity { get; set; }
@@ -172,7 +172,7 @@ public class MeshFileEntry : BaseFileEntry
     {
         IsZodiacLevel = IsZodiacLevel,
         IsDownhillJamCourse = IsDownhillJamCourse,
-        IsThps1PsxPark = Thps1PsxLevel is not null
+        IsThpsPsxPark = ThpsPsxLevel is not null
     };
 
     /// <summary>True when this row is level-scale content (see <see cref="MeshLevelPolicy" />).</summary>
@@ -182,7 +182,7 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsN64Model => Format == "N64";
     internal bool IsGbaLevel => Format == "GBA Level";
     internal bool IsDownhillJamCourse { get; init; }
-    internal string? BrowserName { get => Thps1PsxLevel?.Name ?? field; init; }
+    internal string? BrowserName { get => ThpsPsxLevel?.Name ?? field; init; }
     internal bool IsZodiacLevel => Format == ZodiacLevelRows.Format;
     internal bool IsImageOnlyLevel => IsGbcLevel || IsZodiacLevel;
     internal bool IsGbcLevel => GbcLevelSource != null;
