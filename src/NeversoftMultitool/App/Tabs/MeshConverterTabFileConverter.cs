@@ -163,7 +163,16 @@ internal static class MeshConverterTabFileConverter
             };
         }
 #if WINDOWS_GUI
-        if (preferNative && !entry.IsLevelContent && document.SourceKind == ModelSourceKind.Psx &&
+        if (preferNative && PsxSkaterPreview.IsCandidate(entry) && GetNativeSourceIdentity(entry) is { } skaterIdentity)
+        {
+            var skater = PsxSkaterPreview.Prepare(document, preparationSource ?? entry.Source, skaterIdentity,
+                entry.FormatDisplay, out unsupportedReason, cancellationToken);
+            if (skater is not null)
+            {
+                return skater;
+            }
+        }
+        else if (preferNative && !entry.IsLevelContent && document.SourceKind == ModelSourceKind.Psx &&
             GetNativeSourceIdentity(entry) is { } psxIdentity)
         {
             var revision = document.NativeSource is PsxNativeSource native ? native.File.Version : (ushort)0;

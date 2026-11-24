@@ -141,7 +141,8 @@ internal static class MeshNativeRenderService
             throw new NotSupportedException(result.UnsupportedReason ??
                 "The original mesh is outside the currently admitted static native profile.");
         }
-        if (scene.Animations.Count != 0 && options.AnimationPath is null && !PsxNativeColourPulse.HasPresentationClock(scene))
+        if (scene.Animations.Count != 0 && options.AnimationPath is null && !result.HasPsxCharacterSelectPose &&
+            !PsxNativeColourPulse.HasPresentationClock(scene))
         {
             throw new NotSupportedException("Native mesh PNG capture requires rest geometry or the admitted surface-color clock.");
         }
@@ -159,7 +160,8 @@ internal static class MeshNativeRenderService
         var state = new SceneCaptureState(scene.DefaultSceneIndex, options.Size, options.Size,
             appearance.Camera, appearance.Lens, appearance.Background, appearance.LightDirection,
             appearance.Ambient, appearance.LightIntensity, false,
-            options.AnimationPath is null ? null : 0, options.AnimationTimeSeconds ?? 0, 0);
+            options.AnimationPath is not null || result.HasPsxCharacterSelectPose ? 0 : null,
+            options.AnimationTimeSeconds ?? (result.HasPsxCharacterSelectPose ? PsxSkaterSelectPose.SampleTimeSeconds : 0), 0);
         cancellationToken.ThrowIfCancellationRequested();
         return new MeshNativePngCaptureSource(scene, state, source.EntryName, acquireSourceLease,
             sourceCoordinates ? () => new Rendering.DdmNativeSceneRoute(scene) :
@@ -168,9 +170,10 @@ internal static class MeshNativeRenderService
             sourceCoordinates ? Rendering.DdmNativeSceneProgram.CreateSchedule(scene) : null,
             sourceCoordinates ? NativeSceneDepthFormat.D24UnormS8 : NativeSceneDepthFormat.D32Float,
             sourceCoordinates ? Rendering.DdmNativeSceneProgram.CreateTextures(scene) : null,
-            animationSource: options.AnimationPath is null ? null : result.SourceDocument)
+            animationSource: options.AnimationPath is null ? null : result.SourceDocument,
+            preparedSkater: result.HasPsxCharacterSelectPose ? result : null)
         {
-            LightFromCamera = DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
+            LightFromCamera = result.HasPsxCharacterSelectPose || DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
         };
     }
 

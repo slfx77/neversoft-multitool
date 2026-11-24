@@ -357,7 +357,7 @@ internal static class PsxV6SceneAdapter
     /// <param name="meshSkins">Original common skeleton ordinal for each mesh.</param>
     /// <param name="token">Cancels between original nodes and appended joints.</param>
     /// <returns>Complete nodes, skin palettes, joint-node maps and synthetic roots in skeleton order.</returns>
-    private static (SceneNode[] Nodes, SceneSkin[] Skins, int[][] JointNodes, int[] Roots) CopyHierarchy(
+    internal static (SceneNode[] Nodes, SceneSkin[] Skins, int[][] JointNodes, int[] Roots) CopyHierarchy(
         ModelDocument document, int?[] meshSkins, CancellationToken token)
     {
         var nodes = new List<SceneNode>(document.Nodes.Count);
@@ -442,7 +442,7 @@ internal static class PsxV6SceneAdapter
     /// <param name="jointNodes">Original skeleton/bone identities mapped to appended scene nodes.</param>
     /// <param name="token">Cancels before every complete immutable channel copy.</param>
     /// <returns>Owned animation clips whose declared duration is the latest emitted key, without inventing frame rates.</returns>
-    private static SceneAnimation[] CopyAnimations(ModelDocument document, int[][] jointNodes,
+    internal static SceneAnimation[] CopyAnimations(ModelDocument document, int[][] jointNodes,
         CancellationToken token)
     {
         var animations = new SceneAnimation[document.Animations.Count];

@@ -32,6 +32,7 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
     /// <param name="depthFormat">The source depth format used by color and inspection.</param>
     /// <param name="applicationTextures">Selected original image/sampler uses prepared before native acquisition.</param>
     /// <param name="animationSource">The exact original DFF/SKA document when capturing one admitted animated pose.</param>
+    /// <param name="preparedSkater">The selected PlayStation model and its matched character-select pose.</param>
     /// <exception cref="ArgumentNullException">The document, captured state or source factory is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The scene ordinal is outside the document.</exception>
     /// <exception cref="ArgumentException">The captured name is blank, or the state selects unsupported animation.</exception>
@@ -43,7 +44,7 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         bool useSourceCoordinates = false, NativeSceneColorDomain colorDomain = NativeSceneColorDomain.LinearLightSrgb,
         NativeSceneDrawSchedule? drawSchedule = null, NativeSceneDepthFormat depthFormat = NativeSceneDepthFormat.D32Float,
         NativeSceneTextureDeclarations? applicationTextures = null,
-        ModelDocument? animationSource = null)
+        ModelDocument? animationSource = null, MeshPreviewResult? preparedSkater = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(state);
@@ -54,9 +55,10 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
             throw new ArgumentOutOfRangeException(nameof(state));
         }
         if (!PsxNativeColourPulse.CanCapture(document, state) &&
-            !DffSkaAnimationAdmission.CanCapture(animationSource, document, state))
+            !DffSkaAnimationAdmission.CanCapture(animationSource, document, state) &&
+            !PsxSkaterPreview.CanCapture(preparedSkater, document, state))
         {
-            throw new ArgumentException("Native PNG capture requires rest geometry, the admitted surface-color clock or an exact admitted DFF/SKA pose.", nameof(state));
+            throw new ArgumentException("This animation state cannot be captured with the selected native model.", nameof(state));
         }
 
         Document = document;
@@ -68,6 +70,8 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         DrawSchedule = drawSchedule;
         DepthFormat = depthFormat;
         ApplicationTextures = applicationTextures;
+        DisplayBlends = preparedSkater?.DisplayBlends;
+        HasPsxCharacterSelectPose = PsxSkaterPreview.CanCapture(preparedSkater, document, state);
         _inputs = new MediaInputOwner(acquireSourceLease() ??
             throw new InvalidOperationException("The original PNG capture source supplied no lease."));
     }
@@ -89,6 +93,8 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
     internal NativeSceneDepthFormat DepthFormat { get; }
     /// <summary>Gets source-bound base/detail texture uses without native resources.</summary>
     internal NativeSceneTextureDeclarations? ApplicationTextures { get; }
+    internal NativeSceneDisplayBlends? DisplayBlends { get; }
+    internal bool HasPsxCharacterSelectPose { get; }
 
     /// <summary>Gets immutable acknowledged lighting and scene identity; no native pixels or resources are borrowed.</summary>
     internal SceneCaptureState State { get; }
@@ -123,7 +129,14 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
                     : NativeSceneInput.CreateInSourceCoordinates(Document, SceneIndex, lease);
             }
             return new NativeSceneInput(Document, SceneIndex, lease)
-                { DrawRouteFactory = DrawRouteFactory, ColorDomain = ColorDomain, DrawSchedule = DrawSchedule, DepthFormat = DepthFormat, ApplicationTextures = ApplicationTextures };
+            {
+                DrawRouteFactory = DrawRouteFactory,
+                ColorDomain = ColorDomain,
+                DrawSchedule = DrawSchedule,
+                DepthFormat = DepthFormat,
+                ApplicationTextures = ApplicationTextures,
+                DisplayBlends = DisplayBlends
+            };
         }
         catch (Exception failure)
         {

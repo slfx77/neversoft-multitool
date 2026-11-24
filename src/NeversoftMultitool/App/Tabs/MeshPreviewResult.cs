@@ -22,6 +22,12 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// <summary>The same output color domain used by the native preview and its independent captures.</summary>
     public NativeSceneColorDomain ColorDomain { get; init; }
 
+    /// <summary>Identifies a skater paired with its verified PlayStation character-select clip.</summary>
+    public bool HasPsxCharacterSelectPose { get; init; }
+
+    /// <summary>Materials that blend over an opaque background in display space.</summary>
+    public NativeSceneDisplayBlends? DisplayBlends { get; init; }
+
     /// <summary>Owned original parser output retained only when compatibility or capture may need a lazy GLB.</summary>
     public ModelDocument? SourceDocument { get; init; }
 
@@ -31,7 +37,7 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
 
     /// <summary>Adds a display-only fill to prelit v4 artwork in the browser.</summary>
     public Func<INativeSceneDrawRoute>? InspectionDrawRoute() =>
-        SourceDocument?.NativeSource is PsxNativeSource { File.Version: 4 } && SharedScene is { } scene
+        !HasPsxCharacterSelectPose && SourceDocument?.NativeSource is PsxNativeSource { File.Version: 4 } && SharedScene is { } scene
             ? () => new Rendering.PsxV6StaticSceneRoute(scene, 4, inspectionFill: true)
             : DrawRouteFactory;
 
