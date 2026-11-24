@@ -117,7 +117,8 @@ internal static class MeshConverterTabFileConverter
         cancellationToken.ThrowIfCancellationRequested();
         if (skaterPngOnly)
         {
-            preferNative = MeshGuiRenderPolicy.IsSkaterPngCandidate(document, entry.FileName, entry.IsThps3Skater);
+            preferNative = entry.Thps2PsxSkater is not null ||
+                MeshGuiRenderPolicy.IsSkaterPngCandidate(document, entry.FileName, entry.IsThps3Skater);
         }
         var groups = document.VisibilityGroups.ToArray();
         string? unsupportedReason = null;
@@ -184,7 +185,7 @@ internal static class MeshConverterTabFileConverter
         if (preferNative && PsxSkaterPreview.IsCandidate(entry) && GetNativeSourceIdentity(entry) is { } skaterIdentity)
         {
             var skater = PsxSkaterPreview.Prepare(document, preparationSource ?? entry.Source, skaterIdentity,
-                entry.FormatDisplay, out unsupportedReason, cancellationToken);
+                entry.FormatDisplay, entry.Thps2PsxSkater is not null, out unsupportedReason, cancellationToken);
             if (skater is not null)
             {
                 return skater;
@@ -344,6 +345,7 @@ internal static class MeshConverterTabFileConverter
             CancellationToken = cancellationToken,
             Source = entry.IsThps3Skater ? entry.Source : preparationSource ?? entry.Source,
             Thps3SkaterId = entry.Thps3SkaterId,
+            Thps2PsxSkater = entry.Thps2PsxSkater,
             Thps3SourceRead = thps3SourceRead,
             TexturePath = texturePath,
             DdxPath = ddxPath,

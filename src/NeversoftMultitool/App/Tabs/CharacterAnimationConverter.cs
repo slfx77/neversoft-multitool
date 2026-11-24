@@ -703,6 +703,7 @@ internal static class CharacterAnimationConverter
             FileName = fileName,
             OutputStem = Path.GetFileNameWithoutExtension(fileName),
             SourceKind = ModelSourceKind.Psx,
+            Thps2PsxSkater = character.Thps2PsxSkater,
             PsxAnimationOptions = new PsxAnimationOptions(
                 Fps: PsxAnimationBank.DefaultPreviewFps, OneShot: oneShot),
             PsxAnimationClips = clips,

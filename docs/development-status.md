@@ -6,6 +6,10 @@ For the original THPS1 PlayStation roster, the Models gallery uses the selected 
 
 The Models gallery reads the named THPS3 PS2 skaters from the retail outfit profiles, including their head, clothes, colors and board. It samples the original gameplay idle at 0.8 seconds and frames the posed head and shoulders at a slight three-quarter angle, with a light on the visible side of the face. A loose `skater_m.skn` can also use the idle clip. When that clip is missing, the loose model uses the bind pose and the thumbnail tooltip identifies it.
 
+For the US PlayStation release of THPS2, open the install folder containing `SLUS_010.66`. Models reads the 13 pros and three named unlockable skaters from the game roster. Select a skater to see their full outfit, board and player-select animation. The gallery frames the face and shoulders. NMT reads either the extracted `CD` assets or the original `CD.WAD` and `CD.HED` beside the executable.
+
+To export the same skater, use `mesh skater "<install>/SLUS_010.66" hawk2 --format glb -o "<output>"`. Use `--format blend` for an editable Blender model. The ID is the default outfit's filename without its extension, such as `steam2` for Elissa Steamer or `secret3` for Spider-Man. Elissa's two exports contain 19 joints, 11 textures and her 1.5-second player-select action. The reopened Blender action has 133 editable curves.
+
 The native preview and gallery also handle rigid THPS1 PlayStation models with opaque surfaces or texture cutouts. The original `CD/items.psx` pickup bank contains nine meshes and six embedded textures. The gallery faces the lettering and adds a camera-facing fill to bring out details in its baked shadows. The ordinary `mesh-render` command preserves the original packet shading. Use `--preset object-review` for inspection lighting on its review views.
 
 Both retail assets were checked with the Windows gallery renderer offscreen at 96 and 320 pixels.
@@ -58,7 +62,7 @@ mesh skater "<install>/SKATE3/Scripts/skater_profile.qb" hawk --format both -o "
 
 ## Generating skater portraits
 
-The Windows CLI writes the Models gallery's skater portraits as individual PNGs. Pass an install folder and an output directory. The verified retail rosters include THPS1 on PlayStation (12 portraits) and THPS3 on PlayStation 2 (21). On Game Boy Advance, they include THPS2 (15), THPS4 (18), Underground (17), Underground 2 (10) and American Sk8land (8).
+The Windows CLI writes the Models gallery's skater portraits as individual PNGs. Pass an install folder and an output directory. The verified retail rosters include THPS1 (12 portraits) and US THPS2 (16) on PlayStation, and THPS3 on PlayStation 2 (21). The THPS2 PlayStation command produced all 16 with just the original executable, WAD and HED. On Game Boy Advance, the rosters include THPS2 (15), THPS4 (18), Underground (17), Underground 2 (10), American Sk8land (8) and Downhill Jam (24).
 
 ```
 NeversoftMultitool generate-actor-thumbnails "C:\Games\THPS3" -o "C:\Portraits\THPS3"

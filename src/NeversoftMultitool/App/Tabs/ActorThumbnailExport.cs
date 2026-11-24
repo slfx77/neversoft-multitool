@@ -71,6 +71,7 @@ internal static class ActorThumbnailExport
         var cartridges = new List<string>();
         var playstation = new Dictionary<string, AssetSource>(folder.PathComparer);
         var discs = new List<string>();
+        var thps2Executables = new List<string>();
         await foreach (var file in folder.EnumerateAsync(cancellationToken: token).ConfigureAwait(false))
         {
             var path = Path.Combine(install, file.Reference.Path);
@@ -79,6 +80,7 @@ internal static class ActorThumbnailExport
             {
                 profiles.Add(profile);
             }
+            else if (Thps2PsxSkaterRows.IsExecutable(name)) thps2Executables.Add(path);
             else if (name.Equals("CD.WAD", StringComparison.OrdinalIgnoreCase)) discs.Add(path);
             else if (name.EndsWith(".psx", StringComparison.OrdinalIgnoreCase) &&
                      PsxSkaterSelectPose.GetGameplayFileName(name) is { } gameFile)
@@ -100,6 +102,8 @@ internal static class ActorThumbnailExport
         }
         foreach (var path in discs)
         {
+            if (thps2Executables.Any(exe => folder.PathComparer.Equals(Path.GetDirectoryName(path), Path.GetDirectoryName(exe))))
+                continue;
             if (owner.OpenFolderArchive(path, token, ".wad", ArchiveAssetType.Wad) is { } disc)
                 PsxSkaterSelectPose.SelectDiscSources(disc, playstation, token);
         }
@@ -111,6 +115,8 @@ internal static class ActorThumbnailExport
         }
         rows.AddRange(GbaMeshRows.ScanFolderCartridges(cartridges, install, owner, static () => { }, token, namedSkatersOnly: true));
         rows.AddRange(Thps3SkaterRows.ScanFolder(profiles, install, owner, token));
+        foreach (var executable in thps2Executables)
+            Thps2PsxSkaterRows.AddInstall(executable, install, owner, rows, token);
         rows.Sort((left, right) => StringComparer.Ordinal.Compare(left.FilePath, right.FilePath));
         return rows;
     }

@@ -30,6 +30,9 @@ public class MeshFileEntry : BaseFileEntry
     /// <summary>A named roster selection within the original profile script held by Source.</summary>
     internal string? Thps3SkaterId { get; init; }
 
+    /// <summary>The THPS2 PlayStation installation's record naming this default outfit.</summary>
+    internal Thps2PsxRoster.Entry? Thps2PsxSkater { get; set; }
+
     /// <summary>The source occurrence retained by an export even if another scan replaces this row during a picker.</summary>
     internal string? ScannedSkaterIdentity { get; set; }
 

@@ -132,7 +132,7 @@
                       sharedControls:CheckBoxState.Value="{x:Bind ExportCheckState, Mode=OneWay}"
                       Loaded="FileCheckbox_Loaded" Click="FileCheckbox_Click"
                       AutomationProperties.AutomationId="Models.ExportCheck"
-                      AutomationProperties.Name="{x:Bind FileName, Mode=OneWay}" />
+                      AutomationProperties.Name="{x:Bind DisplayName, Mode=OneWay}" />
                     <TextBlock
                       Grid.Column="1"
                       VerticalAlignment="Center"
