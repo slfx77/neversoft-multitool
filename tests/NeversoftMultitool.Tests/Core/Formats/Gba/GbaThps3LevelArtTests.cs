@@ -9,9 +9,7 @@ public sealed class GbaThps3LevelArtTests(TestPaths paths)
 {
     private byte[]? LoadThps3()
     {
-        var path = paths.FindSampleFile(
-            "Tony Hawk's Pro Skater 3 (2002-3-15, GBA - Final)",
-            "Tony Hawk's Pro Skater 3 (USA, Europe).gba");
+        var path = paths.FindRetailThpsGbaRom(3);
         return path == null ? null : File.ReadAllBytes(path);
     }
 
@@ -79,9 +77,8 @@ public sealed class GbaThps3LevelArtTests(TestPaths paths)
 
         Assert.True(GbaLevelCarver.IsVvLevelRom(rom));
         var carve = GbaLevelCarver.Carve(rom);
-        // Nine level records, the rider record with its own ROM companion, and
-        // the levels' rom.gbarom.
-        Assert.Equal(12, carve.Count);
+        // Nine parks, the generic rider, sixteen named riders, and two ROM companions.
+        Assert.Equal(28, carve.Count);
         Assert.Equal("models/00_rider.chr.gba", carve[9].Path);
         Assert.Equal(GbaLevelCarver.RomEntryPath, carve[^1].Path);
 

@@ -381,6 +381,7 @@ internal static class GbaMorphSceneAdapter
         }
         var (family, index) = native switch
         {
+            GbaThps3RiderNativeSource { Pro: { } pro } => ("thps3-rider", pro.Index),
             GbaThps4RiderNativeSource { Pro: { } pro } => ("thps4-rider", pro.Index),
             GbaS3DNativeSource { Pro: { } pro } => ("s3d-v11-pro", pro.Index),
             _ => (null, 0)

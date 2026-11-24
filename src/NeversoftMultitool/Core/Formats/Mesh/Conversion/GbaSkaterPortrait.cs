@@ -26,6 +26,7 @@ internal sealed class GbaSkaterPortrait
     internal static GbaSkaterPortrait? FromSource(ModelNativeSource? source) => source switch
     {
         GbaModelNativeSource skater => skater.Portrait,
+        GbaThps3RiderNativeSource rider => rider.Portrait,
         GbaThps4RiderNativeSource rider => rider.Portrait,
         GbaS3DNativeSource rider => rider.Portrait,
         GbaDhjRiderNativeSource rider => rider.Portrait,
@@ -155,6 +156,36 @@ internal sealed class GbaSkaterPortrait
             return found;
         }
 
+        internal static Builder? ForThps3Rider(GbaThps3RiderModel.ModelInfo model,
+            IReadOnlyList<GbaThps3RiderModel.Face> faces)
+        {
+            // The animated AT3E body uses one global index space. Its 21x21 face chart
+            // puts vertex 22 on the nose and vertex 20 at both ends of the rear seam.
+            if (model.Rider is not { Animated: true, Part0Verts: 115, Part1Verts: 24, Part0Faces: 215, Part1Faces: 28 })
+            {
+                return null;
+            }
+            var head = new bool[model.Rider.Part0Verts];
+            foreach (var face in faces)
+            {
+                // Groups 4–6 attach to the head. Only their emitted corners reach Record,
+                // so a hidden accessory cannot change the crop for the selected outfit.
+                var faceChart = OnFaceChart(face.T0) && OnFaceChart(face.T1) && OnFaceChart(face.T2);
+                if (face.Part == 0 && (faceChart || face.Flag is 4 or 5 or 6))
+                {
+                    if ((uint)face.V0 >= head.Length || (uint)face.V1 >= head.Length || (uint)face.V2 >= head.Length)
+                    {
+                        return null;
+                    }
+                    head[face.V0] = head[face.V1] = head[face.V2] = true;
+                }
+            }
+            return new Builder(0, 20, 22, head);
+        }
+
+        private static bool OnFaceChart(GbaThps3RiderModel.TexCoord texel) =>
+            texel.U < 21 * 4 && texel.V < 21 * 4;
+
         // THPS4 rider zero: vertex 8 maps to nose texel (10,10); vertex 6 sits on the back seam.
         internal static Builder ForThps4Rider() => new(1, 6, 8);
 
@@ -181,7 +212,7 @@ internal sealed class GbaSkaterPortrait
         {
             if (_globalHeadVertices is { } head)
             {
-                // DHJ corners use global indices, including faces crossing rigid-group boundaries.
+                // Some cartridges use global indices, including faces crossing rigid-group boundaries.
                 if ((uint)vertex < (uint)head.Length && head[vertex])
                 {
                     _corners.TryAdd((_headPart, vertex), new Corner(primitive, corner));

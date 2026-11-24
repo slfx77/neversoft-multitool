@@ -229,7 +229,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         recipe = nativeSource is GbaDhjCourseNativeSource ? DhjCourseRecipe : GbaMapRecipe;
                     }
                     if (entry.IsNdsLevel) recipe = NdsMapRecipe;
-                    var isThps3Rest = nativeSource is GbaThps3RiderNativeSource;
+                    var isThps3Rest = nativeSource is GbaThps3RiderNativeSource { Pro: null };
                     if (isThps3Rest)
                     {
                         recipe = Thps3RestRecipe;
@@ -238,6 +238,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     {
                         recipe = nativeSource switch
                         {
+                            GbaThps3RiderNativeSource => "nmt-gba-thps3-pro-v1;frame0;portrait;nearest",
                             GbaThps4RiderNativeSource => "nmt-gba-thps4-pro-v1;frame0;portrait;nearest",
                             GbaS3DNativeSource => "nmt-gba-s3d-pro-v2;frame0;portrait;nearest",
                             GbaDhjRiderNativeSource => "nmt-gba-dhj-rider-v1;clip79;frame0;portrait;nearest",

@@ -16,8 +16,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 /// </summary>
 public sealed class GbaThps3RiderModelTests(TestPaths paths)
 {
-    private string? RomPath => paths.FindSampleFile(
-        "Tony Hawk's Pro Skater 3 (2002-3-15, GBA - Final)", "Tony Hawk's Pro Skater 3 (USA, Europe).gba");
+    private string? RomPath => paths.FindRetailThpsGbaRom(3);
 
     [Fact]
     public void LocatesTheRiderDirectoryByContent()
@@ -282,7 +281,7 @@ public sealed class GbaThps3RiderModelTests(TestPaths paths)
 
         using var fs = ArchiveFileSystem.TryOpen(romPath);
         Assert.NotNull(fs);
-        Assert.Equal(12, fs.Entries.Count); // 9 levels + the rider + two ROM companions
+        Assert.Equal(28, fs.Entries.Count); // 9 parks, generic rider, 16 named riders and two ROM companions.
 
         var rider = fs.FindByName("00_rider.chr.gba");
         Assert.NotNull(rider);

@@ -19,10 +19,9 @@ public static class GbaRiderClips
     /// </summary>
     /// <param name="rom">The cart.</param>
     /// <param name="record">
-    ///     The carved character record, where the caller has it. THPS2's roster all
-    ///     shares one clip table and THPS3 has a single rider, so those ignore it;
-    ///     THPS4 carries six models with their own tables, and an empty record
-    ///     there means model 0, the playable rider.
+    ///     The carved character record, where the caller has it. THPS3 named profiles
+    ///     share their rider's clips and must match an original roster row. THPS4
+    ///     carries six models with their own tables; an empty record selects its rider.
     /// </param>
     public static IReadOnlyList<Entry>? TryList(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record = default)
     {
@@ -45,9 +44,12 @@ public static class GbaRiderClips
             }
             return clips;
         }
-        if (record.Length == GbaThps4ProRoster.RecordSize)
+        if (record.Length == GbaThps3ProRoster.RecordSize)
         {
-            return ListThps4Clips(TryFindThps4Pro(rom, record));
+            // The two games use the same 68-byte profile size and different clip banks.
+            return GbaThps3ProRoster.IsCartridge(rom)
+                ? ListThps3Clips(rom, TryFindThps3Pro(rom, record))
+                : ListThps4Clips(TryFindThps4Pro(rom, record));
         }
         var thps2 = GbaSkaterModel.TryLocate(rom);
         if (thps2 != null)
@@ -70,16 +72,7 @@ public static class GbaRiderClips
         var thps3 = GbaThps3RiderModel.TryLocate(rom);
         if (thps3 != null)
         {
-            var entries = new List<Entry>(thps3.ClipCount);
-            foreach (var clip in GbaThps3RiderModel.ReadClips(rom, thps3))
-            {
-                var distinct = clip.TickCount == 0
-                    ? 0
-                    : GbaThps3RiderModel.ClipFrames(rom, thps3, clip).Distinct().Count();
-                entries.Add(new Entry(clip.Index, clip.TickCount, distinct, null));
-            }
-
-            return entries;
+            return MatchesThps3Directory(rom, record, thps3) ? ListThps3Clips(rom, thps3) : null;
         }
 
         var s3D = TryFindS3DModel(rom, record);
@@ -95,6 +88,25 @@ public static class GbaRiderClips
         }
 
         return ListThps4Clips(TryFindThps4Model(rom, record));
+    }
+
+    private static bool MatchesThps3Directory(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record,
+        GbaThps3RiderModel.ModelInfo model) => record.IsEmpty ||
+        rom.Slice(model.DirectoryOffset, GbaThps3RiderModel.DirectoryRecordSize).SequenceEqual(record);
+
+    private static GbaThps3RiderModel.ModelInfo? TryFindThps3Pro(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record) =>
+        GbaThps3ProRoster.TryResolve(rom, record) is null ? null : GbaThps3RiderModel.TryLocate(rom);
+
+    private static List<Entry>? ListThps3Clips(ReadOnlySpan<byte> rom, GbaThps3RiderModel.ModelInfo? model)
+    {
+        if (model is null) return null;
+        var entries = new List<Entry>(model.ClipCount);
+        foreach (var clip in GbaThps3RiderModel.ReadClips(rom, model))
+        {
+            var distinct = clip.TickCount == 0 ? 0 : GbaThps3RiderModel.ClipFrames(rom, model, clip).Distinct().Count();
+            entries.Add(new Entry(clip.Index, clip.TickCount, distinct, null));
+        }
+        return entries;
     }
 
     private static GbaThps4RiderModel.ModelInfo? TryFindThps4Pro(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record)
@@ -193,9 +205,11 @@ public static class GbaRiderClips
         if (GbaDhjCourse.IsDownhillJam(rom))
             return record.IsEmpty ? GbaDhjRiderCatalog.List(rom).FirstOrDefault()?.Model.VertexCount
                 : GbaDhjRiderCatalog.TryResolve(rom, record)?.Model.VertexCount;
-        if (record.Length == GbaThps4ProRoster.RecordSize)
+        if (record.Length == GbaThps3ProRoster.RecordSize)
         {
-            return TryFindThps4Pro(rom, record)?.VertexCount;
+            return GbaThps3ProRoster.IsCartridge(rom)
+                ? TryFindThps3Pro(rom, record)?.Rider.VertexCount
+                : TryFindThps4Pro(rom, record)?.VertexCount;
         }
         var thps2 = GbaSkaterModel.TryLocate(rom);
         if (thps2 != null)
@@ -206,7 +220,7 @@ public static class GbaRiderClips
         var thps3 = GbaThps3RiderModel.TryLocate(rom);
         if (thps3 != null)
         {
-            return thps3.Rider.VertexCount;
+            return MatchesThps3Directory(rom, record, thps3) ? thps3.Rider.VertexCount : null;
         }
 
         return TryFindS3DModel(rom, record)?.VertexCount

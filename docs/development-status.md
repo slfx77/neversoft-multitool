@@ -26,6 +26,8 @@ Opening the THPS2 Game Boy Advance cartridge or its install folder exposes the s
 
 The Windows gallery renderer produced all 15 portraits at 96×96 from the retail install folder offscreen. To inspect a full model from the cartridge at the command line, use `mesh-render "<game>.gba" --entry models/00_tony_hawk.chr.gba --azimuth 90 --size 96 --output "<directory>"`.
 
+THPS3 on Game Boy Advance includes 16 named skaters, including Wolverine, Shaun Palmer and Mindy. Each uses the outfit and deck selected by a fresh career in the USA/Europe cartridge. Faces hidden by that outfit are omitted. To render Elissa, use `mesh-render "<game>.gba" --entry models/11_elissa_steamer.chr.gba -o "<directory>"`.
+
 THPS4 on Game Boy Advance exposes its 18 named skaters alongside the six model records. Each skater uses the starting outfit, visible face groups and deck art from the cartridge. Mindy's outfit also changes the deck mesh. To render her full model, use `mesh-render "<game>.gba" --entry models/14_mindy.chr.gba -o "<directory>"`. The portraits use pose frame 0.
 
 The GBA versions of *Underground*, *Underground 2* and *American Sk8land* also expose named skaters in Models (17, 10 and 8 respectively). Each selection uses the outfit and deck linked to its original roster record. For example, `mesh-render "<American Sk8land>.gba" --entry models/01_mindy.chr.gba -o "<directory>"` selects Mindy. Portraits frame the head at pose frame 0. The full-body camera uses the direction of the face.
@@ -78,7 +80,7 @@ mesh skater "<install>/SKATE3/Scripts/skater_profile.qb" hawk --format both -o "
 
 ## Generating skater portraits
 
-The Windows CLI writes the Models gallery's skater portraits as individual PNGs. Pass an install folder and an output directory. The verified retail rosters include THPS1 (12 portraits) and US THPS2 (16) on PlayStation, and THPS3 on PlayStation 2 (21). The THPS2 PlayStation command produced all 16 with just the original executable, WAD and HED. On Game Boy Advance, the rosters include THPS2 (15), THPS4 (18), Underground (17), Underground 2 (10), American Sk8land (8) and Downhill Jam (24).
+The Windows CLI writes the Models gallery's skater portraits as individual PNGs. Pass an install folder and an output directory. The verified retail rosters include THPS1 (12 portraits) and US THPS2 (16) on PlayStation, and THPS3 on PlayStation 2 (21). The THPS2 PlayStation command produced all 16 with just the original executable, WAD and HED. On Game Boy Advance, the rosters include THPS2 (15), THPS3 (16), THPS4 (18), Underground (17), Underground 2 (10), American Sk8land (8) and Downhill Jam (24).
 
 ```
 NeversoftMultitool generate-actor-thumbnails "C:\Games\THPS3" -o "C:\Portraits\THPS3"

@@ -173,6 +173,14 @@ public static class GbaRiderTexturePage
     /// <returns>The composed page, or null for invalid selection, palette or incomplete deck art.</returns>
     public static GbaRiderPage? TryBuildRider(
         ReadOnlySpan<byte> rom, int partListAddress = FirstPartList, int deckRow = 0, int deckChoice = 0)
+        => TryBuildRider(rom, partListAddress, deckRow, deckChoice, requireAllParts: false);
+
+    /// <summary>Builds a named starting outfit only when every selected part and the deck draw.</summary>
+    internal static GbaRiderPage? TryBuildRider(ReadOnlySpan<byte> rom, GbaThps3ProRoster.Pro pro)
+        => TryBuildRider(rom, pro.PartListAddress, pro.DeckRow, pro.DeckChoice, requireAllParts: true);
+
+    private static GbaRiderPage? TryBuildRider(
+        ReadOnlySpan<byte> rom, int partListAddress, int deckRow, int deckChoice, bool requireAllParts)
     {
         if (deckRow is < 0 or >= DeckRows || deckChoice is < 0 or >= DeckChoicesPerRow)
         {
@@ -197,7 +205,7 @@ public static class GbaRiderTexturePage
         var parts = new List<(int PartId, uint Art, uint Palette)>(list) { (DeckPart, art, palette) };
         var page = TryBuildParts(rom, parts);
         var layout = ReadLayout(rom);
-        return page is { } built && layout.Count > DeckPart
+        return page is { } built && (!requireAllParts || built.Parts.Count == parts.Count) && layout.Count > DeckPart
                                 && built.Parts.Any(part => part.PartId == DeckPart && part.Height == layout[DeckPart].Height)
             ? built
             : null;
