@@ -284,8 +284,9 @@ public sealed class GltfModelExporterTests
 
         primitive.Vertices[0] = primitive.Vertices[0] with
         {
+            ColourPulseChannel = 37,
             TextureWibble = new ModelTextureWibble(
-                4096,
+                -4096,
                 -2048,
                 595,
                 7,
@@ -326,16 +327,17 @@ public sealed class GltfModelExporterTests
         var flags = exported
             .GetVertexAccessor(PsxAnimatedVertexColor1Texture1.FlagsAttributeName)
             .AsVector4Array();
-        Assert.Contains(motion, static value => value == new Vector2(4096, 2049));
+        Assert.Contains(motion, static value => value == new Vector2(-4096, 2049));
         Assert.Contains(wave, static value => value == new Vector2(595, 1 - 0x73B9));
         Assert.Contains(size, static value => value == new Vector2(64, -127));
         Assert.Contains(size, static value => value == new Vector2(0, 1));
         Assert.Equal(
-            new ModelTextureWibble(4096, -2048, 595, 7, 3, 11, 9, 64, 128),
+            new ModelTextureWibble(-4096, -2048, 595, 7, 3, 11, 9, 64, 128),
             PsxGltfVertexCarriers.DecodeTextureWibble(motion[0], wave[0], size[0]));
         Assert.Null(PsxGltfVertexCarriers.DecodeTextureWibble(motion[1], wave[1], size[1]));
-        AssertVectorNear(packetColor, packetColors[0], 1e-6f);
-        Assert.All(flags, value => Assert.Equal(new Vector4(packetFlags, 0f), value));
+        Assert.All(packetColors, color => AssertVectorNear(packetColor, color, 1e-6f));
+        AssertVectorNear(new Vector4(packetFlags, 37f / 255f), flags[0], 1e-6f);
+        Assert.All(flags.Skip(1), value => Assert.Equal(new Vector4(packetFlags, 0f), value));
 
         Assert.All(attributes.Keys, static name =>
         {
@@ -350,6 +352,9 @@ public sealed class GltfModelExporterTests
             1,
             json.RootElement.GetProperty("meshes")[0].GetProperty("extras")
                 .GetProperty("neversoftPsxVertexCarriers").GetInt32());
+        Assert.DoesNotContain(json.RootElement.GetProperty("nodes").EnumerateArray(),
+            static node => node.TryGetProperty("extras", out var extras) &&
+                           extras.TryGetProperty("neversoftPsxVertexCarriers", out _));
     }
 
     [Fact]
