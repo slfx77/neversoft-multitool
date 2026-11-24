@@ -1,6 +1,3 @@
-using System.Diagnostics;
-using System.Text.Json;
-
 namespace NeversoftMultitool.Tests.Core.Rendering;
 
 /// <summary>
@@ -197,70 +194,13 @@ public sealed class PspNativePoseViewerTests
     [InlineData("sampling")]
     [InlineData("validation")]
     [InlineData("lifecycle")]
-    public async Task NativeModule_ExecutesNumericalAndLifecycleContract(string group)
-    {
-        var node = ResolveNode();
-        Assert.SkipWhen(node == null, "Node.js is not on PATH.");
-        var root = FindRoot();
-        var output = Path.Combine(root, "TestOutput",
-            "psp-native-viewer-" + group + "-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(output);
-        var script = Path.Combine(output, "native-pose-tests.mjs");
-        await File.WriteAllTextAsync(script, Harness, TestContext.Current.CancellationToken);
-        using var process = new Process();
-        process.StartInfo = new ProcessStartInfo(node)
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardError = true,
-                RedirectStandardOutput = true
-            };
-        foreach (var argument in new[]
-                 {
-                     script,
-                     Path.Combine(root, "src", "NeversoftMultitool", "Assets", "psp-native-pose.js"),
-                     Path.Combine(root, "src", "NeversoftMultitool", "Assets", "three", "three.module.min.js"),
-                     group
-                 })
-        {
-            process.StartInfo.ArgumentList.Add(argument);
-        }
-
-        Assert.True(process.Start());
-        var stdout = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
-        var stderr = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(45));
-        try
-        {
-            await process.WaitForExitAsync(timeout.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(true);
-            }
-
-            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            await process.WaitForExitAsync(cleanup.Token);
-            await Task.WhenAll(stdout, stderr).WaitAsync(cleanup.Token);
-            throw;
-        }
-
-        var text = await stdout;
-        var errors = await stderr;
-        await File.WriteAllTextAsync(Path.Combine(output, "node.log"), text + errors, CancellationToken.None);
-        Assert.True(process.ExitCode == 0, text + errors);
-        using var json = JsonDocument.Parse(text);
-        Assert.Equal(group, json.RootElement.GetProperty("group").GetString());
-        Assert.True(json.RootElement.GetProperty("checks").GetInt32() > 0);
-    }
+    public Task NativeModule_ExecutesNumericalAndLifecycleContract(string group) =>
+        ViewerNodeHarness.RunAsync(Harness, "psp-native-pose.js", group);
 
     [Fact]
     public void ViewerLifecycle_AppliesNativeLocalsAfterMixerAndRestoresBeforeStopping()
     {
-        var root = FindRoot();
+        var root = ViewerNodeHarness.FindRoot();
         var source = File.ReadAllText(Path.Combine(root, "src", "NeversoftMultitool", "Assets", "mesh-viewer.html"));
         Assert.Contains("from './psp-native-pose.js'", source);
         Assert.Contains("gltf.parser.json.animations", source);
@@ -299,47 +239,5 @@ public sealed class PspNativePoseViewerTests
         var end = source.IndexOf("\n    }", start, StringComparison.Ordinal);
         Assert.True(end > start);
         return source[start..end];
-    }
-
-    private static string FindRoot()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
-             directory != null;
-             directory = directory.Parent)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
-            {
-                return directory.FullName;
-            }
-        }
-
-        throw new DirectoryNotFoundException("Source checkout root was not found.");
-    }
-
-    private static string? ResolveNode()
-    {
-        var name = OperatingSystem.IsWindows() ? "node.exe" : "node";
-        foreach (var entry in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
-        {
-            if (string.IsNullOrWhiteSpace(entry))
-            {
-                continue;
-            }
-
-            try
-            {
-                var path = Path.Combine(entry.Trim('"'), name);
-                if (File.Exists(path))
-                {
-                    return path;
-                }
-            }
-            catch (ArgumentException)
-            {
-                // Ignore malformed PATH entries and continue searching for the runtime.
-            }
-        }
-
-        return null;
     }
 }
