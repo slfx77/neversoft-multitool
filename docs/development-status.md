@@ -46,7 +46,11 @@ In **Levels**, select a Remix park and enable **Include Level Objects** to inclu
 
 GLB keeps each prop on one named node. Blender splits a prop by material, with each editable mesh at the prop’s original transform. For example, the Training yard gate has five textured meshes in Blender.
 
-This covers ordinary props that the level script creates at startup. Scripted movement, later spawns and Project 8 object placement remain open.
+This covers ordinary Remix props that the level script creates at startup. Scripted movement and later spawns remain open.
+
+## Project 8 PSP parks
+
+In **Levels**, open Marseilles (`z_ms.psp_level`) and toggle **Include Level Objects** to show or hide its original startup object. The park's node script places the object at its initial position. Its 106 triangles use two materials from the park. The network variant (`z_ms_net.psp_level`) uses the same starting placement. The terrain and sky come from the original `datap.wad` or its extracted files. The later rotation triggered during play remains open.
 
 ## Game Boy Advance maps
 

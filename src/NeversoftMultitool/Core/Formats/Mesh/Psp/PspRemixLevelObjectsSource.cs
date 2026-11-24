@@ -13,12 +13,15 @@ internal sealed record PspRemixLevelObjectsSource(string LevelName, bool IsNetwo
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
 
     /// <summary>Checks the scene path and its two companions without reading or parsing any file contents.</summary>
-    internal static bool IsCandidate(AssetSource level) => Locate(level) is not null;
+    internal static bool IsCandidate(AssetSource level) =>
+        Locate(level) is not null || PspProject8LevelObjectsSource.Locate(level) is not null;
 
     internal static PspLevelFile ParseLevel(byte[] data, AssetSource level, bool includeObjects,
         PspLevelCompositionManifest.Resolved? composition, CancellationToken token)
     {
-        if (includeObjects && PspLevelFile.HasObjectRecords(data) && TryResolve(level, out var source, token, composition))
+        if (!includeObjects || !PspLevelFile.HasObjectRecords(data))
+            return PspLevelFile.Parse(data);
+        if (TryResolve(level, out var source, token, composition))
         {
             try
             {
@@ -32,7 +35,8 @@ internal sealed record PspRemixLevelObjectsSource(string LevelName, bool IsNetwo
                 System.Diagnostics.Debug.WriteLine($"Unable to load PSP startup objects from {source.NodeQb.EntryName}: {ex.Message}");
             }
         }
-        return PspLevelFile.Parse(data);
+        var project8 = PspProject8LevelObjectsSource.ReadPlacements(level, composition, token);
+        return PspLevelSceneSources.ParseWithStartupObjects(data, project8);
     }
 
     /// <summary>Requires the original Remix load script to select this unique park in its own levels.qb.</summary>

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.Qb;
+using Slfx77.Multitool.Core.IO;
 using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Psp;
@@ -102,16 +103,19 @@ internal static class PspLevelCompositionManifest
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var bytes = File.ReadAllBytes(manifestPath);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!HasExactManifestEnvelope(bytes, game))
+            if (game == Game.Thug2Remix)
             {
-                return false;
+                var bytes = File.ReadAllBytes(manifestPath);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (bytes.Length == 0 || bytes[^1] != (byte)QbTokenType.EndOfFile) return false;
+                qb = QbFile.ParseLegacyFastBranches(bytes, Path.GetFileName(manifestPath));
             }
-
-            qb = game == Game.Thug2Remix
-                ? QbFile.ParseLegacyFastBranches(bytes, Path.GetFileName(manifestPath))
-                : QbFile.Parse(bytes, Path.GetFileName(manifestPath));
+            else
+            {
+                using var input = File.OpenRead(manifestPath);
+                if (!HasSectionedEnvelope(input, cancellationToken, allowBigEndianSize: true)) return false;
+                qb = QbFile.Parse(input, Path.GetFileName(manifestPath), cancellationToken);
+            }
             cancellationToken.ThrowIfCancellationRequested();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
@@ -762,21 +766,26 @@ internal static class PspLevelCompositionManifest
         return IsIdentifier(resolved) ? resolved : $"0x{checksum:X8}";
     }
 
-    private static bool HasExactManifestEnvelope(byte[] bytes, Game game)
+    /// <summary>Checks the sectioned QB signature and exact captured extent without consuming the borrowed cursor.</summary>
+    internal static bool HasSectionedEnvelope(Stream input, CancellationToken token, bool allowBigEndianSize = false)
     {
-        if (game == Game.Thug2Remix)
+        token.ThrowIfCancellationRequested();
+        var reader = new BorrowedBinaryReader(input, token);
+        if (reader.Length is < 28 or > int.MaxValue) return false;
+        var start = input.Position;
+        var prefix = new byte[28];
+        try
         {
-            return bytes.Length > 0 && bytes[^1] == (byte)QbTokenType.EndOfFile;
+            reader.Read(0, prefix);
+            var size = prefix.AsSpan(4, sizeof(uint));
+            return QbSectionParser.IsSectionedQb(prefix) &&
+                   (BinaryPrimitives.ReadUInt32LittleEndian(size) == reader.Length ||
+                    allowBigEndianSize && BinaryPrimitives.ReadUInt32BigEndian(size) == reader.Length);
         }
-
-        if (!QbSectionParser.IsSectionedQb(bytes) || bytes.Length < 28)
+        finally
         {
-            return false;
+            input.Position = start;
         }
-
-        var little = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(4));
-        var big = BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(4));
-        return little == bytes.Length || big == bytes.Length;
     }
 
     private static bool TryLocateBuild(
