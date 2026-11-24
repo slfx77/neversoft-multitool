@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
@@ -121,13 +122,17 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
-            if (entry.IsZodiacLevel || entry.ThpsPsxLevel is not null)
+            if (entry.IsZodiacLevel || entry.ThpsPsxLevel is not null || entry.Thps4PcPark is not null)
             {
                 if (entry.SourceLifetime is not { } lifetime)
                 {
                     return Diagnostic(DocumentText.Resource("Models.Thumbnail.SourceUnavailable"));
                 }
                 await using var lease = lifetime.AcquireLease();
+                if (entry.Thps4PcPark is not null)
+                    return entry.Thps4PcLoadingArtwork is { } loadingArtwork
+                        ? new ThumbnailContent(Thps4PcParkArtwork.Read(loadingArtwork, pixels, token))
+                        : Diagnostic(DocumentText.Resource("Levels.Thumbnail.MissingParkArt"));
                 if (entry.ThpsPsxLevel is not null)
                     return entry.ThpsPsxMenuArtwork is { } artwork
                         ? new ThumbnailContent(ThpsPsxLevelArtwork.Read(artwork, pixels, token))

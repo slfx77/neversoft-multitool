@@ -148,6 +148,21 @@ public sealed class MeshScanSlicingTests
         Assert.Equal(original, facts);
     }
 
+    [Theory]
+    [InlineData("Alcscn.dat", false, true)]
+    [InlineData("Alc_Skyscn.dat", true, false)]
+    [InlineData("Sk4Ed2_Shellscn.dat", true, false)]
+    [InlineData("Can_Skyscn.dat", true, false)]
+    [InlineData("Alc_Skyscn.dat", false, true)]
+    public void Thps4PcCatalogComponentsRemainIndividuallyInspectable(string file, bool component, bool inLevels)
+    {
+        var facts = Facts(file) with { IsThps4PcParkComponent = component };
+        Assert.Equal(inLevels, MeshScanSlicing.Includes(MeshScanSlice.Levels, facts));
+        Assert.Equal(!inLevels, MeshScanSlicing.Includes(MeshScanSlice.Models, facts));
+        Assert.True(MeshScanSlicing.Includes(MeshScanSlice.All, facts));
+        Assert.True(MeshLevelPolicy.IsLevelContent(facts));
+    }
+
     /// <summary>Creates an otherwise unclassified row without accessing a scanner, companion resolver or source file.</summary>
     private static MeshLevelFacts Facts(string fileName)
     {

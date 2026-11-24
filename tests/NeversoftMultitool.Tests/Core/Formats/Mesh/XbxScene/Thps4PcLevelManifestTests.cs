@@ -24,6 +24,72 @@ public sealed class Thps4PcLevelManifestTests(TestPaths paths)
     }
 
     [Fact]
+    public void NamedMetadataUsesOnlyTopLevelLiteralTitleAndSafeArtwork()
+    {
+        var nested = Struct(Field("name", "Nested"), Field("loading_screen", "nested_image"));
+        var qb = BuildGlobals(
+            ("Level_One", Struct(Field("level", "one"), Field("name", "Original Name"),
+                Field("level_name", "script_identifier"), Field("loading_screen", "actual_image"),
+                [Name(QbChecksum.HashLower("settings")), Token(QbTokenType.Equals), .. nested])),
+            ("Level_Two", Struct(Field("level", "two"), Field("name", "Unnamed art"),
+                Field("loading_screen", "../other"))),
+            ("Level_Three", Struct(Field("level", "three"), Field("name", "Duplicate"),
+                Field("name", "Title"))));
+
+        Assert.True(Thps4PcLevelManifest.TryParse(qb, out var entries));
+        Assert.Equal("Original Name", entries["one"].DisplayName);
+        Assert.Equal("actual_image", entries["one"].LoadingScreen);
+        Assert.Equal("Unnamed art", entries["two"].DisplayName);
+        Assert.Null(entries["two"].LoadingScreen);
+        Assert.Null(entries["three"].DisplayName);
+    }
+
+    [Fact]
+    public void NamedSceneWithMissingAuthoredShellDeclines()
+    {
+        var qb = BuildManifest(("Level_Sk4Ed", "sk4ed", "sky", "shell"));
+        Assert.True(Thps4PcLevelManifest.TryParse(qb, out var entries));
+        Assert.Null(Thps4PcLevelManifest.ResolveEntry(entries["sk4ed"], "Levels.qb",
+            name => name == "shell" ? null : name));
+    }
+
+    [CorpusFact]
+    public void InstalledCatalogResolvesOriginalTitlesScenesAndLoadingArt()
+    {
+        var manifest = paths.FindSampleFile(Build, "Levels.qb");
+        Assert.SkipWhen(manifest is null, "THPS4 PC Levels.qb is unavailable");
+        var data = Directory.GetParent(Path.GetDirectoryName(manifest)!)!;
+        var game = data.Parent!;
+        foreach (var input in new[] { game.Parent!.FullName, game.FullName, data.FullName,
+                     Path.Combine(game.FullName, "Skate4.exe"), manifest })
+            Assert.Equal(manifest, Thps4PcParkCatalog.FindManifest(input), ignoreCase: true);
+
+        var parks = Thps4PcParkCatalog.Read(manifest);
+        (string Name, string Level, string Artwork)[] expected =
+        [
+            ("Alcatraz", "alc", "loadscrn_alcatraz"), ("Carnival", "cnv", "loadscrn_carnival"),
+            ("Shipyard", "jnk", "loadscrn_shipyard"), ("Kona", "kon", "loadscrn_kona"),
+            ("London", "lon", "loadscrn_london"), ("College", "sch", "loadscrn_col"),
+            ("San Francisco", "sf2", "loadscrn_sanfran"), ("Zoo", "zoo", "loadscrn_zoo"),
+            ("Skateshop", "skateshop", "loadscrn_generic"), ("Hoffman", "hof", "loadscrn_chicago"),
+            ("Motox", "motox", "loadscrn_chicago"), ("Created Park", "sk4ed", "loadscrn_editor_play"),
+            ("Created Park", "sk4ed2", "loadscrn_editor_play")
+        ];
+        Assert.Equal(expected.Length, parks.Count);
+        for (var index = 0; index < parks.Count; index++)
+        {
+            var park = parks[index];
+            var (title, level, artwork) = expected[index];
+            Assert.Equal(title, park.Name);
+            Assert.Equal(level, park.LevelStem, ignoreCase: true);
+            Assert.Equal(level + "scn.dat", Path.GetFileName(park.ScenePath), ignoreCase: true);
+            Assert.Equal(artwork + "img.dat", Path.GetFileName(park.ArtworkPath), ignoreCase: true);
+            Assert.True(File.Exists(park.ScenePath) && File.Exists(park.SkyScenePath) && File.Exists(park.ArtworkPath));
+            Assert.Equal(level is "sk4ed" or "sk4ed2", File.Exists(park.OuterShellScenePath));
+        }
+    }
+
+    [Fact]
     public void TryParse_DuplicateLevelOwnershipFailsClosed()
     {
         var qb = BuildManifest(

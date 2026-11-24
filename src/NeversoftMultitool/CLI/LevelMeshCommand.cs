@@ -3,6 +3,7 @@ using System.CommandLine;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 namespace NeversoftMultitool.CLI;
 
@@ -41,44 +42,10 @@ internal static class LevelMeshCommand
         try
         {
             var path = Path.GetFullPath(input);
-            var executable = Directory.Exists(path) ? ThpsPsxLevelInstall.FindExecutable(path) : path;
-            if (executable is null || !File.Exists(executable))
-                throw new FileNotFoundException(CliHelp.Get("CLI.MeshLevel.MissingCatalog"));
-            var levels = ThpsPsxLevelInstall.ReadCatalog(executable, token);
-            if (levels.Count == 0) throw new InvalidDataException(CliHelp.Get("CLI.MeshLevel.MissingCatalog"));
-            if (name is null)
-            {
-                foreach (var level in levels)
-                    invocation.Output.WriteLine($"{level.Name}\t{level.Location}\t{level.GeometryFile}");
-                return 0;
-            }
-            if (!MeshExportCliOptions.TryParseFormat(format, out var selected))
-                throw new ArgumentException(CliHelp.Get("CLI.MeshSkater.Format"));
-            var park = levels.FirstOrDefault(row => row.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
-                Path.GetFileNameWithoutExtension(row.GeometryFile).Equals(name, StringComparison.OrdinalIgnoreCase));
-            if (park is null) throw new InvalidDataException(CliHelp.Format("CLI.MeshLevel.Unknown", name));
-            var directory = Path.GetDirectoryName(executable)!;
-            var loose = ThpsPsxLevelInstall.FindLoose(directory, park);
-            var disc = loose is null && FileSystemAssetSource.FindRelativeFile(directory, ThpsPsxLevelInstall.DiscName) is { } wad
-                ? ArchiveAssetBackend.TryOpen(wad) : null;
-            using var owner = disc?.FileSystem;
-            AssetSource source = loose is not null ? new FileSystemAssetSource(loose)
-                : ThpsPsxLevelInstall.FindMember(disc, park)
-                    ?? throw new FileNotFoundException(CliHelp.Format("CLI.MeshLevel.MissingGeometry", park.GeometryFile));
-            MeshExportCliOptions.ExportRequest(new MeshImportRequest
-            {
-                Source = source,
-                FileName = source.EntryName,
-                SourceKind = ModelSourceKind.Psx,
-                ThpsPsxLevel = park,
-                OutputStem = Path.GetFileNameWithoutExtension(park.GeometryFile),
-                IncludeLevelObjects = includeObjects,
-                CancellationToken = token
-            }, output, selected, blender, token, onPublished: result =>
-            {
-                foreach (var file in result.OutputPaths) invocation.Output.WriteLine(file);
-                foreach (var warning in result.Warnings) invocation.Error.WriteLine(warning);
-            });
+            if (Thps4PcParkCatalog.FindManifest(path) is { } manifest)
+                RunWindows(manifest, name, output, format, blender, includeObjects, invocation, token);
+            else
+                RunPlayStation(path, name, output, format, blender, includeObjects, invocation, token);
             return 0;
         }
         catch (Exception error) when (!MeshExportCliOptions.HasPendingRetirement(error) &&
@@ -88,5 +55,96 @@ internal static class LevelMeshCommand
             invocation.Error.WriteLine(error.Message);
             return 1;
         }
+    }
+
+    private static void RunWindows(string manifest, string? name, string output, string? format,
+        string? blender, bool includeObjects, InvocationConfiguration invocation, CancellationToken token)
+    {
+        var levels = Thps4PcParkCatalog.Read(manifest, token);
+        if (levels.Count == 0) throw new InvalidDataException(CliHelp.Get("CLI.MeshLevel.MissingCatalog"));
+        if (name is null)
+        {
+            foreach (var level in levels)
+                invocation.Output.WriteLine($"{level.Name}\t{level.LevelStem}\t{Path.GetFileName(level.ScenePath)}");
+            return;
+        }
+
+        var selected = ParseFormat(format);
+        var park = levels.FirstOrDefault(row => row.LevelStem.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (park is null)
+        {
+            var matches = levels.Where(row => row.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (matches.Length == 0) throw new InvalidDataException(CliHelp.Format("CLI.MeshLevel.Unknown", name));
+            if (matches.Length > 1)
+                throw new InvalidDataException(CliHelp.Format("CLI.MeshLevel.Ambiguous", name,
+                    string.Join(", ", matches.Select(row => row.LevelStem))));
+            park = matches[0];
+        }
+
+        var source = new FileSystemAssetSource(park.ScenePath);
+        Export(new MeshImportRequest
+        {
+            Source = source,
+            FileName = source.EntryName,
+            SourceKind = ModelSourceKind.XbxScene,
+            OutputStem = park.LevelStem,
+            IncludeLevelObjects = includeObjects,
+            CancellationToken = token
+        }, output, selected, blender, invocation, token);
+    }
+
+    private static void RunPlayStation(string path, string? name, string output, string? format,
+        string? blender, bool includeObjects, InvocationConfiguration invocation, CancellationToken token)
+    {
+        var executable = Directory.Exists(path) ? ThpsPsxLevelInstall.FindExecutable(path) : path;
+        if (executable is null || !File.Exists(executable))
+            throw new FileNotFoundException(CliHelp.Get("CLI.MeshLevel.MissingCatalog"));
+        var levels = ThpsPsxLevelInstall.ReadCatalog(executable, token);
+        if (levels.Count == 0) throw new InvalidDataException(CliHelp.Get("CLI.MeshLevel.MissingCatalog"));
+        if (name is null)
+        {
+            foreach (var level in levels)
+                invocation.Output.WriteLine($"{level.Name}\t{level.Location}\t{level.GeometryFile}");
+            return;
+        }
+        var selected = ParseFormat(format);
+        var park = levels.FirstOrDefault(row => row.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
+            Path.GetFileNameWithoutExtension(row.GeometryFile).Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (park is null) throw new InvalidDataException(CliHelp.Format("CLI.MeshLevel.Unknown", name));
+        var directory = Path.GetDirectoryName(executable)!;
+        var loose = ThpsPsxLevelInstall.FindLoose(directory, park);
+        var disc = loose is null && FileSystemAssetSource.FindRelativeFile(directory, ThpsPsxLevelInstall.DiscName) is { } wad
+            ? ArchiveAssetBackend.TryOpen(wad) : null;
+        using var owner = disc?.FileSystem;
+        AssetSource source = loose is not null ? new FileSystemAssetSource(loose)
+            : ThpsPsxLevelInstall.FindMember(disc, park)
+                ?? throw new FileNotFoundException(CliHelp.Format("CLI.MeshLevel.MissingGeometry", park.GeometryFile));
+        Export(new MeshImportRequest
+        {
+            Source = source,
+            FileName = source.EntryName,
+            SourceKind = ModelSourceKind.Psx,
+            ThpsPsxLevel = park,
+            OutputStem = Path.GetFileNameWithoutExtension(park.GeometryFile),
+            IncludeLevelObjects = includeObjects,
+            CancellationToken = token
+        }, output, selected, blender, invocation, token);
+    }
+
+    private static MeshOutputFormat ParseFormat(string? format)
+    {
+        if (!MeshExportCliOptions.TryParseFormat(format, out var selected))
+            throw new ArgumentException(CliHelp.Get("CLI.MeshSkater.Format"));
+        return selected;
+    }
+
+    private static void Export(MeshImportRequest request, string output, MeshOutputFormat format, string? blender,
+        InvocationConfiguration invocation, CancellationToken token)
+    {
+        MeshExportCliOptions.ExportRequest(request, output, format, blender, token, onPublished: result =>
+        {
+            foreach (var file in result.OutputPaths) invocation.Output.WriteLine(file);
+            foreach (var warning in result.Warnings) invocation.Error.WriteLine(warning);
+        });
     }
 }

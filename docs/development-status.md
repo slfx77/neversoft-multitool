@@ -8,6 +8,12 @@ Run `mesh level "<install>"` to list the parks. To export a park with its placed
 
 The Windows 3D preview uses the compatibility renderer. For parks identified from the PlayStation menu, textures interpolate across the screen as on the console. The preview sorts individually exported translucent terrain faces by the farthest original corner and the park's depth offset when those inputs are known. Placed props and other unmarked surfaces use the viewer's usual sorting. Drawing opaque and translucent packets together in the original order and reproducing framebuffer blending remain open. The gallery photograph comes directly from the game menu.
 
+## THPS4 Windows parks
+
+Open the installed game folder to browse the parks named in `Game/data/scripts/Levels.qb`. The game defines 13 scenes, including the skate shop and two layouts named Created Park. Each tile shows the original loading image. Selecting a park opens its geometry with the sky and any outer shell assigned by the game.
+
+Run `mesh level "<install>"` for the names, geometry stems, and main scene filenames. Export College with `mesh level "<install>" College --format glb -o "<output>"`. Use `--format blend` for Blender. For the two Created Park layouts, select `sk4ed` or `sk4ed2`.
+
 ## Tony Hawk model previews on Windows
 
 For the original THPS1 PlayStation roster, the Models gallery uses the selected skater's own mesh and textures. It matches the sibling character-select bank by joint order and hierarchy, then frames the face and shoulders at the opening pose. The Models viewer shows the full skater and board. For supported skaters, `mesh-render` faces the current pose by default. Its `object-review` preset uses that same direction for the front and rear views. Pass `--azimuth` to choose an absolute single-view angle.

@@ -36,6 +36,9 @@ public readonly record struct MeshLevelFacts(
     /// <summary>The original THPS1 or THPS2 PlayStation menu identifies this terrain, including loose geometry alone.</summary>
     public bool IsThpsPsxPark { get; init; }
 
+    /// <summary>A separately inspectable scene in the identified THPS4 PC park installation, such as its sky or editor shell.</summary>
+    public bool IsThps4PcParkComponent { get; init; }
+
     /// <summary>A Visual Impact polygon course with its original coordinate scale.</summary>
     public bool IsDownhillJamCourse { get; init; }
 

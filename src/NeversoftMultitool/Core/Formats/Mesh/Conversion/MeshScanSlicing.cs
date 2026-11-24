@@ -14,6 +14,10 @@ public static class MeshScanSlicing
     /// <summary>Whether one scanned row belongs in <paramref name="slice" />.</summary>
     public static bool Includes(MeshScanSlice slice, in MeshLevelFacts facts)
     {
+        // Preserve individually openable sky and editor shell geometry alongside models.
+        // Their owning park previews already load these scenes through the level manifest.
+        if (facts.IsThps4PcParkComponent) return slice != MeshScanSlice.Levels;
+
         return slice switch
         {
             MeshScanSlice.Levels => MeshLevelPolicy.IsLevelContent(facts),
