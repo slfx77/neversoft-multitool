@@ -2592,14 +2592,12 @@ public sealed class MeshModelParser : IModelParser
             : null;
         var isThawXenSkin = nextGenRoute?.IsExactThawXenSkin == true;
         PspLevelFile? pspLevel = null;
-        PspLevelCompositionManifest.Resolved? pspComposition = null;
+        PspLevelSceneSources? pspComposition = null;
         PspGeMeshFile? pspMesh = null;
         if (request.FileName.EndsWith(PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase))
         {
-            if (request.Source.FileSystemPath is { } levelPath)
-                PspLevelCompositionManifest.TryResolve(levelPath, out pspComposition, request.CancellationToken);
-            pspLevel = PspRemixLevelObjectsSource.ParseLevel(data, request.Source, request.IncludeLevelObjects,
-                pspComposition, request.CancellationToken);
+            pspLevel = PspLevelSceneSources.ParseMain(data, request.Source, request.IncludeLevelObjects,
+                request.CancellationToken, out pspComposition);
         }
         else if (!isThps4PcDat)
         {
@@ -3021,7 +3019,7 @@ public sealed class MeshModelParser : IModelParser
     private static bool TryComposePspLevel(
         MeshImportRequest request,
         PspLevelFile level,
-        PspLevelCompositionManifest.Resolved composition,
+        PspLevelSceneSources composition,
         out ModelDocument document)
     {
         document = null!;
@@ -3029,14 +3027,14 @@ public sealed class MeshModelParser : IModelParser
         PspLevelFile? shell = null;
         try
         {
-            if (composition.SkyScenePath != null)
+            if (composition.Sky != null)
             {
-                sky = PspLevelFile.Parse(File.ReadAllBytes(composition.SkyScenePath));
+                sky = PspLevelSceneSources.ReadLayer(composition.Sky, request.CancellationToken);
             }
 
-            if (composition.OuterShellScenePath != null)
+            if (composition.OuterShell != null)
             {
-                shell = PspLevelFile.Parse(File.ReadAllBytes(composition.OuterShellScenePath));
+                shell = PspLevelSceneSources.ReadLayer(composition.OuterShell, request.CancellationToken);
             }
 
             var levelProvider = new MeshChecksumTextureResolver(level.ResolveTexture);
@@ -3101,12 +3099,10 @@ public sealed class MeshModelParser : IModelParser
                 composition.Game == PspLevelCompositionManifest.Game.Thug2Remix
                     ? "thug2_remix"
                     : "project_8",
-                composition.ManifestEntry.StructureName,
-                Path.GetFileName(composition.LevelScenePath),
-                composition.SkyScenePath == null ? null : Path.GetFileName(composition.SkyScenePath),
-                composition.OuterShellScenePath == null
-                    ? null
-                    : Path.GetFileName(composition.OuterShellScenePath),
+                composition.StructureName,
+                composition.Main.EntryName,
+                composition.Sky?.EntryName,
+                composition.OuterShell?.EntryName,
                 composition.IsNetworkVariant));
             return true;
         }
