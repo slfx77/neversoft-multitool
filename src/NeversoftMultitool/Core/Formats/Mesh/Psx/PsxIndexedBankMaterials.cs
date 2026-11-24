@@ -12,10 +12,13 @@ internal sealed class PsxIndexedBankMaterials
 {
     private static readonly SceneMaterialPreparationRequirement Preparation = new("nmt.psx.indexed-texels",
         "Prepare the indexed image with its selected CLUT and the PS1 packet color modulation before export.");
+    private static readonly SceneMaterialPreparationRequirement CharacterPreparation = new("nmt.psx.character-packets",
+        "The v4 character needs its indexed texture and CLUT prepared with the original packet lighting and draw state.");
     private static readonly SceneBlendEquation Modulate = new(
         new SceneBlendTerm(Vector4.Zero, Vector4.One, SceneBlendInput.DestinationColor), SceneBlendTerm.Zero, clamp: false);
     private readonly Dictionary<(int Image, bool DoubleSided), int> _materialIndices = [];
     private readonly Dictionary<uint, int> _imageByHash = [];
+    private readonly SceneMaterialPreparationRequirement _preparation;
     internal List<SceneImage> Images { get; } = [];
     internal List<SceneMaterial> Materials { get; } = [];
     internal List<ScenePalette> Palettes { get; }
@@ -23,8 +26,9 @@ internal sealed class PsxIndexedBankMaterials
         [new SceneSampler(SceneTextureWrap.Repeat, SceneTextureWrap.Repeat, SceneTextureFilter.Nearest, SceneTextureFilter.Nearest)];
 
     internal PsxIndexedBankMaterials(PsxIndexedBankLayout layout, ScenePalette[] rgbPalette, byte[] bytes,
-        AssetReference reference, bool full, CancellationToken token)
+        AssetReference reference, bool full, CancellationToken token, bool character = false)
     {
+        _preparation = character ? CharacterPreparation : Preparation;
         Palettes = [.. rgbPalette];
         var identity = reference.ToString();
         for (var i = 0; i < layout.Palettes.Count; i++)
@@ -69,7 +73,7 @@ internal sealed class PsxIndexedBankMaterials
         SceneTextureLayer[] layers = image < 0 ? [] : [new SceneTextureLayer(SceneTextureLayerRole.BaseColor,
             new SceneTextureBinding(image, 0), SceneTextureSwizzle.Identity, Modulate, Modulate, Vector4.One, Vector4.One)];
         var surface = new SceneMaterialSource(Vector4.One, true, SceneLightingModel.Lambert, layers,
-            requiredPreparation: image < 0 ? null : Preparation);
+            requiredPreparation: image < 0 ? null : _preparation);
         var raster = new SceneRenderState(cull: face.IsDoubleSided ? SceneCullMode.None : SceneCullMode.Back,
             frontFace: SceneFaceWinding.Clockwise);
         index = Materials.Count;

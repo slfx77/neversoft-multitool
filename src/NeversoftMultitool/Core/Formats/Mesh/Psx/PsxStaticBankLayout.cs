@@ -15,11 +15,12 @@ internal sealed class PsxStaticBankLayout
     private const int FaceSize = 16;
     private const uint PaletteTag = 0x73424752; // RGBs
 
-    private PsxStaticBankLayout(int[] meshOffsets, int paletteOffset, PsxIndexedBankLayout textures)
+    private PsxStaticBankLayout(int[] meshOffsets, int paletteOffset, PsxIndexedBankLayout textures, PsxCharacterBankLayout? character)
     {
         MeshOffsets = meshOffsets;
         PaletteOffset = paletteOffset;
         Textures = textures;
+        Character = character;
     }
 
     /// <summary>Original pointer-table order, including meshes shared by several object placements.</summary>
@@ -28,6 +29,7 @@ internal sealed class PsxStaticBankLayout
     /// <summary>Absolute byte offset of the first stored RGBs entry, or -1 when no palette was declared.</summary>
     internal int PaletteOffset { get; }
     internal PsxIndexedBankLayout Textures { get; }
+    internal PsxCharacterBankLayout? Character { get; }
 
     internal static PsxStaticBankLayout Read(ReadOnlySpan<byte> bytes, CancellationToken token)
     {
@@ -66,7 +68,7 @@ internal sealed class PsxStaticBankLayout
             throw new InvalidDataException("The PSX metadata overlaps a mesh block.");
         var nextMesh = ~insertion;
         var metaEnd = nextMesh < sorted.Length ? sorted[nextMesh] : bytes.Length;
-        var (palette, paletteCount, textures) = ReadMetadata(bytes, metadata, metaEnd, offsets.Length, token);
+        var (palette, paletteCount, textures, character) = ReadMetadata(bytes, metadata, metaEnd, offsets.Length, (int)objects, token);
         for (var position = ObjectTable; position < meshCountAt; position += ObjectSize)
         {
             token.ThrowIfCancellationRequested();
@@ -82,13 +84,13 @@ internal sealed class PsxStaticBankLayout
             token.ThrowIfCancellationRequested();
             var limit = index + 1 < sorted.Length ? sorted[index + 1] : bytes.Length;
             if (sorted[index] < metadata) limit = Math.Min(limit, metadata);
-            ValidateMesh(bytes, sorted[index], limit, paletteCount, textures.ImageByName.Length, token);
+            ValidateMesh(bytes, sorted[index], limit, paletteCount, textures.ImageByName.Length, character != null, token);
         }
-        return new PsxStaticBankLayout(offsets, palette, textures);
+        return new PsxStaticBankLayout(offsets, palette, textures, character);
     }
 
-    private static (int Offset, int Count, PsxIndexedBankLayout Textures) ReadMetadata(
-        ReadOnlySpan<byte> bytes, int at, int end, int meshes, CancellationToken token)
+    private static (int Offset, int Count, PsxIndexedBankLayout Textures, PsxCharacterBankLayout? Character) ReadMetadata(
+        ReadOnlySpan<byte> bytes, int at, int end, int meshes, int objects, CancellationToken token)
     {
         var palette = -1;
         var count = 0;
@@ -105,13 +107,20 @@ internal sealed class PsxStaticBankLayout
             at = palette + (int)length;
             RequireRange(at, 4, end);
         }
+        PsxCharacterBankLayout? character = null;
+        if (U32(bytes, at) == PsxMeshFile.HierChunkV2Tag)
+        {
+            character = PsxCharacterBankLayout.Read(bytes, ref at, end, meshes, objects, token);
+            RequireRange(at, 4, end);
+        }
         if (U32(bytes, at) != uint.MaxValue)
-            throw new NotSupportedException("Static PSX inspection supports only an optional RGBs chunk and a stop tag. Hierarchy, animation and other tagged payloads require a different reader.");
+            throw new NotSupportedException("The PSX bank contains tags outside the static or v4 0x2C/HIER character profiles.");
         RequireRange(at, 8 + meshes * 4, end);
-        return (palette, count, PsxIndexedBankLayout.Read(bytes, at + 4 + meshes * 4, end, palette >= 0 ? 1 : 0, token));
+        return (palette, count, PsxIndexedBankLayout.Read(bytes, at + 4 + meshes * 4, end, palette >= 0 ? 1 : 0, token), character);
     }
 
-    private static void ValidateMesh(ReadOnlySpan<byte> bytes, int at, int end, int paletteCount, int imageNames, CancellationToken token)
+    private static void ValidateMesh(ReadOnlySpan<byte> bytes, int at, int end, int paletteCount, int imageNames,
+        bool character, CancellationToken token)
     {
         RequireRange(at, MeshHeaderSize, end);
         var vertices = U16(bytes, at + 2);
@@ -124,34 +133,44 @@ internal sealed class PsxStaticBankLayout
             throw new NotSupportedException("Static PSX inspection requires drawable meshes with vertices, normals and faces.");
         if (U16(bytes, at + 26) != ushort.MaxValue)
             throw new NotSupportedException("Static PSX inspection does not project linked levels of detail.");
-        if ((U16(bytes, at) & 4) != 0)
+        if (!character && (U16(bytes, at) & 4) != 0)
             throw new NotSupportedException("Static PSX inspection does not project dynamic lighting.");
         for (var vertex = 0; vertex < vertices; vertex++)
         {
             token.ThrowIfCancellationRequested();
-            if (U16(bytes, vertexStart + vertex * 8 + 6) != 0)
+            var type = U16(bytes, vertexStart + vertex * 8 + 6);
+            if (type != 0 && !(character && (PsxMeshSemantics.IsExactStitchSource(type) || PsxMeshSemantics.IsExactStitchedReference(type))))
                 throw new NotSupportedException("Static PSX inspection supports ordinary positions only. Sprite, attachment and stitched vertices require their native dispatch.");
         }
         for (var face = 0; face < faces; face++)
         {
             token.ThrowIfCancellationRequested();
-            faceStart += ValidateFace(bytes, faceStart, end, vertices, normals, paletteCount, imageNames);
+            faceStart += ValidateFace(bytes, faceStart, end, vertices, normals, paletteCount, imageNames, character);
         }
     }
 
     private static int ValidateFace(ReadOnlySpan<byte> bytes, int at, int end, int vertices, int normals,
-        int paletteCount, int imageNames)
+        int paletteCount, int imageNames, bool character)
     {
         RequireRange(at, FaceSize, end);
         var flags = U16(bytes, at);
         var textured = (flags & PsxFaceFlags.TexturePayload) != 0;
         var size = textured ? 28 : FaceSize;
+        if (character)
+        {
+            // THPS1 character draw records append two words for bit 3 and one word for bit 5.
+            // Retain those words as packet state without inferring their rendering behavior.
+            if ((flags & ~0x403F) != 0 || !textured)
+                throw new NotSupportedException("The PSX character has draw state outside the supported textured packet profile.");
+            if ((flags & 8) != 0) size += 8;
+            if ((flags & 0x20) != 0) size += 4;
+        }
         if (U16(bytes, at + 2) != size)
-            throw new NotSupportedException("Static PSX inspection requires ordinary 16-byte or 28-byte face packets.");
+            throw new NotSupportedException("The PSX face packet length does not match its supported flag layout.");
         RequireRange(at, size, end);
         if (textured && U32(bytes, at + 16) >= imageNames)
             throw new InvalidDataException("A PSX packet's texture index is outside the name table.");
-        if (PsxFaceFlags.IsInvisible(flags) || (flags & (PsxFaceFlags.SemiTransparent | 4)) != 0)
+        if (PsxFaceFlags.IsInvisible(flags) || (flags & PsxFaceFlags.SemiTransparent) != 0 || (!character && (flags & 4) != 0))
             throw new NotSupportedException("Invisible, blended and dynamically lit PSX faces require their native render state.");
         if (U16(bytes, at + 12) >= normals)
             throw new InvalidDataException("A PSX packet's normal index is outside its mesh.");

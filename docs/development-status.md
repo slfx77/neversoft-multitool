@@ -21,6 +21,8 @@ Use `--json` for a machine-readable report or `-v` for details about source reco
 For example, `mesh info frontend/earth.DDM --json` reports 347 points and 540 triangles for the THPS2X globe, plus the 1024×512 BC1 “Mother Earth” texture from `earth.DDX`.
 DDM inspection covers the object bank. Level placements belong to its separate PSX companion.
 
+For THPS1 PlayStation skaters, `mesh info` reads the stitched mesh, HIER joints, embedded textures and the original animation slot table. On retail `CD/hawk.psx` it reports 383 source vertices, 318 polygons, 11 textures and 78 compressed animation slots. The normalized clip count is zero. The command exits 1 because the source-preserving GLB and Blender writer plans require material preparation for the PlayStation draw packets. The ordinary NMT `mesh --format both` path can export the textured rig.
+
 `mesh info` also reads static PlayStation v4 banks with packet colors and embedded 4-bit or 8-bit indexed textures. It counts stored points and authored polygons, so a quad counts as one face. In the original Tony Hawk’s Pro Skater, `CD/skburn_o.psx` has 65 points and 64 polygons. `CD/items.psx` has 215 points, 209 polygons, six 4-bit textures and six texture palettes alongside its vertex-color palette. Each texture keeps its source palette association. Use `mesh formats` to see the supported reader families and output writers.
 
 Use `mesh dump CD/skburn_o.psx > skburn.json` to inspect the full `ModelDocument`, including the stored polygon topology. Add `--native` to include the original bank bytes in the JSON. Both commands use the same source readers and companion lookup.

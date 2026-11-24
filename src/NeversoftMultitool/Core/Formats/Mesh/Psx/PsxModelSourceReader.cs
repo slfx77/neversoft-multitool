@@ -8,7 +8,7 @@ using Slfx77.Multitool.Media.IO;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 
-/// <summary>Inspects static PlayStation v4 mesh banks with packet colors and embedded indexed textures.</summary>
+/// <summary>Inspects PlayStation v4 object banks and bounded HIER/0x2C characters with embedded indexed textures.</summary>
 public sealed class PsxModelSourceReader : IModelSourceReader, IModelSourceFormatMetadataProvider
 {
     /// <inheritdoc/>
@@ -18,10 +18,12 @@ public sealed class PsxModelSourceReader : IModelSourceReader, IModelSourceForma
     public bool SupportsInspectionWithoutPixelDecoding => true;
 
     /// <inheritdoc/>
-    public ModelSourceFormatMetadata FormatMetadata { get; } = new("PlayStation PSX", ["Little-endian v4 static object banks"],
+    public ModelSourceFormatMetadata FormatMetadata { get; } = new("PlayStation PSX", ["Little-endian v4 static object and HIER/0x2C character banks"],
         SceneUnits.Unknown, "Uses the model and placement divisors of the original PlayStation reader. Physical scale is unknown.",
         [new("inspection", "Static v4 triangle and quad packets",
-            "Inspects placements, packet colors, UVs and embedded 4-bit or 8-bit indexed images. External textures, dynamic drawing, hierarchy and animation require another profile.")]);
+            "Inspects placements, packet colors, UVs and embedded 4-bit or 8-bit indexed images."),
+         new("character", "V4 character hierarchy and animation slots",
+            "Inspects joints, stitched geometry, draw packets and compressed animation slot declarations. Native animation channels and runtime lighting require preparation.")]);
 
     /// <inheritdoc/>
     public ModelProbeResult Probe(ModelSourceCandidate candidate)
@@ -41,11 +43,20 @@ public sealed class PsxModelSourceReader : IModelSourceReader, IModelSourceForma
             return ModelProbeResult.NotAModel;
         var evidence = new ModelProbeEvidence(0, 12, "Packed PSX version, model signature, metadata pointer and object count.");
         if (header != 0x00020004)
-            return Unsupported("This PSX mesh revision is outside the little-endian v4 static object bank profile.");
+            return Unsupported("This PSX mesh revision is outside the little-endian v4 inspection profiles.");
         if (objects > PsxStaticBankLayout.MaximumObjects)
             return Unsupported("PSX object count exceeds the static inspection limit.");
         if (length > PsxStaticBankLayout.MaximumSourceBytes)
             return Unsupported("Static PSX inspection supports banks up to 1 MiB.");
+        // A large bank is probed by prefix. State exactly what the original table declares,
+        // independently of how many clips the normalized document can evaluate.
+        if (metadata + 12L <= bytes.Length &&
+            BinaryPrimitives.ReadUInt32LittleEndian(bytes[(int)metadata..]) == PsxMeshFile.HierChunkV2Tag)
+        {
+            var slots = BinaryPrimitives.ReadUInt32LittleEndian(bytes[((int)metadata + 8)..]);
+            evidence = new ModelProbeEvidence((int)metadata, 12,
+                FormattableString.Invariant($"The v4 0x2C header declares {slots} native animation slots. Normalized animation counts exclude compressed slots."));
+        }
         if (!candidate.IsComplete)
             return new ModelProbeResult(ModelProbeKind.Supported, ModelProbeConfidence.Tentative, evidence);
         try
@@ -68,7 +79,7 @@ public sealed class PsxModelSourceReader : IModelSourceReader, IModelSourceForma
         if (item.Reference != context.Item.Reference || !ReferenceEquals(item.Source, context.Item.Source))
             throw new ArgumentException("The PSX reader requires the context's exact source occurrence.", nameof(item));
         if (context.Purpose != ModelReadPurpose.Inspection)
-            throw new NotSupportedException("The v4 PSX source reader supports inspection of static object banks.");
+            throw new NotSupportedException("The v4 PSX source reader supports inspection of object and character banks.");
         if (item.Length > PsxStaticBankLayout.MaximumSourceBytes)
             throw new NotSupportedException("Static PSX inspection supports banks up to 1 MiB.");
         var bytes = SourceFileRead.ReadToEndBytes(context.Input, PsxStaticBankLayout.MaximumSourceBytes, cancellationToken);
@@ -79,7 +90,7 @@ public sealed class PsxModelSourceReader : IModelSourceReader, IModelSourceForma
             ?? throw new InvalidDataException("The PSX parser could not read the validated mesh bank.");
         var full = context.NativeDetail == ModelNativeDetail.Full;
         var doc = PsxStaticBankDocument.Map(file, layout, bytes, item.Reference, full, cancellationToken);
-        return new ModelReadResult(doc, Coverage(file, layout.Textures, item, full, cancellationToken));
+        return new ModelReadResult(doc, Coverage(file, layout, item, full, cancellationToken));
     }
 
     /// <summary>Disjoint file ranges bound parsed records, split vertex buffers, owned copies and inspection tables.</summary>
@@ -90,15 +101,25 @@ public sealed class PsxModelSourceReader : IModelSourceReader, IModelSourceForma
             "Disjoint source extents bound packet vertices, material runs and native streams. Indexed images retain their original bytes without an expanded pixel buffer.");
     }
 
-    private static ModelSourceCoverage Coverage(PsxMeshFile file, PsxIndexedBankLayout textures,
+    private static ModelSourceCoverage Coverage(PsxMeshFile file, PsxStaticBankLayout layout,
         ModelSourceItem item, bool full, CancellationToken token)
     {
         var elements = new List<ModelSourceElement>();
         var classes = new List<ModelSourceClassification>();
+        var textures = layout.Textures;
+        var evidence = "Original v4 object table, mesh blocks and face packets.";
         Add("header", "psx.file-header", ModelSourceCoverageKind.NativeOnly, "The document retains the native revision, counts and coordinate divisors.");
         Add("layout", "psx.file-layout", full ? ModelSourceCoverageKind.NativeOnly : ModelSourceCoverageKind.Dropped,
             full ? "The complete original file is retained." : "Full native detail retains the complete original file, including unused words and padding.");
         if (file.GouraudPalette is not null) Add("RGBs", "psx.palette");
+        if (layout.Character is { } character)
+        {
+            evidence += FormattableString.Invariant($" HIER declares {file.Objects.Count} joints. The 0x2C bank declares {character.SlotCount} native animation slots. The normalized animation count excludes these compressed slots.");
+            Add("HIER", "psx.hierarchy");
+            for (var slot = 0; slot < character.SlotCount; slot++)
+                Add($"0x2C:{slot}", "psx.animation-slot", ModelSourceCoverageKind.NativeOnly,
+                    "Native slot offset, frame count and tween flag. Full native detail retains the compressed bank.");
+        }
         for (var i = 0; i < textures.Palettes.Count; i++) Add($"clut:{i}", "psx.clut");
         for (var i = 0; i < textures.Images.Count; i++) Add($"image:{i}", "psx.indexed-image");
         for (var i = 0; i < file.Objects.Count; i++) Add($"object:{i}", "psx.object");
@@ -110,7 +131,7 @@ public sealed class PsxModelSourceReader : IModelSourceReader, IModelSourceForma
                 "Referenced directions are present on the geometry. Full native detail also retains unused directions and padding in original table order.");
             Add($"mesh:{i}:packets", "psx.face-packets");
         }
-        return new ModelSourceCoverage(item.Reference, "Original v4 object table, mesh blocks and face packets.", elements, classes, token);
+        return new ModelSourceCoverage(item.Reference, evidence, elements, classes, token);
 
         void Add(string id, string kind, ModelSourceCoverageKind coverage = ModelSourceCoverageKind.Typed, string? reason = null)
         {

@@ -17,8 +17,9 @@ internal static class PsxStaticBankDocument
         token.ThrowIfCancellationRequested();
         var identity = reference.ToString();
         var name = Path.GetFileNameWithoutExtension(reference.Path);
+        var rig = layout.Character is { } actor ? new PsxCharacterBankDocument(file, actor, bytes, reference, token) : null;
         var resources = new PsxIndexedBankMaterials(layout.Textures, Palette(file, layout, bytes, reference),
-            bytes, reference, full, token);
+            bytes, reference, full, token, character: rig != null);
         var meshes = new SceneMesh[file.Meshes.Count];
         for (var i = 0; i < meshes.Length; i++)
         {
@@ -28,8 +29,27 @@ internal static class PsxStaticBankDocument
             var label = FormattableString.Invariant($"mesh_{hash:X8}");
             var meta = FormattableString.Invariant(
                 $$"""{"ordinal":{{i}},"offset":{{layout.MeshOffsets[i]}},"nameHash":{{hash}},"flags":{{mesh.Flags}},"normalCount":{{mesh.Normals.Count}},"lodDepth":{{mesh.LodDepth}},"lodNextMeshIndex":{{mesh.LodNextMeshIndex}}}""");
-            meshes[i] = new SceneMesh(label, Geometry(file, mesh, layout.MeshOffsets[i], bytes, resources, token), meta);
+            meshes[i] = new SceneMesh(label, Geometry(file, i, layout.MeshOffsets[i], bytes, resources, rig != null, token), meta);
         }
+        var nodes = rig?.Nodes ?? Placements(file, token);
+        var header = FormattableString.Invariant(
+            $$"""{"version":{{file.Version}},"objectCount":{{file.Objects.Count}},"meshCount":{{meshes.Length}},"vertexDivisor":{{file.ScaleDivisor}},"translationDivisor":{{file.TranslationDivisor}},"byteLength":{{bytes.Length}}}""");
+        ReadOnlyMemory<byte>? raw = full ? new ReadOnlyMemory<byte>(bytes) : (ReadOnlyMemory<byte>?)null;
+        var state = new SceneNativeState(new SceneElementRef(SceneElementKind.Document), "nmt.psx.file", 1, header,
+            new SceneSourceLocation(identity, "layout", 0, bytes.Length, reference), raw);
+        var description = DocumentText.Raw("These are original PS1 object placements and packet colors. Render flags and collision words are retained on the authored faces.");
+        var document = new SharedDocument("PSX", name, [new SceneDefinition(name, rig?.Roots ?? Enumerable.Range(0, nodes.Length))],
+            nodes, meshes, resources.Materials, resources.Images, resources.Samplers,
+            sourceIdentity: identity, units: SceneUnits.Unknown, sourceBasis: SceneSourceBasis.Unknown,
+            palettes: resources.Palettes, nativeStates: rig == null ? [state] : [state, rig.AnimationBank],
+            skins: rig == null ? [] : [rig.Skin],
+            diagnostics: [new SceneDiagnostic("nmt.psx.packetState", description, SceneDiagnosticSeverity.Information)]);
+        SceneValidation.ValidateStructure(document, token);
+        return document;
+    }
+
+    private static SceneNode[] Placements(PsxMeshFile file, CancellationToken token)
+    {
         var nodes = new SceneNode[file.Objects.Count];
         for (var i = 0; i < nodes.Length; i++)
         {
@@ -40,19 +60,7 @@ internal static class PsxStaticBankDocument
                 $$"""{"ordinal":{{i}},"flags":{{obj.Flags}},"rawPosition":[{{obj.RawX}},{{obj.RawY}},{{obj.RawZ}}],"meshIndex":{{obj.MeshIndex}}}""");
             nodes[i] = new SceneNode($"object_{i}", Matrix4x4.CreateTranslation(offset), meshIndex: obj.MeshIndex, extrasJson: meta);
         }
-        var header = FormattableString.Invariant(
-            $$"""{"version":{{file.Version}},"objectCount":{{nodes.Length}},"meshCount":{{meshes.Length}},"vertexDivisor":{{file.ScaleDivisor}},"translationDivisor":{{file.TranslationDivisor}},"byteLength":{{bytes.Length}}}""");
-        ReadOnlyMemory<byte>? raw = full ? new ReadOnlyMemory<byte>(bytes) : (ReadOnlyMemory<byte>?)null;
-        var state = new SceneNativeState(new SceneElementRef(SceneElementKind.Document), "nmt.psx.file", 1, header,
-            new SceneSourceLocation(identity, "layout", 0, bytes.Length, reference), raw);
-        var description = DocumentText.Raw("These are original PS1 object placements and packet colors. Render flags and collision words are retained on the authored faces.");
-        var document = new SharedDocument("PSX", name, [new SceneDefinition(name, Enumerable.Range(0, nodes.Length))],
-            nodes, meshes, resources.Materials, resources.Images, resources.Samplers,
-            sourceIdentity: identity, units: SceneUnits.Unknown, sourceBasis: SceneSourceBasis.Unknown,
-            palettes: resources.Palettes, nativeStates: [state],
-            diagnostics: [new SceneDiagnostic("nmt.psx.packetState", description, SceneDiagnosticSeverity.Information)]);
-        SceneValidation.ValidateStructure(document, token);
-        return document;
+        return nodes;
     }
 
     private static ScenePalette[] Palette(PsxMeshFile file, PsxStaticBankLayout layout, byte[] bytes, AssetReference reference)
@@ -71,9 +79,10 @@ internal static class PsxStaticBankDocument
                 "The GPU uses the three stored color bytes. The fourth byte is padding; entries are opaque."), location)];
     }
 
-    private static IEnumerable<ScenePrimitive> Geometry(PsxMeshFile file, PsxMesh mesh, int sourceOffset, byte[] bytes,
-        PsxIndexedBankMaterials resources, CancellationToken token)
+    private static IEnumerable<ScenePrimitive> Geometry(PsxMeshFile file, int meshIndex, int sourceOffset, byte[] bytes,
+        PsxIndexedBankMaterials resources, bool character, CancellationToken token)
     {
+        var mesh = file.Meshes[meshIndex];
         var faces = mesh.Faces;
         var usedPoints = new bool[mesh.Vertices.Count];
         var materials = new int?[faces.Count];
@@ -92,16 +101,18 @@ internal static class PsxStaticBankDocument
             while (end < materials.Length && materials[end] == material) end++;
             var binding = material is { } m ? resources.Materials[m].Texture : null;
             var image = binding is { } texture ? resources.Images[texture.ImageIndex].Source!.Descriptor : null;
-            yield return MapRun(file, mesh, bytes, first, end - first, material, image,
-                first == 0 ? usedPoints : null, sourceOffset, token);
+            yield return MapRun(file, meshIndex, bytes, first, end - first, material, image,
+                first == 0 ? usedPoints : null, sourceOffset, character, token);
             first = end;
         }
     }
 
-    private static ScenePrimitive MapRun(PsxMeshFile file, PsxMesh mesh, byte[] bytes, int start, int count,
-        int? material, SceneTextureDescriptor? image, bool[]? usedPoints, int sourceOffset, CancellationToken token)
+    private static ScenePrimitive MapRun(PsxMeshFile file, int meshIndex, byte[] bytes, int start, int count,
+        int? material, SceneTextureDescriptor? image, bool[]? usedPoints, int sourceOffset, bool character, CancellationToken token)
     {
+        var mesh = file.Meshes[meshIndex];
         var vertices = new List<SceneVertex>(count * 4);
+        List<int>? joints = character ? new(count * 4) : null;
         var sourcePoints = new List<int>(count * 4);
         var sizes = new int[count];
         var corners = new List<int>(count * 4);
@@ -111,11 +122,14 @@ internal static class PsxStaticBankDocument
         var packetWords = new byte[count * 6];
         var textureSlots = image is null ? [] : new byte[count * 4];
         var packetUv = image is null ? [] : new byte[count * 8];
+        var extension = character ? new byte[count * 12] : null;
+        var extensionSizes = character ? new byte[count] : null;
         for (var f = 0; f < count; f++)
         {
             token.ThrowIfCancellationRequested();
             var face = mesh.Faces[start + f];
-            var native = bytes.AsSpan(checked((int)mesh.FaceReadInfos[start + f].Offset), image is null ? 16 : 28);
+            var info = mesh.FaceReadInfos[start + f];
+            var native = bytes.AsSpan(checked((int)info.Offset), info.Length);
             native[4..8].CopyTo(packetPoints.AsSpan(f * 4));
             native[8..12].CopyTo(packetColors.AsSpan(f * 4));
             native[..2].CopyTo(packetWords.AsSpan(f * 6));
@@ -124,6 +138,12 @@ internal static class PsxStaticBankDocument
             {
                 native[16..20].CopyTo(textureSlots.AsSpan(f * 4));
                 native[20..28].CopyTo(packetUv.AsSpan(f * 8));
+                if (extension != null)
+                {
+                    var tail = native[28..];
+                    tail.CopyTo(extension.AsSpan(f * 12));
+                    extensionSizes![f] = (byte)tail.Length;
+                }
             }
             var first = vertices.Count;
             var color = PsxGeometryHelpers.ComputePsxFaceColors(file.Version, face, file.GouraudPalette);
@@ -150,11 +170,19 @@ internal static class PsxStaticBankDocument
             void AddCorner(int slot, uint sourcePoint, Vector4 rgba)
             {
                 var point = (int)sourcePoint;
-                var n = mesh.Normals[mesh.HasPerVertexNormals ? point : (int)face.NormalIndex];
+                var position = PositionAndJoint(point, out var resolved);
+                var normalMesh = mesh;
+                var normalPoint = point;
+                if (resolved is { UsedAttachment: true } && file.Meshes[resolved.SourceMeshIndex].HasPerVertexNormals)
+                {
+                    normalMesh = file.Meshes[resolved.SourceMeshIndex];
+                    normalPoint = resolved.SourceVertexIndex;
+                }
+                var n = normalMesh.Normals[normalMesh.HasPerVertexNormals ? normalPoint : (int)face.NormalIndex];
                 var nativeUv = face.GetTextureCoordinate(slot);
                 var uv = image is null ? Vector2.Zero : PsxGeometryHelpers.ComputePsxTextureUv(file.Version, face,
                     nativeUv.U, nativeUv.V, image.Width!.Value, image.Height!.Value);
-                vertices.Add(new SceneVertex(Position(mesh.Vertices[point]), new Vector3(n.X, n.Y, n.Z), rgba, uv));
+                vertices.Add(new SceneVertex(position, new Vector3(n.X, n.Y, n.Z), rgba, uv));
                 sourcePoints.Add(point);
             }
         }
@@ -166,7 +194,7 @@ internal static class PsxStaticBankDocument
             {
                 token.ThrowIfCancellationRequested();
                 if (usedPoints[p]) continue;
-                vertices.Add(new SceneVertex(Position(mesh.Vertices[p]), Vector3.Zero, Vector4.One, Vector2.Zero));
+                vertices.Add(new SceneVertex(PositionAndJoint(p, out _), Vector3.Zero, Vector4.One, Vector2.Zero));
                 sourcePoints.Add(p);
             }
             attributes.Add(new SceneAttributeStream("Stored XYZ and type", "nmt.psx.point", SceneAttributeDomain.Point,
@@ -185,14 +213,31 @@ internal static class PsxStaticBankDocument
             attributes.Add(new SceneAttributeStream("Packet UV slots", "nmt.psx.packetUv", SceneAttributeDomain.Face,
                 SceneAttributeComponentType.UInt8, 8, count, packetUv));
         }
+        if (extension != null)
+        {
+            attributes.Add(new SceneAttributeStream("Extra packet bytes used", "nmt.psx.packetTailSize", SceneAttributeDomain.Face,
+                SceneAttributeComponentType.UInt8, 1, count, extensionSizes!));
+            attributes.Add(new SceneAttributeStream("Extra packet words", "nmt.psx.packetTail", SceneAttributeDomain.Face,
+                SceneAttributeComponentType.UInt32, 3, count, extension));
+        }
         var encoding = image is null ? SceneColorEncoding.UnsignedByteNormalized : SceneColorEncoding.FloatingPoint;
         return new ScenePrimitive("packets", vertices, triangles, material, encoding,
-            extrasJson: FormattableString.Invariant($$"""{"firstPacket":{{start}}}"""))
+            extrasJson: FormattableString.Invariant($$"""{"firstPacket":{{start}}}"""),
+            skinInfluences: joints == null ? null : new SceneSkinInfluences(1, joints, Enumerable.Repeat(1f, joints.Count)))
         {
             Faces = new SceneFaceList(sizes, corners),
             PointIndices = new ScenePointIndices(mesh.Vertices.Count, sourcePoints, sourceDomainId: "psx.points"),
             Attributes = attributes
         };
+
+        Vector3 PositionAndJoint(int point, out PsxCharacterMeshResolver.PsxResolvedVertex? resolved)
+        {
+            resolved = null;
+            if (joints == null) return Position(mesh.Vertices[point]);
+            resolved = PsxCharacterMeshResolver.ResolveVertex(file, meshIndex, (uint)point);
+            joints.Add(resolved.SourceObjectIndex);
+            return resolved.WorldPosition;
+        }
     }
 
     private static Vector3 Position(PsxVertex vertex) => new(vertex.X, vertex.Y, vertex.Z);
