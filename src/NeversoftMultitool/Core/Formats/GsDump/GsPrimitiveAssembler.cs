@@ -54,7 +54,7 @@ internal sealed class GsPrimitiveAssembler
 
     /// <summary>
     ///     Handles XYZ2, XYZF2, XYZ3 or XYZF3 in packed form. X and Y are the low 16 bits of words 0 and 1 and ADC is
-    ///     bit 15 of word 3. Without fog Z is word 2; with fog Z is the low 24 bits of word 2 and F, bits 4 to 11 of
+    ///     bit 15 of word 3. Without fog Z is word 2; with fog Z is bits 4 to 27 of word 2 and F, bits 4 to 11 of
     ///     word 3, becomes the current fog. The vertex completes no primitive when ADC is set or
     ///     <paramref name="neverKick" /> is.
     /// </summary>
@@ -70,7 +70,7 @@ internal sealed class GsPrimitiveAssembler
         uint z;
         if (withFog)
         {
-            z = word2 & 0xFF_FFFF;
+            z = (word2 >> 4) & 0xFF_FFFF;
             _state.Regs.Fog = (byte)((word3 >> 4) & 0xFF);
         }
         else

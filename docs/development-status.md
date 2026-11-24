@@ -40,6 +40,8 @@ The retail Foundry exporter reads the geometry submitted by the game's sector an
 
 Single-player Foundry opens with fog disabled. Its load script sets a black background and near and far clipping distances of 12 and 20,000. The engine clears the world fog flag on unload, and neither Foundry's load script nor its startup script enables it. Native display and PNG capture still need the original sector draw order, framebuffer blending and depth behavior.
 
+The retail PS2 executable (`SLUS_200.13`) maps those clip planes to about 65,528 and 6.55 in a reversed 16-bit depth buffer. Depth between them varies with the reciprocal of camera-space Z (`0x22CD50–0x22CDC0`). The world VU emits X and Y in sixteenths of a pixel and truncates vertex depth to an integer through packed XYZF2 (`0x305390–0x305408`). World draws accept equal or greater depth (`0x17B718–0x17B748`, `0x24C498–0x24C4D0`). Material flag `0x10` suppresses depth writes independently of the sector draw queue (`0x25BA08–0x25BA54`).
+
 ## THPS3 PlayStation 2 playable profiles
 
 `cas profiles <path/to/SKATE3/Scripts/skater_profile.qb>` lists the game’s skaters in roster order. Add `--skater hawk` to inspect Tony Hawk’s outfit, board, and texture selections. The command resolves available parts from the option scripts beside the profile file.
