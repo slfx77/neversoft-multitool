@@ -7,6 +7,37 @@ public sealed class RwDffFileTests(TestPaths paths)
 {
     private const string BuildName = "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)";
 
+    [CorpusTheory]
+    [InlineData("pant_cargoshorts.skn", 350, 226, 0x40u, 0x5A6D, 0x5A9C)]
+    [InlineData("pant_regularpants.skn", 540, 323, 0xC0u, 0x70FD, 0x712C)]
+    public void RetailPantsReadTheSkinFollowingTheCountedDefaultAtomicEffect(string name, int triangles,
+        int vertices, uint mask, int effectPayload, int skinHeader)
+    {
+        var path = Path.Combine(paths.SampleBuildsDir ?? "", paths.ResolveBuildName(BuildName), "SKATE3", "pre",
+            "cas_male", "models", "skater_m", name);
+        Assert.SkipWhen(paths.SampleBuildsDir is null || !File.Exists(path), "THPS3 PS2 retail skater pants are unavailable.");
+        var original = File.ReadAllBytes(path);
+        var shorts = RwDffFile.Parse(original);
+
+        Assert.Null(shorts.NativePreviewUnsupportedReason);
+        var geometry = Assert.Single(shorts.Geometries);
+        Assert.Equal(triangles, geometry.Triangles.Length);
+        Assert.Equal(mask, Assert.IsType<RwNeversoftGeometryData>(geometry.NeversoftGeometry).IncomingMask);
+        var skin = Assert.IsType<RwSkinData>(Assert.Single(shorts.Atomics).SkinData);
+        Assert.Equal(29, skin.NumBones);
+        Assert.Equal(vertices, skin.NumVertices);
+
+        // Nondefault flags, a broken next-skin size or an incomplete terminal clump
+        // extension must not qualify for this width with either plugin ordering.
+        var active = original.ToArray();
+        active[effectPayload + 45] = 1;
+        Assert.NotNull(RwDffFile.Parse(active).NativePreviewUnsupportedReason);
+        var badSkin = original.ToArray();
+        badSkin[skinHeader + 4] ^= 1;
+        Assert.NotNull(RwDffFile.Parse(badSkin).NativePreviewUnsupportedReason);
+        Assert.NotNull(RwDffFile.Parse(original[..^1]).NativePreviewUnsupportedReason);
+    }
+
     // ── IsDffFile ──
 
     [CorpusFact]

@@ -61,6 +61,45 @@ internal static class RwFreshPs2SourceMetadata
          type == 0x0294AF01 && payload.Length == 47 && BinaryPrimitives.ReadUInt32LittleEndian(payload) == 2 &&
          payload[4..].IndexOfAnyExcept((byte)0) < 0);
 
+    internal const int DefaultAtomicLengthDifference = 52 - 47;
+
+    /// <summary>Recognizes a final atomic whose AF01 size callback counted 52 bytes and whose version-two reader consumed 47.</summary>
+    /// <remarks>Retail THPS3 stream callback 0x12A198 reads 4+1+40+2 bytes on the default effect. The registry
+    /// at 0x2DE810 accounts for the declared sizes. Validate both totals, the following skin and effects plug-ins,
+    /// and the terminal clump extension before advancing by the physical count.</remarks>
+    internal static bool HasCountedDefaultAtomic(ReadOnlySpan<byte> remaining, uint declaredExtensionSize)
+    {
+        const int effectHeaderAndPayload = 12 + 47;
+        const int skinStart = effectHeaderAndPayload + 12;
+        if (declaredExtensionSize > remaining.Length || declaredExtensionSize < skinStart + 8 + 16 + DefaultAtomicLengthDifference)
+            return false;
+        var physicalSize = (int)declaredExtensionSize - DefaultAtomicLengthDifference;
+        var atomic = remaining[..physicalSize];
+        // Regular pants serialize the zero effect before AF01; cargo shorts serialize it after the skin.
+        var effectsFirst = HeaderIs(atomic, 0x120, 4);
+        var effects = effectsFirst ? atomic[..16] : atomic[^16..];
+        if (!HeaderIs(effects, 0x120, 4) || !IsDefaultAtomic(0x120, 0x310, effects[12..])) return false;
+        var effectAndSkin = effectsFirst ? atomic[16..] : atomic[..^16];
+        if (!HeaderIs(effectAndSkin, 0x0294AF01, 52) ||
+            !IsDefaultAtomic(0x0294AF01, 0x310, effectAndSkin.Slice(12, 47)))
+            return false;
+
+        var skin = effectAndSkin[skinStart..];
+        if (!HeaderIs(effectAndSkin[effectHeaderAndPayload..], 0x116, skin.Length)) return false;
+        var bones = BinaryPrimitives.ReadInt32LittleEndian(skin);
+        var vertices = BinaryPrimitives.ReadInt32LittleEndian(skin[4..]);
+        if (bones is < 1 or > 256 || vertices <= 0 || 8L + vertices * 20L + bones * 76L != skin.Length)
+            return false;
+
+        var final = remaining[physicalSize..];
+        return HeaderIs(final, 3, final.Length - 12) && TryReadClump(final[12..], out var clump) &&
+               clump is { HasInactiveFrameCatalog: true, CatalogKey: not null };
+    }
+
+    private static bool HeaderIs(ReadOnlySpan<byte> bytes, uint type, int size) =>
+        bytes.Length >= 12 && BinaryPrimitives.ReadUInt32LittleEndian(bytes) == type &&
+        BinaryPrimitives.ReadInt32LittleEndian(bytes[4..]) == size && BinaryPrimitives.ReadUInt32LittleEndian(bytes[8..]) == 0x310;
+
     /// <summary>Accepts only complete stored frame lists from the known layout; fresh clump binding must separately remain inactive.</summary>
     internal static bool IsFrameCatalog(RwFrameAnimationData value) => value.Presence == 0 ||
         value.Presence == 1 && value.RuntimeValue == 0;

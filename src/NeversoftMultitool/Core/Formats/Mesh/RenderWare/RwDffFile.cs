@@ -104,7 +104,9 @@ public static class RwDffFile
                     geometries = ParseGeometryList(data, ref offset, childEnd, version, ref nativePreviewUnsupportedReason);
                     break;
                 case RW_ATOMIC:
-                    atomics.Add(ParseAtomic(data, ref offset, childEnd, ref nativePreviewUnsupportedReason));
+                    var lastOriginalAtomic = version == 0x310 && BitConverter.ToUInt32(data, offset - 4) == 0x310 &&
+                        !sawClumpExtension && frames != null && geometries != null && atomics.Count + 1 == declaredAtomicCount;
+                    atomics.Add(ParseAtomic(data, ref offset, ref childEnd, lastOriginalAtomic, ref nativePreviewUnsupportedReason));
                     break;
                 case RW_EXTENSION:
                     if (sawClumpExtension || !RwFreshPs2SourceMetadata.TryReadClump(data.AsSpan(offset, (int)childSize), out freshMetadata))
@@ -621,7 +623,7 @@ public static class RwDffFile
     }
 
     /// <summary>Parses original atomic/skin data and separately marks unsupported static-preview plugins.</summary>
-    private static RwAtomic ParseAtomic(byte[] data, ref int offset, int endOffset,
+    private static RwAtomic ParseAtomic(byte[] data, ref int offset, ref int endOffset, bool lastOriginalAtomic,
         ref string? nativePreviewUnsupportedReason)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
@@ -644,6 +646,13 @@ public static class RwDffFile
         var seenPlugins = new HashSet<uint>();
         if (TryReadChunk(data, ref offset, endOffset, RW_EXTENSION, out var extSize))
         {
+            var countedDefault = lastOriginalAtomic && structSize == 16 && BitConverter.ToUInt32(data, offset - 4) == 0x310 &&
+                extSize == endOffset - (long)offset && RwFreshPs2SourceMetadata.HasCountedDefaultAtomic(data.AsSpan(offset), extSize);
+            if (countedDefault)
+            {
+                extSize -= RwFreshPs2SourceMetadata.DefaultAtomicLengthDifference;
+                endOffset -= RwFreshPs2SourceMetadata.DefaultAtomicLengthDifference;
+            }
             var extEnd = offset + (int)extSize;
             if (extSize > endOffset - (long)offset || extSize > data.Length - (long)offset)
             {
@@ -655,6 +664,8 @@ public static class RwDffFile
                 {
                     break;
                 }
+                if (countedDefault && plgType == 0x0294AF01)
+                    plgSize -= RwFreshPs2SourceMetadata.DefaultAtomicLengthDifference;
                 if (!seenPlugins.Add(plgType) || plgSize > extEnd - (long)offset || plgSize > data.Length - (long)offset)
                 {
                     nativePreviewUnsupportedReason ??= "Duplicate or incomplete DFF atomic plugins retain the compatibility viewer.";
