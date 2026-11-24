@@ -93,8 +93,11 @@ public static class NdsLevelEntities
             uint setId = 0;
             Vector3? position = null;
             float? rotation = null;
+            int? type = null, yaw = null, positionAt = null;
             foreach (var (tag, value, at) in record)
             {
+                if (tag == 1) type = value;
+                if (tag == 16) yaw = value;
                 if (tag == nameTag && TryReadString(data, at + value, out var text)
                                    && known.Contains(NdsSetNames.Hash(text)))
                 {
@@ -104,6 +107,7 @@ public static class NdsLevelEntities
                 else if (tag == positionTag && TryReadVector(data, at + value, out var vector))
                 {
                     position = vector;
+                    positionAt = at + value;
                 }
                 else if (rotationTag != null && tag == rotationTag)
                 {
@@ -113,7 +117,14 @@ public static class NdsLevelEntities
 
             if (name != null && position != null)
             {
-                placements.Add(new NdsEntityPlacement(name, setId, position.Value, rotation));
+                var entity = new NdsEntityPlacement(name, setId, position.Value, rotation);
+                // These tag meanings are consumed only with a version-1 collision world.
+                if (nameTag == 9 && positionTag == 7 && type.HasValue && positionAt is { } offset)
+                    entity = entity with { Sk8land = new NdsSk8landPlacement(type.Value,
+                        BinaryPrimitives.ReadInt32LittleEndian(data[offset..]),
+                        BinaryPrimitives.ReadInt32LittleEndian(data[(offset + 4)..]),
+                        BinaryPrimitives.ReadInt32LittleEndian(data[(offset + 8)..]), yaw ?? 0) };
+                placements.Add(entity);
             }
         }
 

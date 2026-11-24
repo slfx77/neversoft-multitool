@@ -3,19 +3,22 @@ using System.Numerics;
 namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 
 /// <summary>
-///     One gameplay entity a level places: the model set it draws, where it stands,
-///     and the rotation the file states but this codebase does not apply.
+///     A gameplay entity's authored model set, position and optional rotation.
 /// </summary>
 /// <param name="ModelName">The model set's authored name — <c>skate_s</c>, <c>trashcan</c>.</param>
 /// <param name="Position">World position, in the same space as the level's geometry.</param>
 /// <param name="RotationDegrees">
-///     The record's rotation property when it carries one. RECORDED, NOT APPLIED: the
-///     values are degrees (100% land in [-180, 360] and almost all are multiples of 5)
-///     but which axis they turn about is not established, and a wrong axis would be
-///     worse than none.
+///     The record's optional rotation in degrees. The Sk8land pickup and NPC
+///     constructors apply tag 16 around the source Z axis.
 /// </param>
 public sealed record NdsEntityPlacement(
     string ModelName,
     uint SetId,
     Vector3 Position,
-    float? RotationDegrees);
+    float? RotationDegrees)
+{
+    internal NdsSk8landPlacement? Sk8land { get; init; }
+}
+
+/// <summary>Verbatim Sk8land constructor inputs, before conversion to display units.</summary>
+internal readonly record struct NdsSk8landPlacement(int Type, int X, int Y, int Z, int Degrees);

@@ -46,13 +46,17 @@ public sealed class NdsCollisionFile
     /// <summary>World units per stored vertex unit.</summary>
     public const float VertexScale = 32f;
 
+    private readonly NdsCollisionGroundGrid? _groundGrid;
+
     private NdsCollisionFile(
-        int version, Vector3[] vertices, NdsCollisionFace[] faces, NdsCollisionEdge[] edges)
+        int version, Vector3[] vertices, NdsCollisionFace[] faces, NdsCollisionEdge[] edges,
+        NdsCollisionGroundGrid? groundGrid)
     {
         Version = version;
         Vertices = vertices;
         Faces = faces;
         Edges = edges;
+        _groundGrid = groundGrid;
     }
 
     /// <summary>1 = Sk8land, 3 = Downhill Jam, 4 = Proving Ground.</summary>
@@ -65,6 +69,22 @@ public sealed class NdsCollisionFile
 
     /// <summary>The chained edge network laid over the surface.</summary>
     public IReadOnlyList<NdsCollisionEdge> Edges { get; }
+
+    /// <summary>
+    ///     Queries initial Sk8land ground in the original signed FX32 placement coordinates.
+    ///     The game returns height zero for a miss. False means this world has no supported grid.
+    /// </summary>
+    public bool TryGetGroundHeight(int x, int y, int z, out int groundZ)
+    {
+        groundZ = 0;
+        if (_groundGrid is null)
+        {
+            return false;
+        }
+
+        groundZ = _groundGrid.GetHeight(x, y, z, Vertices, Faces);
+        return true;
+    }
 
     public static bool IsCollisionWorld(ReadOnlySpan<byte> data)
     {
@@ -167,7 +187,18 @@ public sealed class NdsCollisionFile
                 BinaryPrimitives.ReadUInt16LittleEndian(data[(at + 10)..]));
         }
 
-        file = new NdsCollisionFile(data[3], vertices, faces, edges);
+        NdsCollisionGroundGrid? groundGrid = null;
+        if (data[3] == 1 && vertexOffset >= 0x24)
+        {
+            var start = Read(data, 7);
+            var end = Read(data, 8);
+            if (start >= Align4(edgeOffset + edgeCount * EdgeStride) && start < end && end <= data.Length)
+            {
+                groundGrid = NdsCollisionGroundGrid.TryRead(data[start..end], faceCount);
+            }
+        }
+
+        file = new NdsCollisionFile(data[3], vertices, faces, edges, groundGrid);
         return true;
     }
 

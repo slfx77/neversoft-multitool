@@ -146,6 +146,28 @@ public sealed class NdsCollisionFileTests(TestPaths paths)
     }
 
     [CorpusFact]
+    public void Sk8land_AlcatrazCopStandsOnTheUpperCollisionSurface()
+    {
+        var romPath = paths.FindSampleFile(Carts[0].Build, Carts[0].Rom);
+        Assert.SkipWhen(romPath == null, "Sk8land ROM sample not available");
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
+        using var gob = cart!.TryOpenNested(cart.FindByPath(Carts[0].Gob)!);
+        var entry = gob!.FindByPath("Level_Alcatraz_Collision.lwc");
+        Assert.NotNull(entry);
+        Assert.True(NdsCollisionFile.TryParse(gob.ReadEntry(entry), out var world));
+
+        // The cop's type-7 PRP constructor queries from its authored Z + 30 FX32 units.
+        // BCH cell (57,43) has four candidates. The cop stands on 3428; 224 lies below it.
+        const int x = 3743627, y = -475830;
+        Assert.True(world.TryGetGroundHeight(x, y, -1317179 + 0x1e000, out var platform));
+        Assert.Equal(-1336320, platform);
+        Assert.True(world.TryGetGroundHeight(x, y, -1450000, out var lower));
+        Assert.Equal(-1522688, lower);
+        Assert.True(world.TryGetGroundHeight(x, y, -1800000, out var miss));
+        Assert.Equal(0, miss);
+    }
+
+    [CorpusFact]
     public void Sk8land_CollisionSitsWhereTheLevelIs()
     {
         // The scale is not a tuned constant: it is what puts the collision world in

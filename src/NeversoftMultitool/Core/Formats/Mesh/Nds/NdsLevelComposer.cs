@@ -184,6 +184,11 @@ public static class NdsLevelComposer
 
         var lifted = NdsLevelOverlayResolver.Apply(
             document, pieceOf, cancellationToken);
+        if (document.NativeSource is NdsLevelNativeSource native)
+        {
+            native.SetCollision(CollisionOverlayResolver.ReadNdsLevelCollision(
+                container, parsed[0].Entry, idA, naming, cancellationToken), cancellationToken);
+        }
         var entities = placeEntities
             ? NdsEntityPlacer.Place(document, container, textures, naming, idA, cancellationToken)
             : 0;

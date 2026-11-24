@@ -1,6 +1,7 @@
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Gob;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
@@ -10,9 +11,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 ///     S-K-A-T-E letters, the trick orbs, the pedestrians and props its
 ///     <c>.prp</c> names.
 ///     An entity is its own one-piece model set, so drawing it is one more geometry
-///     file moved into place. The rotation the record also carries is NOT applied:
-///     the values are whole degrees, but which axis they turn about is
-///     unestablished, and a wrong axis reads worse than none.
+///     file moved into place. For Sk8land's pickups and NPCs the game supplies
+///     a ground-adjusted origin, a source-Z yaw and a level-selected light rig.
 /// </summary>
 internal static class NdsEntityPlacer
 {
@@ -59,6 +59,9 @@ internal static class NdsEntityPlacer
 
         var placed = 0;
         var cache = new Dictionary<uint, (ArchiveEntry Entry, byte[] Data, NdsGeometryFile File)?>();
+        var collision = (document.NativeSource as NdsLevelNativeSource)?.Collision;
+        var lights = collision is { Version: 1 } && NdsSetNames.Hash(levelName) == levelIdA
+            ? ReadLights(container, levelName, cancellationToken) : null;
         foreach (var placement in placements)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -73,7 +76,11 @@ internal static class NdsEntityPlacer
             }
 
             var (entry, bytes, geometry) = model.Value;
-            var groups = NdsGxInterpreter.Run(bytes, geometry);
+            var pose = NdsSk8landPlacedPose.Resolve(placement.Sk8land, collision);
+            var groups = pose is { } authored && lights is not null &&
+                lights.TrySelect(authored.X, authored.Y, authored.Z, out var slots)
+                ? NdsGxInterpreter.RunPlaced(bytes, geometry, new NdsGxPlacedLighting(slots, authored.Basis))
+                : NdsGxInterpreter.Run(bytes, geometry);
             var before = document.Meshes.Count;
             NdsGeometryWriter.PopulateNdsGeometry(
                 document, geometry, groups, textures.For(entry, groups),
@@ -82,7 +89,7 @@ internal static class NdsEntityPlacer
 
             // The writer emits in the file's own space; the placement moves it,
             // through the same Z-up to Y-up basis the writer uses for positions.
-            var offset = new Vector3(
+            var offset = pose?.Offset ?? new Vector3(
                 placement.Position.X, placement.Position.Z, -placement.Position.Y);
             for (var m = before; m < document.Meshes.Count; m++)
             {
@@ -90,9 +97,11 @@ internal static class NdsEntityPlacer
                 {
                     for (var v = 0; v < vertices.Length; v++)
                     {
-                        vertices[v] = vertices[v] with
+                        var vertex = vertices[v];
+                        vertices[v] = vertex with
                         {
-                            Position = vertices[v].Position + offset
+                            Position = (pose?.Rotate(vertex.Position) ?? vertex.Position) + offset,
+                            Normal = pose?.Rotate(vertex.Normal) ?? vertex.Normal
                         };
                     }
                 }
@@ -102,6 +111,29 @@ internal static class NdsEntityPlacer
         }
 
         return placed;
+    }
+
+    private static NdsLevelLights? ReadLights(IArchiveFileSystem container, string setName, CancellationToken token)
+    {
+        var name = setName + ".lights";
+        var crc = GobNames.Hash(@".\" + name);
+        ArchiveEntry? source = null;
+        foreach (var entry in container.Entries)
+        {
+            token.ThrowIfCancellationRequested();
+            if (entry.Crc != crc) continue;
+            if (source is not null) return null;
+            source = entry;
+        }
+        if (source is null) return null;
+        try
+        {
+            return NdsLevelLights.TryRead(container.ReadEntry(source), out var lights) ? lights : null;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
+        {
+            return null;
+        }
     }
 
     private static (ArchiveEntry, byte[], NdsGeometryFile)? Load(

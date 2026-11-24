@@ -208,7 +208,7 @@ internal static class MeshNativeRenderService
 
     /// <summary>Renders a GUI roster row from the retained install or archive, optionally at its displayed sample.</summary>
     internal static async Task RenderSkaterEntryAsync(MeshFileEntry entry, string outputDirectory,
-        string stem, int size, float azimuth, float elevation, bool objectReview, SceneCaptureState? presentedState,
+        string stem, int size, float? azimuth, float elevation, bool objectReview, SceneCaptureState? presentedState,
         Action<string> onPublished, CancellationToken token)
     {
         var source = await PrepareSkaterEntryAsync(entry, size, azimuth, elevation, objectReview, presentedState, token)

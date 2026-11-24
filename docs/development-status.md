@@ -18,13 +18,13 @@ The Windows gallery renderer produced all 15 portraits at 96×96 from the retail
 
 Opening a THPS2, THPS3 or THPS4 retail install folder lists the cartridge's level records (nine, nine and eight respectively). The native 3D adapter projects the cartridge's isometric artwork onto the collision surface using the level's stored art origin. Surfaces seen edge-on in the original artwork can show texture stretching when you orbit. Rail and boundary visibility follow the display options. The THPS2 reader also supplies entity markers. THPS3 and THPS4 use the collision decoder's offline state for heights that depend on gameplay.
 
-For an offscreen Windows capture of Hangar, use `mesh-render "<game>.gba" --entry levels/0_hangar.lvl.gba --azimuth -45 --elevation 35.26 --size 256 --output "<directory>"`.
+For an offscreen Windows capture of Hangar, use `mesh-render "<game>.gba" --level Hangar --azimuth -45 --elevation 35.26 --size 256 --output "<directory>"`. Underground's ten cartridge records are selectable by table index, from `--level 0` through `--level 9`. Exact carved member paths also work through `--entry`.
 
 ## Nintendo DS levels from install folders
 
 Opening a retail DS install folder exposes the same named levels as opening its cartridge. The Windows Levels scanner lists eight entries for *American Sk8land*, seven for *Downhill Jam* and eight for *Proving Ground*. Each count includes the frontend scene. Level previews and exports resolve geometry, textures and sky from the selected cartridge, including when a folder contains multiple games.
 
-The native Windows renderer can draw Alcatraz's terrain and original sky from the retail *American Sk8land* cartridge. Use `mesh-render "<game>.nds" --level Alcatraz --no-level-objects -o "<directory>"` for that view. In Levels, clear **Include level objects** for the same geometry. The optional placed characters use the game's lighting rig and still require the compatibility preview. The gallery overview includes the sea around the island.
+The native Windows renderer draws Alcatraz's terrain, sky and placed objects from the retail *American Sk8land* cartridge. Use `mesh-render "<game>.nds" --level Alcatraz -o "<directory>"`. Add `--no-level-objects` for terrain and sky alone, or clear **Include level objects** in Levels. Static NPCs and pickups use the game's ground query, rotation and level lights. The gallery and opening camera frame the park's solid collision surfaces. Overlapping translucent surfaces can blend twice where the DS would suppress a second blend with the same polygon ID.
 
 ## THPS3 PlayStation 2 Foundry export
 

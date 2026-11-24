@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Nds;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Rendering;
 using Slfx77.Multitool.Core.Browsing;
@@ -945,17 +946,19 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     /// <summary>Uses shared finite framing with explicit NMT model-view orientation and navigation bounds.</summary>
     private static CameraNavigationState Frame(Bounds3 bounds, float aspect, MeshPreviewResult result)
     {
+        var source = result.SourceDocument?.NativeSource;
+        var focus = (source as NdsLevelNativeSource)?.ParkBounds ?? bounds;
         var eye = result.OpeningSkaterCamera is { } opening ? -opening.Forward :
-            result.SourceDocument?.NativeSource is GbaLevelNativeSource ? Vector3.One :
+            source is GbaLevelNativeSource or NdsLevelNativeSource ? Vector3.One :
             result.FacesPositiveZ ? new Vector3(-0.45f, 0.28f, 0.85f) : new Vector3(0.45f, 0.28f, -0.85f);
-        var frame = CameraFraming.Perspective(bounds, eye, Vector3.UnitY,
+        var frame = CameraFraming.Perspective(focus, eye, Vector3.UnitY,
             MathF.PI / 3, aspect, minimumRadius: 0.01);
-        var radius = Math.Max(bounds.Radius, 0.01);
-        var distance = Vector3.Distance(frame.Pose.Position, bounds.Center);
-        var maximumDistance = Math.Max(distance * 20d, radius * 40d);
+        var radius = Math.Max(focus.Radius, 0.01);
+        var distance = Vector3.Distance(frame.Pose.Position, focus.Center);
+        var maximumDistance = Math.Max(distance * 20d, Math.Max(bounds.Radius, radius) * 40d);
         var lens = CameraLens.Perspective(frame.Lens.VerticalExtent, (float)(radius * 0.001),
             (float)(maximumDistance + radius * 2));
-        return new CameraNavigationState(frame.Pose.Position, bounds.Center, Vector3.UnitY, lens,
+        return new CameraNavigationState(frame.Pose.Position, focus.Center, Vector3.UnitY, lens,
             new CameraNavigationLimits(radius * 0.01, maximumDistance,
                 (float)(radius * 0.01), (float)(radius * 40)));
     }

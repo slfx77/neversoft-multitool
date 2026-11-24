@@ -43,6 +43,7 @@ public sealed class NdsGxInterpreter
 
     private readonly List<int> _strip = [];
     private readonly Dictionary<int, Matrix4x4> _usedMatrices = [];
+    private readonly NdsGxPlacedLighting? _lighting;
     private Vector4 _color = Vector4.One;
     private NdsGeometryGroup? _group;
     private NdsMaterialKey _material = new(0, 0, 0, -1);
@@ -58,8 +59,11 @@ public sealed class NdsGxInterpreter
     private Vector2 _texCoord = Vector2.Zero;
     private int _vx, _vy, _vz;
 
-    public NdsGxInterpreter()
+    public NdsGxInterpreter() : this(null) { }
+
+    internal NdsGxInterpreter(NdsGxPlacedLighting? lighting)
     {
+        _lighting = lighting;
         for (var i = 0; i < _matrices.Length; i++)
         {
             _matrices[i] = Matrix4x4.Identity;
@@ -93,8 +97,14 @@ public sealed class NdsGxInterpreter
 
     /// <summary>Runs the list and returns the interpreter itself, for callers that also need <see cref="UsedMatrices" />.</summary>
     public static NdsGxInterpreter RunInterpreter(ReadOnlySpan<byte> data, NdsGeometryFile file)
+        => Read(data, file, null);
+
+    internal static IReadOnlyList<NdsGeometryGroup> RunPlaced(ReadOnlySpan<byte> data, NdsGeometryFile file,
+        NdsGxPlacedLighting lighting) => Read(data, file, lighting).Groups;
+
+    private static NdsGxInterpreter Read(ReadOnlySpan<byte> data, NdsGeometryFile file, NdsGxPlacedLighting? lighting)
     {
-        var interpreter = new NdsGxInterpreter();
+        var interpreter = new NdsGxInterpreter(lighting);
         foreach (var subObject in file.SubObjects)
         {
             foreach (var site in subObject.PatchSites)
@@ -114,6 +124,7 @@ public sealed class NdsGxInterpreter
 
     public void Execute(byte opcode, ReadOnlySpan<uint> p, int parameterOffset)
     {
+        _lighting?.Execute(opcode, p, _mode);
         switch (opcode)
         {
             case NdsGxCommand.MatrixMode:
@@ -198,8 +209,13 @@ public sealed class NdsGxInterpreter
                 _colorFromLighting = false;
                 break;
             case NdsGxCommand.Normal:
-                // GX computes a new vertex colour from its lighting/material registers on NORMAL.
-                _colorFromLighting = true;
+                if (_lighting is not null && _lighting.TryShade(p[0], out var shaded))
+                {
+                    _color = shaded;
+                    _colorFromLighting = false;
+                }
+                else
+                    _colorFromLighting = true;
                 break;
             case NdsGxCommand.DiffuseAmbient:
                 // The set-colour bit copies DIF directly to the current vertex colour.
