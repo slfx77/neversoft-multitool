@@ -1,3 +1,4 @@
+using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
@@ -81,14 +82,24 @@ public sealed class PsxArchiveTextureResolutionTests(TestPaths paths)
         using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("skware.psx");
         Assert.NotNull(entry);
+        var executable = FileSystemAssetSource.FindRelativeFile(Path.GetDirectoryName(wadPath)!,
+            Thps1PsxLevelCatalog.ExecutableName);
+        Assert.NotNull(executable);
+        var parks = Thps1PsxLevelInstall.ReadCatalog(executable, TestContext.Current.CancellationToken);
+        Assert.True(Thps1PsxLevelCatalog.TryMatch(parks, entry.Name, out var park));
 
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
             Source = new ArchiveAssetSource(backend, entry),
             FileName = entry.Name,
             OutputStem = "skware",
+            Thps1PsxLevel = park,
             SourceKind = ModelSourceKind.Psx
         });
+        Assert.NotEmpty(document.Textures);
+        Assert.All(document.Textures, texture => Assert.True(texture.NearestFilter));
+        Assert.All(BlendPackageManifest.FromDocument(document, "warehouse.blend").Textures,
+            texture => Assert.True(texture.NearestFilter));
 
         var materialIndex = document.Materials.FindIndex(static material =>
             material.Name == "untextured__st1");
@@ -104,6 +115,22 @@ public sealed class PsxArchiveTextureResolutionTests(TestPaths paths)
             .ToArray();
         Assert.NotEmpty(additiveVertices);
         Assert.Contains(additiveVertices, static vertex => vertex.Color.W < 1f);
+        Assert.All(additiveVertices, vertex => Assert.Equal((byte?)1, vertex.PsxUntexturedBlendRate));
+        var node = Assert.Single(document.Nodes, n => n.Name == "object_058__blend000");
+        var face = Assert.Single(document.Meshes[node.MeshIndex!.Value].Primitives);
+        // Original Gouraud quad 58:0 uses RGBs indices 0, 160, 0, 160.
+        // Each emitted triangle reverses its winding into the internal model's coordinate system.
+        var dark = new Vector4(0, 0, 0, 1);
+        var gold = new Vector4(120f / 255f, 119f / 255f, 92f / 255f, 1);
+        Vector4[] expected = [dark, dark, gold, gold, dark, gold];
+        Assert.Equal(expected, face.Vertices.Select(v => v.PsxPacketColor!.Value).ToArray());
+        foreach (var vertex in face.Vertices)
+        {
+            var alpha = vertex.PsxPacketColor!.Value.X;
+            var portable = new Vector4(1, 1, 1, alpha);
+            Assert.Equal(portable, vertex.PsxGltfPacketColor);
+            Assert.Equal(alpha, vertex.Color.W);
+        }
     }
 
     [CorpusTheory]

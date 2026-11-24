@@ -413,6 +413,7 @@ public sealed class PsxGeometryHelpersTests
         // two-sided ABR1 materials have byte-identical images and must share.
         Assert.Equal(5, document.Textures.Count);
         Assert.All(document.Textures, texture => Assert.Equal(hash, texture.NativeChecksum));
+        Assert.All(document.Textures, texture => Assert.False(texture.NearestFilter));
 
         var opaqueMaterial = Assert.Single(document.Materials, material => material.Name == "tex_06A567C0");
         var additiveMaterial = Assert.Single(document.Materials, material => material.Name == "tex_06A567C0__st1");

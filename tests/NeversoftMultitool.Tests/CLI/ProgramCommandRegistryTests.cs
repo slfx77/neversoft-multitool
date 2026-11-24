@@ -78,6 +78,7 @@ public sealed class ProgramCommandRegistryTests
         "str",
         "mesh",
         "mesh-render",
+        "generate-actor-thumbnails",
         "psx-mesh",
         "ngage-scene",
         "psx-mesh-dump",
@@ -121,7 +122,6 @@ public sealed class ProgramCommandRegistryTests
             .Select(static command => command.Name)
             .ToArray();
 
-        Assert.Equal(100, actualNames.Length);
         Assert.Equal(ExpectedCommandNames, actualNames);
         Assert.Equal(
             actualNames.Length,

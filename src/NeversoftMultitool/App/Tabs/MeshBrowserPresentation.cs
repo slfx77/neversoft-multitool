@@ -68,7 +68,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
         _workflowId = workflowId;
         _failure = failure;
         _filter = new BrowserFilterController<MeshBrowserTile>(tile =>
-            [tile.FileName, tile.RelativePath, tile.FilePath, tile.FormatDisplay, tile.StatusDisplay]);
+            [tile.FileName, tile.RelativePath, tile.FilePath, tile.FormatDisplay, tile.StatusDisplay, tile.Caption]);
         SharedTable.SetHeader(tableHost, gallery.ListHeader as Grid);
         SharedTable.SetItemsView(tableHost, gallery.ItemsView);
         gallery.ViewMode = BrowserViewMode.List;

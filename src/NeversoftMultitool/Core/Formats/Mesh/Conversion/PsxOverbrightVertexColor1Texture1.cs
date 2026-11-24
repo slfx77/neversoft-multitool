@@ -34,7 +34,7 @@ internal struct PsxOverbrightVertexColor1Texture1 :
     internal PsxOverbrightVertexColor1Texture1(ModelVertex vertex)
     {
         PortableColor = Vector4.Clamp(vertex.Color, Vector4.Zero, Vector4.One);
-        PsxColor = vertex.PsxPacketColor ?? vertex.Color;
+        PsxColor = vertex.PsxGltfPacketColor;
         PsxFlagsAndPulse = PsxGltfVertexCarriers.EncodeFlagsAndPulse(
             vertex.PsxPrimitiveFlags,
             vertex.ColourPulseChannel);

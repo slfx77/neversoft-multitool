@@ -6,4 +6,7 @@ public sealed record PsxNativeSource(
     PsxMeshFile File,
     MeshChecksumTextureResolver TextureProvider,
     PshFile? PshFile)
-    : ModelNativeSource(ModelSourceKind.Psx);
+    : ModelNativeSource(ModelSourceKind.Psx)
+{
+    internal Thps1PsxLevelCatalog.Entry? Thps1PsxLevel { get; init; }
+}

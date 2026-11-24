@@ -1740,6 +1740,10 @@ def _make_materials(manifest, package, package_dir):
                 additive_uses_texture_alpha=psx_additive or xbx_baked_additive,
                 use_vertex_alpha=not is_xbx_scene,
             )
+            if is_psx and nearest and image is not None:
+                for node in material.node_tree.nodes:
+                    if node.bl_idname == "ShaderNodeTexImage" and node.image == image:
+                        node.interpolation = "Closest"
             if image is not None and any(m.get("kind") == "rw_gs_alpha" and m.get("skaterColorOverride")
                                          for m in metadata):
                 _apply_skater_color(material, base_color, unlit)

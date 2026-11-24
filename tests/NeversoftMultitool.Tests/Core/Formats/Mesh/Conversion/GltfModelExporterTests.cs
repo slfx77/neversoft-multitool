@@ -211,20 +211,23 @@ public sealed class GltfModelExporterTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void BuildGlbBytes_TransportsRawPsxPacketColorAlongsideLinearFallback(bool skinned)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void BuildGlbBytes_TransportsPsxViewerPacketAlongsideLinearFallback(bool skinned, bool untexturedAdd)
     {
         var document = CreateTriangleDocument(skinned: skinned);
         var primitive = Assert.Single(Assert.Single(document.Meshes).Primitives);
         var portableLinear = new Vector4(0.19f, 0.31f, 0.47f, 0.75f);
-        var packetColor = new Vector4(144f / 255f, 119f / 255f, 223f / 255f, 0.75f);
-        var packetFlags = new Vector3(1f, 1f, 1f);
+        var packetColor = new Vector4(144f / 255f, 119f / 255f, 223f / 255f, untexturedAdd ? 1f : 0.75f);
+        var packetFlags = new Vector3(untexturedAdd ? 0f : 1f, 1f, 1f);
         for (var i = 0; i < primitive.Vertices.Length; i++)
         {
             primitive.Vertices[i] = primitive.Vertices[i] with
             {
                 PsxPacketColor = packetColor,
+                PsxUntexturedBlendRate = untexturedAdd ? (byte)1 : null,
                 PsxPrimitiveFlags = packetFlags
             };
         }
@@ -247,7 +250,9 @@ public sealed class GltfModelExporterTests
             .AsVector4Array();
 
         AssertVectorNear(portableLinear, portable, 2e-5f);
-        AssertVectorNear(packetColor, packet, 1e-6f);
+        var expectedViewerPacket = untexturedAdd ? new Vector4(1, 1, 1, 223f / 255f) : packetColor;
+        AssertVectorNear(expectedViewerPacket, packet, 1e-6f);
+        Assert.Equal(packetColor, primitive.Vertices[0].PsxPacketColor);
         Assert.All(flags, value => Assert.Equal(new Vector4(packetFlags, 0f), value));
 
         var renderScene = GlbModelLoader.Load(model, null, 0f);
