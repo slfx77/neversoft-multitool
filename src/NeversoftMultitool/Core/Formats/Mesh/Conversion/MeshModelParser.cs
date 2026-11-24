@@ -621,6 +621,12 @@ public sealed class MeshModelParser : IModelParser
         // region every frame — see PsxSurfaceAnimationReader).
         var psxFile = PsxMeshFile.Parse(psxData)
                       ?? throw new InvalidOperationException("No mesh data");
+        if (request.Thps1PsxLevel is { } park &&
+            (psxFile.FormatRevision != PsxMeshFormatRevision.NeversoftV4 ||
+             !park.GeometryFile.Equals(request.Source.EntryName, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidDataException("The selected source does not match the PlayStation park's geometry.");
+        }
 
         var textureProvider = MeshCompanionResolver.BuildPsxTextureProvider(request.Source, request.FileName, psxData);
         if (request.Thps2PsxSkater is { } outfit)
@@ -637,7 +643,7 @@ public sealed class MeshModelParser : IModelParser
         var document = ModelDocument.CreateNative(
             request.OutputStem,
             ModelSourceKind.Psx,
-            new PsxNativeSource(psxFile, textureProvider, pshFile));
+            new PsxNativeSource(psxFile, textureProvider, pshFile) { Thps1PsxLevel = request.Thps1PsxLevel });
 
         // v1 DirectMatrix clips render flat-absolute per part with NO
         // hierarchy composition (decomp RenderSuperItem 0x800968D8):

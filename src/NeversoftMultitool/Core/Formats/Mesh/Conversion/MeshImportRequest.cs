@@ -1,6 +1,7 @@
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -21,6 +22,8 @@ public sealed class MeshImportRequest
     public string? Thps3SkaterId { get; init; }
     /// <summary>The selected PlayStation roster record, including the stock deck and opening animation.</summary>
     internal Thps2PsxRoster.Entry? Thps2PsxSkater { get; init; }
+    /// <summary>The selected park from the original THPS1 PlayStation executable's level table.</summary>
+    internal Thps1PsxLevelCatalog.Entry? Thps1PsxLevel { get; init; }
     /// <summary>Observes the same original inputs consumed by a named skater's gallery tile.</summary>
     internal Action<string, byte[]>? Thps3SourceRead { get; init; }
     public Ps2SceneSubFormat Ps2SubFormat { get; init; }

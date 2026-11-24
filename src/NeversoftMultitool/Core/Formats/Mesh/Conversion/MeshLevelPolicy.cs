@@ -106,7 +106,7 @@ public static class MeshLevelPolicy
 
         // THPS1/THPS2 bare-stem levels carry no _g suffix; the scanner's
         // corpus-proven level-companion resolution is the reliable signal.
-        if (facts is { IsPsx: true, HasSupportedLevelObjectCompanion: true })
+        if (facts is { IsPsx: true, HasSupportedLevelObjectCompanion: true } || facts.IsThps1PsxPark)
         {
             return true;
         }
@@ -209,8 +209,8 @@ public static class MeshLevelPolicy
         // THPS1/THPS2 levels are bare-stem (no _g suffix) and recognized via
         // their level-object companions; Spider-Man/SM2:EE levels keep the
         // taller superhero eye.
-        if (facts.HasSupportedLevelObjectCompanion &&
-            !facts.FileName.EndsWith("_g.psx", StringComparison.OrdinalIgnoreCase))
+        if (facts.IsThps1PsxPark || (facts.HasSupportedLevelObjectCompanion &&
+            !facts.FileName.EndsWith("_g.psx", StringComparison.OrdinalIgnoreCase)))
         {
             return ThpsLevelWalkEyeHeight;
         }

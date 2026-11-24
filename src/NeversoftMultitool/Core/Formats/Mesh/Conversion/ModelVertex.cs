@@ -25,6 +25,16 @@ public readonly record struct ModelVertex(
     public Vector4? PsxPacketColor { get; init; }
 
     /// <summary>
+    /// Original PS1 ABR selector when the untextured packet color is retained before
+    /// conversion to a portable alpha blend. Null for corners without that original state.
+    /// </summary>
+    public byte? PsxUntexturedBlendRate { get; init; }
+
+    internal Vector4 PsxGltfPacketColor => PsxPacketColor is { } packet && PsxUntexturedBlendRate is { } rate
+        ? PsxGeometryHelpers.ApplyPsxUntexturedBlend(rate, packet)
+        : PsxPacketColor ?? Color;
+
+    /// <summary>
     ///     Per-primitive PS1 colour flags transported with
     ///     <see cref="PsxPacketColor" />. X marks authored textured geometry,
     ///     Y marks Gouraud shading, and Z marks packet data as valid. The zero

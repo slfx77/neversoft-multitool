@@ -317,9 +317,10 @@ internal static class PsxSkinnedGeometryWriter
         // it in the packet colours.
         var bakeEngineLight = isPs1 && engineLight != null
                                     && PsxGeometryHelpers.IsEngineLitFace(psxFile.Version, mesh, face);
-        var (c0, c1, c2, c3) = PsxGeometryHelpers.ComputePsxFaceColors(
+        var authored = PsxGeometryHelpers.ComputePsxFaceColors(
             psxFile.Version, mesh, face, psxFile.GouraudPalette,
             !bakeEngineLight);
+        var (c0, c1, c2, c3) = authored;
         c0 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c0);
         c1 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c1);
         c2 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c2);
@@ -365,12 +366,16 @@ internal static class PsxSkinnedGeometryWriter
         c1 = PsxGeometryHelpers.DisplayRgbToLinear(c1, isPs1TexturedModulation);
         c2 = PsxGeometryHelpers.DisplayRgbToLinear(c2, isPs1TexturedModulation);
         c3 = PsxGeometryHelpers.DisplayRgbToLinear(c3, isPs1TexturedModulation);
+        var blendRate = PsxGeometryHelpers.AuthoredUntexturedBlendRate(isPs1, bakeEngineLight, face, psxFile.GouraudPalette);
+        if (blendRate.HasValue)
+            (p0, p1, p2, p3) = authored;
+
         var v0 = MakePsxSkinnedVertex(psxFile, objectIndex, meshIndex, mesh, face, 0, c0, p0, texDims, tipPlacement,
-            sourceDynamicLighting, out var i0);
+            sourceDynamicLighting, blendRate, out var i0);
         var v1 = MakePsxSkinnedVertex(psxFile, objectIndex, meshIndex, mesh, face, 1, c1, p1, texDims, tipPlacement,
-            sourceDynamicLighting, out var i1);
+            sourceDynamicLighting, blendRate, out var i1);
         var v2 = MakePsxSkinnedVertex(psxFile, objectIndex, meshIndex, mesh, face, 2, c2, p2, texDims, tipPlacement,
-            sourceDynamicLighting, out var i2);
+            sourceDynamicLighting, blendRate, out var i2);
         // glTF front faces are CCW; PSX slot order is CW under the (X,-Y,-Z)
         // handedness map, so emit reversed to make winding agree with the
         // stored (outward) normals, as established by the historical corpus
@@ -380,7 +385,7 @@ internal static class PsxSkinnedGeometryWriter
         if (face.IsQuad)
         {
             var v3 = MakePsxSkinnedVertex(psxFile, objectIndex, meshIndex, mesh, face, 3, c3, p3, texDims, tipPlacement,
-                sourceDynamicLighting, out var i3);
+                sourceDynamicLighting, blendRate, out var i3);
             ModelDocumentGeometryAdapter.AddSkinnedTriangle(vertices, indices, influences, v1, i1, v2, i2, v3, i3);
         }
     }
@@ -397,6 +402,7 @@ internal static class PsxSkinnedGeometryWriter
         (int Width, int Height) texDims,
         PsxSplineTipPlacement? tipPlacement,
         bool? sourceDynamicLighting,
+        byte? untexturedBlendRate,
         out ModelBoneInfluences influence)
     {
         var vertexIndex = PsxGeometryHelpers.GetPsxFaceVertexIndex(face, slot);
@@ -452,6 +458,7 @@ internal static class PsxSkinnedGeometryWriter
         {
             PsxDynamicLighting = sourceDynamicLighting,
             PsxPacketColor = psxPacketColor,
+            PsxUntexturedBlendRate = untexturedBlendRate,
             PsxPrimitiveFlags = psxPrimitiveFlags,
             TextureWibble = ModelTextureWibble.FromFace(psxFile.Version, face, slot, texDims)
         };

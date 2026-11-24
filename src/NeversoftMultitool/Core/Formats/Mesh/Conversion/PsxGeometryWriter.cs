@@ -711,8 +711,9 @@ internal static class PsxGeometryWriter
         // and ProcessPolys then selects the lit primitive variant per face.
         var bakeEngineLight = isPs1 && engineLight != null
                                     && PsxGeometryHelpers.IsEngineLitFace(version, mesh, face);
-        var (c0, c1, c2, c3) = PsxGeometryHelpers.ComputePsxFaceColors(
+        var authored = PsxGeometryHelpers.ComputePsxFaceColors(
             version, mesh, face, gouraudPalette, !bakeEngineLight);
+        var (c0, c1, c2, c3) = authored;
         c0 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c0);
         c1 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c1);
         c2 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c2);
@@ -775,11 +776,15 @@ internal static class PsxGeometryWriter
             isPs1TexturedModulation,
             (p0 ?? c0, p1 ?? c1, p2 ?? c2, p3 ?? c3));
 
-        var v0 = MakePsxVertex(version, mesh, face, 0, c0, p0, texDims, normalWelder, spriteResolver, k0, sourceDynamicLighting);
-        var v1 = MakePsxVertex(version, mesh, face, 1, c1, p1, texDims, normalWelder, spriteResolver, k1, sourceDynamicLighting);
-        var v2 = MakePsxVertex(version, mesh, face, 2, c2, p2, texDims, normalWelder, spriteResolver, k2, sourceDynamicLighting);
+        var blendRate = PsxGeometryHelpers.AuthoredUntexturedBlendRate(isPs1, bakeEngineLight, face, gouraudPalette);
+        if (blendRate.HasValue)
+            (p0, p1, p2, p3) = authored;
+
+        var v0 = MakePsxVertex(version, mesh, face, 0, c0, p0, texDims, normalWelder, spriteResolver, k0, sourceDynamicLighting, blendRate);
+        var v1 = MakePsxVertex(version, mesh, face, 1, c1, p1, texDims, normalWelder, spriteResolver, k1, sourceDynamicLighting, blendRate);
+        var v2 = MakePsxVertex(version, mesh, face, 2, c2, p2, texDims, normalWelder, spriteResolver, k2, sourceDynamicLighting, blendRate);
         var v3 = face.IsQuad
-            ? MakePsxVertex(version, mesh, face, 3, c3, p3, texDims, normalWelder, spriteResolver, k3, sourceDynamicLighting)
+            ? MakePsxVertex(version, mesh, face, 3, c3, p3, texDims, normalWelder, spriteResolver, k3, sourceDynamicLighting, blendRate)
             : default;
 
         if (face.IsSemiTransparent)
@@ -1000,7 +1005,8 @@ internal static class PsxGeometryWriter
         PsxNormalWelder? normalWelder = null,
         PsxSpriteVertexResolver? spriteResolver = null,
         int colourPulseChannel = 0,
-        bool? sourceDynamicLighting = null)
+        bool? sourceDynamicLighting = null,
+        byte? untexturedBlendRate = null)
     {
         var vertexIndex = PsxGeometryHelpers.GetPsxFaceVertexIndex(face, slot);
         var psxPrimitiveFlags = Vector3.Zero;
@@ -1027,6 +1033,7 @@ internal static class PsxGeometryWriter
             {
                 PsxDynamicLighting = sourceDynamicLighting,
                 PsxPacketColor = psxPacketColor,
+                PsxUntexturedBlendRate = untexturedBlendRate,
                 PsxPrimitiveFlags = psxPrimitiveFlags,
                 ColourPulseChannel = colourPulseChannel
             };
@@ -1056,6 +1063,7 @@ internal static class PsxGeometryWriter
         {
             PsxDynamicLighting = sourceDynamicLighting,
             PsxPacketColor = psxPacketColor,
+            PsxUntexturedBlendRate = untexturedBlendRate,
             PsxPrimitiveFlags = psxPrimitiveFlags,
             TextureWibble = ModelTextureWibble.FromFace(version, face, slot, texDims),
             ColourPulseChannel = colourPulseChannel

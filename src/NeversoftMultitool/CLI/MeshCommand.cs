@@ -121,6 +121,7 @@ public static class MeshCommand
         command.Subcommands.Add(MeshInspectionCommand.CreateFormats());
         command.Subcommands.Add(MeshInspectionCommand.CreateDump());
         command.Subcommands.Add(SkaterMeshCommand.Create());
+        command.Subcommands.Add(LevelMeshCommand.Create());
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(texPathOption);

@@ -358,8 +358,22 @@ internal static class PsxGeometryHelpers
             return color;
         }
 
+        return ApplyPsxUntexturedBlend(face.BlendRate, color);
+    }
+
+    internal static byte? AuthoredUntexturedBlendRate(bool isPs1, bool bakedLighting, PsxFace face, Vector4[]? palette)
+    {
+        if (!isPs1 || bakedLighting || face.IsTextured || !face.IsSemiTransparent)
+            return null;
+        if (face.IsGouraud && !PsxV3PacketAttributes.HasSupportedSourcePacket(face, palette))
+            return null;
+        return (byte)face.BlendRate;
+    }
+
+    internal static Vector4 ApplyPsxUntexturedBlend(int blendRate, Vector4 color)
+    {
         var luminance = Math.Max(color.X, Math.Max(color.Y, color.Z));
-        return face.BlendRate switch
+        return blendRate switch
         {
             // B + F: approximate additive output with white whose alpha is
             // the authored vertex intensity, matching ConvertBlendTexture.
@@ -527,7 +541,8 @@ internal static class PsxGeometryHelpers
                     textureName,
                     processed,
                     textureHash,
-                    distinguishChecksumVariantsByContent: true);
+                    distinguishChecksumVariantsByContent: true,
+                    nearestFilter: document.NativeSource is PsxNativeSource { Thps1PsxLevel: not null });
                 if (hasAlpha)
                 {
                     alphaMode = semiTransparent ? ModelAlphaMode.Blend : ModelAlphaMode.Mask;

@@ -4,6 +4,7 @@ using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
@@ -120,13 +121,17 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
-            if (entry.IsZodiacLevel)
+            if (entry.IsZodiacLevel || entry.Thps1PsxLevel is not null)
             {
                 if (entry.SourceLifetime is not { } lifetime)
                 {
                     return Diagnostic(DocumentText.Resource("Models.Thumbnail.SourceUnavailable"));
                 }
                 await using var lease = lifetime.AcquireLease();
+                if (entry.Thps1PsxLevel is not null)
+                    return entry.Thps1PsxMenuArtwork is { } artwork
+                        ? new ThumbnailContent(Thps1PsxLevelArtwork.Read(artwork, pixels, token))
+                        : Diagnostic(DocumentText.Resource("Levels.Thumbnail.MissingParkArt"));
                 return new ThumbnailContent(ZodiacLevelRows.MakeThumbnail(entry, pixels, token));
             }
             var staticPsxCandidate = entry.IsPsx && !entry.IsLevelContent && !entry.IsAnimatableCharacter;
