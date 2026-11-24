@@ -9,7 +9,7 @@ using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Lights the assembled THPS1 skater for inspection, retaining its original selected animation and textures.</summary>
+/// <summary>Lights a THPS1 or THPS2 PlayStation skater for inspection with its original player-select animation.</summary>
 internal static class PsxSkaterSceneAdapter
 {
     internal static bool TryAdapt(ModelDocument document, string identity, [NotNullWhen(true)] out SharedModelDocument? scene,
@@ -27,7 +27,7 @@ internal static class PsxSkaterSceneAdapter
             document.Meshes[0].Primitives.Count == 0 || document.Animations.Count != 1 ||
             document.Animations[0].Name != PsxSkaterSelectPose.ClipName)
         {
-            reason = "A THPS1 skater with its original character-select animation is required.";
+            reason = "The original PlayStation skater and its character-select animation are required.";
             return false;
         }
 
@@ -74,6 +74,36 @@ internal static class PsxSkaterSceneAdapter
             }
         }
 
+        var meshSource = document.Meshes[0];
+        var gains = Enumerable.Repeat(1f, document.Materials.Count).ToArray();
+        foreach (var part in meshSource.Primitives)
+        {
+            if ((uint)part.MaterialIndex >= gains.Length)
+            {
+                reason = "The skater has an unresolved material index.";
+                return false;
+            }
+            ref var gain = ref gains[part.MaterialIndex];
+            for (var i = 0; i < part.Vertices.Length; i++)
+            {
+                if ((i & 0x3fff) == 0) token.ThrowIfCancellationRequested();
+                var rgb = part.Vertices[i].Color;
+                var peak = MathF.Max(rgb.X, MathF.Max(rgb.Y, rgb.Z));
+                if (!float.IsFinite(peak))
+                {
+                    reason = "The skater has a nonfinite packet color.";
+                    return false;
+                }
+                // A textured PSX packet can exceed neutral gray. Power-of-two scaling
+                // preserves its exact float multiplier through vertex interpolation.
+                while (peak > gain) gain *= 2;
+                if (!float.IsFinite(gain))
+                {
+                    reason = "The skater's packet gain exceeds the floating-point material range.";
+                    return false;
+                }
+            }
+        }
         var materials = new List<SceneMaterial>(document.Materials.Count);
         foreach (var surface in document.Materials)
         {
@@ -83,7 +113,8 @@ internal static class PsxSkaterSceneAdapter
                 reason = "The skater has an unresolved surface or native material effects.";
                 return false;
             }
-            var color = surface.BaseColor;
+            var gain = gains[materials.Count];
+            var color = surface.BaseColor * new Vector4(gain, gain, gain, 1);
             var alpha = surface.AlphaMode switch
             {
                 ModelAlphaMode.Opaque => SceneAlphaMode.Opaque,
@@ -111,7 +142,6 @@ internal static class PsxSkaterSceneAdapter
         var (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, true, token);
         for (var i = 0; i < samplers.Count; i++)
             samplers[i] = new SceneSampler(samplers[i].WrapU, samplers[i].WrapV, SceneTextureFilter.Nearest, SceneTextureFilter.Nearest);
-        var meshSource = document.Meshes[0];
         var primitives = new List<ScenePrimitive>(meshSource.Primitives.Count);
         foreach (var part in meshSource.Primitives)
         {
@@ -123,7 +153,14 @@ internal static class PsxSkaterSceneAdapter
                 reason = "The skater's indexed triangles require complete original material and skin bindings.";
                 return false;
             }
-            primitives.Add(new ScenePrimitive(part.Name, NeutralSceneCopy.Vertices(part, primitives.Count, null, token),
+            var vertices = NeutralSceneCopy.Vertices(part, primitives.Count, null, token);
+            var gain = gains[part.MaterialIndex];
+            if (gain > 1)
+            {
+                var divisor = new Vector4(gain, gain, gain, 1);
+                vertices = vertices.Select(v => v with { Color = v.Color / divisor });
+            }
+            primitives.Add(new ScenePrimitive(part.Name, vertices,
                 part.Indices, part.MaterialIndex, skinInfluences: DffSkinnedSceneAdapter.CopyInfluences(skin, token)));
         }
 
@@ -133,7 +170,12 @@ internal static class PsxSkaterSceneAdapter
         var candidate = new SharedModelDocument("PSX", document.Name, definitions, nodes,
             [new SceneMesh(meshSource.Name, primitives)], materials, images, samplers,
             PsxV6SceneAdapter.CopyAnimations(document, jointNodes, token), sourceIdentity: identity, skins: skins);
-        SceneValidation.Validate(candidate, token);
+        // The stock native shader multiplies the sampled material (including HDR RGB)
+        // by the bounded vertex color and the texture. Alpha is independent of this gain.
+        if (gains.Any(static gain => gain > 1))
+            _ = ScenePoseEvaluator.CreateRetainingSourceMaterials(candidate, token);
+        else
+            SceneValidation.Validate(candidate, token);
         scene = candidate;
         return true;
     }

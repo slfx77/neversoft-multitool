@@ -211,7 +211,9 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     double? clipTime = isSkaterIdle ? DffPs2SkinSceneAdapter.SkaterIdleThumbnailSeconds : null;
                     if (prepared.HasPsxCharacterSelectPose)
                     {
-                        recipe = PsxSkaterRecipe;
+                        recipe = entry.Thps2PsxSkater is { } psxSkater
+                            ? $"thps2-psx-select-v1;slot={psxSkater.SelectSlot};deck={psxSkater.DefaultDeckTexture};frame0"
+                            : PsxSkaterRecipe;
                         clipTime = PsxSkaterSelectPose.SampleTimeSeconds;
                         framePortrait = PsxSkaterPortrait.TryFrame;
                     }

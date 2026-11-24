@@ -623,11 +623,14 @@ public sealed class MeshModelParser : IModelParser
                       ?? throw new InvalidOperationException("No mesh data");
 
         var textureProvider = MeshCompanionResolver.BuildPsxTextureProvider(request.Source, request.FileName, psxData);
+        if (request.Thps2PsxSkater is { } outfit)
+            textureProvider = Thps2PsxDeck.Bind(psxData, psxFile, request.Source, outfit, textureProvider);
         PshFile? pshFile = null;
         if (psxFile.HasHierarchy)
         {
             var stem = Path.GetFileNameWithoutExtension(request.FileName);
-            var pshBytes = request.Source.TryReadCompanion(stem + ".psh");
+            var pshBytes = request.Thps2PsxSkater is null ? request.Source.TryReadCompanion(stem + ".psh")
+                : request.Source.TryReadRelativeCompanion(stem + ".psh");
             pshFile = pshBytes != null ? PshFile.Parse(pshBytes) : null;
         }
 
@@ -690,6 +693,15 @@ public sealed class MeshModelParser : IModelParser
             forceFlatSkeleton, request.PsxFlatBoneIndices, splineClaw,
             splineChains, visibility.HiddenObjectIndices,
             reconstructSplineAppendages, context: geometryContext);
+
+        if (request.Thps2PsxSkater is { } skater &&
+            request.PsxAnimationClips is not { Count: > 0 } && request.PsxDecodedAnimations is not { Count: > 0 })
+        {
+            var pose = Thps2PsxSkaterPose.TryRead(request.Source, psxFile, skater, request.CancellationToken)
+                ?? throw new InvalidDataException($"The player-select pose for {skater.Name} could not be read.");
+            PsxAnimationChannelWriter.PopulatePsxAnimationClips(document, psxFile, 0, [pose],
+                request.PsxAnimationOptions ?? new PsxAnimationOptions());
+        }
 
         if (request.IncludeLevelObjects
             && !PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(psxFile))

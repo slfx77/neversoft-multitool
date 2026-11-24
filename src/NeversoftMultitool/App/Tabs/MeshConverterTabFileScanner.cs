@@ -48,6 +48,7 @@ internal static class MeshConverterTabFileScanner
         }
         var entry = TryScanEntry(source, path, rootDirectory,
             null, null, null, cancellationToken);
+        if (entry is not null) Thps2PsxSkaterRows.ApplySingle(entry, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return entry;
     }
@@ -224,6 +225,8 @@ internal static class MeshConverterTabFileScanner
         });
 
         var list = results.ToList();
+        foreach (var executable in buckets.Thps2Executables)
+            Thps2PsxSkaterRows.AddInstall(executable, inputDir, sourceOwner, list, ct);
         list.Sort(RelativePathComparer);
         return list;
     }
@@ -423,6 +426,7 @@ internal static class MeshConverterTabFileScanner
         });
 
         var list = RemoveNestedRwDffCopiesThatMatchRoot(results.ToList(), ct);
+        Thps2PsxSkaterRows.ApplyDisc(backend, list, ct);
         list.AddRange(parkRows);
         if (skaterProfile is not null)
             list.AddRange(Thps3SkaterRows.Read(skaterProfile, skaterProfile.EntryName, ct));
@@ -669,6 +673,11 @@ internal static class MeshConverterTabFileScanner
         foreach (var file in EnumerateFiles(inputDir, ct))
         {
             var fileName = Path.GetFileName(file);
+            if (Thps2PsxSkaterRows.IsExecutable(fileName))
+            {
+                buckets.Thps2Executables.Add(file);
+                continue;
+            }
             if (Thps3SkaterRows.Classify(file, fileName) is { } roster)
             {
                 buckets.SkaterRosters.Add(roster);
@@ -957,7 +966,7 @@ internal static class MeshConverterTabFileScanner
         }
     }
 
-    private static MeshFileEntry? ScanPsxFile(AssetSource source, string displayPath, string rootDir)
+    internal static MeshFileEntry? ScanPsxFile(AssetSource source, string displayPath, string rootDir)
     {
         try
         {
@@ -1437,6 +1446,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> GbaModelFiles { get; } = [];
         public List<string> GbaCartridges { get; } = [];
         public List<Thps3SkaterRows.Candidate> SkaterRosters { get; } = [];
+        public List<string> Thps2Executables { get; } = [];
         public List<string> NdsGeometryFiles { get; } = [];
         public List<string> NdsCartridges { get; } = [];
         public List<string> PsxFiles { get; } = [];

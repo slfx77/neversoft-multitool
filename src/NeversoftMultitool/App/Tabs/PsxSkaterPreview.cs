@@ -12,21 +12,25 @@ namespace NeversoftMultitool;
 internal static class PsxSkaterPreview
 {
     internal static bool IsCandidate(MeshFileEntry entry) =>
-        entry.IsPsx && entry.PsxIsSuperModel && PsxSkaterSelectPose.GetBankFileName(entry.FileName) is not null;
+        entry.IsPsx && entry.PsxIsSuperModel &&
+        (entry.Thps2PsxSkater is not null || PsxSkaterSelectPose.GetBankFileName(entry.FileName) is not null);
 
     internal static MeshPreviewResult? Prepare(ModelDocument document, AssetSource source, string identity,
-        string format, out string? reason, CancellationToken token)
+        string format, bool hasRosterPose, out string? reason, CancellationToken token)
     {
-        if (document.NativeSource is not PsxNativeSource native || document.Skeletons.Count != 1 ||
-            PsxSkaterSelectPose.TryRead(source, native.File, token) is not { } pose)
+        reason = "The matching PlayStation character-select pose could not be read.";
+        if (document.NativeSource is not PsxNativeSource native || document.Skeletons.Count != 1)
         {
-            reason = "The matching PlayStation character-select pose could not be read.";
             return null;
         }
 
         var originalClipCount = document.Animations.Count;
-        PsxAnimationChannelWriter.PopulatePsxAnimations(document, native.File, 0,
-            [(PsxSkaterSelectPose.ClipName, pose)], new PsxAnimationOptions());
+        if (!hasRosterPose)
+        {
+            if (PsxSkaterSelectPose.TryRead(source, native.File, token) is not { } pose) return null;
+            PsxAnimationChannelWriter.PopulatePsxAnimations(document, native.File, 0,
+                [(PsxSkaterSelectPose.ClipName, pose)], new PsxAnimationOptions());
+        }
         if (!PsxSkaterSceneAdapter.TryAdapt(document, identity, out var scene, out reason, token) || scene is null)
         {
             // A declined native pose must not change the compatibility model encoded by the caller.
