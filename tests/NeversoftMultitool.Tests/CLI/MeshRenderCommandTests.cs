@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Globalization;
 using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Settings;
 using NeversoftMultitool.Tests.Core.Formats;
@@ -265,6 +266,30 @@ public sealed class MeshRenderCommandTests
         Assert.Null(received[1].AnimationPath);
         Assert.Equal(fixture.Input, received[2].AnimationPath);
         Assert.Equal(0f, received[2].AnimationTimeSeconds);
+    }
+
+    [Theory]
+    [InlineData(ThpsPsxRoster.Thps2ExecutableName)]
+    [InlineData(ThpsPsxRoster.Thps3ExecutableName)]
+    public void PlayStationRosterSelectsItsOwnModelAndSelectionClip(string executableName)
+    {
+        using var fixture = new Fixture();
+        var exe = Path.Combine(fixture.Root, executableName);
+        File.WriteAllBytes(exe, [1]);
+        var selected = fixture.Options with { Input = fixture.Root, SkaterId = "hawk2" };
+        MeshRenderCommand.Validate(selected);
+        MeshRenderCommand.Validate(selected with { Input = exe, AnimationTimeSeconds = 0.25f });
+        Assert.Equal(0f, selected.ResolvePsxPoseTime(1));
+        Assert.Equal(0.25f, (selected with { AnimationTimeSeconds = 0.25f }).ResolvePsxPoseTime(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => (selected with { AnimationTimeSeconds = 2 }).ResolvePsxPoseTime(1));
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { AnimationPath = fixture.Input }));
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { EntryPath = "skater_profile.qb" }));
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { TexturePath = fixture.Input }));
+        var other = executableName == ThpsPsxRoster.Thps2ExecutableName
+            ? ThpsPsxRoster.Thps3ExecutableName : ThpsPsxRoster.Thps2ExecutableName;
+        File.WriteAllBytes(Path.Combine(fixture.Root, other), [1]);
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected));
+        MeshRenderCommand.Validate(selected with { Input = exe });
     }
 
     [Theory]

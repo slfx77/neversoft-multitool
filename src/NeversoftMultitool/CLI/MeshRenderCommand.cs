@@ -192,11 +192,15 @@ public static class MeshRenderCommand
             throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.LevelNeedsCart"), nameof(options));
         var member = options.EntryPath is { } entryPath
             ? MeshRenderArchiveInput.NormalizeEntryPath(entryPath, CliHelp.Catalog) : options.Input;
+        var isPlayStationRoster = false;
         if (options.SkaterId is { } id)
         {
             if (!IsValidSkaterId(id))
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.InvalidSkaterId"), nameof(options));
-            if (!Path.GetFileName(member).Equals("skater_profile.qb", StringComparison.OrdinalIgnoreCase))
+            isPlayStationRoster = SkaterMeshCommand.FindPlayStationRoster(options.Input) is not null;
+            if (isPlayStationRoster && (options.EntryPath is not null || options.AnimationPath is not null))
+                throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.PsxSkaterOwnsPose"), nameof(options));
+            if (!isPlayStationRoster && !Path.GetFileName(member).Equals("skater_profile.qb", StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.SkaterNeedsRoster"), nameof(options));
             if (options.TexturePath is not null || options.DdxPath is not null || options.DdmTexturePath is not null)
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.SkaterOwnsTextures"), nameof(options));
@@ -225,7 +229,7 @@ public static class MeshRenderCommand
         {
             throw new FileNotFoundException(CliHelp.Get("CLI.Console.MeshRender.AnimationMustExist"), animationPath);
         }
-        if (!File.Exists(options.Input))
+        if (!File.Exists(options.Input) && !(isPlayStationRoster && Directory.Exists(options.Input)))
         {
             throw new FileNotFoundException(CliHelp.Format(CliHelp.Catalog,
                 "CLI.Console.MeshRender.InputMustBeOneExistingOriginal"), options.Input);
@@ -271,6 +275,13 @@ internal sealed record MeshRenderOptions(string Input, string? Output, int Size,
     internal float ResolveDffPoseTime(double? duration)
     {
         var defaultTime = SkaterId is not null && AnimationPath is null ? (float)DffPs2SkinSceneAdapter.SkaterIdleThumbnailSeconds : 0;
+        return ResolvePoseTime(duration, defaultTime);
+    }
+
+    internal float ResolvePsxPoseTime(double? duration) => ResolvePoseTime(duration, 0);
+
+    private float ResolvePoseTime(double? duration, float defaultTime)
+    {
         var time = AnimationTimeSeconds ?? defaultTime;
         if (duration is not { } end || !double.IsFinite(end) || !float.IsFinite(time) || time < 0 || time > end)
         {

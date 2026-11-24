@@ -18,6 +18,7 @@ internal static class MeshNativePngCapturePlan
     /// <param name="cancellationToken">Cancels measurement and final plan admission.</param>
     /// <param name="frameCount">The number of sampled poses sharing this camera. The opening pose is already current.</param>
     /// <param name="sampleFrame">Updates both workspaces in place for each subsequent frame of an animation.</param>
+    /// <param name="bodyFocus">Optional single-pose subject for the automatic skater view. All geometry still contributes depth.</param>
     /// <returns>A tight camera/canvas, or null when no referenced geometry exists or both spans are below 0.001.</returns>
     /// <exception cref="ArgumentException">An argument is null or an angle/size is invalid.</exception>
     /// <exception cref="InvalidOperationException">The pose or presentation is unmatched, unpublished, stale or changes during measurement.</exception>
@@ -29,7 +30,8 @@ internal static class MeshNativePngCapturePlan
     /// The short edge is truncated with a minimum of one pixel. No bounding-sphere or unused-vertex padding is added.</remarks>
     internal static MeshNativePngCapturePlanResult? Create(ScenePoseWorkspace pose,
         ScenePresentationWorkspace presentation, int longEdge, float azimuthDegrees, float elevationDegrees,
-        CancellationToken cancellationToken = default, int frameCount = 1, Action<int>? sampleFrame = null)
+        CancellationToken cancellationToken = default, int frameCount = 1, Action<int>? sampleFrame = null,
+        PsxSkaterBodyFocus? bodyFocus = null)
     {
         ArgumentNullException.ThrowIfNull(pose);
         ArgumentNullException.ThrowIfNull(presentation);
@@ -37,6 +39,8 @@ internal static class MeshNativePngCapturePlan
         ArgumentOutOfRangeException.ThrowIfGreaterThan(longEdge, 4096);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frameCount);
         if (frameCount > 1) ArgumentNullException.ThrowIfNull(sampleFrame);
+        if (frameCount > 1 && bodyFocus is not null)
+            throw new ArgumentException("The skater body bounds apply only to the measured pose.", nameof(bodyFocus));
         if (!float.IsFinite(azimuthDegrees))
         {
             throw new ArgumentOutOfRangeException(nameof(azimuthDegrees));
@@ -77,7 +81,7 @@ internal static class MeshNativePngCapturePlan
             }
             if (!pose.HasPose || presentation.PoseVersion != poseVersion)
                 throw new InvalidOperationException("The sampled presentation is stale.");
-            var sample = Measure(pose, presentation, right, up, outward, null, cancellationToken);
+            var sample = Measure(pose, presentation, right, up, outward, null, cancellationToken, bodyFocus);
             if (pose.Version != poseVersion || presentation.Version != presentationVersion)
                 throw new InvalidOperationException("The sampled scene changed during native framing.");
             if (sample is not null)
@@ -183,9 +187,11 @@ internal static class MeshNativePngCapturePlan
     /// <param name="outward">The CPU-derived positive depth toward the eye.</param>
     /// <param name="transform">An actual view/clip matrix, or null for CPU screen-down projected coordinates.</param>
     /// <param name="cancellationToken">Cancellation checked per instance and every 4096 indices.</param>
+    /// <param name="bodyFocus">When present, the detached board contributes only its depth to the projected bounds.</param>
     /// <returns>Finite projected bounds, or null without any visible triangle references.</returns>
     private static Bounds3? Measure(ScenePoseWorkspace pose, ScenePresentationWorkspace presentation,
-        Vector3 right, Vector3 up, Vector3 outward, Matrix4x4? transform, CancellationToken cancellationToken)
+        Vector3 right, Vector3 up, Vector3 outward, Matrix4x4? transform, CancellationToken cancellationToken,
+        PsxSkaterBodyFocus? bodyFocus = null)
     {
         var minimum = new Vector3(float.PositiveInfinity);
         var maximum = new Vector3(float.NegativeInfinity);
@@ -198,7 +204,8 @@ internal static class MeshNativePngCapturePlan
             {
                 continue;
             }
-            var indices = pose.Document.Meshes[instance.MeshIndex].Primitives[instance.PrimitiveIndex].Indices;
+            var primitive = pose.Document.Meshes[instance.MeshIndex].Primitives[instance.PrimitiveIndex];
+            var indices = primitive.Indices;
             var positions = presentation.GetWorldPositions(instanceIndex).Span;
             var correction = presentation.GetWorldCorrection(instance.NodeIndex);
             for (var index = 0; index < indices.Count; index++)
@@ -215,6 +222,12 @@ internal static class MeshNativePngCapturePlan
                     -up.X * position.X + up.Z * -position.Z + -up.Y * position.Y,
                     outward.X * position.X + -outward.Z * -position.Z + outward.Y * position.Y);
                 RequireFinite(projected);
+                if (bodyFocus is not null && bodyFocus.IsBoardVertex(primitive, indices[index]))
+                {
+                    minimum.Z = MathF.Min(minimum.Z, projected.Z);
+                    maximum.Z = MathF.Max(maximum.Z, projected.Z);
+                    continue;
+                }
                 minimum = Vector3.Min(minimum, projected);
                 maximum = Vector3.Max(maximum, projected);
                 found = true;

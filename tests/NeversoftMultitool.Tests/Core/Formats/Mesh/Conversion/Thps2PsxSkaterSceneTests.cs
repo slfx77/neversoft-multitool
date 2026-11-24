@@ -22,13 +22,13 @@ public sealed class Thps2PsxSkaterSceneTests(TestPaths paths)
         int frames, float boardX, float boardY, float boardZ)
     {
         var token = TestContext.Current.CancellationToken;
-        var exe = paths.FindSampleFile(Retail, Thps2PsxRoster.ExecutableName);
+        var exe = paths.FindSampleFile(Retail, ThpsPsxRoster.Thps2ExecutableName);
         Assert.SkipWhen(exe is null, "The original US THPS2 PlayStation disc is unavailable.");
-        var row = Assert.Single(Thps2PsxRoster.Read(File.ReadAllBytes(exe)), r => r.GameplayFile == file);
+        var row = Assert.Single(ThpsPsxRoster.Read(File.ReadAllBytes(exe)), r => r.GameplayFile == file);
         var source = new FileSystemAssetSource(Path.Combine(Path.GetDirectoryName(exe)!, "CD", file));
         var model = PsxMeshFile.Parse(source.ReadBytes());
         Assert.NotNull(model);
-        var clip = Thps2PsxSkaterPose.TryRead(source, model, row, token);
+        var clip = ThpsPsxSkaterPose.TryRead(source, model, row, token);
         Assert.NotNull(clip);
         Assert.Equal(frames, clip.Animation.FrameCount);
         var document = new MeshModelParser().Parse(new MeshImportRequest

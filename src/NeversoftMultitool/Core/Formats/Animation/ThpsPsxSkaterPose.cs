@@ -5,13 +5,13 @@ using NameHash = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Core.Formats.Animation;
 
-/// <summary>Binds the retail THPS2 player-select bank to the selected skater's original part order.</summary>
-internal static class Thps2PsxSkaterPose
+/// <summary>Binds the owning release's player-select bank to the stock outfit's original part order.</summary>
+internal static class ThpsPsxSkaterPose
 {
     private const int PartCount = 19;
     private const uint Hier = 0x52454948;
 
-    internal static PsxAnimationClip? TryRead(AssetSource source, PsxMeshFile model, Thps2PsxRoster.Entry entry,
+    internal static PsxAnimationClip? TryRead(AssetSource source, PsxMeshFile model, ThpsPsxRoster.Entry entry,
         CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -21,8 +21,8 @@ internal static class Thps2PsxSkaterPose
 
         var modelName = Path.GetFileName(source.EntryName.Replace('\\', '/'));
         if (!modelName.Equals(entry.GameplayFile, StringComparison.OrdinalIgnoreCase)) return null;
-        var data = source.TryReadRelativeCompanion(Thps2PsxRoster.FrontEndBank);
-        var bankNames = ReadNames(Thps2PsxRoster.FrontEndBank);
+        var data = source.TryReadRelativeCompanion(ThpsPsxRoster.FrontEndBank);
+        var bankNames = ReadNames(ThpsPsxRoster.FrontEndBank);
         var targetNames = ReadNames(modelName);
         token.ThrowIfCancellationRequested();
         if (data is null || bankNames is null || targetNames is null ||
@@ -96,7 +96,7 @@ internal static class Thps2PsxSkaterPose
         return true;
     }
 
-    private static bool TryReadBank(byte[] data, Thps2PsxRoster.Entry entry, out uint[] names, out int[] parents,
+    private static bool TryReadBank(byte[] data, ThpsPsxRoster.Entry entry, out uint[] names, out int[] parents,
         out ReadOnlyMemory<byte> samples)
     {
         names = [];
@@ -113,10 +113,16 @@ internal static class Thps2PsxSkaterPose
 
         // The four menu slots share one compressed pool. Limit the decoder to
         // this player's slot so a truncated stream cannot borrow bytes from the next clip.
-        if ((uint)entry.SelectSlot >= 3 || Word(data, bank) != 4) return false;
+        const int slotCount = 4;
+        if ((uint)entry.SelectSlot >= slotCount || Word(data, bank) != slotCount) return false;
+        for (var slot = 0; slot < slotCount; slot++)
+        {
+            if (Word(data, bank + 8 + slot * 8) != ThpsPsxRoster.FrontEndFrames(entry.Game, slot))
+                return false;
+        }
         var record = bank + 4 + entry.SelectSlot * 8;
         var start = Word(data, record);
-        var end = Word(data, record + 8);
+        var end = entry.SelectSlot + 1 == slotCount ? (uint)bankSize : Word(data, record + 8);
         if (Word(data, record + 4) != entry.SelectFrames ||
             start < 36 || end <= start || end > bankSize) return false;
         samples = data.AsMemory(bank + (int)start, (int)(end - start));

@@ -25,11 +25,16 @@ internal static class MeshNativeRenderService
         AssetSource source;
         MediaInputOwner inputs;
         MeshRenderArchiveInput? archiveInput = null;
-        MeshFileEntry? level = null;
+        MeshFileEntry? selected = null;
         if (options.LevelName is { } levelName)
         {
-            (level, inputs) = await CartridgeLevelRenderInput.OpenAsync(path, levelName, cancellationToken).ConfigureAwait(false);
-            source = level.Source;
+            (selected, inputs) = await CartridgeLevelRenderInput.OpenAsync(path, levelName, cancellationToken).ConfigureAwait(false);
+            source = selected.Source;
+        }
+        else if (options.SkaterId is { } id && SkaterMeshCommand.FindPlayStationRoster(path) is { } executable)
+        {
+            (selected, inputs) = await PsxSkaterRenderInput.OpenAsync(executable, id, cancellationToken).ConfigureAwait(false);
+            source = selected.Source;
         }
         else if (options.EntryPath is { } entryPath)
         {
@@ -55,11 +60,13 @@ internal static class MeshNativeRenderService
                 inputs = new MediaInputOwner(new ExploreArchiveOwner(
                     new FileSystemAssetSource(Path.GetFullPath(animationPath)).OpenRead(cancellationToken)), inputs);
             }
-            var outputDirectory = options.Output is null ? Path.GetDirectoryName(path)! : Path.GetFullPath(options.Output);
+            var outputDirectory = options.Output is null
+                ? Directory.Exists(path) ? path : Path.GetDirectoryName(path)!
+                : Path.GetFullPath(options.Output);
 #pragma warning disable CA2000 // RenderOwnedAsync accepts the capture; earlier failures retire pendingCapture below, retaining failed cleanup for retry.
-            pendingCapture = level is null
+            pendingCapture = selected is null
                 ? await PrepareAsync(source, inputs.AcquireLease, options, archiveInput, cancellationToken).ConfigureAwait(false)
-                : await PrepareEntryAsync(level, inputs.AcquireLease, options, cancellationToken).ConfigureAwait(false);
+                : await PrepareEntryAsync(selected, inputs.AcquireLease, options, cancellationToken).ConfigureAwait(false);
 #pragma warning restore CA2000
             cancellationToken.ThrowIfCancellationRequested();
             Directory.CreateDirectory(outputDirectory);
@@ -188,9 +195,9 @@ internal static class MeshNativeRenderService
             CameraLens.Perspective(MathF.PI / 3, 0.01f, 10),
             sourceCoordinates ? DdmNativeSceneAdapter.Background(scene) ?? Vector3.Zero : Vector3.Zero,
             new Vector3(-0.4f, 0.8f, -0.6f), 0.75f, new Vector3(0.2f));
-        var clipTime = hasDffPose
-            ? options.ResolveDffPoseTime(scene.Animations.Count == 1 ? scene.Animations[0].DurationSeconds : null)
-            : result.HasPsxCharacterSelectPose ? PsxSkaterSelectPose.SampleTimeSeconds : 0;
+        double? duration = scene.Animations.Count == 1 ? scene.Animations[0].DurationSeconds : null;
+        var clipTime = hasDffPose ? options.ResolveDffPoseTime(duration)
+            : result.HasPsxCharacterSelectPose ? options.ResolvePsxPoseTime(duration) : 0;
         var state = new SceneCaptureState(scene.DefaultSceneIndex, options.Size, options.Size,
             appearance.Camera, appearance.Lens, appearance.Background, appearance.LightDirection,
             appearance.Ambient, appearance.LightIntensity, false,

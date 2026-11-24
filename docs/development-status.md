@@ -30,6 +30,10 @@ For the US PlayStation release of THPS2, open the install folder containing `SLU
 
 To export the same skater, use `mesh skater "<install>/SLUS_010.66" hawk2 --format glb -o "<output>"`. Use `--format blend` for an editable Blender model. The ID is the default outfit's filename without its extension, such as `steam2` for Elissa Steamer or `secret3` for Spider-Man. Elissa's two exports contain 19 joints, 11 textures and her 1.5-second player-select action. The reopened Blender action has 133 editable curves.
 
+For THPS3 on the original US PlayStation, open the folder containing `SLUS_014.19`. The game has 15 named skaters, including Bam Margera, Officer Dick and Wolverine. Run `mesh skater "<install>"` to list their names and outfit IDs. Use `mesh skater "<install>" secret2 --format blend -o "<output>"` for Wolverine with his original deck and character-select action. Choose `--format glb` for a GLB. On Windows, `mesh-render "<install>" --skater steam2 -o "<output>"` renders Elissa's full outfit and board. `generate-actor-thumbnails "<install>" -o "<portraits>"` renders the roster's head-and-shoulders gallery portraits.
+
+Wolverine's original 64-frame action holds the board away from his body. The opening view frames Wolverine. To see the parked board as well, choose an angle with `--azimuth` or use `--preset object-review`. Both model exports retain the board's original placement. NMT displays the model's own proportions. The original character-select screen also scales Wolverine's whole body for that menu.
+
 The native preview and gallery also handle rigid THPS1 PlayStation models with opaque surfaces or texture cutouts. The original `CD/items.psx` pickup bank contains nine meshes and six embedded textures. The gallery faces the lettering and adds a camera-facing fill to bring out details in its baked shadows. The ordinary `mesh-render` command preserves the original packet shading. Use `--preset object-review` for inspection lighting on its review views.
 
 Both retail assets were checked with the Windows gallery renderer offscreen at 96 and 320 pixels.
@@ -96,7 +100,7 @@ mesh skater "<install>/SKATE3/Scripts/skater_profile.qb" hawk --format both -o "
 
 ## Generating skater portraits
 
-The Windows CLI writes the Models gallery's skater portraits as individual PNGs. Pass an install folder and an output directory. The verified retail rosters include THPS1 (12 portraits) and US THPS2 (16) on PlayStation, and THPS3 on PlayStation 2 (21). The THPS2 PlayStation command produced all 16 with just the original executable, WAD and HED. On Game Boy Advance, the rosters include THPS2 (15), THPS3 (16), THPS4 (18), Underground (17), Underground 2 (10), American Sk8land (8) and Downhill Jam (24).
+The Windows CLI writes the Models gallery's skater portraits as individual PNGs. Pass an install folder and an output directory. On PlayStation, the verified retail rosters include THPS1 (12 portraits), US THPS2 (16) and US THPS3 (15). The two later games can render their rosters from the original executable, WAD and HED. The THPS3 PlayStation 2 roster has 21 skaters. On Game Boy Advance, the rosters include THPS2 (15), THPS3 (16), THPS4 (18), Underground (17), Underground 2 (10), American Sk8land (8) and Downhill Jam (24).
 
 ```
 NeversoftMultitool generate-actor-thumbnails "C:\Games\THPS3" -o "C:\Portraits\THPS3"
