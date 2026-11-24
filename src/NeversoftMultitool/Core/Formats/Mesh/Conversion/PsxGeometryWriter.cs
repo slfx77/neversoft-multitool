@@ -413,24 +413,13 @@ internal static class PsxGeometryWriter
     }
 
     /// <summary>
-    ///     Semi-transparent faces export at PRIMITIVE granularity — the PS1's
-    ///     ordering-table unit (gte_avsz4 per poly → addPrim) — one mesh/node
-    ///     per face, with the node translated to the face centroid and the
-    ///     vertices re-based by its negative. three.js sorts transparent
-    ///     objects by ONE projected depth per OBJECT taken from the node
-    ///     ORIGIN; the old shared-mesh export left 51/70 of skmall's BLEND
-    ///     primitives with an origin outside their own AABB, so the atrium
-    ///     glass rail drew both in front of AND behind the fountain sheets in
-    ///     a single frame (measured 21% of visible transparent pairs
-    ///     mis-ordered; per-face origins 0-2.3%). Re-basing happens strictly
-    ///     AFTER BuildPsxFaceMesh applies the semi-transparent lift, whose
-    ///     direction map keys on quantised authored-world positions.
-    ///     Faces emit in REVERSE authored order: at equal depth three.js
-    ///     breaks ties by ascending object id (first-created draws first)
-    ///     while the PS1 bucket PREPENDS (first-inserted paints LAST), so the
-    ///     earliest authored face must be the last-created node. No static
-    ///     draw-order metadata is attached — a fixed rank cannot reproduce a
-    ///     view-dependent sort.
+    ///     One node per translucent source face lets viewers sort faces independently.
+    ///     The THPS1 and THPS2 PlayStation park renderers use the farthest corner's
+    ///     camera depth and a signed bias to select an ordering-table bucket.
+    ///     Keep the original corners relative to the exported node origin so the
+    ///     preview can sort them after camera movement. Portable viewers typically
+    ///     sort the mesh bounds instead. Reverse insertion order matches the game's
+    ///     within-object tie order for viewers that fall back to creation order.
     /// </summary>
     private static void EmitSemiTransparentFaceNodes(
         ModelDocument document,
@@ -446,6 +435,10 @@ internal static class PsxGeometryWriter
         MeshChecksumTextureResolver? textureProvider,
         PsxMeshEmissionContext liftContext)
     {
+        var depthBias = document.NativeSource is PsxNativeSource { ThpsPsxLevel: not null } source &&
+                        ReferenceEquals(source.File, psxFile) && liftContext.SpriteResolver is null
+            ? source.ParkDepthBias : null;
+        var rawIndices = depthBias is null ? null : PsxParkOrderingFace.GetRawFaceIndices(psxMesh);
         for (var i = semiTransparentFaces.Count - 1; i >= 0; i--)
         {
             var item = semiTransparentFaces[i];
@@ -473,6 +466,13 @@ internal static class PsxGeometryWriter
             }
 
             var centroid = RebaseMeshToCentroid(faceMesh);
+            var objectIndex = liftContext.ObjectIndex;
+            if (depthBias is not null && depthBias.TryGetBias(psxFile.Objects[objectIndex], item.Face.Flags, out var bias) &&
+                PsxParkOrderingFace.FromSource(psxMesh, item.Face, centroid, bias, objectIndex,
+                    rawIndices?[item.FaceIndex] ?? item.FaceIndex) is { } orderingFace)
+            {
+                faceMesh.NativeMetadata.Add(orderingFace);
+            }
             ModelDocumentGeometryAdapter.AddMeshNode(
                 document,
                 $"{nodeName}__blend{item.FaceIndex:D3}",
@@ -484,8 +484,7 @@ internal static class PsxGeometryWriter
     /// <summary>
     ///     Moves a mesh's vertex-position average into the node by re-basing
     ///     every vertex on it; returns the centroid (mesh-local, post-lift).
-    ///     World geometry is unchanged — only the node origin (three.js's
-    ///     transparent sort key) moves onto the geometry.
+    ///     The compensating node translation preserves world geometry.
     /// </summary>
     private static Vector3 RebaseMeshToCentroid(ModelMesh mesh)
     {
@@ -1097,6 +1096,7 @@ internal static class PsxGeometryWriter
         PsxEngineLight? engineLight = null,
         PsxColourPulseChannels? colourPulses = null)
     {
+        internal int ObjectIndex => objectIndex;
         internal PsxEngineLight? EngineLight => engineLight;
 
         /// <summary>

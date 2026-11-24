@@ -640,10 +640,16 @@ public sealed class MeshModelParser : IModelParser
             pshFile = pshBytes != null ? PshFile.Parse(pshBytes) : null;
         }
 
-        var document = ModelDocument.CreateNative(
-            request.OutputStem,
-            ModelSourceKind.Psx,
-            new PsxNativeSource(psxFile, textureProvider, pshFile) { ThpsPsxLevel = request.ThpsPsxLevel });
+        var parkTrigger = request.ThpsPsxLevel is { } namedPark
+            ? PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(
+                request.Source, Path.GetFileNameWithoutExtension(namedPark.GeometryFile), namedPark.TriggerFile)
+            : null;
+        var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.Psx,
+            new PsxNativeSource(psxFile, textureProvider, pshFile)
+            {
+                ThpsPsxLevel = request.ThpsPsxLevel,
+                ParkDepthBias = PsxParkDepthBias.Create(request.ThpsPsxLevel, parkTrigger)
+            });
 
         // v1 DirectMatrix clips render flat-absolute per part with NO
         // hierarchy composition (decomp RenderSuperItem 0x800968D8):
@@ -714,7 +720,7 @@ public sealed class MeshModelParser : IModelParser
         {
             PopulatePsxLevelObjectCompanion(
                 document, request, geometryContext, psxFile,
-                visibility.HiddenObjectIndices);
+                visibility.HiddenObjectIndices, parkTrigger);
         }
 
         if (request.PsxAnimationOptions is { } animationOptions
@@ -774,7 +780,8 @@ public sealed class MeshModelParser : IModelParser
         MeshImportRequest request,
         PsxGeometryWriter.PsxGeometryWriterContext geometryContext,
         PsxMeshFile levelMesh,
-        IReadOnlySet<int>? hiddenLevelObjectIndices)
+        IReadOnlySet<int>? hiddenLevelObjectIndices,
+        TrgFile? parkTrigger)
     {
         var geometryTranslationDivisor = levelMesh.TranslationDivisor;
         MeshCompanionResolver.PsxLevelCompanions companions;
@@ -794,8 +801,9 @@ public sealed class MeshModelParser : IModelParser
         try
         {
             // Parse the level's TRG and items.psx once; both layers consume them.
-            var trg = PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(
-                request.Source, companions.LevelStem);
+            var trg = request.ThpsPsxLevel is null
+                ? PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(request.Source, companions.LevelStem)
+                : parkTrigger;
             var items = PsxItemsBankSubstitution.TryLoadItems(request.Source);
 
             // The engine clears the framebuffer to the TRG's SetSkyColor every

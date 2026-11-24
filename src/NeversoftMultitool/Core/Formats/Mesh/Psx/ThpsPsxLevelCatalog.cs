@@ -23,7 +23,10 @@ internal static class ThpsPsxLevelCatalog
     private static readonly Layout[] Layouts = [Thps1, Thps2];
 
     internal sealed record Entry(int Index, string Name, string Location, string GeometryFile, string TriggerFile,
-        string ObjectFile, string TextureFile, string MenuArtwork, string LoadingArtwork);
+        string ObjectFile, string TextureFile, string MenuArtwork, string LoadingArtwork)
+    {
+        internal string? SourceExecutable { get; init; }
+    }
 
     internal static IReadOnlyList<Entry> Read(ReadOnlySpan<byte> executable, string? executableName = null)
     {
@@ -66,7 +69,7 @@ internal static class ThpsPsxLevelCatalog
             var stem = trigger[..^2].ToLowerInvariant();
             if (!geometry.Add(stem)) return [];
             parks[i] = new(i, name, location, stem + ".psx", stem + "_t.trg", stem + "_o.psx", stem + "_l.psx",
-                artwork, loading);
+                artwork, loading) { SourceExecutable = layout.ExecutableName };
         }
         return parks;
     }

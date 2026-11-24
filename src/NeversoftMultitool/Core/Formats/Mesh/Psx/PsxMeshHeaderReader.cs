@@ -228,8 +228,10 @@ internal static class PsxMeshHeaderReader
         reader.ReadUInt32();
         reader.ReadUInt16();
         var meshIndex = reader.ReadUInt16();
-        reader.ReadInt16();
-        reader.ReadInt16();
+        var firstDepthBias = unchecked((sbyte)reader.ReadByte());
+        var thirdDepthBias = unchecked((sbyte)reader.ReadByte());
+        var secondDepthBias = unchecked((sbyte)reader.ReadByte());
+        reader.ReadByte(); // Region, assigned by the runtime loader.
         reader.ReadUInt32();
         reader.ReadUInt32();
 
@@ -239,7 +241,10 @@ internal static class PsxMeshHeaderReader
             RawX = rawX,
             RawY = rawY,
             RawZ = rawZ,
-            MeshIndex = meshIndex
+            MeshIndex = meshIndex,
+            FirstDepthBias = firstDepthBias,
+            SecondDepthBias = secondDepthBias,
+            ThirdDepthBias = thirdDepthBias
         };
     }
 

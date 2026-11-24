@@ -18,6 +18,11 @@ public sealed class PsxMeshObject
     /// <summary>Index of the mesh this object places.</summary>
     public ushort MeshIndex { get; init; }
 
+    // The park renderer reads the signed bytes at +18/+1A and, in THPS2, +19.
+    internal sbyte FirstDepthBias { get; init; }
+    internal sbyte SecondDepthBias { get; init; }
+    internal sbyte ThirdDepthBias { get; init; }
+
     public int ParentIndex { get; set; } = -1;
 
     public float X(float translationDivisor)

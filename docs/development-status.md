@@ -6,7 +6,7 @@ Open the US game folder containing `SLUS_008.60` (THPS1) or `SLUS_010.66` (THPS2
 
 Run `mesh level "<install>"` to list the parks. To export a park with its placed objects, use `mesh level "<THPS1 folder>" Warehouse --format glb -o "<output>"` or `mesh level "<THPS2 folder>" "The Hangar" --format blend -o "<output>"`. Choose `--format both` for both exports, or add `--no-level-objects` for terrain alone. The output uses the game's geometry stem, such as `skware.glb` or `skhan.blend`.
 
-The Windows 3D preview still uses the compatibility renderer. Warehouse includes additive light polygons, cutouts, camera-facing sprites and animated vertex colors. The gallery photograph comes directly from the game menu.
+The Windows 3D preview uses the compatibility renderer. For parks identified from the PlayStation menu, textures interpolate across the screen as on the console. The preview sorts individually exported translucent terrain faces by the farthest original corner and the park's depth offset when those inputs are known. Placed props and other unmarked surfaces use the viewer's usual sorting. Drawing opaque and translucent packets together in the original order and reproducing framebuffer blending remain open. The gallery photograph comes directly from the game menu.
 
 ## Tony Hawk model previews on Windows
 

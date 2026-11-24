@@ -180,20 +180,13 @@ internal static class PsxLevelObjectPlacementResolver
     ///     missing or malformed file (returns null). Shared by the bank overlay
     ///     and the POWERUP placement layer so the TRG parses once per level.
     /// </summary>
-    internal static TrgFile? TryLoadTriggerCompanion(AssetSource source, string levelStem)
+    internal static TrgFile? TryLoadTriggerCompanion(AssetSource source, string levelStem, string? exactName = null)
     {
         try
         {
-            byte[]? triggerBytes = null;
-            foreach (var companionName in GetTriggerCompanionNames(levelStem))
-            {
-                triggerBytes = source.TryReadCompanion(companionName);
-                if (triggerBytes != null)
-                {
-                    break;
-                }
-            }
-
+            var triggerBytes = exactName is not null
+                ? source.TryReadRelativeCompanion(exactName)
+                : GetTriggerCompanionNames(levelStem).Select(source.TryReadCompanion).FirstOrDefault(bytes => bytes is not null);
             if (triggerBytes == null)
             {
                 return null;
@@ -201,7 +194,7 @@ internal static class PsxLevelObjectPlacementResolver
 
             using var stream = new MemoryStream(triggerBytes, false);
             using var reader = new BinaryReader(stream);
-            return TrgFile.Parse(reader, levelStem + "_t.trg");
+            return TrgFile.Parse(reader, exactName ?? levelStem + "_t.trg");
         }
         catch (Exception ex)
         {

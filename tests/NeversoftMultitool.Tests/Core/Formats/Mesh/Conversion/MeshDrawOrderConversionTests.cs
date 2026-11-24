@@ -180,6 +180,7 @@ public sealed class MeshDrawOrderConversionTests
         PsxGeometryWriter.PopulatePsx(document, file, null);
 
         var mesh = document.Meshes.Single();
+        Assert.Empty(mesh.NativeMetadata.OfType<PsxParkOrderingFace>());
         var lift = Assert.Single(
             mesh.Primitives.Single().NativeMetadata.OfType<PsxSemiTransparentLiftMetadata>());
         Assert.Equal(1, lift.Steps);

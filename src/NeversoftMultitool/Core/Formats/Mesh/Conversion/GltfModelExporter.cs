@@ -892,13 +892,20 @@ public sealed class GltfModelExporter : IModelExporter
             .OfType<PsxSemiTransparentLiftMetadata>()
             .FirstOrDefault();
         var collisionGroups = BuildCollisionGroups(modelMesh);
+        var orderingFace = modelMesh.NativeMetadata.OfType<PsxParkOrderingFace>().FirstOrDefault();
         if (drawOrder == null && sky == null && billboard == null && colourPulse == null &&
-            semiLift == null && collisionGroups == null && !psxVertexCarriers)
+            semiLift == null && collisionGroups == null && orderingFace == null && !psxVertexCarriers)
         {
             return;
         }
 
         var extras = new JsonObject();
+        if (orderingFace != null)
+        {
+            extras["neversoftPsxOrderingFace"] = JsonSerializer.SerializeToNode(
+                NativeRenderMetadataJson.ToDictionary(orderingFace), NativeRenderMetadataJsonContext.Default.NativeMetadata);
+        }
+
         if (drawOrder != null)
         {
             extras["neversoftDrawIndex"] = drawOrder.DrawIndex;

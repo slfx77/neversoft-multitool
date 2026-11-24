@@ -234,6 +234,12 @@ internal static class NativeRenderMetadataJson
                 // owning no sky mesh. R<<16 | G<<8 | B.
                 result["skyColor"] = backdrop.SkyColor;
                 break;
+            case PsxParkOrderingFace orderingFace:
+                result["corners"] = orderingFace.Corners;
+                result["bias"] = orderingFace.Bias;
+                result["objectIndex"] = orderingFace.ObjectIndex;
+                result["faceIndex"] = orderingFace.FaceIndex;
+                break;
             case PsxSemiTransparentLiftMetadata semiLift:
                 // Informational round-trip record of the already-BAKED vertex
                 // lift. Deliberately not "blendOffset" — the importer would
