@@ -623,7 +623,6 @@
                            Grid.Row="1" Grid.Column="1"
                            Minimum="-360"
                            Maximum="360"
-                           Value="-90"
                            SpinButtonPlacementMode="Compact"
                            SmallChange="15" />
                 <TextBlock Grid.Row="2" Grid.Column="0"

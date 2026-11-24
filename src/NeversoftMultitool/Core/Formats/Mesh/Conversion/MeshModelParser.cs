@@ -358,7 +358,7 @@ public sealed class MeshModelParser : IModelParser
             request.OutputStem,
             textures,
             naming,
-            true,
+            request.IncludeLevelObjects,
             request.CancellationToken);
 
         return composed?.Document

@@ -150,6 +150,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     /// <returns>Completion of the existing browser preference initialization.</returns>
     internal Task InitializeBrowserAsync(LocalizationController localization)
     {
+        localization.Bind(RenderAzimuthBox, NumberBox.PlaceholderTextProperty, "UI.Auto");
         ModelsWorkspace.Initialize(localization, "UI.Files", "UI.Options", "Models");
         Localization.SetContext(ConversionDiagnosticsDetails, localization);
         return _browser.InitializeAsync(localization);
@@ -2523,7 +2524,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var hasGlb = _preview?.HasPreview == true || ModelViewer.LastGlbBytes != null;
         var checkedCount = _items.Count(i => i.IsChecked);
         RenderPngButton.IsEnabled = hasGlb || checkedCount > 0;
-        RenderGifButton.IsEnabled = (hasGlb && ModelViewer.HasAnimations) || checkedCount > 1;
+        RenderGifButton.IsEnabled = MeshGuiRenderPolicy.CanRenderGif(selectedEntry?.IsThps3Skater == true,
+            selectedEntry is not null && _preview?.GetGameplayIdleDuration(selectedEntry) is > 0,
+            hasGlb && ModelViewer.HasAnimations, checkedCount,
+            checkedCount == 1 && _items.Any(entry => entry.IsChecked && entry.IsThps3Skater));
     }
 
     private async void RenderPng_Click(object sender, RoutedEventArgs e) => await _exportWorkflow.RunAsync(RenderPngAsync);
@@ -2546,7 +2550,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
 
         var size = (int)RenderSizeBox.Value;
-        var azimuth = (float)RenderAzimuthBox.Value;
+        var azimuth = GetRenderAzimuth() ?? -90f;
         var elevation = (float)RenderElevationBox.Value;
         var objectReview = ObjectReviewCheckbox.IsChecked == true;
 
@@ -2589,7 +2593,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
         if (nativeSource is not null)
         {
-            await RenderNativePngAsync(nativeSource, size, azimuth, elevation, objectReview);
+            await RenderNativeImageAsync(nativeSource, size, azimuth, elevation, objectReview);
             return;
         }
 
@@ -2696,57 +2700,36 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
     }
 
-    /// <summary>Chooses the existing PNG destination while retaining the exact native source captured before the picker.</summary>
+    private float? GetRenderAzimuth() =>
+        double.IsFinite(RenderAzimuthBox.Value) ? (float)RenderAzimuthBox.Value : null;
+
+    /// <summary>Retains the exact native scene while choosing the image destination and admitting the worker.</summary>
     /// <param name="source">The transferred static document, captured name and original source lease.</param>
     /// <param name="size">The captured render long edge.</param>
     /// <param name="azimuth">The captured single-view azimuth.</param>
     /// <param name="elevation">The captured single-view elevation.</param>
     /// <param name="objectReview">Whether to use the existing folder picker and five-view preset.</param>
+    /// <param name="gifFps">The requested animation frame rate, or null for still images.</param>
     /// <returns>Completion after destination selection, rendering and exact input retirement.</returns>
     /// <remarks>Only a successful batch-runner handoff transfers ownership. Canceling a picker or shutting down
     /// before rendering retires the same source here; failed cleanup is marked before the outer workflow observes it.</remarks>
-    private async Task RenderNativePngAsync(MeshNativePngCaptureSource source, int size, float azimuth,
-        float elevation, bool objectReview)
+    private Task RenderNativeImageAsync(MeshNativePngCaptureSource source, int size, float? azimuth,
+        float elevation, bool objectReview, int? gifFps = null) =>
+        MeshPendingNativeCapture.RunAsync(source, async pending =>
     {
-        MeshNativePngCaptureSource? pending = source;
-        Exception? failure = null;
-        try
+        if (objectReview)
         {
-            if (objectReview)
-            {
-                var outputDir = await ExportStatus.PickFolderAsync();
-                if (!_disposed && outputDir is not null)
-                {
-                    pending = null;
-                    await _batchRunner.RenderPngNativeAsync(source, outputDir, source.Name,
-                        size, azimuth, elevation, true);
-                }
-            }
-            else
-            {
-                var outputPath = await ExportStatus.PickSaveFileAsync(Path.GetFileName(source.Name),
-                    "PNG image", [".png"], CancellationToken.None);
-                if (!_disposed && outputPath is not null && Path.GetDirectoryName(outputPath) is { Length: > 0 } outputDir)
-                {
-                    pending = null;
-                    await _batchRunner.RenderPngNativeAsync(source, outputDir, Path.GetFileNameWithoutExtension(outputPath),
-                        size, azimuth, elevation, false);
-                }
-            }
+            var directory = await ExportStatus.PickFolderAsync();
+            if (!_disposed && directory is not null)
+                await _batchRunner.RenderNativeAsync(pending.Take(), directory, source.Name, size, azimuth, elevation, true);
+            return;
         }
-        catch (Exception error)
-        {
-            failure = error;
-        }
-        if (pending is not null)
-        {
-            failure = await MeshConverterTabBatchRunner.RetireNativePngInputsAsync(new MediaInputOwner(pending), failure);
-        }
-        if (failure is not null)
-        {
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
-        }
-    }
+        var path = await ExportStatus.PickSaveFileAsync(Path.GetFileName(source.Name),
+            gifFps.HasValue ? "GIF image" : "PNG image", [gifFps.HasValue ? ".gif" : ".png"], CancellationToken.None);
+        if (!_disposed && path is not null && Path.GetDirectoryName(path) is { Length: > 0 } outputDir)
+            await _batchRunner.RenderNativeAsync(pending.Take(), outputDir, Path.GetFileNameWithoutExtension(path),
+                size, azimuth, elevation, false, gifFps);
+    });
 
     private async void RenderGif_Click(object sender, RoutedEventArgs e) => await _exportWorkflow.RunAsync(RenderGifAsync);
 
@@ -2765,10 +2748,28 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
         var size = (int)RenderSizeBox.Value;
         var fps = (int)RenderFpsBox.Value;
-        var azimuth = (float)RenderAzimuthBox.Value;
+        var azimuth = GetRenderAzimuth();
         var elevation = (float)RenderElevationBox.Value;
 
-        if (hasAnimatedPreview && checkedEntries.Count <= 1)
+        if (selectedEntry is { IsThps3Skater: true } &&
+            (checkedEntries.Count <= 1 || checkedEntries.Contains(selectedEntry)))
+        {
+            if (_preview?.GetGameplayIdleDuration(selectedEntry) is > 0 &&
+                _preview.TryAcquireNativePngSource(selectedEntry, GetSelectedStem(), out var actor))
+            {
+                if (checkedEntries.Count <= 1)
+                    await RenderNativeImageAsync(actor, size, azimuth, elevation, false, fps);
+                else
+                    await MeshPendingNativeCapture.RunAsync(actor, RenderCheckedAsync);
+                return;
+            }
+            if (checkedEntries.Count <= 1 && !checkedEntries.Any(entry => entry.IsThps3Skater))
+            {
+                status.SetStatusResource("Models.Animation.GameplayIdleUnavailable");
+                return;
+            }
+        }
+        if (selectedEntry?.IsThps3Skater != true && hasAnimatedPreview && checkedEntries.Count <= 1)
         {
             var outputPath = await status.PickSaveFileAsync(
                 Path.GetFileName(GetSelectedStem()), "GIF image", [".gif"], CancellationToken.None);
@@ -2778,9 +2779,12 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             }
 
             await _batchRunner.RenderGifSingleAsync(
-                previewGlb!, outputPath, size, fps, azimuth, elevation);
+                previewGlb!, outputPath, size, fps, azimuth ?? -90f, elevation);
         }
         else
+            await RenderCheckedAsync(null);
+
+        async Task RenderCheckedAsync(MeshPendingNativeCapture? selectedActor)
         {
             var outputDir = await status.PickFolderAsync();
             if (_disposed || outputDir == null)
@@ -2792,7 +2796,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                 checkedEntries, outputDir, size, fps, azimuth, elevation,
                 WorldzoneTimeOfDay.Day, 1f,
                 selectedEntry, visibilityOverrides,
-                includeLevelObjects: true);
+                includeLevelObjects: true, selectedActor: selectedActor);
         }
     }
 

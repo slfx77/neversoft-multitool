@@ -819,7 +819,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                                         ? NativeSceneMapAdapter.Create(original.SourceKind, scene, scene.DefaultSceneIndex)
                                         : null
                                 }), snapshot,
-                                preserveCamera, result.SourceDocument?.NativeSource is GbaLevelNativeSource
+                                preserveCamera, result.SourceDocument?.SourceKind is ModelSourceKind.GbaLevel or ModelSourceKind.NdsLevel
                                     ? (float?)request.WalkEyeHeight : null, camera, request.Status, request.Lifetime.Token);
                             RequireCurrent(request, token);
                             if (!shown)

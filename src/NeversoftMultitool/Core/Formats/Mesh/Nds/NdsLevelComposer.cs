@@ -99,7 +99,8 @@ public static class NdsLevelComposer
             var composed = new ModelDocument
             {
                 Name = outputStem,
-                SourceKind = ModelSourceKind.NdsLevel
+                SourceKind = ModelSourceKind.NdsLevel,
+                NativeSource = new NdsLevelNativeSource(idA)
             };
             composed.NativeMetadata.Add(new NdsLevelCompositionMetadata(idA));
             return composed;

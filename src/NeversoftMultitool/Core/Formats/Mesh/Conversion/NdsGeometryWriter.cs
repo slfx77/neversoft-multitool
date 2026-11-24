@@ -41,6 +41,8 @@ internal static class NdsGeometryWriter
             var material = BuildMaterial(
                 document, group.Material, index, textures, resourceNamePrefix);
             var materialIndex = ModelDocumentGeometryAdapter.AddMaterial(document, material);
+            if (document.NativeSource is NdsLevelNativeSource level)
+                level.Surfaces.Add(materialIndex, new NdsLevelSurface(group.Material, group.UsesUnresolvedVertexState));
 
             var mesh = new ModelMesh { Name = name };
             var vertices = new List<ModelVertex>();

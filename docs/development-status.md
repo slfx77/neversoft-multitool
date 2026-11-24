@@ -24,6 +24,8 @@ For an offscreen Windows capture of Hangar, use `mesh-render "<game>.gba" --entr
 
 Opening a retail DS install folder exposes the same named levels as opening its cartridge. The Windows Levels scanner lists eight entries for *American Sk8land*, seven for *Downhill Jam* and eight for *Proving Ground*. Each count includes the frontend scene. Level previews and exports resolve geometry, textures and sky from the selected cartridge, including when a folder contains multiple games.
 
+The native Windows renderer can draw Alcatraz's terrain and original sky from the retail *American Sk8land* cartridge. Use `mesh-render "<game>.nds" --level Alcatraz --no-level-objects -o "<directory>"` for that view. In Levels, clear **Include level objects** for the same geometry. The optional placed characters use the game's lighting rig and still require the compatibility preview. The gallery overview includes the sea around the island.
+
 ## THPS3 PlayStation 2 Foundry export
 
 The retail Foundry exporter reads the geometry submitted by the game's sector and material batches. Its GLB contains 39,778 triangles and 191 embedded images. The second UV set is present on the 37,242 triangles where it contains finite coordinates. The Khronos validator reported zero errors and zero warnings. Native map rendering still needs the PS2 draw-state integration for color, depth and fog.
@@ -33,6 +35,8 @@ The retail Foundry exporter reads the geometry submitted by the game's sector an
 `cas profiles <path/to/SKATE3/Scripts/skater_profile.qb>` lists the game’s skaters in roster order. Add `--skater hawk` to inspect Tony Hawk’s outfit, board, and texture selections. The command resolves available parts from the option scripts beside the profile file.
 
 The Windows Models gallery and the skater export command read the same model document. Tony's profile supplies his shirt, shorts, deck artwork, body proportions and gameplay idle. The Blender and GLB writers each read that document directly.
+
+**Render GIF** uses the named skater's native scene and authored idle for a single selection or checked roster rows. Auto faces the skater and fits the whole loop to one camera. A retail offscreen export of Elissa Steamer at 6 fps produced six distinct frames over 1.07 seconds, with her board in view.
 
 ```powershell
 mesh skater "<install>/SKATE3/Scripts/skater_profile.qb" hawk --format both -o "<output>"
