@@ -119,6 +119,15 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
+            if (entry.IsZodiacLevel)
+            {
+                if (entry.SourceLifetime is not { } lifetime)
+                {
+                    return Diagnostic(DocumentText.Resource("Models.Thumbnail.SourceUnavailable"));
+                }
+                await using var lease = lifetime.AcquireLease();
+                return new ThumbnailContent(ZodiacLevelRows.MakeThumbnail(entry, pixels, token));
+            }
             var staticPsxCandidate = entry.IsPsx && !entry.IsLevelContent && !entry.IsAnimatableCharacter;
             var gbaCandidate = entry.IsGbaLevel || entry.IsGbaModel && !entry.IsLevelContent;
             var isDffModel = entry.IsRwDff || entry.IsThps3Skater;

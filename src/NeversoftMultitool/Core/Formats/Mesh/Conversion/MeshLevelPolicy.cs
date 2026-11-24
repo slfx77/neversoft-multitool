@@ -58,9 +58,8 @@ public static class MeshLevelPolicy
     /// </summary>
     public static bool IsLevelContent(in MeshLevelFacts facts)
     {
-        // GBC rows are bound to an exact cartridge's authored level selector.
-        // They render as 2D art and do not declare any 3D geometry.
-        if (facts.IsGbcLevel)
+        // Both formats carry authored park artwork in image coordinates.
+        if (facts.IsGbcLevel || facts.IsZodiacLevel)
         {
             return true;
         }

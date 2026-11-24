@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core;
+using NeversoftMultitool.Core.Rendering.Level2d;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 
 namespace NeversoftMultitool;
@@ -40,6 +41,7 @@ internal static class MeshConverterTabScanAnalysis
     public static int CountPotentiallySupportedFiles(IEnumerable<string> allFiles)
     {
         return allFiles.Count(static file => MeshTypeDetector.IsMeshCandidate(Path.GetFileName(file))
+                                             || ZodiacLevelCatalog.IsLevelArchiveName(Path.GetFileName(file))
                                              || file.EndsWith(".gbc", StringComparison.OrdinalIgnoreCase)
                                              || file.EndsWith(".gba", StringComparison.OrdinalIgnoreCase)
                                              || file.EndsWith(".nds", StringComparison.OrdinalIgnoreCase));

@@ -161,7 +161,7 @@ public class MeshFileEntry : BaseFileEntry
         ObjectCount,
         IsNdsLevel || IsNdsCollision,
         IsGbcLevel,
-        PsxIsKnownItemsBank);
+        PsxIsKnownItemsBank) { IsZodiacLevel = IsZodiacLevel };
 
     /// <summary>True when this row is level-scale content (see <see cref="MeshLevelPolicy" />).</summary>
     internal bool IsLevelContent => MeshLevelPolicy.IsLevelContent(LevelFacts);
@@ -169,6 +169,8 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsPsx => Format == "PSX";
     internal bool IsN64Model => Format == "N64";
     internal bool IsGbaLevel => Format == "GBA Level";
+    internal bool IsZodiacLevel => Format == ZodiacLevelRows.Format;
+    internal bool IsImageOnlyLevel => IsGbcLevel || IsZodiacLevel;
     internal bool IsGbcLevel => GbcLevelSource != null;
     internal GbcLevel2DSource? GbcLevelSource { get; init; }
     internal bool IsGbaModel => Format == "GBA Character";
