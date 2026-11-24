@@ -28,6 +28,7 @@ internal sealed class GbaSkaterPortrait
         GbaModelNativeSource skater => skater.Portrait,
         GbaThps4RiderNativeSource rider => rider.Portrait,
         GbaS3DNativeSource rider => rider.Portrait,
+        GbaDhjRiderNativeSource rider => rider.Portrait,
         _ => null
     };
 
@@ -99,14 +100,59 @@ internal sealed class GbaSkaterPortrait
         private readonly int _headPart;
         private readonly int _backVertex;
         private readonly int _noseVertex;
+        private readonly bool[]? _globalHeadVertices;
 
         internal Builder() : this(Body, BackOfHead, Nose) { }
 
-        private Builder(int headPart, int backVertex, int noseVertex)
+        private Builder(int headPart, int backVertex, int noseVertex, bool[]? globalHeadVertices = null)
         {
             _headPart = headPart;
             _backVertex = backVertex;
             _noseVertex = noseVertex;
+            _globalHeadVertices = globalHeadVertices;
+        }
+
+        // DHJ's last rigid group also contains the shirt. Across the 24 original skins the
+        // centre chin touches UV (29,14); (24,9) is the opposing seam on the back of the head.
+        internal static Builder? ForDhjRider(GbaDhjModel.ModelInfo model, IReadOnlyList<GbaDhjModel.Vertex> vertices)
+        {
+            const int headGroup = GbaDhjModel.GroupCount - 1;
+            if (model.VertexCounts.Length != GbaDhjModel.GroupCount || vertices.Count != model.VertexCount)
+            {
+                return null;
+            }
+            var first = vertices.Count - model.VertexCounts[headGroup];
+            var chin = FindCentreSeam(vertices, first, 29, 14);
+            var back = FindCentreSeam(vertices, first, 24, 9);
+            if (chin < 0 || back < 0 || vertices[chin].Y >= vertices[back].Y)
+            {
+                return null;
+            }
+            var head = new bool[vertices.Count];
+            for (var index = first; index < head.Length; index++)
+            {
+                head[index] = vertices[index].Z >= vertices[chin].Z;
+            }
+            return new Builder(headGroup, back, chin, head);
+        }
+
+        private static int FindCentreSeam(IReadOnlyList<GbaDhjModel.Vertex> vertices, int first, byte u, byte v)
+        {
+            var found = -1;
+            for (var index = first; index < vertices.Count; index++)
+            {
+                var point = vertices[index];
+                if (point.X != 0 || point.U != u || point.V != v)
+                {
+                    continue;
+                }
+                if (found >= 0 && (point.Y != vertices[found].Y || point.Z != vertices[found].Z))
+                {
+                    return -1;
+                }
+                found = index;
+            }
+            return found;
         }
 
         // THPS4 rider zero: vertex 8 maps to nose texel (10,10); vertex 6 sits on the back seam.
@@ -133,6 +179,15 @@ internal sealed class GbaSkaterPortrait
 
         private void RecordVertex(int part, int vertex, int primitive, int corner)
         {
+            if (_globalHeadVertices is { } head)
+            {
+                // DHJ corners use global indices, including faces crossing rigid-group boundaries.
+                if ((uint)vertex < (uint)head.Length && head[vertex])
+                {
+                    _corners.TryAdd((_headPart, vertex), new Corner(primitive, corner));
+                }
+                return;
+            }
             // All 15 roster records share this indexed body. Slots 54–63 span the skull, chin
             // and nose; 66 and 87–90 complete its front. Parts 0 and 5 add a hood or ponytail
             // only when the character's mask actually emitted those triangles.

@@ -31,6 +31,7 @@ internal static class GbaEmbeddedAnimationDiscovery
             }
 
             var boneCount = GbaRiderClips.TryGetVertexCount(rom, record);
+            var downhill = GbaDhjCourse.IsDownhillJam(rom);
             var probes = new List<AnimationProbe>(clips.Count);
             foreach (var clip in clips)
             {
@@ -45,7 +46,8 @@ internal static class GbaEmbeddedAnimationDiscovery
                 probes.Add(new AnimationProbe(
                     clipSource,
                     clipSource.DisplayName,
-                    clip.TickCount / GbaAnimatedModelWriter.TicksPerSecond,
+                    downhill ? (clip.TickCount - 1) / GbaDhjAnimatedModelWriter.PoseRecordsPerSecond
+                        : clip.TickCount / GbaAnimatedModelWriter.TicksPerSecond,
                     boneCount,
                     true,
                     // DISTINCT frames, not ticks: a clip that holds one pose for

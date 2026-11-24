@@ -488,6 +488,8 @@ public sealed class MeshModelParser : IModelParser
                       "must stay beside the ROM they were carved from");
         // Carved .chr.gba entries retain their generation's original directory,
         // roster or model header. A named pro must match its cartridge's roster row.
+        if (record.Length == GbaDhjRiderCatalog.RecordSize)
+            return GbaDhjRiderNativeSource.Parse(request, record, rom);
         if (record.Length == GbaThps3RiderModel.DirectoryRecordSize)
         {
             return ParseGbaThps3Rider(request, record, rom);

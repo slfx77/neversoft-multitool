@@ -26,6 +26,25 @@ public static class GbaRiderClips
     /// </param>
     public static IReadOnlyList<Entry>? TryList(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record = default)
     {
+        if (GbaDhjCourse.IsDownhillJam(rom))
+        {
+            if (!record.IsEmpty && GbaDhjRiderCatalog.TryResolve(rom, record) is null) return null;
+            var poses = GbaDhjRiderCatalog.ReadPoses(rom);
+            if (poses is null) return null;
+            var clips = new List<Entry>(poses.ClipCount);
+            for (var clip = 0; clip < poses.ClipCount; clip++)
+            {
+                var count = poses.ClipFrameCounts[clip];
+                var distinct = new List<int>();
+                for (var frame = 0; frame < count; frame++)
+                {
+                    var offset = poses.ClipOffsets[clip] + frame * GbaDhjModel.PoseRecordSize + GbaDhjModel.PoseDataOffset;
+                    if (!ContainsPartPose(rom, distinct, offset)) distinct.Add(offset);
+                }
+                clips.Add(new Entry(clip, count, distinct.Count, null));
+            }
+            return clips;
+        }
         if (record.Length == GbaThps4ProRoster.RecordSize)
         {
             return ListThps4Clips(TryFindThps4Pro(rom, record));
@@ -171,6 +190,9 @@ public static class GbaRiderClips
     /// </summary>
     public static int? TryGetVertexCount(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record = default)
     {
+        if (GbaDhjCourse.IsDownhillJam(rom))
+            return record.IsEmpty ? GbaDhjRiderCatalog.List(rom).FirstOrDefault()?.Model.VertexCount
+                : GbaDhjRiderCatalog.TryResolve(rom, record)?.Model.VertexCount;
         if (record.Length == GbaThps4ProRoster.RecordSize)
         {
             return TryFindThps4Pro(rom, record)?.VertexCount;
@@ -189,6 +211,15 @@ public static class GbaRiderClips
 
         return TryFindS3DModel(rom, record)?.VertexCount
                ?? TryFindThps4Model(rom, record)?.VertexCount;
+    }
+
+    private static bool ContainsPartPose(ReadOnlySpan<byte> rom, IReadOnlyList<int> previous, int offset)
+    {
+        const int size = GbaDhjModel.PartPoseSize * GbaDhjModel.GroupCount;
+        var candidate = rom.Slice(offset, size);
+        foreach (var existing in previous)
+            if (candidate.SequenceEqual(rom.Slice(existing, size))) return true;
+        return false;
     }
 
     /// <summary>The clip's export name: the trick where one owns it, else the synthetic label.</summary>

@@ -19,7 +19,7 @@ public sealed class GbaDhjCourseCatalogTests(TestPaths paths)
         var rom = File.ReadAllBytes(path);
         var originalTable = GbaDhjResources.Read(rom);
         var carved = GbaLevelCarver.Carve(rom);
-        Assert.Equal(12, carved.Count);
+        Assert.Equal(12, carved.Count(c => c.Path.StartsWith("levels/", StringComparison.Ordinal)));
         Assert.Same(rom, Assert.Single(carved, c => c.Path == "levels/rom.gbarom").Data);
         Assert.Equal(ArchiveAssetType.Gba, ArchiveTypeDetector.DetectAssetType(path));
         using var archive = ArchiveFileSystem.TryOpen(path);

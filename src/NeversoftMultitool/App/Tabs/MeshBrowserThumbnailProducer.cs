@@ -233,6 +233,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         {
                             GbaThps4RiderNativeSource => "nmt-gba-thps4-pro-v1;frame0;portrait;nearest",
                             GbaS3DNativeSource => "nmt-gba-s3d-pro-v2;frame0;portrait;nearest",
+                            GbaDhjRiderNativeSource => "nmt-gba-dhj-rider-v1;clip79;frame0;portrait;nearest",
                             _ => Thps2RosterRecipe
                         };
                         framePortrait = head.TryFrame;

@@ -10,20 +10,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     a decoded <c>0x50</c>-byte pose frame and applies the same X/Y/Z rotation
 ///     sequence as the game's ARM renderer before emitting any triangles.
 ///     <para>
-///         The palette/ramp binding remains unknown. Each authored face group
-///         therefore receives an unlit debug colour; the source face byte remains available from
-///         <see cref="GbaDhjModel.Face" /> and is not presented as RGB.
-///     </para>
-///     <para>
-///         <b>UVs are exported without an image.</b> Each vertex carries a real
-///         texture coordinate (<see cref="GbaDhjModel.Vertex.U" />/
-///         <see cref="GbaDhjModel.Vertex.V" />, proven there), and this writer emits it
-///         as <c>TEXCOORD_0</c> normalized by <see cref="GbaDhjModel.TexturePageSize" />.
-///         The rider's actual texture page has NOT been located in ROM, so nothing is
-///         bound to those coordinates and no image is invented: the export carries
-///         mapping with no art, and the debug group colours remain the only colour.
-///         A glTF validator therefore reports <c>UNUSED_OBJECT</c> INFOs against
-///         <c>TEXCOORD_0</c>, which is the correct description of this file.
+///         The paired skin supplies the indexed texture page and flat palette colors.
+///         Faces that select a palette entry outside this skin retain an unbound material.
 ///     </para>
 ///     <para>
 ///         Normals are RECOMPUTED per face here rather than read: the format
@@ -64,7 +52,8 @@ internal static class GbaDhjModelGeometryWriter
         GbaDhjModel.ModelInfo model,
         GbaDhjModel.PoseFrame pose,
         string name,
-        GbaMorphTargets? morphTargets = null)
+        GbaMorphTargets? morphTargets = null,
+        GbaDhjRiderNativeSource? native = null)
     {
         var vertices = GbaDhjModel.ReadVertices(rom, model);
         var posedVertices = ApplyPose(vertices, model.VertexCounts, pose);
@@ -78,35 +67,30 @@ internal static class GbaDhjModelGeometryWriter
         // its flat per-face normals unchanged.
         var normals = morphTargets == null ? null : AverageVertexNormals(posedVertices, faces);
 
-        var document = new ModelDocument
-        {
-            Name = name,
-            SourceKind = ModelSourceKind.Generic
-        };
+        var document = native is null ? new ModelDocument { Name = name } :
+            ModelDocument.CreateNative(name, ModelSourceKind.GbaModel, native);
+        var portrait = native is null ? null : GbaSkaterPortrait.Builder.ForDhjRider(model, vertices);
         var mesh = new ModelMesh { Name = name };
 
         // The rider's skin - its page and palette - is the resource paired with
         // the model; with it, a face is either textured or a flat palette colour,
         // as its shade byte says. Without it the authored groups keep their
         // diagnostic colours.
-        var skin = GbaDhjSkin.TryRead(rom, model);
+        var skin = native?.Skin ?? GbaDhjSkin.TryRead(rom, model);
         int? pageTexture = null;
         if (skin != null)
         {
-            document.Textures.Add(new ModelTexture
-            {
-                Name = name + "_skin",
-                PngBytes = ImageWriter.WritePngToMemory(GbaDhjSkin.PageSize, GbaDhjSkin.PageSize, skin.ToRgba()),
-                WrapU = ModelTextureWrap.ClampToEdge,
-                WrapV = ModelTextureWrap.ClampToEdge
-            });
-            pageTexture = document.Textures.Count - 1;
+            pageTexture = ModelDocumentGeometryAdapter.AddTexture(document, name + "_skin",
+                ImageWriter.WritePngToMemory(GbaDhjSkin.PageSize, GbaDhjSkin.PageSize, skin.ToRgba()),
+                wrapU: ModelTextureWrap.ClampToEdge, wrapV: ModelTextureWrap.ClampToEdge, nearestFilter: true);
         }
 
         foreach (var group in faces.GroupBy(face => MaterialKeyOf(face, skin != null))
                      .OrderBy(static group => group.Key))
         {
             var key = group.Key;
+            if (native is not null && key.Kind == 2 && skin?.OwnedColour(key.Value) is null)
+                native.HasUnboundPalette = true;
             var materialIndex =
                 ModelDocumentGeometryAdapter.AddMaterial(document, MaterialFor(name, key, skin, pageTexture));
 
@@ -136,14 +120,15 @@ internal static class GbaDhjModelGeometryWriter
 
                 // A degenerate triangle the adapter dropped emits no corners, so
                 // it must contribute no source indices either.
-                if (sources == null || primitiveVertices.Count == before)
+                if (primitiveVertices.Count == before)
                 {
                     continue;
                 }
 
-                sources.Add(face.V0);
-                sources.Add(face.V1);
-                sources.Add(face.V2);
+                portrait?.Record(face.Group, face.V0, face.V1, face.V2, mesh.Primitives.Count, before);
+                sources?.Add(face.V0);
+                sources?.Add(face.V1);
+                sources?.Add(face.V2);
             }
 
             ModelDocumentGeometryAdapter.AddPrimitive(
@@ -153,6 +138,7 @@ internal static class GbaDhjModelGeometryWriter
 
         ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh);
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
+        if (native is not null) native.Portrait = portrait?.Build();
         return document;
     }
 
@@ -200,6 +186,7 @@ internal static class GbaDhjModelGeometryWriter
                 {
                     Name = name + (key.Value == 0 ? "_skin" : "_skin_2s"),
                     TextureIndex = pageTexture.Value,
+                    AlphaMode = ModelAlphaMode.Mask,
                     DoubleSided = key.Value != 0,
                     Unlit = true
                 };
@@ -208,7 +195,7 @@ internal static class GbaDhjModelGeometryWriter
                 return new RenderMaterial
                 {
                     Name = $"{name}_flat_{key.Value:D2}",
-                    BaseColor = Rgb(r, g, b),
+                    BaseColor = ModelDocumentGeometryAdapter.PaletteColor(r, g, b),
                     DoubleSided = true,
                     Unlit = true
                 };

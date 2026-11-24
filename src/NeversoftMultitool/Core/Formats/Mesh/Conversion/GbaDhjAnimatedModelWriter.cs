@@ -92,8 +92,11 @@ internal static class GbaDhjAnimatedModelWriter
         GbaDhjModel.ModelInfo model,
         GbaDhjModel.PoseLibraryInfo library,
         int clipIndex,
-        string name)
+        string name,
+        GbaDhjRiderNativeSource? native = null,
+        CancellationToken token = default)
     {
+        token.ThrowIfCancellationRequested();
         if ((uint)clipIndex >= (uint)library.ClipCount)
         {
             return null;
@@ -121,6 +124,7 @@ internal static class GbaDhjAnimatedModelWriter
         var deltas = new List<Vector3[]>();
         for (var frame = 0; frame < frameCount; frame++)
         {
+            token.ThrowIfCancellationRequested();
             var posed = ToGlb(GbaDhjModelGeometryWriter.ApplyPose(
                 vertices,
                 model.VertexCounts,
@@ -148,7 +152,7 @@ internal static class GbaDhjAnimatedModelWriter
             rom, model, basePose, name,
             frames.Count == 0
                 ? null
-                : new GbaMorphTargets([.. frames], [.. deltas], clipName));
+                : new GbaMorphTargets([.. frames], [.. deltas], clipName), native);
 
         // A clip that never leaves its own frame 0 has no motion to express: the
         // document is the rider in that pose, with no animation.
@@ -163,9 +167,10 @@ internal static class GbaDhjAnimatedModelWriter
         // adjacent keys is the viewer's own smoothing of playback slowed below the
         // exported rate, not something claimed about the engine.
         var times = new float[frameCount];
-        var weights = new float[frameCount * frames.Count];
+        var weights = new float[checked(frameCount * frames.Count)];
         for (var frame = 0; frame < frameCount; frame++)
         {
+            token.ThrowIfCancellationRequested();
             times[frame] = frame / PoseRecordsPerSecond;
             if (targetOfFrame.TryGetValue(frame, out var target))
             {

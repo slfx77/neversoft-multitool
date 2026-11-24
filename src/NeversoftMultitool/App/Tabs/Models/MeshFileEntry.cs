@@ -170,6 +170,7 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsN64Model => Format == "N64";
     internal bool IsGbaLevel => Format == "GBA Level";
     internal bool IsDownhillJamCourse { get; init; }
+    internal string? BrowserName { get; init; }
     internal bool IsZodiacLevel => Format == ZodiacLevelRows.Format;
     internal bool IsImageOnlyLevel => IsGbcLevel || IsZodiacLevel;
     internal bool IsGbcLevel => GbcLevelSource != null;

@@ -44,6 +44,8 @@ internal static class GbaMorphSceneAdapter
         cancellationToken.ThrowIfCancellationRequested();
         scene = null;
         unsupportedReason = UnsupportedDocumentReason(document);
+        if (document.NativeSource is GbaDhjRiderNativeSource downhill && downhill.PoseClip != clipIndex)
+            unsupportedReason = "The requested clip does not match the prepared Downhill Jam rider pose.";
         unsupportedReason ??= UnsupportedMaterialReason(document, cancellationToken);
         unsupportedReason ??= UnsupportedGeometryReason(document, cancellationToken);
         if (unsupportedReason is not null)
@@ -65,14 +67,18 @@ internal static class GbaMorphSceneAdapter
         }
         var ticksPerSecond = document.NativeSource switch
         {
+            GbaDhjRiderNativeSource => GbaDhjAnimatedModelWriter.PoseRecordsPerSecond,
             GbaS3DNativeSource => GbaS3DAnimatedWriter.FramesPerSecond,
             GbaThps4RiderNativeSource => GbaThps4RiderAnimatedWriter.TicksPerSecond,
             GbaThps3RiderNativeSource => GbaThps3RiderAnimatedWriter.TicksPerSecond,
             _ => GbaAnimatedModelWriter.TicksPerSecond
         };
-        var timingEvidence = document.NativeSource is GbaThps3RiderNativeSource
-            ? "Retains NMT's existing THPS3 GBA tick/60 seconds and LINEAR export/preview policy; the engine clock and interpolation are unverified."
-            : "Retains NMT's existing 60 Hz, LINEAR GBA preview/export policy; the engine clock is unverified.";
+        var timingEvidence = document.NativeSource switch
+        {
+            GbaDhjRiderNativeSource => "One key per original pose record. Downhill Jam exports at 30 records per second with linear interpolation; the game cadence varies.",
+            GbaThps3RiderNativeSource => "Retains NMT's existing THPS3 GBA tick/60 seconds and LINEAR export/preview policy; the engine clock and interpolation are unverified.",
+            _ => "Retains NMT's existing 60 Hz, LINEAR GBA preview/export policy; the engine clock is unverified."
+        };
         var timing = new SceneAnimationTiming(ticksPerSecond, provenance: SceneValueProvenance.Assumed,
             evidence: timingEvidence);
         var animation = new SceneAnimation(original.Name,
@@ -156,7 +162,7 @@ internal static class GbaMorphSceneAdapter
     private static string? UnsupportedDocumentReason(ModelDocument document, bool restOnly = false)
     {
         if (document.SourceKind != ModelSourceKind.GbaModel ||
-            document.NativeSource is not (GbaThps3RiderNativeSource or GbaModelNativeSource or
+            document.NativeSource is not (GbaThps3RiderNativeSource or GbaModelNativeSource or GbaDhjRiderNativeSource or
                 GbaThps4RiderNativeSource { Pro: not null } or GbaS3DNativeSource { Pro: not null }))
         {
             return "Native GBA preview requires a supported original character record.";
@@ -200,7 +206,8 @@ internal static class GbaMorphSceneAdapter
     /// <returns>An explicit compatibility reason, or null when every original material is represented.</returns>
     private static string? UnsupportedMaterialReason(ModelDocument document, CancellationToken token)
     {
-        var usesRiderPage = document.NativeSource is GbaThps3RiderNativeSource or GbaThps4RiderNativeSource or GbaS3DNativeSource;
+        var downhill = document.NativeSource is GbaDhjRiderNativeSource;
+        var usesRiderPage = downhill || document.NativeSource is GbaThps3RiderNativeSource or GbaThps4RiderNativeSource or GbaS3DNativeSource;
         if (usesRiderPage && (document.Textures.Count != 1 ||
             document.Textures[0].PngBytes is not { Length: > 0 } ||
             document.Textures[0].NativePspMipLevels is not null ||
@@ -212,7 +219,8 @@ internal static class GbaMorphSceneAdapter
         foreach (var material in document.Materials)
         {
             token.ThrowIfCancellationRequested();
-            var unsupportedTexture = usesRiderPage ? material.TextureIndex != 0 : material.TextureIndex is not null;
+            var unsupportedTexture = downhill ? material.TextureIndex is not (null or 0) :
+                usesRiderPage ? material.TextureIndex != 0 : material.TextureIndex is not null;
             var unsupportedAlpha = usesRiderPage
                 ? material.AlphaMode is not (ModelAlphaMode.Opaque or ModelAlphaMode.Mask)
                 : material.AlphaMode != ModelAlphaMode.Opaque;
@@ -356,6 +364,21 @@ internal static class GbaMorphSceneAdapter
 
     private static string? ProSourceExtras(ModelNativeSource native, int? clipIndex)
     {
+        if (native is GbaDhjRiderNativeSource downhill)
+        {
+            return SceneJson.Serialize(new JsonObject
+            {
+                ["neversoftGbaSourceFamily"] = "downhill-jam-rider",
+                ["neversoftGbaCharacterIndex"] = downhill.Rider.Index,
+                ["neversoftGbaModelResource"] = downhill.Skin.ResourceIndex - 1,
+                ["neversoftGbaSkinResource"] = downhill.Skin.ResourceIndex,
+                ["neversoftGbaPalettePolicy"] = downhill.HasUnboundPalette
+                    ? "The _unbound flat material shows neutral gray for a palette slot outside this rider's 48 colors."
+                    : downhill.Rider.Index >= 10 ? "Stored custom-body palette, before player color selection." : "Original rider palette.",
+                ["neversoftGbaClipIndex"] = downhill.PoseClip,
+                ["neversoftGbaCoordinatePolicy"] = "Posed rider (x,-z,-y)*2 in Y-up presentation space."
+            });
+        }
         var (family, index) = native switch
         {
             GbaThps4RiderNativeSource { Pro: { } pro } => ("thps4-rider", pro.Index),

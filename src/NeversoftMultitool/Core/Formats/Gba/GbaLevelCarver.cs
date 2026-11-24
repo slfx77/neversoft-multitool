@@ -84,7 +84,8 @@ public static class GbaLevelCarver
         {
             var rom = File.ReadAllBytes(path);
             if (GbaDhjCourse.IsDownhillJam(rom))
-                return GbaDhjCourseCatalog.List(rom).Count > 0 ? "GBA ROM (Downhill Jam)" : null;
+                return GbaDhjCourseCatalog.List(rom).Count > 0 || GbaDhjRiderCatalog.List(rom).Count > 0
+                    ? "GBA ROM (Downhill Jam)" : null;
             return IsVvLevelRom(rom) ? "GBA ROM (Vicarious Visions)" : null;
         }
         catch (IOException)
@@ -212,6 +213,10 @@ public static class GbaLevelCarver
                 result.Add((GbaDhjCourseCatalog.EntryName(course.Index),
                     rom.AsSpan(course.HeaderOffset, GbaDhjCourse.HeaderSize).ToArray()));
             if (result.Count > 0) result.Add((RomEntryPath, rom));
+            var riders = GbaDhjRiderCatalog.List(rom);
+            foreach (var rider in riders)
+                result.Add((rider.EntryName, rom.AsSpan(rider.RecordOffset, GbaDhjRiderCatalog.RecordSize).ToArray()));
+            if (riders.Count > 0) result.Add(("models/" + RomEntryName, rom));
             return result;
         }
         if (!IsVvLevelRom(rom))

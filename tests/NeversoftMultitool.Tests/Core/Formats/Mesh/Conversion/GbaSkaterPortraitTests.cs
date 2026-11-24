@@ -141,6 +141,73 @@ public sealed class GbaSkaterPortraitTests(TestPaths paths)
         Assert.All(scene.Materials, material => Assert.Equal(SceneAlphaMode.Mask, material.AlphaMode));
     }
 
+    [CorpusFact]
+    public void DownhillJamProPortraitsFaceTheChinAndCropTheHeadInTheDisplayedPose()
+    {
+        var path = paths.FindSampleFile("Tony Hawk's Downhill Jam (2006-10-24, GBA - Final)",
+            "Tony Hawk's Downhill Jam (USA).gba");
+        Assert.SkipWhen(path is null, "Downhill Jam GBA cartridge unavailable.");
+        var rom = File.ReadAllBytes(path);
+        var poses = GbaDhjRiderCatalog.ReadPoses(rom);
+        Assert.NotNull(poses);
+        const int clip = GbaDhjRiderCatalog.PreviewClip;
+        var token = TestContext.Current.CancellationToken;
+        var pros = GbaDhjRiderCatalog.List(rom, token).Where(rider => rider.Index < 10).ToArray();
+        Assert.Equal(10, pros.Length);
+
+        // Independent original vertex ordinals. The rear centre and chin have different seam
+        // copies and numbering across the authored bodies, even within the same rigid group.
+        int[] back = [3, 3, 17, 17, 3, 3, 17, 3, 17, 2];
+        int[] chin = [5, 5, 19, 19, 5, 5, 19, 5, 19, 3];
+        foreach (var rider in pros)
+        {
+            var model = rider.Model;
+            var skin = GbaDhjSkin.TryRead(rom, model);
+            Assert.NotNull(skin);
+            var source = new GbaDhjRiderNativeSource(rider, skin, clip);
+            var tick = rider.Index == 9 ? 4 : 0;
+            var original = GbaDhjModel.ReadPoseFrame(rom, poses, clip, tick);
+            Slfx77.Multitool.Core.Models.ModelDocument? scene;
+            if (tick == 0)
+            {
+                var document = GbaDhjModelGeometryWriter.Build(rom, model, original, rider.DisplayName, native: source);
+                Assert.True(GbaMorphSceneAdapter.TryAdaptRestForNativePreview(document, rider.EntryName, out scene, out var reason, token), reason);
+            }
+            else
+            {
+                var document = GbaDhjAnimatedModelWriter.TryBuild(rom, model, poses, clip, rider.DisplayName, source, token);
+                Assert.NotNull(document);
+                Assert.True(GbaMorphSceneAdapter.TryAdaptForNativePreview(document, rider.EntryName, clip, out scene, out var reason, token), reason);
+            }
+            var evaluator = new ScenePoseEvaluator(scene, token);
+            var pose = evaluator.CreateWorkspace(0, token);
+            if (tick == 0) evaluator.EvaluateRest(pose, token);
+            else evaluator.EvaluateClip(pose, 0, tick / GbaDhjAnimatedModelWriter.PoseRecordsPerSecond, token);
+
+            var bounds = ScenePoseBounds.Measure(pose, token);
+            Assert.NotNull(bounds);
+            var portrait = GbaSkaterPortrait.FromSource(source);
+            Assert.NotNull(portrait);
+            Assert.True(portrait.TryFrame(pose, bounds, 1, out var frame, token));
+            var vertices = GbaDhjModel.ReadVertices(rom, model);
+            var points = GbaDhjModelGeometryWriter.ApplyPose(vertices, model.VertexCounts, original)
+                .Select(GbaDhjModelGeometryWriter.ToGlb).ToArray();
+            var first = points.Length - model.VertexCounts[^1];
+            var chinIndex = first + chin[rider.Index];
+            var expected = points[chinIndex] - points[first + back[rider.Index]];
+            var view = Assert.Single(MeshGuiRenderPolicy.ResolvePngViews(false, null, 0, pose, portrait));
+            var azimuth = view.Azimuth * MathF.PI / 180;
+            Assert.True(Vector3.Dot(Vector3.Normalize(new Vector3(expected.X, 0, expected.Z)),
+                new Vector3(MathF.Cos(azimuth), 0, -MathF.Sin(azimuth))) > .999f);
+            var headRows = Enumerable.Range(first, model.VertexCounts[^1])
+                .Where(index => vertices[index].Z >= vertices[chinIndex].Z)
+                .Select(index => Vector4.Transform(new Vector4(points[index], 1), frame.ViewProjection))
+                .Select(point => (1f - point.Y / point.W) * .5f).ToArray();
+            Assert.InRange(headRows.Min(), .06f, .08f);
+            Assert.InRange(headRows.Max(), .68f, .77f);
+        }
+    }
+
     private static Vector2 Project(CameraFrame camera, sbyte[] vertex)
     {
         var point = GbaModelGeometryWriter.ToGlb(vertex);
