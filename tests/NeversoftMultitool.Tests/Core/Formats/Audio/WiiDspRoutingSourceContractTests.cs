@@ -276,19 +276,6 @@ public sealed class WiiDspRoutingSourceContractTests
         Assert.DoesNotContain("ArchiveAssetBackend.TryOpen", archive);
         var publication = Method(source, "private async Task RunAudioScanAsync(");
         AssertBefore(publication, "source.CompleteScan()", "_parentFiles.Add(entry)");
-        var lifetime = ReadSource("Core/Formats/Archives/ExploreSourceLifetime.cs");
-        var nested = Method(lifetime, "internal ArchiveAssetBackend? OpenNested(");
-        var afterOpen = nested[nested.IndexOf("var child = _openNested", StringComparison.Ordinal)..];
-        AssertBefore(afterOpen, "RegisterChild(child.FileSystem, parentOccurrence, ordinal)",
-            "cancellationToken.ThrowIfCancellationRequested()");
-        AssertBefore(afterOpen, "RegisterChild(child.FileSystem, parentOccurrence, ordinal)",
-            "Snapshot.CancellationToken.ThrowIfCancellationRequested()");
-        var register = Method(lifetime, "private void RegisterChild(");
-        AssertBefore(register, "_nested.Add(child)", "_fileSystems.Add(child, new ExploreArchiveOccurrence(");
-        AssertBefore(register, "_nested.Add(child)", "new ExploreArchiveEntryIndex(Snapshot.Source.Id, child.Entries)");
-        var freeze = Method(lifetime, "private void FreezeOwners()");
-        AssertBefore(freeze, "_resources[_resources.Count - i - 1]", "_nested[_nested.Count - i - 1]");
-        AssertBefore(freeze, "_nested[_nested.Count - i - 1]", "owners[^1] = _sourceLease");
         // The owning snapshot outlives every preview, metadata probe, conversion and child enumeration.
         var reset = Method(source, "private async Task ResetSourceAsync()");
         AssertBefore(reset, "await Task.WhenAll(_scanTask, _metadataTask, DrainPreviewJobsAsync(shutdown: false), _playbackRetirement, conversionDrain,",

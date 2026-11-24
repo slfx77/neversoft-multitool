@@ -139,6 +139,31 @@ public sealed class ExploreSourceOccurrenceTests
         Assert.Throws<ArgumentException>(() => owner.GetReference(new ArchiveAssetSource(backend, ambiguous)));
     }
 
+    /// <summary>A failed entry index leaves the opened child with the partial scan for cleanup.</summary>
+    /// <param name="fileSystem">Whether the scan uses the full filesystem or the legacy archive backend.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnpublishedChildRetiresAfterItsEntryTableFails(bool fileSystem)
+    {
+        var entry = new ArchiveEntry { Name = "broken.pre" };
+        var root = new IdentityArchive(entry);
+        var failure = new IOException("Cannot read the child archive table.");
+        var child = new IdentityArchive { EntryTableFailure = failure };
+        await using var session = new BrowserSession();
+        await session.ReplaceAsync(CreateSource(root), TestContext.Current.CancellationToken);
+        await using var owner = CreateOwner(session.Current!, new() { [entry] = child });
+        var backend = BorrowRoot(owner, fileSystem);
+
+        Assert.Same(failure, Assert.Throws<IOException>(() => OpenChild(owner, backend, entry, fileSystem)));
+        await session.DisposeAsync();
+        Assert.Equal(0, root.DisposeCount);
+        Assert.Equal(0, child.DisposeCount);
+        await owner.DisposeAsync();
+        Assert.Equal(1, child.DisposeCount);
+        Assert.Equal(1, root.DisposeCount);
+    }
+
     /// <summary>Presentation references retire with browsing while an already admitted job keeps its original input readable.</summary>
     /// <param name="disposeOwner">Closes owner admission directly instead of first replacing the browsing generation.</param>
     [Theory]
@@ -231,12 +256,13 @@ public sealed class ExploreSourceOccurrenceTests
     {
         internal List<ArchiveEntry> Table { get; } = [.. entries];
         internal int DisposeCount { get; private set; }
+        internal IOException? EntryTableFailure { get; init; }
         public string DisplayPath => "shared.pre";
         public string ContainerPath => "shared.pre";
         public ArchiveAssetType Type => ArchiveAssetType.Pre;
         public int NestingDepth => 0;
         public IArchiveFileSystem? Parent => null;
-        public IReadOnlyList<ArchiveEntry> Entries => Table;
+        public IReadOnlyList<ArchiveEntry> Entries => EntryTableFailure is { } error ? throw error : Table;
 
         /// <summary>Allows a retained job to prove the source has not yet retired.</summary>
         /// <param name="entry">The exact entry to read.</param>
