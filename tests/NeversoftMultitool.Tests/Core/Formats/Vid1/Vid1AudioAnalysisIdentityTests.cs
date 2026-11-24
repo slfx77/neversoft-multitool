@@ -156,10 +156,12 @@ public sealed class Vid1AudioAnalysisIdentityTests
     {
         var token = TestContext.Current.CancellationToken;
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancellationObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var input = new WavePassThroughTestStream(new MemoryStream(Pcm(), writable: false));
         await using var audio = new Vid1PreparedAudio(1000, 2, async cancellationToken =>
         {
+            using var registration = cancellationToken.Register(() => cancellationObserved.TrySetResult());
             entered.TrySetResult();
             await release.Task.ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
@@ -176,11 +178,16 @@ public sealed class Vid1AudioAnalysisIdentityTests
             if (dispose)
             {
                 retiring = audio.DisposeAsync().AsTask();
-                Assert.False(retiring.IsCompleted);
             }
             else
             {
                 await cancellation.CancelAsync();
+            }
+            // DisposeAsync closes admission before its asynchronous retirement cancels active operations.
+            await cancellationObserved.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+            if (retiring is not null)
+            {
+                Assert.False(retiring.IsCompleted);
             }
             Assert.False(identity.IsCompleted);
             Assert.False(input.Closed);
