@@ -115,8 +115,9 @@ internal static class ActorThumbnailExport
         }
         rows.AddRange(GbaMeshRows.ScanFolderCartridges(cartridges, install, owner, static () => { }, token, namedSkatersOnly: true));
         rows.AddRange(Thps3SkaterRows.ScanFolder(profiles, install, owner, token));
+        var installDiscs = new ThpsPsxInstallDiscs(owner, token);
         foreach (var executable in thps2Executables)
-            Thps2PsxSkaterRows.AddInstall(executable, install, owner, rows, token);
+            Thps2PsxSkaterRows.AddInstall(executable, install, installDiscs, rows, token);
         rows.Sort((left, right) => StringComparer.Ordinal.Compare(left.FilePath, right.FilePath));
         return rows;
     }

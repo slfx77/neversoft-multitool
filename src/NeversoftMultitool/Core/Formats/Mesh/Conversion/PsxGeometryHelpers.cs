@@ -542,7 +542,7 @@ internal static class PsxGeometryHelpers
                     processed,
                     textureHash,
                     distinguishChecksumVariantsByContent: true,
-                    nearestFilter: document.NativeSource is PsxNativeSource { Thps1PsxLevel: not null });
+                    nearestFilter: document.NativeSource is PsxNativeSource { ThpsPsxLevel: not null });
                 if (hasAlpha)
                 {
                     alphaMode = semiTransparent ? ModelAlphaMode.Blend : ModelAlphaMode.Mask;

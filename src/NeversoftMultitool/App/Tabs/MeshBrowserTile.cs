@@ -33,7 +33,7 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
     /// <summary>The original physical or archive display path, never used as occurrence authority.</summary>
     public string FilePath => Entry.FilePath;
     /// <summary>The game name for registered PlayStation parks and outfits, or the source-relative path.</summary>
-    public string RelativePath => Entry.Thps1PsxLevel?.Name ?? Entry.Thps2PsxSkater?.Name ?? Entry.RelativePath;
+    public string RelativePath => Entry.ThpsPsxLevel?.Name ?? Entry.Thps2PsxSkater?.Name ?? Entry.RelativePath;
     /// <summary>The original invariant format classifier used for sorting.</summary>
     public string Format => Entry.Format;
     /// <summary>The existing format display value.</summary>
@@ -64,7 +64,7 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
         _ => string.Empty
     };
     /// <summary>The park's location below its photograph, or the format for other assets.</summary>
-    public override string Caption => Entry.Thps1PsxLevel?.Location ?? FormatDisplay;
+    public override string Caption => Entry.ThpsPsxLevel?.Location ?? FormatDisplay;
     /// <summary>List fallback metadata without replacing the authored table columns.</summary>
     public override string ListCaption => string.Join(" · ", FormatDisplay, ObjectsDisplay, MeshesDisplay, TrianglesDisplay);
     /// <summary>The existing conversion state shown independently of thumbnail preparation.</summary>

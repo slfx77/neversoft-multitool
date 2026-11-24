@@ -5,44 +5,62 @@ using System.Text;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 
-/// <summary>The US THPS1 disc's level-select records in menu order.</summary>
-internal static class Thps1PsxLevelCatalog
+/// <summary>The fixed parks in menu order on the original US THPS1 and THPS2 discs.</summary>
+internal static class ThpsPsxLevelCatalog
 {
-    internal const string ExecutableName = "SLUS_008.60";
+    internal const string Thps1ExecutableName = "SLUS_008.60";
+    internal const string Thps2ExecutableName = "SLUS_010.66";
     private const uint LoadAddress = 0x80010000;
     private const int ImageOffset = 0x800;
-    private const int Table = 0x95B98;
-    private const int Stride = 0x78;
-    private const int Count = 9;
+
+    private sealed record Layout(string ExecutableName, int Table, int Stride, int Count, int MenuArtworkOffset,
+        string FirstTrigger, string LastTrigger);
+
+    private static readonly Layout Thps1 = new(Thps1ExecutableName, 0x95B98, 0x78, 9, 0x24, "SkWare_T", "SkRos_T");
+    // THPS2 levelsel.bin reads +0x40 for the level photo and +0x30 for the alternate s2rend artwork.
+    // Its eleventh row is the custom park editor and has no fixed single-player trigger.
+    private static readonly Layout Thps2 = new(Thps2ExecutableName, 0xA8C44, 0x174, 10, 0x40, "SkHan_T", "SkHvn_T");
+    private static readonly Layout[] Layouts = [Thps1, Thps2];
 
     internal sealed record Entry(int Index, string Name, string Location, string GeometryFile, string TriggerFile,
         string ObjectFile, string TextureFile, string MenuArtwork, string LoadingArtwork);
 
-    internal static IReadOnlyList<Entry> Read(ReadOnlySpan<byte> executable)
+    internal static IReadOnlyList<Entry> Read(ReadOnlySpan<byte> executable, string? executableName = null)
     {
-        if (executable.Length < Table + Count * Stride || !executable.StartsWith("PS-X EXE"u8) ||
+        if (executable.Length < ImageOffset || !executable.StartsWith("PS-X EXE"u8) ||
             Word(executable, 0x18) != LoadAddress) return [];
         var imageSize = Word(executable, 0x1C);
-        if (imageSize < Table + Count * Stride - ImageOffset || imageSize > executable.Length - ImageOffset)
-            return [];
+        if (imageSize > executable.Length - ImageOffset) return [];
         executable = executable[..(ImageOffset + (int)imageSize)];
-        if (Text(executable, Table + 0x14) != "SkWare_T" ||
-            Text(executable, Table + (Count - 1) * Stride + 0x14) != "SkRos_T") return [];
-
-        var parks = new Entry[Count];
-        var geometry = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (var i = 0; i < Count; i++)
+        foreach (var layout in Layouts)
         {
-            var row = Table + i * Stride;
+            if (executableName is not null && !layout.ExecutableName.Equals(executableName, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (executable.Length >= layout.Table + layout.Count * layout.Stride &&
+                Text(executable, layout.Table + 0x14) == layout.FirstTrigger &&
+                Text(executable, layout.Table + (layout.Count - 1) * layout.Stride + 0x14) == layout.LastTrigger)
+                return ReadRows(executable, layout);
+        }
+        return [];
+    }
+
+    private static Entry[] ReadRows(ReadOnlySpan<byte> executable, Layout layout)
+    {
+        var parks = new Entry[layout.Count];
+        var geometry = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < parks.Length; i++)
+        {
+            var row = layout.Table + i * layout.Stride;
             var name = Text(executable, row);
             var location = Text(executable, row + 4);
             var trigger = Text(executable, row + 0x14);
-            var artwork = Text(executable, row + 0x24);
+            var artwork = Text(executable, row + layout.MenuArtworkOffset);
             var loading = Text(executable, row + 0x30);
             if (name is null || location is null || trigger is null || trigger.Length is < 4 or > 8 ||
                 !trigger.EndsWith("_t", StringComparison.OrdinalIgnoreCase) ||
                 !trigger[..^2].All(char.IsAsciiLetterOrDigit) || !BitmapName(artwork) || !BitmapName(loading))
                 return [];
+            if (layout == Thps2 && i == 9 && location == " ") location = string.Empty;
             // Each original trigger registers this single-player region with SpoolEnv (0x80).
             // The same trigger can register separate two-player and H-O-R-S-E regions.
             var stem = trigger[..^2].ToLowerInvariant();

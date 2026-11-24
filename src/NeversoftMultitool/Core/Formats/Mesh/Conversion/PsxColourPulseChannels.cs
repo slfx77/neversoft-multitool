@@ -12,7 +12,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///         the FACE as well: whether it is textured, whether it is
 ///         semi-transparent, and at which ABR blend rate. Additive and
 ///         subtractive faces move the animation out of RGB and into alpha
-///         entirely (<see cref="PsxGeometryHelpers.ApplyPsxUntexturedBlend" />).
+///         entirely (<see cref="PsxGeometryHelpers.ApplyPsxUntexturedBlend(PsxFace, Vector4)" />).
 ///         So a channel is keyed by (pulse x transform class), not by pulse
 ///         alone — a key that omitted the blend rate would apply a fire's alpha
 ///         ramp as an opaque surface's RGB ramp, which is silent, wrong, and
@@ -248,7 +248,7 @@ public sealed class PsxColourPulseChannels
     }
 
     /// <summary>
-    ///     Mirrors <see cref="PsxGeometryHelpers.ApplyPsxUntexturedBlend" /> for a
+    ///     Mirrors <see cref="PsxGeometryHelpers.ApplyPsxUntexturedBlend(int, Vector4)" /> for a
     ///     colour whose face context is already reduced to a blend rate.
     /// </summary>
     private static Vector4 ApplyBlend(int blendRate, Vector4 color)

@@ -121,16 +121,16 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
-            if (entry.IsZodiacLevel || entry.Thps1PsxLevel is not null)
+            if (entry.IsZodiacLevel || entry.ThpsPsxLevel is not null)
             {
                 if (entry.SourceLifetime is not { } lifetime)
                 {
                     return Diagnostic(DocumentText.Resource("Models.Thumbnail.SourceUnavailable"));
                 }
                 await using var lease = lifetime.AcquireLease();
-                if (entry.Thps1PsxLevel is not null)
-                    return entry.Thps1PsxMenuArtwork is { } artwork
-                        ? new ThumbnailContent(Thps1PsxLevelArtwork.Read(artwork, pixels, token))
+                if (entry.ThpsPsxLevel is not null)
+                    return entry.ThpsPsxMenuArtwork is { } artwork
+                        ? new ThumbnailContent(ThpsPsxLevelArtwork.Read(artwork, pixels, token))
                         : Diagnostic(DocumentText.Resource("Levels.Thumbnail.MissingParkArt"));
                 return new ThumbnailContent(ZodiacLevelRows.MakeThumbnail(entry, pixels, token));
             }
