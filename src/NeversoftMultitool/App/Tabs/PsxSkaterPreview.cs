@@ -24,10 +24,13 @@ internal static class PsxSkaterPreview
             return null;
         }
 
+        var originalClipCount = document.Animations.Count;
         PsxAnimationChannelWriter.PopulatePsxAnimations(document, native.File, 0,
             [(PsxSkaterSelectPose.ClipName, pose)], new PsxAnimationOptions());
         if (!PsxSkaterSceneAdapter.TryAdapt(document, identity, out var scene, out reason, token) || scene is null)
         {
+            // A declined native pose must not change the compatibility model encoded by the caller.
+            document.Animations.RemoveRange(originalClipCount, document.Animations.Count - originalClipCount);
             return null;
         }
 

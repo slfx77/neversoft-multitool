@@ -91,7 +91,7 @@ internal static class GbaS3DAnimatedWriter
         }
 
         var name = ClipName(clipIndex);
-        GbaS3DGeometryWriter.Populate(document, native,
+        GbaS3DGeometryWriter.Populate(document, native, model, basePose,
             targetFrames.Count == 0
                 ? null
                 : new GbaMorphTargets([.. targetFrames], [.. deltas], name));

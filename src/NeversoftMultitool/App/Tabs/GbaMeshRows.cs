@@ -22,7 +22,7 @@ internal static class GbaMeshRows
                     token.ThrowIfCancellationRequested();
                     var kind = MeshTypeDetector.DetectByName(member.Name).Kind;
                     if (kind is not (MeshFileKind.GbaLevel or MeshFileKind.GbaModel)) continue;
-                    if (namedSkatersOnly && (kind != MeshFileKind.GbaModel || member.Size != GbaSkaterModel.CharacterRecordSize))
+                    if (namedSkatersOnly && (kind != MeshFileKind.GbaModel || !IsRosterRecord(member.Size)))
                         continue;
                     var row = TryCreate(new ArchiveAssetSource(archive, member), kind,
                         $"{path}::{member.FullName}", $"{relativeRom}::{member.FullName}");
@@ -32,6 +32,9 @@ internal static class GbaMeshRows
             report();
         }
     }
+
+    internal static bool IsRosterRecord(long size) =>
+        size is GbaSkaterModel.CharacterRecordSize or GbaS3DProRoster.RecordSize;
 
     internal static MeshFileEntry? TryCreate(AssetSource source, MeshFileKind kind, string displayPath, string relativePath)
     {
@@ -44,7 +47,7 @@ internal static class GbaMeshRows
                 (MeshFileKind.GbaModel, GbaSkaterModel.CharacterRecordSize) => GbaSkaterModel.SubObjectCount,
                 (MeshFileKind.GbaModel, GbaThps3RiderModel.DirectoryRecordSize) => 2,
                 (MeshFileKind.GbaModel, GbaThps4RiderModel.DirectoryRecordSize) => GbaThps4RiderModel.MaxParts,
-                (MeshFileKind.GbaModel, GbaS3DModel.HeaderSize) => GbaS3DModel.MaxParts,
+                (MeshFileKind.GbaModel, GbaS3DModel.HeaderSize or GbaS3DProRoster.RecordSize) => GbaS3DModel.MaxParts,
                 _ => 0
             };
             if (count == 0 || !source.CompanionExists(GbaLevelCarver.RomEntryName)) return null;

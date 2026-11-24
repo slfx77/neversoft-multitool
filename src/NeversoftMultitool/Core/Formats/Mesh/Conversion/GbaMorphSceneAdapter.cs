@@ -6,7 +6,7 @@ using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Maps complete THPS2 skater and THPS3 rider rest geometry and morph clips to Shared.</summary>
+/// <summary>Maps cartridge skater rest poses and morph clips into the Shared preview scene.</summary>
 /// <remarks>The existing parser supplies part masks, outfit colors, corner-expanded target deltas and clip keys.
 /// Positions and target deltas already use the selected writer's right-handed (x,z,-y) times-two
 /// normalization. Triangle indices retain the original document order, as the existing GLB writer does.
@@ -53,20 +53,23 @@ internal static class GbaMorphSceneAdapter
 
         var original = document.Animations[0];
         var channel = original.MorphChannel!;
-        var isThps3Rider = document.NativeSource is GbaThps3RiderNativeSource;
         var sourceMesh = document.Meshes[0];
         var primitives = CopyPrimitives(sourceMesh, cancellationToken);
         var materials = CopyMaterials(document, cancellationToken);
         List<SceneImage>? images = null;
         List<SceneSampler>? samplers = null;
-        if (isThps3Rider)
+        if (document.Textures.Count > 0)
         {
             (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, includeSamplers: true,
                 token: cancellationToken);
         }
-        var ticksPerSecond = isThps3Rider
-            ? GbaThps3RiderAnimatedWriter.TicksPerSecond : GbaAnimatedModelWriter.TicksPerSecond;
-        var timingEvidence = isThps3Rider
+        var ticksPerSecond = document.NativeSource switch
+        {
+            GbaS3DNativeSource => GbaS3DAnimatedWriter.FramesPerSecond,
+            GbaThps3RiderNativeSource => GbaThps3RiderAnimatedWriter.TicksPerSecond,
+            _ => GbaAnimatedModelWriter.TicksPerSecond
+        };
+        var timingEvidence = document.NativeSource is GbaThps3RiderNativeSource
             ? "Retains NMT's existing THPS3 GBA tick/60 seconds and LINEAR export/preview policy; the engine clock and interpolation are unverified."
             : "Retains NMT's existing 60 Hz, LINEAR GBA preview/export policy; the engine clock is unverified.";
         var timing = new SceneAnimationTiming(ticksPerSecond, provenance: SceneValueProvenance.Assumed,
@@ -152,9 +155,9 @@ internal static class GbaMorphSceneAdapter
     private static string? UnsupportedDocumentReason(ModelDocument document, bool restOnly = false)
     {
         if (document.SourceKind != ModelSourceKind.GbaModel ||
-            document.NativeSource is not (GbaThps3RiderNativeSource or GbaModelNativeSource))
+            document.NativeSource is not (GbaThps3RiderNativeSource or GbaModelNativeSource or GbaS3DNativeSource { Pro: not null }))
         {
-            return "Native GBA preview requires the original THPS2 skater or THPS3 rider source.";
+            return "Native GBA preview requires a supported original character record.";
         }
         if (document.Scenes.Count != 1 || document.Nodes.Count != 1 || document.Meshes.Count != 1 ||
             document.Scenes[0].RootNodeIndices.Count != 1 || document.Scenes[0].RootNodeIndices[0] != 0 ||
@@ -195,20 +198,20 @@ internal static class GbaMorphSceneAdapter
     /// <returns>An explicit compatibility reason, or null when every original material is represented.</returns>
     private static string? UnsupportedMaterialReason(ModelDocument document, CancellationToken token)
     {
-        var isThps3Rider = document.NativeSource is GbaThps3RiderNativeSource;
-        if (isThps3Rider && (document.Textures.Count != 1 ||
+        var usesRiderPage = document.NativeSource is GbaThps3RiderNativeSource or GbaS3DNativeSource;
+        if (usesRiderPage && (document.Textures.Count != 1 ||
             document.Textures[0].PngBytes is not { Length: > 0 } ||
             document.Textures[0].NativePspMipLevels is not null ||
             document.Textures[0].WrapU != ModelTextureWrap.ClampToEdge ||
             document.Textures[0].WrapV != ModelTextureWrap.ClampToEdge))
         {
-            return "THPS3 native rider preview requires its complete prepared clamp-to-edge page without native mip extensions.";
+            return "Native rider preview requires its complete prepared clamp-to-edge page without native mip extensions.";
         }
         foreach (var material in document.Materials)
         {
             token.ThrowIfCancellationRequested();
-            var unsupportedTexture = isThps3Rider ? material.TextureIndex != 0 : material.TextureIndex is not null;
-            var unsupportedAlpha = isThps3Rider
+            var unsupportedTexture = usesRiderPage ? material.TextureIndex != 0 : material.TextureIndex is not null;
+            var unsupportedAlpha = usesRiderPage
                 ? material.AlphaMode is not (ModelAlphaMode.Opaque or ModelAlphaMode.Mask)
                 : material.AlphaMode != ModelAlphaMode.Opaque;
             if (!material.Unlit || unsupportedTexture || unsupportedAlpha ||
@@ -244,7 +247,7 @@ internal static class GbaMorphSceneAdapter
                 token.ThrowIfCancellationRequested();
                 if (vertex.PsxPacketColor is not null || vertex.PsxPrimitiveFlags != Vector3.Zero ||
                     vertex.TextureWibble is not null || vertex.ColourPulseChannel != 0 ||
-                    ((restOnly || document.NativeSource is GbaThps3RiderNativeSource) && vertex.PsxDynamicLighting is not null))
+                    ((restOnly || document.NativeSource is not GbaModelNativeSource) && vertex.PsxDynamicLighting is not null))
                 {
                     return "GBA vertex rendering extensions retain compatibility.";
                 }
@@ -301,6 +304,8 @@ internal static class GbaMorphSceneAdapter
     /// <summary>Identifies the prepared rest geometry and its original appearance.</summary>
     private static string RestSourceExtras(ModelNativeSource native, bool inspectionLight)
     {
+        if (native is GbaS3DNativeSource { Pro: { } pro })
+            return ProSourceExtras(pro.Index, clipIndex: null);
         if (native is GbaModelNativeSource skater)
         {
             return SceneJson.Serialize(new JsonObject
@@ -328,6 +333,8 @@ internal static class GbaMorphSceneAdapter
     /// <returns>Owned JSON identifying normalization and any explicitly selected appearance policy.</returns>
     private static string SourceExtras(ModelNativeSource native, int clipIndex)
     {
+        if (native is GbaS3DNativeSource { Pro: { } pro })
+            return ProSourceExtras(pro.Index, clipIndex);
         if (native is GbaModelNativeSource skater)
         {
             return SceneJson.Serialize(new JsonObject
@@ -345,6 +352,19 @@ internal static class GbaMorphSceneAdapter
             ["neversoftGbaTexturePolicy"] = GbaThps3RiderGeometryWriter.TexturePolicy,
             ["neversoftGbaCoordinatePolicy"] = CoordinatePolicy
         });
+    }
+
+    private static string ProSourceExtras(int proIndex, int? clipIndex)
+    {
+        var data = new JsonObject
+        {
+            ["neversoftGbaSourceFamily"] = "s3d-v11-pro",
+            ["neversoftGbaCharacterIndex"] = proIndex,
+            ["neversoftGbaCoordinatePolicy"] = CoordinatePolicy
+        };
+        if (clipIndex is int clip) data["neversoftGbaClipIndex"] = clip;
+        else data["neversoftGbaFrameIndex"] = 0;
+        return SceneJson.Serialize(data);
     }
 
     /// <summary>Copies original vertex components in their exact corner order without smoothing or welding.</summary>

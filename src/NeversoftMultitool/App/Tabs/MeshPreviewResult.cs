@@ -34,6 +34,8 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// <summary>Owned original parser output retained only when compatibility or capture may need a lazy GLB.</summary>
     public ModelDocument? SourceDocument { get; init; }
 
+    internal GbaSkaterPortrait? GbaPortrait => GbaSkaterPortrait.FromSource(SourceDocument?.NativeSource);
+
     /// <summary>These skater and PS1 model adapters present their front along positive Z.</summary>
     public bool FacesPositiveZ => SourceDocument?.NativeSource is GbaModelNativeSource or PsxNativeSource { File.Version: 4 } ||
         SharedScene is { } scene && DffPs2SkinSceneAdapter.UsesNativeRoute(scene);

@@ -2554,30 +2554,14 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var elevation = (float)RenderElevationBox.Value;
         var objectReview = ObjectReviewCheckbox.IsChecked == true;
 
-        if (checkedEntries.Count > 1)
-        {
-            var selectedSkaterState = selectedEntry is { IsThps3Skater: true } && checkedEntries.Contains(selectedEntry)
-                ? _preview?.GetRosterPngState(selectedEntry) : null;
-            var outputDir = await status.PickFolderAsync();
-            if (_disposed || outputDir == null)
-            {
-                return;
-            }
-
-            await _batchRunner.RenderPngBatchAsync(
-                checkedEntries, outputDir, size, azimuth, elevation, objectReview,
-                WorldzoneTimeOfDay.Day, 1f,
-                selectedEntry, visibilityOverrides,
-                includeLevelObjects: true, selectedSkaterState: selectedSkaterState);
-            return;
-        }
-
+        var checkedBatch = checkedEntries.Count > 1;
         MeshNativePngCaptureSource? nativeSource = null;
         try
         {
-            if (!selectedNeedsExportRebuild && selectedEntry is not null && _preview is not null)
+            if (!selectedNeedsExportRebuild && selectedEntry is not null && _preview is not null &&
+                (!checkedBatch || checkedEntries.Contains(selectedEntry)))
             {
-                _preview.TryAcquireNativePngSource(selectedEntry, selectedStem, out nativeSource);
+                _preview.TryAcquireNativePngSource(selectedEntry, selectedStem, out nativeSource, skaterOnly: checkedBatch);
             }
         }
         catch (Exception error)
@@ -2590,6 +2574,21 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                 status.SetStatusResource("Status.ModelCapturePreparationFailed", error.Message);
             }
             return;
+        }
+        if (checkedBatch)
+        {
+            if (nativeSource is null) await RenderCheckedAsync(null);
+            else await MeshPendingNativeCapture.RunAsync(nativeSource, RenderCheckedAsync);
+            return;
+
+            async Task RenderCheckedAsync(MeshPendingNativeCapture? actor)
+            {
+                var outputDir = await status.PickFolderAsync();
+                if (_disposed || outputDir == null) return;
+                await _batchRunner.RenderPngBatchAsync(checkedEntries, outputDir, size, azimuth, elevation, objectReview,
+                    WorldzoneTimeOfDay.Day, 1f, selectedEntry, visibilityOverrides, includeLevelObjects: true,
+                    selectedActor: actor);
+            }
         }
         if (nativeSource is not null)
         {

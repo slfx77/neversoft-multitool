@@ -136,8 +136,7 @@ internal static class MeshNativeRenderService
 
     /// <summary>Prepares the original selected row, including its retained archive occurrence and gameplay outfit.</summary>
     private static async Task<MeshNativePngCaptureSource> PrepareEntryAsync(MeshFileEntry entry,
-        Func<MediaInputLease> acquireSourceLease, MeshRenderOptions options, CancellationToken cancellationToken,
-        SceneCaptureState? presentedState = null)
+        Func<MediaInputLease> acquireSourceLease, MeshRenderOptions options, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var placedDdm = entry.HasPlacedPsxCompanion && MeshTypeDetector.DetectByName(entry.Source.EntryName).Kind == MeshFileKind.Ddm;
@@ -154,7 +153,13 @@ internal static class MeshNativeRenderService
                 encodeCompatibility: false, preferNativeWorld: placedDdm, texturePath: options.TexturePath,
                 ddxPath: options.DdxPath, ddmTexturePath: options.DdmTexturePath,
                 gbaInspectionLight: options.ObjectReview ? MeshPreviewLighting.SkaterKey : null, cancellationToken: cancellationToken);
-        var sourceCoordinates = placedDdm && result.NativeWorldCandidate;
+        return await CreateCaptureAsync(entry, result, acquireSourceLease, options, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<MeshNativePngCaptureSource> CreateCaptureAsync(MeshFileEntry entry, MeshPreviewResult result,
+        Func<MediaInputLease> acquireSourceLease, MeshRenderOptions options, CancellationToken cancellationToken)
+    {
+        var sourceCoordinates = result.NativeWorldCandidate;
         var scene = sourceCoordinates
             ? await ComposePlacedSceneAsync(result, entry, acquireSourceLease, cancellationToken).ConfigureAwait(false)
             : result.SharedScene;
@@ -186,7 +191,7 @@ internal static class MeshNativeRenderService
         var clipTime = hasDffPose
             ? options.ResolveDffPoseTime(scene.Animations.Count == 1 ? scene.Animations[0].DurationSeconds : null)
             : result.HasPsxCharacterSelectPose ? PsxSkaterSelectPose.SampleTimeSeconds : 0;
-        var state = presentedState ?? new SceneCaptureState(scene.DefaultSceneIndex, options.Size, options.Size,
+        var state = new SceneCaptureState(scene.DefaultSceneIndex, options.Size, options.Size,
             appearance.Camera, appearance.Lens, appearance.Background, appearance.LightDirection,
             appearance.Ambient, appearance.LightIntensity, false,
             hasDffPose || result.HasPsxCharacterSelectPose ? 0 : null, clipTime, 0);
@@ -202,32 +207,21 @@ internal static class MeshNativeRenderService
             preparedSkater: result.HasPsxCharacterSelectPose ? result : null)
         {
             LightFromCamera = result.HasPsxCharacterSelectPose || DffPs2SkinSceneAdapter.UsesNativeRoute(scene),
-            GbaPortrait = (result.SourceDocument?.NativeSource as GbaModelNativeSource)?.Portrait
+            GbaPortrait = result.GbaPortrait
         };
     }
 
-    /// <summary>Renders a GUI roster row from the retained install or archive, optionally at its displayed sample.</summary>
-    internal static async Task RenderSkaterEntryAsync(MeshFileEntry entry, string outputDirectory,
-        string stem, int size, float? azimuth, float elevation, bool objectReview, SceneCaptureState? presentedState,
-        Action<string> onPublished, CancellationToken token)
+    /// <summary>Captures the admitted skater from the document already prepared for this checked row.</summary>
+    internal static Task<MeshNativePngCaptureSource> PrepareCheckedSkaterAsync(MeshFileEntry entry, MeshPreviewResult result,
+        int size, float? azimuth, float elevation, bool objectReview, CancellationToken token)
     {
-        var source = await PrepareSkaterEntryAsync(entry, size, azimuth, elevation, objectReview, presentedState, token)
-            .ConfigureAwait(false);
-        await MeshNativePngRenderer.RenderOwnedAsync(source, outputDirectory, stem, size, azimuth,
-            elevation, objectReview, onPublished, token).ConfigureAwait(false);
-    }
-
-    /// <summary>Builds a checked named actor with the same original outfit, idle and native program as Models.</summary>
-    internal static Task<MeshNativePngCaptureSource> PrepareSkaterEntryAsync(MeshFileEntry entry, int size,
-        float? azimuth, float elevation, bool objectReview, SceneCaptureState? presentedState, CancellationToken token)
-    {
-        if (!entry.IsThps3Skater || entry.SourceLifetime is null)
+        if (entry.IsThps3Skater && entry.SourceLifetime is null)
             throw new InvalidOperationException("A retained skater roster row is required.");
         var options = new MeshRenderOptions(entry.Source.DisplayName, null, size, azimuth, elevation,
             objectReview ? "object-review" : null, null, null, null) { SkaterId = entry.Thps3SkaterId };
         // The GUI export workflow already holds the original scan lease through the picker, every render, and
         // native retirement. The document owns its decoded arrays; a later scan cannot supply this row's inputs.
-        return PrepareEntryAsync(entry, static () => MediaInputLease.Own(), options, token, presentedState);
+        return CreateCaptureAsync(entry, result, static () => MediaInputLease.Own(), options, token);
     }
 
     /// <summary>Parses an explicitly selected original clip and uses the GUI's exact DFF animation adapter.</summary>

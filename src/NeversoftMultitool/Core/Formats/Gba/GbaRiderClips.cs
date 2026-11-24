@@ -95,7 +95,12 @@ public static class GbaRiderClips
     /// </summary>
     private static GbaS3DModel.ModelInfo? TryFindS3DModel(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record)
     {
-        // FindModels needs the array; the span here is always over one.
+        if (record.Length == GbaS3DProRoster.RecordSize)
+        {
+            var pro = GbaS3DProRoster.TryResolve(rom, record);
+            return pro is null ? null : GbaS3DModel.TryReadAt(rom.ToArray(), pro.ModelOffset);
+        }
+
         var models = GbaS3DModel.FindModels(rom.ToArray());
         if (models.Count == 0)
         {

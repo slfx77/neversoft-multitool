@@ -7,7 +7,6 @@ using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Rendering;
 using Slfx77.Multitool.Core.Operations;
-using Slfx77.Multitool.Core.Presentation;
 
 namespace NeversoftMultitool;
 
@@ -312,11 +311,11 @@ internal sealed class MeshConverterTabBatchRunner(
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
         bool includeLevelObjects = true,
         bool includeCollisionOverlay = false,
-        SceneCaptureState? selectedSkaterState = null)
+        MeshPendingNativeCapture? selectedActor = null)
     {
         await RenderBatchAsync(entries, outputDir, size, azimuth, elevation, objectReview, null,
             worldzoneTimeOfDay, worldzoneScale, visibilityEntry, visibilityOverrides,
-            includeLevelObjects, includeCollisionOverlay, selectedSkaterState);
+            includeLevelObjects, includeCollisionOverlay, selectedActor);
     }
 
     /// <summary>Renders one already-built GLB (the loaded preview) to PNG(s).</summary>
@@ -409,33 +408,46 @@ internal sealed class MeshConverterTabBatchRunner(
         bool includeCollisionOverlay = false)
     {
         var skeletonSelection = entry.XbxSkeletonSelection;
-        if (entry.IsThps3Skater)
-        {
-            await RenderSingleAsync("Progress.MeshRenderingPng", "Status.MeshRenderFailed", "Status.MeshRenderCanceled",
-                "Status.MeshPng", (token, published) => MeshNativeRenderService.RenderSkaterEntryAsync(entry, outputDir,
-                    stem, size, azimuth, elevation, objectReview, null, published, token),
-                (operation, result) => TrySetPngSuccessStatus(operation, result, outputDir));
-            return;
-        }
         await RenderSingleAsync("Progress.MeshRenderingPng", "Status.MeshRenderFailed", "Status.MeshRenderCanceled",
-            "Status.MeshPng", (token, onPublished) =>
+            "Status.MeshPng", async (token, onPublished) =>
             {
-                var (glb, _) = MeshConverterTabFileConverter.ConvertToGlbBytes(
-                    entry,
-                    worldzoneTimeOfDay,
-                    worldzoneScale,
-                    visibilityOverrides,
-                    includeLevelObjects,
-                    skeletonSelection,
-                    includeCollisionOverlay,
-                    token);
-                if (glb == null || glb.Length == 0)
-                {
+                if (!await RenderEntryPngAsync(entry, outputDir, stem, size, azimuth, elevation, objectReview,
+                    worldzoneTimeOfDay, worldzoneScale, visibilityOverrides, includeLevelObjects,
+                    skeletonSelection, includeCollisionOverlay, null, onPublished, token).ConfigureAwait(false))
                     throw new InvalidOperationException("The selected mesh produced no geometry.");
-                }
-
-                RenderGlbToPngs(glb, outputDir, stem, size, azimuth ?? -90f, elevation, objectReview, onPublished, token);
             }, (operation, result) => TrySetPngSuccessStatus(operation, result, outputDir));
+    }
+
+    private static async Task<bool> RenderEntryPngAsync(MeshFileEntry entry, string directory, string stem, int size,
+        float? azimuth, float elevation, bool objectReview, WorldzoneTimeOfDay timeOfDay, float worldScale,
+        IReadOnlyDictionary<string, bool>? visibility, bool includeLevelObjects, XbxSkeletonSelection? skeleton,
+        bool includeCollision, MeshPendingNativeCapture? selectedActor, Action<string> onPublished, CancellationToken token)
+    {
+        MeshNativePngCaptureSource native;
+        if (selectedActor is not null)
+        {
+            Directory.CreateDirectory(directory);
+            native = selectedActor.Take();
+        }
+        else
+        {
+            var result = MeshConverterTabFileConverter.PreparePreview(entry, timeOfDay, worldScale, visibility,
+                includeLevelObjects, skeleton, includeCollision, encodeCompatibility: !entry.IsThps3Skater,
+                gbaInspectionLight: MeshPreviewLighting.SkaterKey, cancellationToken: token, skaterPngOnly: true);
+            if (result.SharedScene is null && !entry.IsThps3Skater)
+            {
+                if (result.GlbBytes is not { Length: > 0 } bytes) return false;
+                Directory.CreateDirectory(directory);
+                RenderGlbToPngs(bytes, directory, stem, size, azimuth ?? -90f, elevation, objectReview, onPublished, token);
+                return true;
+            }
+            Directory.CreateDirectory(directory);
+            native = await MeshNativeRenderService.PrepareCheckedSkaterAsync(entry, result, size, azimuth, elevation,
+                objectReview, token).ConfigureAwait(false);
+        }
+        await MeshNativePngRenderer.RenderOwnedAsync(native, directory, stem, size, azimuth, elevation, objectReview,
+            onPublished, token).ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>
@@ -475,8 +487,7 @@ internal sealed class MeshConverterTabBatchRunner(
     /// <param name="visibilityOverrides">The existing captured visibility choices.</param>
     /// <param name="includeLevelObjects">Whether supported companion placements are included.</param>
     /// <param name="includeCollisionOverlay">Whether existing collision overlays are included.</param>
-    /// <param name="selectedSkaterState">The selected native skater's acknowledged PNG pose.</param>
-    /// <param name="selectedActor">The selected skater's retained original scene for animated capture.</param>
+    /// <param name="selectedActor">The selected skater's retained scene and acknowledged pose.</param>
     /// <returns>Completion after the worker and terminal result presentation drain.</returns>
     /// <remarks>The admitted outer workflow retains sources and failed-input cleanup. Individual renderer calls
     /// remain synchronous and noncancelable; Shared checks cancellation at the existing input boundaries.</remarks>
@@ -484,7 +495,7 @@ internal sealed class MeshConverterTabBatchRunner(
         float? azimuth, float elevation, bool objectReview, int? gifFramesPerSecond,
         WorldzoneTimeOfDay worldzoneTimeOfDay, float worldzoneScale, MeshFileEntry? visibilityEntry,
         IReadOnlyDictionary<string, bool>? visibilityOverrides, bool includeLevelObjects, bool includeCollisionOverlay,
-        SceneCaptureState? selectedSkaterState = null, MeshPendingNativeCapture? selectedActor = null)
+        MeshPendingNativeCapture? selectedActor = null)
     {
         var inputFailure = captureInputFailure();
         entries = entries.ToArray();
@@ -506,50 +517,39 @@ internal sealed class MeshConverterTabBatchRunner(
                 var entry = entries[entryIndex];
                 var planned = outputPlan?[entryIndex];
                 var stem = planned?.Stem ?? MeshConverterTabFileScanner.StripCompoundExtension(entry.FileName);
+                var captured = ReferenceEquals(entry, visibilityEntry) ? selectedActor : null;
+                if (gifFramesPerSecond is not { } fps)
+                {
+                    await RenderEntryPngAsync(entry, Path.Combine(outputDir, planned?.Subdirectory ?? ""), stem,
+                        size, azimuth, elevation, objectReview, worldzoneTimeOfDay, worldzoneScale,
+                        ReferenceEquals(entry, visibilityEntry) ? visibilityOverrides : null, includeLevelObjects,
+                        skeletons[entry], includeCollisionOverlay, captured, onPublished, cancellationToken).ConfigureAwait(false);
+                    return;
+                }
                 if (entry.IsThps3Skater)
                 {
                     var directory = GetPlannedOutputDirectory(outputDir, planned?.Subdirectory ?? "");
-                    if (gifFramesPerSecond is { } actorFps)
-                    {
-                        var outputPath = Path.Combine(directory, stem + ".gif");
-                        var actor = selectedActor is not null && ReferenceEquals(entry, visibilityEntry)
-                            ? selectedActor.Take()
-                            : await MeshNativeRenderService.PrepareSkaterEntryAsync(entry, size, azimuth, elevation,
-                                false, null, cancellationToken).ConfigureAwait(false);
-                        await MeshNativeGifRenderer.RenderOwnedAsync(actor, outputPath, size, actorFps, azimuth,
-                            elevation, onPublished, cancellationToken).ConfigureAwait(false);
-                        return;
-                    }
-                    await MeshNativeRenderService.RenderSkaterEntryAsync(entry, directory, stem, size, azimuth, elevation,
-                        objectReview, ReferenceEquals(entry, visibilityEntry) ? selectedSkaterState : null,
-                        onPublished, cancellationToken).ConfigureAwait(false);
+                    var actor = captured?.Take() ?? await MeshNativeRenderService.PrepareCheckedSkaterAsync(entry,
+                        MeshConverterTabFileConverter.PreparePreview(entry, encodeCompatibility: false,
+                            cancellationToken: cancellationToken), size, azimuth, elevation, false, cancellationToken).ConfigureAwait(false);
+                    await MeshNativeGifRenderer.RenderOwnedAsync(actor, Path.Combine(directory, stem + ".gif"), size,
+                        fps, azimuth, elevation, onPublished, cancellationToken).ConfigureAwait(false);
                     return;
                 }
                 var (glb, _) = MeshConverterTabFileConverter.ConvertToGlbBytes(entry, worldzoneTimeOfDay,
                     worldzoneScale, ReferenceEquals(entry, visibilityEntry) ? visibilityOverrides : null,
                     includeLevelObjects, skeletons[entry], includeCollisionOverlay, cancellationToken);
-                if (glb is null || glb.Length == 0 || gifFramesPerSecond.HasValue && !GlbHasAnimations(glb))
+                if (glb is null || glb.Length == 0 || !GlbHasAnimations(glb))
                 {
                     return;
                 }
                 var entryOutputDir = planned is { } output
                     ? GetPlannedOutputDirectory(outputDir, output.Subdirectory)
                     : outputDir;
-                if (gifFramesPerSecond is { } fps)
-                {
-                    var outputPath = Path.Combine(entryOutputDir, stem + ".gif");
-                    var rendered = RenderGlbToGif(glb, outputPath, size, fps, azimuth ?? -90f, elevation);
-                    // Zero-duration animations return without writing, even when an older file already exists.
-                    if (rendered.Frames > 0)
-                    {
-                        onPublished(outputPath);
-                    }
-                }
-                else
-                {
-                    RenderGlbToPngs(glb, entryOutputDir, stem, size, azimuth ?? -90f, elevation, objectReview,
-                        onPublished, cancellationToken);
-                }
+                var outputPath = Path.Combine(entryOutputDir, stem + ".gif");
+                var rendered = RenderGlbToGif(glb, outputPath, size, fps, azimuth ?? -90f, elevation);
+                // Zero-duration animations return without writing, even when an older file already exists.
+                if (rendered.Frames > 0) onPublished(outputPath);
             }, inputFailure);
             var request = new SequentialOperationRequest<int, MeshRenderItemResult>(Enumerable.Range(0, entries.Count),
                 completed: item =>

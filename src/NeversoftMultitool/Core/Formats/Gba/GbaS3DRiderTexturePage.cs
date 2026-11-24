@@ -36,9 +36,8 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///         <see cref="TryBuildRider" /> takes a pro index. Each cart's tables are
 ///         named by a <see cref="CartProfile" /> selected on the cartridge's game code
 ///         and accepted only when its bases really are the prefix sums of its sizes
-///         and its slot table is all ROM pointers. Decal lists exist in THUG2 and
-///         Sk8land but their fixed-add rule has not been read out, so decals are not
-///         painted here.
+///         and its slot table is all ROM pointers. All 35 retail pro options have
+///         empty decal lists. Options with a separate decal program remain unsupported.
 ///     </para>
 /// </summary>
 public static class GbaS3DRiderTexturePage
@@ -189,7 +188,10 @@ public static class GbaS3DRiderTexturePage
         var record = array + index * OptionRecordBytes;
         var parts = ReadList(rom, ReadU32(rom, record));
         var decals = ReadList(rom, ReadU32(rom, record + 4));
-        return parts == null || decals == null ? null : new OutfitOption(slot, index, parts, decals);
+        return parts == null || decals == null ? null : new OutfitOption(slot, index, parts, decals)
+        {
+            FaceGroupMask = ReadU32(rom, record + 8)
+        };
     }
 
     /// <summary>
@@ -229,18 +231,29 @@ public static class GbaS3DRiderTexturePage
         }
 
         var option = ReadOption(rom, profile, profile.ProSlot, pro);
-        if (option == null)
+        if (option is not { } outfit || outfit.Parts.Count == 0 || outfit.Decals.Count != 0 ||
+            ReadDeckEntry(rom, profile, pro) is not { } deck)
         {
             return null;
         }
 
-        var parts = new List<PartEntry>(option.Value.Parts);
-        if ((ReadDeckEntry(rom, profile, pro) ?? ReadDeckEntry(rom, profile, 0)) is { } deck)
+        var parts = new List<PartEntry>(outfit.Parts) { deck };
+        if (TryBuild(rom, profile, parts) is not { } page || page.Parts.Count != parts.Count)
         {
-            parts.Add(deck);
+            return null;
         }
 
-        return TryBuild(rom, profile, parts);
+        // Sampling uses the resulting shared OBJ palette. On Sk8land a body texel can
+        // cross its own part's colour window into one uploaded by another outfit part.
+        var sizes = Sizes(rom, profile);
+        var uploaded = new bool[256];
+        uploaded[0] = true; // Transparent.
+        foreach (var part in page.Parts)
+        {
+            if (part.Colours.Count != sizes[part.PartId]) return null;
+            Array.Fill(uploaded, true, part.PaletteBase, part.Colours.Count);
+        }
+        return page.Indices.All(index => uploaded[index]) ? page : null;
     }
 
     /// <summary>
@@ -408,5 +421,9 @@ public static class GbaS3DRiderTexturePage
         int Slot,
         int Index,
         IReadOnlyList<PartEntry> Parts,
-        IReadOnlyList<PartEntry> Decals);
+        IReadOnlyList<PartEntry> Decals)
+    {
+        /// <summary>Face groups enabled when this option is included in the outfit.</summary>
+        public uint FaceGroupMask { get; init; }
+    }
 }

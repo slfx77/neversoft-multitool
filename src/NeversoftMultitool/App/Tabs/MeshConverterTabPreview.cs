@@ -152,6 +152,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     /// <param name="expectedEntry">The original selected occurrence captured by the export action.</param>
     /// <param name="name">The already captured output name, retained unchanged if browsing later moves elsewhere.</param>
     /// <param name="source">A new owned capture source, or null when the existing compatibility route is required.</param>
+    /// <param name="skaterOnly">Restricts a checked batch to its supported native skater profiles.</param>
     /// <returns>True only for the same successfully presented static document, scene and native request.</returns>
     /// <exception cref="ArgumentNullException">The expected entry is null.</exception>
     /// <exception cref="ArgumentException">The captured name is null, empty or whitespace.</exception>
@@ -164,25 +165,24 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     ///     arrays, so later preview retirement does not invalidate capture. No native viewport buffers are borrowed.
     /// </remarks>
     internal bool TryAcquireNativePngSource(MeshFileEntry expectedEntry, string name,
-        [NotNullWhen(true)] out MeshNativePngCaptureSource? source)
+        [NotNullWhen(true)] out MeshNativePngCaptureSource? source, bool skaterOnly = false)
     {
         ArgumentNullException.ThrowIfNull(expectedEntry);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         source = null;
         if (!TryGetNativePngState(expectedEntry, out var result, out var state)) return false;
+        if (skaterOnly && !expectedEntry.IsThps3Skater && !result.HasPsxCharacterSelectPose && result.GbaPortrait is null)
+            return false;
         var document = result.SharedScene!;
         source = new MeshNativePngCaptureSource(document, state, name, expectedEntry.SourceLifetime!.AcquireLease,
             result.DrawRouteFactory, colorDomain: result.ColorDomain, animationSource: result.SourceDocument,
             preparedSkater: result.HasPsxCharacterSelectPose ? result : null)
         {
             LightFromCamera = result.HasPsxCharacterSelectPose || DffPs2SkinSceneAdapter.UsesNativeRoute(document),
-            GbaPortrait = (result.SourceDocument?.NativeSource as GbaModelNativeSource)?.Portrait
+            GbaPortrait = result.GbaPortrait
         };
         return true;
     }
-
-    internal SceneCaptureState? GetRosterPngState(MeshFileEntry entry) =>
-        entry.IsThps3Skater && TryGetNativePngState(entry, out _, out var state) ? state : null;
 
     private bool TryGetNativePngState(MeshFileEntry expectedEntry,
         [NotNullWhen(true)] out MeshPreviewResult? prepared, [NotNullWhen(true)] out SceneCaptureState? captured)
@@ -1312,7 +1312,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         try
         {
             var result = prepare(token);
-            var gbaPortrait = (result.SourceDocument?.NativeSource as GbaModelNativeSource)?.Portrait;
+            var gbaPortrait = result.GbaPortrait;
             if (result.OpeningSkaterCamera is null && result.SharedScene is { } scene &&
                 (result.HasPsxCharacterSelectPose || request.Entry.IsThps3Skater || gbaPortrait is not null ||
                     DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene)) &&
