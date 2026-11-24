@@ -66,13 +66,20 @@ public sealed class N64AudioGuiSourceContractTests
     {
         var preview = Method(ReadApp("AudioConverterTabN64Operations.cs"),
             "private static string? ConvertN64Preview(");
+        // The preview consumes the prepared render inside the session's linked lifetime (d16ea7d2).
         AssertBefore(preview, "if (sample.N64Entry is not { IsPlayable: true } entry)",
-            "RequireN64Session(sample.Parent).Render(entry.Id, cancellationToken)");
-        AssertBefore(preview, "cancellationToken.ThrowIfCancellationRequested();", "Guid.NewGuid()");
+            "RequireN64Session(sample.Parent).ConsumePreparedRender(entry.Id, (prepared, token) =>");
+        AssertBefore(preview, "(prepared, token) =>", "Guid.NewGuid()");
+        Assert.Contains("}, cancellationToken);", preview);
         Assert.Contains("N64AudioOutput.ResolveOutputPath(directory, entry.OutputRelativePath)", preview);
         Assert.Contains(
-            "N64AudioOutput.WriteRender(result, output, ProtectedN64Sources(sample.Parent.Source), cancellationToken)",
+            "N64AudioOutput.WritePreparedRender(prepared, output, ProtectedN64Sources(sample.Parent.Source), token)",
             preview);
+        var consume = Method(ReadSource("Core/Formats/Audio/N64RomAudioSession.cs"),
+            "internal void ConsumePreparedRender(");
+        AssertBefore(consume, "using var linked = Link(cancellationToken)", ".PrepareRender(id, linked.Token)");
+        AssertBefore(consume, ".PrepareRender(id, linked.Token)", "linked.Token.ThrowIfCancellationRequested()");
+        AssertBefore(consume, "linked.Token.ThrowIfCancellationRequested()", "consume(prepared, linked.Token)");
         Assert.DoesNotContain("sample.SampleIndex", preview);
         Assert.DoesNotContain("vabSampleRate", preview);
         Assert.DoesNotContain("WavWriter", preview);
@@ -100,9 +107,14 @@ public sealed class N64AudioGuiSourceContractTests
         var batch = Method(output, "internal static AudioConvertResult ExportAll(");
         Assert.Contains("ResolveOutputPath(outputDirectory, entry.OutputRelativePath)", batch);
         Assert.Contains("if (!entry.IsPlayable)", batch);
-        Assert.Contains("session.Render(entry.Id, cancellationToken)", batch);
-        Assert.Contains("Entries = entries", batch);
-        Assert.Contains("UnavailableEntries = unavailable", batch);
+        // Rows stream through the prepared render under the batch job token (d16ea7d2), and the
+        // reports are positional source-generated records (040ab011).
+        Assert.Contains("session.ConsumePreparedRender(entry.Id, (prepared, token) =>", batch);
+        ContainsCode(batch, "SourceSafeOutputFile.WriteTransactionally(destinations[index], sources, write, token), token), jobToken);");
+        ContainsCode(batch, "new N64AudioPendingReport(1, \"inProgress\", FidelityNotice, " +
+            "catalog.Identity, catalog.HasPinnedCueMap, catalog.CueMapUnavailableReason, entries, unavailable)");
+        ContainsCode(batch, "catalog.Identity, catalog.HasPinnedCueMap, catalog.CueMapUnavailableReason, " +
+            "entries, written, unavailable, failures)");
         Assert.Contains("\"catalog.json\"", batch);
         AssertBefore(batch, "sources.RejectAliases(reportPath)", "var written = 0");
         AssertBefore(batch, "sources.RejectAliases(destinations[index])", "var written = 0");
@@ -152,9 +164,12 @@ public sealed class N64AudioGuiSourceContractTests
         AssertBefore(publication, "source.CompleteScan()", "_parentFiles.Add(entry)");
         var finalizer = publication[publication.LastIndexOf("finally", StringComparison.Ordinal)..];
         var unpublished = finalizer[finalizer.IndexOf("if (!published && ReferenceEquals(_source, source))", StringComparison.Ordinal)..];
-        AssertBefore(unpublished, "if (!published && ReferenceEquals(_source, source))", "_retiredSources.Add(source)");
-        AssertBefore(unpublished, "_retiredSources.Add(source)", "await source.DisposeAsync()");
-        AssertBefore(unpublished, "await source.DisposeAsync()", "_retiredSources.Remove(source)");
+        // Unpublished roots queue for Shared's retryable retirement owner (485f5389).
+        AssertBefore(unpublished, "if (!published && ReferenceEquals(_source, source))", "_pendingSourceRetirements.Add(source)");
+        AssertBefore(unpublished, "_pendingSourceRetirements.Add(source)", "var retirement = _retiredSources.Own(source)!;");
+        AssertBefore(unpublished, "var retirement = _retiredSources.Own(source)!;", "_pendingSourceRetirements.Remove(source)");
+        AssertBefore(unpublished, "_pendingSourceRetirements.Remove(source)", "await retirement.DisposeAsync()");
+        Assert.DoesNotContain("source.DisposeAsync()", unpublished);
     }
 
     [Fact]
@@ -172,7 +187,10 @@ public sealed class N64AudioGuiSourceContractTests
         AssertBefore(reset, "await Task.WhenAll(", "_childLoads.Clear()");
         AssertBefore(reset, "await Task.WhenAll(", "_previewCache.Clear()");
         AssertBefore(reset, "await Task.WhenAll(", "await retired.DisposeAsync()");
-        AssertBefore(reset, "await retired.DisposeAsync()", "_retiredSources.Remove(retired)");
+        AssertBefore(reset, "await retired.DisposeAsync()", "_retiredPreviewOwners.Remove(retired)");
+        // Source roots go to Shared's retryable retirement owner only after every reader drained (485f5389).
+        AssertBefore(reset, "_retiredPreviewOwners.Remove(retired)", "_retiredSources.Own(pending[index])");
+        AssertBefore(reset, "_retiredSources.Own(pending[index])", "await _retiredSources.RetryFailedAsync()");
         Assert.Contains("_expandRequestVersion++", reset);
 
         var previewDrain = Method(tab, "private async Task DrainPreviewJobsAsync(");
@@ -241,11 +259,12 @@ public sealed class N64AudioGuiSourceContractTests
         AssertBefore(tracked, "await action()", "completion.TrySetResult()");
         var parent = Method(tab, "private void ShowParentInfo(");
         // ClearPreview surrenders the shared preview's player, so the parent view cannot remain playing.
-        AssertBefore(parent, "ClearPreview()", "PreviewFileNameText.Text");
+        // Live localization (9f457e11) binds the name and notice instead of assigning Text.
+        AssertBefore(parent, "ClearPreview()", "LiveText.SetValue(PreviewFileNameText, TextBlock.TextProperty, parent.FileName)");
         var unavailable = Method(ReadApp("AudioConverterTabN64.cs"), "private void ShowUnavailableSample(");
-        AssertBefore(unavailable, "ClearPreview()", "PreviewFileNameText.Text");
+        AssertBefore(unavailable, "ClearPreview()", "BindSamplePreviewName(sample)");
         Assert.Contains("sample.UnavailableReason", unavailable);
-        Assert.Contains("N64AudioOutput.FidelityNotice", unavailable);
+        Assert.Contains("LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, \"AudioPreview.N64Notice\")", unavailable);
         // ClearPreview, asserted first above, is what surrenders the shared preview's player here.
         Assert.DoesNotContain("StartPlayback", unavailable);
     }
@@ -262,11 +281,12 @@ public sealed class N64AudioGuiSourceContractTests
         AssertBefore(admission, "source.AcquireLease()", "return RunAudioPreviewAsync(item, source, inputLease, generation, autoplayVersion,");
         var preparation = Method(tab, "private async Task RunAudioPreviewAsync(");
         // Shared owns predecessor serialization and the selection token beyond this preparation task.
-        AssertBefore(preparation, "var token = sourceLifetime", "_previewJobs.RunRetainedOnContextAsync(");
-        AssertBefore(preparation, "_previewJobs.RunRetainedOnContextAsync(async selectionToken =>", "if (IsCurrentPreview(item, generation, selectionToken))");
+        // Shared's owning admission (d127011e) takes the lease even when it rejects the work.
+        AssertBefore(preparation, "var token = sourceLifetime", "_previewJobs.RunOwnedRetainedOnContextAsync(");
+        AssertBefore(preparation, "_previewJobs.RunOwnedRetainedOnContextAsync(async selectionToken =>", "if (IsCurrentPreview(item, generation, selectionToken))");
         AssertBefore(preparation, "if (IsCurrentPreview(item, generation, selectionToken))", "await PrepareAudioPreviewAsync(");
-        AssertBefore(preparation, "}, inputLease, sourceLifetime);", "transferred = true;");
-        AssertBefore(preparation, "transferred = true;", "await preparation;");
+        AssertBefore(preparation, "await PrepareAudioPreviewAsync(", "}, inputLease, sourceLifetime);");
+        Assert.DoesNotContain("transferred", preparation);
         var preview = Method(tab, "private async Task PrepareAudioPreviewAsync(");
         Assert.Contains("new AudioPreviewCacheKey(sample, null, vabSampleRate)", preview);
         Assert.DoesNotContain("new AudioPreviewCacheKey(sample.Parent", preview);
@@ -279,7 +299,7 @@ public sealed class N64AudioGuiSourceContractTests
         AssertBefore(input, "cancellationToken.ThrowIfCancellationRequested()", "_previewCache[cacheKey] = cached;");
         AssertBefore(input, "sourceLease = null", "WindowsFirstMediaInput.CreateAsync(");
         Assert.Contains("_waveformCache, cancellationToken", input);
-        AssertBefore(preparation, "if (!transferred)", "await inputLease.DisposeAsync()");
+        Assert.DoesNotContain("inputLease.DisposeAsync()", preparation);
         var current = Between(ReadApp("AudioConverterTabN64.cs"), "private bool IsCurrentPreview(",
             "private void ShowUnavailableSample(");
         Assert.Contains("_sourceReady && _source is { } source && IsCurrent(source) && !token.IsCancellationRequested", current);
@@ -328,7 +348,11 @@ public sealed class N64AudioGuiSourceContractTests
         var constructor = Method(source, "internal AudioConverterTabConversionController()");
         ContainsCode(constructor, "RetainedWorkflowOperation.CreateBatchProjected(AudioSourceInput.GetRetirement, static () => { }, " +
             "static error => ExceptionDispatchInfo.Capture(error).Throw(), CancelCurrent, Messages)");
-        Assert.DoesNotContain("TaskCompletionSource", source);
+        // Only the retryable disposal marker (7cca6bb2) owns a completion; actions stay with Shared.
+        var disposal = Method(source, "public ValueTask DisposeAsync()");
+        var completeDisposal = Method(source, "private async Task CompleteDisposalAsync(");
+        Assert.Contains("new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)", disposal);
+        Assert.DoesNotContain("TaskCompletionSource", source.Replace(disposal, "").Replace(completeDisposal, ""));
         Assert.DoesNotContain("FinishAsync", source);
         Assert.DoesNotContain("_failedInputOwners", source);
         Assert.DoesNotContain("DrainCapturedActionAsync", source);
@@ -362,16 +386,22 @@ public sealed class N64AudioGuiSourceContractTests
         // retains the admitted source before UI callbacks, and retires failed children before that source.
         var retainedSource = ReadSource("../../shared/Multitool.Shared/src/Slfx77.Multitool.Core/Workflows/RetainedWorkflowOperation.cs");
         var tracked = Method(retainedSource, "public Task RunTrackedAsync(");
-        ContainsCode(tracked, "return _operation.RunTrackedAsync(() => RunRetainedAsync(action, acquireSourceLease, tracked: true)");
+        // Shared's cleanup of November 18 (df2a65a5) passes the tracked flag positionally.
+        ContainsCode(tracked, "return _operation.RunTrackedAsync(() => RunRetainedAsync(action, acquireSourceLease, true)");
         AssertBefore(tracked, "_trackedAction = task", "admitted?.Invoke(task)");
         var exclusiveSource = ReadSource("../../shared/Multitool.Shared/src/Slfx77.Multitool.Core/Workflows/ExclusiveWorkflowOperation.cs");
-        var sharedAdmission = Method(exclusiveSource, "public Task RunTrackedAsync(");
-        Assert.Contains("if (_busy) return _activeTask!", sharedAdmission);
-        AssertBefore(sharedAdmission, "_pending.Add(completion.Task)", "CompleteTrackedAsync(action, admitted, completion)");
+        // Shared routes tracked admission through one helper (a25fe2d7); its cleanup (df2a65a5) braced the guard.
+        Assert.Contains("return AdmitTrackedAsync(action, admitted, false);",
+            Method(exclusiveSource, "public Task RunTrackedAsync("));
+        var sharedAdmission = Method(exclusiveSource, "private Task AdmitTrackedAsync(");
+        ContainsCode(sharedAdmission, "if (_busy) { return _activeTask!; }");
+        AssertBefore(sharedAdmission, "_pending.Add(completion.Task)",
+            "CompleteTrackedAsync(action, admitted, completion, retainCompletion)");
         var trackedCompletion = Method(exclusiveSource, "private async Task CompleteTrackedAsync(");
         AssertBefore(trackedCompletion, "admitted?.Invoke(completion.Task)", "await action()");
         var retained = Method(retainedSource, "private async Task RunRetainedAsync(");
-        AssertBefore(retained, "var lease = acquireSourceLease()", "if (tracked) _refresh()");
+        AssertBefore(retained, "var lease = acquireSourceLease()",
+            "if (tracked)\n            {\n                _refresh();\n            }");
         AssertBefore(retained, "var lease = acquireSourceLease()", "await action()");
         AssertBefore(retained, "_captureInputFailure = captureFailure", "await action()");
         AssertBefore(retained, "await action()", "new MediaInputOwner([.. failedInputs, lease])");
@@ -421,12 +451,13 @@ public sealed class N64AudioGuiSourceContractTests
         AssertBefore(drain, "_cancel()", "await ObserveTrackedActionAsync(");
         AssertBefore(drain, "await ObserveTrackedActionAsync(", "await RetryFailedInputsAsync(failures)");
         var observed = Method(retainedSource, "private async Task ObserveTrackedActionAsync(");
-        AssertBefore(observed, "await trackedAction", "if (ReferenceEquals(_trackedAction, trackedAction)) _trackedAction = null");
-        var dispose = Method(source, "public async ValueTask DisposeAsync()");
-        AssertBefore(dispose, "_disposed = true", "_workflow.DisposeAsync().AsTask()");
-        AssertBefore(dispose, "_workflow.DisposeAsync().AsTask()", "await _presenter.DisposeAsync()");
-        AssertBefore(dispose, "await _presenter.DisposeAsync()", "await retirement");
-        Assert.Contains("ThrowRetirementFailures(failures)", dispose);
+        AssertBefore(observed, "await trackedAction",
+            "if (ReferenceEquals(_trackedAction, trackedAction))\n            {\n                _trackedAction = null;");
+        AssertBefore(disposal, "_disposal = completion.Task", "_ = CompleteDisposalAsync(completion)");
+        AssertBefore(disposal, "_disposed = true", "_ = CompleteDisposalAsync(completion)");
+        AssertBefore(completeDisposal, "_workflow.DisposeAsync().AsTask()", "await _presenter.DisposeAsync()");
+        AssertBefore(completeDisposal, "await _presenter.DisposeAsync()", "await retirement");
+        AssertBefore(completeDisposal, "ThrowRetirementFailures(failures)", "completion.TrySetResult()");
 
         var batch = ReadApp("AudioConverterTabConversionBatch.cs");
         Assert.Contains("Action<Exception> CaptureInputFailure", batch);

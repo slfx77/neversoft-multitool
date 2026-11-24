@@ -38,7 +38,7 @@ internal sealed class DdxOrdinaryCompanionFixture : AssetSource, IDisposable
         return Primary;
     }
 
-    /// <summary>Records the exact DDX/LIT requests while preserving missing-companion decisions.</summary>
+    /// <summary>Records the exact DDX/LIT/PSX requests while preserving missing-companion decisions.</summary>
     /// <param name="nameWithExtension">The original requested basename.</param>
     /// <returns>The original DDX array or null for missing content.</returns>
     public override byte[]? TryReadCompanion(string nameWithExtension)
@@ -50,6 +50,8 @@ internal sealed class DdxOrdinaryCompanionFixture : AssetSource, IDisposable
         {
             "sample.ddx" => DictionaryBytes,
             "sample.lit" => null,
+            // The parser reads the optional PSX texture-state companion after lighting (c451c0aa).
+            "sample.psx" => null,
             _ => throw new InvalidOperationException("Unexpected ordinary DDM companion.")
         };
     }

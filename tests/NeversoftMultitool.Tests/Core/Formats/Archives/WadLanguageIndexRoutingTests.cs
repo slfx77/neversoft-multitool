@@ -155,7 +155,8 @@ public sealed class WadLanguageIndexRoutingTests
         Assert.Contains("sourceOwner.BorrowArchive()", archiveScan);
         Assert.DoesNotContain("ArchiveAssetBackend.TryOpen", archiveScan);
         Assert.Contains("string.IsNullOrEmpty(Path.GetExtension(archiveEntry.Name))", archiveScan);
-        Assert.Contains("AudioConverterTabOperations.IsWiiDspAudioData(", archiveScan);
+        // Extensionless archive entries stream through the DSP source probe (2cd4a62b) instead of a byte check.
+        Assert.Contains("admittedDspMetadata = WiiDspAudio.ProbeSource(source, token);", archiveScan);
         Assert.Contains("EntryLeaf(entryPath)", archiveScan);
         Assert.Contains("$\"{current.DisplayPath}::{entryPath}\"", archiveScan);
         var borrowedArchive = Method(ReadSource("Core/Formats/Archives/ExploreSourceLifetime.cs"),
@@ -185,7 +186,8 @@ public sealed class WadLanguageIndexRoutingTests
         Assert.Contains("var output = request.OutputDirectory;", archiveOperation);
         Assert.Contains("case ArchiveExtractionFormat.Wad: WadArchive.ExtractFiles(input, output, progress, cancellationToken)",
             archiveOperation);
-        var audioCli = Method(ReadSource("CLI/AudioCommand.cs"), "internal static int Execute(");
+        // Discovery moved from Execute into ExecuteCore with the captured catalog (a8c316ac).
+        var audioCli = Method(ReadSource("CLI/AudioCommand.cs"), "private static int ExecuteCore(");
         Assert.Contains("Directory.GetFiles(input)", audioCli);
         Assert.DoesNotContain("ArchiveAssetBackend.TryOpen", audioCli);
         Assert.DoesNotContain("SearchOption.AllDirectories", audioCli);

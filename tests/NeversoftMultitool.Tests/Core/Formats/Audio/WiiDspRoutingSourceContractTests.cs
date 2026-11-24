@@ -145,8 +145,9 @@ public sealed class WiiDspRoutingSourceContractTests
     public void GuiAndCliDiscovery_KeepDspBeforeTheCommonVagSourceGate()
     {
         var cli = ReadSource("CLI/AudioCommand.cs");
+        // Discovery moved from Execute into ExecuteCore with the captured catalog (a8c316ac).
         Assert.Contains(".Where(file => IsSupportedHeaderlessAudio(file, cancellationToken))",
-            Method(cli, "internal static int Execute("));
+            Method(cli, "private static int ExecuteCore("));
         var operations = ReadSource("App/Tabs/AudioConverterTabOperations.cs");
         Assert.Contains(".Where(file => IsSupportedHeaderlessAudioFile(file, cancellationToken))",
             Method(operations, "public static List<string> FindAudioFiles("));

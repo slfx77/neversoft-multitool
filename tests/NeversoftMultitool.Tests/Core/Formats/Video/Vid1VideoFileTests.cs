@@ -151,6 +151,9 @@ public sealed class Vid1VideoFileTests(TestPaths paths)
                 HasSpecialCallerGate: true));
         var data = rootChunk.Concat(headChunk).Concat(frameChunk).ToArray();
         const string expectedError = "VID1 frame count mismatch: header declares 2, parsed 1";
+        // The probe indexes frames through the bounded stream (fec7e08e). That index stops as soon as a
+        // frame exceeds the declared count, so it reports either mismatch with one fixed message.
+        const string expectedProbeError = "VID1 frame count does not match its header.";
 
         var success = Vid1VideoFile.TryParse(data, "truncated.vid", out var file, out var error);
 
@@ -169,7 +172,7 @@ public sealed class Vid1VideoFileTests(TestPaths paths)
 
             Assert.False(probeSuccess);
             Assert.Null(probe);
-            Assert.Equal(expectedError, probeError);
+            Assert.Equal(expectedProbeError, probeError);
         }
         finally
         {

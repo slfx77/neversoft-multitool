@@ -74,7 +74,7 @@ public sealed class MeshThumbnailCompanionStreamTests
                 using var exclusive = File.Open(companionPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
                 Assert.Equal(bytes.Length, exclusive.Length);
             }
-            Assert.Equal(ArrayKey(bytes, includeLighting: true), key);
+            Assert.Equal(ArrayKey(bytes, includeParserCompanions: true), key);
             if (first is null)
             {
                 first = key;
@@ -261,7 +261,7 @@ public sealed class MeshThumbnailCompanionStreamTests
         cursor.Dispose();
         if (complete)
         {
-            Assert.Equal(ArrayKey(bytes, includeLighting: false), observed.Complete(Reference, Recipe, 96));
+            Assert.Equal(ArrayKey(bytes, includeParserCompanions: false), observed.Complete(Reference, Recipe, 96));
         }
         else
         {
@@ -289,17 +289,20 @@ public sealed class MeshThumbnailCompanionStreamTests
     }
 
     /// <summary>Uses the existing array companion API as the independent read-shape oracle for the same complete transcript.</summary>
-    /// <param name="bytes">Complete original companion bytes.</param><param name="includeLighting">Includes the parser's ordinary absent-LIT request.</param>
+    /// <param name="bytes">Complete original companion bytes.</param>
+    /// <param name="includeParserCompanions">Includes the parser's ordinary absent-LIT and absent-PSX requests.</param>
     /// <returns>The original array-route key for the same primary, request order, reference and recipe.</returns>
-    private static ThumbnailCacheKey ArrayKey(byte[] bytes, bool includeLighting)
+    private static ThumbnailCacheKey ArrayKey(byte[] bytes, bool includeParserCompanions)
     {
         using var source = new DdxOrdinaryCompanionFixture { DictionaryBytes = bytes };
         using var observed = new MeshThumbnailIdentitySource(source, TestContext.Current.CancellationToken);
         observed.ReadBytes();
         observed.TryReadCompanion("sample.ddx");
-        if (includeLighting)
+        if (includeParserCompanions)
         {
             observed.TryReadCompanion("sample.lit");
+            // The parser asks for the optional PSX texture-state companion after lighting (c451c0aa).
+            observed.TryReadCompanion("sample.psx");
         }
         return Assert.IsType<ThumbnailCacheKey>(observed.Complete(Reference, Recipe, 96));
     }
