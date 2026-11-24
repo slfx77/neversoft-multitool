@@ -27,6 +27,34 @@ Date: 2026-04-21; resolved 2026-08-11
   THPS3 SKA input fixtures live at `tests\TestData\Thps3\Ska\skater_m_*.ska`
   (gitignored — extracted from disc locally).
 
+## Named skater export accuracy
+
+In the US retail PS2 game, `SKATE3/Scripts/bdj_pedscripts.qb` calls
+`Obj_SetGroundOffset 3.1 feet`. In `SLUS_200.13`, command dispatch at
+`0x1C6D88` reaches `0x1C76F0`. The handler stores the numeric argument at
+object offset `+0x4B0`. With the `inches` flag it uses the value directly.
+Otherwise it multiplies by 12.0 (`0x1C7704–0x1C7738`). The renderer applies
+this offset along the object's up axis as a RenderWare frame translation
+(`0x1BEB48–0x1BEB94`). The skater's clump frame takes the object's XYZ world
+position and applies it after the profile scale (`0x1E12C0–0x1E12D8`,
+`0x1E1588–0x1E15A0`). NMT preserves that scale and changes axes at the
+skeleton root. For this skater path, 1 exported world unit represents
+1 inch (25.4 mm). Converting these numeric coordinates to metres requires a
+factor of 0.0254.
+
+A separate readback of Tony Hawk's Blender and GLB exports matched the bind
+positions and UVs of all 8,739 triangle corners in 16 materials. The check
+covered all 33 authored key times and 256 intermediate times across the entire
+1.067-second idle, with a maximum interval of 0.003704 seconds. Against NMT's
+posed vertices, Blender's maximum error was 0.00061852 inches (0.01571 mm)
+on shoe vertex 170 at 0.41111 seconds. GLB's was 0.000038123 inches
+(0.0009683 mm) on shoe vertex 355 at 0.88148 seconds. Evaluating the GLB's
+rotations with Blender's component-linear quaternion interpolation accounted
+for most of the Blender difference at its peak. Tony uses one bind palette.
+A temporary edit of +0.25 to the local X translation key of `bone_15` moved
+its fully weighted hand vertex by 0.25750 inches. The original file was
+preserved. [Source corner sampler](../tools/validation/mesh/sample_thps3_skater_pose.ps1)
+
 ## Implemented
 
 - THPS3 export composition is isolated in `SkaAnimationWriter`; the shared
