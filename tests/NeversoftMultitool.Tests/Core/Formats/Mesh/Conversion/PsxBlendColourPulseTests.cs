@@ -545,6 +545,10 @@ public sealed class PsxBlendColourPulseTests
         Assert.Equal("ShaderNodeVertexColor", report.SubtractiveEmissionSourceType);
         Assert.Contains("frame - 1.0", report.DriverExpression, StringComparison.Ordinal);
 
+        var source = Assert.Single(document.Meshes[0].Primitives);
+        var sourceColors = source.Indices.Select(index => source.Vertices[index].Color)
+            .Select(static color => new[] { color.X, color.Y, color.Z, color.W }).ToList();
+        AssertColorsClose(sourceColors, report.BaseColors, 1e-6f);
         AssertColorsClose(report.BaseColors, report.FrameOneColors, 1e-6f);
         var channels = Assert.Single(document.NativeMetadata.OfType<PsxColourPulseTableMetadata>()).Channels;
         var elapsedAtFrameTwo = (int)Math.Floor(60f / report.EffectiveFramesPerSecond);
