@@ -15,6 +15,8 @@ internal static class Thps4PcLevelManifest
     private static readonly uint LevelKey = QbChecksum.HashLower("level");
     private static readonly uint SkyKey = QbChecksum.HashLower("sky");
     private static readonly uint OuterShellKey = QbChecksum.HashLower("outer_shell");
+    private static readonly uint DisplayNameKey = QbChecksum.HashLower("name");
+    private static readonly uint LoadingScreenKey = QbChecksum.HashLower("loading_screen");
 
     private static StringComparison PathComparison =>
         OperatingSystem.IsWindows()
@@ -51,17 +53,14 @@ internal static class Thps4PcLevelManifest
             return false;
         }
 
-        var manifestPath = FindUniqueChildFile(
-            Path.Combine(dataDirectory, "scripts"), "Levels.qb");
-        if (manifestPath == null)
-        {
-            return false;
-        }
-
+        string? manifestPath;
         QbFile manifest;
         try
         {
-            manifest = QbFile.Parse(manifestPath);
+            manifestPath = FileSystemAssetSource.FindRelativeFile(dataDirectory, "scripts/Levels.qb");
+            if (manifestPath == null) return false;
+            using var input = File.OpenRead(manifestPath);
+            manifest = QbFile.Parse(input, Path.GetFileName(manifestPath));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                                        or ArgumentException or OverflowException)
@@ -75,36 +74,22 @@ internal static class Thps4PcLevelManifest
             return false;
         }
 
-        var authoredLevelPath = FindUniqueScene(levelsDirectory, entry.LevelName);
-        if (authoredLevelPath == null
-            || !Path.GetFullPath(authoredLevelPath).Equals(fullScenePath, PathComparison))
-        {
+        var owner = ResolveEntry(entry, manifestPath, name => FindUniqueScene(levelsDirectory, name));
+        if (owner is null || !Path.GetFullPath(owner.LevelScenePath).Equals(fullScenePath, PathComparison))
             return false;
-        }
-
-        var skyPath = entry.SkyName == null
-            ? null
-            : FindUniqueScene(levelsDirectory, entry.SkyName);
-        if (entry.SkyName != null && skyPath == null)
-        {
-            return false;
-        }
-
-        var shellPath = entry.OuterShellName == null
-            ? null
-            : FindUniqueScene(levelsDirectory, entry.OuterShellName);
-        if (entry.OuterShellName != null && shellPath == null)
-        {
-            return false;
-        }
-
-        resolved = new Resolved(
-            entry,
-            manifestPath,
-            authoredLevelPath,
-            skyPath,
-            shellPath);
+        resolved = owner;
         return true;
+    }
+
+    internal static Resolved? ResolveEntry(Entry entry, string manifestPath, Func<string, string?> findScene)
+    {
+        var main = findScene(entry.LevelName);
+        if (main is null) return null;
+        var sky = entry.SkyName is { } skyName ? findScene(skyName) : null;
+        if (entry.SkyName != null && sky is null) return null;
+        var shell = entry.OuterShellName is { } shellName ? findScene(shellName) : null;
+        return entry.OuterShellName != null && shell is null
+            ? null : new Resolved(entry, manifestPath, main, sky, shell);
     }
 
     /// <summary>
@@ -220,6 +205,8 @@ internal static class Thps4PcLevelManifest
         string? level = null;
         string? sky = null;
         string? shell = null;
+        string? displayName = null;
+        string? loadingScreen = null;
         var depth = 1;
         for (var index = start + 1; index < closedAt; index++)
         {
@@ -251,6 +238,21 @@ internal static class Thps4PcLevelManifest
                 || index + 2 >= closedAt
                 || tokens[index + 1].Type != QbTokenType.Equals)
             {
+                continue;
+            }
+
+            var valueToken = tokens[index + 2];
+            if (token.NameChecksum == DisplayNameKey)
+            {
+                // Duplicated or nonliteral presentation fields cannot name a menu row.
+                displayName = displayName is null && valueToken.Type is (QbTokenType.String or QbTokenType.LocalString)
+                    ? valueToken.StringValue ?? string.Empty : string.Empty;
+                continue;
+            }
+            if (token.NameChecksum == LoadingScreenKey)
+            {
+                loadingScreen = loadingScreen is null && TryReadAssetName(qb, valueToken, out var image)
+                    ? image : string.Empty;
                 continue;
             }
 
@@ -298,7 +300,11 @@ internal static class Thps4PcLevelManifest
             return false;
         }
 
-        entry = new Entry(structureName, level, sky, shell);
+        entry = new Entry(structureName, level, sky, shell)
+        {
+            DisplayName = string.IsNullOrWhiteSpace(displayName) || displayName.Any(char.IsControl) ? null : displayName,
+            LoadingScreen = string.IsNullOrEmpty(loadingScreen) ? null : loadingScreen
+        };
         return true;
     }
 
@@ -420,7 +426,11 @@ internal static class Thps4PcLevelManifest
         string StructureName,
         string LevelName,
         string? SkyName,
-        string? OuterShellName);
+        string? OuterShellName)
+    {
+        internal string? DisplayName { get; init; }
+        internal string? LoadingScreen { get; init; }
+    }
 
     internal sealed record Resolved(
         Entry ManifestEntry,
