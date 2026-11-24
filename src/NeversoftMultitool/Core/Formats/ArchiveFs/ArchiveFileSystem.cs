@@ -62,6 +62,11 @@ public static class ArchiveFileSystem
             return null;
         }
 
+        // The cartridge carver handles its own content admission. Keep the same ROM bytes
+        // for discovery and subsequent member reads, including when opened from a folder.
+        if (Path.GetExtension(path).Equals(".gba", StringComparison.OrdinalIgnoreCase))
+            return TryOpenGbaRom(path);
+
         var type = ArchiveTypeDetector.DetectAssetType(path);
         if (type == null)
         {
@@ -71,11 +76,6 @@ public static class ArchiveFileSystem
         if (type == ArchiveAssetType.N64)
         {
             return TryOpenN64Rom(path);
-        }
-
-        if (type == ArchiveAssetType.Gba)
-        {
-            return TryOpenGbaRom(path);
         }
 
         if (type == ArchiveAssetType.Wad)
@@ -430,8 +430,7 @@ public static class ArchiveFileSystem
     }
 
     /// <summary>
-    ///     .gba open: carve the Vicarious Visions level tree in memory (per-level
-    ///     table records plus the ROM companion the records dereference into).
+    ///     Carves the original level and character records in memory alongside their ROM.
     /// </summary>
     private static CarvedArchiveFileSystem? TryOpenGbaRom(string path)
     {

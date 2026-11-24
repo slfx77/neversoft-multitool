@@ -39,6 +39,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private const string PsxSkaterRecipe = "nmt-psx-v4-skater-select-v1;frame0;portrait;studio;opaque";
     private const string Thps2RosterRecipe = "nmt-gba-thps2-roster-v1;frame0;outfit0;portrait";
     private const string GbaMapRecipe = "nmt-gba-map-v2;surface;default-overlays;isometric";
+    private const string DhjCourseRecipe = "nmt-gba-dhj-course-v2;polygons;palette;nearest-repeat;opening-perspective";
     private const string NdsMapRecipe = "nmt-nds-level-v2;solid-collision-framing;isometric";
     private const string Thps3RestRecipe = "nmt-gba-thps3-native-parser-rest-first-body-deck-row0-choice0-prepared-page-declared-sampler-v4;rest-artwork-not-engine-idle;front:+Z;up:+Y;lower-left;transparent";
     private readonly ApplicationThumbnailCache? _cache;
@@ -215,10 +216,10 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         framePortrait = PsxSkaterPortrait.TryFrame;
                     }
                     var nativeSource = prepared.SourceDocument?.NativeSource;
-                    var isGbaMap = nativeSource is GbaLevelNativeSource;
+                    var isGbaMap = nativeSource is GbaLevelNativeSource or GbaDhjCourseNativeSource;
                     if (isGbaMap)
                     {
-                        recipe = GbaMapRecipe;
+                        recipe = nativeSource is GbaDhjCourseNativeSource ? DhjCourseRecipe : GbaMapRecipe;
                     }
                     if (entry.IsNdsLevel) recipe = NdsMapRecipe;
                     var isThps3Rest = nativeSource is GbaThps3RiderNativeSource;
@@ -253,7 +254,8 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     else key = observed.Complete(reference, recipe, pixels);
                     var colorDomain = prepared.NativeWorldCandidate ? NativeSceneColorDomain.DisplaySrgbOpaque : prepared.ColorDomain;
                     var front = prepared.FacesPositiveZ || isThps3Rest ? Vector3.UnitZ : -Vector3.UnitZ;
-                    var request = CreateRequest(pixels, front, clipTime, framePortrait, isGbaMap, nativeSource as NdsLevelNativeSource,
+                    var request = CreateRequest(pixels, front, clipTime, framePortrait, isGbaMap,
+                        (nativeSource as GbaDhjCourseNativeSource)?.GalleryFrame, nativeSource as NdsLevelNativeSource,
                         colorDomain, prepared.NativeWorldCandidate, schedule?.Digest, textures?.Digest, prepared.DisplayBlends?.Digest,
                         prepared.NativeWorldCandidate ? DdmNativeSceneAdapter.Background(scene) : null);
                     nativePending = true;
@@ -441,6 +443,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <param name="clipTime">Time in the selected original clip, or null for rest geometry.</param>
     /// <param name="framePortrait">Optional camera fitted to the selected character's source geometry.</param>
     /// <param name="isGbaMap">Frames a GBA level overview from above at an isometric angle.</param>
+    /// <param name="courseOpening">Perspective thumbnail of the original polygon course's opening stretch.</param>
     /// <param name="ndsLevel">DS level whose solid collision surfaces can frame the park.</param>
     /// <param name="colorDomain">Target required by the prepared scene's draw route.</param>
     /// <param name="sourceDdm">Whether the source program requires integer D24.</param>
@@ -450,7 +453,8 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <param name="background">Retained authored linear framebuffer clear, or the existing artwork background.</param>
     /// <returns>A square model-artwork request framed at the sampled pose.</returns>
     private static NativeSceneCaptureRequest CreateRequest(int pixels, Vector3 front, double? clipTime,
-        TryFramePortrait? framePortrait, bool isGbaMap, NdsLevelNativeSource? ndsLevel, NativeSceneColorDomain colorDomain, bool sourceDdm,
+        TryFramePortrait? framePortrait, bool isGbaMap, GbaDhjCourseGalleryFrame? courseOpening,
+        NdsLevelNativeSource? ndsLevel, NativeSceneColorDomain colorDomain, bool sourceDdm,
         string? scheduleDigest, string? textureDigest, string? displayBlendsDigest, Vector3? background)
     {
         CameraFrame? skaterFrame = null;
@@ -487,6 +491,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                 {
                     throw new InvalidDataException("The model has no frameable geometry.");
                 }
+                if (courseOpening is not null) return courseOpening.Create(bounds, aspect);
                 if (isGbaMap || ndsLevel is not null)
                 {
                     return CameraFraming.Orthographic(bounds, Vector3.One, Vector3.UnitY, aspect, .01);

@@ -15,6 +15,13 @@ internal static class NativeRenderMetadataJson
 
         switch (metadata)
         {
+            case GbaDhjCourseMaterialMetadata course:
+                result["courseIndex"] = course.Course;
+                result[course.Flat ? "paletteIndex" : "texturePage"] = course.Index;
+                result["romDataOffset"] = course.DataOffset;
+                if (course.PaletteWord is { } word) result["paletteBgr555"] = word;
+                result["faceMaterialWords"] = course.MaterialWords;
+                break;
             case Ps2GsRenderMetadata ps2:
                 result["alpha"] = ps2.Alpha;
                 result["test"] = ps2.Test;

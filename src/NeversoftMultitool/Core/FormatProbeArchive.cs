@@ -55,12 +55,12 @@ internal static class FormatProbeArchive
                     FormatProbe.FormatSupport.Unsupported,
                     "GOB",
                     "No companion .gfc index, or it does not describe this file"),
-            ".gba" => GbaLevelCarver.IsVvLevelRom(filePath)
-                ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "GBA ROM (VV levels)")
+            ".gba" => GbaLevelCarver.ClassifyRom(filePath) is { } gbaFormat
+                ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, gbaFormat)
                 : new FormatProbe.FormatProbeResult(
                     FormatProbe.FormatSupport.Unsupported,
                     "GBA ROM",
-                    "No supported Vicarious Visions GBA level table found"),
+                    "No supported GBA course or level table found"),
             _ => new FormatProbe.FormatProbeResult(
                 FormatProbe.FormatSupport.Unsupported,
                 "Unknown",

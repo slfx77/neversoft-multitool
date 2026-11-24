@@ -140,16 +140,7 @@ public sealed class MeshInfoCommandTests(TestPaths paths)
             await File.WriteAllBytesAsync(path, record, token);
             await File.WriteAllBytesAsync(Path.Combine(directory.FullName, GbaLevelCarver.RomEntryName), rom, token);
 
-            // Launch the application with its own trim-compatible runtime settings.
-            // In-process invocation inherits the test runner's reflection-enabled JSON configuration.
-            var command = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
-            {
-                ArgumentList = { typeof(Program).Assembly.Location, "mesh", "info", path, "--json" },
-                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
-            };
-            var result = await MediaProcessRunner.RunAsync(command, new MediaProcessOptions(maximumStandardOutputBytes: 1024 * 1024), token);
-            Assert.True(!result.StandardOutput.IsEmpty, result.StandardError);
-            using var info = JsonDocument.Parse(result.StandardOutput);
+            using var info = await RunInfoExecutable(path, token);
             var park = info.RootElement;
             Assert.Equal("Completed", park.GetProperty("status").GetString());
             Assert.Equal("GBA", park.GetProperty("format").GetString());
@@ -169,6 +160,68 @@ public sealed class MeshInfoCommandTests(TestPaths paths)
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    [CorpusFact]
+    public async Task RetailDownhillJamCourseInfoReportsAuthoredGeometryAndRejectsAnUnlistedHeader()
+    {
+        var romPath = paths.FindSampleFile("Tony Hawk's Downhill Jam (2006-10-24, GBA - Final)", "Tony Hawk's Downhill Jam (USA).gba");
+        Assert.SkipWhen(romPath is null, "The original Downhill Jam GBA cartridge is unavailable.");
+        var directory = Directory.CreateTempSubdirectory("nmt-dhj-park-");
+        try
+        {
+            var token = TestContext.Current.CancellationToken;
+            var rom = await File.ReadAllBytesAsync(romPath, token);
+            var header = rom.AsMemory(0x998BA4, GbaDhjCourse.HeaderSize).ToArray();
+            var path = Path.Combine(directory.FullName, "renamed.bin");
+            var companion = Path.Combine(directory.FullName, GbaLevelCarver.RomEntryName);
+            await File.WriteAllBytesAsync(path, header, token);
+            await File.WriteAllBytesAsync(companion, rom, token);
+
+            using var info = await RunInfoExecutable(path, token);
+            var course = info.RootElement;
+            Assert.Equal("Completed", course.GetProperty("status").GetString());
+            Assert.Equal("Course 00", course.GetProperty("name").GetString());
+            Assert.Equal(11_761, course.GetProperty("vertices").GetInt32());
+            Assert.Equal(14_180, course.GetProperty("faces").GetInt32());
+            Assert.Equal(11, course.GetProperty("textures").GetArrayLength());
+            Assert.Contains("138 placed objects", course.GetProperty("coverage").GetProperty("evidence").GetString(), StringComparison.Ordinal);
+
+            // Keep the relative section layout, but put this header only in unused cartridge space.
+            for (var offset = 0; offset < header.Length; offset += 4)
+            {
+                if (offset == 0x0C) continue; // Object count.
+                var word = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(offset));
+                BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(offset), word + GbaDhjCourse.ChunkRecordSize);
+            }
+            header.CopyTo(rom.AsSpan(rom.Length - header.Length));
+            await File.WriteAllBytesAsync(path, header, token);
+            await File.WriteAllBytesAsync(companion, rom, token);
+            var unrelated = await MeshInspection.InspectAsync(path, token);
+            Assert.Contains("resource table", unrelated.Reason, StringComparison.Ordinal);
+
+            Array.Clear(header);
+            await File.WriteAllBytesAsync(path, header, token);
+            using var malformed = await RunInfoExecutable(path, token);
+            Assert.Equal("NotAModel", malformed.RootElement.GetProperty("status").GetString());
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static async Task<JsonDocument> RunInfoExecutable(string path, CancellationToken token)
+    {
+        // The application has trim-compatible runtime settings independent of the test runner's JSON configuration.
+        var command = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
+        {
+            ArgumentList = { typeof(Program).Assembly.Location, "mesh", "info", path, "--json" },
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
+        };
+        var result = await MediaProcessRunner.RunAsync(command, new MediaProcessOptions(maximumStandardOutputBytes: 1024 * 1024), token);
+        Assert.True(!result.StandardOutput.IsEmpty, result.StandardError);
+        return JsonDocument.Parse(result.StandardOutput);
     }
 
     [Fact]

@@ -172,7 +172,7 @@ public static class ArchiveCommand
                         WriteMessage(catalog, "CLI.Archive.NotNds");
                         return Task.FromResult(1);
 
-                    case ".gba" when GbaLevelCarver.IsVvLevelRom(input):
+                    case ".gba" when GbaLevelCarver.ClassifyRom(input) is not null:
                         WriteMessage(catalog, "CLI.Archive.DetectedGba");
                         var gbaEntries = GbaLevelCarver.GetFileList(input);
                         WriteMessage(catalog, "CLI.Archive.FoundEntries", gbaEntries.Count);

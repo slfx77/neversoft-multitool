@@ -1,6 +1,7 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gba;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 
 namespace NeversoftMultitool;
@@ -40,10 +41,13 @@ internal static class GbaMeshRows
     {
         try
         {
-            var count = (kind, source.ReadBytes().Length) switch
+            var record = source.ReadBytes();
+            var size = record.Length;
+            var isCourse = kind == MeshFileKind.GbaLevel && size == GbaDhjCourse.HeaderSize;
+            if (isCourse && !GbaDhjCourseCatalog.LooksLikeRecord(record)) return null;
+            var count = (kind, size) switch
             {
-                (MeshFileKind.GbaLevel, GbaLevelCarver.LevelRecordSize or GbaThps3LevelArt.LevelRecordStride
-                    or GbaLaterLevelArt.ArtRecordStride) => 1,
+                (MeshFileKind.GbaLevel, _) when GbaLevelModelSourceReader.IsRecordSize(size) => 1,
                 (MeshFileKind.GbaModel, GbaSkaterModel.CharacterRecordSize) => GbaSkaterModel.SubObjectCount,
                 (MeshFileKind.GbaModel, GbaThps3RiderModel.DirectoryRecordSize) => 2,
                 (MeshFileKind.GbaModel, GbaThps4ProRoster.RecordSize) => 3, // Body, head and deck.
@@ -58,6 +62,7 @@ internal static class GbaMeshRows
                 FilePath = displayPath,
                 RelativePath = relativePath,
                 Format = kind == MeshFileKind.GbaLevel ? "GBA Level" : "GBA Character",
+                IsDownhillJamCourse = isCourse,
                 ObjectCount = count,
                 MeshCount = 1,
                 Source = source

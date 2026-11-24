@@ -5,7 +5,7 @@ using NeversoftMultitool.Core.Formats.Archives;
 namespace NeversoftMultitool.Core.Formats.Gba;
 
 /// <summary>
-///     Carves a Vicarious Visions GBA Tony Hawk ROM into per-level assets so the
+///     Carves a GBA Tony Hawk ROM into per-level assets so the
 ///     archive/mesh pipelines can browse it (the N64 <c>.z64</c> route's little
 ///     sibling). A carved entry <c>levels/&lt;N&gt;_&lt;name&gt;.lvl.gba</c> is the
 ///     level's native table record — every field a converter needs hangs off it —
@@ -78,7 +78,19 @@ public static class GbaLevelCarver
     /// <summary>Archive classification label, or null when not a supported level ROM.</summary>
     public static string? ClassifyRom(string path)
     {
-        return IsVvLevelRom(path) ? "GBA ROM (Vicarious Visions)" : null;
+        if (!Path.GetExtension(path).Equals(".gba", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
+            return null;
+        try
+        {
+            var rom = File.ReadAllBytes(path);
+            if (GbaDhjCourse.IsDownhillJam(rom))
+                return GbaDhjCourseCatalog.List(rom).Count > 0 ? "GBA ROM (Downhill Jam)" : null;
+            return IsVvLevelRom(rom) ? "GBA ROM (Vicarious Visions)" : null;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Entry listing for the CLI/tab routes (mirrors N64RomArchive.GetFileList).</summary>
@@ -118,6 +130,10 @@ public static class GbaLevelCarver
     /// <summary>The carved level list (names read from the ROM's own strings).</summary>
     public static List<CarvedLevel> ListLevels(ReadOnlySpan<byte> rom)
     {
+        if (GbaDhjCourse.IsDownhillJam(rom))
+            return GbaDhjCourseCatalog.List(rom).ConvertAll(static c => new CarvedLevel(c.Index,
+                GbaDhjCourseCatalog.DisplayName(c.Index), "", GbaDhjCourseCatalog.EntryName(c.Index)));
+
         var thps3 = GbaThps3LevelArt.FindLevels(rom);
         if (thps3.Count > 0)
         {
@@ -176,6 +192,9 @@ public static class GbaLevelCarver
         if (selector.Equals(index, ignoreCase) || selector.Equals(stem, ignoreCase) ||
             selector.Equals(entry.Name, ignoreCase) || selector.Equals(entry.FullName, ignoreCase))
             return true;
+        if (GbaDhjCourseCatalog.TryGetIndex(entry.Name, out var courseIndex))
+            return selector.Equals(GbaDhjCourseCatalog.DisplayName(courseIndex), ignoreCase) ||
+                   int.TryParse(selector, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number == courseIndex;
         return name.Equals("level", ignoreCase) ? selector.Equals("level" + index, ignoreCase)
             : selector.IndexOfAny(['/', '\\']) < 0 && name.Equals(Slug(selector), ignoreCase);
     }
@@ -187,6 +206,14 @@ public static class GbaLevelCarver
     public static List<(string Path, byte[] Data)> Carve(byte[] rom)
     {
         var result = new List<(string, byte[])>();
+        if (GbaDhjCourse.IsDownhillJam(rom))
+        {
+            foreach (var course in GbaDhjCourseCatalog.List(rom))
+                result.Add((GbaDhjCourseCatalog.EntryName(course.Index),
+                    rom.AsSpan(course.HeaderOffset, GbaDhjCourse.HeaderSize).ToArray()));
+            if (result.Count > 0) result.Add((RomEntryPath, rom));
+            return result;
+        }
         if (!IsVvLevelRom(rom))
         {
             return result;
@@ -349,6 +376,9 @@ public static class GbaLevelCarver
     /// </summary>
     public static int FindRecordOffset(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record)
     {
+        if (record.Length == GbaDhjCourse.HeaderSize)
+            return GbaDhjCourseCatalog.TryResolve(rom, record)?.HeaderOffset ?? -1;
+
         if (record.Length == GbaLaterLevelArt.ArtRecordStride)
         {
             foreach (var level in GbaLaterLevelArt.FindLevels(rom))

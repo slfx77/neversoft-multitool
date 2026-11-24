@@ -34,8 +34,7 @@ public static class GbaDhjCourse
     public const int PageZeroDimension = 64;
     public const int PaletteColourCount = 240;
 
-    private const int MaximumRelativeSection = 0x800000;
-    private const int MaximumTexturePages = 32;
+    internal const int MaximumTexturePages = 32;
     private const uint MissingCollisionReference = uint.MaxValue;
 
     /// <summary>
@@ -294,8 +293,29 @@ public static class GbaDhjCourse
         return new TexturePage(pageIndex, dimension, dimension, rgba);
     }
 
-    private static CourseInfo? TryReadCourse(ReadOnlySpan<byte> rom, int header, int index)
+    internal static CourseInfo? TryReadCourse(ReadOnlySpan<byte> rom, int header, int index,
+        CancellationToken token = default)
     {
+        var layout = TryReadLayout(rom, header, index);
+        if (layout is null || !ValidateChunkRanges(rom, header, layout.ChunkRecordCount, layout.VertexCount, layout.FaceCount)
+            || !ValidateFaces(rom, layout.FaceDataOffset, layout.FaceCount, layout.VertexCount, out var highestVertex,
+                out var highestTexturePage, token) || highestVertex + 1 != layout.VertexCount
+            || !TryFindTexture(rom, header, highestTexturePage, out var texture, out var pages, token)
+            || !ValidateCollisionPool(rom, layout))
+        {
+            return null;
+        }
+
+        return layout with { TextureOffset = texture, TexturePageCount = pages };
+    }
+
+    // Directory listings need only the section boundaries. Face indices, texels and collision
+    // references are checked by TryReadCourse when the selected course's source is consumed.
+    internal static CourseInfo? TryReadLayout(ReadOnlySpan<byte> rom, int header, int index)
+    {
+        if (header < 0 || header > rom.Length - HeaderSize ||
+            !GbaDhjCourseCatalog.LooksLikeRecord(rom.Slice(header, HeaderSize))) return null;
+
         var vertexRelative = ReadU32(rom, header);
         var faceRelative = ReadU32(rom, header + 4);
         var centreRelative = ReadU32(rom, header + 8);
@@ -304,18 +324,6 @@ public static class GbaDhjCourse
         var rightRelative = ReadU32(rom, header + 0x14);
         var collisionRelative = ReadU32(rom, header + 0x18);
         var objectRelative = ReadU32(rom, header + 0x1C);
-
-        if (faceRelative <= vertexRelative
-            || centreRelative <= faceRelative
-            || collisionRelative <= centreRelative
-            || objectRelative <= collisionRelative
-            || leftRelative <= objectRelative
-            || rightRelative <= leftRelative
-            || rightRelative > MaximumRelativeSection
-            || objectCountValue is 0 or > 4096)
-        {
-            return null;
-        }
 
         if (!TryAbsolute(header, vertexRelative, rom.Length, out var vertex)
             || !TryAbsolute(header, faceRelative, rom.Length, out var face)
@@ -403,29 +411,10 @@ public static class GbaDhjCourse
             return null;
         }
 
-        if (!ValidateChunkRanges(rom, header, chunkRecordCount, vertexCount, faceCount)
-            || !ValidateFaces(rom, face, faceCount, vertexCount, out var highestVertex,
-                out var highestTexturePage)
-            || highestVertex + 1 != vertexCount)
-        {
-            return null;
-        }
-
-        if (!TryFindTexture(rom, header, highestTexturePage, out var texture, out var pages))
-        {
-            return null;
-        }
-
-        var provisional = new CourseInfo(
-            index, header, end, texture, pages, chunkCount,
+        return new CourseInfo(
+            index, header, end, 0, 0, chunkCount,
             vertex, vertexCount, face, faceCount, centre, centrePointCount,
             collision, objects, objectCount, left, leftCount, right, rightCount);
-        if (!ValidateCollisionPool(rom, provisional))
-        {
-            return null;
-        }
-
-        return provisional;
     }
 
     private static bool ValidateChunkRanges(
@@ -474,12 +463,14 @@ public static class GbaDhjCourse
         int faceCount,
         int vertexCount,
         out int highestVertex,
-        out int highestTexturePage)
+        out int highestTexturePage,
+        CancellationToken token)
     {
         highestVertex = -1;
         highestTexturePage = -1;
         for (var i = 0; i < faceCount; i++)
         {
+            if ((i & 4095) == 0) token.ThrowIfCancellationRequested();
             var at = face + i * FaceRecordSize;
             for (var corner = 0; corner < 3; corner++)
             {
@@ -508,7 +499,8 @@ public static class GbaDhjCourse
         int courseHeader,
         int highestTexturePage,
         out int texture,
-        out int pages)
+        out int pages,
+        CancellationToken token)
     {
         texture = 0;
         pages = 0;
@@ -516,6 +508,7 @@ public static class GbaDhjCourse
              candidatePages <= MaximumTexturePages;
              candidatePages++)
         {
+            token.ThrowIfCancellationRequested();
             var bytes = TextureHeaderSize + candidatePages * TexturePageSize;
             var candidate = courseHeader - bytes;
             if (candidate < 0
@@ -650,7 +643,7 @@ public static class GbaDhjCourse
         return result;
     }
 
-    private static bool IsDownhillJam(ReadOnlySpan<byte> rom)
+    internal static bool IsDownhillJam(ReadOnlySpan<byte> rom)
     {
         return rom.Length >= 0xB0
                && rom[0xAC] == (byte)'B'

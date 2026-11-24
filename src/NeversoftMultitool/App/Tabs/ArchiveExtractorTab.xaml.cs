@@ -478,7 +478,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 break;
             case ".gob":
                 return (null, "", [], WorkflowStatusMessage.Resource("Status.ArchiveNotGobContainer"));
-            case ".gba" when GbaLevelCarver.IsVvLevelRom(path):
+            case ".gba" when GbaLevelCarver.ClassifyRom(path) is not null:
                 archiveType = "GBA";
                 entries = GbaLevelCarver.GetFileList(path);
                 break;

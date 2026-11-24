@@ -23,17 +23,17 @@ internal sealed class GbaLevelModelSourceReader : IModelSourceReader, IModelSour
     public bool SupportsInspectionWithoutPixelDecoding => false;
 
     public ModelSourceFormatMetadata FormatMetadata { get; } = new("Game Boy Advance park",
-        ["THPS2", "THPS3", "THPS4", "Underground", "Underground 2", "American Sk8land"],
-        SceneUnits.Unknown, "The normalized map uses sixteen document units per game unit. Physical scale is unknown.",
+        ["THPS2", "THPS3", "THPS4", "Underground", "Underground 2", "American Sk8land", "Downhill Jam"],
+        SceneUnits.Unknown, "Isometric maps use sixteen document units per game unit. Downhill Jam retains its original coordinate scale. Physical scale is unknown.",
         [
             new("source", "Original carved level record and sibling rom.gbarom",
                 "The level record must match a unique entry in the cartridge's level table."),
-            new("geometry", "Collision grid and registered isometric artwork",
-                "Builds the default visible map from sampled game collision and decoded artwork coverage. Full native detail retains the original level record.")
+            new("geometry", "Isometric park surface or polygonal Downhill Jam course",
+                "Isometric maps use sampled collision and registered artwork. Downhill Jam supplies indexed course faces and palette texture pages. Full native detail retains the original record.")
         ]);
 
     internal static bool IsRecordSize(long size) =>
-        size is GbaLevelCarver.LevelRecordSize or GbaThps3LevelArt.LevelRecordStride or GbaLaterLevelArt.ArtRecordStride;
+        size is GbaLevelCarver.LevelRecordSize or GbaThps3LevelArt.LevelRecordStride or GbaLaterLevelArt.ArtRecordStride or GbaDhjCourse.HeaderSize;
 
     public ModelProbeResult Probe(ModelSourceCandidate candidate)
     {
@@ -43,13 +43,15 @@ internal sealed class GbaLevelModelSourceReader : IModelSourceReader, IModelSour
             return ModelProbeResult.NotAModel;
 
         return new ModelProbeResult(ModelProbeKind.Supported, ModelProbeConfidence.Tentative,
-            new ModelProbeEvidence(0, candidate.ContentLength, "Compact park record with the cartridge's pointer and field layout."));
+            new ModelProbeEvidence(0, candidate.ContentLength, "Compact GBA park record with the expected binary layout."));
     }
 
     private static bool MatchesLayout(ReadOnlySpan<byte> record)
     {
         switch (record.Length)
         {
+            case GbaDhjCourse.HeaderSize:
+                return GbaDhjCourseCatalog.LooksLikeRecord(record);
             case GbaLaterLevelArt.ArtRecordStride:
                 for (var offset = 0; offset < 0x18; offset += 4)
                     if (!IsPointer(record, offset)) return false;
@@ -78,7 +80,7 @@ internal sealed class GbaLevelModelSourceReader : IModelSourceReader, IModelSour
         if (!ReferenceEquals(context.Item.Source, item.Source) || context.Item.Reference != item.Reference)
             throw new ArgumentException("The GBA reader requires the context's exact source occurrence.", nameof(item));
         if (context.Purpose == ModelReadPurpose.Inspection)
-            throw new NotSupportedException("Preparing GBA park triangles requires decoding the original artwork coverage.");
+            throw new NotSupportedException("Preparing GBA park geometry and textures requires the original cartridge data.");
 
         var record = SourceFileRead.ReadToEndBytes(context.Input, GbaLevelCarver.LevelRecordSize, cancellationToken);
         if (item.Length is { } length && length != record.Length || !MatchesLayout(record))
@@ -91,18 +93,10 @@ internal sealed class GbaLevelModelSourceReader : IModelSourceReader, IModelSour
         if (cartridge.Length is { } expected && rom.LongLength != expected)
             throw new InvalidDataException("The cartridge length differs from the companion entry.");
         var match = FindLevel(rom, record, cancellationToken);
-        var levelName = $"level{match.Index}";
-        var location = "";
-        if (record.Length == GbaLevelCarver.LevelRecordSize)
-        {
-            var level = GbaLevelCarver.ListLevels(rom)[match.Index];
-            levelName = level.Name;
-            location = level.Location;
-        }
-        var native = new GbaLevelNativeSource(record, rom, match.ParentOffset, levelName, location);
-        var document = ModelDocument.CreateNative(levelName, ModelSourceKind.GbaLevel, native);
         cancellationToken.ThrowIfCancellationRequested();
-        GbaLevelGeometryWriter.Populate(document, native);
+        var document = match.Course is { } course
+            ? GbaDhjCourseGeometryWriter.BuildCourse(rom, course, GbaDhjCourseCatalog.DisplayName(course.Index), cancellationToken)
+            : BuildIsometricPark(record, rom, match);
         var full = context.NativeDetail == ModelNativeDetail.Full;
         var identity = item.Reference.ToString();
         var metadata = WriteMetadata(rom.AsSpan(0xAC, 4), match);
@@ -114,16 +108,35 @@ internal sealed class GbaLevelModelSourceReader : IModelSourceReader, IModelSour
             new(state, "nmt.gba.cartridgeRecord", 1, metadata,
                 new SceneSourceLocation(cartridge.Reference.ToString(), "record", match.CarvedOffset, record.Length, cartridge.Reference))
         ];
-        if (!GbaLevelSceneAdapter.TryAdapt(document, identity, out var scene, out var reason, cancellationToken, sourceStates))
+        if (!GbaLevelSceneAdapter.TryAdaptForInspection(document, identity, out var scene, out var reason, cancellationToken, sourceStates))
             throw new InvalidDataException(reason);
 
-        var coverage = new ModelSourceCoverage(item.Reference, "Original compact park record and its unique entry in the cartridge table.",
+        var evidence = match.Course is { } downhill
+            ? $"Original course polygons and texture pages. The cartridge contains {downhill.ObjectCount} placed objects whose models are unresolved."
+            : "Original compact park record and its unique entry in the cartridge table.";
+        var coverage = new ModelSourceCoverage(item.Reference, evidence,
             [new("record", "gba.level-record"), new("cartridgeRecord", "gba.cartridge-record-reference")],
             [new("record", full ? ModelSourceCoverageKind.NativeOnly : ModelSourceCoverageKind.Dropped,
                 full ? "The complete carved record is retained." : "Packed record bytes require full native detail."),
              new("cartridgeRecord", ModelSourceCoverageKind.NativeOnly, "The original cartridge entry and record offsets are retained.")],
             cancellationToken);
         return new ModelReadResult(scene, coverage);
+    }
+
+    private static ModelDocument BuildIsometricPark(byte[] record, byte[] rom, LevelRecord match)
+    {
+        var levelName = $"level{match.Index}";
+        var location = "";
+        if (record.Length == GbaLevelCarver.LevelRecordSize)
+        {
+            var level = GbaLevelCarver.ListLevels(rom)[match.Index];
+            levelName = level.Name;
+            location = level.Location;
+        }
+        var native = new GbaLevelNativeSource(record, rom, match.ParentOffset, levelName, location);
+        var document = ModelDocument.CreateNative(levelName, ModelSourceKind.GbaLevel, native);
+        GbaLevelGeometryWriter.Populate(document, native);
+        return document;
     }
 
     private static ModelSourceItem ResolveCartridge(ModelReadContext context, CancellationToken token)
@@ -154,6 +167,8 @@ internal sealed class GbaLevelModelSourceReader : IModelSourceReader, IModelSour
             writer.WriteString("gameCode", Encoding.ASCII.GetString(gameCode));
             writer.WriteNumber("levelIndex", record.Index);
             writer.WriteNumber("parentRecordOffset", record.ParentOffset);
+            if (record.Course is { } course)
+                writer.WriteNumber("placedObjectCount", course.ObjectCount);
             writer.WriteEndObject();
         }
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
@@ -163,6 +178,12 @@ internal sealed class GbaLevelModelSourceReader : IModelSourceReader, IModelSour
     {
         if (rom.Length < 0xC0 || !rom.AsSpan(4, 4).SequenceEqual(new byte[] { 0x24, 0xFF, 0xAE, 0x51 }))
             throw new InvalidDataException("The rom.gbarom companion lacks the original GBA cartridge header.");
+        if (record.Length == GbaDhjCourse.HeaderSize)
+        {
+            var course = GbaDhjCourseCatalog.TryResolve(rom, record, token)
+                ?? throw new InvalidDataException("The course record does not match a unique course in the Downhill Jam cartridge resource table.");
+            return new LevelRecord(course.Index, course.HeaderOffset, course.HeaderOffset, course);
+        }
         IEnumerable<LevelRecord> entries = record.Length switch
         {
             GbaLaterLevelArt.ArtRecordStride => GbaLaterLevelArt.FindLevels(rom)
@@ -191,5 +212,5 @@ internal sealed class GbaLevelModelSourceReader : IModelSourceReader, IModelSour
         new(input.Source.Length ?? GbaLevelCarver.LevelRecordSize, 2L * 1024 * 1024 * 1024 + 2L * MaximumRomBytes,
             "A 32 MiB cartridge, decoded artwork up to 8192 square, its coverage and the prepared collision geometry.");
 
-    private readonly record struct LevelRecord(int Index, int CarvedOffset, int ParentOffset);
+    private readonly record struct LevelRecord(int Index, int CarvedOffset, int ParentOffset, GbaDhjCourse.CourseInfo? Course = null);
 }

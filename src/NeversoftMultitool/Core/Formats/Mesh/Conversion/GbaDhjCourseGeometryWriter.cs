@@ -1,5 +1,4 @@
 using System.Numerics;
-using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Gba;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -34,56 +33,25 @@ internal static class GbaDhjCourseGeometryWriter
         GbaDhjCourse.CourseInfo course,
         string name)
     {
-        var sourceVertices = GbaDhjCourse.ReadVertices(rom, course);
-        var faces = GbaDhjCourse.ReadFaces(rom, course);
-        var palette = GbaDhjCourse.ReadPaletteRgba(rom, course);
+        var document = new ModelDocument { Name = name, SourceKind = ModelSourceKind.Generic };
+        GbaDhjCourseVisualMesh.Populate(document, rom, course, CancellationToken.None);
+        AddPlacedObjectMarkers(rom, course, document, name);
+        ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
+        return document;
+    }
+
+    /// <summary>Prepares the original playable surface for ordinary preview and independently selected export writers.</summary>
+    internal static ModelDocument BuildCourse(byte[] rom, GbaDhjCourse.CourseInfo course, string name, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
         var document = new ModelDocument
         {
             Name = name,
-            SourceKind = ModelSourceKind.Generic
+            SourceKind = ModelSourceKind.GbaLevel,
+            NativeSource = new GbaDhjCourseNativeSource(course) { GalleryFrame = GbaDhjCourseGalleryFrame.Read(rom, course) },
+            PreserveVertexNormals = true
         };
-        var mesh = new ModelMesh { Name = name };
-        var textureMaterials = new Dictionary<int, int>();
-        var flatMaterials = new Dictionary<int, int>();
-
-        foreach (var group in faces
-                     .GroupBy(static face => new FaceMaterialKey(face.IsFlatColour, face.IsFlatColour
-                         ? face.PaletteIndex
-                         : face.TexturePage))
-                     .OrderBy(static group => group.Key.Flat)
-                     .ThenBy(static group => group.Key.Index))
-        {
-            var materialIndex = group.Key.Flat
-                ? GetFlatMaterial(document, flatMaterials, palette, group.Key.Index, name)
-                : GetTextureMaterial(rom, course, document, textureMaterials, group.Key.Index, name);
-            var primitiveVertices = new List<ModelVertex>();
-            var indices = new List<int>();
-            foreach (var face in group)
-            {
-                var a = ToGlb(sourceVertices[face.V0]);
-                var b = ToGlb(sourceVertices[face.V1]);
-                var c = ToGlb(sourceVertices[face.V2]);
-                var normal = FaceNormal(a, b, c);
-                var divisor = face.TexturePage == 0
-                    ? GbaDhjCourse.PageZeroDimension
-                    : GbaDhjCourse.TexturePageDimension;
-                ModelDocumentGeometryAdapter.AddTriangle(
-                    primitiveVertices,
-                    indices,
-                    new ModelVertex(a, normal, Vector4.One, Uv(face.Uv0, divisor)),
-                    new ModelVertex(b, normal, Vector4.One, Uv(face.Uv1, divisor)),
-                    new ModelVertex(c, normal, Vector4.One, Uv(face.Uv2, divisor)));
-            }
-
-            var primitiveName = group.Key.Flat
-                ? $"flat_palette_{group.Key.Index:D3}"
-                : $"texture_page_{group.Key.Index:D2}";
-            ModelDocumentGeometryAdapter.AddPrimitive(
-                mesh, primitiveName, materialIndex, primitiveVertices, indices);
-        }
-
-        ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh);
-        AddPlacedObjectMarkers(rom, course, document, name);
+        GbaDhjCourseVisualMesh.Populate(document, rom, course, token);
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
         return document;
     }
@@ -293,73 +261,6 @@ internal static class GbaDhjCourseGeometryWriter
         };
     }
 
-    private static int GetTextureMaterial(
-        ReadOnlySpan<byte> rom,
-        GbaDhjCourse.CourseInfo course,
-        ModelDocument document,
-        Dictionary<int, int> materials,
-        int pageIndex,
-        string name)
-    {
-        if (materials.TryGetValue(pageIndex, out var existing))
-        {
-            return existing;
-        }
-
-        var page = GbaDhjCourse.ReadTexturePage(rom, course, pageIndex);
-        var textureIndex = ModelDocumentGeometryAdapter.AddTexture(
-            document,
-            $"{name}_page_{pageIndex:D2}",
-            ImageWriter.WritePngToMemory(page.Width, page.Height, page.Rgba),
-            wrapU: ModelTextureWrap.Repeat,
-            wrapV: ModelTextureWrap.Repeat,
-            nearestFilter: true);
-        var material = ModelDocumentGeometryAdapter.AddMaterial(document, new RenderMaterial
-        {
-            Name = $"{name}_page_{pageIndex:D2}",
-            TextureIndex = textureIndex,
-            AlphaMode = ModelAlphaMode.Mask,
-            AlphaCutoff = 0.5f,
-            DoubleSided = true,
-            Unlit = true
-        });
-        materials.Add(pageIndex, material);
-        return material;
-    }
-
-    private static int GetFlatMaterial(
-        ModelDocument document,
-        Dictionary<int, int> materials,
-        byte[] palette,
-        int paletteIndex,
-        string name)
-    {
-        if (materials.TryGetValue(paletteIndex, out var existing))
-        {
-            return existing;
-        }
-
-        if ((uint)paletteIndex >= GbaDhjCourse.PaletteColourCount)
-        {
-            throw new InvalidDataException("Downhill Jam flat face selects an absent palette colour");
-        }
-
-        var at = paletteIndex * 4;
-        var material = ModelDocumentGeometryAdapter.AddMaterial(document, new RenderMaterial
-        {
-            Name = $"{name}_palette_{paletteIndex:D3}",
-            BaseColor = new Vector4(
-                palette[at] / 255f,
-                palette[at + 1] / 255f,
-                palette[at + 2] / 255f,
-                palette[at + 3] / 255f),
-            DoubleSided = true,
-            Unlit = true
-        });
-        materials.Add(paletteIndex, material);
-        return material;
-    }
-
     private static void AddPairedEdgeProxy(
         ReadOnlySpan<byte> rom,
         GbaDhjCourse.CourseInfo course,
@@ -481,11 +382,4 @@ internal static class GbaDhjCourseGeometryWriter
         var normal = Vector3.Cross(b - a, c - a);
         return normal.LengthSquared() < 1e-12f ? Vector3.UnitY : Vector3.Normalize(normal);
     }
-
-    private static Vector2 Uv(ushort packed, int divisor)
-    {
-        return new Vector2((packed & 0xFF) / (float)divisor, (packed >> 8) / (float)divisor);
-    }
-
-    private readonly record struct FaceMaterialKey(bool Flat, int Index);
 }
