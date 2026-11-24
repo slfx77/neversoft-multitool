@@ -38,6 +38,22 @@ that a binary distribution must identify. Source availability in the repository
 and this notice do not qualify a particular binary/source delivery or complete
 licensing acceptance.
 
+## three.js (Windows model viewer)
+
+`src/NeversoftMultitool/Assets/three/` holds files of three.js release r170 (the
+build names itself revision "170"), copyright (c) 2010-2024 three.js authors, under
+the MIT License:
+
+- `three.module.min.js`
+- `controls/OrbitControls.js`
+- `loaders/GLTFLoader.js`
+- `utils/BufferGeometryUtils.js`
+
+The complete license text is `src/NeversoftMultitool/Assets/three/LICENSE`. The
+Windows application project marks this folder, the license file included, as
+content copied with `Assets/mesh-viewer.html`, which loads these files for the
+model preview.
+
 ## PS2 GS source replaced in November 2026
 
 Until November 23, 2026 ten files were excluded from the project's 0BSD grant and treated as potentially
