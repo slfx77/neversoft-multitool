@@ -932,7 +932,7 @@
       geometry.setAttribute('_psx_uv_wibble_2', new THREE.BufferAttribute(size, 2));
     }
 
-    function configurePsxGpuVertexColors(root) {
+    function configurePsxGpuVertexColors(root, affineTextures) {
       // APPENDS to psxGpuMaterials: loadModel calls this once for modelRoot
       // and once for skySceneRoot, so resetting here would wipe the main
       // scene's entries (frozen resize uniforms). unloadCurrent owns the reset
@@ -987,6 +987,11 @@
           material.map.generateMipmaps = false;
           material.map.needsUpdate = true;
         }
+        // The PC and Dreamcast ports also carry PSX packets. Only the
+        // verified PlayStation park scene requests affine texture sampling.
+        if (affineTextures && state.hasTexturedPacket) {
+          material.defines = { ...material.defines, PSX_AFFINE_UV: 1 };
+        }
 
         const previousOnBeforeCompile = material.onBeforeCompile;
         material.onBeforeCompile = function(shader, webglRenderer) {
@@ -994,11 +999,8 @@
           renderer.getDrawingBufferSize(psxDrawingBufferSize);
           shader.uniforms.psxViewportHeight = { value: psxDrawingBufferSize.y };
 
-          // WebGL interpolates varyings perspective-correctly. Multiplying
-          // both custom attributes and a companion varying by clip W, then
-          // dividing them in the fragment shader, recovers the PS1 GPU's
-          // affine screen-space Gouraud interpolation. Standard vColor stays
-          // untouched for packet-invalid procedural and non-PS1 geometry.
+          // Multiplying each packet attribute by clip W before interpolation,
+          // then dividing by interpolated W, gives screen-linear color and UVs.
           shader.vertexShader = shader.vertexShader
             .replace(
               '#include <color_pars_vertex>',
@@ -1007,13 +1009,19 @@ attribute vec4 _psx_color_0;
 attribute vec3 _psx_flags_0;
 varying vec4 vPsxPacketColorTimesW;
 varying vec3 vPsxFlagsTimesW;
-varying float vPsxClipW;`)
+varying float vPsxClipW;
+#if defined( USE_MAP ) && defined( PSX_AFFINE_UV )
+varying vec2 vPsxMapUvTimesW;
+#endif`)
             .replace(
               '#include <project_vertex>',
               `#include <project_vertex>
 vPsxPacketColorTimesW = _psx_color_0 * gl_Position.w;
 vPsxFlagsTimesW = _psx_flags_0 * gl_Position.w;
-vPsxClipW = gl_Position.w;`);
+vPsxClipW = gl_Position.w;
+#if defined( USE_MAP ) && defined( PSX_AFFINE_UV )
+vPsxMapUvTimesW = vMapUv * gl_Position.w;
+#endif`);
 
           shader.fragmentShader = shader.fragmentShader
             .replace(
@@ -1023,6 +1031,9 @@ uniform float psxViewportHeight;
 varying vec4 vPsxPacketColorTimesW;
 varying vec3 vPsxFlagsTimesW;
 varying float vPsxClipW;
+#if defined( USE_MAP ) && defined( PSX_AFFINE_UV )
+varying vec2 vPsxMapUvTimesW;
+#endif
 
 float psxLinearToSrgbChannel(float value) {
   value = max(value, 0.0);
@@ -1083,10 +1094,20 @@ vec3 psxQuantize5(vec3 display8, float ditherValue) {
   return clamp(floor((display8 + vec3(ditherValue)) / 8.0), 0.0, 31.0) / 31.0;
 }`)
             .replace(
-              '#include <color_fragment>',
+              '#include <map_fragment>',
               `float psxSafeClipW = max(vPsxClipW, 0.000001);
-vec4 psxPacketColor = vPsxPacketColorTimesW / psxSafeClipW;
 vec3 psxFlags = vPsxFlagsTimesW / psxSafeClipW;
+#if defined( USE_MAP ) && defined( PSX_AFFINE_UV )
+vec2 psxDiffuseUv = psxFlags.z >= 0.5 && psxFlags.x >= 0.5
+  ? vPsxMapUvTimesW / psxSafeClipW
+  : vMapUv;
+${THREE.ShaderChunk.map_fragment.replace(/\bvMapUv\b/g, 'psxDiffuseUv')}
+#else
+#include <map_fragment>
+#endif`)
+            .replace(
+              '#include <color_fragment>',
+              `vec4 psxPacketColor = vPsxPacketColorTimesW / psxSafeClipW;
 if (psxFlags.z < 0.5) {
   #if defined( USE_COLOR_ALPHA )
     diffuseColor *= vColor;
@@ -1119,7 +1140,7 @@ if (psxFlags.z < 0.5) {
 
           material.userData.psxGpuShader = shader;
         };
-        material.customProgramCacheKey = () => 'psx-gpu-color-v2';
+        material.customProgramCacheKey = () => 'psx-gpu-color-v3';
         material.needsUpdate = true;
       }
     }
@@ -1982,13 +2003,14 @@ if (psxFlags.z < 0.5) {
             // sky nodes out of this root.
             const pulseChannels =
               (gltf.scene.userData && gltf.scene.userData.neversoftColourPulseChannels) || [];
+            const affineTextures = gltf.scene.userData.neversoftPsxAffineTextures === true;
             applyPsxSemiTransparentUnlit(modelRoot);
             // Clone-swaps before the PS1 GPU patch, like the PSX unlit pass.
             applyNativeSubtractiveUnlit(modelRoot);
             applyPsxSkyDomes(modelRoot);
             // After the sky reparent — billboards stay in modelRoot.
             collectAxialBillboards(modelRoot);
-            configurePsxGpuVertexColors(modelRoot);
+            configurePsxGpuVertexColors(modelRoot, affineTextures);
             configurePsxTextureWibbles(modelRoot);
             configurePsxColourPulses(modelRoot, pulseChannels);
             applyNativeMaterialBlending(modelRoot);
@@ -2000,7 +2022,7 @@ if (psxFlags.z < 0.5) {
             applyMaskCutoutStability(modelRoot);
             // Sky nodes moved to the sky scene — give them the same PS1
             // colour/wibble/blend treatments there.
-            configurePsxGpuVertexColors(skySceneRoot);
+            configurePsxGpuVertexColors(skySceneRoot, affineTextures);
             configurePsxTextureWibbles(skySceneRoot);
             configurePsxColourPulses(skySceneRoot, pulseChannels);
             applyNativeMaterialBlending(skySceneRoot);
