@@ -37,7 +37,8 @@ public sealed class GbaLaterCollisionSurfaceTests(TestPaths paths)
                 "40x40/346/27,40x40/407/41,40x40/450/52,40x40/492/57," +
                 "60x65/1398/112,50x65/979/104,40x40/614/107,50x87/1469/100",
                 "422A459FD969C793F37A397D06C4EDDA2A4DCF81987CA178316628B479EC23CB",
-                4879, 124927, 122879, 19570, 2270, 1107, 64,
+                // The opening park has 13,024 surface triangles after the original art bounds omit undrawn quads.
+                4879, 124927, 122879, 13024, 2270, 1107, 64,
                 "F53000F0182597408D15AD272683BE245F46B93CB4D41993D1BA7F53A294359B")
         };
 
@@ -225,9 +226,10 @@ public sealed class GbaLaterCollisionSurfaceTests(TestPaths paths)
     public void FirstLevelConvertsToATexturedCollisionMesh(
         string build, string file, int expectedLevels, GbaLaterCollisionSurface.CellRevision revision)
     {
-        _ = expectedLevels;
         var rom = Load(build, file);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
+        var levels = GbaLaterLevelArt.FindLevels(rom);
+        Assert.Equal(expectedLevels, levels.Count);
         var carve = GbaLevelCarver.Carve(rom);
         var level = Assert.Single(carve,
             item => Path.GetFileName(item.Path).Equals("0_level.lvl.gba", StringComparison.Ordinal));
@@ -239,12 +241,23 @@ public sealed class GbaLaterCollisionSurfaceTests(TestPaths paths)
         GbaLevelGeometryWriter.Populate(document, native);
         if (revision == GbaLaterCollisionSurface.CellRevision.Underground)
         {
-            Assert.Null(native.StoredArtOrigin);
-            Assert.False(GbaLevelSceneAdapter.TryAdapt(document, file, out _, out _, TestContext.Current.CancellationToken));
-            Assert.Single(document.Materials);
+            Assert.True(native.StoredArtOrigin.HasValue);
+            Assert.True(GbaLevelSceneAdapter.TryAdapt(document, file, out var scene, out var reason,
+                TestContext.Current.CancellationToken), reason);
+            var surface = Assert.Single(scene.Meshes, mesh => mesh.Name == native.LevelName);
+            foreach (var primitive in surface.Primitives)
+            {
+                Assert.NotNull(scene.Materials[primitive.MaterialIndex!.Value].Texture);
+                var sample = primitive.Vertices[primitive.Vertices.Count / 2];
+                var position = sample.Position / GbaLevelGeometryWriter.Scale;
+                var (x, y) = GbaLevelArtProjection.Project(native.StoredArtOrigin.Value, position.Z, position.X, position.Y);
+                Assert.InRange(Math.Abs(x - sample.TexCoord.X * levels[0].PixelWidth), 0, 0.01);
+                Assert.InRange(Math.Abs(y - sample.TexCoord.Y * levels[0].PixelHeight), 0, 0.01);
+            }
+            Assert.Single(document.Materials, material => material.TextureIndex is null);
         }
 
-        var collision = GbaCollisionRenderer.Render(rom, GbaLaterLevelArt.FindLevels(rom)[0]);
+        var collision = GbaCollisionRenderer.Render(rom, levels[0]);
         Assert.NotNull(collision);
         var expected = Expectations[file];
         // The surface alone: the rail layer beside it is pinned by its own tests.

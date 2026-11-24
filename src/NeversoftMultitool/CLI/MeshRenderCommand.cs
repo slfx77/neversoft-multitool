@@ -1,5 +1,6 @@
 using System.CommandLine;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Video;
 
 namespace NeversoftMultitool.CLI;
@@ -180,10 +181,12 @@ public static class MeshRenderCommand
 
     internal static void Validate(MeshRenderOptions options)
     {
-        if (!options.IncludeLevelObjects && options.LevelName is null)
+        var extension = Path.GetExtension(options.Input);
+        var isNds = extension.Equals(".nds", StringComparison.OrdinalIgnoreCase);
+        if (!options.IncludeLevelObjects && (options.LevelName is null || !isNds))
             throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.LevelObjectsNeedLevel"), nameof(options));
         if (options.LevelName is { } level && (string.IsNullOrWhiteSpace(level) ||
-            !Path.GetExtension(options.Input).Equals(".nds", StringComparison.OrdinalIgnoreCase) ||
+            (!isNds && !extension.Equals(".gba", StringComparison.OrdinalIgnoreCase)) ||
             options.EntryPath is not null || options.SkaterId is not null || options.TexturePath is not null ||
             options.DdxPath is not null || options.DdmTexturePath is not null || options.AnimationPath is not null))
             throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.LevelNeedsCart"), nameof(options));
@@ -254,6 +257,15 @@ internal sealed record MeshRenderOptions(string Input, string? Output, int Size,
     internal string? AnimationPath { get; init; }
     internal float? AnimationTimeSeconds { get; init; }
     internal bool ObjectReview => string.Equals(Preset, "object-review", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Scopes a GBA park's table-index filename to the selected cartridge.</summary>
+    internal string GetOutputStem(string sourceName)
+    {
+        var stem = MeshTypeDetector.GetStem(sourceName);
+        return LevelName is not null && Path.GetExtension(Input).Equals(".gba", StringComparison.OrdinalIgnoreCase)
+            ? $"{Path.GetFileNameWithoutExtension(Input)}_{stem}"
+            : stem;
+    }
 
     /// <summary>Samples the original registered roster idle at the gallery pose, or an explicit SKA at its start.</summary>
     internal float ResolveDffPoseTime(double? duration)

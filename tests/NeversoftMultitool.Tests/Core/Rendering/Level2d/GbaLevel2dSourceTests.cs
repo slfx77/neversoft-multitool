@@ -62,17 +62,21 @@ public sealed class GbaLevel2DSourceTests(TestPaths paths)
     }
 
     [CorpusTheory]
-    [InlineData(3)]
-    [InlineData(4)]
-    public void RegisteredOverlayDrawsOnTheOriginalSurface(int game)
+    [InlineData(3, null)]
+    [InlineData(4, null)]
+    [InlineData(0, "Tony Hawk's Underground (2003-10-27, GBA - Final)")]
+    [InlineData(0, "Tony Hawk's Underground 2 (2004-10-4, GBA - Final)")]
+    [InlineData(0, "Tony Hawk's American Sk8land (2005-10, GBA - Final)")]
+    public void RegisteredOverlayDrawsOnTheOriginalSurface(int proSkater, string? build)
     {
-        var path = paths.FindRetailThpsGbaRom(game);
-        Assert.SkipWhen(path is null, $"THPS{game} GBA cartridge unavailable.");
+        var path = build is null ? paths.FindRetailThpsGbaRom(proSkater) :
+            paths.FindSampleFiles(build, "*.gba").SingleOrDefault();
+        Assert.SkipWhen(path is null, $"GBA cartridge {build ?? $"THPS{proSkater}"} unavailable.");
         var rom = File.ReadAllBytes(path);
         IGbaCollisionGrid? grid;
         (double X, double Y)? origin;
         byte[] record;
-        if (game == 3)
+        if (proSkater == 3)
         {
             var level = GbaThps3LevelArt.FindLevels(rom)[0];
             record = rom.AsSpan(level.LevelRecordOffset, GbaThps3LevelArt.LevelRecordStride).ToArray();
@@ -83,7 +87,7 @@ public sealed class GbaLevel2DSourceTests(TestPaths paths)
         {
             var level = GbaLaterLevelArt.FindLevels(rom)[0];
             record = rom.AsSpan(level.ArtRecordOffset, GbaLaterLevelArt.ArtRecordStride).ToArray();
-            origin = GbaLevelArtProjection.TryReadThps4Origin(rom, level);
+            origin = GbaLevelArtProjection.TryReadLaterOrigin(rom, level);
             grid = GbaLaterCollisionSurface.TryLoad(rom, level);
         }
         Assert.NotNull(origin);

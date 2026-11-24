@@ -16,7 +16,9 @@ The Windows gallery renderer produced all 15 portraits at 96×96 from the retail
 
 ## Game Boy Advance maps
 
-Opening a THPS2, THPS3 or THPS4 retail install folder lists the cartridge's level records (nine, nine and eight respectively). The native 3D adapter projects the cartridge's isometric artwork onto the collision surface using the level's stored art origin. Surfaces seen edge-on in the original artwork can show texture stretching when you orbit. Rail and boundary visibility follow the display options. The THPS2 reader also supplies entity markers. THPS3 and THPS4 use the collision decoder's offline state for heights that depend on gameplay.
+Opening a THPS2, THPS3 or THPS4 retail install folder lists the cartridge's level records (nine, nine and eight respectively). The native 3D adapter and the 2D collision overlay align the artwork using the level's stored pixel origin. This also works for all ten *Underground*, seven *Underground 2* and twelve *American Sk8land* level records. Sk8land stores artwork and level records in different orders and links them by pointer.
+
+Surfaces seen edge-on in the original artwork can show texture stretching when you orbit. Rail and boundary visibility follow the display options. The THPS2 reader also supplies entity markers. Heights that depend on gameplay use the collision decoder's offline state on later cartridges.
 
 For an offscreen Windows capture of Hangar, use `mesh-render "<game>.gba" --level Hangar --azimuth -45 --elevation 35.26 --size 256 --output "<directory>"`. Underground's ten cartridge records are selectable by table index, from `--level 0` through `--level 9`. Exact carved member paths also work through `--entry`.
 

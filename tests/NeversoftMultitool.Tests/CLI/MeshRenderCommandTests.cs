@@ -381,11 +381,14 @@ public sealed class MeshRenderCommandTests
         }
     }
 
-    [Fact]
-    public async Task NamedParkSelectorUsesACartridgeAndExcludesFileOrSkaterSelection()
+    [Theory]
+    [InlineData(".nds", "Alcatraz")]
+    [InlineData(".gba", "Hangar")]
+    [InlineData(".gba", "9")]
+    public async Task NamedParkSelectorUsesACartridgeAndExcludesFileOrSkaterSelection(string extension, string park)
     {
         using var fixture = new Fixture();
-        var cart = Path.ChangeExtension(fixture.Input, ".nds");
+        var cart = Path.ChangeExtension(fixture.Input, extension);
         File.WriteAllBytes(cart, [0]);
         using var output = new StringWriter(CultureInfo.InvariantCulture);
         MeshRenderOptions? selected = null;
@@ -394,22 +397,43 @@ public sealed class MeshRenderCommandTests
             selected = options;
             return Task.CompletedTask;
         }, output);
-        var parsed = command.Parse([cart, "--level", "Alcatraz"]);
+        var parsed = command.Parse([cart, "--level", park]);
         Assert.Empty(parsed.Errors);
         Assert.Equal(0, await parsed.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false },
             TestContext.Current.CancellationToken));
         Assert.NotNull(selected);
-        Assert.Equal("Alcatraz", selected.LevelName);
+        Assert.Equal(park, selected.LevelName);
         Assert.True(selected.IncludeLevelObjects);
         Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { EntryPath = "pieces/one.bin" }));
         Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { Input = fixture.Input }));
         Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { SkaterId = "hawk" }));
-        var terrain = command.Parse([cart, "--level", "Alcatraz", "--no-level-objects"]);
+        if (extension == ".gba")
+        {
+            Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { IncludeLevelObjects = false }));
+            return;
+        }
+        var terrain = command.Parse([cart, "--level", park, "--no-level-objects"]);
         Assert.Empty(terrain.Errors);
         Assert.Equal(0, await terrain.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false },
             TestContext.Current.CancellationToken));
         Assert.False(selected.IncludeLevelObjects);
         Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { LevelName = null }));
+    }
+
+    [Theory]
+    [InlineData("THUG.gba", "0", "0_level.lvl.gba", "THUG_0_level")]
+    [InlineData("THPS4.GBA", "level0", "0_level.lvl.gba", "THPS4_0_level")]
+    [InlineData("THUG.gba", null, "0_level.lvl.gba", "0_level")]
+    [InlineData("Sk8land.nds", "Alcatraz", "Level_Alcatraz", "Level_Alcatraz")]
+    public void OutputStemQualifiesOnlyNamedGbaParks(string file, string? level, string sourceName, string expected)
+    {
+        var input = Path.Combine("games", file);
+        var options = new MeshRenderOptions(input, null, 256, null, 10, null, null, null, null)
+        {
+            LevelName = level,
+            EntryPath = level is null ? $"levels/{sourceName}" : null
+        };
+        Assert.Equal(expected, options.GetOutputStem(sourceName));
     }
 
     private sealed class Fixture : IDisposable

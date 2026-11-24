@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.ArchiveFs;
+using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
@@ -13,6 +14,38 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
 {
     private string? RomPath => paths.FindSampleFile(
         "Tony Hawk's Pro Skater 2 (2001-6-11, GBA - Final)", "Tony Hawk's Pro Skater 2 (USA, Europe).gba");
+
+    [Theory]
+    [InlineData("levels", "1_school_ii.lvl.gba", "School II", true)]
+    [InlineData("levels", "1_school_ii.lvl.gba", "levels/1_school_ii.lvl.gba", true)]
+    [InlineData("levels", "1_school_ii.lvl.gba", "School", false)]
+    [InlineData("models", "1_school_ii.lvl.gba", "1", false)]
+    [InlineData("levels", "rom.gbarom", "0", false)]
+    [InlineData("levels", "9_level.lvl.gba", "level", false)]
+    public void ParkSelectorMatchesOnlyOriginalLevelRows(string directory, string name, string selector, bool matches)
+    {
+        var entry = new ArchiveEntry { Directory = directory, Name = name };
+        Assert.Equal(matches, GbaLevelCarver.MatchesLevel(entry, selector));
+    }
+
+    [CorpusFact]
+    public void UndergroundSelectorsIdentifyEachOfTheTenCartridgeParks()
+    {
+        var path = paths.FindSampleFile("Tony Hawk's Underground (2003-10-27, GBA - Final)",
+            "Tony Hawk's Underground (USA, Europe).gba");
+        Assert.SkipWhen(path is null, "Underground GBA cartridge unavailable.");
+        using var cart = ArchiveFileSystem.TryOpen(path);
+        Assert.NotNull(cart);
+        for (var i = 0; i < 10; i++)
+        {
+            var index = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var entry = Assert.Single(cart.Entries, e => GbaLevelCarver.MatchesLevel(e, index));
+            Assert.Equal($"levels/{index}_level.lvl.gba", entry.FullName);
+            Assert.True(GbaLevelCarver.MatchesLevel(entry, "level" + index));
+            Assert.True(GbaLevelCarver.MatchesLevel(entry, entry.Name));
+        }
+        Assert.DoesNotContain(cart.Entries, e => GbaLevelCarver.MatchesLevel(e, "10"));
+    }
 
     [Fact]
     public void CarvesNineNamedLevelsPlusTheRomCompanion()
