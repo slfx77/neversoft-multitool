@@ -237,19 +237,17 @@ internal static class PsxAnimDecompressor
     /// </summary>
     private static int ReadSignedBits(ReadOnlySpan<byte> src, ref int byteIdx, ref int bitOff, int bitWidth)
     {
-        // The decomp reads a 24-bit window and shifts; we replicate that
-        // behaviour to handle bit widths up to 15 cleanly.
-        if (byteIdx < 0 || byteIdx > src.Length - 3)
+        // The engine extracts from a big-endian 24-bit CPU window. Bytes below the
+        // field are immaterial and can belong to the *next* chunk on the disc.
+        var required = (bitOff + bitWidth + 7) >> 3;
+        if (byteIdx < 0 || byteIdx > src.Length - required)
         {
             throw new InvalidDataException(
-                $"PSX animation compressed stream is truncated at byte {byteIdx}; " +
-                "need a 3-byte bit window");
+                $"PSX animation compressed stream is truncated at byte {byteIdx}; need {required} bytes for the packed field.");
         }
-
-        var window =
-            ((uint)src[byteIdx] << 16)
-            | ((uint)src[byteIdx + 1] << 8)
-            | src[byteIdx + 2];
+        var window = (uint)src[byteIdx] << 16;
+        if (required >= 2) window |= (uint)src[byteIdx + 1] << 8;
+        if (required == 3) window |= src[byteIdx + 2];
 
         var shifted = (window << (bitOff + 8)) >> (32 - bitWidth);
         var value = (int)shifted;

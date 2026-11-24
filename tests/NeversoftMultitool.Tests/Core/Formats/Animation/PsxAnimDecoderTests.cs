@@ -41,6 +41,18 @@ public class PsxAnimDecoderTests(TestPaths paths)
     }
 
     [Fact]
+    public void AFinalPackedFieldNeedsOnlyTheBytesThatContainItsBits()
+    {
+        // Three 3-bit deltas (+1, -2, -3). The last one crosses the boundary
+        // between the two packed bytes and is followed immediately by EOF.
+        byte[] stream = [2, 0, 0, 0b001_110_10, 0b1000_0000];
+        var samples = new short[4];
+        Assert.Equal(5, PsxAnimDecompressor.Decompress(stream, samples, 1, 4));
+        Assert.Equal(new short[] { 0, 1, -1, -4 }, samples);
+        Assert.Throws<InvalidDataException>(() => PsxAnimDecompressor.Decompress(stream[..^1], samples, 1, 4));
+    }
+
+    [Fact]
     public void Decompress_BitPackedSegment_EndpointIsStartPlusDelta_NotInterpAccumulated()
     {
         // Engine contract (DECOMP.cpp 0x80023B38): the segment endpoint is
@@ -117,13 +129,11 @@ public class PsxAnimDecoderTests(TestPaths paths)
     }
 
     [Fact]
-    public void Decode_TruncatedBitPackedWindow_ThrowsInvalidDataException()
+    public void Decode_MissingPackedDeltaReportsTheFirstMissingByte()
     {
+        // Mode 1 has its initial Int16 but no byte containing the required two-bit delta.
         var error = Assert.Throws<InvalidDataException>(() => PsxAnimDecoder.Decode([0x01, 0x00, 0x00], 1, 2));
-
-        Assert.Equal(
-            "PSX animation compressed stream is truncated at byte 3; need a 3-byte bit window",
-            error.Message);
+        Assert.Contains("truncated at byte 3", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

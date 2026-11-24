@@ -170,7 +170,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         var surfaceClock = PsxNativeColourPulse.HasPresentationClock(document);
         var dffAnimation = expectedEntry.IsRwDff && result.SourceDocument?.NativeSource is
             RenderWareDffNativeSource { SkaAnimations.Count: > 0 };
-        if (document.Animations.Count != 0 && !surfaceClock && !dffAnimation)
+        var animatedModel = dffAnimation || result.HasPsxCharacterSelectPose;
+        if (document.Animations.Count != 0 && !surfaceClock && !animatedModel)
         {
             return false;
         }
@@ -180,7 +181,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             state.Failure is not null || state.RetainedCleanupFailures != 0 ||
             !ReferenceEquals(state.Document, document) || state.SceneIndex is not { } sceneIndex ||
             (uint)sceneIndex >= (uint)document.Scenes.Count ||
-            (!surfaceClock && !dffAnimation && (state.ClipIndex is not null || state.IsPlaying)) ||
+            (!surfaceClock && !animatedModel && (state.ClipIndex is not null || state.IsPlaying)) ||
             state.AnimationTimeline is not null || !_native.IsCurrent(result, request.Snapshot, state.RequestIdentity))
         {
             return false;
@@ -189,13 +190,15 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         var captureState = _nativeHost.View.CaptureState();
         if (captureState.SceneIndex != sceneIndex ||
             (!PsxNativeColourPulse.CanCapture(document, captureState) &&
-             !DffSkaAnimationAdmission.CanCapture(result.SourceDocument, document, captureState)))
+             !DffSkaAnimationAdmission.CanCapture(result.SourceDocument, document, captureState) &&
+             !PsxSkaterPreview.CanCapture(result, document, captureState)))
         {
             return false;
         }
 
         source = new MeshNativePngCaptureSource(document, captureState, name, originalSource.AcquireLease,
-            result.DrawRouteFactory, colorDomain: result.ColorDomain, animationSource: result.SourceDocument);
+            result.DrawRouteFactory, colorDomain: result.ColorDomain, animationSource: result.SourceDocument,
+            preparedSkater: result.HasPsxCharacterSelectPose ? result : null);
         return true;
     }
 
@@ -772,7 +775,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                                 {
                                     DrawRouteFactory = result.InspectionDrawRoute(),
                                     ColorDomain = result.ColorDomain,
-                                    InitialLightDirection = DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
+                                    DisplayBlends = result.DisplayBlends,
+                                    InitialLightDirection = result.HasPsxCharacterSelectPose || DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
                                         ? MeshPreviewLighting.SkaterKey : null,
                                     MapCoordinates = result.SourceDocument is { } original
                                         ? NativeSceneMapAdapter.Create(original.SourceKind, scene, scene.DefaultSceneIndex)

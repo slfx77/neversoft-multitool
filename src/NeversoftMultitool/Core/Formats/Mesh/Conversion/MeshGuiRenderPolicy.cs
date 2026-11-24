@@ -1,17 +1,24 @@
 using NeversoftMultitool.Core.Rendering;
+using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 internal static class MeshGuiRenderPolicy
 {
-    /// <summary>Resolves the original ordered PNG view set without changing preset suffixes or camera angles.</summary>
+    /// <summary>Single views use absolute orbit angles. Named review views use the skater's posed front when available.</summary>
     /// <param name="azimuth">The captured single-view azimuth.</param>
     /// <param name="elevation">The captured single-view elevation.</param>
     /// <param name="objectReview">Whether to reuse the existing five object-review views.</param>
+    /// <param name="skater">The admitted PlayStation skater's existing evaluated pose, when applicable.</param>
     /// <returns>The existing preset collection or one unnamed view, preserving current filename policy.</returns>
-    internal static IReadOnlyList<RenderView> ResolvePngViews(bool objectReview, float azimuth, float elevation) => objectReview
-        ? GlbRenderPresets.ObjectReview
-        : [new RenderView("", azimuth, elevation)];
+    internal static IReadOnlyList<RenderView> ResolvePngViews(bool objectReview, float azimuth, float elevation,
+        ScenePoseWorkspace? skater = null)
+    {
+        if (!objectReview) return [new RenderView("", azimuth, elevation)];
+        var views = GlbRenderPresets.ObjectReview;
+        if (skater == null || PsxSkaterPortrait.FacingAzimuth(skater) is not { } front) return views;
+        return views.Select(view => view with { Azimuth = view.Azimuth + front }).ToArray();
+    }
 
     public static bool IsSkeletonPreviewPending(
         bool hasPreviewEntry,

@@ -2,6 +2,8 @@
 
 ## Tony Hawk model previews on Windows
 
+For the original THPS1 PlayStation roster, the Models gallery uses the selected skater's own mesh and textures. It matches the sibling character-select bank by joint order and hierarchy, then frames the face and shoulders at the opening pose. The Models viewer shows the full skater and board. In `mesh-render --preset object-review`, front and rear views follow the posed skater. An explicit single-view `--azimuth` uses the original coordinate axes.
+
 The Models gallery draws the retail THPS3 PS2 skater using `skater_m.skn`, its sibling `skater_m.tex`, and the original `skater_m_Idle.ska` sampled at 0.8 seconds. The portrait camera frames the posed head and shoulders at a slight three-quarter angle, with a light on the visible side of the face. When the idle clip is missing, the gallery uses the bind pose and identifies it in the thumbnail tooltip.
 
 The native preview and gallery also handle rigid THPS1 PlayStation models with opaque surfaces or texture cutouts. The original `CD/items.psx` pickup bank contains nine meshes and six embedded textures. The gallery faces the lettering and adds a camera-facing fill to bring out details in its baked shadows. The ordinary `mesh-render` command preserves the original packet shading. Use `--preset object-review` for inspection lighting on its review views.

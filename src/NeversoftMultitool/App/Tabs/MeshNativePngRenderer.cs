@@ -49,20 +49,22 @@ internal static class MeshNativePngRenderer
                 else
                 {
                     var state = source.State;
+                    var opaqueOutput = source.ColorDomain == NativeSceneColorDomain.DisplaySrgbOpaque || source.DisplayBlends is not null;
                     var appearance = new NativeSceneAppearance(plan.Camera.Pose, plan.Camera.Lens,
-                        source.ColorDomain == NativeSceneColorDomain.DisplaySrgbOpaque
+                        opaqueOutput
                             ? state.Background : System.Numerics.Vector3.Zero,
                         source.LightFromCamera ? MeshPreviewLighting.FromCamera(plan.Camera.Pose) : state.LightDirection,
                         source.LightFromCamera ? MeshPreviewLighting.KeyIntensity : state.LightIntensity,
                         source.LightFromCamera ? MeshPreviewLighting.Fill : state.Ambient);
                     var request = new NativeSceneCaptureRequest(plan.Width, plan.Height, appearance)
                     {
-                        BackgroundAlpha = source.ColorDomain == NativeSceneColorDomain.DisplaySrgbOpaque ? 1 : 0,
-                        IgnoreOutputAlpha = source.ColorDomain == NativeSceneColorDomain.DisplaySrgbOpaque,
+                        BackgroundAlpha = opaqueOutput ? 1 : 0,
+                        IgnoreOutputAlpha = opaqueOutput,
                         ColorDomain = source.ColorDomain,
                         DepthFormat = source.DepthFormat,
                         DrawScheduleDigest = source.DrawSchedule?.Digest,
                         ApplicationTextureDigest = source.ApplicationTextures?.Digest,
+                        DisplayBlendsDigest = source.DisplayBlends?.Digest,
                         AnimationLayers = state.AnimationLayers ??
                             (state.ClipIndex is { } clip ? [new SceneAnimationLayer(clip, state.ClipTimeSeconds)] : []),
                         TimeSeconds = state.PresentationTimeSeconds,
@@ -130,7 +132,8 @@ internal static class MeshNativePngRenderer
         var presentation = ScenePresentationWorkspace.CreateForPose(pose, workspaceBudget, cancellationToken);
         presentation.Update(pose, presentation.RequiresCamera
             ? new CameraFrame(source.State.Camera, source.State.Lens, 1) : null, cancellationToken);
-        var views = MeshGuiRenderPolicy.ResolvePngViews(objectReview, azimuth, elevation);
+        var views = MeshGuiRenderPolicy.ResolvePngViews(objectReview, azimuth, elevation,
+            source.HasPsxCharacterSelectPose ? pose : null);
         var plans = new (RenderView, MeshNativePngCapturePlanResult?)[views.Count];
         for (var index = 0; index < views.Count; index++)
         {
