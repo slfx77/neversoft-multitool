@@ -13,7 +13,7 @@ internal static class PsxSkaterPreview
 {
     internal static bool IsCandidate(MeshFileEntry entry) =>
         entry.IsPsx && entry.PsxIsSuperModel &&
-        (entry.Thps2PsxSkater is not null || PsxSkaterSelectPose.GetBankFileName(entry.FileName) is not null);
+        (entry.PsxSkater is not null || PsxSkaterSelectPose.GetBankFileName(entry.FileName) is not null);
 
     internal static MeshPreviewResult? Prepare(ModelDocument document, AssetSource source, string identity,
         string format, bool hasRosterPose, out string? reason, CancellationToken token)

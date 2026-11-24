@@ -11,10 +11,12 @@ public sealed class Thps2PsxRosterTests(TestPaths paths)
     [CorpusFact]
     public void OriginalRecordsSelectTheNamedStockBodiesAndTheirFirstDecks()
     {
-        var path = paths.FindSampleFile(Install, Thps2PsxRoster.ExecutableName);
+        var path = paths.FindSampleFile(Install, ThpsPsxRoster.Thps2ExecutableName);
         Assert.SkipWhen(path is null, "The US THPS2 PlayStation executable is unavailable.");
         var bytes = File.ReadAllBytes(path);
-        var roster = Thps2PsxRoster.Read(bytes);
+        var roster = ThpsPsxRoster.Read(bytes);
+        Assert.All(roster, row => Assert.Equal(ThpsPsxRoster.Release.Thps2, row.Game));
+        Assert.Empty(ThpsPsxRoster.Read(bytes, ThpsPsxRoster.Thps3ExecutableName));
         Assert.Equal(["Tony Hawk", "Bob Burnquist", "Steve Caballero", "Kareem Campbell", "Rune Glifberg",
             "Eric Koston", "Bucky Lasek", "Rodney Mullen", "Chad Muska", "Andrew Reynolds", "Geoff Rowley",
             "Elissa Steamer", "Jamie Thomas", "Officer Dick", "Private Carrera", "Spider-Man"], roster.Select(r => r.Name));
@@ -34,7 +36,7 @@ public sealed class Thps2PsxRosterTests(TestPaths paths)
 
         // A damaged pointer cannot cross the declared image or become a loose path.
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(roster[1].RecordOffset), uint.MaxValue);
-        Assert.Empty(Thps2PsxRoster.Read(bytes));
-        Assert.Empty(Thps2PsxRoster.Read(bytes.AsSpan(0, tony.RecordOffset)));
+        Assert.Empty(ThpsPsxRoster.Read(bytes));
+        Assert.Empty(ThpsPsxRoster.Read(bytes.AsSpan(0, tony.RecordOffset)));
     }
 }

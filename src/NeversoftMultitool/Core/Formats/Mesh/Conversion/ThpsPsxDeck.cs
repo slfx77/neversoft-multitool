@@ -9,10 +9,10 @@ using NeversoftMultitool.Core.Formats.Texture.Psx;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-internal static class Thps2PsxDeck
+internal static class ThpsPsxDeck
 {
     internal static MeshChecksumTextureResolver Bind(byte[] modelData, PsxMeshFile model,
-        AssetSource source, Thps2PsxRoster.Entry skater, MeshChecksumTextureResolver original)
+        AssetSource source, ThpsPsxRoster.Entry skater, MeshChecksumTextureResolver original)
     {
         var partName = Path.ChangeExtension(skater.GameplayFile, ".psh");
         var partData = source.TryReadRelativeCompanion(partName);
@@ -22,8 +22,8 @@ internal static class Thps2PsxDeck
             model.Objects[boards[0].Index].MeshIndex >= model.Meshes.Count)
             throw new InvalidDataException($"Cannot identify {skater.Name}'s original board part in {partName}.");
 
-        // playsel.bin +0x5CAC asks 0x80068F1C for each board texture's distinct VRAM
-        // index count. Its strict greater-than comparison keeps the first equal result.
+        // playsel.bin selects the board texture with the most distinct palette indices, keeping
+        // the first tie (THPS2 +0x5CAC; THPS3 +0x53A0..53D8 and SLUS_014.19 at 0x8006A6E8).
         var board = model.Meshes[model.Objects[boards[0].Index].MeshIndex];
         var textures = PsxLibraryLookup.EnumerateTextures(modelData);
         uint selectedHash = 0;

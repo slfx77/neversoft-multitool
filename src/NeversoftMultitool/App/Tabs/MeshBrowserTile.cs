@@ -18,7 +18,7 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
     internal MeshBrowserTile(MeshFileEntry entry, IStringCatalog catalog)
     {
         Reference = entry;
-        DisplayName = entry.Thps2PsxSkater?.Name ?? entry.BrowserName ?? entry.FileName;
+        DisplayName = entry.PsxSkater?.Name ?? entry.BrowserName ?? entry.FileName;
         _catalog = catalog;
         entry.PropertyChanged += OnEntryChanged;
         RefreshMetadata(catalog);
@@ -34,7 +34,7 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
     public string FilePath => Entry.FilePath;
     /// <summary>The game name for registered parks and outfits, or the source-relative path.</summary>
     public string RelativePath => Entry.ThpsPsxLevel?.Name ?? Entry.Thps4PcPark?.Name ?? Entry.ThugPs2Park?.Name ??
-                                  Entry.Thps2PsxSkater?.Name ?? Entry.RelativePath;
+                                  Entry.PsxSkater?.Name ?? Entry.RelativePath;
     /// <summary>The original invariant format classifier used for sorting.</summary>
     public string Format => Entry.Format;
     /// <summary>The existing format display value.</summary>

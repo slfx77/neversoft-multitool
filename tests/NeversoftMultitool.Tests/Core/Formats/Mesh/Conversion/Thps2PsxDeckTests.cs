@@ -15,9 +15,9 @@ public sealed class Thps2PsxDeckTests(TestPaths paths)
     public void EveryOriginalBoardUsesItsOwnFirstGraphicAndKeepsItsOtherMaterials()
     {
         var exe = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)",
-            Thps2PsxRoster.ExecutableName);
+            ThpsPsxRoster.Thps2ExecutableName);
         Assert.SkipWhen(exe is null, "The US THPS2 PlayStation install is unavailable.");
-        var roster = Thps2PsxRoster.Read(File.ReadAllBytes(exe));
+        var roster = ThpsPsxRoster.Read(File.ReadAllBytes(exe));
         uint[] undersides = [0x3FB86DC4, 0x8DACF8D4, 0xEF2DA1FA, 0xD1A1F317, 0xD181AFB3, 0xAB83C6C5,
             0x698CD50D, 0xD41352C2, 0x54D29958, 0xE954F144, 0x190F5BD4, 0x2822BF0C, 0xAA054A9A,
             0xFB7CFA8B, 0xD41352C2, 0x2996CD6C];
@@ -32,7 +32,7 @@ public sealed class Thps2PsxDeckTests(TestPaths paths)
             var source = new FileSystemAssetSource(modelPath);
             var data = source.ReadBytes();
             var model = Assert.IsType<PsxMeshFile>(PsxMeshFile.Parse(data));
-            var provider = Thps2PsxDeck.Bind(data, model, source, skater, _ => original);
+            var provider = ThpsPsxDeck.Bind(data, model, source, skater, _ => original);
             var names = model.Meshes.SelectMany(m => m.Faces).Where(f => f.IsTextured)
                 .Select(f => f.TextureHash).Distinct().ToArray();
             Assert.Contains(undersides[i], names);
@@ -74,10 +74,10 @@ public sealed class Thps2PsxDeckTests(TestPaths paths)
         bitmap[62] = 255;
         bitmap[pixels] = 2;
         bitmap[pixels + 63 * 32 + 1] = 1;
-        var rgba = Thps2PsxDeck.ReadPaletteBitmap(bitmap, 32, 64);
+        var rgba = ThpsPsxDeck.ReadPaletteBitmap(bitmap, 32, 64);
         Assert.Equal(new byte[] { 0, 0, 0, 0, 0, 0, 0, 254 }, rgba[..8]);
         Assert.Equal(new byte[] { 0, 0, 255, 253 }, rgba[(63 * 32 * 4)..(63 * 32 * 4 + 4)]);
         bitmap[pixels] = 3;
-        Assert.Throws<InvalidDataException>(() => Thps2PsxDeck.ReadPaletteBitmap(bitmap, 32, 64));
+        Assert.Throws<InvalidDataException>(() => ThpsPsxDeck.ReadPaletteBitmap(bitmap, 32, 64));
     }
 }

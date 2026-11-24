@@ -227,9 +227,12 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     double? clipTime = isSkaterIdle ? DffPs2SkinSceneAdapter.SkaterIdleThumbnailSeconds : null;
                     if (prepared.HasPsxCharacterSelectPose)
                     {
-                        recipe = entry.Thps2PsxSkater is { } psxSkater
-                            ? $"thps2-psx-select-v1;slot={psxSkater.SelectSlot};deck={psxSkater.DefaultDeckTexture};frame0"
-                            : PsxSkaterRecipe;
+                        recipe = PsxSkaterRecipe;
+                        if (entry.PsxSkater is { } psxSkater)
+                        {
+                            var release = psxSkater.Game == ThpsPsxRoster.Release.Thps3 ? "thps3" : "thps2";
+                            recipe = $"{release}-psx-select-v1;slot={psxSkater.SelectSlot};deck={psxSkater.DefaultDeckTexture};frame0";
+                        }
                         clipTime = PsxSkaterSelectPose.SampleTimeSeconds;
                         framePortrait = PsxSkaterPortrait.TryFrame;
                     }

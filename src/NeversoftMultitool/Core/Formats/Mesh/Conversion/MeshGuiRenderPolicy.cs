@@ -46,13 +46,19 @@ internal static class MeshGuiRenderPolicy
     /// <summary>Measures the posed face once, at the first frame played when the Models tab opens.</summary>
     internal static CameraPose? GetOpeningSkaterCamera(SharedDocument scene, CancellationToken token,
         GbaSkaterPortrait? gbaPortrait = null)
+        => GetOpeningSkaterCamera(scene, token, gbaPortrait, out _);
+
+    internal static CameraPose? GetOpeningSkaterCamera(SharedDocument scene, CancellationToken token,
+        GbaSkaterPortrait? gbaPortrait, out Bounds3? bodyBounds)
     {
+        bodyBounds = null;
         token.ThrowIfCancellationRequested();
         var evaluator = ScenePoseEvaluator.CreateRetainingSourceGeometry(scene, cancellationToken: token);
         var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, 256L * 1024 * 1024, token, maximumAnimationLayers: 1);
         if (scene.Animations.Count == 0) evaluator.EvaluateRest(pose, token);
         else evaluator.EvaluateClip(pose, 0, 0, token);
         if ((gbaPortrait?.FacingAzimuth(pose) ?? SkaterFacingAzimuth(pose)) is not { } degrees) return null;
+        bodyBounds = PsxSkaterBodyFocus.ForView(pose, null, false, token)?.Body;
         // PNG azimuth zero faces +X and -90 faces +Z. Keep the Models view slightly above the subject.
         var azimuth = degrees * MathF.PI / 180f;
         return CameraPose.LookAt(new Vector3(MathF.Cos(azimuth), 0.28f, -MathF.Sin(azimuth)), Vector3.Zero, Vector3.UnitY);

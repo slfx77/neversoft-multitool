@@ -947,7 +947,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     private static CameraNavigationState Frame(Bounds3 bounds, float aspect, MeshPreviewResult result)
     {
         var source = result.SourceDocument?.NativeSource;
-        var focus = (source as NdsLevelNativeSource)?.ParkBounds ?? bounds;
+        var focus = result.OpeningSkaterBounds ?? (source as NdsLevelNativeSource)?.ParkBounds ?? bounds;
         var eye = result.OpeningSkaterCamera is { } opening ? -opening.Forward :
             source is GbaLevelNativeSource or GbaDhjCourseNativeSource or NdsLevelNativeSource ? Vector3.One :
             result.FacesPositiveZ ? new Vector3(-0.45f, 0.28f, 0.85f) : new Vector3(0.45f, 0.28f, -0.85f);
@@ -1316,8 +1316,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             if (result.OpeningSkaterCamera is null && result.SharedScene is { } scene &&
                 (result.HasPsxCharacterSelectPose || request.Entry.IsThps3Skater || gbaPortrait is not null ||
                     DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene)) &&
-                MeshGuiRenderPolicy.GetOpeningSkaterCamera(scene, token, gbaPortrait) is { } camera)
-                return result with { OpeningSkaterCamera = camera };
+                MeshGuiRenderPolicy.GetOpeningSkaterCamera(scene, token, gbaPortrait, out var bodyBounds) is { } camera)
+                return result with { OpeningSkaterCamera = camera, OpeningSkaterBounds = bodyBounds };
             return result;
         }
         catch (Exception error)

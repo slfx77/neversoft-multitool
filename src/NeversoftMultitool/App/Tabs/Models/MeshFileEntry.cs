@@ -32,8 +32,8 @@ public class MeshFileEntry : BaseFileEntry
     /// <summary>A named roster selection within the original profile script held by Source.</summary>
     internal string? Thps3SkaterId { get; init; }
 
-    /// <summary>The THPS2 PlayStation installation's record naming this default outfit.</summary>
-    internal Thps2PsxRoster.Entry? Thps2PsxSkater { get; set; }
+    /// <summary>The original PlayStation player-select record naming this outfit and animation.</summary>
+    internal ThpsPsxRoster.Entry? PsxSkater { get; set; }
 
     /// <summary>The matching single-player park in the original THPS PlayStation level menu.</summary>
     internal ThpsPsxLevelCatalog.Entry? ThpsPsxLevel { get; set; }

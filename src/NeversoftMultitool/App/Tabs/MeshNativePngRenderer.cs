@@ -129,12 +129,14 @@ internal static class MeshNativePngRenderer
             DffPs2SkinSceneAdapter.UsesNativeRoute(source.Document);
         var views = MeshGuiRenderPolicy.ResolvePngViews(objectReview, azimuth, elevation,
             skater ? pose : null, source.GbaPortrait);
+        var bodyFocus = source.HasPsxCharacterSelectPose
+            ? PsxSkaterBodyFocus.ForView(pose, azimuth, objectReview, cancellationToken) : null;
         var plans = new (RenderView, MeshNativePngCapturePlanResult?)[views.Count];
         for (var index = 0; index < views.Count; index++)
         {
             var view = views[index];
             plans[index] = (view, MeshNativePngCapturePlan.Create(pose, presentation, size,
-                view.Azimuth, view.Elevation, cancellationToken));
+                view.Azimuth, view.Elevation, cancellationToken, bodyFocus: bodyFocus));
         }
         return plans;
     }

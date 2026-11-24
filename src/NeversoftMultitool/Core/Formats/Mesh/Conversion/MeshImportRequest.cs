@@ -21,7 +21,7 @@ public sealed class MeshImportRequest
     /// <summary>Selects an authored THPS3 PS2 outfit from the source profile script.</summary>
     public string? Thps3SkaterId { get; init; }
     /// <summary>The selected PlayStation roster record, including the stock deck and opening animation.</summary>
-    internal Thps2PsxRoster.Entry? Thps2PsxSkater { get; init; }
+    internal ThpsPsxRoster.Entry? PsxSkater { get; init; }
     /// <summary>The selected park from the original PlayStation game's level table.</summary>
     internal ThpsPsxLevelCatalog.Entry? ThpsPsxLevel { get; init; }
     /// <summary>Observes the same original inputs consumed by a named skater's gallery tile.</summary>
