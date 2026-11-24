@@ -2585,10 +2585,14 @@ public sealed class MeshModelParser : IModelParser
             : null;
         var isThawXenSkin = nextGenRoute?.IsExactThawXenSkin == true;
         PspLevelFile? pspLevel = null;
+        PspLevelCompositionManifest.Resolved? pspComposition = null;
         PspGeMeshFile? pspMesh = null;
         if (request.FileName.EndsWith(PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase))
         {
-            pspLevel = PspLevelFile.Parse(data);
+            if (request.Source.FileSystemPath is { } levelPath)
+                PspLevelCompositionManifest.TryResolve(levelPath, out pspComposition, request.CancellationToken);
+            pspLevel = PspRemixLevelObjectsSource.ParseLevel(data, request.Source, request.IncludeLevelObjects,
+                pspComposition, request.CancellationToken);
         }
         else if (!isThps4PcDat)
         {
@@ -2659,11 +2663,6 @@ public sealed class MeshModelParser : IModelParser
         }
 
         if (pspLevel != null
-            && request.Source.FileSystemPath is { } pspLevelPath
-            && PspLevelCompositionManifest.TryResolve(
-                pspLevelPath,
-                out var pspComposition,
-                request.CancellationToken)
             && pspComposition != null
             && TryComposePspLevel(request, pspLevel, pspComposition, out var pspComposed))
         {

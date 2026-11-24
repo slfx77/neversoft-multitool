@@ -482,7 +482,7 @@ internal static class PspLevelCompositionManifest
                && HasPspStreamingGuard(qb.Tokens, start, p8Sky.TokenIndex);
     }
 
-    private static bool TryValidateEntryLoader(QbFile qb, Entry entry)
+    internal static bool TryValidateEntryLoader(QbFile qb, Entry entry)
     {
         var scripts = qb.Items
             .Where(item => item.Kind == QbItemKind.Script

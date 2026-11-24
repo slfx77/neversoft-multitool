@@ -71,7 +71,7 @@ public sealed class PspLevelFileTests(TestPaths paths)
         Assert.True(route.IsSupported, route.UnsupportedReason);
         Assert.Equal(MeshFileKind.XbxScene, route.Kind);
         Assert.Equal(ModelSourceKind.XbxScene, MeshTypeDetector.ToSourceKind(route.Kind));
-        Assert.Equal("PSP Level (static world; objects omitted)", route.DisplayFormat);
+        Assert.Equal("PSP Level", route.DisplayFormat);
         Assert.True(MeshTypeDetector.ReportsPartialSupport(route));
 
         var path = Path.Combine(Path.GetTempPath(), $"nmt-{Guid.NewGuid():N}.psp_level");
