@@ -32,6 +32,7 @@
     import * as THREE from 'three';
     import { GLTFLoader } from './three/loaders/GLTFLoader.js';
     import { OrbitControls } from './three/controls/OrbitControls.js';
+    import { createPsxParkOrdering } from './psx-park-ordering.js';
     import { createPspNativePoseController } from './psp-native-pose.js';
     import { preparePspAuthoredMips } from './psp-authored-mips.js';
     import { applyPspGeAlphaTests } from './psp-ge-alpha.js';
@@ -239,6 +240,7 @@
     // unloadCurrent deliberately does not reset it.
     let wireframeEnabled = false;
     let psxGpuMaterials = [];
+    let psxParkOrdering = null;
     let skyLockObjects = [];
     let skyBackdropColor = null;
     let axialBillboards = [];
@@ -307,6 +309,7 @@
         renderer.render(skySceneRoot, camera);
         renderer.clearDepth();
       }
+      psxParkOrdering?.beginFrame(camera);
       renderer.render(scene, camera);
     });
 
@@ -1787,6 +1790,10 @@ if (psxFlags.z < 0.5) {
 
     function unloadCurrent() {
       cancelModelLoad();
+      if (psxParkOrdering) {
+        renderer.setTransparentSort(null);
+        psxParkOrdering = null;
+      }
       for (const handle of pspAlphaTests) handle.dispose();
       pspAlphaTests = [];
       pspAlphaWarnings = [];
@@ -2008,6 +2015,8 @@ if (psxFlags.z < 0.5) {
             // Clone-swaps before the PS1 GPU patch, like the PSX unlit pass.
             applyNativeSubtractiveUnlit(modelRoot);
             applyPsxSkyDomes(modelRoot);
+            psxParkOrdering = createPsxParkOrdering(modelRoot, affineTextures);
+            if (psxParkOrdering) renderer.setTransparentSort(psxParkOrdering.compare);
             // After the sky reparent — billboards stay in modelRoot.
             collectAxialBillboards(modelRoot);
             configurePsxGpuVertexColors(modelRoot, affineTextures);

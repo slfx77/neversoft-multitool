@@ -9,4 +9,5 @@ public sealed record PsxNativeSource(
     : ModelNativeSource(ModelSourceKind.Psx)
 {
     internal ThpsPsxLevelCatalog.Entry? ThpsPsxLevel { get; init; }
+    internal PsxParkDepthBias? ParkDepthBias { get; init; }
 }
