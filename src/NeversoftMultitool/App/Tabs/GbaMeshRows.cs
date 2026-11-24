@@ -35,7 +35,8 @@ internal static class GbaMeshRows
     }
 
     internal static bool IsRosterRecord(long size) =>
-        size is GbaSkaterModel.CharacterRecordSize or GbaThps4ProRoster.RecordSize or GbaS3DProRoster.RecordSize;
+        size is GbaSkaterModel.CharacterRecordSize or GbaThps4ProRoster.RecordSize or GbaS3DProRoster.RecordSize
+            or GbaDhjRiderCatalog.RecordSize;
 
     internal static MeshFileEntry? TryCreate(AssetSource source, MeshFileKind kind, string displayPath, string relativePath)
     {
@@ -45,9 +46,12 @@ internal static class GbaMeshRows
             var size = record.Length;
             var isCourse = kind == MeshFileKind.GbaLevel && size == GbaDhjCourse.HeaderSize;
             if (isCourse && !GbaDhjCourseCatalog.LooksLikeRecord(record)) return null;
+            var isDhjRider = kind == MeshFileKind.GbaModel && size == GbaDhjRiderCatalog.RecordSize;
+            if (isDhjRider && !GbaDhjRiderCatalog.LooksLikeRecord(record)) return null;
             var count = (kind, size) switch
             {
                 (MeshFileKind.GbaLevel, _) when GbaLevelModelSourceReader.IsRecordSize(size) => 1,
+                (MeshFileKind.GbaModel, GbaDhjRiderCatalog.RecordSize) => GbaDhjModel.GroupCount,
                 (MeshFileKind.GbaModel, GbaSkaterModel.CharacterRecordSize) => GbaSkaterModel.SubObjectCount,
                 (MeshFileKind.GbaModel, GbaThps3RiderModel.DirectoryRecordSize) => 2,
                 (MeshFileKind.GbaModel, GbaThps4ProRoster.RecordSize) => 3, // Body, head and deck.
@@ -56,6 +60,19 @@ internal static class GbaMeshRows
                 _ => 0
             };
             if (count == 0 || !source.CompanionExists(GbaLevelCarver.RomEntryName)) return null;
+            string? browserName = null;
+            if (isDhjRider)
+            {
+                if (source is ArchiveAssetSource { Backend.Type: ArchiveAssetType.Gba })
+                    browserName = GbaDhjRiderCatalog.TryGetDisplayName(source.EntryName);
+                else
+                {
+                    using var cartridge = source.TryOpenCompanion(GbaLevelCarver.RomEntryName, 32L * 1024 * 1024);
+                    if (cartridge is not null) browserName = GbaDhjRiderCatalog.ReadDisplayName(cartridge, record);
+                }
+            }
+            else if (isCourse && GbaDhjCourseCatalog.TryGetIndex(source.EntryName, out var course))
+                browserName = GbaDhjCourseCatalog.DisplayName(course);
             return new MeshFileEntry
             {
                 FileName = source.EntryName,
@@ -63,6 +80,7 @@ internal static class GbaMeshRows
                 RelativePath = relativePath,
                 Format = kind == MeshFileKind.GbaLevel ? "GBA Level" : "GBA Character",
                 IsDownhillJamCourse = isCourse,
+                BrowserName = browserName,
                 ObjectCount = count,
                 MeshCount = 1,
                 Source = source

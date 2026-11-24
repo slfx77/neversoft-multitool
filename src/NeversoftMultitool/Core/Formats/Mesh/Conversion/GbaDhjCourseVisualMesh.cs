@@ -94,15 +94,10 @@ internal static class GbaDhjCourseVisualMesh
         return new RenderMaterial
         {
             Name = $"{name}_palette_{index:D3}",
-            BaseColor = new Vector4(Linear(palette[at]), Linear(palette[at + 1]), Linear(palette[at + 2]), 1f)
+            BaseColor = ModelDocumentGeometryAdapter.PaletteColor(palette[at], palette[at + 1], palette[at + 2])
         };
     }
 
-    private static float Linear(byte value)
-    {
-        var sample = value / 255f;
-        return sample <= 0.04045f ? sample / 12.92f : MathF.Pow((sample + 0.055f) / 1.055f, 2.4f);
-    }
 }
 
 internal sealed record GbaDhjCourseNativeSource(GbaDhjCourse.CourseInfo Course) : ModelNativeSource(ModelSourceKind.GbaLevel)

@@ -96,95 +96,88 @@ public static class GbaDhjModel
         var result = new List<PoseLibraryInfo>();
         for (var header = 0; header <= rom.Length - 0x14; header += 4)
         {
-            if (BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(header, 4)) != 0
-                || BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(header + 4, 4)) != PoseRecordSize
-                || BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(header + 8, 4)) != 0x10
-                || BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(header + 0xC, 2)) != GroupCount)
-            {
-                continue;
-            }
-
-            var clipCount = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(header + 0xE, 2));
-            if (clipCount is < 2 or > 512 || header > rom.Length - 0x10 - clipCount * 4)
-            {
-                continue;
-            }
-
-            var relativeBase = header + 4;
-            var expectedFirstRelative = 0x10 + clipCount * 4;
-            var offsets = new int[clipCount];
-            var valid = true;
-            for (var i = 0; i < clipCount; i++)
-            {
-                var relative = BinaryPrimitives.ReadUInt32LittleEndian(
-                    rom.Slice(header + 0x10 + i * 4, 4));
-                var absolute = relativeBase + relative;
-                if (relative > int.MaxValue || absolute < 0 || absolute > rom.Length - PoseRecordSize
-                    || (i == 0 && relative != expectedFirstRelative)
-                    || (i > 0 && absolute <= offsets[i - 1]))
-                {
-                    valid = false;
-                    break;
-                }
-
-                offsets[i] = (int)absolute;
-            }
-
-            if (!valid)
-            {
-                continue;
-            }
-
-            // Every clip STATES its own frame count in the u32 immediately before
-            // its offset (see PoseLibraryInfo).  A clip that has a following
-            // directory offset is also bounded by it, and the two readings must
-            // AGREE: that corpus-wide agreement across every bounded clip is what
-            // makes the final clip's otherwise unbounded prefix trustworthy, so a
-            // single disagreement rejects the whole candidate directory.
-            var frameCounts = new int[clipCount];
-            for (var i = 0; i < clipCount; i++)
-            {
-                if (offsets[i] < 4)
-                {
-                    valid = false;
-                    break;
-                }
-
-                var stated = BinaryPrimitives.ReadUInt32LittleEndian(
-                    rom.Slice(offsets[i] - 4, 4));
-                if (stated is < 1 or > 4096
-                    || offsets[i] + (long)stated * PoseRecordSize > rom.Length)
-                {
-                    valid = false;
-                    break;
-                }
-
-                if (i < clipCount - 1)
-                {
-                    // The span up to the next clip's offset covers this clip's
-                    // records plus that clip's own 4-byte prefix.
-                    var length = offsets[i + 1] - offsets[i];
-                    if (length < PoseRecordSize + 4
-                        || (length - 4) % PoseRecordSize != 0
-                        || (length - 4) / PoseRecordSize != stated)
-                    {
-                        valid = false;
-                        break;
-                    }
-                }
-
-                frameCounts[i] = (int)stated;
-            }
-
-            if (!valid)
-            {
-                continue;
-            }
-
-            result.Add(new PoseLibraryInfo(header, offsets, frameCounts));
+            var library = TryReadPoseLibrary(rom, header);
+            if (library is not null) result.Add(library);
         }
 
         return result;
+    }
+
+    /// <summary>Reads a pose directory at an exact source offset, bounded by the supplied resource.</summary>
+    internal static PoseLibraryInfo? TryReadPoseLibrary(ReadOnlySpan<byte> rom, int header)
+    {
+        if (header < 0 || header > rom.Length - 0x14) return null;
+        if (BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(header, 4)) != 0
+            || BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(header + 4, 4)) != PoseRecordSize
+            || BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(header + 8, 4)) != 0x10
+            || BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(header + 0xC, 2)) != GroupCount)
+        {
+            return null;
+        }
+
+        var clipCount = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(header + 0xE, 2));
+        if (clipCount is < 2 or > 512 || header > rom.Length - 0x10 - clipCount * 4)
+        {
+            return null;
+        }
+
+        var relativeBase = header + 4;
+        var expectedFirstRelative = 0x10 + clipCount * 4;
+        var offsets = new int[clipCount];
+        for (var i = 0; i < clipCount; i++)
+        {
+            var relative = BinaryPrimitives.ReadUInt32LittleEndian(
+                rom.Slice(header + 0x10 + i * 4, 4));
+            var absolute = relativeBase + relative;
+            if (relative > int.MaxValue || absolute < 0 || absolute > rom.Length - PoseRecordSize
+                || (i == 0 && relative != expectedFirstRelative)
+                || (i > 0 && absolute <= offsets[i - 1]))
+            {
+                return null;
+            }
+
+            offsets[i] = (int)absolute;
+        }
+
+        // Every clip STATES its own frame count in the u32 immediately before
+        // its offset (see PoseLibraryInfo).  A clip that has a following
+        // directory offset is also bounded by it, and the two readings must
+        // AGREE: that corpus-wide agreement across every bounded clip is what
+        // makes the final clip's otherwise unbounded prefix trustworthy, so a
+        // single disagreement rejects the whole candidate directory.
+        var frameCounts = new int[clipCount];
+        for (var i = 0; i < clipCount; i++)
+        {
+            if (offsets[i] < 4)
+            {
+                return null;
+            }
+
+            var stated = BinaryPrimitives.ReadUInt32LittleEndian(
+                rom.Slice(offsets[i] - 4, 4));
+            if (stated is < 1 or > 4096
+                || offsets[i] + (long)stated * PoseRecordSize > rom.Length)
+            {
+                return null;
+            }
+
+            if (i < clipCount - 1)
+            {
+                // The span up to the next clip's offset covers this clip's
+                // records plus that clip's own 4-byte prefix.
+                var length = offsets[i + 1] - offsets[i];
+                if (length < PoseRecordSize + 4
+                    || (length - 4) % PoseRecordSize != 0
+                    || (length - 4) / PoseRecordSize != stated)
+                {
+                    return null;
+                }
+            }
+
+            frameCounts[i] = (int)stated;
+        }
+
+        return new PoseLibraryInfo(header, offsets, frameCounts);
     }
 
     /// <summary>Decode one engine pose frame at an exact ROM file offset.</summary>
@@ -273,9 +266,11 @@ public static class GbaDhjModel
         return faces;
     }
 
-    private static ModelInfo? TryReadModel(ReadOnlySpan<byte> rom, int header, int index)
+    internal static ModelInfo? TryReadModel(ReadOnlySpan<byte> rom, int header, int index)
     {
-        if (header < 0 || header + HeaderSize > rom.Length)
+        if (header < 0 || header > rom.Length - HeaderSize ||
+            BinaryPrimitives.ReadUInt16LittleEndian(rom[header..]) != HeaderMarker ||
+            BinaryPrimitives.ReadUInt16LittleEndian(rom[(header + 2)..]) != GroupCount)
         {
             return null;
         }

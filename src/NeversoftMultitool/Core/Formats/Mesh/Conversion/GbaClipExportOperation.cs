@@ -65,7 +65,8 @@ internal sealed class GbaClipExportOperation : IExecutableOperation<GbaClipExpor
         cancellationToken.ThrowIfCancellationRequested();
         var document = BuildDocument(request.Source, request.FileName, request.DocumentStem,
             request.ClipIndex, cancellationToken);
-        if (request.Intent == GltfExportIntent.Viewer && document.Animations.Count == 0)
+        if (request.Intent == GltfExportIntent.Viewer && document.Animations.Count == 0 &&
+            document.NativeSource is not GbaDhjRiderNativeSource)
         {
             return new(MeshExportResult.Empty, "The selected GBA animation clip did not decode.");
         }

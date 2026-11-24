@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.UI.Xaml.Media;
-using NeversoftMultitool.Core.Formats.Gba;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.WinUI.Images;
 
@@ -19,9 +18,7 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
     internal MeshBrowserTile(MeshFileEntry entry, IStringCatalog catalog)
     {
         Reference = entry;
-        DisplayName = entry.IsDownhillJamCourse && GbaDhjCourseCatalog.TryGetIndex(entry.FileName, out var course)
-            ? GbaDhjCourseCatalog.DisplayName(course)
-            : entry.FileName;
+        DisplayName = entry.BrowserName ?? entry.FileName;
         _catalog = catalog;
         entry.PropertyChanged += OnEntryChanged;
         RefreshMetadata(catalog);

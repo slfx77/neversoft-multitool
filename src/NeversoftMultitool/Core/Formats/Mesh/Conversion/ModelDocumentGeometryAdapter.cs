@@ -12,6 +12,18 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </summary>
 internal static class ModelDocumentGeometryAdapter
 {
+    /// <summary>Converts a display palette entry to the linear color used by material factors.</summary>
+    internal static Vector4 PaletteColor(byte red, byte green, byte blue)
+    {
+        return new Vector4(Linear(red), Linear(green), Linear(blue), 1f);
+
+        static float Linear(byte value)
+        {
+            var sample = value / 255f;
+            return sample <= 0.04045f ? sample / 12.92f : MathF.Pow((sample + 0.055f) / 1.055f, 2.4f);
+        }
+    }
+
     /// <summary>
     ///     Optional per-vertex PS2 worldzone lighting model. Null by default so
     ///     worldzone exports pass source vertex colours through unchanged; callers
