@@ -2,6 +2,8 @@ using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
+using NeversoftMultitool.Tests.Core.Formats.Archives;
+using NeversoftMultitool.Tests.Core.Formats.Audio;
 using NameHash = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Animation;
@@ -19,6 +21,39 @@ public sealed class PsxSkaterSelectPoseTests(TestPaths paths)
     {
         Assert.Equal(bank, PsxSkaterSelectPose.GetBankFileName(entry));
         Assert.Equal(head, PsxSkaterSelectPose.GetHeadPartName(entry));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RetailDiscSelectsOneOriginalGameplayAndMenuPairPerActor(bool extractedCopies)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var path = Path.Combine(directory.Path, "CD.wad");
+        File.WriteAllBytes(path, [1, 2, 3, 4, 5, 6, 7]);
+        File.WriteAllBytes(Path.ChangeExtension(path, ".hed"), WadRetainedArchiveFixture.Ps1Index(
+            ("HAWK_FE.PSX", 0, 1), ("hawk.psx", 1, 1), ("rowley_f.psx", 2, 1), ("items.psx", 3, 1),
+            ("muska.psx", 4, 1), ("MUSKA.PSX", 5, 1), ("muska_fe.psx", 6, 1)));
+        var archive = ArchiveAssetBackend.TryOpen(path);
+        Assert.NotNull(archive);
+        using var owner = archive.FileSystem;
+        var selected = new Dictionary<string, AssetSource>(StringComparer.OrdinalIgnoreCase);
+        var hawk = Path.Combine(directory.Path, "CD", "hawk.psx");
+        if (extractedCopies)
+        {
+            var flat = Path.Combine(directory.Path, "hawk.psx");
+            selected.Add(flat, new FileSystemAssetSource(flat));
+            selected.Add(hawk, new FileSystemAssetSource(hawk));
+        }
+
+        PsxSkaterSelectPose.SelectDiscSources(archive, selected, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, selected.Count);
+        var game = Assert.IsType<ArchiveAssetSource>(selected[hawk]);
+        Assert.Equal("hawk.psx", game.EntryName);
+        Assert.Equal(new byte[] { 2 }, game.ReadBytes());
+        Assert.Equal(new byte[] { 1 }, game.TryReadRelativeCompanion("hawk_fe.psx"));
+        Assert.Equal("rowley_f.psx", selected[Path.Combine(directory.Path, "CD", "rowley.psx")].EntryName);
     }
 
     [Fact]
