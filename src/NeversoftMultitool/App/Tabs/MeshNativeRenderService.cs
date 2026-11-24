@@ -28,7 +28,7 @@ internal static class MeshNativeRenderService
         MeshFileEntry? level = null;
         if (options.LevelName is { } levelName)
         {
-            (level, inputs) = await NdsLevelRenderInput.OpenAsync(path, levelName, cancellationToken).ConfigureAwait(false);
+            (level, inputs) = await CartridgeLevelRenderInput.OpenAsync(path, levelName, cancellationToken).ConfigureAwait(false);
             source = level.Source;
         }
         else if (options.EntryPath is { } entryPath)
@@ -64,7 +64,7 @@ internal static class MeshNativeRenderService
             cancellationToken.ThrowIfCancellationRequested();
             Directory.CreateDirectory(outputDirectory);
             var rendering = MeshNativePngRenderer.RenderOwnedAsync(pendingCapture, outputDirectory,
-                MeshConverterTabFileScanner.StripCompoundExtension(pendingCapture.Name), options.Size,
+                options.GetOutputStem(pendingCapture.Name), options.Size,
                 options.Azimuth, options.Elevation, options.ObjectReview, onPublished, cancellationToken);
             pendingCapture = null; // RenderOwnedAsync now retires native capture before this source.
             await rendering.ConfigureAwait(false);

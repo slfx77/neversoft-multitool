@@ -19,12 +19,10 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///         projection is the iso view direction, so front-facing surfaces are textured
 ///         exactly; surfaces the iso view grazes (steep walls parallel to the view)
 ///         stretch their art strip, which is the honest limit of a single pre-rendered
-///         view. THPS3 and THPS4 store their origins too — in a table after THPS3's
-///         level records and in THPS4's per-slot records (see
-///         <see cref="GbaLevelArtProjection" />) — so they register exactly as well;
-///         THUG, THUG2 and Sk8land keep no such field in their THUMB code, so their
-///         projected collision bounds are centred on the art canvas. Vertical skirts
-///         between cells make ledges and walls solid.
+///         view. <see cref="GbaLevelArtProjection" /> reads the origins from separate
+///         level tables for THPS3 and THPS4 and from the art parent for Underground,
+///         Underground 2 and American Sk8land. Vertical skirts between cells make
+///         ledges and walls solid.
 ///     </para>
 ///     <para>
 ///         The one-cell out-of-bounds kill-wall ring (base height above
@@ -129,11 +127,9 @@ internal static class GbaLevelGeometryWriter
             TextureIndex = document.Textures.Count - 1
         });
 
-        // THPS2, THPS3 and THPS4 store the exact art origin, so their transparency
-        // can safely remove collision quads the authored isometric view never draws
-        // (School II has a deep notch between its building wings). The THUG family's
-        // origin is not decoded: its centred projection is useful as a texture
-        // preview, but must never be allowed to delete real collision geometry.
+        // With the stored origin, transparency can remove quads outside the game's
+        // drawn area (School II has a notch between its building wings). An unknown
+        // registration must preserve the source geometry.
         var exactOrigin = GbaLevelArtProjection.ReadStoredOrigin(rom, trueRecord, thps3, later);
         native.StoredArtOrigin = exactOrigin;
         var undrawn = exactOrigin.HasValue

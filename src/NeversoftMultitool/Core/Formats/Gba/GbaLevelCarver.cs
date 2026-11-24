@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using NeversoftMultitool.Core.Formats.Archives;
 
@@ -156,6 +157,27 @@ public static class GbaLevelCarver
         }
 
         return result;
+    }
+
+    /// <summary>Matches a carved park's original name or zero-based table index without reading the ROM again.</summary>
+    internal static bool MatchesLevel(ArchiveEntry entry, string selector)
+    {
+        const StringComparison ignoreCase = StringComparison.OrdinalIgnoreCase;
+        if (!entry.Directory.Equals("levels", ignoreCase) || !entry.Name.EndsWith(LevelSuffix, ignoreCase))
+            return false;
+        var stem = entry.Name[..^LevelSuffix.Length];
+        var separator = stem.IndexOf('_');
+        if (separator <= 0 || !int.TryParse(stem.AsSpan(0, separator), NumberStyles.None,
+                CultureInfo.InvariantCulture, out _)) return false;
+
+        var index = stem[..separator];
+        var name = stem[(separator + 1)..];
+        selector = selector.Trim();
+        if (selector.Equals(index, ignoreCase) || selector.Equals(stem, ignoreCase) ||
+            selector.Equals(entry.Name, ignoreCase) || selector.Equals(entry.FullName, ignoreCase))
+            return true;
+        return name.Equals("level", ignoreCase) ? selector.Equals("level" + index, ignoreCase)
+            : selector.IndexOfAny(['/', '\\']) < 0 && name.Equals(Slug(selector), ignoreCase);
     }
 
     /// <summary>

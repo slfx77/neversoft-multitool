@@ -90,10 +90,40 @@ public static class GbaLevelArtProjection
     internal static (double X, double Y)? ReadStoredOrigin(ReadOnlySpan<byte> rom, int trueRecordOffset,
         GbaThps3LevelArt.Thps3Level? thps3, GbaLaterLevelArt.LaterLevel? later) => (thps3, later) switch
     {
-        (_, { } level) => TryReadThps4Origin(rom, level),
+        (_, { } level) => TryReadLaterOrigin(rom, level),
         ({ } level, _) => TryReadThps3Origin(rom, level),
         _ => TryReadOrigin(rom, trueRecordOffset)
     };
+
+    /// <summary>The verified stored origin for an authored level of the later GBA generation.</summary>
+    internal static (double X, double Y)? TryReadLaterOrigin(ReadOnlySpan<byte> rom, GbaLaterLevelArt.LaterLevel level)
+    {
+        if (rom.Length < 0xB0) return null;
+        // These loaders read two signed whole-pixel words from the selected parent.
+        // Their projectors add the words to (y-x)>>8 and (((x+y)/2)-z)>>8 on Q12 input.
+        (int Table, int Stride, int Slots, int Origin) layout = Encoding.ASCII.GetString(rom.Slice(0xAC, 4)) switch
+        {
+            "BTOE" => (0xCC4A8, 0x44, 10, 0x38), // THUG: 0800A584 -> 0803E37C; projector 0803E270
+            "B2TE" => (0xDF35C, 0x44, 7, 0x38),  // THUG2: 08015F4C -> 0804E3F0; projector 0804E2E4
+            "BH9E" => (0xFB584, 0x48, 12, 0x3C), // Sk8land: 0801629C -> 0804C4E4; projector 0804C3C8
+            _ => default
+        };
+        if (layout.Stride == 0) return TryReadThps4Origin(rom, level);
+
+        // Sk8land reorders the parent slots relative to the art table. Use the
+        // original parent's +0x24 link to verify which artwork receives this origin.
+        int parent = level.LevelRecordOffset;
+        if (parent < layout.Table || parent >= layout.Table + layout.Stride * layout.Slots ||
+            (parent - layout.Table) % layout.Stride != 0 || parent > rom.Length - layout.Stride ||
+            (uint)level.ArtRecordOffset >= (uint)rom.Length ||
+            BinaryPrimitives.ReadUInt32LittleEndian(rom[(parent + 0x24)..]) != RomBase + (uint)level.ArtRecordOffset)
+            return null;
+
+        int x = BinaryPrimitives.ReadInt32LittleEndian(rom[(parent + layout.Origin)..]);
+        int y = BinaryPrimitives.ReadInt32LittleEndian(rom[(parent + layout.Origin + 4)..]);
+        return x is >= MinOriginPixels and <= MaxOriginPixels && y is >= MinOriginPixels and <= MaxOriginPixels
+            ? (x, y) : null;
+    }
 
     /// <summary>
     ///     THPS3's stored origin for a level, in pixels; level 8 falls back to level

@@ -3,7 +3,7 @@ using NeversoftMultitool.Core.Formats.Gba;
 namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 
 /// <summary>
-///     Pins the art origins THPS3 and THPS4 store — the field that gives their
+///     Pins the GBA games' authored art origins — the fields that give their
 ///     collision meshes exact registration — and the in-canvas control that
 ///     separates a stored origin from a centred guess.
 /// </summary>
@@ -64,16 +64,40 @@ public sealed class GbaStoredArtOriginTests(TestPaths paths)
         Assert.Contains((2592.0, 999.0), origins4.Select(o => o!.Value));
     }
 
+    [CorpusFact]
+    public void UndergroundReadsWholePixelOriginsFromTheTenArtworkParents()
+    {
+        var rom = Load("Tony Hawk's Underground (2003-10-27, GBA - Final)");
+        Assert.SkipWhen(rom is null, "THUG GBA ROM sample not available");
+        var levels = GbaLaterLevelArt.FindLevels(rom);
+        (double X, double Y)[] expected =
+        [
+            (1920, 288), (1280, 360), (1920, 1000), (1920, 424), (1504, 280),
+            (1392, 288), (1920, 248), (1536, 488), (1616, 360), (1280, 505)
+        ];
+        Assert.Equal(expected, levels.Select(l => GbaLevelArtProjection.ReadStoredOrigin(rom, l.LevelRecordOffset, null, l)!.Value));
+        var level = levels[0];
+        Assert.Null(GbaLevelArtProjection.TryReadLaterOrigin(rom, level with { LevelRecordOffset = level.LevelRecordOffset + 4 }));
+        Assert.Null(GbaLevelArtProjection.TryReadLaterOrigin(rom, level with { ArtRecordOffset = level.ArtRecordOffset + 4 }));
+        Assert.Null(GbaLevelArtProjection.TryReadLaterOrigin(rom.AsSpan(0, level.LevelRecordOffset + 4), level));
+        Assert.Null(GbaLevelArtProjection.TryReadThps4Origin(rom, level));
+    }
+
     [CorpusTheory]
-    [InlineData("Tony Hawk's Underground (2003-10-27, GBA - Final)")]
-    [InlineData("Tony Hawk's Underground 2 (2004-10-4, GBA - Final)")]
-    [InlineData("Tony Hawk's American Sk8land (2005-10-18, GBA - Final)")]
-    public void TheUndergroundFamilyStoresNoOriginThisReaderClaims(string build)
+    [InlineData("Tony Hawk's Underground 2 (2004-10-4, GBA - Final)", 1920, 1920, 1920, 1920, 2736, 1920, 1920)]
+    [InlineData("Tony Hawk's American Sk8land (2005-10-18, GBA - Final)", 1200, 1920, 1920, 1920, 1920, 1920,
+        1920, 1920, 2880, 2400, 1920, 2400)]
+    public void LaterGbaOriginsFollowTheOriginalParentInArtworkOrder(string build, params int[] xOrigins)
     {
         var rom = Load(build);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
-        Assert.All(GbaLaterLevelArt.FindLevels(rom),
-            l => Assert.Null(GbaLevelArtProjection.TryReadThps4Origin(rom, l)));
+        var levels = GbaLaterLevelArt.FindLevels(rom);
+        Assert.Equal(xOrigins.Select(x => ((double)x, 1000.0)),
+            levels.Select(l => GbaLevelArtProjection.ReadStoredOrigin(rom, l.LevelRecordOffset, null, l)!.Value));
+
+        var first = levels[0];
+        rom[0xAC] = 0;
+        Assert.Null(GbaLevelArtProjection.ReadStoredOrigin(rom, first.LevelRecordOffset, null, first));
     }
 
     /// <summary>

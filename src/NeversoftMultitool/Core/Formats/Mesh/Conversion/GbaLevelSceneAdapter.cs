@@ -17,7 +17,7 @@ internal static class GbaLevelSceneAdapter
         token.ThrowIfCancellationRequested();
         scene = null;
         reason = null;
-        // The geometry writer records the origin used for its UVs. This excludes the centered THUG-family projection.
+        // Match the exact cartridge registration used by the geometry writer for its UVs.
         if (document.SourceKind != ModelSourceKind.GbaLevel ||
             document.NativeSource is not GbaLevelNativeSource { StoredArtOrigin: not null } ||
             document.Scenes.Count != 1 || document.Meshes.Count == 0 || document.Meshes.Count != document.Nodes.Count ||
