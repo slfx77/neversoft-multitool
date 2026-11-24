@@ -8,6 +8,11 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 internal static class MeshGuiRenderPolicy
 {
+    /// <summary>Uses the published native idle for roster rows and keeps checked actors independently renderable.</summary>
+    internal static bool CanRenderGif(bool selectedRoster, bool hasIdle, bool hasAnimatedCompatibilityPreview,
+        int checkedCount, bool hasCheckedRoster) =>
+        (selectedRoster ? hasIdle : hasAnimatedCompatibilityPreview) || checkedCount > 1 || hasCheckedRoster;
+
     /// <summary>Uses the skater's posed front for an automatic single view and as the origin of named review views.</summary>
     /// <param name="azimuth">The captured single-view azimuth.</param>
     /// <param name="elevation">The captured single-view elevation.</param>

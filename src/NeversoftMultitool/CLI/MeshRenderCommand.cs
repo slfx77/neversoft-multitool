@@ -33,6 +33,14 @@ public static class MeshRenderCommand
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.entry.Help")
         };
+        var level = new Option<string?>("--level")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.level.Help")
+        };
+        var noLevelObjects = new Option<bool>("--no-level-objects")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.noLevelObjects.Help")
+        };
         var destination = new Option<string?>("-o", "--output")
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.destination.Help")
@@ -83,6 +91,8 @@ public static class MeshRenderCommand
             CliHelp.Get("CLI.Help.MeshRenderCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(entry);
+        command.Options.Add(level);
+        command.Options.Add(noLevelObjects);
         command.Options.Add(destination);
         command.Options.Add(size);
         command.Options.Add(azimuth);
@@ -103,6 +113,8 @@ public static class MeshRenderCommand
                 parsed.GetValue(texture), parsed.GetValue(ddx), parsed.GetValue(textures))
             {
                 EntryPath = parsed.GetValue(entry),
+                LevelName = parsed.GetValue(level),
+                IncludeLevelObjects = !parsed.GetValue(noLevelObjects),
                 SkaterId = parsed.GetValue(skater),
                 AnimationPath = parsed.GetValue(animation),
                 AnimationTimeSeconds = parsed.GetValue(time)
@@ -168,6 +180,13 @@ public static class MeshRenderCommand
 
     internal static void Validate(MeshRenderOptions options)
     {
+        if (!options.IncludeLevelObjects && options.LevelName is null)
+            throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.LevelObjectsNeedLevel"), nameof(options));
+        if (options.LevelName is { } level && (string.IsNullOrWhiteSpace(level) ||
+            !Path.GetExtension(options.Input).Equals(".nds", StringComparison.OrdinalIgnoreCase) ||
+            options.EntryPath is not null || options.SkaterId is not null || options.TexturePath is not null ||
+            options.DdxPath is not null || options.DdmTexturePath is not null || options.AnimationPath is not null))
+            throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.LevelNeedsCart"), nameof(options));
         var member = options.EntryPath is { } entryPath
             ? MeshRenderArchiveInput.NormalizeEntryPath(entryPath, CliHelp.Catalog) : options.Input;
         if (options.SkaterId is { } id)
@@ -229,6 +248,8 @@ internal sealed record MeshRenderOptions(string Input, string? Output, int Size,
 {
     /// <summary>Exact archive-relative path, or null to retain loose-file input.</summary>
     internal string? EntryPath { get; init; }
+    internal string? LevelName { get; init; }
+    internal bool IncludeLevelObjects { get; init; } = true;
     internal string? SkaterId { get; init; }
     internal string? AnimationPath { get; init; }
     internal float? AnimationTimeSeconds { get; init; }

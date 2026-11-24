@@ -398,6 +398,9 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
         return new ReadOnlyFileRangeStream(handle, position, storedSize);
     }
 
+    /// <summary>Opens a position-independent cursor on the retained primary file for the duration of its source lease.</summary>
+    internal Stream OpenPrimaryRead() => new ReadOnlyFileRangeStream(_handle, 0, _length);
+
     /// <summary>Preserves original compressed-entry limits and ranges before exact-size snapshot preparation.</summary>
     /// <param name="entry">The exact compressed table occurrence, without name lookup.</param>
     /// <param name="cancellationToken">Cancels decoding, padding reads, and admission of the completed cursor.</param>

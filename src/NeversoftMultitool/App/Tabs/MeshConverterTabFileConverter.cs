@@ -151,19 +151,25 @@ internal static class MeshConverterTabFileConverter
                 };
             }
         }
-        if (preferNative && (entry.IsGbaLevel || entry.IsGbaModel && !entry.IsLevelContent) &&
-            GetNativeSourceIdentity(entry) is { } gbaIdentity)
+        if (preferNative && (entry.IsNdsLevel || entry.IsGbaLevel || entry.IsGbaModel && !entry.IsLevelContent) &&
+            GetNativeSourceIdentity(entry) is { } handheldIdentity)
         {
-            var admitted = entry.IsGbaLevel
-                ? GbaLevelSceneAdapter.TryAdapt(document, gbaIdentity, out var gbaScene, out unsupportedReason, cancellationToken)
-                : GbaMorphSceneAdapter.TryAdaptRestForNativePreview(document, gbaIdentity, out gbaScene,
-                    out unsupportedReason, cancellationToken, inspectionLightDirection: gbaInspectionLight);
+            Slfx77.Multitool.Core.Models.ModelDocument? handheldScene;
+            var admitted = document.SourceKind switch
+            {
+                ModelSourceKind.NdsLevel => NdsLevelSceneAdapter.TryAdapt(document, handheldIdentity, out handheldScene,
+                    out unsupportedReason, cancellationToken),
+                ModelSourceKind.GbaLevel => GbaLevelSceneAdapter.TryAdapt(document, handheldIdentity, out handheldScene,
+                    out unsupportedReason, cancellationToken),
+                _ => GbaMorphSceneAdapter.TryAdaptRestForNativePreview(document, handheldIdentity, out handheldScene,
+                    out unsupportedReason, cancellationToken, inspectionLightDirection: gbaInspectionLight)
+            };
             if (admitted)
             {
                 return new MeshPreviewResult(null, document.TriangleCount, groups, null,
                     $"{entry.FormatDisplay} | {document.TriangleCount:N0} triangles")
                 {
-                    SharedScene = gbaScene,
+                    SharedScene = handheldScene,
                     SourceDocument = document
                 };
             }

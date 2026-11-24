@@ -311,34 +311,7 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
             throw new InvalidOperationException("Thumbnail identity requires an observed primary read.");
         }
         _finished = true;
-        var digest = _hash.GetHashAndReset();
-        string[] fields = ["nmt-ddm-same-read-v1", reference.SourceId, reference.Path,
-            reference.OccurrenceId ?? "", EntryName, recipe];
-        try
-        {
-            long length = 64;
-            foreach (var field in fields)
-            {
-                length += 5L + IdentityEncoding.GetByteCount(field);
-            }
-            if (length > ThumbnailCacheKey.MaximumIdentityBytes)
-            {
-                return null;
-            }
-            using var stream = new MemoryStream((int)length);
-            using (var writer = new BinaryWriter(stream, IdentityEncoding, leaveOpen: true))
-            {
-                foreach (var field in fields)
-                {
-                    writer.Write(field);
-                }
-                writer.Write(pixels);
-                writer.Write(digest);
-            }
-            _token.ThrowIfCancellationRequested();
-            return new ThumbnailCacheKey(stream.GetBuffer().AsSpan(0, checked((int)stream.Length)));
-        }
-        catch (EncoderFallbackException) { return null; }
+        return MeshThumbnailContentKey.Create(reference, EntryName, recipe, pixels, _hash.GetHashAndReset(), _token);
     }
 
     /// <summary>Releases only private hashing state; source leases remain with the thumbnail producer.</summary>

@@ -432,7 +432,7 @@ internal static class MeshConverterTabFileScanner
     ///     a bare extracted .gob contributes no level rows and the tab simply shows
     ///     nothing rather than guessing from size.
     /// </summary>
-    private static MeshFileEntry NdsLevelRow(NdsLevelCatalog.Level level, string? folder)
+    internal static MeshFileEntry NdsLevelRow(NdsLevelCatalog.Level level, string? folder)
     {
         var container = level.Source.Backend;
         var display = NdsSetNames.DisplayName(level.Name);
@@ -444,6 +444,8 @@ internal static class MeshConverterTabFileScanner
             FilePath = $"{path}::{level.Name}",
             RelativePath = folder is null ? display : $"{Path.GetRelativePath(folder, container.ArchivePath)}::{display}",
             Format = "DS Level",
+            HasSupportedLevelObjectCompanion = NdsLevelEntities.DataFileFor(level.Name) is { } props &&
+                container.FindByPath(props) is not null,
             ObjectCount = level.Pieces,
             MeshCount = level.Groups,
             TriangleCount = level.Triangles,

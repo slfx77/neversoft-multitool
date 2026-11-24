@@ -46,6 +46,8 @@ public sealed class NdsGxInterpreter
     private Vector4 _color = Vector4.One;
     private NdsGeometryGroup? _group;
     private NdsMaterialKey _material = new(0, 0, 0, -1);
+    private bool _colorFromLighting;
+    private Matrix4x4 _savedTextureMatrix = Matrix4x4.Identity;
 
     private int _mode;
 
@@ -118,7 +120,11 @@ public sealed class NdsGxInterpreter
                 _mode = (int)(p[0] & 3);
                 break;
             case NdsGxCommand.MatrixPush:
-                if (Slot == 1)
+                if (Slot == 3)
+                {
+                    _savedTextureMatrix = Current;
+                }
+                else if (Slot == 1)
                 {
                     if (_positionStackPointer < 31)
                     {
@@ -138,10 +144,20 @@ public sealed class NdsGxInterpreter
                 PopMatrix((int)(p[0] & 0x3F));
                 break;
             case NdsGxCommand.MatrixStore:
+                if (Slot == 3)
+                {
+                    _savedTextureMatrix = Current;
+                    break;
+                }
                 _slots[p[0] & 31] = Current;
                 _slotProvenance[p[0] & 31] = _provenance;
                 break;
             case NdsGxCommand.MatrixRestore:
+                if (Slot == 3)
+                {
+                    Current = _savedTextureMatrix;
+                    break;
+                }
                 Current = _slots[p[0] & 31];
                 _provenance = _slotProvenance[p[0] & 31];
                 break;
@@ -179,10 +195,22 @@ public sealed class NdsGxInterpreter
                 break;
             case NdsGxCommand.Color:
                 _color = FromBgr555(p[0]);
+                _colorFromLighting = false;
+                break;
+            case NdsGxCommand.Normal:
+                // GX computes a new vertex colour from its lighting/material registers on NORMAL.
+                _colorFromLighting = true;
+                break;
+            case NdsGxCommand.DiffuseAmbient:
+                // The set-colour bit copies DIF directly to the current vertex colour.
+                if ((p[0] & 0x8000) != 0)
+                {
+                    _color = FromBgr555(p[0]);
+                    _colorFromLighting = false;
+                }
                 break;
             case NdsGxCommand.TexCoord:
-                _texCoord = new Vector2(
-                    (short)(p[0] & 0xFFFF) / 16f, (short)(p[0] >> 16) / 16f);
+                _texCoord = ReadTexCoord(p[0]);
                 break;
             case NdsGxCommand.Vertex16:
                 _vx = (short)(p[0] & 0xFFFF);
@@ -254,6 +282,11 @@ public sealed class NdsGxInterpreter
 
     private void PopMatrix(int count)
     {
+        if (Slot == 3)
+        {
+            Current = _savedTextureMatrix;
+            return;
+        }
         // The pop count is a 6-bit SIGNED stack-pointer delta: positive pops,
         // negative moves the pointer back up, zero reloads the current top.
         var n = count >= 0x20 ? count - 64 : count;
@@ -309,6 +342,8 @@ public sealed class NdsGxInterpreter
         }
 
         var group = Group();
+        var texGen = _material.TexImageParam >> 30;
+        group.UsesUnresolvedVertexState |= _colorFromLighting || _material.HasTexture && texGen >= 2;
         if (!ReferenceEquals(group, _stripGroup))
         {
             // Vertex indices are per group, so a render-state change mid-primitive
@@ -371,6 +406,25 @@ public sealed class NdsGxInterpreter
     private static float Fixed(uint value)
     {
         return (int)value / 4096f;
+    }
+
+    // GX mode 1 transforms and latches TEXCOORD when issued. In signed 12.4 register
+    // units the input vector is (s, t, 1, 1); only the first two output columns contribute.
+    private Vector2 ReadTexCoord(uint packed)
+    {
+        var s = (short)(packed & 0xffff);
+        var t = (short)(packed >> 16);
+        if ((_material.TexImageParam >> 30) != 1) return new Vector2(s, t) / 16f;
+        var m = _matrices[3];
+        return new Vector2(Project(s, t, m.M11, m.M21, m.M31, m.M41),
+            Project(s, t, m.M12, m.M22, m.M32, m.M42)) / 16f;
+
+        static short Project(short s, short t, float sWeight, float tWeight, float zWeight, float wWeight)
+        {
+            // Discard the fractional register bits before narrowing to the signed output.
+            var value = (double)s * sWeight + (double)t * tWeight + zWeight + wWeight;
+            return unchecked((short)(long)Math.Floor(value));
+        }
     }
 
     private static Vector4 FromBgr555(uint value)

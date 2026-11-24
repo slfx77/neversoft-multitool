@@ -20,7 +20,7 @@ internal static class NdsLevelCatalog
 
     /// <summary>Folder scans add only whole parks; separately extracted model pieces keep their own rows.</summary>
     internal static IEnumerable<Level> ReadCartridge(ArchiveAssetBackend cart, ExploreSourceLifetime owner,
-        CancellationToken token)
+        CancellationToken token, string? selectedName = null)
     {
         if (cart.Type != ArchiveAssetType.Nds) yield break;
         foreach (var entry in cart.Entries)
@@ -34,7 +34,8 @@ internal static class NdsLevelCatalog
             foreach (var (set, members) in sets)
             {
                 token.ThrowIfCancellationRequested();
-                if (members.Count < 2 || !naming.Sets.TryGetValue(set, out var name) || !NdsSetNames.IsLevel(name))
+                if (members.Count < 2 || !naming.Sets.TryGetValue(set, out var name) || !NdsSetNames.IsLevel(name) ||
+                    selectedName is not null && !MatchesName(name, selectedName))
                     continue;
                 var pieces = new List<Piece>(members.Count);
                 foreach (var (id, member) in members)
@@ -55,6 +56,14 @@ internal static class NdsLevelCatalog
                 if (Summarize(set, name, pieces) is { } level) yield return level;
             }
         }
+    }
+
+    internal static bool MatchesName(string setName, string selector)
+    {
+        const StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+        var display = NdsSetNames.DisplayName(setName);
+        return string.Equals(setName, selector, comparison) || string.Equals(display, selector, comparison) ||
+               display.StartsWith("Level_", comparison) && string.Equals(display[6..], selector, comparison);
     }
 
     /// <summary>Archive scans already measured the individual models; reconstruct their levels without reading twice.</summary>

@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: 0BSD
+
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Rendering;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
+using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
+
+namespace NeversoftMultitool;
+
+internal static class MeshNativeGifRenderer
+{
+    /// <summary>Renders the named skater's authored gameplay idle into one looping, atomically published GIF.</summary>
+    internal static async Task<(int Frames, double Duration)> RenderOwnedAsync(MeshNativePngCaptureSource source,
+        string outputPath, int size, int fps, float? azimuth, float elevation, Action<string> onPublished,
+        CancellationToken token)
+    {
+        var inputs = new MediaInputOwner(source);
+        Exception? failure = null;
+        (int Frames, double Duration) result = default;
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            ArgumentNullException.ThrowIfNull(onPublished);
+            if (source.State.ClipIndex is > 0 || source.State.AnimationLayers is { Count: > 0 } ||
+                !DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(source.Document) ||
+                source.Document.Animations[0].DurationSeconds is not { } duration)
+                throw new NotSupportedException("The selected skater has no admitted native gameplay idle.");
+            var timing = new GifClipTiming(duration, fps);
+            var plan = await Task.Run(() => FrameClip(source, timing, size, azimuth, elevation, token), token)
+                .ConfigureAwait(false);
+            var capture = new NativeSceneCapture();
+            inputs = new MediaInputOwner(capture, inputs);
+            await StreamingGifWriter.WriteAsync(outputPath, timing, (time, cancellation) =>
+            {
+                var request = MeshNativePngRenderer.CreateCaptureRequest(source, plan,
+                    [new SceneAnimationLayer(0, time)], time);
+                return capture.CaptureAsync(source.AcquireAsync, request, cancellation);
+            }, token).ConfigureAwait(false);
+            onPublished(outputPath);
+            result = (timing.FrameCount, timing.Duration);
+        }
+        catch (Exception error)
+        {
+            failure = error;
+        }
+        failure = await MeshNativePngRenderer.RetireInputsAsync(inputs, failure).ConfigureAwait(false);
+        if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
+        return result;
+    }
+
+    private static MeshNativePngCapturePlanResult FrameClip(MeshNativePngCaptureSource source, GifClipTiming timing,
+        int size, float? azimuth, float elevation, CancellationToken token)
+    {
+        const long workspaceBudget = 256L * 1024 * 1024;
+        var evaluator = MeshNativePngRenderer.CreatePoseEvaluator(source, token);
+        var pose = evaluator.CreateWorkspace(source.SceneIndex, workspaceBudget, token, maximumAnimationLayers: 1);
+        evaluator.EvaluateClip(pose, 0, 0, token);
+        var view = MeshGuiRenderPolicy.ResolvePngViews(false, azimuth, elevation, pose)[0];
+        var presentation = ScenePresentationWorkspace.CreateForPose(pose, workspaceBudget, token);
+        var reference = presentation.RequiresCamera ? new CameraFrame(source.State.Camera, source.State.Lens, 1) : null;
+        presentation.Update(pose, reference, token);
+        return MeshNativePngCapturePlan.Create(pose, presentation, size, view.Azimuth, view.Elevation, token,
+            timing.FrameCount, index =>
+            {
+                evaluator.EvaluateClip(pose, 0, timing.SampleTime(index), token);
+                presentation.Update(pose, reference, token);
+            }) ?? throw new InvalidDataException("The gameplay idle has no visible indexed geometry to frame.");
+    }
+}

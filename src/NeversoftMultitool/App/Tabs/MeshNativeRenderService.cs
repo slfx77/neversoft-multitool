@@ -25,7 +25,13 @@ internal static class MeshNativeRenderService
         AssetSource source;
         MediaInputOwner inputs;
         MeshRenderArchiveInput? archiveInput = null;
-        if (options.EntryPath is { } entryPath)
+        MeshFileEntry? level = null;
+        if (options.LevelName is { } levelName)
+        {
+            (level, inputs) = await NdsLevelRenderInput.OpenAsync(path, levelName, cancellationToken).ConfigureAwait(false);
+            source = level.Source;
+        }
+        else if (options.EntryPath is { } entryPath)
         {
             archiveInput = MeshRenderArchiveInput.Open(path, entryPath, CliHelp.Catalog, cancellationToken);
             source = archiveInput.Source;
@@ -51,8 +57,9 @@ internal static class MeshNativeRenderService
             }
             var outputDirectory = options.Output is null ? Path.GetDirectoryName(path)! : Path.GetFullPath(options.Output);
 #pragma warning disable CA2000 // RenderOwnedAsync accepts the capture; earlier failures retire pendingCapture below, retaining failed cleanup for retry.
-            pendingCapture = await PrepareAsync(source, inputs.AcquireLease, options, archiveInput, cancellationToken)
-                .ConfigureAwait(false);
+            pendingCapture = level is null
+                ? await PrepareAsync(source, inputs.AcquireLease, options, archiveInput, cancellationToken).ConfigureAwait(false)
+                : await PrepareEntryAsync(level, inputs.AcquireLease, options, cancellationToken).ConfigureAwait(false);
 #pragma warning restore CA2000
             cancellationToken.ThrowIfCancellationRequested();
             Directory.CreateDirectory(outputDirectory);
@@ -134,15 +141,16 @@ internal static class MeshNativeRenderService
     {
         cancellationToken.ThrowIfCancellationRequested();
         var placedDdm = entry.HasPlacedPsxCompanion && MeshTypeDetector.DetectByName(entry.Source.EntryName).Kind == MeshFileKind.Ddm;
-        if ((entry.IsLevelContent && !placedDdm && !entry.IsGbaLevel) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
+        if (!entry.IsNdsLevel && ((entry.IsLevelContent && !placedDdm && !entry.IsGbaLevel) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
                 entry.HasSupportedLevelObjectCompanion, entry.SupportsExplicitXbxSkeleton,
-                entry.HasSupportedCollisionOverlayCompanion))
+                entry.HasSupportedCollisionOverlayCompanion)))
         {
-            throw new NotSupportedException("Native level capture supports placed DDM worlds and Game Boy Advance maps with registered artwork.");
+            throw new NotSupportedException("Native level capture supports placed DDM worlds, registered Game Boy Advance maps and named Nintendo DS parks.");
         }
         var result = options.AnimationPath is not null
             ? PrepareAnimation(entry, options, cancellationToken)
             : MeshConverterTabFileConverter.PreparePreview(entry, preferNative: true,
+                includeLevelObjects: options.IncludeLevelObjects,
                 encodeCompatibility: false, preferNativeWorld: placedDdm, texturePath: options.TexturePath,
                 ddxPath: options.DdxPath, ddmTexturePath: options.DdmTexturePath,
                 gbaInspectionLight: options.ObjectReview ? MeshPreviewLighting.SkaterKey : null, cancellationToken: cancellationToken);
@@ -183,7 +191,7 @@ internal static class MeshNativeRenderService
             appearance.Ambient, appearance.LightIntensity, false,
             hasDffPose || result.HasPsxCharacterSelectPose ? 0 : null, clipTime, 0);
         cancellationToken.ThrowIfCancellationRequested();
-        return new MeshNativePngCaptureSource(scene, state, entry.Thps3SkaterId ?? entry.Source.EntryName, acquireSourceLease,
+        return new MeshNativePngCaptureSource(scene, state, entry.Thps3SkaterId ?? (entry.IsNdsLevel ? entry.FileName : entry.Source.EntryName), acquireSourceLease,
             sourceCoordinates ? () => new Rendering.DdmNativeSceneRoute(scene) :
                 options.ObjectReview ? result.InspectionDrawRoute() : result.DrawRouteFactory, sourceCoordinates,
             sourceCoordinates ? NativeSceneColorDomain.DisplaySrgbOpaque : result.ColorDomain,
@@ -203,16 +211,23 @@ internal static class MeshNativeRenderService
         string stem, int size, float azimuth, float elevation, bool objectReview, SceneCaptureState? presentedState,
         Action<string> onPublished, CancellationToken token)
     {
-        if (!entry.IsThps3Skater || entry.SourceLifetime is null)
-            throw new InvalidOperationException("A retained skater roster row is required.");
-        var options = new MeshRenderOptions(entry.Source.DisplayName, outputDirectory, size, azimuth, elevation,
-            objectReview ? "object-review" : null, null, null, null) { SkaterId = entry.Thps3SkaterId };
-        // The GUI export workflow already holds the original scan lease through the picker, every render, and
-        // native retirement. The document owns its decoded arrays; a later scan cannot supply this row's inputs.
-        var source = await PrepareEntryAsync(entry, static () => MediaInputLease.Own(), options, token, presentedState)
+        var source = await PrepareSkaterEntryAsync(entry, size, azimuth, elevation, objectReview, presentedState, token)
             .ConfigureAwait(false);
         await MeshNativePngRenderer.RenderOwnedAsync(source, outputDirectory, stem, size, azimuth,
             elevation, objectReview, onPublished, token).ConfigureAwait(false);
+    }
+
+    /// <summary>Builds a checked named actor with the same original outfit, idle and native program as Models.</summary>
+    internal static Task<MeshNativePngCaptureSource> PrepareSkaterEntryAsync(MeshFileEntry entry, int size,
+        float? azimuth, float elevation, bool objectReview, SceneCaptureState? presentedState, CancellationToken token)
+    {
+        if (!entry.IsThps3Skater || entry.SourceLifetime is null)
+            throw new InvalidOperationException("A retained skater roster row is required.");
+        var options = new MeshRenderOptions(entry.Source.DisplayName, null, size, azimuth, elevation,
+            objectReview ? "object-review" : null, null, null, null) { SkaterId = entry.Thps3SkaterId };
+        // The GUI export workflow already holds the original scan lease through the picker, every render, and
+        // native retirement. The document owns its decoded arrays; a later scan cannot supply this row's inputs.
+        return PrepareEntryAsync(entry, static () => MediaInputLease.Own(), options, token, presentedState);
     }
 
     /// <summary>Parses an explicitly selected original clip and uses the GUI's exact DFF animation adapter.</summary>

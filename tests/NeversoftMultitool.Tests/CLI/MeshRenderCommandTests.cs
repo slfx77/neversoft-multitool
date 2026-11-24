@@ -381,6 +381,37 @@ public sealed class MeshRenderCommandTests
         }
     }
 
+    [Fact]
+    public async Task NamedParkSelectorUsesACartridgeAndExcludesFileOrSkaterSelection()
+    {
+        using var fixture = new Fixture();
+        var cart = Path.ChangeExtension(fixture.Input, ".nds");
+        File.WriteAllBytes(cart, [0]);
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        MeshRenderOptions? selected = null;
+        var command = MeshRenderCommand.Create((options, _, _) =>
+        {
+            selected = options;
+            return Task.CompletedTask;
+        }, output);
+        var parsed = command.Parse([cart, "--level", "Alcatraz"]);
+        Assert.Empty(parsed.Errors);
+        Assert.Equal(0, await parsed.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false },
+            TestContext.Current.CancellationToken));
+        Assert.NotNull(selected);
+        Assert.Equal("Alcatraz", selected.LevelName);
+        Assert.True(selected.IncludeLevelObjects);
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { EntryPath = "pieces/one.bin" }));
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { Input = fixture.Input }));
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { SkaterId = "hawk" }));
+        var terrain = command.Parse([cart, "--level", "Alcatraz", "--no-level-objects"]);
+        Assert.Empty(terrain.Errors);
+        Assert.Equal(0, await terrain.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false },
+            TestContext.Current.CancellationToken));
+        Assert.False(selected.IncludeLevelObjects);
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { LevelName = null }));
+    }
+
     private sealed class Fixture : IDisposable
     {
         internal string Root { get; } = Path.Combine(Path.GetTempPath(), "NmtMeshRenderTests-" + Guid.NewGuid().ToString("N"));

@@ -28,7 +28,6 @@ internal static class MeshNativePngRenderer
         string stem, int size, float? azimuth, float elevation, bool objectReview, Action<string> onPublished,
         CancellationToken cancellationToken)
     {
-        const long mebibyte = 1024L * 1024;
         var inputs = new MediaInputOwner(source);
         Exception? failure = null;
         try
@@ -49,30 +48,9 @@ internal static class MeshNativePngRenderer
                 else
                 {
                     var state = source.State;
-                    var opaqueOutput = source.ColorDomain == NativeSceneColorDomain.DisplaySrgbOpaque || source.DisplayBlends is not null;
-                    var appearance = new NativeSceneAppearance(plan.Camera.Pose, plan.Camera.Lens,
-                        opaqueOutput
-                            ? state.Background : System.Numerics.Vector3.Zero,
-                        source.LightFromCamera ? MeshPreviewLighting.FromCamera(plan.Camera.Pose) : state.LightDirection,
-                        source.LightFromCamera ? MeshPreviewLighting.KeyIntensity : state.LightIntensity,
-                        source.LightFromCamera ? MeshPreviewLighting.Fill : state.Ambient);
-                    var request = new NativeSceneCaptureRequest(plan.Width, plan.Height, appearance)
-                    {
-                        BackgroundAlpha = opaqueOutput ? 1 : 0,
-                        IgnoreOutputAlpha = opaqueOutput,
-                        ColorDomain = source.ColorDomain,
-                        DepthFormat = source.DepthFormat,
-                        DrawScheduleDigest = source.DrawSchedule?.Digest,
-                        ApplicationTextureDigest = source.ApplicationTextures?.Digest,
-                        DisplayBlendsDigest = source.DisplayBlends?.Digest,
-                        AnimationLayers = state.AnimationLayers ??
-                            (state.ClipIndex is { } clip ? [new SceneAnimationLayer(clip, state.ClipTimeSeconds)] : []),
-                        TimeSeconds = state.PresentationTimeSeconds,
-                        LoopClip = false,
-                        // Four-sample color plus resolve can reach 320 MiB at the existing 4096 maximum.
-                        MaximumTargetBytes = 512 * mebibyte,
-                        MaximumReadbackBytes = 256 * mebibyte
-                    };
+                    var layers = state.AnimationLayers ??
+                        (state.ClipIndex is { } clip ? [new SceneAnimationLayer(clip, state.ClipTimeSeconds)] : []);
+                    var request = CreateCaptureRequest(source, plan, layers, state.PresentationTimeSeconds);
                     image = await capture.CaptureAsync(source.AcquireAsync, request, cancellationToken)
                         .ConfigureAwait(false);
                 }
@@ -95,6 +73,34 @@ internal static class MeshNativePngRenderer
         }
     }
 
+    internal static NativeSceneCaptureRequest CreateCaptureRequest(MeshNativePngCaptureSource source,
+        MeshNativePngCapturePlanResult plan, IReadOnlyList<SceneAnimationLayer> layers, double presentationTime)
+    {
+        const long mebibyte = 1024L * 1024;
+        var state = source.State;
+        var opaque = source.ColorDomain == NativeSceneColorDomain.DisplaySrgbOpaque || source.DisplayBlends is not null;
+        var appearance = new NativeSceneAppearance(plan.Camera.Pose, plan.Camera.Lens,
+            opaque ? state.Background : System.Numerics.Vector3.Zero,
+            source.LightFromCamera ? MeshPreviewLighting.FromCamera(plan.Camera.Pose) : state.LightDirection,
+            source.LightFromCamera ? MeshPreviewLighting.KeyIntensity : state.LightIntensity,
+            source.LightFromCamera ? MeshPreviewLighting.Fill : state.Ambient);
+        return new NativeSceneCaptureRequest(plan.Width, plan.Height, appearance)
+        {
+            BackgroundAlpha = opaque ? 1 : 0,
+            IgnoreOutputAlpha = opaque,
+            ColorDomain = source.ColorDomain,
+            DepthFormat = source.DepthFormat,
+            DrawScheduleDigest = source.DrawSchedule?.Digest,
+            ApplicationTextureDigest = source.ApplicationTextures?.Digest,
+            DisplayBlendsDigest = source.DisplayBlends?.Digest,
+            AnimationLayers = layers,
+            TimeSeconds = presentationTime,
+            LoopClip = false,
+            MaximumTargetBytes = 512 * mebibyte,
+            MaximumReadbackBytes = 256 * mebibyte
+        };
+    }
+
     /// <summary>Measures indexed rest geometry once per view using existing bounded pose and presentation workspaces.</summary>
     /// <param name="source">The admitted immutable scene and the native preview's explicit coordinate policy.</param>
     /// <param name="size">The selected long edge.</param>
@@ -110,20 +116,7 @@ internal static class MeshNativePngRenderer
         CancellationToken cancellationToken)
     {
         const long workspaceBudget = 256L * 1024 * 1024;
-        ScenePoseEvaluator evaluator;
-        if (source.DrawRouteFactory is not null)
-        {
-            evaluator = ScenePoseEvaluator.CreateRetainingSourceGeometry(source.Document,
-                source.UsesSourceCoordinates, cancellationToken);
-        }
-        else if (source.UsesSourceCoordinates)
-        {
-            evaluator = ScenePoseEvaluator.CreateInSourceCoordinates(source.Document, true, cancellationToken);
-        }
-        else
-        {
-            evaluator = new ScenePoseEvaluator(source.Document, cancellationToken);
-        }
+        var evaluator = CreatePoseEvaluator(source, cancellationToken);
         var pose = evaluator.CreateWorkspace(source.SceneIndex, workspaceBudget, cancellationToken);
         var state = source.State;
         evaluator.EvaluateLayers(pose, state.AnimationLayers ??
@@ -144,6 +137,15 @@ internal static class MeshNativePngRenderer
                 view.Azimuth, view.Elevation, cancellationToken));
         }
         return plans;
+    }
+
+    internal static ScenePoseEvaluator CreatePoseEvaluator(MeshNativePngCaptureSource source, CancellationToken token)
+    {
+        if (source.DrawRouteFactory is not null)
+            return ScenePoseEvaluator.CreateRetainingSourceGeometry(source.Document, source.UsesSourceCoordinates, token);
+        return source.UsesSourceCoordinates
+            ? ScenePoseEvaluator.CreateInSourceCoordinates(source.Document, true, token)
+            : new ScenePoseEvaluator(source.Document, token);
     }
 
     /// <summary>Retires ordered native/source ownership while preserving original causes and failed-owner retry.</summary>

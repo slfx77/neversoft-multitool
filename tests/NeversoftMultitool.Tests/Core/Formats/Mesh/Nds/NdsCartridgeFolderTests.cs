@@ -35,6 +35,9 @@ public sealed class NdsCartridgeFolderTests(TestPaths paths)
         Assert.Equal(expectedCount, parks.Length);
         Assert.Equal(expectedCount, parks.Select(p => p.SetId).Distinct().Count());
         var identities = parks.Select(p => folder.GetReference(p.Source)).ToArray();
+        var firstTile = await MeshThumbnailContentKey.ForNdsLevelAsync(parks[0].Source, identities[0], "DS level", 96, token);
+        Assert.NotNull(firstTile);
+        Assert.NotEqual(firstTile, await MeshThumbnailContentKey.ForNdsLevelAsync(parks[1].Source, identities[1], "DS level", 96, token));
         folder.CompleteScan();
         await using var accepted = folder.AcquireLease();
         await session.ReplaceAsync(new ExploreArchiveSource(path), token);
@@ -50,6 +53,8 @@ public sealed class NdsCartridgeFolderTests(TestPaths paths)
         Assert.Equal(parks.Select(p => (p.SetId, p.Name, p.Pieces, p.Groups, p.Triangles)),
             rows.Select(p => (p.SetId, p.Name, p.Pieces, p.Groups, p.Triangles)));
         Assert.Equal(identities, rows.Select(p => direct.GetReference(p.Source)));
+        Assert.Equal(firstTile, await MeshThumbnailContentKey.ForNdsLevelAsync(rows[0].Source,
+            direct.GetReference(rows[0].Source), "DS level", 96, token));
 
         // The accepted folder export still has its original geometry, naming code, texture bank and optional sky.
         var naming = NdsModelNaming.For(gob.FileSystem);

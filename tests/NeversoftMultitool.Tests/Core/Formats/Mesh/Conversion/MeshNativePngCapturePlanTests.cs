@@ -145,6 +145,17 @@ public sealed class MeshNativePngCapturePlanTests
         Assert.Equal(new RenderView("", 17, -8), single);
     }
 
+    [Theory]
+    [InlineData(true, true, false, 0, false, true)]
+    [InlineData(true, false, true, 0, false, false)]
+    [InlineData(false, false, true, 0, false, true)]
+    [InlineData(false, false, false, 1, true, true)]
+    [InlineData(false, false, false, 1, false, false)]
+    [InlineData(false, false, false, 2, false, true)]
+    public void GifAvailabilityUsesTheSelectedRendererOrCheckedRoster(bool roster, bool idle, bool compatibility,
+        int checkedCount, bool checkedRoster, bool expected) =>
+        Assert.Equal(expected, MeshGuiRenderPolicy.CanRenderGif(roster, idle, compatibility, checkedCount, checkedRoster));
+
     /// <summary>No visible indexed geometry or a subthreshold projected point preserves the caller's original transparent-square fallback.</summary>
     /// <param name="kind">Hidden geometry, an empty selected scene, or very small geometry.</param>
     [Theory]
@@ -165,6 +176,39 @@ public sealed class MeshNativePngCapturePlanTests
 
         Assert.Equal(1, pose.Version);
         Assert.Equal(1, presentation.Version);
+    }
+
+    [Fact]
+    public void FixedAnimationCameraContainsBothEndsOfTheMovingSkater()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var vertices = Vertices(Vector3.Zero, Vector3.UnitX, Vector3.UnitY);
+        var track = new SceneTransformTrack(0, SceneTransformProperty.Translation, [0, 1], [0, 0, 0, 3, 0, 4]);
+        var source = new SharedModelDocument("fixture", "moving",
+            [new SceneDefinition("scene", SingleRoot)],
+            [new SceneNode("skater", new SceneTrs(Vector3.Zero, Quaternion.Identity, Vector3.One), meshIndex: 0)],
+            [new SceneMesh("mesh", [new ScenePrimitive("triangle", vertices, TriangleIndices)])],
+            animations: [new SceneAnimation("idle", [], transformTracks: [track], durationSeconds: 1)]);
+        var evaluator = new ScenePoseEvaluator(source);
+        var pose = evaluator.CreateWorkspace(0, token);
+        evaluator.EvaluateClip(pose, 0, 0, token);
+        var presentation = ScenePresentationWorkspace.CreateForPose(pose, token);
+        presentation.Update(pose, null, token);
+        var plan = MeshNativePngCapturePlan.Create(pose, presentation, 128, -90, 0, token, 2, index =>
+        {
+            evaluator.EvaluateClip(pose, 0, index, token);
+            presentation.Update(pose, null, token);
+        });
+        Assert.NotNull(plan);
+        Assert.Equal(128, plan.Width);
+        foreach (var shift in new[] { Vector3.Zero, new Vector3(3, 0, 4) })
+        foreach (var vertex in vertices)
+        {
+            var p = Project(plan.Camera, vertex.Position + shift);
+            Assert.InRange(p.X, -1.00001f, 1.00001f);
+            Assert.InRange(p.Y, -1.00001f, 1.00001f);
+            Assert.InRange(p.Z, 0, 1);
+        }
     }
 
     /// <summary>A canceled capture request preserves its token and both existing publications instead of returning a partial plan.</summary>

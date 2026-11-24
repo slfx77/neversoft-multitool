@@ -6,10 +6,8 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Rendering;
-using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Presentation;
-using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool;
 
@@ -345,7 +343,7 @@ internal sealed class MeshConverterTabBatchRunner(
             (operation, result) => TrySetPngSuccessStatus(operation, result, outputDir));
     }
 
-    /// <summary>Consumes an exact admitted native model and reports PNG writes through the existing render operation.</summary>
+    /// <summary>Publishes stills or the authored idle from the original displayed model.</summary>
     /// <param name="source">The transferred pre-picker document and original source root, retired even if work never starts.</param>
     /// <param name="outputDir">The selected destination for the original single or object-review view set.</param>
     /// <param name="stem">The captured, collision-planned output stem.</param>
@@ -353,38 +351,30 @@ internal sealed class MeshConverterTabBatchRunner(
     /// <param name="azimuth">The captured single-view azimuth in degrees.</param>
     /// <param name="elevation">The captured single-view elevation in degrees.</param>
     /// <param name="objectReview">Whether to use the original ordered five-view preset.</param>
+    /// <param name="gifFps">The requested GIF frame rate, or null for PNG.</param>
     /// <returns>Completion after confirmed-output reporting and ordered native/source retirement.</returns>
-    public async Task RenderPngNativeAsync(MeshNativePngCaptureSource source, string outputDir, string stem,
-        int size, float azimuth, float elevation, bool objectReview)
+    public Task RenderNativeAsync(MeshNativePngCaptureSource source, string outputDir, string stem,
+        int size, float? azimuth, float elevation, bool objectReview, int? gifFps = null) =>
+        MeshPendingNativeCapture.RunAsync(source, async pending =>
     {
-        var entered = false;
-        Exception? failure = null;
-        try
+        if (gifFps is { } fps)
         {
-            Func<CancellationToken, Action<string>, Task> render = async (token, onPublished) =>
-            {
-                entered = true;
-                await RenderNativeToPngsOwnedAsync(source, outputDir, stem, size, azimuth, elevation,
-                    objectReview, onPublished, token).ConfigureAwait(false);
-            };
-            await RenderSingleAsync("Progress.MeshRenderingPng", "Status.MeshRenderFailed", "Status.MeshRenderCanceled",
-                "Status.MeshPng", render,
-                (operation, result) => TrySetPngSuccessStatus(operation, result, outputDir));
+            var outputPath = Path.Combine(outputDir, stem + ".gif");
+            (int Frames, double Duration) rendered = default;
+            await RenderSingleAsync("Progress.MeshRenderingGif", "Status.MeshGifRenderFailed",
+                "Status.MeshGifRenderCanceled", "Status.MeshGif", async (token, published) =>
+                {
+                    rendered = await MeshNativeGifRenderer.RenderOwnedAsync(pending.Take(), outputPath, size,
+                        fps, azimuth, elevation, published, token).ConfigureAwait(false);
+                }, (operation, _) => operation.TrySetSuccessStatusResource("Status.MeshGifRendered",
+                    rendered.Frames, rendered.Duration, Path.GetFileName(outputPath)));
+            return;
         }
-        catch (Exception error)
-        {
-            failure = error;
-        }
-        if (!entered)
-        {
-            // The worker can be canceled before invocation, or operation admission can throw.
-            failure = await RetireNativePngInputsAsync(new MediaInputOwner(source), failure);
-        }
-        if (failure is not null)
-        {
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
-        }
-    }
+        await RenderSingleAsync("Progress.MeshRenderingPng", "Status.MeshRenderFailed", "Status.MeshRenderCanceled",
+            "Status.MeshPng", (token, published) => MeshNativePngRenderer.RenderOwnedAsync(pending.Take(),
+                outputDir, stem, size, azimuth, elevation, objectReview, published, token),
+            (operation, result) => TrySetPngSuccessStatus(operation, result, outputDir));
+    });
 
     /// <summary>
     ///     Converts and renders one entry. This is used when a worldzone must be
@@ -449,26 +439,26 @@ internal sealed class MeshConverterTabBatchRunner(
     }
 
     /// <summary>
-    ///     Renders each checked entry to an animated GIF; entries whose GLB has
-    ///     no animation clips are skipped (plain meshes convert clip-less).
+    ///     Renders named skaters with the native scene and other checked animated models with the GLB renderer.
     /// </summary>
     public async Task RenderGifBatchAsync(
         IReadOnlyList<MeshFileEntry> entries,
         string outputDir,
         int size,
         int fps,
-        float azimuth,
+        float? azimuth,
         float elevation,
         WorldzoneTimeOfDay worldzoneTimeOfDay,
         float worldzoneScale,
         MeshFileEntry? visibilityEntry = null,
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
         bool includeLevelObjects = true,
-        bool includeCollisionOverlay = false)
+        bool includeCollisionOverlay = false,
+        MeshPendingNativeCapture? selectedActor = null)
     {
         await RenderBatchAsync(entries, outputDir, size, azimuth, elevation, false, fps,
             worldzoneTimeOfDay, worldzoneScale, visibilityEntry, visibilityOverrides,
-            includeLevelObjects, includeCollisionOverlay);
+            includeLevelObjects, includeCollisionOverlay, selectedActor: selectedActor);
     }
 
     /// <summary>Sequences both artwork batches and reconciles confirmed outputs before terminal display retirement.</summary>
@@ -485,14 +475,16 @@ internal sealed class MeshConverterTabBatchRunner(
     /// <param name="visibilityOverrides">The existing captured visibility choices.</param>
     /// <param name="includeLevelObjects">Whether supported companion placements are included.</param>
     /// <param name="includeCollisionOverlay">Whether existing collision overlays are included.</param>
+    /// <param name="selectedSkaterState">The selected native skater's acknowledged PNG pose.</param>
+    /// <param name="selectedActor">The selected skater's retained original scene for animated capture.</param>
     /// <returns>Completion after the worker and terminal result presentation drain.</returns>
     /// <remarks>The admitted outer workflow retains sources and failed-input cleanup. Individual renderer calls
     /// remain synchronous and noncancelable; Shared checks cancellation at the existing input boundaries.</remarks>
     private async Task RenderBatchAsync(IReadOnlyList<MeshFileEntry> entries, string outputDir, int size,
-        float azimuth, float elevation, bool objectReview, int? gifFramesPerSecond,
+        float? azimuth, float elevation, bool objectReview, int? gifFramesPerSecond,
         WorldzoneTimeOfDay worldzoneTimeOfDay, float worldzoneScale, MeshFileEntry? visibilityEntry,
         IReadOnlyDictionary<string, bool>? visibilityOverrides, bool includeLevelObjects, bool includeCollisionOverlay,
-        SceneCaptureState? selectedSkaterState = null)
+        SceneCaptureState? selectedSkaterState = null, MeshPendingNativeCapture? selectedActor = null)
     {
         var inputFailure = captureInputFailure();
         entries = entries.ToArray();
@@ -514,10 +506,21 @@ internal sealed class MeshConverterTabBatchRunner(
                 var entry = entries[entryIndex];
                 var planned = outputPlan?[entryIndex];
                 var stem = planned?.Stem ?? MeshConverterTabFileScanner.StripCompoundExtension(entry.FileName);
-                if (!gifFramesPerSecond.HasValue && entry.IsThps3Skater)
+                if (entry.IsThps3Skater)
                 {
                     var directory = GetPlannedOutputDirectory(outputDir, planned?.Subdirectory ?? "");
-                    await MeshNativeRenderService.RenderSkaterEntryAsync(entry, directory, stem, size, azimuth, elevation,
+                    if (gifFramesPerSecond is { } actorFps)
+                    {
+                        var outputPath = Path.Combine(directory, stem + ".gif");
+                        var actor = selectedActor is not null && ReferenceEquals(entry, visibilityEntry)
+                            ? selectedActor.Take()
+                            : await MeshNativeRenderService.PrepareSkaterEntryAsync(entry, size, azimuth, elevation,
+                                false, null, cancellationToken).ConfigureAwait(false);
+                        await MeshNativeGifRenderer.RenderOwnedAsync(actor, outputPath, size, actorFps, azimuth,
+                            elevation, onPublished, cancellationToken).ConfigureAwait(false);
+                        return;
+                    }
+                    await MeshNativeRenderService.RenderSkaterEntryAsync(entry, directory, stem, size, azimuth ?? -90f, elevation,
                         objectReview, ReferenceEquals(entry, visibilityEntry) ? selectedSkaterState : null,
                         onPublished, cancellationToken).ConfigureAwait(false);
                     return;
@@ -535,7 +538,7 @@ internal sealed class MeshConverterTabBatchRunner(
                 if (gifFramesPerSecond is { } fps)
                 {
                     var outputPath = Path.Combine(entryOutputDir, stem + ".gif");
-                    var rendered = RenderGlbToGif(glb, outputPath, size, fps, azimuth, elevation);
+                    var rendered = RenderGlbToGif(glb, outputPath, size, fps, azimuth ?? -90f, elevation);
                     // Zero-duration animations return without writing, even when an older file already exists.
                     if (rendered.Frames > 0)
                     {
@@ -544,7 +547,7 @@ internal sealed class MeshConverterTabBatchRunner(
                 }
                 else
                 {
-                    RenderGlbToPngs(glb, entryOutputDir, stem, size, azimuth, elevation, objectReview,
+                    RenderGlbToPngs(glb, entryOutputDir, stem, size, azimuth ?? -90f, elevation, objectReview,
                         onPublished, cancellationToken);
                 }
             }, inputFailure);
@@ -892,15 +895,6 @@ internal sealed class MeshConverterTabBatchRunner(
             GlbScratchFile.TryDelete(tempGlb);
         }
     }
-
-    private static Task RenderNativeToPngsOwnedAsync(MeshNativePngCaptureSource source, string outputDir,
-        string stem, int size, float azimuth, float elevation, bool objectReview, Action<string> onPublished,
-        CancellationToken cancellationToken) => MeshNativePngRenderer.RenderOwnedAsync(source, outputDir,
-            stem, size, azimuth, elevation, objectReview, onPublished, cancellationToken);
-
-    /// <summary>Retains the GUI's existing retirement seam while sharing the CLI's ordered cleanup.</summary>
-    internal static Task<Exception?> RetireNativePngInputsAsync(MediaInputOwner inputs, Exception? failure)
-        => MeshNativePngRenderer.RetireInputsAsync(inputs, failure);
 
     private static IReadOnlyList<MeshOutputPathPlanner.PlannedOutput> PlanBatchOutputs(
         IReadOnlyList<MeshFileEntry> entries,

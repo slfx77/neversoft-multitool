@@ -78,6 +78,7 @@ internal static class NativeSceneMapAdapter
             (ModelSourceKind.RenderWareDff, "DFF") => true,
             (ModelSourceKind.Psx, "PSX") => true,
             (ModelSourceKind.GbaModel, "GBA") => true,
+            (ModelSourceKind.NdsLevel, "NDS") => true,
             _ => false
         };
     }

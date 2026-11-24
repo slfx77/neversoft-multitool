@@ -16,6 +16,8 @@ internal static class MeshNativePngCapturePlan
     /// <param name="azimuthDegrees">The existing CPU azimuth, without an inferred game-facing direction.</param>
     /// <param name="elevationDegrees">The existing CPU elevation, including either vertical pole.</param>
     /// <param name="cancellationToken">Cancels measurement and final plan admission.</param>
+    /// <param name="frameCount">The number of sampled poses sharing this camera. The opening pose is already current.</param>
+    /// <param name="sampleFrame">Updates both workspaces in place for each subsequent frame of an animation.</param>
     /// <returns>A tight camera/canvas, or null when no referenced geometry exists or both spans are below 0.001.</returns>
     /// <exception cref="ArgumentException">An argument is null or an angle/size is invalid.</exception>
     /// <exception cref="InvalidOperationException">The pose or presentation is unmatched, unpublished, stale or changes during measurement.</exception>
@@ -27,12 +29,14 @@ internal static class MeshNativePngCapturePlan
     /// The short edge is truncated with a minimum of one pixel. No bounding-sphere or unused-vertex padding is added.</remarks>
     internal static MeshNativePngCapturePlanResult? Create(ScenePoseWorkspace pose,
         ScenePresentationWorkspace presentation, int longEdge, float azimuthDegrees, float elevationDegrees,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, int frameCount = 1, Action<int>? sampleFrame = null)
     {
         ArgumentNullException.ThrowIfNull(pose);
         ArgumentNullException.ThrowIfNull(presentation);
         ArgumentOutOfRangeException.ThrowIfLessThan(longEdge, 16);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(longEdge, 4096);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frameCount);
+        if (frameCount > 1) ArgumentNullException.ThrowIfNull(sampleFrame);
         if (!float.IsFinite(azimuthDegrees))
         {
             throw new ArgumentOutOfRangeException(nameof(azimuthDegrees));
@@ -50,8 +54,6 @@ internal static class MeshNativePngCapturePlan
         {
             throw new NotSupportedException("Native PNG framing does not admit camera-dependent world geometry.");
         }
-        var poseVersion = pose.Version;
-        var presentationVersion = presentation.Version;
         var alpha = azimuthDegrees * MathF.PI / 180f;
         var theta = elevationDegrees * MathF.PI / 180f;
         var ca = MathF.Cos(alpha);
@@ -61,7 +63,27 @@ internal static class MeshNativePngCapturePlan
         var right = new Vector3(-sa, 0, -ca);
         var up = new Vector3(-st * ca, ct, st * sa);
         var outward = new Vector3(ca * ct, st, -sa * ct);
-        var bounds = Measure(pose, presentation, right, up, outward, null, cancellationToken);
+        Bounds3? bounds = null;
+        var poseVersion = pose.Version;
+        var presentationVersion = presentation.Version;
+        for (var frame = 0; frame < frameCount; frame++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (frame > 0)
+            {
+                sampleFrame!(frame);
+                poseVersion = pose.Version;
+                presentationVersion = presentation.Version;
+            }
+            if (!pose.HasPose || presentation.PoseVersion != poseVersion)
+                throw new InvalidOperationException("The sampled presentation is stale.");
+            var sample = Measure(pose, presentation, right, up, outward, null, cancellationToken);
+            if (pose.Version != poseVersion || presentation.Version != presentationVersion)
+                throw new InvalidOperationException("The sampled scene changed during native framing.");
+            if (sample is not null)
+                bounds = bounds is null ? sample : new Bounds3(Vector3.Min(bounds.Minimum, sample.Minimum),
+                    Vector3.Max(bounds.Maximum, sample.Maximum));
+        }
         if (bounds is null)
         {
             return null;
@@ -95,7 +117,7 @@ internal static class MeshNativePngCapturePlan
         var cameraPose = CameraPose.FromBasis(eye, -outward, right, up);
         var provisional = new CameraFrame(cameraPose,
             CameraLens.AuthoredOrthographic(horizontalHalfExtent, verticalHalfExtent, 0, 1), (float)width / height);
-        var viewed = Measure(pose, presentation, right, up, outward, provisional.View, cancellationToken)!;
+        var viewed = InCameraSpace(provisional.View);
         if (viewed.Maximum.Z >= 0)
         {
             throw new ArithmeticException("The native PNG camera cannot place all indexed geometry in front of its eye.");
@@ -103,7 +125,7 @@ internal static class MeshNativePngCapturePlan
         var far = Math.Max(1d, -(double)viewed.Minimum.Z) * 1.01;
         var camera = new CameraFrame(cameraPose,
             CameraLens.AuthoredOrthographic(horizontalHalfExtent, verticalHalfExtent, 0, far), (float)width / height);
-        var clipped = Measure(pose, presentation, right, up, outward, camera.ViewProjection, cancellationToken)!;
+        var clipped = InCameraSpace(camera.ViewProjection);
         if (clipped.Minimum.Z < 0 || clipped.Maximum.Z > 1)
         {
             throw new ArithmeticException("The native PNG clipping interval cannot retain all indexed geometry.");
@@ -114,6 +136,27 @@ internal static class MeshNativePngCapturePlan
             throw new InvalidOperationException("The sampled scene changed during native PNG framing.");
         }
         return new MeshNativePngCapturePlanResult(width, height, camera);
+
+        Bounds3 InCameraSpace(Matrix4x4 transform)
+        {
+            if (frameCount == 1) return Measure(pose, presentation, right, up, outward, transform, cancellationToken)!;
+            // Orthographic view and projection are affine. The eight corners of the trajectory's
+            // projected box enclose every indexed position from every sampled frame.
+            var minimum = new Vector3(float.PositiveInfinity);
+            var maximum = new Vector3(float.NegativeInfinity);
+            for (var corner = 0; corner < 8; corner++)
+            {
+                var p = Unproject(right, up, outward,
+                    (corner & 1) == 0 ? bounds.Minimum.X : bounds.Maximum.X,
+                    -((corner & 2) == 0 ? bounds.Minimum.Y : bounds.Maximum.Y),
+                    (corner & 4) == 0 ? bounds.Minimum.Z : bounds.Maximum.Z);
+                var projected = Vector3.Transform(p, transform);
+                RequireFinite(projected);
+                minimum = Vector3.Min(minimum, projected);
+                maximum = Vector3.Max(maximum, projected);
+            }
+            return new Bounds3(minimum, maximum);
+        }
     }
 
     /// <summary>Preserves the CPU float multiply/divide/truncation order without admitting an overflowed dimension.</summary>
