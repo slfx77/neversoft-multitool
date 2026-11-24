@@ -17,14 +17,15 @@ internal static class ThugPs2LevelManifest
     internal const int ShippingManifestLength = 32_365;
     private const string SceneSuffix = ".geom.ps2";
     private const string TextureSuffix = ".tex.ps2";
-    private const string RootWadName = "SKATE5.WAD";
-    private const string ManifestArchivePath = "scripts/game/levels.qb";
+    internal const string ManifestArchivePath = "scripts/game/levels.qb";
 
     private static readonly uint StructureNameKey = QbChecksum.HashLower("structure_name");
     private static readonly uint LoadScriptKey = QbChecksum.HashLower("load_script");
     private static readonly uint LevelKey = QbChecksum.HashLower("level");
     private static readonly uint SkyKey = QbChecksum.HashLower("sky");
     private static readonly uint OuterShellKey = QbChecksum.HashLower("outer_shell");
+    private static readonly uint DisplayNameKey = QbChecksum.HashLower("name");
+    private static readonly uint LoadingScreenKey = QbChecksum.HashLower("loading_screen");
     private static readonly uint LoadLevelKey = QbChecksum.HashLower("load_level");
     private static readonly uint LoadSceneKey = QbChecksum.HashLower("loadscene");
     private static readonly uint LoadCollisionKey = QbChecksum.HashLower("loadcollision");
@@ -118,14 +119,7 @@ internal static class ThugPs2LevelManifest
                 return false;
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
-            var manifestBytes = File.ReadAllBytes(manifestPath);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!TryParseShippingEntries(
-                    manifestBytes,
-                    Path.GetFileName(manifestPath),
-                    out var entries,
-                    cancellationToken))
+            if (!TryReadShippingEntries(new FileSystemAssetSource(manifestPath), out var entries, cancellationToken))
             {
                 return false;
             }
@@ -254,14 +248,7 @@ internal static class ThugPs2LevelManifest
                 return false;
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
-            var manifestBytes = backend.ReadEntryBytes(manifestEntry);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!TryParseShippingEntries(
-                    manifestBytes,
-                    manifestEntry.Name,
-                    out var entries,
-                    cancellationToken))
+            if (!TryReadShippingEntries(new ArchiveAssetSource(backend, manifestEntry), out var entries, cancellationToken))
             {
                 return false;
             }
@@ -337,24 +324,30 @@ internal static class ThugPs2LevelManifest
         }
     }
 
-    private static bool TryParseShippingEntries(
-        byte[] manifestBytes,
-        string manifestName,
+    internal static bool TryReadShippingEntries(
+        AssetSource source,
         out IReadOnlyList<Entry> entries,
         CancellationToken cancellationToken)
     {
         entries = [];
         cancellationToken.ThrowIfCancellationRequested();
-        if (manifestBytes.Length != ShippingManifestLength
-            || QbSectionParser.IsSectionedQb(manifestBytes)
-            || manifestBytes[^1] != (byte)QbTokenType.EndOfFile)
+        using var input = source.OpenRead(cancellationToken);
+        if (input.Length != ShippingManifestLength)
         {
             return false;
         }
 
-        var manifest = QbFile.Parse(manifestBytes, manifestName);
+        var prefix = new byte[28];
+        input.ReadExactly(prefix);
+        input.Position = ShippingManifestLength - 1;
+        if (QbSectionParser.IsSectionedQb(prefix) || input.ReadByte() != (byte)QbTokenType.EndOfFile)
+        {
+            return false;
+        }
+        input.Position = 0;
+        var manifest = QbFile.Parse(input, source.EntryName, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        if (!HasExactShippingEnvelope(manifest, manifestBytes.Length)
+        if (!HasExactShippingEnvelope(manifest, ShippingManifestLength)
             || !TryParse(
                 manifest,
                 out entries,
@@ -563,6 +556,8 @@ internal static class ThugPs2LevelManifest
         string? level = null;
         string? sky = null;
         string? shell = null;
+        string? displayName = null;
+        string? loadingScreen = null;
         var inheritsEditorDefaults = false;
         var hasParkEditorMarker = false;
         var sawOwnershipMember = false;
@@ -611,6 +606,20 @@ internal static class ThugPs2LevelManifest
                     hasParkEditorMarker = true;
                 }
 
+                continue;
+            }
+
+            if (index + 2 < end && token.NameChecksum == DisplayNameKey)
+            {
+                var name = qb.Tokens[index + 2];
+                displayName = displayName == null && name.Type is (QbTokenType.String or QbTokenType.LocalString)
+                    ? name.StringValue ?? string.Empty : string.Empty;
+                continue;
+            }
+            if (index + 2 < end && token.NameChecksum == LoadingScreenKey)
+            {
+                loadingScreen = loadingScreen == null && TryReadAssetName(qb, qb.Tokens[index + 2], out var image)
+                    ? image : string.Empty;
                 continue;
             }
 
@@ -755,7 +764,11 @@ internal static class ThugPs2LevelManifest
             directLoadScriptName,
             level,
             sky,
-            shell);
+            shell)
+        {
+            DisplayName = string.IsNullOrWhiteSpace(displayName) || displayName.Any(char.IsControl) ? null : displayName,
+            LoadingScreen = string.IsNullOrEmpty(loadingScreen) ? null : loadingScreen
+        };
         return DefinitionKind.DirectEntry;
     }
 
@@ -1332,10 +1345,7 @@ internal static class ThugPs2LevelManifest
     {
         levelStem = string.Empty;
         isNetworkVariant = false;
-        if (source.Backend.Type != ArchiveAssetType.Wad
-            || source.Backend.FileSystem.NestingDepth != 0
-            || !Path.GetFileName(source.Backend.ArchivePath)
-                .Equals(RootWadName, StringComparison.OrdinalIgnoreCase))
+        if (!ThugPs2ParkCatalog.IsArchiveCandidate(source.Backend))
         {
             return false;
         }
@@ -1348,7 +1358,7 @@ internal static class ThugPs2LevelManifest
                && parts[1].Equals(levelStem, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string ArchiveScenePath(string assetName, bool isNetworkVariant)
+    internal static string ArchiveScenePath(string assetName, bool isNetworkVariant)
     {
         return $"levels/{assetName}/{assetName}"
                + (isNetworkVariant ? "_net" : string.Empty)
@@ -1608,7 +1618,11 @@ internal static class ThugPs2LevelManifest
         string LoadScriptName,
         string LevelName,
         string? SkyName,
-        string? OuterShellName);
+        string? OuterShellName)
+    {
+        internal string? DisplayName { get; init; }
+        internal string? LoadingScreen { get; init; }
+    }
 
     /// <summary>
     ///     One runtime-selected park-editor theme. All five shipping alternatives

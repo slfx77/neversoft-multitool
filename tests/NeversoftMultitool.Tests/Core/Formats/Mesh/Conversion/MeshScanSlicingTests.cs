@@ -163,6 +163,23 @@ public sealed class MeshScanSlicingTests
         Assert.True(MeshLevelPolicy.IsLevelContent(facts));
     }
 
+    [Theory]
+    [InlineData("NJ/NJ.geom.ps2", false)]
+    [InlineData("NJ/NJ_net.geom.ps2", false)]
+    [InlineData("NJ_Sky/NJ_Sky.geom.ps2", true)]
+    [InlineData("Sk5Ed_Shell/Sk5Ed_Shell.geom.ps2", true)]
+    [InlineData("Modified_Sky/Modified_Sky.geom.ps2", false)]
+    public void UndergroundLevelsKeepRawComponentsInModels(string path, bool isComponent)
+    {
+        var facts = Facts(Path.GetFileName(path)) with
+        {
+            FilePath = "SKATE5.WAD::Levels/" + path, IsPs2Geom = true, IsThugPs2ParkComponent = isComponent
+        };
+        Assert.Equal(!isComponent, MeshScanSlicing.Includes(MeshScanSlice.Levels, facts));
+        Assert.Equal(isComponent, MeshScanSlicing.Includes(MeshScanSlice.Models, facts));
+        Assert.True(MeshScanSlicing.Includes(MeshScanSlice.All, facts));
+    }
+
     /// <summary>Creates an otherwise unclassified row without accessing a scanner, companion resolver or source file.</summary>
     private static MeshLevelFacts Facts(string fileName)
     {

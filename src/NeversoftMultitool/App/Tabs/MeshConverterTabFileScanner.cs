@@ -53,6 +53,7 @@ internal static class MeshConverterTabFileScanner
             Thps2PsxSkaterRows.ApplySingle(entry, cancellationToken);
             ThpsPsxLevelRows.ApplySingle(entry, cancellationToken);
             Thps4PcLevelRows.Apply([entry], cancellationToken);
+            ThugPs2LevelRows.ApplySingle(entry, cancellationToken);
         }
         cancellationToken.ThrowIfCancellationRequested();
         return entry;
@@ -231,6 +232,7 @@ internal static class MeshConverterTabFileScanner
 
         var list = results.ToList();
         Thps4PcLevelRows.Apply(list, ct);
+        ThugPs2LevelRows.ApplyFolder(list, buckets.ThugPs2Wads, sourceOwner, ct);
         var discs = new ThpsPsxInstallDiscs(sourceOwner, ct);
         ThpsPsxLevelRows.AddFolder(inputDir, buckets.Thps1Executables.Concat(buckets.Thps2Executables),
             discs, list, ct);
@@ -435,6 +437,7 @@ internal static class MeshConverterTabFileScanner
         });
 
         var list = RemoveNestedRwDffCopiesThatMatchRoot(results.ToList(), ct);
+        ThugPs2LevelRows.ApplyArchive(backend, list, ct);
         ThpsPsxLevelRows.ApplyDisc(backend, list, ct);
         Thps2PsxSkaterRows.ApplyDisc(backend, list, ct);
         list.AddRange(parkRows);
@@ -683,6 +686,11 @@ internal static class MeshConverterTabFileScanner
         foreach (var file in EnumerateFiles(inputDir, ct))
         {
             var fileName = Path.GetFileName(file);
+            if (ThugPs2LevelRows.IsDiscPath(file))
+            {
+                buckets.ThugPs2Wads.Add(file);
+                continue;
+            }
             if (fileName.Equals(ThpsPsxLevelCatalog.Thps1ExecutableName, StringComparison.OrdinalIgnoreCase))
             {
                 buckets.Thps1Executables.Add(file);
@@ -1222,7 +1230,7 @@ internal static class MeshConverterTabFileScanner
         }
     }
 
-    private static MeshFileEntry? ScanPs2GeomFile(AssetSource source, string displayPath, string rootDir)
+    internal static MeshFileEntry? ScanPs2GeomFile(AssetSource source, string displayPath, string rootDir)
     {
         try
         {
@@ -1465,6 +1473,7 @@ internal static class MeshConverterTabFileScanner
         public List<Thps3SkaterRows.Candidate> SkaterRosters { get; } = [];
         public List<string> Thps1Executables { get; } = [];
         public List<string> Thps2Executables { get; } = [];
+        public List<string> ThugPs2Wads { get; } = [];
         public List<string> NdsGeometryFiles { get; } = [];
         public List<string> NdsCartridges { get; } = [];
         public List<string> PsxFiles { get; } = [];

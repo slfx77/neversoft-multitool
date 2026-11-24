@@ -3,6 +3,7 @@ using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Rendering.Level2d;
@@ -42,6 +43,10 @@ public class MeshFileEntry : BaseFileEntry
     internal Thps4PcParkCatalog.Park? Thps4PcPark { get; set; }
     internal AssetSource? Thps4PcLoadingArtwork { get; set; }
     internal bool IsThps4PcParkComponent { get; set; }
+
+    /// <summary>The original Underground PS2 manifest row and its loading image from the same source.</summary>
+    internal ThugPs2ParkCatalog.Park? ThugPs2Park { get; set; }
+    internal bool IsThugPs2ParkComponent { get; set; }
 
     /// <summary>The source occurrence retained by an export even if another scan replaces this row during a picker.</summary>
     internal string? ScannedSkaterIdentity { get; set; }
@@ -179,7 +184,8 @@ public class MeshFileEntry : BaseFileEntry
         IsZodiacLevel = IsZodiacLevel,
         IsDownhillJamCourse = IsDownhillJamCourse,
         IsThpsPsxPark = ThpsPsxLevel is not null,
-        IsThps4PcParkComponent = IsThps4PcParkComponent
+        IsThps4PcParkComponent = IsThps4PcParkComponent,
+        IsThugPs2ParkComponent = IsThugPs2ParkComponent
     };
 
     /// <summary>True when this row is level-scale content (see <see cref="MeshLevelPolicy" />).</summary>
@@ -189,7 +195,7 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsN64Model => Format == "N64";
     internal bool IsGbaLevel => Format == "GBA Level";
     internal bool IsDownhillJamCourse { get; init; }
-    internal string? BrowserName { get => ThpsPsxLevel?.Name ?? Thps4PcPark?.Name ?? field; init; }
+    internal string? BrowserName { get => ThpsPsxLevel?.Name ?? Thps4PcPark?.Name ?? ThugPs2Park?.Name ?? field; init; }
     internal bool IsZodiacLevel => Format == ZodiacLevelRows.Format;
     internal bool IsImageOnlyLevel => IsGbcLevel || IsZodiacLevel;
     internal bool IsGbcLevel => GbcLevelSource != null;

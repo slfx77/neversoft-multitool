@@ -33,7 +33,8 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
     /// <summary>The original physical or archive display path, never used as occurrence authority.</summary>
     public string FilePath => Entry.FilePath;
     /// <summary>The game name for registered parks and outfits, or the source-relative path.</summary>
-    public string RelativePath => Entry.ThpsPsxLevel?.Name ?? Entry.Thps4PcPark?.Name ?? Entry.Thps2PsxSkater?.Name ?? Entry.RelativePath;
+    public string RelativePath => Entry.ThpsPsxLevel?.Name ?? Entry.Thps4PcPark?.Name ?? Entry.ThugPs2Park?.Name ??
+                                  Entry.Thps2PsxSkater?.Name ?? Entry.RelativePath;
     /// <summary>The original invariant format classifier used for sorting.</summary>
     public string Format => Entry.Format;
     /// <summary>The existing format display value.</summary>
@@ -64,9 +65,11 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
         _ => string.Empty
     };
     /// <summary>The park location or scene identifier distinguishes authored entries below their artwork.</summary>
-    public override string Caption => Entry.ThpsPsxLevel?.Location ?? Entry.Thps4PcPark?.LevelStem ?? FormatDisplay;
+    public override string Caption => Entry.ThpsPsxLevel?.Location ?? Entry.Thps4PcPark?.LevelStem ??
+                                      Entry.ThugPs2Park?.LevelStem ?? FormatDisplay;
     /// <summary>List fallback metadata without replacing the authored table columns.</summary>
-    public override string ListCaption => string.Join(" · ", FormatDisplay, ObjectsDisplay, MeshesDisplay, TrianglesDisplay);
+    public override string ListCaption => string.Join(" · ", Entry.ThugPs2Park?.LevelStem ?? FormatDisplay,
+        ObjectsDisplay, MeshesDisplay, TrianglesDisplay);
     /// <summary>The existing conversion state shown independently of thumbnail preparation.</summary>
     public override string Badge => StatusDisplay;
     /// <summary>The shared model placeholder remains visible for unsupported synthetic rows.</summary>
