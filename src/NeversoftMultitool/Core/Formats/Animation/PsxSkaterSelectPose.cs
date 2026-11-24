@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NameHash = NeversoftMultitool.Core.QbKey.QbKey;
 
@@ -26,7 +27,48 @@ internal static class PsxSkaterSelectPose
     ];
 
     internal static string? GetBankFileName(string entryName) => FindSkater(entryName)?.SelectFile;
+    internal static string? GetGameplayFileName(string entryName) => FindSkater(entryName)?.GameFile;
     internal static string? GetHeadPartName(string entryName) => FindSkater(entryName)?.HeadName;
+
+    /// <summary>Prefers each original THPS1 disc bank over the same actor extracted beside CD.WAD or under CD/.</summary>
+    internal static void SelectDiscSources(ArchiveAssetBackend disc, Dictionary<string, AssetSource> selected,
+        CancellationToken token)
+    {
+        if (disc.Type != ArchiveAssetType.Wad ||
+            !Path.GetFileName(disc.ArchivePath).Equals("CD.WAD", StringComparison.OrdinalIgnoreCase)) return;
+        var root = Path.GetDirectoryName(disc.ArchivePath)!;
+        var extracted = Path.Combine(root, Path.GetFileNameWithoutExtension(disc.ArchivePath));
+        foreach (var skater in Roster)
+        {
+            token.ThrowIfCancellationRequested();
+            // The PS1 HED lists the banks at its root. Preserve occurrence ambiguity, including case aliases.
+            var games = RootEntries(skater.GameFile);
+            var menus = RootEntries(skater.SelectFile);
+            if (games.Length > 1 || menus.Length > 1 || games.Length + menus.Length == 0) continue;
+
+            var key = Path.Combine(extracted, skater.GameFile);
+            var flat = Path.Combine(root, skater.GameFile);
+            selected.Remove(flat, out var loose);
+            var bank = games.FirstOrDefault() ?? menus[0];
+            // Prefer a complete extracted copy over either half of an incomplete disc pair.
+            if (games.Length == 0 || menus.Length == 0)
+            {
+                if (selected.TryGetValue(key, out var sibling) && HasSelectPose(sibling, skater.SelectFile)) continue;
+                if (loose is not null && HasSelectPose(loose, skater.SelectFile))
+                {
+                    selected[key] = loose;
+                    continue;
+                }
+            }
+            selected[key] = new ArchiveAssetSource(disc, bank);
+        }
+
+        ArchiveEntry[] RootEntries(string name) => disc.FindAllByName(name)
+            .Where(entry => entry.FullName.Equals(name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+
+        static bool HasSelectPose(AssetSource source, string menuName) => source is FileSystemAssetSource file &&
+            (file.EntryName.Equals(menuName, StringComparison.OrdinalIgnoreCase) || file.FindRelativeCompanionPath(menuName) is not null);
+    }
 
     internal static PsxAnimation? TryRead(AssetSource source, CancellationToken token) => Read(source, null, token);
 

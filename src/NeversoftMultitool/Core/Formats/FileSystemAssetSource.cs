@@ -47,6 +47,12 @@ public sealed class FileSystemAssetSource(string filePath) : AssetSource
 
     /// <inheritdoc />
     public override byte[]? TryReadRelativeCompanion(string relativePath)
+        => FindRelativeCompanionPath(relativePath) is { } path ? File.ReadAllBytes(path) : null;
+
+    internal string? FindRelativeCompanionPath(string relativePath)
+        => FindRelativeFile(_directory, relativePath);
+
+    internal static string? FindRelativeFile(string directory, string relativePath)
     {
         var normalized = NormalizeRelativeCompanionPath(relativePath);
         if (normalized is null)
@@ -54,7 +60,6 @@ public sealed class FileSystemAssetSource(string filePath) : AssetSource
             return null;
         }
         var parts = normalized.Split('/');
-        var directory = _directory;
         for (var index = 0; index < parts.Length; index++)
         {
             if (!Directory.Exists(directory))
@@ -76,7 +81,7 @@ public sealed class FileSystemAssetSource(string filePath) : AssetSource
             }
             if (isFile)
             {
-                return File.ReadAllBytes(matches[0]);
+                return matches[0];
             }
             directory = matches[0];
         }
