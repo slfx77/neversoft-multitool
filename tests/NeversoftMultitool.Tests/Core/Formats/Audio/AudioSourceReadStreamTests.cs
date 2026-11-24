@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using NeversoftMultitool.Core.Formats.Audio;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
@@ -327,6 +328,8 @@ public sealed class AudioSourceReadStreamTests
         }
 
         /// <summary>Raises the exact caller-supplied source exception without constructing a replacement.</summary>
+        /// <remarks>Keep the throw site observable when the Release runtime optimizes the surrounding accessor.</remarks>
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private void ThrowIfFailed()
         {
             if (Failure is { } failure)

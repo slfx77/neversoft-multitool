@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 /// <summary>Owns a test cursor and observes fragmented reads, retirement and injected input failures.</summary>
@@ -66,6 +68,8 @@ internal sealed class WavePassThroughTestStream(Stream input, int maximumRead = 
 
     /// <summary>Records the requested bound and exposes only deliberate input-side faults.</summary>
     /// <param name="requested">The consumer's requested byte count.</param>
+    /// <remarks>The source-failure tests use this frame to verify that restoring an exception preserves its origin.</remarks>
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private void BeforeRead(int requested)
     {
         ObjectDisposedException.ThrowIf(Closed, this);
