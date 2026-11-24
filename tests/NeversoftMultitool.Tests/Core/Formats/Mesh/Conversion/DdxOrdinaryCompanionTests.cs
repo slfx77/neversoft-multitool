@@ -15,7 +15,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class DdxOrdinaryCompanionTests
 {
     private static readonly string[] ExpectedNames = ["Used", "unused"];
-    private static readonly string[] ExpectedReads = ["primary", "sample.ddx", "sample.lit"];
+    // Ordinary DDM preparation also asks for its optional PSX texture-state companion (c451c0aa).
+    private static readonly string[] ExpectedReads = ["primary", "sample.ddx", "sample.lit", "sample.psx"];
     private static readonly string[] ExpectedFailureReads = ["primary", "sample.ddx"];
     private static readonly AssetReference Reference = new("fixture", "models/sample.ddm", "nested:1/leaf:3");
 
@@ -188,6 +189,7 @@ public sealed class DdxOrdinaryCompanionTests
         Assert.Equal(0, source.PathRequests);
         Assert.Equal(4, source.Reads.Count(static value => value == "sample.ddx"));
         Assert.Equal(4, source.Reads.Count(static value => value == "sample.lit"));
+        Assert.Equal(4, source.Reads.Count(static value => value == "sample.psx"));
     }
 
     /// <summary>An explicit loose override is closed before the original LIT read and continues to outrank automatic/byte companions.</summary>
@@ -217,7 +219,7 @@ public sealed class DdxOrdinaryCompanionTests
         };
         var document = Parse(source, selected, TestContext.Current.CancellationToken);
         Assert.True(lightingRead);
-        Assert.Equal(["primary", "sample.lit"], source.Reads);
+        Assert.Equal(["primary", "sample.lit", "sample.psx"], source.Reads);
         Assert.Equal(0, source.PathRequests);
         AssertCatalog(document);
         AssertPreparedPixel(document);

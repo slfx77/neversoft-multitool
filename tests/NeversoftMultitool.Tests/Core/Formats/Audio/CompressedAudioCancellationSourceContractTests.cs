@@ -65,8 +65,11 @@ public sealed class CompressedAudioCancellationSourceContractTests
         var batch = Method(operations, "public static AudioConvertResult ConvertFile(");
         // Raw uncued banks, source-backed routes and prepared payload fallback each dispatch once.
         Assert.Equal(3, AssertTokenOnEveryCall(batch, "ConvertResolved("));
-        Assert.Contains("_ => ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions, payload: data,",
+        // Cued VAB/KAT banks stream through the SFX source extractor (4d9bea10), so the
+        // prepared payload fallback is a plain return instead of a switch arm.
+        Assert.Contains("return ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions, payload: data,",
             batch);
+        Assert.Equal(1, AssertTokenOnEveryCall(batch, "SfxSourceExtractor.ExtractBankToWav("));
         AssertGuiOperationForwarding(operations);
         AssertCompressedOperationTokens();
         Assert.Contains("cancellationToken.ThrowIfCancellationRequested();", batch);
@@ -110,8 +113,11 @@ public sealed class CompressedAudioCancellationSourceContractTests
     public void Cli_ForwardsTokensToBanksAdaptersAndBothAtracStemPaths()
     {
         var cli = ReadSource("CLI/AudioCommand.cs");
-        Assert.Contains("SelectNamedCandidatePaths(allFiles, cancellationToken)",
+        // Execute admits the captured catalog and delegates discovery and conversion to ExecuteCore (a8c316ac).
+        Assert.Contains("return ExecuteCore(input, output, verbose, sampleRate, midiOptions, CliHelp.Catalog, cancellationToken);",
             Method(cli, "internal static int Execute("));
+        Assert.Contains("SelectNamedCandidatePaths(allFiles, cancellationToken)",
+            Method(cli, "private static int ExecuteCore("));
         var candidates = Method(cli, "internal static string[] SelectNamedCandidatePaths(");
         Assert.Contains("CancellationToken cancellationToken = default", candidates);
         foreach (var type in new[] { "LatePlatformAudio", "Thps4PcDeeAudio", "Thps4PcSmoAudio", "PsmfAudioExtractor" })
@@ -130,12 +136,14 @@ public sealed class CompressedAudioCancellationSourceContractTests
         Assert.Contains("ConvertResolved(file, format, outputStem, outputDirectory, sampleRate, midiOptions,\n" +
                         "                    cancellationToken: cancellationToken)", convert);
         Assert.Contains("ConvertResolved(file, format, outputStem, outputDirectory, sampleRate, midiOptions,\n" +
-                        "                    data, cancellationToken)", convert);
+                        "                    data, cancellationToken: cancellationToken)", convert);
         Assert.Contains("\".at3\" => \"AT3\"", cli);
         var resolved = Method(cli, "private static AudioConvertResult ConvertResolved(");
         Assert.Contains("new AudioConversionRequest(new FileSystemAssetSource(file), Path.GetFileName(file), format,",
             resolved);
-        Assert.Contains("outputDirectory, outputStem, effectiveRate, midiOptions) { Payload = payload }", resolved);
+        // The extensionless SPU route added RequireCompleteVagInput to the same request (db51b813).
+        Assert.Contains("outputDirectory, outputStem, effectiveRate, midiOptions)" +
+            " { Payload = payload, RequireCompleteVagInput = requireCompleteVagInput };", NormalizeWhitespace(resolved));
         Assert.Contains("AudioConversionOperations.Execute(request, cancellationToken)", resolved);
         var operation = AssertCompressedOperationTokens();
         var physical = Method(operation, "private static AudioConvertResult? ConvertPhysical(");
@@ -149,7 +157,7 @@ public sealed class CompressedAudioCancellationSourceContractTests
         Assert.Contains("return ExecuteWithInputRetirement(() => AudioConversionOperations.Execute(request, cancellationToken));",
             resolved);
         Assert.DoesNotContain("catch (Exception ex)\n", convert);
-        var execute = Method(cli, "internal static int Execute(");
+        var execute = Method(cli, "private static int ExecuteCore(");
         Assert.Contains("new AudioCommandConversionOperation(static (request, token) => ConvertFile(", execute);
         Assert.Contains("request.OutputDirectory, request.SampleRate, request.MidiOptions, token)))", execute);
         Assert.Contains("operation.ExecuteAsync(batch, cancellationToken).GetAwaiter().GetResult();", execute);
@@ -281,6 +289,12 @@ public sealed class CompressedAudioCancellationSourceContractTests
         Assert.DoesNotContain("catch", operation);
         return operation;
     }
+
+    /// <summary>Normalizes whitespace while retaining exact identifiers, arguments and control-flow tokens.</summary>
+    /// <param name="source">The already bounded method or branch to compare.</param>
+    /// <returns>The same tokens separated by single spaces where whitespace existed.</returns>
+    private static string NormalizeWhitespace(string source) =>
+        string.Join(' ', source.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private static int AssertTokenOnEveryCall(string source, string call)
     {

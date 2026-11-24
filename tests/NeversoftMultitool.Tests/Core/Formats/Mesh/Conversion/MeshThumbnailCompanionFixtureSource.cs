@@ -34,10 +34,10 @@ internal sealed class MeshThumbnailCompanionFixtureSource(
         return open(nameWithExtension, maximumBytes, cancellationToken);
     }
 
-    /// <summary>Allows ordinary absent lighting but rejects whole-container DDX fallback.</summary>
+    /// <summary>Allows ordinary absent lighting and PSX texture state but rejects whole-container DDX fallback.</summary>
     /// <param name="nameWithExtension">The ordinary DDM parser's companion name.</param>
-    /// <returns>Null for absent LIT; requesting DDX through an array fails the test.</returns>
-    public override byte[]? TryReadCompanion(string nameWithExtension) => nameWithExtension == "sample.lit"
+    /// <returns>Null for absent LIT or PSX (c451c0aa); requesting DDX through an array fails the test.</returns>
+    public override byte[]? TryReadCompanion(string nameWithExtension) => nameWithExtension is "sample.lit" or "sample.psx"
         ? null : throw new InvalidOperationException("Thumbnail preparation materialized the DDX container.");
 
     /// <summary>Rejects alternate lookup because these tests exercise the original exact-name DDX route.</summary>
