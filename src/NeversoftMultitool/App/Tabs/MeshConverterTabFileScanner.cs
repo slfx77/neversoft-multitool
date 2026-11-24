@@ -4,7 +4,6 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Collision;
-using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ddm;
@@ -67,6 +66,7 @@ internal static class MeshConverterTabFileScanner
 
     public static List<MeshFileEntry> ScanDirectory(
         string inputDir,
+        ExploreSourceLifetime sourceOwner,
         IProgress<int>? progress = null,
         CancellationToken ct = default)
     {
@@ -120,7 +120,8 @@ internal static class MeshConverterTabFileScanner
 
         Parallel.ForEach(buckets.GbaLevelFiles, parallelOptions, file =>
         {
-            AddIfNotNull(results, ScanGbaLevelFile(new FileSystemAssetSource(file), file, inputDir));
+            AddIfNotNull(results, GbaMeshRows.TryCreate(new FileSystemAssetSource(file), MeshFileKind.GbaLevel,
+                file, MakeRelativePath(file, inputDir)));
             Report();
         });
 
@@ -136,9 +137,15 @@ internal static class MeshConverterTabFileScanner
 
         Parallel.ForEach(buckets.GbaModelFiles, parallelOptions, file =>
         {
-            AddIfNotNull(results, ScanGbaModelFile(new FileSystemAssetSource(file), file, inputDir));
+            AddIfNotNull(results, GbaMeshRows.TryCreate(new FileSystemAssetSource(file), MeshFileKind.GbaModel,
+                file, MakeRelativePath(file, inputDir)));
             Report();
         });
+
+        foreach (var row in GbaMeshRows.ScanFolderCartridges(buckets.GbaCartridges, inputDir, sourceOwner, Report, ct))
+        {
+            results.Add(row);
+        }
 
         Parallel.ForEach(buckets.NdsGeometryFiles, parallelOptions, file =>
         {
@@ -651,8 +658,8 @@ internal static class MeshConverterTabFileScanner
             MeshFileKind.RenderWareBsp => ScanRwBspFile(source, displayPath, rootDir),
             MeshFileKind.Ddm => ScanDdmFile(source, displayPath, rootDir),
             MeshFileKind.N64Model => ScanN64ModelFile(source, displayPath, rootDir),
-            MeshFileKind.GbaLevel => ScanGbaLevelFile(source, displayPath, rootDir),
-            MeshFileKind.GbaModel => ScanGbaModelFile(source, displayPath, rootDir),
+            MeshFileKind.GbaLevel or MeshFileKind.GbaModel => GbaMeshRows.TryCreate(source, route.Kind, displayPath,
+                source is ArchiveAssetSource archived ? archived.Entry.FullName : MakeRelativePath(displayPath, rootDir)),
             MeshFileKind.NdsGeometry => ScanNdsGeometryFile(source, displayPath, rootDir),
             MeshFileKind.NdsCollision => ScanNdsCollisionFile(source, displayPath),
             MeshFileKind.Psx => ScanPsxFile(source, displayPath, rootDir),
@@ -736,6 +743,10 @@ internal static class MeshConverterTabFileScanner
                     {
                         buckets.PakSceneFiles.Add(file);
                     }
+                    else if (EndsWith(fileName, ".gba"))
+                    {
+                        buckets.GbaCartridges.Add(file);
+                    }
 
                     break;
             }
@@ -806,81 +817,6 @@ internal static class MeshConverterTabFileScanner
                 MeshCount = ddm.Objects.Count,
                 Source = source,
                 HasPlacedPsxCompanion = companionPsxExists
-            };
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    /// <summary>
-    ///     Carved GBA level records. Trusted by name like N64 bundles, so the gate
-    ///     is only what a carved record must satisfy structurally: the exact record
-    ///     length and a companion ROM to dereference into. Everything downstream
-    ///     (the level's art, collision and conversion) is fail-closed.
-    /// </summary>
-    private static MeshFileEntry? ScanGbaLevelFile(AssetSource source, string displayPath, string rootDir)
-    {
-        // Every supported isometric generation now converts to one textured
-        // collision-surface mesh. Its carved parent/art record has a different
-        // length in each format family; the ROM companion closes the structure.
-        return ScanGbaRecord(
-                   source, displayPath, rootDir, GbaLevelCarver.LevelRecordSize, "GBA Level",
-                   objectCount: 1, meshCount: 1)
-               ?? ScanGbaRecord(
-                   source, displayPath, rootDir, GbaThps3LevelArt.LevelRecordStride, "GBA Level",
-                   objectCount: 1, meshCount: 1)
-               ?? ScanGbaRecord(
-                   source, displayPath, rootDir, GbaLaterLevelArt.ArtRecordStride, "GBA Level",
-                   objectCount: 1, meshCount: 1);
-    }
-
-    /// <summary>
-    ///     Carved GBA character records — the shared skater mesh plus this
-    ///     character's colours, animated by the ROM's clip table.
-    /// </summary>
-    private static MeshFileEntry? ScanGbaModelFile(AssetSource source, string displayPath, string rootDir)
-    {
-        // THPS2: every character is the same 8-sub-object mesh, emitted as one
-        // mesh node. THPS3: the one rider, two parts (rider + deck), one node.
-        // THPS4: one of six S3D models, up to three parts, one node.
-        return ScanGbaRecord(
-                   source, displayPath, rootDir, GbaSkaterModel.CharacterRecordSize, "GBA Character",
-                   objectCount: GbaSkaterModel.SubObjectCount, meshCount: 1)
-               ?? ScanGbaRecord(
-                   source, displayPath, rootDir, GbaThps3RiderModel.DirectoryRecordSize, "GBA Character",
-                   objectCount: 2, meshCount: 1)
-               ?? ScanGbaRecord(
-                   source, displayPath, rootDir, GbaThps4RiderModel.DirectoryRecordSize, "GBA Character",
-                   objectCount: GbaThps4RiderModel.MaxParts, meshCount: 1)
-               // THUG / THUG2 / Sk8land: the S3D header itself is the record.
-               ?? ScanGbaRecord(
-                   source, displayPath, rootDir, GbaS3DModel.HeaderSize, "GBA Character",
-                   objectCount: GbaS3DModel.MaxParts, meshCount: 1);
-    }
-
-    private static MeshFileEntry? ScanGbaRecord(
-        AssetSource source, string displayPath, string rootDir, int recordSize, string format,
-        int objectCount, int meshCount)
-    {
-        try
-        {
-            if (source.ReadBytes().Length != recordSize
-                || !source.CompanionExists(GbaLevelCarver.RomEntryName))
-            {
-                return null;
-            }
-
-            return new MeshFileEntry
-            {
-                FileName = source.EntryName,
-                FilePath = displayPath,
-                RelativePath = MakeRelativePath(displayPath, rootDir),
-                Format = format,
-                ObjectCount = objectCount,
-                MeshCount = meshCount,
-                Source = source
             };
         }
         catch
@@ -1498,6 +1434,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> GbaLevelFiles { get; } = [];
         public List<string> GbcFiles { get; } = [];
         public List<string> GbaModelFiles { get; } = [];
+        public List<string> GbaCartridges { get; } = [];
         public List<string> NdsGeometryFiles { get; } = [];
         public List<string> PsxFiles { get; } = [];
         public List<string> RwBspFiles { get; } = [];

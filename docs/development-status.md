@@ -8,6 +8,10 @@ The native preview and gallery also handle rigid THPS1 PlayStation models with o
 
 Both retail assets were checked with the Windows gallery renderer offscreen at 96 and 320 pixels.
 
+Opening the THPS2 Game Boy Advance cartridge or its install folder exposes the same 15 skaters. Each portrait uses the first outfit, the visible body parts selected by that roster entry, and the cartridge's standing pose (frame 0). The gallery fits the square to the face and upper shoulders, including a visible hood or ponytail. For inspection lighting it chooses a shade from each material's original 12-color ramp. The full model preview still frames the whole skater.
+
+The Windows gallery renderer produced all 15 portraits at 96×96 from the retail install folder offscreen. To inspect a full model from the cartridge at the command line, use `mesh-render "<game>.gba" --entry models/00_tony_hawk.chr.gba --azimuth 90 --size 96 --output "<directory>"`.
+
 ## Inspecting Xbox DDM and PlayStation PSX models
 
 `mesh info <file.ddm>` reads the original object bank and looks beside it for a same-stem DDX texture archive.
@@ -20,6 +24,8 @@ DDM inspection covers the object bank. Level placements belong to its separate P
 Use `mesh dump CD/skburn_o.psx > skburn.json` to inspect the full `ModelDocument`, including the stored polygon topology. Add `--native` to include the original bank bytes in the JSON. Both commands use the same source readers and companion lookup.
 
 On Windows and Ubuntu, `mesh dump --native` preserved the original bank bytes for all three files above. For `items.psx` and `earth.DDM`, `mesh info --json` reports `Completed` and returns exit code 1 because the GLB and Blender writers require material preparation. The `writers` array gives the reason for each format.
+
+For the retail THPS1 PlayStation character, `mesh CD/hawk.psx --format both` produced a textured, rigged Tony Hawk in each format. The GLB contains 542 UV-textured triangles, 11 embedded images and a 19-joint skin. Blender 5.3 opened the independent `.blend` with 19 bones and all 11 packed images connected to materials. No animation was selected. The source inspection command still reports `Unsupported` for this skater's hierarchy and animation tags before it reaches the writers.
 
 ## PS2 texture upload adapters — November 15, 2026
 

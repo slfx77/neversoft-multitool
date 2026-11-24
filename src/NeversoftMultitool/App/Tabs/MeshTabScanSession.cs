@@ -172,7 +172,7 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
             source.ValidateScanSource(path, directory: !archive);
             var entries = await Task.Run(() => archive
                 ? MeshConverterTabFileScanner.ScanOwnedArchive(path, source, progress, token)
-                : MeshConverterTabFileScanner.ScanDirectory(path, progress, token), token);
+                : MeshConverterTabFileScanner.ScanDirectory(path, source, progress, token), token);
             token.ThrowIfCancellationRequested();
             source.CompleteScan();
             foreach (var entry in entries)

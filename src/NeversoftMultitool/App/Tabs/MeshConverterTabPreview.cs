@@ -371,6 +371,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         var isLevel = !_modelPresentation && IsLevelModel(entry);
         return RunPreviewAsync(entry, snapshot, $"Converting {entry.FileName}...", token =>
             MeshConverterTabFileConverter.PreparePreview(entry, worldzoneTimeOfDay,
+                gbaInspectionLight: MeshPreviewLighting.SkaterKey,
                 visibilityOverrides: visibility, includeLevelObjects: includeLevelObjects,
                 xbxSkeletonSelection: xbxSkeletonSelection, includeCollisionOverlay: includeCollisionOverlay,
                 cancellationToken: token, preferNative: preferNative && _native is not null,

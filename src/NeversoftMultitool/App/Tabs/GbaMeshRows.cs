@@ -1,0 +1,65 @@
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Gba;
+using NeversoftMultitool.Core.Formats.Mesh.Detection;
+
+namespace NeversoftMultitool;
+
+/// <summary>Builds model and level rows from carved GBA records and their original ROM companion.</summary>
+internal static class GbaMeshRows
+{
+    internal static IEnumerable<MeshFileEntry> ScanFolderCartridges(IEnumerable<string> paths, string folder,
+        ExploreSourceLifetime owner, Action report, CancellationToken token)
+    {
+        foreach (var path in paths)
+        {
+            var archive = owner.OpenFolderGbaCartridge(path, token);
+            if (archive is not null)
+            {
+                var relativeRom = Path.GetRelativePath(folder, path);
+                foreach (var member in archive.Entries)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var kind = MeshTypeDetector.DetectByName(member.Name).Kind;
+                    if (kind is not (MeshFileKind.GbaLevel or MeshFileKind.GbaModel)) continue;
+                    var row = TryCreate(new ArchiveAssetSource(archive, member), kind,
+                        $"{path}::{member.FullName}", $"{relativeRom}::{member.FullName}");
+                    if (row is not null) yield return row;
+                }
+            }
+            report();
+        }
+    }
+
+    internal static MeshFileEntry? TryCreate(AssetSource source, MeshFileKind kind, string displayPath, string relativePath)
+    {
+        try
+        {
+            var count = (kind, source.ReadBytes().Length) switch
+            {
+                (MeshFileKind.GbaLevel, GbaLevelCarver.LevelRecordSize or GbaThps3LevelArt.LevelRecordStride
+                    or GbaLaterLevelArt.ArtRecordStride) => 1,
+                (MeshFileKind.GbaModel, GbaSkaterModel.CharacterRecordSize) => GbaSkaterModel.SubObjectCount,
+                (MeshFileKind.GbaModel, GbaThps3RiderModel.DirectoryRecordSize) => 2,
+                (MeshFileKind.GbaModel, GbaThps4RiderModel.DirectoryRecordSize) => GbaThps4RiderModel.MaxParts,
+                (MeshFileKind.GbaModel, GbaS3DModel.HeaderSize) => GbaS3DModel.MaxParts,
+                _ => 0
+            };
+            if (count == 0 || !source.CompanionExists(GbaLevelCarver.RomEntryName)) return null;
+            return new MeshFileEntry
+            {
+                FileName = source.EntryName,
+                FilePath = displayPath,
+                RelativePath = relativePath,
+                Format = kind == MeshFileKind.GbaLevel ? "GBA Level" : "GBA Character",
+                ObjectCount = count,
+                MeshCount = 1,
+                Source = source
+            };
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            return null;
+        }
+    }
+}

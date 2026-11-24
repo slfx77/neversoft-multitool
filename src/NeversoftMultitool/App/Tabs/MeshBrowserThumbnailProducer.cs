@@ -35,6 +35,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private const string StaticPsxRecipe = "nmt-psx-v6-native-static-source-unlit-display-modulation-opaque-mask-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string PacketPsxRecipe = "nmt-psx-v3-native-static-source-unlit-packet-5bit-dither-nearest-opaque-mask-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string PacketPsxV4Recipe = "nmt-psx-v4-native-static-packet-v3;front:+Z;isometric;inspection-fill;transparent";
+    private const string Thps2RosterRecipe = "nmt-gba-thps2-roster-v1;frame0;outfit0;portrait";
     private const string Thps3RestRecipe = "nmt-gba-thps3-native-parser-rest-first-body-deck-row0-choice0-prepared-page-declared-sampler-v4;rest-artwork-not-engine-idle;front:+Z;up:+Y;lower-left;transparent";
     private readonly ApplicationThumbnailCache? _cache;
     private NativeSceneThumbnailProducer _producer;
@@ -42,6 +43,9 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private readonly List<MediaInputOwner> _pendingInputs = [];
     private volatile bool _stopping;
     private bool _disposed;
+
+    private delegate bool TryFramePortrait(ScenePoseWorkspace pose, Bounds3 bounds, float aspect,
+        out CameraFrame? frame, CancellationToken token);
 
     /// <summary>Retains the application cache without creating a device or opening any source.</summary>
     /// <param name="cache">Existing per-application 512 MiB storage, or null to omit persistent caching.</param>
@@ -141,7 +145,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                 var prepared = MeshConverterTabFileConverter.PreparePreview(entry,
                     includeLevelObjects: false, includeCollisionOverlay: false, preferNative: true,
                     preparationSource: observed, encodeCompatibility: false, preferNativeWorld: true,
-                    skaAnimations: idle, cancellationToken: token);
+                    skaAnimations: idle, gbaInspectionLight: MeshPreviewLighting.SkaterKey, cancellationToken: token);
                 var scene = prepared.SharedScene;
                 var unsupportedReason = prepared.UnsupportedReason;
                 if (prepared.NativeWorldCandidate)
@@ -185,10 +189,20 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     {
                         recipe = PlacedRecipe;
                     }
-                    var isThps3Rest = prepared.SourceDocument?.NativeSource is GbaThps3RiderNativeSource;
+                    TryFramePortrait? framePortrait = isSkaterIdle || isPs2SkinRest ? DffPs2SkaterPortrait.TryFrame : null;
+                    var nativeSource = prepared.SourceDocument?.NativeSource;
+                    var isThps3Rest = nativeSource is GbaThps3RiderNativeSource;
                     if (isThps3Rest)
                     {
                         recipe = Thps3RestRecipe;
+                    }
+                    if (nativeSource is GbaModelNativeSource gbaRoster)
+                    {
+                        recipe = Thps2RosterRecipe;
+                        if (gbaRoster.Portrait is { } head)
+                        {
+                            framePortrait = head.TryFrame;
+                        }
                     }
                     var schedule = prepared.NativeWorldCandidate ? Rendering.DdmNativeSceneProgram.CreateSchedule(scene) : null;
                     var textures = prepared.NativeWorldCandidate ? Rendering.DdmNativeSceneProgram.CreateTextures(scene) : null;
@@ -199,7 +213,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     var key = observed.Complete(reference, recipe + ";" + PortraitFraming.RecipeVersion, pixels);
                     var colorDomain = prepared.NativeWorldCandidate ? NativeSceneColorDomain.DisplaySrgbOpaque : prepared.ColorDomain;
                     var front = prepared.FacesPositiveZ || isThps3Rest ? Vector3.UnitZ : -Vector3.UnitZ;
-                    var request = CreateRequest(pixels, front, isSkaterIdle, isSkaterIdle || isPs2SkinRest,
+                    var request = CreateRequest(pixels, front, isSkaterIdle, framePortrait,
                         colorDomain, prepared.NativeWorldCandidate, schedule?.Digest, textures?.Digest,
                         prepared.NativeWorldCandidate ? DdmNativeSceneAdapter.Background(scene) : null);
                     nativePending = true;
@@ -382,7 +396,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <param name="pixels">Bounded square image extent.</param>
     /// <param name="front">The admitted source family's normalized front; other static routes retain negative Z.</param>
     /// <param name="skaterIdle">Samples the selected original clip before measuring bounds and drawing.</param>
-    /// <param name="portrait">Measures the posed skater's head for a character portrait.</param>
+    /// <param name="framePortrait">Optional camera fitted to the selected character's source geometry.</param>
     /// <param name="colorDomain">Target required by the prepared scene's draw route.</param>
     /// <param name="sourceDdm">Whether the source program requires integer D24.</param>
     /// <param name="scheduleDigest">The exact declared transparent queue identity.</param>
@@ -390,17 +404,18 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <param name="background">Retained authored linear framebuffer clear, or the existing artwork background.</param>
     /// <returns>A square model-artwork request framed at the sampled pose.</returns>
     private static NativeSceneCaptureRequest CreateRequest(int pixels, Vector3 front, bool skaterIdle,
-        bool portrait, NativeSceneColorDomain colorDomain, bool sourceDdm,
+        TryFramePortrait? framePortrait, NativeSceneColorDomain colorDomain, bool sourceDdm,
         string? scheduleDigest, string? textureDigest, Vector3? background)
     {
         CameraFrame? skaterFrame = null;
+        var portrait = framePortrait is not null;
         var appearance = new NativeSceneAppearance(new CameraPose(new(0, 0, -5), Vector3.UnitZ, Vector3.UnitY),
             CameraLens.Orthographic(2, .01f, 100), background ?? new Vector3(portrait ? .15f : .04f),
             portrait ? MeshPreviewLighting.SkaterKey : Vector3.UnitY,
             portrait ? MeshPreviewLighting.KeyIntensity : 1, portrait ? MeshPreviewLighting.Fill : Vector3.One);
         return new NativeSceneCaptureRequest(pixels, pixels, appearance)
         {
-            BackgroundAlpha = colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque ? 1 : 0,
+            BackgroundAlpha = portrait || colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque ? 1 : 0,
             IgnoreOutputAlpha = colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque,
             ColorDomain = colorDomain,
             DepthFormat = sourceDdm ? NativeSceneDepthFormat.D24UnormS8 : NativeSceneDepthFormat.D32Float,
@@ -409,12 +424,12 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             ClipIndex = skaterIdle ? 0 : null,
             TimeSeconds = skaterIdle ? DffPs2SkinSceneAdapter.SkaterIdleThumbnailSeconds : 0,
             LoopClip = false,
-            MeasureBounds = portrait ? (pose, token) =>
+            MeasureBounds = framePortrait is not null ? (pose, token) =>
             {
                 var bounds = ScenePoseBounds.Measure(pose, cancellationToken: token);
                 if (bounds is not null)
                 {
-                    DffPs2SkaterPortrait.TryFrame(pose, bounds, 1f, out skaterFrame, token);
+                    framePortrait(pose, bounds, 1f, out skaterFrame, token);
                 }
                 return bounds;
             } : null,

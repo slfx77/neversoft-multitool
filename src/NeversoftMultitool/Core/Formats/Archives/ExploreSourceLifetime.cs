@@ -81,6 +81,33 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
         return BorrowArchive(includeCut: false, includeZip: false);
     }
 
+    /// <summary>Opens a cartridge under the selected folder and retains its carved inputs for the catalog.</summary>
+    internal ArchiveAssetBackend? OpenFolderGbaCartridge(string path, CancellationToken token)
+    {
+        EnsureScanning();
+        token.ThrowIfCancellationRequested();
+        if (Snapshot.Source is not FolderAssetSource folder)
+            throw new InvalidOperationException("A folder must be selected to open a cartridge from it.");
+        var fullPath = Path.GetFullPath(path);
+        var relative = Path.GetRelativePath(new Uri(folder.Id).LocalPath, fullPath);
+        // AssetReference enforces that this physical file is inside the selected folder.
+        _ = new AssetReference(folder.Id, relative);
+        if (!Path.GetExtension(fullPath).Equals(".gba", StringComparison.OrdinalIgnoreCase)) return null;
+        var backend = ArchiveAssetBackend.TryOpen(fullPath);
+        if (backend is null) return null;
+        if (backend.Type != ArchiveAssetType.Gba)
+        {
+            backend.FileSystem.Dispose();
+            return null;
+        }
+        _nested.Add(backend.FileSystem);
+        // The same ROM opened by itself or through its install folder has the same entry identities.
+        _fileSystems.Add(backend.FileSystem, new ExploreArchiveOccurrence(
+            new ExploreArchiveEntryIndex(new Uri(fullPath).AbsoluteUri, backend.Entries)));
+        token.ThrowIfCancellationRequested();
+        return backend;
+    }
+
     /// <summary>Borrows the original root with explicit CUT and ZIP admission and registers it for nested opens.</summary>
     /// <param name="includeCut">Allows CUT after the workflow has applied its physical-container gate.</param>
     /// <param name="includeZip">Allows ZIP without changing the default enumerable archive set.</param>

@@ -25,7 +25,7 @@ internal static class GbaModelGeometryWriter
     /// </summary>
     public const float Scale = 2f;
 
-    private const int StaticFrame = 0;
+    internal const int StaticFrame = 0;
 
     public static void Populate(
         ModelDocument document, GbaModelNativeSource native, GbaMorphTargets? morphTargets = null)
@@ -42,8 +42,9 @@ internal static class GbaModelGeometryWriter
             .Where(face => ((partMask >> face.SubObject) & 1) != 0)
             .ToList();
         var verts = GbaSkaterModel.ReadFrameVertices(rom, model, StaticFrame);
-        var colors = GbaSkaterModel.TryGetMaterialColors(rom, model, native.CharacterIndex, native.Outfit)
+        var palette = GbaSkaterModel.TryGetOutfitPalette(rom, model, native.CharacterIndex, native.Outfit)
                      ?? throw new InvalidDataException("The character's colour stream does not decode");
+        List<Vector4[]>? shadeRamps = morphTargets == null ? [] : null;
 
         var boneBase = SubObjectBases(model);
         // Morph deltas are keyed by base-vertex geometry, so a source vertex must
@@ -55,17 +56,24 @@ internal static class GbaModelGeometryWriter
             : AverageVertexNormals(model, faces, verts, boneBase);
 
         var mesh = new ModelMesh { Name = native.CharacterName };
+        var portrait = new GbaSkaterPortrait.Builder();
 
         // One primitive per used material, so each carries its authored colour.
         foreach (var group in faces.GroupBy(static f => f.Material).OrderBy(static g => g.Key))
         {
             var material = group.Key;
-            var rgba = material < colors.Length ? colors[material] : [200, 200, 200, 255];
+            var hasPalette = material < GbaSkaterOutfitPalette.MaterialCount;
+            var rgba = hasPalette ? palette.ReadColor(material, GbaSkaterOutfitPalette.MiddleShade) : [200, 200, 200, 255];
+            if (shadeRamps != null)
+            {
+                shadeRamps.Add(hasPalette ? Enumerable.Range(0, GbaSkaterOutfitPalette.ShadeCount)
+                    .Select(shade => DisplayColor(palette.ReadColor(material, shade))).ToArray() : []);
+            }
             var materialIndex = document.Materials.Count;
             document.Materials.Add(new RenderMaterial
             {
                 Name = $"{native.CharacterName}_m{material:D2}",
-                BaseColor = new Vector4(rgba[0] / 255f, rgba[1] / 255f, rgba[2] / 255f, 1f)
+                BaseColor = DisplayColor(rgba)
             });
 
             var vertices = new List<ModelVertex>();
@@ -73,7 +81,12 @@ internal static class GbaModelGeometryWriter
             var sources = morphTargets == null ? null : new List<int>();
             foreach (var face in group)
             {
+                var firstCorner = vertices.Count;
                 AppendFace(vertices, indices, sources, verts, normals, boneBase, face);
+                if (vertices.Count > firstCorner)
+                {
+                    portrait.Record(face, mesh.Primitives.Count, firstCorner);
+                }
             }
 
             ModelDocumentGeometryAdapter.AddPrimitive(
@@ -83,7 +96,11 @@ internal static class GbaModelGeometryWriter
 
         ModelDocumentGeometryAdapter.AddMeshNode(document, native.CharacterName, mesh);
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
+        native.Portrait = portrait.Build();
+        native.InspectionShadeRamps = shadeRamps;
     }
+
+    private static Vector4 DisplayColor(byte[] rgba) => new(rgba[0] / 255f, rgba[1] / 255f, rgba[2] / 255f, 1f);
 
     /// <summary>Per-sub-object base into the flat source-vertex numbering.</summary>
     internal static int[] SubObjectBases(GbaSkaterModel.ModelInfo model)
