@@ -64,7 +64,7 @@ public sealed class ViewerWorldzoneRenderingContractTests
 
         var psxUnlit = viewer.IndexOf("applyPsxSemiTransparentUnlit(modelRoot);", StringComparison.Ordinal);
         var subtractive = viewer.IndexOf("applyNativeSubtractiveUnlit(modelRoot);", StringComparison.Ordinal);
-        var psxPatch = viewer.IndexOf("configurePsxGpuVertexColors(modelRoot);", StringComparison.Ordinal);
+        var psxPatch = viewer.IndexOf("configurePsxGpuVertexColors(modelRoot,", StringComparison.Ordinal);
         Assert.True(psxUnlit >= 0 && subtractive > psxUnlit && psxPatch > subtractive,
             "subtractive unlit swap must run after the PSX unlit swap and before the PS1 GPU patch");
     }
@@ -125,7 +125,7 @@ public sealed class ViewerWorldzoneRenderingContractTests
 
         // Applies to the model scene after the PSX texture gate exists, and to
         // the sky scene after its blend pass — both before applyWireframe.
-        var psxGate = viewer.IndexOf("configurePsxGpuVertexColors(modelRoot);", StringComparison.Ordinal);
+        var psxGate = viewer.IndexOf("configurePsxGpuVertexColors(modelRoot,", StringComparison.Ordinal);
         var model = viewer.IndexOf("applyMaskCutoutStability(modelRoot);", StringComparison.Ordinal);
         var skyBlend = viewer.IndexOf("applyNativeMaterialBlending(skySceneRoot);", StringComparison.Ordinal);
         var sky = viewer.IndexOf("applyMaskCutoutStability(skySceneRoot);", StringComparison.Ordinal);

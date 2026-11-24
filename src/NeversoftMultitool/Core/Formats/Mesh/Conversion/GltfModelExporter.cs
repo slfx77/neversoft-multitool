@@ -365,6 +365,11 @@ public sealed class GltfModelExporter : IModelExporter
         }
 
         var extras = new JsonObject();
+        if (document.NativeSource is PsxNativeSource { ThpsPsxLevel: not null })
+        {
+            extras["neversoftPsxAffineTextures"] = true;
+        }
+
         var backdrop = document.NativeMetadata.OfType<PsxSkyBackdropMetadata>().FirstOrDefault();
         if (backdrop != null)
         {

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -17,6 +18,36 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 /// </summary>
 public sealed class PsxSkyBackdropTests(TestPaths paths)
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SceneExtras_OnlyVerifiedParksRequestAffineTextures(bool verifiedPark)
+    {
+        var file = new PsxMeshFile
+        {
+            Version = 4, FormatRevision = PsxMeshFormatRevision.NeversoftV4,
+            Objects = [], Meshes = [], MeshNameHashes = [], TextureHashes = []
+        };
+        var source = new PsxNativeSource(file, static _ => null, null)
+        {
+            ThpsPsxLevel = verifiedPark
+                ? new(0, "Warehouse", "Woodland Hills", "skware.psx", "skware_t.trg",
+                    "skware_o.psx", "skware_l.psx", "levsel0.bmp", "load_war.bmp")
+                : null
+        };
+        var document = ModelDocument.CreateNative("skware", ModelSourceKind.Psx, source);
+        AddTriangle(document);
+
+        var (glb, _) = new GltfModelExporter().BuildGlbBytes(document);
+        Assert.NotNull(glb);
+        using var json = ParseGlbJson(glb);
+        var scene = json.RootElement.GetProperty("scenes")[0];
+        var tag = scene.TryGetProperty("extras", out var extras) &&
+                  extras.TryGetProperty("neversoftPsxAffineTextures", out var marker)
+            ? marker.ValueKind : JsonValueKind.Undefined;
+        Assert.Equal(verifiedPark ? JsonValueKind.True : JsonValueKind.Undefined, tag);
+    }
+
     [Fact]
     public void SceneExtras_CarryTheBackdropColour()
     {

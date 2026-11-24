@@ -166,7 +166,7 @@ public class PsxColourPulseViewerContractTests
     {
         var viewer = ReadViewer();
         var unload = ExtractFunction(viewer, "function unloadCurrent()");
-        var gpuSetup = ExtractFunction(viewer, "function configurePsxGpuVertexColors(root)");
+        var gpuSetup = ExtractFunction(viewer, "function configurePsxGpuVertexColors(");
         var wibbleSetup = ExtractFunction(viewer, "function configurePsxTextureWibbles(root)");
         var pulseSetup = ExtractFunction(viewer, "function configurePsxColourPulses(root, channels)");
 
