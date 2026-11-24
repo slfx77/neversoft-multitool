@@ -218,20 +218,20 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
         var carve = GbaLevelCarver.Carve(rom);
         Assert.Contains(carve, e => e.Path == GbaLevelCarver.RomEntryPath);
 
-        // Every later cart also carries 3D models, so its carve adds one .chr.gba
-        // record each plus their own ROM companion: THPS4's six-entry S3D v6
-        // directory, and the v11 census of the three carts after it.
         var isThps4 = build.Contains("Pro Skater 4", StringComparison.Ordinal);
-        var expectedModels = build switch
+        var (expectedModels, expectedSkaters) = build switch
         {
-            _ when isThps4 => 6,
-            _ when build.Contains("Underground 2", StringComparison.Ordinal) => 4,
-            _ when build.Contains("Underground", StringComparison.Ordinal) => 9,
-            _ => 4
+            _ when isThps4 => (6, 18),
+            _ when build.Contains("Underground 2", StringComparison.Ordinal) => (4, 10),
+            _ when build.Contains("Underground", StringComparison.Ordinal) => (9, 17),
+            _ => (4, 8)
         };
-        var models = carve.Count(e => e.Path.EndsWith(MeshTypeDetector.GbaModelSuffix, StringComparison.Ordinal));
-        Assert.Equal(expectedModels, models);
-        Assert.Equal(expectedLevels + 1 + models + 1, carve.Count);
+        var models = carve.Where(e => e.Path.EndsWith(MeshTypeDetector.GbaModelSuffix, StringComparison.Ordinal)).ToArray();
+        var modelRecordSize = isThps4 ? GbaThps4RiderModel.DirectoryRecordSize : GbaS3DModel.HeaderSize;
+        var rosterRecordSize = isThps4 ? GbaThps4ProRoster.RecordSize : GbaS3DProRoster.RecordSize;
+        Assert.Equal(expectedModels, models.Count(e => e.Data.Length == modelRecordSize));
+        Assert.Equal(expectedSkaters, models.Count(e => e.Data.Length == rosterRecordSize));
+        Assert.Equal(expectedLevels + 2 + expectedModels + expectedSkaters, carve.Count);
 
         var rendered = 0;
         Level2DLayer[] expectedLayers = [Level2DLayer.Art, Level2DLayer.CollisionHeightfield, Level2DLayer.CollisionOverArt];
@@ -244,11 +244,6 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
 
             if (path.EndsWith(MeshTypeDetector.GbaModelSuffix, StringComparison.Ordinal))
             {
-                // THPS4 carves its directory entry; the v11 carts have no
-                // directory, so the record is the model's own header.
-                Assert.Equal(
-                    isThps4 ? GbaThps4RiderModel.DirectoryRecordSize : GbaS3DModel.HeaderSize,
-                    data.Length);
                 continue;
             }
 

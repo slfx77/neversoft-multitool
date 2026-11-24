@@ -39,34 +39,36 @@ internal static class GbaThps4RiderGeometryWriter
         ModelDocument document, GbaThps4RiderNativeSource native, GbaMorphTargets? morphTargets = null)
     {
         var model = Locate(native);
-        Populate(document, model, model.Index == 0 ? GbaThps4RiderTexturePage.TryBuildRider(native.Rom) : null,
-            morphTargets);
+        Populate(document, model, TexturePage(native, model), morphTargets, native: native);
     }
 
     /// <summary>Uses a validated standalone payload and its explicitly selected texture page.</summary>
     internal static void Populate(ModelDocument document, GbaThps4RiderModel.ModelInfo model,
         GbaRiderPage? texturePage = null, GbaMorphTargets? morphTargets = null,
-        Func<int, Vector3[]>? poseReader = null, IReadOnlyList<GbaThps4RiderModel.Face>? selectedFaces = null)
+        Func<int, Vector3[]>? poseReader = null, IReadOnlyList<GbaThps4RiderModel.Face>? selectedFaces = null,
+        GbaThps4RiderNativeSource? native = null, Vector3[]? basePose = null)
     {
-        var name = ModelName(model);
-        var faces = selectedFaces?.ToList() ?? GbaThps4RiderModel.ReadFaces(model);
+        var pro = native?.Pro;
+        var name = pro?.Name ?? ModelName(model);
+        var faces = pro is null ? selectedFaces?.ToList() ?? GbaThps4RiderModel.ReadFaces(model)
+            : GbaThps4ProGeometry.Faces(model, pro);
+        var portrait = pro is null ? null : GbaSkaterPortrait.Builder.ForThps4Rider();
         var bases = PartBases(model);
-        var pose = poseReader?.Invoke(StaticFrame) ?? PoseOf(model, StaticFrame);
+        var pose = basePose ?? poseReader?.Invoke(StaticFrame) ?? PoseOf(model, StaticFrame);
         var normals = morphTargets == null ? null : AverageVertexNormals(faces, bases, pose);
 
-        // The rider's page is composited into IWRAM at load and rebuildable from the
-        // ROM; which outfit and deck a character wears is runtime state, so the
-        // first of each is a STATED choice. The other models share no page.
         int? pageTexture = null;
         if (texturePage is { } page)
         {
             document.Textures.Add(new ModelTexture
             {
-                Name = name + "_page",
+                Name = pro is null ? name + "_page" : $"rider_{pro.Index:D2}_page",
                 PngBytes = ImageWriter.WritePngToMemory(
                     GbaRiderPage.Size, GbaRiderPage.Size, page.ToRgba()),
                 WrapU = ModelTextureWrap.ClampToEdge,
-                WrapV = ModelTextureWrap.ClampToEdge
+                WrapV = ModelTextureWrap.ClampToEdge,
+                // The cartridge's scanline at 087EEFD4 samples one OBJ index per pixel.
+                NearestFilter = pro is not null
             });
             pageTexture = document.Textures.Count - 1;
         }
@@ -84,7 +86,8 @@ internal static class GbaThps4RiderGeometryWriter
                 : new RenderMaterial
                 {
                     Name = $"{name}_m{group.Key:D2}",
-                    TextureIndex = pageTexture.Value
+                    TextureIndex = pageTexture.Value,
+                    AlphaMode = pro is null ? ModelAlphaMode.Opaque : ModelAlphaMode.Mask
                 });
 
             var vertices = new List<ModelVertex>();
@@ -92,7 +95,10 @@ internal static class GbaThps4RiderGeometryWriter
             var sources = morphTargets == null ? null : new List<int>();
             foreach (var face in group)
             {
-                AppendFace(vertices, indices, sources, pose, normals, bases, face);
+                var before = vertices.Count;
+                AppendFace(vertices, indices, sources, pose, normals, bases, face, pro is null ? null : morphTargets);
+                if (vertices.Count > before)
+                    portrait?.Record(face.Part, face.V0, face.V1, face.V2, mesh.Primitives.Count, before);
             }
 
             ModelDocumentGeometryAdapter.AddPrimitive(
@@ -102,11 +108,21 @@ internal static class GbaThps4RiderGeometryWriter
 
         ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh);
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
+        if (native is not null) native.Portrait = portrait?.Build();
+    }
+
+    internal static GbaRiderPage? TexturePage(GbaThps4RiderNativeSource native, GbaThps4RiderModel.ModelInfo model)
+    {
+        if (native.Pro is { } pro)
+            return GbaThps4RiderTexturePage.TryBuildPro(native.Rom, pro) ??
+                throw new InvalidDataException($"The cartridge does not provide a complete outfit and deck for {pro.Name}.");
+        return model.Index == 0 ? GbaThps4RiderTexturePage.TryBuildRider(native.Rom) : null;
     }
 
     /// <summary>The model this carved record names, located by content.</summary>
     internal static GbaThps4RiderModel.ModelInfo Locate(GbaThps4RiderNativeSource native)
     {
+        if (native.Pro is { } pro) return GbaThps4ProGeometry.ReadModel(native.Rom, pro);
         var complex = GbaThps4RiderModel.TryLocate(native.Rom)
                       ?? throw new InvalidDataException("This ROM does not carry the THPS4 model complex");
         foreach (var model in complex.Models)
@@ -200,7 +216,7 @@ internal static class GbaThps4RiderGeometryWriter
 
     private static void AppendFace(
         List<ModelVertex> vertices, List<int> indices, List<int>? sources,
-        Vector3[] pose, Vector3[]? normals, int[] bases, GbaThps4RiderModel.Face face)
+        Vector3[] pose, Vector3[]? normals, int[] bases, GbaThps4RiderModel.Face face, GbaMorphTargets? targets)
     {
         var s0 = bases[face.Part] + face.V0;
         var s1 = bases[face.Part] + face.V1;
@@ -216,19 +232,19 @@ internal static class GbaThps4RiderGeometryWriter
         var faceNormal = Vector3.Cross(b - a, c - a);
         faceNormal = faceNormal.LengthSquared() < 1e-12f ? Vector3.UnitY : Vector3.Normalize(faceNormal);
 
+        // Some named clips unfold a triangle after their initial pose.
+        if (ModelDocumentGeometryAdapter.IsDegenerate(a, b, c) && (targets == null || targets.DeltasByTarget.All(d =>
+                ModelDocumentGeometryAdapter.IsDegenerate(a + d[s0], b + d[s1], c + d[s2])))) return;
         var before = vertices.Count;
-        ModelDocumentGeometryAdapter.AddTriangle(vertices, indices,
-            new ModelVertex(a, normals?[s0] ?? faceNormal, Vector4.One, ToTexCoord(face.T0)),
-            new ModelVertex(b, normals?[s1] ?? faceNormal, Vector4.One, ToTexCoord(face.T1)),
-            new ModelVertex(c, normals?[s2] ?? faceNormal, Vector4.One, ToTexCoord(face.T2)));
-        if (sources == null || vertices.Count == before)
-        {
-            return; // a degenerate triangle the adapter dropped
-        }
-
-        sources.Add(s0);
-        sources.Add(s1);
-        sources.Add(s2);
+        vertices.Add(new ModelVertex(a, normals?[s0] ?? faceNormal, Vector4.One, ToTexCoord(face.T0)));
+        vertices.Add(new ModelVertex(b, normals?[s1] ?? faceNormal, Vector4.One, ToTexCoord(face.T1)));
+        vertices.Add(new ModelVertex(c, normals?[s2] ?? faceNormal, Vector4.One, ToTexCoord(face.T2)));
+        indices.Add(before);
+        indices.Add(before + 1);
+        indices.Add(before + 2);
+        sources?.Add(s0);
+        sources?.Add(s1);
+        sources?.Add(s2);
     }
 
     // Morph deltas are keyed by base-vertex geometry, so a source vertex must

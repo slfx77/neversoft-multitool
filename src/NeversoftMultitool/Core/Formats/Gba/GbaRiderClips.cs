@@ -26,6 +26,10 @@ public static class GbaRiderClips
     /// </param>
     public static IReadOnlyList<Entry>? TryList(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record = default)
     {
+        if (record.Length == GbaThps4ProRoster.RecordSize)
+        {
+            return ListThps4Clips(TryFindThps4Pro(rom, record));
+        }
         var thps2 = GbaSkaterModel.TryLocate(rom);
         if (thps2 != null)
         {
@@ -71,22 +75,34 @@ public static class GbaRiderClips
             return entries;
         }
 
-        var thps4 = TryFindThps4Model(rom, record);
-        if (thps4 != null)
+        return ListThps4Clips(TryFindThps4Model(rom, record));
+    }
+
+    private static GbaThps4RiderModel.ModelInfo? TryFindThps4Pro(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record)
+    {
+        if (GbaThps4ProRoster.TryResolve(rom, record) is not { } pro) return null;
+        try
         {
-            var entries = new List<Entry>(thps4.ClipCount);
-            foreach (var clip in GbaThps4RiderModel.ReadClips(thps4))
-            {
-                var distinct = clip.TickCount == 0
-                    ? 0
-                    : GbaThps4RiderModel.ClipFrames(thps4, clip).Distinct().Count();
-                entries.Add(new Entry(clip.Index, clip.TickCount, distinct, null));
-            }
-
-            return entries;
+            return GbaThps4ProGeometry.ReadModel(rom, pro);
         }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+    }
 
-        return null;
+    private static List<Entry>? ListThps4Clips(GbaThps4RiderModel.ModelInfo? model)
+    {
+        if (model == null) return null;
+        var entries = new List<Entry>(model.ClipCount);
+        foreach (var clip in GbaThps4RiderModel.ReadClips(model))
+        {
+            var distinct = clip.TickCount == 0
+                ? 0
+                : GbaThps4RiderModel.ClipFrames(model, clip).Distinct().Count();
+            entries.Add(new Entry(clip.Index, clip.TickCount, distinct, null));
+        }
+        return entries;
     }
 
     /// <summary>
@@ -155,6 +171,10 @@ public static class GbaRiderClips
     /// </summary>
     public static int? TryGetVertexCount(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record = default)
     {
+        if (record.Length == GbaThps4ProRoster.RecordSize)
+        {
+            return TryFindThps4Pro(rom, record)?.VertexCount;
+        }
         var thps2 = GbaSkaterModel.TryLocate(rom);
         if (thps2 != null)
         {

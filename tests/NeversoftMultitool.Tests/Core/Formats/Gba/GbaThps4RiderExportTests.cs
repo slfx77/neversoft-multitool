@@ -24,17 +24,19 @@ public sealed class GbaThps4RiderExportTests(TestPaths paths)
         var rom = File.ReadAllBytes(romPath);
 
         var carve = GbaLevelCarver.Carve(rom);
-        // Eight level records, six models, the models' ROM companion and the levels'.
-        Assert.Equal(16, carve.Count);
+        // Eight levels, six generic models, 18 named skaters, two ROM companion entries.
+        Assert.Equal(34, carve.Count);
         Assert.Equal(
             [
                 "models/00_rider.chr.gba", "models/01_model.chr.gba", "models/02_model.chr.gba",
                 "models/03_model.chr.gba", "models/04_model.chr.gba", "models/05_model.chr.gba"
             ],
-            carve.Select(c => c.Path).Where(p => p.EndsWith(".chr.gba", StringComparison.Ordinal)).ToArray());
-        Assert.All(
-            carve.Where(c => c.Path.EndsWith(".chr.gba", StringComparison.Ordinal)),
-            c => Assert.Equal(GbaThps4RiderModel.DirectoryRecordSize, c.Data.Length));
+            carve.Where(c => c.Data.Length == GbaThps4RiderModel.DirectoryRecordSize)
+                .Select(c => c.Path).ToArray());
+        var named = carve.Where(c => c.Data.Length == GbaThps4ProRoster.RecordSize).ToArray();
+        Assert.Equal(18, named.Length);
+        Assert.Equal("models/00_tony_hawk.chr.gba", named[0].Path);
+        Assert.Equal("models/17_roger.chr.gba", named[^1].Path);
         Assert.Equal(GbaLevelCarver.RomEntryPath, carve[^1].Path);
     }
 
@@ -116,6 +118,13 @@ public sealed class GbaThps4RiderExportTests(TestPaths paths)
         Assert.Equal(141, GbaRiderClips.TryGetVertexCount(rom, Record(0)));
         Assert.Equal(139, GbaRiderClips.TryGetVertexCount(rom, Record(1)));
 
+        var pro = GbaThps4ProRoster.Read(rom).Single(p => p.Name == "Mindy");
+        var rosterRecord = rom.AsSpan(pro.RecordOffset, GbaThps4ProRoster.RecordSize).ToArray();
+        Assert.Equal(202, GbaRiderClips.TryList(rom, rosterRecord)!.Count);
+        Assert.Equal(135, GbaRiderClips.TryGetVertexCount(rom, rosterRecord));
+        rosterRecord[0] ^= 255;
+        Assert.Null(GbaRiderClips.TryList(rom, rosterRecord));
+
         // With no record the catalogue answers for the playable rider.
         Assert.Equal(202, GbaRiderClips.TryList(rom)!.Count);
         Assert.Equal("anim_7", GbaRiderClips.ExportName(rom, 7, Record(0)));
@@ -129,13 +138,16 @@ public sealed class GbaThps4RiderExportTests(TestPaths paths)
 
         using var fs = ArchiveFileSystem.TryOpen(romPath);
         Assert.NotNull(fs);
-        Assert.Equal(16, fs.Entries.Count);
+        Assert.Equal(34, fs.Entries.Count);
 
         var rider = fs.FindByName("00_rider.chr.gba");
         Assert.NotNull(rider);
         Assert.Equal(GbaThps4RiderModel.DirectoryRecordSize, fs.ReadEntry(rider).Length);
         Assert.Equal("models", rider.Directory);
         Assert.Equal(MeshFileKind.GbaModel, MeshTypeDetector.DetectByName("00_rider.chr.gba").Kind);
+
+        var mindy = Assert.Single(fs.Entries, entry => entry.FullName == "models/14_mindy.chr.gba");
+        Assert.Equal(GbaThps4ProRoster.RecordSize, fs.ReadEntry(mindy).Length);
     }
 
     private sealed class TempDirectory : IDisposable

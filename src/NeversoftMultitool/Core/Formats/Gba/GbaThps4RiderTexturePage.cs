@@ -49,8 +49,8 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///         plus one deck entry: the roster keeps pro <i>k</i>'s outfit byte at
 ///         <c>2k</c> (its alternate outfit is <c>2k + 1</c>), so
 ///         <c>2k</c> is the faithful default and
-///         <see cref="TryBuildRider" /> builds it; the deck index is a stated choice
-///         (its initialiser was not traced). Slots 0-7 are read only for the custom
+///         <see cref="TryBuildRider" /> builds it. Named rows use the original deck
+///         selected by <see cref="GbaThps4ProRoster" />. Slots 0-7 are read only for the custom
 ///         skater. The decal parts 8-10 index OBJ entries 4-7, which every level
 ///         uploads as one block from the palette at <see cref="LevelPaletteTable" /> —
 ///         black and three greys — and part 11 indexes 208-211, inside part 3's own
@@ -226,6 +226,35 @@ public static class GbaThps4RiderTexturePage
         }
 
         return TryBuild(rom, parts, option.Value.Decals);
+    }
+
+    internal static GbaRiderPage? TryBuildPro(ReadOnlySpan<byte> rom, GbaThps4ProRoster.Pro pro)
+    {
+        if (ReadOption(rom, OutfitSlot, pro.OutfitIndex) is not { Parts.Count: > 0 } outfit ||
+            ReadDeckEntry(rom, pro.DeckIndex) is not { } deck) return null;
+
+        var sizes = PaletteSizes(rom);
+        var parts = new List<PartEntry>(outfit.Parts) { deck };
+        var uploaded = new bool[256];
+        uploaded[0] = true;
+        foreach (var part in parts)
+        {
+            if ((uint)part.PartId >= sizes.Count) return null;
+            var first = PaletteBase(rom, part.PartId);
+            var count = sizes[part.PartId];
+            if ((uint)first >= 256 || count <= 0 || count > 256 - first ||
+                (long)part.Palette - RomBase + 2L + 2L * count > rom.Length) return null;
+            Array.Fill(uploaded, true, first, count);
+        }
+        if (outfit.Decals.Any(d => d.PartId is < 8 or > LogoPart)) return null;
+        if (outfit.Decals.Any(d => d.PartId != LogoPart))
+        {
+            if (ReadDecalColours(rom) is not { Length: DecalPaletteEntries }) return null;
+            Array.Fill(uploaded, true, DecalBase + 1, DecalPaletteEntries);
+        }
+        if (TryBuild(rom, parts, outfit.Decals) is not { } page ||
+            page.Parts.Count != parts.Count + outfit.Decals.Count) return null;
+        return page.Indices.All(index => uploaded[index]) ? page : null;
     }
 
     /// <summary>
