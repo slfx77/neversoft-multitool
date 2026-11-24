@@ -63,6 +63,7 @@ internal sealed class BlendPackageManifest
                 PngPath = null,
                 WrapU = texture.WrapU.ToString(),
                 WrapV = texture.WrapV.ToString(),
+                NearestFilter = texture.NearestFilter ? true : null,
                 NativeChecksum = texture.NativeChecksum
             }).ToList(),
             Materials = document.Materials.Select(static material => new BlendMaterialManifest

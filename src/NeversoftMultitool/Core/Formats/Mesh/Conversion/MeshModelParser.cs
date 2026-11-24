@@ -442,6 +442,12 @@ public sealed class MeshModelParser : IModelParser
                   ?? throw new InvalidOperationException(
                       $"Missing '{GbaLevelCarver.RomEntryName}' companion — carved GBA levels " +
                       "must stay beside the ROM they were carved from");
+        if (record.Length == GbaDhjCourse.HeaderSize)
+        {
+            var course = GbaDhjCourseCatalog.TryResolve(rom, record, request.CancellationToken)
+                         ?? throw new InvalidDataException("The original Downhill Jam course header does not identify a unique course in rom.gbarom.");
+            return GbaDhjCourseGeometryWriter.BuildCourse(rom, course, GbaDhjCourseCatalog.DisplayName(course.Index), request.CancellationToken);
+        }
         var trueRecord = GbaLevelCarver.FindRecordOffset(rom, record);
         if (trueRecord < 0)
         {

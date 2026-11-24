@@ -171,7 +171,7 @@ public static class MeshLevelPolicy
 
         if (facts.FileName.EndsWith(MeshTypeDetector.GbaLevelSuffix, StringComparison.OrdinalIgnoreCase))
         {
-            return GbaLevelWalkEyeHeight;
+            return facts.IsDownhillJamCourse ? null : GbaLevelWalkEyeHeight;
         }
 
         if (facts.IsNdsLevel)

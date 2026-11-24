@@ -65,13 +65,13 @@ public static class GbaDhjResources
                 break;
             }
 
-            var data = table + relative - 4;
+            var data = (long)table + relative - 4;
             if (size <= 0 || data < 0 || data + size > rom.Length)
             {
                 break;
             }
 
-            resources.Add(new Resource(resources.Count, kind, size, data));
+            resources.Add(new Resource(resources.Count, kind, size, (int)data));
         }
 
         return resources;

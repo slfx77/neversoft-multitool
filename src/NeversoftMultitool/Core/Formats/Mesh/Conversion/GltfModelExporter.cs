@@ -1321,6 +1321,12 @@ public sealed class GltfModelExporter : IModelExporter
 
         foreach (var metadata in material.NativeMetadata)
         {
+            if (metadata is GbaDhjCourseMaterialMetadata course)
+            {
+                SetMaterialExtra(builder, "neversoftGbaDhjCourseMaterial", JsonSerializer.SerializeToNode(
+                    NativeRenderMetadataJson.ToDictionary(course), NativeRenderMetadataJsonContext.Default.NativeMetadata));
+                continue;
+            }
             if (metadata is PspGeMaterialRenderMetadata psp)
             {
                 var pspValue = JsonSerializer.SerializeToNode(

@@ -1100,7 +1100,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         {
             return;
         }
-        if (entry is not null && (entry.IsImageOnlyLevel || Level2DViewPolicy.Supports(entry.FileName)) && _previewSnapshot is { } snapshot)
+        if (entry is { IsDownhillJamCourse: false } && (entry.IsImageOnlyLevel || Level2DViewPolicy.Supports(entry.FileName))
+            && _previewSnapshot is { } snapshot)
         {
             snapshot.CancellationToken.ThrowIfCancellationRequested();
             if (entry.SourceLifetime is { } lifetime && !ReferenceEquals(lifetime.Snapshot, snapshot))
@@ -1861,7 +1862,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         var stem = MeshConverterTabFileScanner.StripCompoundExtension(entry.FileName)
                    + view.StemSuffix;
-        var previewGlb = ReferenceEquals(entry, selected) && _preview is not null
+        var previewGlb = !entry.IsDownhillJamCourse && ReferenceEquals(entry, selected) && _preview is not null
             ? await _preview.GetCaptureGlbAsync() : null;
         if (_disposed)
         {

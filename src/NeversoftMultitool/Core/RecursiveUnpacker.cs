@@ -150,7 +150,7 @@ public static class RecursiveUnpacker
             case ".sdat" when SdatArchive.IsSdat(archivePath):
                 SdatArchive.ExtractFiles(archivePath, outputDir, null, ct);
                 break;
-            case ".gba" when GbaLevelCarver.IsVvLevelRom(archivePath):
+            case ".gba" when GbaLevelCarver.ClassifyRom(archivePath) is not null:
                 GbaLevelCarver.ExtractFiles(archivePath, outputDir, ct);
                 break;
             default:

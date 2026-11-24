@@ -1,33 +1,54 @@
 // SPDX-License-Identifier: 0BSD
 
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
 using Slfx77.Multitool.Core.Models;
 using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Shows the GBA collision surface and selected layers when the cartridge supplies the artwork registration.</summary>
+/// <summary>Shows the registered isometric GBA map or the original Downhill Jam polygon course.</summary>
 internal static class GbaLevelSceneAdapter
 {
     internal static bool TryAdapt(ModelDocument document, string identity, [NotNullWhen(true)] out SharedModelDocument? scene,
-        out string? reason, CancellationToken token, IReadOnlyList<SceneNativeState>? nativeStates = null)
+        out string? reason, CancellationToken token) =>
+        Prepare(document, identity, out scene, out reason, token, null);
+
+    internal static bool TryAdaptForInspection(ModelDocument document, string identity,
+        [NotNullWhen(true)] out SharedModelDocument? scene, out string? reason, CancellationToken token,
+        IReadOnlyList<SceneNativeState> nativeStates) =>
+        Prepare(document, identity, out scene, out reason, token, nativeStates);
+
+    private static bool Prepare(ModelDocument document, string identity, [NotNullWhen(true)] out SharedModelDocument? scene,
+        out string? reason, CancellationToken token, IReadOnlyList<SceneNativeState>? nativeStates)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentException.ThrowIfNullOrWhiteSpace(identity);
         token.ThrowIfCancellationRequested();
         scene = null;
         reason = null;
-        // Match the exact cartridge registration used by the geometry writer for its UVs.
+        var polygonCourse = document.NativeSource is GbaDhjCourseNativeSource;
         if (document.SourceKind != ModelSourceKind.GbaLevel ||
-            document.NativeSource is not GbaLevelNativeSource { StoredArtOrigin: not null } ||
+            (!polygonCourse && document.NativeSource is not GbaLevelNativeSource { StoredArtOrigin: not null }) ||
             document.Scenes.Count != 1 || document.Meshes.Count == 0 || document.Meshes.Count != document.Nodes.Count ||
             document.Animations.Count != 0 || document.Skeletons.Count != 0 ||
             document.PerspectiveCameras.Count != 0 || document.NativeMetadata.Count != 0)
         {
-            reason = "A GBA collision surface registered to the cartridge's stored artwork origin is required.";
+            reason = "A prepared polygon course or a collision surface registered to its original artwork is required.";
             return false;
         }
-        if (document.Textures.Count != 1 || document.Textures[0] is not
+        if (polygonCourse)
+        {
+            if (document.Meshes.Count != 1 || document.Materials.Count == 0 ||
+                document.Textures.Any(t => t is not { PngBytes.Length: > 0, NearestFilter: true, WrapU: ModelTextureWrap.Repeat,
+                    WrapV: ModelTextureWrap.Repeat, NativePspMipLevels: null }) ||
+                document.Materials.Any(m => !ValidCourseMaterial(m, document.Textures.Count)))
+            {
+                reason = "The polygon course requires its original flat palette fills or nearest-sampled, repeating cutout pages.";
+                return false;
+            }
+        }
+        else if (document.Textures.Count != 1 || document.Textures[0] is not
             { PngBytes.Length: > 0, WrapU: ModelTextureWrap.ClampToEdge, WrapV: ModelTextureWrap.ClampToEdge, NativePspMipLevels: null } ||
             document.Materials.Count is < 1 or > 2 || document.Materials.Count(m => m.TextureIndex == 0) != 1 ||
             document.Materials.Any(m => !m.Unlit || m.AlphaMode != ModelAlphaMode.Opaque ||
@@ -57,8 +78,14 @@ internal static class GbaLevelSceneAdapter
                 reason = "The level contains geometry beyond its prepared static triangles.";
                 return false;
             }
+            // Display vertices already include every UV and normal seam. Original cartridge point IDs
+            // are useful to inspectors across those seams but are not a GPU vertex attribute.
+            var sourcePoints = nativeStates is null ? null : (document.NativeSource as GbaDhjCourseNativeSource)?.Points;
             var primitives = mesh.Primitives.Select((p, i) => new ScenePrimitive(p.Name,
-                NeutralSceneCopy.Vertices(p, i, null, token), p.Indices, p.MaterialIndex));
+                NeutralSceneCopy.Vertices(p, i, null, token), p.Indices, p.MaterialIndex)
+            {
+                PointIndices = sourcePoints?[p]
+            });
             nodes.Add(new SceneNode(node.Name, node.Transform, meshIndex: meshes.Count));
             meshes.Add(new SceneMesh(mesh.Name, primitives));
         }
@@ -69,14 +96,25 @@ internal static class GbaLevelSceneAdapter
         }
         var materials = document.Materials.Select(m => new SceneMaterial(m.Name, m.BaseColor,
             m.TextureIndex is { } image ? new SceneTextureBinding(image, image) : null,
-            SceneAlphaMode.Opaque, m.AlphaCutoff, m.DoubleSided, unlit: true));
+            m.AlphaMode == ModelAlphaMode.Mask ? SceneAlphaMode.Mask : SceneAlphaMode.Opaque, m.AlphaCutoff, m.DoubleSided,
+            unlit: true, extrasJson: m.NativeMetadata.FirstOrDefault() is GbaDhjCourseMaterialMetadata course ?
+                JsonSerializer.Serialize(NativeRenderMetadataJson.ToDictionary(course), NativeRenderMetadataJsonContext.Default.NativeMetadata) : null));
         var (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, true, token);
         var candidate = new SharedModelDocument("GBA", document.Name,
             [new SceneDefinition(document.Scenes[0].Name, Enumerable.Range(0, nodes.Count))],
             nodes, meshes, materials, images, samplers, sourceIdentity: identity, nativeStates: nativeStates);
-        SceneValidation.Validate(candidate, token);
+        if (nativeStates is null)
+            SceneValidation.Validate(candidate, token);
+        else
+            SceneValidation.ValidateStructure(candidate, token);
         token.ThrowIfCancellationRequested();
         scene = candidate;
         return true;
     }
+
+    private static bool ValidCourseMaterial(RenderMaterial material, int imageCount) =>
+        material.Unlit && material.DoubleSided && material.NativeMetadata is [GbaDhjCourseMaterialMetadata source] &&
+        (source.Flat
+            ? material.TextureIndex is null && material.AlphaMode == ModelAlphaMode.Opaque
+            : material.TextureIndex is { } image && (uint)image < imageCount && material.AlphaMode == ModelAlphaMode.Mask);
 }

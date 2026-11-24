@@ -1626,7 +1626,8 @@ def _make_materials(manifest, package, package_dir):
         # Binding mode and source kind do not change the portable RGBA product.
         # PSX's pre-existing additive suffix is still a native recipe even
         # though those materials do not yet carry material metadata.
-        is_standard_unlit = not metadata and bool(entry.get("Unlit", True)) and not psx_additive
+        has_native_recipe = any(item.get("kind") != "gba_dhj_course_material" for item in metadata)
+        is_standard_unlit = not has_native_recipe and bool(entry.get("Unlit", True)) and not psx_additive
         ge_state = next((item for item in metadata if item.get("kind") == "psp_ge_material"), None)
         is_psp_ge = ge_state is not None
 

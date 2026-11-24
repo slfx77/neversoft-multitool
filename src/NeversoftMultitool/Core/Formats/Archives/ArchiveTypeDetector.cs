@@ -156,8 +156,7 @@ public static class ArchiveTypeDetector
             // GOB needs its sibling .gfc index — without it the blob is unreadable.
             ".gob" => GobArchive.IsGobArchive(path) ? ArchiveAssetType.Gob : null,
             ".sdat" => SdatArchive.IsSdat(path) ? ArchiveAssetType.Sdat : null,
-            // Only VV carts with the level table carve; other GBA ROMs stay raw.
-            ".gba" => GbaLevelCarver.IsVvLevelRom(path) ? ArchiveAssetType.Gba : null,
+            ".gba" => GbaLevelCarver.ClassifyRom(path) is not null ? ArchiveAssetType.Gba : null,
             _ => null
         };
     }

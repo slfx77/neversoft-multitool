@@ -431,10 +431,11 @@ internal sealed class MeshConverterTabBatchRunner(
         }
         else
         {
+            var requiresNative = entry.IsThps3Skater || entry.IsDownhillJamCourse;
             var result = MeshConverterTabFileConverter.PreparePreview(entry, timeOfDay, worldScale, visibility,
-                includeLevelObjects, skeleton, includeCollision, encodeCompatibility: !entry.IsThps3Skater,
-                gbaInspectionLight: MeshPreviewLighting.SkaterKey, cancellationToken: token, skaterPngOnly: true);
-            if (result.SharedScene is null && !entry.IsThps3Skater)
+                includeLevelObjects, skeleton, includeCollision, encodeCompatibility: !requiresNative,
+                gbaInspectionLight: MeshPreviewLighting.SkaterKey, cancellationToken: token, skaterPngOnly: !entry.IsDownhillJamCourse);
+            if (result.SharedScene is null && !requiresNative)
             {
                 if (result.GlbBytes is not { Length: > 0 } bytes) return false;
                 Directory.CreateDirectory(directory);
@@ -442,7 +443,7 @@ internal sealed class MeshConverterTabBatchRunner(
                 return true;
             }
             Directory.CreateDirectory(directory);
-            native = await MeshNativeRenderService.PrepareCheckedSkaterAsync(entry, result, size, azimuth, elevation,
+            native = await MeshNativeRenderService.PrepareCheckedEntryAsync(entry, result, size, azimuth, elevation,
                 objectReview, token).ConfigureAwait(false);
         }
         await MeshNativePngRenderer.RenderOwnedAsync(native, directory, stem, size, azimuth, elevation, objectReview,
@@ -529,7 +530,7 @@ internal sealed class MeshConverterTabBatchRunner(
                 if (entry.IsThps3Skater)
                 {
                     var directory = GetPlannedOutputDirectory(outputDir, planned?.Subdirectory ?? "");
-                    var actor = captured?.Take() ?? await MeshNativeRenderService.PrepareCheckedSkaterAsync(entry,
+                    var actor = captured?.Take() ?? await MeshNativeRenderService.PrepareCheckedEntryAsync(entry,
                         MeshConverterTabFileConverter.PreparePreview(entry, encodeCompatibility: false,
                             cancellationToken: cancellationToken), size, azimuth, elevation, false, cancellationToken).ConfigureAwait(false);
                     await MeshNativeGifRenderer.RenderOwnedAsync(actor, Path.Combine(directory, stem + ".gif"), size,

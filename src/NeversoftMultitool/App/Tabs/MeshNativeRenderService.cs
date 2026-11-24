@@ -211,8 +211,8 @@ internal static class MeshNativeRenderService
         };
     }
 
-    /// <summary>Captures the admitted skater from the document already prepared for this checked row.</summary>
-    internal static Task<MeshNativePngCaptureSource> PrepareCheckedSkaterAsync(MeshFileEntry entry, MeshPreviewResult result,
+    /// <summary>Captures the native scene prepared for this checked model or course.</summary>
+    internal static Task<MeshNativePngCaptureSource> PrepareCheckedEntryAsync(MeshFileEntry entry, MeshPreviewResult result,
         int size, float? azimuth, float elevation, bool objectReview, CancellationToken token)
     {
         if (entry.IsThps3Skater && entry.SourceLifetime is null)

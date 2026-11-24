@@ -24,7 +24,7 @@ export route is claimed.
 | Tony Hawk's Underground | **Decoded / tested:** ten full-colour mixed 4bpp/8bpp tile surfaces and palettes, plus separately named occlusion masks. | **Decoded / tested geometry:** all ten parametric collision grids execute from the ROM; textured-mesh UV registration is **approximate and centred**. **Rails are drawn.** | **Decoded / tested geometry and animation:** nine `S3D` version-11 models carve, and the four-part rider (body, head, deck and a shopping-cart prop; 300 faces, 5,816 frames) exports statically and per clip across all 202 clips. **The page is rebuilt from the ROM** with THPS4's mechanism and the cart's own precomputed base table, for the first pro's outfit and deck — a stated choice. Per-part visibility is runtime state, so the parked cart is exported with the skater; the five clips that ride it move it into place. | **Decoded / tested:** sparse unsigned-PCM8 banks and seven sequenced songs; structurally validated, not yet byte-compared with emulator audio. |
 | Tony Hawk's Underground 2 | **Decoded / tested:** seven full-colour mixed 4bpp/8bpp tile surfaces and palettes, plus separately named occlusion masks. | **Decoded / tested geometry:** all seven parametric collision grids execute from the ROM; textured-mesh UV registration is **approximate and centred**. **Rails are drawn**, including the hydrant point rails. | **Decoded / tested geometry and animation:** four `S3D` version-11 models carve, and the seven-part rider (365 faces, 4,968 frames) exports statically and across all 193 clips. The page is rebuilt from the ROM as for THUG; the same runtime-visibility caveat applies. | **Decoded / tested:** sparse unsigned-PCM8 banks and six sequenced songs; structurally validated, not yet byte-compared with emulator audio. |
 | Tony Hawk's American Sk8land | **Decoded / tested:** twelve full-colour mixed 4bpp/8bpp tile surfaces and palettes, plus separately named occlusion masks. | **Decoded / tested geometry:** all twelve parametric collision grids execute from the ROM; textured-mesh UV registration is **approximate and centred**. **Rails are drawn.** | **Decoded / tested geometry and animation:** four `S3D` version-11 models carve; the cart ships THUG's rider record byte for byte, so it exports identically across all 202 clips, and its page is rebuilt from the cart's own tables (sizes 16,8,16,16,16,24). | **Decoded / tested:** sparse unsigned-PCM8 banks and nine sequenced songs; structurally validated, not yet byte-compared with emulator audio. |
-| Tony Hawk's Downhill Jam | **Decoded / tested:** all 11 self-relative perspective course packages close structurally. Complete indexed triangle banks parse; every non-degenerate triangle exports with exact flat palette fills, texture pages and the engine's special 64x64 page-zero sampling. Authored zero-area records are omitted from GLB. The 16-byte placed-object records remain undecoded and are not exported. | **Decoded / tested source paths:** all chunk-referenced sequential collision polylines and both stored road-edge arrays parse. Collision GLBs widen every exact polyline and each available edge into narrow viewer ribbons, then pair equal-length edge arrays into a road-envelope viewer proxy; these triangles are not claimed as an authored collision mesh. Course 06 has unequal edge counts and course 10 has only one edge, so neither receives a guessed road strip. | **Partial:** 24 rider variants can be assembled into posed static GLBs from a 94-clip, 13-part pose directory. Animated GLB tracks, packed normals and palette/ramp binding remain unresolved; group colours are diagnostic. | **Decoded / tested:** sparse unsigned-PCM8 banks and 11 sequenced songs; structurally validated, not yet byte-compared with emulator audio. |
+| Tony Hawk's Downhill Jam | All 11 courses carry indexed polygon geometry, flat palette fills and texture pages, including the 64×64 page zero. The ordinary mesh exporter writes every drawable triangle. The 16-byte object records supply positions and type IDs. Their meshes are unresolved. | Collision polylines and stored road edges are decoded. The dedicated collision GLB draws them as narrow ribbons and adds a road strip where the two edge arrays have matching lengths. Course 06 has unequal edge counts and course 10 has one edge. | **Partial:** 24 rider variants can be assembled into posed static GLBs from a 94-clip, 13-part pose directory. Animated GLB tracks, packed normals and palette/ramp binding remain unresolved; group colours are diagnostic. | **Decoded / tested:** sparse unsigned-PCM8 banks and 11 sequenced songs; structurally validated, not yet byte-compared with emulator audio. |
 
 The THPS4-through-Sk8land collision corpus covers 37 levels, 68,179 grid
 cells and 2,555 referenced height-object slots. No referenced height function
@@ -54,7 +54,25 @@ NeversoftMultitool gba-level game.gba --output level-images
   viewer proxies. Use the dedicated command below with `--index N` for one
   course or `--no-collision` to omit the proxy GLBs.
 
-The dedicated Downhill Jam spelling exposes the same course exporter:
+For the authored Downhill Jam course mesh, open the cartridge or its install
+folder in **Levels**. The game stores 11 courses. The browser identifies them
+by resource-table order, from **Course 00** through **Course 10**. Each gallery
+thumbnail looks down the opening stretch. Selecting it opens the whole course. Use the
+ordinary mesh commands to inspect a course and export it to GLB or Blender:
+
+```text
+NeversoftMultitool archive downhill-jam.gba --output carved
+NeversoftMultitool mesh info carved/levels/00_course.lvl.gba
+NeversoftMultitool mesh carved/levels/00_course.lvl.gba --format both --output exports
+```
+
+Keep `rom.gbarom` beside the course headers. The exporter reads the selected
+course's original geometry and palette pages from that cartridge. On Windows,
+`mesh-render downhill-jam.gba --level "Course 00" --azimuth -45 --elevation 35 --size 256 -o previews`
+writes a PNG directly from the cartridge.
+
+The dedicated Downhill Jam command also writes diagnostic placement markers
+and a separate collision visualization:
 
 ```text
 NeversoftMultitool gba-dhj-level downhill-jam.gba --output dhj-courses
@@ -104,8 +122,7 @@ and THUG2 ships one too. Nothing in those files says when to draw a part, so
 every part is exported and the parked cart overlaps the skater in the clips that
 leave it parked — the same position taken for PS1 per-part visibility.
 
-Downhill Jam has a separate, direct posed-rider route and is not accepted by the
-Vicarious Visions level carver:
+Downhill Jam riders have a dedicated posed-model command:
 
 ```text
 NeversoftMultitool gba-dhj-model downhill-jam.gba --output dhj-riders
@@ -128,9 +145,8 @@ on authored art and the layer picker exposes available collision/overlay views;
 the 3D view and export use the collision mesh. `.chr.gba` entries from THPS2
 through Sk8land appear under **Meshes & Characters** and can use the animation
 panel. Any `.gba` carrying the GAX
-engine appears in the **Audio** tab as a bank of songs and samples. The
-Downhill Jam course/rider exporters currently have dedicated CLI routes rather
-than desktop-tab integration.
+engine appears in the **Audio** tab as a bank of songs and samples. Downhill
+Jam courses open in 3D using their polygon surfaces.
 
 ## Occlusion chain correction from the Zodiac port
 
