@@ -1,9 +1,13 @@
 using System.Buffers.Binary;
 using System.CommandLine;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using NeversoftMultitool.Core.Formats.Gba;
+using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Tests.Core.Formats.Archives;
 using NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Tests.CLI;
 
@@ -72,7 +76,7 @@ public sealed class MeshInfoCommandTests(TestPaths paths)
     }
 
     [Fact]
-    public async Task FormatsListsBothInspectionReadersAndTheRegisteredWriters()
+    public async Task FormatsListsRegisteredReadersWithTheirPixelRequirementsAndWriters()
     {
         var (exitCode, output) = await InvokeMesh(["mesh", "formats", "--json"]);
         Assert.Equal(0, exitCode);
@@ -85,10 +89,86 @@ public sealed class MeshInfoCommandTests(TestPaths paths)
                 row => row.GetProperty("formatId").GetString() == formatId);
             Assert.True(reader.GetProperty("supportsInspectionWithoutPixelDecoding").GetBoolean());
         }
+        var gbaLevel = Assert.Single(catalog.GetProperty("readers").EnumerateArray(),
+            row => row.GetProperty("formatId").GetString() == "nmt.gba.level");
+        Assert.False(gbaLevel.GetProperty("supportsInspectionWithoutPixelDecoding").GetBoolean());
         var formats = catalog.GetProperty("writers").EnumerateArray()
             .Select(row => row.GetProperty("format").GetString()).ToArray();
         Assert.Contains("glb", formats);
         Assert.Contains("blend", formats);
+    }
+
+    [Fact]
+    public async Task CarvedLevelWithoutItsCartridgeExplainsTheMissingCompanionForInfoAndDump()
+    {
+        var directory = Directory.CreateTempSubdirectory("nmt-gba-level-info-");
+        try
+        {
+            var token = TestContext.Current.CancellationToken;
+            var record = new byte[GbaLaterLevelArt.ArtRecordStride];
+            for (var offset = 0; offset < 0x18; offset += 4)
+                BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(offset), (uint)(0x08001200 + offset * 16));
+            var path = Path.Combine(directory.FullName, "unnamed.bin");
+            await File.WriteAllBytesAsync(path, record, token);
+            var (code, output) = await InvokeInfo(path, json: true);
+            Assert.Equal(1, code);
+            using var info = JsonDocument.Parse(output);
+            Assert.Contains("rom.gbarom", info.RootElement.GetProperty("reason").GetString(), StringComparison.Ordinal);
+            var dump = await MeshInspection.DumpAsync(path, Stream.Null, includeNative: true, token);
+            Assert.Equal(1, dump.ExitCode);
+            Assert.Contains("rom.gbarom", dump.Reason, StringComparison.Ordinal);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [CorpusFact]
+    public async Task RetailUnderground2CarvedRecordReportsItsPlayableMesh()
+    {
+        var romPath = paths.FindSampleFile("Tony Hawk's Underground 2 (2004-10-4, GBA - Final)", "Tony Hawk's Underground 2 (USA, Europe).gba");
+        Assert.SkipWhen(romPath is null, "The original THUG2 GBA cartridge is unavailable.");
+        var directory = Directory.CreateTempSubdirectory("nmt-gba-park-");
+        try
+        {
+            var token = TestContext.Current.CancellationToken;
+            var rom = await File.ReadAllBytesAsync(romPath, token);
+            var first = GbaLaterLevelArt.FindLevels(rom)[0];
+            var record = rom.AsMemory(first.ArtRecordOffset, GbaLaterLevelArt.ArtRecordStride);
+            var path = Path.Combine(directory.FullName, "renamed.bin");
+            await File.WriteAllBytesAsync(path, record, token);
+            await File.WriteAllBytesAsync(Path.Combine(directory.FullName, GbaLevelCarver.RomEntryName), rom, token);
+
+            // Launch the application with its own trim-compatible runtime settings.
+            // In-process invocation inherits the test runner's reflection-enabled JSON configuration.
+            var command = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
+            {
+                ArgumentList = { typeof(Program).Assembly.Location, "mesh", "info", path, "--json" },
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
+            };
+            var result = await MediaProcessRunner.RunAsync(command, new MediaProcessOptions(maximumStandardOutputBytes: 1024 * 1024), token);
+            Assert.True(!result.StandardOutput.IsEmpty, result.StandardError);
+            using var info = JsonDocument.Parse(result.StandardOutput);
+            var park = info.RootElement;
+            Assert.Equal("Completed", park.GetProperty("status").GetString());
+            Assert.Equal("GBA", park.GetProperty("format").GetString());
+            Assert.Equal(57831, park.GetProperty("faces").GetInt32());
+            Assert.Single(park.GetProperty("textures").EnumerateArray());
+
+            // An unrelated copy of the record in unused ROM space must never qualify as a park.
+            var unrelated = record.ToArray();
+            unrelated[^4] ^= 1;
+            unrelated.CopyTo(rom.AsSpan(rom.Length - unrelated.Length));
+            await File.WriteAllBytesAsync(path, unrelated, token);
+            await File.WriteAllBytesAsync(Path.Combine(directory.FullName, GbaLevelCarver.RomEntryName), rom, token);
+            var invalid = await MeshInspection.InspectAsync(path, token);
+            Assert.Contains("level table", invalid.Reason, StringComparison.Ordinal);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
     }
 
     [Fact]

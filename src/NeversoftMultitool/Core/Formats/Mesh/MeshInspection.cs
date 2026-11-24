@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ddm;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using Slfx77.Multitool.Core.Assets;
@@ -17,17 +18,19 @@ namespace NeversoftMultitool.Core.Formats.Mesh;
 /// <summary>Inspects original model files with the same registrations listed by the CLI.</summary>
 internal static class MeshInspection
 {
-    private static readonly ModelSourceRegistry Readers = new([new DdmModelSourceReader(), new PsxModelSourceReader()]);
+    private static readonly GbaLevelModelSourceReader GbaLevels = new();
+    private static readonly ModelSourceRegistry Readers = new([new DdmModelSourceReader(), new PsxModelSourceReader(), GbaLevels]);
     private static readonly ModelWriterRegistry Writers = new([new ModelGlbWriter(), new ModelBlendWriter()]);
 
     internal static ModelFormatCatalog Formats(CancellationToken token) =>
         ModelFormatCatalog.Capture(Readers, Writers, token);
 
     internal static Task<ModelInfoResult> InspectAsync(string path, CancellationToken token) =>
-        WithInputAsync(path, token, async (item, resolveSibling) =>
+        WithInputAsync(path, token, async (item, resolveSibling, gbaLevel) =>
         {
-            var request = new ModelInfoRequest(item, _ => new InspectionCache(), EstimateMemory,
-                companionResolver: resolveSibling);
+            var request = new ModelInfoRequest(item, _ => new InspectionCache(),
+                gbaLevel ? GbaLevelModelSourceReader.EstimateMemory : EstimateMemory,
+                companionResolver: resolveSibling, resolveFidelity: gbaLevel);
             var operation = new ModelInfoOperation(Readers, Writers, ModelProcessMemoryObserver.CreateGate());
             var result = await operation.ExecuteAsync(request, token).ConfigureAwait(false);
             await RetireAsync(result.UnretiredInput, result.UnretiredCache).ConfigureAwait(false);
@@ -36,10 +39,11 @@ internal static class MeshInspection
 
     internal static Task<ModelDumpResult> DumpAsync(string path, Stream output, bool includeNative,
         CancellationToken cancellationToken) =>
-        WithInputAsync(path, cancellationToken, async (item, resolveSibling) =>
+        WithInputAsync(path, cancellationToken, async (item, resolveSibling, gbaLevel) =>
         {
-            var request = new ModelDumpRequest(item, output, _ => new InspectionCache(), EstimateMemory,
-                includeNative, companionResolver: resolveSibling);
+            var request = new ModelDumpRequest(item, output, _ => new InspectionCache(),
+                gbaLevel ? GbaLevelModelSourceReader.EstimateMemory : EstimateMemory,
+                gbaLevel ? ModelReadPurpose.Conversion : ModelReadPurpose.Inspection, includeNative, companionResolver: resolveSibling);
             var operation = new ModelDumpOperation(Readers, ModelProcessMemoryObserver.CreateGate());
             var result = await operation.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
             await RetireAsync(result.UnretiredInput, result.UnretiredCache).ConfigureAwait(false);
@@ -59,14 +63,18 @@ internal static class MeshInspection
     }
 
     private static async Task<TResult> WithInputAsync<TResult>(string path, CancellationToken token,
-        Func<ModelInputItem, ModelCompanionResolver, Task<TResult>> run)
+        Func<ModelInputItem, ModelCompanionResolver, bool, Task<TResult>> run)
     {
         token.ThrowIfCancellationRequested();
         var file = new FileInfo(path);
         var directory = file.Directory ?? throw new ArgumentException("Expected a model filename.", nameof(path));
         await using var source = new FolderAssetSource(directory.FullName);
         var item = ModelInputItem.File(SourceItem(file, source), file.FullName);
-        return await run(item, ResolveSibling).ConfigureAwait(false);
+        // GBA geometry uses the decoded artwork's coverage to select collision triangles.
+        // Request that same prepared document only for records with the game's binary layout.
+        var gbaLevel = GbaLevelModelSourceReader.IsRecordSize(file.Length) &&
+            GbaLevels.Probe(await ModelSourceCandidate.CreateAsync(item.Source, token).ConfigureAwait(false)).Kind == ModelProbeKind.Supported;
+        return await run(item, ResolveSibling, gbaLevel).ConfigureAwait(false);
 
         // DOS-era asset names are case-insensitive even on a case-sensitive host.
         // Preserve both occurrences when a folder contains two differently cased candidates.
