@@ -50,6 +50,8 @@ public sealed class DffPs2SkinNativePreviewTests(TestPaths paths)
         Assert.Equal(2536 * 3, scene.Meshes[0].Primitives.Sum(static primitive => primitive.Indices.Count));
         Assert.Equal(29, Assert.Single(scene.Skins).JointNodeIndices.Count);
         Assert.Empty(scene.Animations); // A fresh read never activates stored default controllers.
+        Assert.True(DffPs2SkinSceneAdapter.CanCaptureRestThumbnail(scene));
+        Assert.False(DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene));
         Assert.NotEmpty(scene.Images);
     }
 
@@ -169,8 +171,12 @@ public sealed class DffPs2SkinNativePreviewTests(TestPaths paths)
     }
 
     /// <summary>An explicitly selected clip replaces only authored joint slots and retains the same source root for independent capture.</summary>
-    [Fact]
-    public void ExplicitClipSharesSourceRootAndCaptureAdmission()
+    /// <param name="clipName">Original clip selected by the caller.</param>
+    /// <param name="galleryIdle">Whether the model tile uses this clip.</param>
+    [Theory]
+    [InlineData("skater_m_Idle", true)]
+    [InlineData("skater_m_AirIdle", false)]
+    public void ExplicitClipSharesSourceRootAndCaptureAdmission(string clipName, bool galleryIdle)
     {
         var token = TestContext.Current.CancellationToken;
         using var source = new DffThumbnailCompanionFixture
@@ -197,7 +203,7 @@ public sealed class DffPs2SkinNativePreviewTests(TestPaths paths)
             FileName = source.Name,
             OutputStem = "selected",
             SourceKind = ModelSourceKind.RenderWareDff,
-            SkaAnimations = [("selected", animation)],
+            SkaAnimations = [(clipName, animation)],
             CancellationToken = token
         });
         Assert.True(DffSkinnedSceneAdapter.TryAdaptForNativePreview(document, Identity, out var scene, out var reason, token), reason);
@@ -212,7 +218,9 @@ public sealed class DffPs2SkinNativePreviewTests(TestPaths paths)
             CameraPose.LookAt(new Vector3(0, 0, -5), Vector3.Zero, Vector3.UnitY),
             CameraLens.Perspective(MathF.PI / 3, .01f, 100), Vector3.Zero, Vector3.UnitY, Vector3.One, 1, false, 0, 1, 0);
         Assert.True(DffSkaAnimationAdmission.CanCapture(document, scene, capture));
-        Assert.Equal("selected", Assert.Single(scene.Animations).Name);
+        Assert.Equal(clipName, Assert.Single(scene.Animations).Name);
+        Assert.False(DffPs2SkinSceneAdapter.CanCaptureRestThumbnail(scene));
+        Assert.Equal(galleryIdle, DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene));
     }
 
     /// <summary>Imports once, closes the source, and retains original triangle/palette domains plus exact GS image bytes.</summary>
@@ -238,6 +246,7 @@ public sealed class DffPs2SkinNativePreviewTests(TestPaths paths)
         Assert.True(DffSkinnedSceneAdapter.TryAdaptForNativePreview(document, Identity, out var scene, out var reason, token), reason);
         Assert.NotNull(scene);
         Assert.True(DffPs2SkinSceneAdapter.UsesNativeRoute(scene));
+        Assert.True(DffPs2SkinSceneAdapter.CanCaptureRestThumbnail(scene));
         Assert.Equal(Identity, scene.SourceIdentity);
         var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
         Assert.Equal(3, primitive.Indices.Count);

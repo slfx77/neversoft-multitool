@@ -1,5 +1,6 @@
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Mesh;
@@ -92,6 +93,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="texturePath">Optional existing explicit texture lookup for original-file capture.</param>
     /// <param name="ddxPath">Optional original DDX directory for original-file capture.</param>
     /// <param name="ddmTexturePath">Optional extracted DDM texture directory for original-file capture.</param>
+    /// <param name="skaAnimations">Original clips selected for this model's native preview.</param>
     /// <returns>Owned scene arrays and their original document, an encoded preview, or a native-only decline diagnostic.</returns>
     internal static MeshPreviewResult PreparePreview(MeshFileEntry entry,
         WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
@@ -100,12 +102,13 @@ internal static class MeshConverterTabFileConverter
         bool includeCollisionOverlay = false, bool preferNative = true, AssetSource? preparationSource = null,
         bool encodeCompatibility = true, bool preferNativeWorld = false,
         string? texturePath = null, string? ddxPath = null, string? ddmTexturePath = null,
+        IReadOnlyList<(string Name, SkaAnimation Animation)>? skaAnimations = null,
         CancellationToken cancellationToken = default)
     {
         var document = Parser.Parse(CreateImportRequest(entry, worldzoneTimeOfDay,
             MeshGuiCoordinateScalePolicy.Resolve(entry.IsPakWorldzone, worldzoneScale),
             visibilityOverrides, includeLevelObjects, xbxSkeletonSelection, includeCollisionOverlay,
-            preparationSource, texturePath, ddxPath, ddmTexturePath, cancellationToken));
+            preparationSource, texturePath, ddxPath, ddmTexturePath, skaAnimations, cancellationToken));
         cancellationToken.ThrowIfCancellationRequested();
         var groups = document.VisibilityGroups.ToArray();
         string? unsupportedReason = null;
@@ -161,12 +164,17 @@ internal static class MeshConverterTabFileConverter
         if (preferNative && !entry.IsLevelContent && document.SourceKind == ModelSourceKind.Psx &&
             GetNativeSourceIdentity(entry) is { } psxIdentity)
         {
-            var packetProfile = document.NativeSource is PsxNativeSource { File.Version: 3 };
-            var admitted = packetProfile
-                ? PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(document, psxIdentity,
-                    out var psxScene, out unsupportedReason, cancellationToken)
-                : PsxV6StaticSceneAdapter.TryAdaptForNativePreview(document, psxIdentity,
-                    out psxScene, out unsupportedReason, cancellationToken);
+            var revision = document.NativeSource is PsxNativeSource native ? native.File.Version : (ushort)0;
+            Slfx77.Multitool.Core.Models.ModelDocument? psxScene;
+            var admitted = revision switch
+            {
+                3 => PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(document, psxIdentity,
+                    out psxScene, out unsupportedReason, cancellationToken),
+                4 => PsxV6StaticSceneAdapter.TryAdaptV4ForNativePreview(document, psxIdentity,
+                    out psxScene, out unsupportedReason, cancellationToken),
+                _ => PsxV6StaticSceneAdapter.TryAdaptForNativePreview(document, psxIdentity,
+                    out psxScene, out unsupportedReason, cancellationToken)
+            };
             if (admitted && psxScene is not null)
             {
                 return new MeshPreviewResult(null, document.TriangleCount, groups, null,
@@ -174,7 +182,7 @@ internal static class MeshConverterTabFileConverter
                 {
                     SharedScene = psxScene,
                     SourceDocument = document,
-                    DrawRouteFactory = () => new Rendering.PsxV6StaticSceneRoute(psxScene, packetProfile)
+                    DrawRouteFactory = () => new Rendering.PsxV6StaticSceneRoute(psxScene, revision)
                 };
             }
         }
@@ -281,6 +289,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="includeCollisionOverlay">Includes the existing supported collision overlay.</param>
     /// <param name="cancellationToken">Cancels parsing.</param>
     /// <param name="preparationSource">Optional observer of the same primary and companion reads; null uses the original source.</param>
+    /// <param name="skaAnimations">Original clips passed to the model parser.</param>
     /// <returns>An import request preserving all existing defaults and source-specific choices.</returns>
     private static MeshImportRequest CreateImportRequest(
         MeshFileEntry entry,
@@ -292,6 +301,7 @@ internal static class MeshConverterTabFileConverter
         bool includeCollisionOverlay = false,
         AssetSource? preparationSource = null,
         string? texturePath = null, string? ddxPath = null, string? ddmTexturePath = null,
+        IReadOnlyList<(string Name, SkaAnimation Animation)>? skaAnimations = null,
         CancellationToken cancellationToken = default)
     {
         var preparedSkeleton = XbxPreparedSkeletonRequest.Create(
@@ -304,6 +314,7 @@ internal static class MeshConverterTabFileConverter
             TexturePath = texturePath,
             DdxPath = ddxPath,
             DdmTexturePath = ddmTexturePath,
+            SkaAnimations = skaAnimations,
             FileName = entry.FileName,
             OutputStem = GetOutputStem(entry),
             SourceKind = GetSourceKind(entry),

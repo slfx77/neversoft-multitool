@@ -1,11 +1,13 @@
 using System.Numerics;
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.WinUI.Images;
@@ -13,7 +15,7 @@ using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool;
 
-/// <summary>Captures admitted DDM, static DFF/PSX v3/v6 and prepared THPS3 rider rest artwork on bounded Shared native workers.</summary>
+/// <summary>Captures admitted DDM, DFF and PSX models and prepared THPS3 rider rest poses on bounded Shared native workers.</summary>
 /// <remarks>
 ///     Native admission, normal smoothing and material preparation are the same as the existing Models preview.
 ///     Placed DDMs use the same retained world composition as Models. Unsupported formats remain diagnostic-only;
@@ -28,8 +30,11 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private const string Recipe = "nmt-ddm-native-preview-smoothing-materials-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string PlacedRecipe = "nmt-ddm-source-display-detail-authored-mips-sphere-queue-d24-background-trg-bank-v4;front:-Z;up:+Y;lower-left;opaque";
     private const string StaticDffRecipe = "nmt-dff-native-static-single-morph-inactive-gs-declared-sampler-observed-companions-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
+    private const string Ps2SkinRestRecipe = "nmt-dff-ps2-skin-rest-gs-tex-d32-v3;portrait;studio;opaque";
+    private const string Ps2SkaterIdleRecipe = "nmt-dff-ps2-skater-idle-0.8s-gs-tex-d32-v4;portrait;studio;opaque";
     private const string StaticPsxRecipe = "nmt-psx-v6-native-static-source-unlit-display-modulation-opaque-mask-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string PacketPsxRecipe = "nmt-psx-v3-native-static-source-unlit-packet-5bit-dither-nearest-opaque-mask-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
+    private const string PacketPsxV4Recipe = "nmt-psx-v4-native-static-packet-v3;front:+Z;isometric;inspection-fill;transparent";
     private const string Thps3RestRecipe = "nmt-gba-thps3-native-parser-rest-first-body-deck-row0-choice0-prepared-page-declared-sampler-v4;rest-artwork-not-engine-idle;front:+Z;up:+Y;lower-left;transparent";
     private readonly ApplicationThumbnailCache? _cache;
     private NativeSceneThumbnailProducer _producer;
@@ -128,10 +133,15 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             {
                 var reference = GetReference(entry, owner);
                 using var observed = new MeshThumbnailIdentitySource(entry.Source, token);
+                var idleSource = entry.IsRwDff
+                    ? Thps3SkaterIdleSource.Resolve(entry.Source, entry.Thps3IdleSource, token)
+                    : null;
+                IReadOnlyList<(string Name, SkaAnimation Animation)>? idle = idleSource is null ? null :
+                    [(Thps3SkaterIdleSource.ClipName, SkaFile.Parse(observed.ReadAnimation(idleSource)))];
                 var prepared = MeshConverterTabFileConverter.PreparePreview(entry,
                     includeLevelObjects: false, includeCollisionOverlay: false, preferNative: true,
                     preparationSource: observed, encodeCompatibility: false, preferNativeWorld: true,
-                    cancellationToken: token);
+                    skaAnimations: idle, cancellationToken: token);
                 var scene = prepared.SharedScene;
                 var unsupportedReason = prepared.UnsupportedReason;
                 if (prepared.NativeWorldCandidate)
@@ -139,14 +149,13 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     (scene, unsupportedReason) = await PreparePlacedSceneAsync(prepared, entry, owner, inputs, token)
                         .ConfigureAwait(false);
                 }
-                // DffSkinnedSceneAdapter delegates skeleton-free documents to the strict static
-                // adapter before PreparePreview publishes SharedScene. Reuse that exact admission
-                // and copy rather than rebuilding normals/material arrays, but never capture the
-                // separately admitted skinned rest route as an idle character portrait.
-                var admittedStaticDff = !entry.IsRwDff ||
+                var isPs2SkinRest = entry.IsRwDff && idle is null && scene is not null &&
+                                    DffPs2SkinSceneAdapter.CanCaptureRestThumbnail(scene);
+                var isSkaterIdle = idle is not null && scene is not null && DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene);
+                var admittedDff = !entry.IsRwDff || isSkaterIdle || isPs2SkinRest || idle is null &&
                     prepared.SourceDocument is { Skeletons.Count: 0, Animations.Count: 0 } &&
                     scene is { Skins.Count: 0, Animations.Count: 0 };
-                if (scene is null || !admittedStaticDff)
+                if (scene is null || !admittedDff)
                 {
                     result = Diagnostic(unsupportedReason is { } reason
                         ? DocumentText.Raw(reason)
@@ -154,11 +163,23 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                 }
                 else
                 {
-                    var recipe = entry.IsRwDff ? StaticDffRecipe : Recipe;
+                    var recipe = Recipe;
+                    if (entry.IsRwDff)
+                    {
+                        recipe = isPs2SkinRest ? Ps2SkinRestRecipe : StaticDffRecipe;
+                    }
+                    if (isSkaterIdle)
+                    {
+                        recipe = Ps2SkaterIdleRecipe;
+                    }
                     if (entry.IsPsx)
                     {
-                        recipe = prepared.SourceDocument?.NativeSource is PsxNativeSource { File.Version: 3 }
-                            ? PacketPsxRecipe : StaticPsxRecipe;
+                        recipe = prepared.SourceDocument?.NativeSource switch
+                        {
+                            PsxNativeSource { File.Version: 3 } => PacketPsxRecipe,
+                            PsxNativeSource { File.Version: 4 } => PacketPsxV4Recipe,
+                            _ => StaticPsxRecipe
+                        };
                     }
                     if (prepared.NativeWorldCandidate)
                     {
@@ -176,16 +197,18 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         recipe += ";textures:" + DdmNativeMaterial.TextureDigest(scene);
                     }
                     var key = observed.Complete(reference, recipe + ";" + PortraitFraming.RecipeVersion, pixels);
-                    var request = CreateRequest(pixels, isThps3Rest ? Vector3.UnitZ : -Vector3.UnitZ,
-                        prepared.NativeWorldCandidate, schedule?.Digest, textures?.Digest,
+                    var colorDomain = prepared.NativeWorldCandidate ? NativeSceneColorDomain.DisplaySrgbOpaque : prepared.ColorDomain;
+                    var front = prepared.FacesPositiveZ || isThps3Rest ? Vector3.UnitZ : -Vector3.UnitZ;
+                    var request = CreateRequest(pixels, front, isSkaterIdle, isSkaterIdle || isPs2SkinRest,
+                        colorDomain, prepared.NativeWorldCandidate, schedule?.Digest, textures?.Digest,
                         prepared.NativeWorldCandidate ? DdmNativeSceneAdapter.Background(scene) : null);
                     nativePending = true;
                     DecodedImage image;
                     try
                     {
                         image = await _producer.GetAsync(key,
-                            captureToken => AcquireAsync(scene, inputs, prepared.NativeWorldCandidate,
-                                prepared.NativeWorldCandidate ? () => new Rendering.DdmNativeSceneRoute(scene) : prepared.DrawRouteFactory,
+                            captureToken => AcquireAsync(scene, inputs, colorDomain, prepared.NativeWorldCandidate,
+                                prepared.NativeWorldCandidate ? () => new Rendering.DdmNativeSceneRoute(scene) : prepared.InspectionDrawRoute(),
                                 schedule, textures, captureToken),
                             request, token).ConfigureAwait(false);
                     }
@@ -197,7 +220,9 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     }
                     nativePending = false;
                     token.ThrowIfCancellationRequested();
-                    result = new ThumbnailContent(image, scene.Diagnostics.Select(static item => item.Message));
+                    var diagnostics = scene.Diagnostics.Select(static item => item.Message);
+                    result = new ThumbnailContent(image, isPs2SkinRest
+                        ? diagnostics.Append(DocumentText.Resource("Models.Thumbnail.RestWithoutIdle")) : diagnostics);
                 }
             }
             catch (Exception failure)
@@ -308,6 +333,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <summary>Transfers a nonfinal child lease only after scene validation, inside the native acquisition factory.</summary>
     /// <param name="scene">Prepared immutable scene from the existing admitted format adapter.</param>
     /// <param name="inputs">Outer root retained until proven native retirement.</param>
+    /// <param name="colorDomain">Target required by the prepared scene's draw route.</param>
     /// <param name="sourceCoordinates">Whether composed placements retain the world presenter's source coordinate policy.</param>
     /// <param name="drawRouteFactory">Optional resource-free application shader factory retained without invocation.</param>
     /// <param name="schedule">Optional original transparent queue bound to the exact composition.</param>
@@ -315,8 +341,8 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <param name="token">Current native acquisition cancellation.</param>
     /// <returns>A native input owning the child lease; the outer root retains cleanup responsibility.</returns>
     private static async Task<NativeSceneInput> AcquireAsync(SharedModelDocument scene, MediaInputOwner inputs,
-        bool sourceCoordinates, Func<INativeSceneDrawRoute>? drawRouteFactory, NativeSceneDrawSchedule? schedule,
-        NativeSceneTextureDeclarations? textures, CancellationToken token)
+        NativeSceneColorDomain colorDomain, bool sourceCoordinates, Func<INativeSceneDrawRoute>? drawRouteFactory,
+        NativeSceneDrawSchedule? schedule, NativeSceneTextureDeclarations? textures, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var lease = inputs.AcquireLease();
@@ -327,9 +353,13 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                 return drawRouteFactory is null
                     ? NativeSceneInput.CreateInSourceCoordinates(scene, scene.DefaultSceneIndex, lease)
                     : NativeSceneInput.CreateInSourceCoordinates(scene, drawRouteFactory, scene.DefaultSceneIndex,
-                        NativeSceneColorDomain.DisplaySrgbOpaque, lease, schedule, NativeSceneDepthFormat.D24UnormS8, textures);
+                        colorDomain, lease, schedule, NativeSceneDepthFormat.D24UnormS8, textures);
             }
-            return new NativeSceneInput(scene, scene.DefaultSceneIndex, lease) { DrawRouteFactory = drawRouteFactory };
+            return new NativeSceneInput(scene, scene.DefaultSceneIndex, lease)
+            {
+                DrawRouteFactory = drawRouteFactory,
+                ColorDomain = colorDomain
+            };
         }
         catch
         {
@@ -351,34 +381,57 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <summary>Uses Shared's orthographic model framing and explicit native preparation/allocation bounds.</summary>
     /// <param name="pixels">Bounded square image extent.</param>
     /// <param name="front">The admitted source family's normalized front; other static routes retain negative Z.</param>
-    /// <param name="sourceDdm">Whether the source program requires opaque display-domain output and integer D24.</param>
+    /// <param name="skaterIdle">Samples the selected original clip before measuring bounds and drawing.</param>
+    /// <param name="portrait">Measures the posed skater's head for a character portrait.</param>
+    /// <param name="colorDomain">Target required by the prepared scene's draw route.</param>
+    /// <param name="sourceDdm">Whether the source program requires integer D24.</param>
     /// <param name="scheduleDigest">The exact declared transparent queue identity.</param>
     /// <param name="textureDigest">The exact selected base/detail binding identity.</param>
     /// <param name="background">Retained authored linear framebuffer clear, or the existing artwork background.</param>
-    /// <returns>Static/rest model artwork or opaque source-domain DDM artwork, with no engine-idle or actor-headshot claim.</returns>
-    private static NativeSceneCaptureRequest CreateRequest(int pixels, Vector3 front, bool sourceDdm,
+    /// <returns>A square model-artwork request framed at the sampled pose.</returns>
+    private static NativeSceneCaptureRequest CreateRequest(int pixels, Vector3 front, bool skaterIdle,
+        bool portrait, NativeSceneColorDomain colorDomain, bool sourceDdm,
         string? scheduleDigest, string? textureDigest, Vector3? background)
     {
+        CameraFrame? skaterFrame = null;
         var appearance = new NativeSceneAppearance(new CameraPose(new(0, 0, -5), Vector3.UnitZ, Vector3.UnitY),
-            CameraLens.Orthographic(2, .01f, 100), background ?? new Vector3(.04f), Vector3.UnitY, 1, Vector3.One);
+            CameraLens.Orthographic(2, .01f, 100), background ?? new Vector3(portrait ? .15f : .04f),
+            portrait ? MeshPreviewLighting.SkaterKey : Vector3.UnitY,
+            portrait ? MeshPreviewLighting.KeyIntensity : 1, portrait ? MeshPreviewLighting.Fill : Vector3.One);
         return new NativeSceneCaptureRequest(pixels, pixels, appearance)
         {
-            BackgroundAlpha = sourceDdm ? 1 : 0,
-            IgnoreOutputAlpha = sourceDdm,
-            ColorDomain = sourceDdm ? NativeSceneColorDomain.DisplaySrgbOpaque : NativeSceneColorDomain.LinearLightSrgb,
+            BackgroundAlpha = colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque ? 1 : 0,
+            IgnoreOutputAlpha = colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque,
+            ColorDomain = colorDomain,
             DepthFormat = sourceDdm ? NativeSceneDepthFormat.D24UnormS8 : NativeSceneDepthFormat.D32Float,
             DrawScheduleDigest = scheduleDigest,
             ApplicationTextureDigest = textureDigest,
-            TimeSeconds = 0,
+            ClipIndex = skaterIdle ? 0 : null,
+            TimeSeconds = skaterIdle ? DffPs2SkinSceneAdapter.SkaterIdleThumbnailSeconds : 0,
             LoopClip = false,
-            FrameCamera = (bounds, aspect) => PortraitFraming.Create(
-                bounds ?? throw new InvalidDataException("The model has no frameable geometry."),
-                front, Vector3.UnitY, aspect, .01, region: null,
-                orientation: PortraitFramingOrientation.ObjectFrontLowerLeft),
+            MeasureBounds = portrait ? (pose, token) =>
+            {
+                var bounds = ScenePoseBounds.Measure(pose, cancellationToken: token);
+                if (bounds is not null)
+                {
+                    DffPs2SkaterPortrait.TryFrame(pose, bounds, 1f, out skaterFrame, token);
+                }
+                return bounds;
+            } : null,
+            FrameCamera = (bounds, aspect) =>
+            {
+                if (bounds is null)
+                {
+                    throw new InvalidDataException("The model has no frameable geometry.");
+                }
+                return skaterFrame ?? PortraitFraming.Create(bounds, front, Vector3.UnitY, aspect, .01, region: null,
+                    orientation: portrait ? PortraitFramingOrientation.CharacterFacingRight : PortraitFramingOrientation.ObjectFrontLowerLeft);
+            },
             Preparation = new NativeScenePreparationOptions(256 * Mebibyte, 16 * (int)Mebibyte, 256 * Mebibyte),
-            // Shared offscreen capture uses four samples; reserve bounded color/resolve storage.
+            // The PS2 skin route transforms source normals even in its rest pose. The renderer
+            // allocates that workspace only for routes that use it.
             Limits = new NativeSceneLimits(256 * (ulong)Mebibyte, 512 * (ulong)Mebibyte, 32 * (ulong)Mebibyte,
-                inspectionBytes: 0, presentedNormalBytes: 0, transmissionBytes: 0, multisampleColorBytes: 32 * (ulong)Mebibyte),
+                inspectionBytes: 0, presentedNormalBytes: 32 * Mebibyte, transmissionBytes: 0, multisampleColorBytes: 32 * (ulong)Mebibyte),
             MaximumTargetBytes = 32 * Mebibyte,
             MaximumReadbackBytes = 64 * Mebibyte
         };

@@ -1,5 +1,13 @@
 # Development status (unreleased)
 
+## Tony Hawk model previews on Windows
+
+The Models gallery draws the retail THPS3 PS2 skater using `skater_m.skn`, its sibling `skater_m.tex`, and the original `skater_m_Idle.ska` sampled at 0.8 seconds. The portrait camera frames the posed head and shoulders at a slight three-quarter angle, with a light on the visible side of the face. When the idle clip is missing, the gallery uses the bind pose and identifies it in the thumbnail tooltip.
+
+The native preview and gallery also handle rigid THPS1 PlayStation models with opaque surfaces or texture cutouts. The original `CD/items.psx` pickup bank contains nine meshes and six embedded textures. The gallery faces the lettering and adds a camera-facing fill to bring out details in its baked shadows. The ordinary `mesh-render` command preserves the original packet shading. Use `--preset object-review` for inspection lighting on its review views.
+
+Both retail assets were checked with the Windows gallery renderer offscreen at 96 and 320 pixels.
+
 ## Inspecting Xbox DDM and PlayStation PSX models
 
 `mesh info <file.ddm>` reads the original object bank and looks beside it for a same-stem DDX texture archive.

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Gba;
@@ -341,7 +342,7 @@ internal static class MeshConverterTabFileScanner
             _ = PspPakSkinRigResolver.TryRead(backend, out pspPakRigMap);
         }
 
-        var (workItems, iskinStems) = CollectArchiveWorkItems(backend, sourceOwner, ct);
+        var (workItems, iskinStems, skaterIdle) = CollectArchiveWorkItems(backend, sourceOwner, ct);
 
         var results = new ConcurrentBag<MeshFileEntry>();
         var processed = 0;
@@ -380,6 +381,10 @@ internal static class MeshConverterTabFileScanner
                     pspCutRigMap,
                     pspPakRigMap,
                     ct);
+            if (skaterIdle is not null && entry is { IsRwDff: true })
+            {
+                entry.Thps3IdleSource = Thps3SkaterIdleSource.Resolve(source, skaterIdle, ct);
+            }
             AddIfNotNull(results, entry);
 
             if (progress != null)
@@ -479,10 +484,11 @@ internal static class MeshConverterTabFileScanner
     /// <param name="sourceOwner">Retains every opened child through subsequent preview and export reads.</param>
     /// <param name="ct">Cancels further traversal after preserving ownership of opened children.</param>
     /// <returns>Ordered scan candidates and the complete set of precompiled-skin companion stems.</returns>
-    private static (List<ArchiveScanItem> WorkItems, HashSet<string> IskinStems) CollectArchiveWorkItems(
+    private static (List<ArchiveScanItem> WorkItems, HashSet<string> IskinStems, AssetSource? SkaterIdle) CollectArchiveWorkItems(
         ArchiveAssetBackend root, ExploreSourceLifetime sourceOwner, CancellationToken ct)
     {
         var workItems = new List<ArchiveScanItem>();
+        AssetSource? skaterIdle = null;
         var iskinStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var pending = new Queue<ArchiveAssetBackend>();
         pending.Enqueue(root);
@@ -542,12 +548,16 @@ internal static class MeshConverterTabFileScanner
                 var nested = sourceOwner.OpenNested(backend, archiveEntry, ct);
                 if (nested != null)
                 {
+                    if (ReferenceEquals(backend, root))
+                    {
+                        skaterIdle ??= Thps3SkaterIdleSource.FindNestedIdle(backend, archiveEntry, nested);
+                    }
                     pending.Enqueue(nested);
                 }
             }
         }
 
-        return (workItems, iskinStems);
+        return (workItems, iskinStems, skaterIdle);
     }
 
     /// <summary>

@@ -24,6 +24,9 @@ public class MeshFileEntry : BaseFileEntry
     // Converter goes through this instead of opening FilePath directly.
     public required AssetSource Source { get; init; }
 
+    /// <summary>The matching idle clip in the sibling PRE retained by this archive scan.</summary>
+    internal AssetSource? Thps3IdleSource { get; set; }
+
     /// <summary>The completed Explore catalog retaining original source and nested archive identities.</summary>
     /// <remarks>Consumers acquire a lease before asynchronous reading; this borrowed reference does not own cleanup.</remarks>
     internal ExploreSourceLifetime? SourceLifetime { get; set; }

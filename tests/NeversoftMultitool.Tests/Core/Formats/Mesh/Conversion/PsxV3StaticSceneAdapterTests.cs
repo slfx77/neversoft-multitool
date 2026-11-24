@@ -203,13 +203,52 @@ public sealed class PsxV3StaticSceneAdapterTests(TestPaths paths)
         Assert.Equal(CopcarHash, SourceHash(path));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("raw")]
+    [InlineData("missing-palette")]
+    [InlineData("short-palette")]
+    [InlineData("semi-face")]
+    [InlineData("lit-mesh")]
+    [InlineData("lit-face")]
+    [InlineData("source-animation")]
+    [InlineData("lod")]
+    [InlineData("hierarchy")]
+    [InlineData("atlas")]
+    public void V4UsesOnlyRigidModulatedPacketsWithinTheResolvedImage(string? defect)
+    {
+        var source = Fixture(true, true, defect is not "raw", defect, 4);
+        if (defect == "atlas")
+        {
+            var vertices = source.Meshes[0].Primitives[0].Vertices;
+            vertices[0] = vertices[0] with { TexCoord = new Vector2(1.25f, .5f) };
+        }
+        var admitted = PsxV6StaticSceneAdapter.TryAdaptV4ForNativePreview(source, Identity,
+            out var scene, out var reason, TestContext.Current.CancellationToken);
+        if (defect is null)
+        {
+            Assert.True(admitted, reason);
+            Assert.NotNull(scene);
+            Assert.Contains("neversoft.psx.v4.packet-color",
+                scene.Meshes[0].Primitives[0].Attributes.Select(static attribute => attribute.Semantic));
+            Assert.Throws<InvalidDataException>(() => PsxV6StaticSceneAdapter.ValidateV3Scene(scene, TestContext.Current.CancellationToken));
+        }
+        else
+        {
+            Assert.False(admitted);
+            Assert.Null(scene);
+            Assert.False(string.IsNullOrWhiteSpace(reason));
+        }
+    }
+
     /// <summary>Uses the production geometry writer on one explicitly authored original-format face.</summary>
     /// <param name="quad">Authors four corners instead of three.</param>
     /// <param name="textured">Provides a resolved original texture hash.</param>
     /// <param name="gouraud">Provides per-corner palette indices instead of flat RGB.</param>
     /// <param name="defect">One deliberate source-domain fault.</param>
+    /// <param name="revision">The original packet format under test.</param>
     /// <returns>The unchanged emitted document and native declarations.</returns>
-    private static ModelDocument Fixture(bool quad, bool textured, bool gouraud, string? defect = null)
+    private static ModelDocument Fixture(bool quad, bool textured, bool gouraud, string? defect = null, ushort revision = 3)
     {
         var flags = (ushort)((quad ? 0 : PsxFaceFlags.TriangleBit) | (textured ? PsxFaceFlags.TexturePayload : 0) |
             (gouraud ? PsxFaceFlags.Gouraud : 0) | (defect == "semi-face" ? PsxFaceFlags.SemiTransparent : 0) |
@@ -244,7 +283,8 @@ public sealed class PsxV3StaticSceneAdapterTests(TestPaths paths)
         };
         var file = new PsxMeshFile
         {
-            Version = defect == "wrong-version" ? (ushort)4 : (ushort)3,
+            Version = defect == "wrong-version" ? (ushort)4 : revision,
+            HasHierarchy = defect == "hierarchy",
             IsSuperModel = defect == "source-animation",
             ScaleDivisor = 1,
             TranslationDivisor = 1,
@@ -254,7 +294,8 @@ public sealed class PsxV3StaticSceneAdapterTests(TestPaths paths)
             GouraudPalette = palette,
             Meshes = [new PsxMesh
             {
-                Flags = defect == "lit-mesh" ? 4u : 8u, VertexCount = 4, LodNextMeshIndex = ushort.MaxValue,
+                Flags = defect == "lit-mesh" ? 4u : 8u, VertexCount = 4,
+                LodNextMeshIndex = defect == "lod" ? (ushort)0 : ushort.MaxValue,
                 Vertices = [new PsxVertex(), new PsxVertex { X = 1 }, new PsxVertex { Y = 1 }, new PsxVertex { X = 1, Y = 1 }],
                 Normals = [new PsxNormal { Z = 1 }],
                 Faces = [new PsxFace

@@ -7,7 +7,7 @@ using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Preserves the v3 packet domain independently of the portable linear fallback colors.</summary>
+/// <summary>Preserves the original PS1 packet domain independently of the portable linear fallback colors.</summary>
 internal static class PsxV3PacketAttributes
 {
     /// <summary>Identifies normalized byte packet RGBA without a transfer-function conversion.</summary>
@@ -15,11 +15,15 @@ internal static class PsxV3PacketAttributes
     /// <summary>Identifies authored textured, Gouraud and packet-valid flags in that order.</summary>
     internal const string FlagsSemantic = "neversoft.psx.v3.primitive-flags";
 
+    private static string ColorSemanticFor(ushort revision) => revision == 4 ? "neversoft.psx.v4.packet-color" : ColorSemantic;
+    private static string FlagsSemanticFor(ushort revision) => revision == 4 ? "neversoft.psx.v4.primitive-flags" : FlagsSemantic;
+
     /// <summary>Copies complete packet domains in exact emitted corner order.</summary>
     /// <param name="primitive">The admitted original primitive.</param>
+    /// <param name="revision">The source revision identifying the retained packet attributes.</param>
     /// <param name="token">Cancels each corner copy.</param>
     /// <returns>Packet color at attribute zero and primitive flags at attribute one.</returns>
-    internal static SceneAttributeStream[] Copy(ModelPrimitive primitive, CancellationToken token)
+    internal static SceneAttributeStream[] Copy(ModelPrimitive primitive, ushort revision, CancellationToken token)
     {
         var count = primitive.Vertices.Length;
         ArgumentOutOfRangeException.ThrowIfGreaterThan(count, SceneAttributeStream.DefaultMaximumCount);
@@ -30,19 +34,23 @@ internal static class PsxV3PacketAttributes
         {
             token.ThrowIfCancellationRequested();
             var vertex = primitive.Vertices[index];
-            var color = vertex.PsxPacketColor ?? throw new InvalidDataException("A v3 corner lost its packet color.");
+            var color = vertex.PsxPacketColor ?? throw new InvalidDataException("A PS1 packet corner lost its packet color.");
             Write(colors.AsSpan(index * 16), color.X, color.Y, color.Z, color.W);
             Write(flags.AsSpan(index * 12), vertex.PsxPrimitiveFlags.X, vertex.PsxPrimitiveFlags.Y,
                 vertex.PsxPrimitiveFlags.Z);
         }
         return
         [
-            new SceneAttributeStream("packet-color", ColorSemantic, SceneAttributeDomain.Vertex,
+            new SceneAttributeStream("packet-color", ColorSemanticFor(revision), SceneAttributeDomain.Vertex,
                 SceneAttributeComponentType.Float32, 4, count, colors),
-            new SceneAttributeStream("primitive-flags", FlagsSemantic, SceneAttributeDomain.Vertex,
+            new SceneAttributeStream("primitive-flags", FlagsSemanticFor(revision), SceneAttributeDomain.Vertex,
                 SceneAttributeComponentType.Float32, 3, count, flags)
         ];
     }
+
+    // Original PS1 integer texel addresses have already been mapped to half-texel centres.
+    // UVs beyond the resolved rectangle may refer to adjacent VRAM page data.
+    internal static bool IsInsideTexture(Vector2 uv) => uv.X is > 0 and < 1 && uv.Y is > 0 and < 1;
 
     /// <summary>Recognizes complete opaque packet bytes and supported per-face flags without substituting portable colors.</summary>
     /// <param name="color">The original normalized packet color.</param>
@@ -78,28 +86,31 @@ internal static class PsxV3PacketAttributes
     /// <summary>Validates the separately owned streams before native resource acquisition.</summary>
     /// <param name="primitive">The immutable corner and triangle domain.</param>
     /// <param name="textured">Whether its retained material binds an image.</param>
+    /// <param name="revision">The source revision declaring the expected packet attributes.</param>
     /// <param name="token">Cancels corner and triangle validation.</param>
-    internal static void Validate(ScenePrimitive primitive, bool textured, CancellationToken token)
+    internal static void Validate(ScenePrimitive primitive, bool textured, ushort revision, CancellationToken token)
     {
         if (primitive.Attributes.Count != 2 ||
-            !HasLayout(primitive.Attributes[0], ColorSemantic, 4, primitive.Vertices.Count) ||
-            !HasLayout(primitive.Attributes[1], FlagsSemantic, 3, primitive.Vertices.Count))
+            !HasLayout(primitive.Attributes[0], ColorSemanticFor(revision), 4, primitive.Vertices.Count) ||
+            !HasLayout(primitive.Attributes[1], FlagsSemanticFor(revision), 3, primitive.Vertices.Count))
         {
-            throw new InvalidDataException("The v3 route requires complete Float32 packet-color and primitive-flag streams.");
+            throw new InvalidDataException("The PS1 packet route requires complete Float32 packet-color and primitive-flag streams.");
         }
         var colors = primitive.Attributes[0];
         var flags = primitive.Attributes[1];
         for (var index = 0; index < primitive.Vertices.Count; index++)
         {
             token.ThrowIfCancellationRequested();
+            if (revision == 4 && textured && !IsInsideTexture(primitive.Vertices[index].TexCoord))
+                throw new InvalidDataException("PSX v4 packet UVs exceed the resolved texture rectangle.");
             if (!IsSupported(ReadColor(colors.GetTupleBytes(index)), ReadFlags(flags.GetTupleBytes(index)), textured))
             {
-                throw new InvalidDataException("The v3 packet color or textured/Gouraud/valid declaration is unsupported.");
+                throw new InvalidDataException("The PS1 packet color or textured/Gouraud/valid declaration is unsupported.");
             }
         }
         if (primitive.Indices.Count % 3 != 0)
         {
-            throw new InvalidDataException("The v3 packet route requires complete triangles.");
+            throw new InvalidDataException("The PS1 packet route requires complete triangles.");
         }
         for (var index = 0; index < primitive.Indices.Count; index += 3)
         {
@@ -109,7 +120,7 @@ internal static class PsxV3PacketAttributes
             var third = primitive.Indices[index + 2];
             if ((uint)first >= (uint)colors.Count || (uint)second >= (uint)colors.Count || (uint)third >= (uint)colors.Count)
             {
-                throw new InvalidDataException("A v3 triangle refers outside its original corner domain.");
+                throw new InvalidDataException("A PS1 packet triangle refers outside its original corner domain.");
             }
             var firstFlags = flags.GetTupleBytes(first);
             if (!firstFlags.SequenceEqual(flags.GetTupleBytes(second)) || !firstFlags.SequenceEqual(flags.GetTupleBytes(third)) ||
@@ -117,7 +128,7 @@ internal static class PsxV3PacketAttributes
                  (!colors.GetTupleBytes(first).SequenceEqual(colors.GetTupleBytes(second)) ||
                   !colors.GetTupleBytes(first).SequenceEqual(colors.GetTupleBytes(third)))))
             {
-                throw new InvalidDataException("A v3 triangle requires uniform primitive flags and a single color when flat-shaded.");
+                throw new InvalidDataException("A PS1 packet triangle requires uniform primitive flags and a single color when flat-shaded.");
             }
         }
     }

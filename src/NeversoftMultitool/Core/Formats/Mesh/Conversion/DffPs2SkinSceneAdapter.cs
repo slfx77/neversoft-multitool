@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using NeversoftMultitool.Core.BinaryIO;
+using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Texture.RenderWare;
 using Slfx77.Multitool.Core.Models;
 using SharedDocument = Slfx77.Multitool.Core.Models.ModelDocument;
@@ -11,10 +12,22 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 internal static class DffPs2SkinSceneAdapter
 {
     private const string RouteMarker = "{\"neversoftPs2SkinSlot0\":1}";
+    // The corresponding palette was sampled from the retail skater at this time.
+    internal const double SkaterIdleThumbnailSeconds = 0.799999475479126;
 
     /// <summary>Identifies only the exact scene contract emitted by this adapter; it is not ordinary PBR content.</summary>
     internal static bool UsesNativeRoute(SharedDocument scene) =>
         string.Equals(scene.ExtrasJson, RouteMarker, StringComparison.Ordinal);
+
+    /// <summary>Admits the prepared skin's rest pose for a model tile when no animation was imported.</summary>
+    internal static bool CanCaptureRestThumbnail(SharedDocument scene) =>
+        UsesNativeRoute(scene) && scene.Animations.Count == 0;
+
+    /// <summary>Requires the qualified source skin and the original idle clip to cover the selected pose.</summary>
+    internal static bool CanCaptureIdleThumbnail(SharedDocument scene) =>
+        UsesNativeRoute(scene) && scene.Animations.Count == 1 &&
+        scene.Animations[0].Name == Thps3SkaterIdleSource.ClipName &&
+        scene.Animations[0].DurationSeconds >= SkaterIdleThumbnailSeconds;
 
     /// <summary>Copies original triangles, palette, clips and raw GS material inputs without a GLB approximation.</summary>
     /// <param name="document">Stable parser/writer source.</param>

@@ -52,7 +52,9 @@ internal static class MeshNativePngRenderer
                     var appearance = new NativeSceneAppearance(plan.Camera.Pose, plan.Camera.Lens,
                         source.ColorDomain == NativeSceneColorDomain.DisplaySrgbOpaque
                             ? state.Background : System.Numerics.Vector3.Zero,
-                        state.LightDirection, state.LightIntensity, state.Ambient);
+                        source.LightFromCamera ? MeshPreviewLighting.FromCamera(plan.Camera.Pose) : state.LightDirection,
+                        source.LightFromCamera ? MeshPreviewLighting.KeyIntensity : state.LightIntensity,
+                        source.LightFromCamera ? MeshPreviewLighting.Fill : state.Ambient);
                     var request = new NativeSceneCaptureRequest(plan.Width, plan.Height, appearance)
                     {
                         BackgroundAlpha = source.ColorDomain == NativeSceneColorDomain.DisplaySrgbOpaque ? 1 : 0,

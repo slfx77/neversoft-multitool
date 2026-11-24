@@ -106,8 +106,7 @@ internal static class MeshNativeRenderService
         var kind = MeshTypeDetector.DetectByName(source.EntryName).Kind;
         if (kind is not (MeshFileKind.Ddm or MeshFileKind.RenderWareDff or MeshFileKind.Psx or MeshFileKind.GbaModel))
         {
-            throw new NotSupportedException("This original format has no admitted static native mesh capture route. " +
-                "Supported candidates are DDM (including admitted placed DDM), DFF, PSX v6, rigid unlit PSX v3 opaque/cutout meshes and carved GBA characters; other map routes are not admitted.");
+            throw new NotSupportedException("Native PNG rendering supports selected DDM, DFF, PlayStation PSX and Game Boy Advance models.");
         }
         if (options.TexturePath is not null && kind != MeshFileKind.RenderWareDff)
         {
@@ -162,12 +161,16 @@ internal static class MeshNativeRenderService
             options.AnimationPath is null ? null : 0, options.AnimationTimeSeconds ?? 0, 0);
         cancellationToken.ThrowIfCancellationRequested();
         return new MeshNativePngCaptureSource(scene, state, source.EntryName, acquireSourceLease,
-            sourceCoordinates ? () => new Rendering.DdmNativeSceneRoute(scene) : result.DrawRouteFactory, sourceCoordinates,
+            sourceCoordinates ? () => new Rendering.DdmNativeSceneRoute(scene) :
+                options.ObjectReview ? result.InspectionDrawRoute() : result.DrawRouteFactory, sourceCoordinates,
             sourceCoordinates ? NativeSceneColorDomain.DisplaySrgbOpaque : result.ColorDomain,
             sourceCoordinates ? Rendering.DdmNativeSceneProgram.CreateSchedule(scene) : null,
             sourceCoordinates ? NativeSceneDepthFormat.D24UnormS8 : NativeSceneDepthFormat.D32Float,
             sourceCoordinates ? Rendering.DdmNativeSceneProgram.CreateTextures(scene) : null,
-            animationSource: options.AnimationPath is null ? null : result.SourceDocument);
+            animationSource: options.AnimationPath is null ? null : result.SourceDocument)
+        {
+            LightFromCamera = DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
+        };
     }
 
     /// <summary>Parses an explicitly selected original clip and uses the GUI's exact DFF animation adapter.</summary>
@@ -180,37 +183,19 @@ internal static class MeshNativeRenderService
         token.ThrowIfCancellationRequested();
         var animationPath = Path.GetFullPath(options.AnimationPath!);
         var animation = SkaFile.Parse(new FileSystemAssetSource(animationPath).ReadBytes());
-        var document = new MeshModelParser().Parse(new MeshImportRequest
+        var prepared = MeshConverterTabFileConverter.PreparePreview(entry, encodeCompatibility: false,
+            texturePath: options.TexturePath, skaAnimations: [(Path.GetFileNameWithoutExtension(animationPath), animation)],
+            cancellationToken: token);
+        if (prepared.SharedScene is not { } scene)
         {
-            Source = entry.Source,
-            FileName = entry.FileName,
-            OutputStem = Path.GetFileNameWithoutExtension(entry.FileName),
-            SourceKind = ModelSourceKind.RenderWareDff,
-            TexturePath = options.TexturePath,
-            SkaAnimations = [(Path.GetFileNameWithoutExtension(animationPath), animation)],
-            CancellationToken = token
-        });
-        token.ThrowIfCancellationRequested();
-        var identity = MeshConverterTabFileConverter.GetNativeSourceIdentity(entry)
-            ?? throw new NotSupportedException("The original DFF has no native source identity.");
-        if (!DffSkinnedSceneAdapter.TryAdaptForNativePreview(document, identity, out var scene, out var reason, token))
-        {
-            throw new NotSupportedException(reason);
+            throw new NotSupportedException(prepared.UnsupportedReason ?? "The original DFF has no native source identity.");
         }
         if (scene.Animations.Count != 1 || scene.Animations[0].DurationSeconds is not { } duration ||
             (options.AnimationTimeSeconds ?? 0) > duration)
         {
             throw new ArgumentOutOfRangeException(nameof(options), "Animation time must be within the authored clip duration.");
         }
-        return new MeshPreviewResult(null, document.TriangleCount, document.VisibilityGroups.ToArray(), null, entry.FormatDisplay)
-        {
-            SharedScene = scene,
-            SourceDocument = document,
-            DrawRouteFactory = DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
-                ? () => new Rendering.DffPs2SkinSceneRoute(scene) : null,
-            ColorDomain = DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
-                ? NativeSceneColorDomain.DisplaySrgbOpaque : NativeSceneColorDomain.LinearLightSrgb
-        };
+        return prepared;
     }
 
     /// <summary>Composes the native world's exact placements while the command retains the final original-input root.</summary>
