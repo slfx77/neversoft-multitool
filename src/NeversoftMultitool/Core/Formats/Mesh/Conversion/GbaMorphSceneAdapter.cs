@@ -6,7 +6,7 @@ using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Maps complete THPS2 skater or THPS3 rider morph clips and prepared THPS3 rest geometry to Shared.</summary>
+/// <summary>Maps complete THPS2 skater and THPS3 rider rest geometry and morph clips to Shared.</summary>
 /// <remarks>The existing parser supplies part masks, outfit colors, corner-expanded target deltas and clip keys.
 /// Positions and target deltas already use the selected writer's right-handed (x,z,-y) times-two
 /// normalization. Triangle indices retain the original document order, as the existing GLB writer does.
@@ -15,6 +15,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// a skeleton, weld vertices, change normals, prune targets or generate an interchange file.</remarks>
 internal static class GbaMorphSceneAdapter
 {
+    private const string CoordinatePolicy =
+        "Parser-normalized right-handed Y-up; (x,z,-y)*2 already applied to base positions and targets.";
+
     /// <summary>Copies one supported original morph document without rebuilding geometry or decoding its ROM again.</summary>
     /// <param name="document">The original single-clip parser result retained by the preview request.</param>
     /// <param name="sourceIdentity">The exact loose or archive-occurrence identity, independent of display labels.</param>
@@ -84,13 +87,14 @@ internal static class GbaMorphSceneAdapter
         return true;
     }
 
-    /// <summary>Copies the complete prepared THPS3 rider rest document without selecting or discarding any animation.</summary>
-    /// <param name="document">The original static parser output, including its prepared page and material bindings.</param>
+    /// <summary>Copies the original THPS2 standing skater or THPS3 rider rest geometry and appearance.</summary>
+    /// <param name="document">The original static parser output with its outfit colors or prepared texture page.</param>
     /// <param name="sourceIdentity">The exact loose or archive-occurrence identity retained by the request.</param>
     /// <param name="scene">An independent complete rest scene on success; null for unsupported behavior.</param>
     /// <param name="unsupportedReason">The explicit capability retaining compatibility, or null on success.</param>
     /// <param name="cancellationToken">Cancels admission and copying before publication.</param>
-    /// <returns>True only for complete static THPS3 rider geometry; this does not identify an engine idle or actor portrait.</returns>
+    /// <param name="inspectionLightDirection">Optional direction toward the inspection light in THPS2 model space.</param>
+    /// <returns>True for a complete static skater or rider scene.</returns>
     /// <exception cref="ArgumentNullException">The original document is null.</exception>
     /// <exception cref="ArgumentException">The original source identity is blank.</exception>
     /// <exception cref="InvalidDataException">An admitted geometry or material value is malformed.</exception>
@@ -99,7 +103,7 @@ internal static class GbaMorphSceneAdapter
     /// no animation, morph, skin or rendering extension is silently removed to manufacture static artwork.</remarks>
     internal static bool TryAdaptRestForNativePreview(ModelDocument document, string sourceIdentity,
         [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Vector3? inspectionLightDirection = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceIdentity);
@@ -113,9 +117,20 @@ internal static class GbaMorphSceneAdapter
             return false;
         }
 
+        GbaSkaterInspectionLight? light = null;
+        var palette = document.NativeSource is GbaModelNativeSource;
+        if (palette && inspectionLightDirection is { } direction)
+        {
+            light = GbaSkaterInspectionLight.TryCreate(document, direction);
+            if (light == null)
+            {
+                unsupportedReason = "THPS2 inspection lighting requires an original outfit ramp for every material and a finite light direction.";
+                return false;
+            }
+        }
         var sourceMesh = document.Meshes[0];
-        var primitives = CopyPrimitives(sourceMesh, cancellationToken);
-        var materials = CopyMaterials(document, cancellationToken);
+        var primitives = CopyPrimitives(sourceMesh, cancellationToken, light);
+        var materials = CopyMaterials(document, cancellationToken, displayPalette: palette, useVertexShades: light != null);
         var (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, includeSamplers: true,
             token: cancellationToken);
         var node = document.Nodes[0];
@@ -123,7 +138,7 @@ internal static class GbaMorphSceneAdapter
             [new SceneDefinition(document.Scenes[0].Name, document.Scenes[0].RootNodeIndices)],
             [new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex)],
             [new SceneMesh(sourceMesh.Name, primitives)], materials, images, samplers,
-            sourceIdentity: sourceIdentity, extrasJson: RestSourceExtras());
+            sourceIdentity: sourceIdentity, extrasJson: RestSourceExtras(document.NativeSource!, light != null));
         SceneValidation.Validate(candidate, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         scene = candidate;
@@ -132,16 +147,14 @@ internal static class GbaMorphSceneAdapter
 
     /// <summary>Rejects source families and domains that the supported complete morph projections do not represent.</summary>
     /// <param name="document">The original parser output, without mutating its source declarations.</param>
-    /// <param name="restOnly">Requires the static THPS3 rider with no animation declarations.</param>
+    /// <param name="restOnly">Requires a static source with no animation declarations.</param>
     /// <returns>An explicit compatibility reason, or null for the supported document shape.</returns>
     private static string? UnsupportedDocumentReason(ModelDocument document, bool restOnly = false)
     {
         if (document.SourceKind != ModelSourceKind.GbaModel ||
-            (document.NativeSource is not GbaThps3RiderNativeSource &&
-             (restOnly || document.NativeSource is not GbaModelNativeSource)))
+            document.NativeSource is not (GbaThps3RiderNativeSource or GbaModelNativeSource))
         {
-            return restOnly ? "Native GBA rest artwork requires the original THPS3 rider source."
-                : "Native GBA morph preview requires the original THPS2 skater or THPS3 rider source.";
+            return "Native GBA preview requires the original THPS2 skater or THPS3 rider source.";
         }
         if (document.Scenes.Count != 1 || document.Nodes.Count != 1 || document.Meshes.Count != 1 ||
             document.Scenes[0].RootNodeIndices.Count != 1 || document.Scenes[0].RootNodeIndices[0] != 0 ||
@@ -231,7 +244,7 @@ internal static class GbaMorphSceneAdapter
                 token.ThrowIfCancellationRequested();
                 if (vertex.PsxPacketColor is not null || vertex.PsxPrimitiveFlags != Vector3.Zero ||
                     vertex.TextureWibble is not null || vertex.ColourPulseChannel != 0 ||
-                    (document.NativeSource is GbaThps3RiderNativeSource && vertex.PsxDynamicLighting is not null))
+                    ((restOnly || document.NativeSource is GbaThps3RiderNativeSource) && vertex.PsxDynamicLighting is not null))
                 {
                     return "GBA vertex rendering extensions retain compatibility.";
                 }
@@ -243,14 +256,15 @@ internal static class GbaMorphSceneAdapter
     /// <summary>Copies the admitted original primitive domains for either static rest or complete morph presentation.</summary>
     /// <param name="mesh">The original single mesh, retaining its material grouping and corner order.</param>
     /// <param name="token">Cancels each primitive, vertex and target copy.</param>
+    /// <param name="light">Optional THPS2 palette treatment for inspection artwork.</param>
     /// <returns>Independent Shared primitive snapshots without smoothing, welding or target pruning.</returns>
-    private static List<ScenePrimitive> CopyPrimitives(ModelMesh mesh, CancellationToken token)
+    private static List<ScenePrimitive> CopyPrimitives(ModelMesh mesh, CancellationToken token, GbaSkaterInspectionLight? light = null)
     {
         var primitives = new List<ScenePrimitive>(mesh.Primitives.Count);
         foreach (var primitive in mesh.Primitives)
         {
             token.ThrowIfCancellationRequested();
-            primitives.Add(new ScenePrimitive(primitive.Name, CopyVertices(primitive, token),
+            primitives.Add(new ScenePrimitive(primitive.Name, CopyVertices(primitive, token, light),
                 primitive.Indices, primitive.MaterialIndex, SceneColorEncoding.FloatingPoint,
                 primitive.MorphTargets is { } targets ? CopyTargets(targets, token) : null));
         }
@@ -260,8 +274,11 @@ internal static class GbaMorphSceneAdapter
     /// <summary>Copies original admitted material values and prepared-page bindings without selecting a new appearance.</summary>
     /// <param name="document">The original document whose material order is authoritative.</param>
     /// <param name="token">Cancels each material copy.</param>
+    /// <param name="displayPalette">Converts the THPS2 outfit's display RGB to linear native material factors.</param>
+    /// <param name="useVertexShades">The selected palette colors are already supplied by the inspected vertices.</param>
     /// <returns>Independent Shared material declarations in their original order.</returns>
-    private static List<SceneMaterial> CopyMaterials(ModelDocument document, CancellationToken token)
+    private static List<SceneMaterial> CopyMaterials(ModelDocument document, CancellationToken token,
+        bool displayPalette = false, bool useVertexShades = false)
     {
         var materials = new List<SceneMaterial>(document.Materials.Count);
         foreach (var material in document.Materials)
@@ -270,21 +287,40 @@ internal static class GbaMorphSceneAdapter
             SceneTextureBinding? texture = material.TextureIndex is { } textureIndex
                 ? new SceneTextureBinding(textureIndex, textureIndex) : null;
             var alphaMode = material.AlphaMode == ModelAlphaMode.Mask ? SceneAlphaMode.Mask : SceneAlphaMode.Opaque;
-            materials.Add(new SceneMaterial(material.Name, material.BaseColor, texture, alphaMode: alphaMode,
+            var baseColor = displayPalette ? PsxGeometryHelpers.DisplayRgbToLinear(material.BaseColor) : material.BaseColor;
+            if (useVertexShades)
+            {
+                baseColor = new Vector4(1f, 1f, 1f, material.BaseColor.W);
+            }
+            materials.Add(new SceneMaterial(material.Name, baseColor, texture, alphaMode: alphaMode,
                 alphaCutoff: material.AlphaCutoff, doubleSided: material.DoubleSided, unlit: material.Unlit));
         }
         return materials;
     }
 
-    /// <summary>Labels prepared rest artwork explicitly without inventing a clip, engine idle or character/outfit selection.</summary>
-    /// <returns>Owned source and appearance-policy metadata for the complete static THPS3 projection.</returns>
-    private static string RestSourceExtras() => SceneJson.Serialize(new JsonObject
+    /// <summary>Identifies the prepared rest geometry and its original appearance.</summary>
+    private static string RestSourceExtras(ModelNativeSource native, bool inspectionLight)
     {
-        ["neversoftGbaSourceFamily"] = "thps3-rider",
-        ["neversoftGbaPosePolicy"] = "Retains parser rest geometry; no engine idle or actor portrait is inferred.",
-        ["neversoftGbaTexturePolicy"] = GbaThps3RiderGeometryWriter.TexturePolicy,
-        ["neversoftGbaCoordinatePolicy"] = "Parser-normalized right-handed Y-up; (x,z,-y)*2 already applied to base positions and targets."
-    });
+        if (native is GbaModelNativeSource skater)
+        {
+            return SceneJson.Serialize(new JsonObject
+            {
+                ["neversoftGbaSourceFamily"] = "thps2-skater",
+                ["neversoftGbaCharacterIndex"] = skater.CharacterIndex,
+                ["neversoftGbaOutfit"] = skater.Outfit,
+                ["neversoftGbaFrameIndex"] = GbaModelGeometryWriter.StaticFrame,
+                ["neversoftGbaLighting"] = inspectionLight ? "inspection-outfit-ramp" : "outfit-middle-shade",
+                ["neversoftGbaCoordinatePolicy"] = CoordinatePolicy
+            });
+        }
+        return SceneJson.Serialize(new JsonObject
+        {
+            ["neversoftGbaSourceFamily"] = "thps3-rider",
+            ["neversoftGbaPosePolicy"] = "Retains parser rest geometry; no engine idle or actor portrait is inferred.",
+            ["neversoftGbaTexturePolicy"] = GbaThps3RiderGeometryWriter.TexturePolicy,
+            ["neversoftGbaCoordinatePolicy"] = CoordinatePolicy
+        });
+    }
 
     /// <summary>Retains source-family identity and the selected clip without inventing THPS3 character or outfit bindings.</summary>
     /// <param name="native">The original source family already checked by document admission.</param>
@@ -299,7 +335,7 @@ internal static class GbaMorphSceneAdapter
                 ["neversoftGbaCharacterIndex"] = skater.CharacterIndex,
                 ["neversoftGbaOutfit"] = skater.Outfit,
                 ["neversoftGbaClipIndex"] = clipIndex,
-                ["neversoftGbaCoordinatePolicy"] = "Parser-normalized right-handed Y-up; (x,z,-y)*2 already applied to base positions and targets."
+                ["neversoftGbaCoordinatePolicy"] = CoordinatePolicy
             });
         }
         return SceneJson.Serialize(new JsonObject
@@ -307,20 +343,22 @@ internal static class GbaMorphSceneAdapter
             ["neversoftGbaSourceFamily"] = "thps3-rider",
             ["neversoftGbaClipIndex"] = clipIndex,
             ["neversoftGbaTexturePolicy"] = GbaThps3RiderGeometryWriter.TexturePolicy,
-            ["neversoftGbaCoordinatePolicy"] = "Parser-normalized right-handed Y-up; (x,z,-y)*2 already applied to base positions and targets."
+            ["neversoftGbaCoordinatePolicy"] = CoordinatePolicy
         });
     }
 
     /// <summary>Copies original vertex components in their exact corner order without smoothing or welding.</summary>
     /// <param name="primitive">The admitted original primitive.</param>
     /// <param name="token">Cancels each vertex before Shared takes its immutable snapshot.</param>
+    /// <param name="light">Optional THPS2 inspection shade selector.</param>
     /// <returns>Original position, normal, color and UV values in the source vertex domain.</returns>
-    private static IEnumerable<SceneVertex> CopyVertices(ModelPrimitive primitive, CancellationToken token)
+    private static IEnumerable<SceneVertex> CopyVertices(ModelPrimitive primitive, CancellationToken token, GbaSkaterInspectionLight? light)
     {
         foreach (var vertex in primitive.Vertices)
         {
             token.ThrowIfCancellationRequested();
-            yield return new SceneVertex(vertex.Position, vertex.Normal, vertex.Color, vertex.TexCoord);
+            var color = light?.VertexColor(vertex, primitive.MaterialIndex) ?? vertex.Color;
+            yield return new SceneVertex(vertex.Position, vertex.Normal, color, vertex.TexCoord);
         }
     }
 

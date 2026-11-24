@@ -9,8 +9,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 internal static class DffPs2SkaterPortrait
 {
     private const int HeadJoint = 9;
-    private const float HeadHeightFraction = .69f;
-    private const float CrownMargin = .07f;
 
     internal static bool TryFrame(ScenePoseWorkspace pose, Bounds3 fullActor, float aspect,
         [NotNullWhen(true)] out CameraFrame? frame, CancellationToken token)
@@ -33,19 +31,11 @@ internal static class DffPs2SkaterPortrait
         // The skater's bind-space face points along -Y. His evaluated head palette carries
         // that direction into the same world space as the currently visible face vertices.
         var forward = Vector3.TransformNormal(-Vector3.UnitY, pose.GetSkinMatrices(0).Span[HeadJoint]);
-        var lengthSquared = forward.LengthSquared();
-        if (!float.IsFinite(lengthSquared) || lengthSquared < 1e-10f ||
-            Vector3.Cross(forward, Vector3.UnitY).LengthSquared() < 1e-6f * lengthSquared)
+        var baseline = SkaterPortraitCamera.CreateBaseline(fullActor, forward, aspect);
+        if (baseline is null)
         {
             return false;
         }
-        var headAxes = new CameraPose(Vector3.Zero, forward, Vector3.UnitY);
-        const float yaw = 18f * MathF.PI / 180f;
-        const float pitch = 4f * MathF.PI / 180f;
-        var eyeDirection = MathF.Cos(pitch) * (MathF.Cos(yaw) * headAxes.Forward + MathF.Sin(yaw) * headAxes.Right)
-                         + MathF.Sin(pitch) * headAxes.Up;
-        var baseline = CameraFraming.Orthographic(fullActor, eyeDirection, headAxes.Up, aspect, .01);
-        var camera = baseline.Pose;
         var minimum = new Vector2(float.PositiveInfinity);
         var maximum = new Vector2(float.NegativeInfinity);
         for (var i = 0; i < pose.Instances.Count; i++)
@@ -71,8 +61,7 @@ internal static class DffPs2SkaterPortrait
                 {
                     continue;
                 }
-                var offset = positions[index] - camera.Position;
-                var screen = new Vector2(Vector3.Dot(offset, camera.Right), Vector3.Dot(offset, camera.Up));
+                var screen = SkaterPortraitCamera.Project(baseline.Pose, positions[index]);
                 surfaceMin = Vector2.Min(surfaceMin, screen);
                 surfaceMax = Vector2.Max(surfaceMax, screen);
                 headCorners++;
@@ -85,17 +74,8 @@ internal static class DffPs2SkaterPortrait
             }
         }
 
-        if (!(maximum.Y > minimum.Y))
-        {
-            return false;
-        }
-        var height = MathF.Max((maximum.Y - minimum.Y) / HeadHeightFraction, (maximum.X - minimum.X) / aspect);
-        var centerX = (minimum.X + maximum.X) * .5f;
-        var centerY = maximum.Y - (.5f - CrownMargin) * height;
-        var eye = camera.Position + centerX * camera.Right + centerY * camera.Up;
-        frame = new CameraFrame(CameraPose.FromBasis(eye, camera.Forward, camera.Right, camera.Up),
-            CameraLens.Orthographic(height, baseline.Lens.Near, baseline.Lens.Far), aspect);
-        return true;
+        frame = SkaterPortraitCamera.Crop(baseline, minimum, maximum);
+        return frame is not null;
     }
 
     private static bool IsHeadVertex(SceneSkinInfluences influences, int vertex)

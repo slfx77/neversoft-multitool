@@ -94,6 +94,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="ddxPath">Optional original DDX directory for original-file capture.</param>
     /// <param name="ddmTexturePath">Optional extracted DDM texture directory for original-file capture.</param>
     /// <param name="skaAnimations">Original clips selected for this model's native preview.</param>
+    /// <param name="gbaInspectionLight">Optional model-space direction used to select authored GBA outfit shades.</param>
     /// <returns>Owned scene arrays and their original document, an encoded preview, or a native-only decline diagnostic.</returns>
     internal static MeshPreviewResult PreparePreview(MeshFileEntry entry,
         WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
@@ -103,6 +104,7 @@ internal static class MeshConverterTabFileConverter
         bool encodeCompatibility = true, bool preferNativeWorld = false,
         string? texturePath = null, string? ddxPath = null, string? ddmTexturePath = null,
         IReadOnlyList<(string Name, SkaAnimation Animation)>? skaAnimations = null,
+        System.Numerics.Vector3? gbaInspectionLight = null,
         CancellationToken cancellationToken = default)
     {
         var document = Parser.Parse(CreateImportRequest(entry, worldzoneTimeOfDay,
@@ -151,7 +153,7 @@ internal static class MeshConverterTabFileConverter
         if (preferNative && entry.IsGbaModel && !entry.IsLevelContent &&
             GetNativeSourceIdentity(entry) is { } gbaIdentity &&
             GbaMorphSceneAdapter.TryAdaptRestForNativePreview(document, gbaIdentity,
-                out var gbaScene, out unsupportedReason, cancellationToken))
+                out var gbaScene, out unsupportedReason, cancellationToken, inspectionLightDirection: gbaInspectionLight))
         {
             return new MeshPreviewResult(null, document.TriangleCount, groups, null,
                 $"{entry.FormatDisplay} | {document.TriangleCount:N0} triangles")

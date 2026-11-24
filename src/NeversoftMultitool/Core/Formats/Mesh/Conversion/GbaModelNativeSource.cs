@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
@@ -10,4 +12,8 @@ public sealed record GbaModelNativeSource(
     int CharacterIndex,
     string CharacterName,
     int Outfit)
-    : ModelNativeSource(ModelSourceKind.GbaModel);
+    : ModelNativeSource(ModelSourceKind.GbaModel)
+{
+    internal GbaSkaterPortrait? Portrait { get; set; }
+    internal IReadOnlyList<Vector4[]>? InspectionShadeRamps { get; set; }
+}

@@ -259,6 +259,15 @@ public static class GbaSkaterModel
     public static byte[][]? TryGetMaterialColors(
         ReadOnlySpan<byte> rom, ModelInfo model, int character, int outfit)
     {
+        var palette = TryGetOutfitPalette(rom, model, character, outfit);
+        return palette == null ? null : Enumerable.Range(0, GbaSkaterOutfitPalette.MaterialCount)
+            .Select(material => palette.ReadColor(material, GbaSkaterOutfitPalette.MiddleShade)).ToArray();
+    }
+
+    /// <summary>Resolves the selected outfit's material bindings and its original 156 BGR555 colors.</summary>
+    internal static GbaSkaterOutfitPalette? TryGetOutfitPalette(
+        ReadOnlySpan<byte> rom, ModelInfo model, int character, int outfit)
+    {
         if (character < 0 || character >= model.CharacterCount || outfit is < 0 or > 7)
         {
             return null;
@@ -279,22 +288,8 @@ public static class GbaSkaterModel
         }
 
         var row = (int)(bindingPtr - RomBase) + outfit * 48;
-        var block = colours.AsSpan(outfit * 312, 312);
-        var result = new byte[46][];
-        for (var material = 0; material < 46; material++)
-        {
-            // rowValue v → OBJ palette entry base 2v (entries 100..255 live in the
-            // 312-byte block at (entry−100)*2); middle shade = base + 6 of 12.
-            var paletteEntry = Math.Clamp(2 * rom[row + material] + 6, 100, 255);
-            var at = (paletteEntry - 100) * 2;
-            var c = block[at] | (block[at + 1] << 8);
-            result[material] =
-            [
-                Expand5(c & 0x1F), Expand5((c >> 5) & 0x1F), Expand5((c >> 10) & 0x1F), 0xFF
-            ];
-        }
-
-        return result;
+        return new GbaSkaterOutfitPalette(rom.Slice(row, GbaSkaterOutfitPalette.MaterialCount).ToArray(),
+            colours.AsSpan(outfit * 312, 312).ToArray());
     }
 
     /// <summary>
@@ -450,11 +445,6 @@ public static class GbaSkaterModel
     private static uint ReadU32(ReadOnlySpan<byte> rom, int offset)
     {
         return BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
-    }
-
-    private static byte Expand5(int v)
-    {
-        return (byte)((v << 3) | (v >> 2));
     }
 
     public sealed record ModelInfo(

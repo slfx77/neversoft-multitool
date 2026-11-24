@@ -34,7 +34,7 @@ public sealed class GbaThps3NativeRestSceneAdapterTests
         const string identity = "riders.pre::models/00_rider.chr.gba#occurrence=3";
 
         Assert.True(GbaMorphSceneAdapter.TryAdaptRestForNativePreview(document, identity,
-            out var scene, out var reason, TestContext.Current.CancellationToken), reason);
+            out var scene, out var reason, TestContext.Current.CancellationToken, inspectionLightDirection: Vector3.UnitZ), reason);
 
         Assert.NotNull(scene);
         Assert.Null(reason);
@@ -220,7 +220,7 @@ public sealed class GbaThps3NativeRestSceneAdapterTests
     private static ModelDocument CreateDocument(bool nearest, string defect = "")
     {
         ModelNativeSource native = defect == "source-family"
-            ? new GbaModelNativeSource([], [], 0, "rider", 0)
+            ? new GbaThps4RiderNativeSource([], [])
             : new GbaThps3RiderNativeSource([], []);
         var document = ModelDocument.CreateNative("00_rider", ModelSourceKind.GbaModel, native, triangleCount: 2);
         document.Scenes.Add(new ModelScene { Name = "scene", RootNodeIndices = { 0 } });

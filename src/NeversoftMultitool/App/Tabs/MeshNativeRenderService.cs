@@ -130,7 +130,8 @@ internal static class MeshNativeRenderService
             ? PrepareAnimation(entry, options, cancellationToken)
             : MeshConverterTabFileConverter.PreparePreview(entry, preferNative: true,
                 encodeCompatibility: false, preferNativeWorld: placedDdm, texturePath: options.TexturePath,
-                ddxPath: options.DdxPath, ddmTexturePath: options.DdmTexturePath, cancellationToken: cancellationToken);
+                ddxPath: options.DdxPath, ddmTexturePath: options.DdmTexturePath,
+                gbaInspectionLight: options.ObjectReview ? MeshPreviewLighting.SkaterKey : null, cancellationToken: cancellationToken);
         var sourceCoordinates = placedDdm && result.NativeWorldCandidate;
         var scene = sourceCoordinates
             ? await ComposePlacedSceneAsync(result, entry, acquireSourceLease, cancellationToken).ConfigureAwait(false)

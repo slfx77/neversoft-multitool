@@ -1,0 +1,90 @@
+using System.Numerics;
+using NeversoftMultitool.Core.Formats.Gba;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
+using ModelDocument = NeversoftMultitool.Core.Formats.Mesh.Conversion.ModelDocument;
+
+namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
+
+public sealed class GbaSkaterPortraitTests(TestPaths paths)
+{
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FramesOriginalFacePointsInTheSelectedRosterPose(bool animated)
+    {
+        var path = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (2001-6-11, GBA - Final)",
+            "Tony Hawk's Pro Skater 2 (USA, Europe).gba");
+        Assert.SkipWhen(path is null, "The retail THPS2 GBA cartridge is unavailable.");
+        var rom = File.ReadAllBytes(path);
+        var model = GbaSkaterModel.TryLocate(rom);
+        Assert.NotNull(model);
+        Assert.Equal(15, model.CharacterCount);
+        var token = TestContext.Current.CancellationToken;
+        const int clip = 20;
+        const int tick = 3;
+        var frameNumber = animated ? GbaSkaterModel.ClipFrames(rom, model, GbaSkaterModel.ReadClips(rom, model)[clip])[tick] : 0;
+        var body = GbaSkaterModel.ReadFrameVertices(rom, model, frameNumber)[4];
+
+        // All masks in the standing gallery, plus a turning, tilted pose with Mindy's ponytail.
+        var roster = animated ? [14] : Enumerable.Range(0, model.CharacterCount).ToArray();
+        foreach (var index in roster)
+        {
+            var record = rom.AsSpan(model.CharacterTableOffset + index * GbaSkaterModel.CharacterRecordSize,
+                GbaSkaterModel.CharacterRecordSize).ToArray();
+            var name = GbaSkaterModel.TryGetCharacterName(rom, model, index)!;
+            var source = new GbaModelNativeSource(record, rom, index, name, 0);
+            var document = ModelDocument.CreateNative(name, ModelSourceKind.GbaModel, source);
+            Slfx77.Multitool.Core.Models.ModelDocument? scene;
+            if (animated)
+            {
+                Assert.True(GbaAnimatedModelWriter.TryPopulate(document, source, clip));
+                Assert.True(GbaMorphSceneAdapter.TryAdaptForNativePreview(document, name, clip, out scene, out var reason, token), reason);
+            }
+            else
+            {
+                GbaModelGeometryWriter.Populate(document, source);
+                Assert.True(GbaMorphSceneAdapter.TryAdaptRestForNativePreview(document, name, out scene, out var reason, token), reason);
+            }
+
+            var evaluator = new ScenePoseEvaluator(scene, token);
+            var pose = evaluator.CreateWorkspace(0, token);
+            if (animated)
+            {
+                evaluator.EvaluateClip(pose, 0, tick / GbaAnimatedModelWriter.TicksPerSecond, token);
+            }
+            else
+            {
+                evaluator.EvaluateRest(pose, token);
+            }
+
+            var bounds = ScenePoseBounds.Measure(pose, token);
+            Assert.NotNull(bounds);
+            Assert.NotNull(source.Portrait);
+            Assert.True(source.Portrait.TryFrame(pose, bounds, 1f, out var frame, token));
+
+            // Read the original frame independently of the emitted material and corner indexing.
+            var crown = Project(frame, body[60]);
+            var chin = Project(frame, body[57]);
+            var nose = Project(frame, body[58]);
+            var leftEye = Project(frame, body[88]);
+            var rightEye = Project(frame, body[87]);
+            Assert.InRange(crown.Y, .05f, .09f);
+            Assert.InRange(chin.Y - crown.Y, .64f, .72f);
+            Assert.InRange(leftEye.X, .32f, .52f);
+            Assert.InRange(rightEye.X, .65f, .82f);
+            Assert.InRange(nose.X, leftEye.X, rightEye.X);
+            Assert.True(nose.X > crown.X);
+            Assert.InRange(Project(frame, body[14]).Y, .78f, 1f); // left shoulder
+            Assert.InRange(Project(frame, body[45]).Y, .78f, 1f); // right shoulder
+        }
+    }
+
+    private static Vector2 Project(CameraFrame camera, sbyte[] vertex)
+    {
+        var point = GbaModelGeometryWriter.ToGlb(vertex);
+        var clip = Vector4.Transform(new Vector4(point, 1), camera.ViewProjection);
+        return new Vector2((1 + clip.X / clip.W) * .5f, (1 - clip.Y / clip.W) * .5f);
+    }
+}
