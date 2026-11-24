@@ -604,7 +604,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             }
             var path = await status.PickFileAsync(
             [
-                ".ps2", ".psp", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".gbc", ".nds", ".gob", ".dz",
+                ".ps2", ".psp", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".gbc", ".dat", ".nds", ".gob", ".dz",
                 ".jar"
             ]);
             return _disposed || path is null ? null : new ExploreSourceRequest(path, true);
@@ -816,9 +816,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
 
         ConvertButton.IsEnabled = !_disposed && _exportWorkflow?.IsBusy != true
-                                  && _items.Any(i => i is { IsChecked: true, IsGbcLevel: false })
+                                  && _items.Any(i => i is { IsChecked: true, IsImageOnlyLevel: false })
                                   && SelectedOutputFormat() != null;
-        ExportGlbCheckbox.IsEnabled = _items.Any(i => !i.IsGbcLevel);
+        ExportGlbCheckbox.IsEnabled = _items.Any(i => !i.IsImageOnlyLevel);
         ExportBlendCheckbox.IsEnabled = ExportGlbCheckbox.IsEnabled;
         UpdateWorldzoneExportSettingsVisibility();
         UpdateLevelObjectExportSettingsVisibility();
@@ -854,7 +854,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
 
         var hasGlb = _preview?.HasPreview == true || ModelViewer.LastGlbBytes is { Length: > 0 };
-        var checkedCount = _items.Count(i => i is { IsChecked: true, IsGbcLevel: false });
+        var checkedCount = _items.Count(i => i is { IsChecked: true, IsImageOnlyLevel: false });
         RenderPngButton.IsEnabled = available && (hasGlb || checkedCount > 0);
         Localization.Bind(RenderPngButton, ContentControl.ContentProperty, "UI.ExportRenderAsPNG");
         RenderSettingsPanel.Visibility = Visibility.Visible;
@@ -1100,7 +1100,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         {
             return;
         }
-        if (entry is not null && Level2DViewPolicy.Supports(entry.FileName) && _previewSnapshot is { } snapshot)
+        if (entry is not null && (entry.IsImageOnlyLevel || Level2DViewPolicy.Supports(entry.FileName)) && _previewSnapshot is { } snapshot)
         {
             snapshot.CancellationToken.ThrowIfCancellationRequested();
             if (entry.SourceLifetime is { } lifetime && !ReferenceEquals(lifetime.Snapshot, snapshot))
@@ -1118,7 +1118,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             await _mapPreparation.RunAsync(token =>
             {
                 token.ThrowIfCancellationRequested();
-                var source = TryCreateLevel2DSource(entry);
+                var source = TryCreateLevel2DSource(entry, token);
                 token.ThrowIfCancellationRequested();
                 return source;
             }, source =>
@@ -1145,7 +1145,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             _level2DLayer = _level2D.Layers[0];
         }
 
-        var imageOnly = entry?.IsGbcLevel == true;
+        var imageOnly = entry?.IsImageOnlyLevel == true;
         var wantTwoD = _level2D != null
                        && (imageOnly || (_userChoseTwoDimensional
                                          ?? (entry != null &&
@@ -1158,8 +1158,12 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         ApplyViewMode();
     }
 
-    private static ILevel2DSource? TryCreateLevel2DSource(MeshFileEntry? entry)
+    private static ILevel2DSource? TryCreateLevel2DSource(MeshFileEntry? entry, CancellationToken token)
     {
+        if (entry?.IsZodiacLevel == true)
+        {
+            return ZodiacLevel2DSource.Load(entry.Source, token);
+        }
         if (entry?.GbcLevelSource is { } gbc)
         {
             return gbc;
@@ -1641,7 +1645,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         {
             return;
         }
-        if (entry.IsGbcLevel)
+        if (entry.IsImageOnlyLevel)
         {
             PopulateVisibilityGroups(null);
             if (_preview != null)
@@ -1683,7 +1687,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// </summary>
     private async Task ReloadPreviewAsync(MeshFileEntry entry, bool preserveCamera)
     {
-        if (_disposed || entry.IsGbcLevel || !ReferenceEquals(_browser.SelectedEntry, entry))
+        if (_disposed || entry.IsImageOnlyLevel || !ReferenceEquals(_browser.SelectedEntry, entry))
         {
             return;
         }
@@ -1754,7 +1758,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private async Task ExportCheckedLevelsAsync()
     {
         var status = ExportStatus;
-        var entries = _items.Where(i => i is { IsChecked: true, IsGbcLevel: false }).ToList();
+        var entries = _items.Where(i => i is { IsChecked: true, IsImageOnlyLevel: false }).ToList();
         if (entries.Count == 0)
         {
             return;
@@ -1813,7 +1817,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         var size = (int)Math.Clamp(RenderSizeBox.Value, 64, LevelExportProjections.MaxLongEdge);
         var azimuth = view.Azimuth;
         var elevation = view.Elevation;
-        var checkedEntries = _items.Where(i => i is { IsChecked: true, IsGbcLevel: false }).ToList();
+        var checkedEntries = _items.Where(i => i is { IsChecked: true, IsImageOnlyLevel: false }).ToList();
         var selected = _browser.SelectedEntry;
         var overrides = !ReferenceEquals(_visibilityEntry, selected) || _visibilityOverrides.Count == 0
             ? null : new Dictionary<string, bool>(_visibilityOverrides, StringComparer.Ordinal);
@@ -1910,14 +1914,16 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         var selectedLayer = _level2DLayer;
         var selectedEntry = _browser.SelectedEntry;
 
-        if (selectedEntry is MeshFileEntry { GbcLevelSource: { } gbc } gbcEntry)
+        if (selectedEntry is MeshFileEntry { IsImageOnlyLevel: true } imageEntry)
         {
             var layer = selectedLayer;
-            var gbcStem = gbc.EntryName[..^GbcLevel2DSource.EntrySuffix.Length]
-                          + Level2DViewPolicy.LayerStemSuffix(layer);
-            var gbcTarget = await status.PickSaveFileAsync(
-                Path.GetFileName(gbcStem), "PNG image", [".png"], CancellationToken.None);
-            if (_disposed || gbcTarget == null)
+            var stemName = imageEntry.GbcLevelSource is { } gbc
+                ? gbc.EntryName[..^GbcLevel2DSource.EntrySuffix.Length]
+                : source.DisplayName;
+            var imageStem = stemName + Level2DViewPolicy.LayerStemSuffix(layer);
+            var imageTarget = await status.PickSaveFileAsync(
+                Path.GetFileName(imageStem), "PNG image", [".png"], CancellationToken.None);
+            if (_disposed || imageTarget == null)
             {
                 return;
             }
@@ -1925,16 +1931,15 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             var operation = _operationCoordinator.BeginResource("Progress.LevelExportingPng", indeterminate: true);
             try
             {
-                await Task.Run(() =>
+                var size = await Task.Run(() =>
                 {
                     lock (_mapRenderGate)
                     {
-                        operation.Token.ThrowIfCancellationRequested();
-                        GbcLevelTabOperations.ExportPng(gbcEntry, layer, gbcTarget, operation.Token);
+                        return ImageLevelExport.WritePng(imageEntry, source, layer, imageTarget, operation.Token);
                     }
                 }, operation.Token);
                 operation.TrySetSuccessStatusResource("Levels.Export.ImageWritten",
-                    gbc.Width, gbc.Height, Path.GetFileName(gbcTarget));
+                    size.Width, size.Height, Path.GetFileName(imageTarget));
             }
             catch (OperationCanceledException) when (operation.Token.IsCancellationRequested)
             {

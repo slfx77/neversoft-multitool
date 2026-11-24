@@ -26,6 +26,14 @@ public sealed class MeshScanSlicingTests
         Assert.Equal(original, facts);
     }
 
+    [Fact]
+    public void ZodiacParkArtworkIsExclusiveToLevels()
+    {
+        var park = Facts("College") with { IsZodiacLevel = true };
+        Assert.True(MeshScanSlicing.Includes(MeshScanSlice.Levels, park));
+        Assert.False(MeshScanSlicing.Includes(MeshScanSlice.Models, park));
+    }
+
     private static readonly MeshLevelFacts[] Scan =
     [
         Facts("l1a1_g.psx"), // level  (PSX _g)

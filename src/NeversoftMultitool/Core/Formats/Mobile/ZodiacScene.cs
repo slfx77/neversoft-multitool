@@ -240,14 +240,29 @@ public static class ZodiacScene
                 {
                     // Each little-endian 32-bit word contributes eight pixels,
                     // most significant nibble first, including 16-wide menu tiles.
-                    var packed = scene.Data[source + y * size / 2 + x / 8 * 4 + 3 - x % 8 / 2];
-                    var local = x % 2 == 0 ? packed >> 4 : packed & 15;
-                    pixels[tile * size * size + y * size + x] = scene.Data[remap + local];
+                    pixels[tile * size * size + y * size + x] = ReadFourBitPixel(scene, source, remap, x, y);
                 }
             }
         }
 
         return pixels;
+    }
+
+    /// <summary>Samples one original tile without expanding the cartridge's complete tile pool.</summary>
+    internal static byte ReadTilePixel(Scene scene, int tile, int x, int y)
+    {
+        var area = scene.TileSize * scene.TileSize;
+        if (tile >= scene.FourBppTileCount)
+            return scene.Data[HeaderSize + scene.FourBppTileCount * area / 2 +
+                (tile - scene.FourBppTileCount) * area + y * scene.TileSize + x];
+        var remap = scene.PaletteRemapsOffset + U16(scene.Data, scene.PaletteIdsOffset + tile * 2) * 16;
+        return ReadFourBitPixel(scene, HeaderSize + tile * area / 2, remap, x, y);
+    }
+
+    private static byte ReadFourBitPixel(Scene scene, int source, int remap, int x, int y)
+    {
+        var packed = scene.Data[source + y * scene.TileSize / 2 + x / 8 * 4 + 3 - x % 8 / 2];
+        return scene.Data[remap + (x % 2 == 0 ? packed >> 4 : packed & 15)];
     }
 
     private static Plane ReadPlane(ReadOnlySpan<byte> data, int index, int offset,

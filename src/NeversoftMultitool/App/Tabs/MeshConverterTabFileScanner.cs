@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using NeversoftMultitool.Core;
+using NeversoftMultitool.Core.Rendering.Level2d;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Archives;
@@ -147,6 +148,15 @@ internal static class MeshConverterTabFileScanner
         }
         foreach (var row in Thps3SkaterRows.ScanFolder(buckets.SkaterRosters, inputDir, sourceOwner, ct))
             results.Add(row);
+
+        foreach (var path in buckets.ZodiacArchives)
+        {
+            foreach (var member in ZodiacLevelCatalog.ReadFolderArchive(path, sourceOwner, ct))
+            {
+                results.Add(ZodiacLevelRows.Create(member, inputDir));
+            }
+            Report();
+        }
 
         foreach (var path in buckets.NdsCartridges)
         {
@@ -360,7 +370,8 @@ internal static class MeshConverterTabFileScanner
             _ = PspPakSkinRigResolver.TryRead(backend, out pspPakRigMap);
         }
 
-        var (workItems, iskinStems, skaterIdle, skaterProfile) = CollectArchiveWorkItems(backend, sourceOwner, ct);
+        var parkRows = new List<MeshFileEntry>();
+        var (workItems, iskinStems, skaterIdle, skaterProfile) = CollectArchiveWorkItems(backend, sourceOwner, parkRows, ct);
 
         var results = new ConcurrentBag<MeshFileEntry>();
         var processed = 0;
@@ -412,6 +423,7 @@ internal static class MeshConverterTabFileScanner
         });
 
         var list = RemoveNestedRwDffCopiesThatMatchRoot(results.ToList(), ct);
+        list.AddRange(parkRows);
         if (skaterProfile is not null)
             list.AddRange(Thps3SkaterRows.Read(skaterProfile, skaterProfile.EntryName, ct));
         var pieces = list.Where(row => row.IsNdsGeometry && row.Source is ArchiveAssetSource)
@@ -461,11 +473,12 @@ internal static class MeshConverterTabFileScanner
     /// </summary>
     /// <param name="root">The original borrowed root backend.</param>
     /// <param name="sourceOwner">Retains every opened child through subsequent preview and export reads.</param>
+    /// <param name="parkRows">Receives the image-based park rows from recognized Zodiac archives.</param>
     /// <param name="ct">Cancels further traversal after preserving ownership of opened children.</param>
     /// <returns>Ordered scan candidates and the complete set of precompiled-skin companion stems.</returns>
     private static (List<ArchiveScanItem> WorkItems, HashSet<string> IskinStems,
         AssetSource? SkaterIdle, AssetSource? SkaterProfile) CollectArchiveWorkItems(
-        ArchiveAssetBackend root, ExploreSourceLifetime sourceOwner, CancellationToken ct)
+        ArchiveAssetBackend root, ExploreSourceLifetime sourceOwner, List<MeshFileEntry> parkRows, CancellationToken ct)
     {
         var workItems = new List<ArchiveScanItem>();
         AssetSource? skaterIdle = null;
@@ -478,6 +491,11 @@ internal static class MeshConverterTabFileScanner
         {
             ct.ThrowIfCancellationRequested();
             var backend = pending.Dequeue();
+            if (backend.Type == ArchiveAssetType.Zodiac)
+            {
+                parkRows.AddRange(ZodiacLevelCatalog.ReadArchive(backend, ct)
+                    .Select(member => ZodiacLevelRows.Create(member, "")));
+            }
 
             foreach (var archiveEntry in backend.Entries)
             {
@@ -654,6 +672,11 @@ internal static class MeshConverterTabFileScanner
             if (Thps3SkaterRows.Classify(file, fileName) is { } roster)
             {
                 buckets.SkaterRosters.Add(roster);
+                continue;
+            }
+            if (ZodiacLevelCatalog.IsLevelArchiveName(fileName))
+            {
+                buckets.ZodiacArchives.Add(file);
                 continue;
             }
             if (EndsWith(fileName, ".gbc"))
@@ -1409,6 +1432,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> Ps2SceneFiles { get; } = [];
         public List<string> N64ModelFiles { get; } = [];
         public List<string> GbaLevelFiles { get; } = [];
+        public List<string> ZodiacArchives { get; } = [];
         public List<string> GbcFiles { get; } = [];
         public List<string> GbaModelFiles { get; } = [];
         public List<string> GbaCartridges { get; } = [];

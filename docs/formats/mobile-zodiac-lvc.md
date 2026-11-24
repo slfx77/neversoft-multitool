@@ -250,6 +250,12 @@ The command also accepts one scene LVC or its decoded bank. `--planes` emits
 each stored plane separately. These are baked two-dimensional surfaces: the
 reader does not manufacture polygon scenes, world placements or sky bindings.
 
+Open the game folder or `THSL.dat` in Levels to browse the eight parks.
+The gallery samples each park's artwork at thumbnail size. Zooming the map
+decodes the visible tiles at their original resolution. **Export image** writes
+the complete park as a PNG. The skate shop and three splash images are
+available through `zodiac-scene`.
+
 The eleven-word header consists of seven absolute byte offsets followed by
 `tilesWide`, `tilesHigh`, `fourBppTileCount`, and `totalTileCount`. The offsets
 name the tile pool, metatile table, four possible map planes and final palette.

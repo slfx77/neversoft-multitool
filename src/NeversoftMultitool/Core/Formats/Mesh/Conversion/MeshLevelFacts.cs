@@ -30,6 +30,9 @@ public readonly record struct MeshLevelFacts(
     bool IsGbcLevel = false,
     bool PsxIsKnownItemsBank = false)
 {
+    /// <summary>A park surface from the original Zodiac scene archive.</summary>
+    public bool IsZodiacLevel { get; init; }
+
     /// <summary>THAW <c>.pak.ps2</c> worldzones are levels by sub-format.</summary>
     public bool IsPakWorldzone => Ps2SubFormat == Ps2SceneSubFormat.PakWorldzone;
 }
