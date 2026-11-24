@@ -36,7 +36,9 @@ The native Windows renderer draws Alcatraz's terrain, sky and placed objects fro
 
 ## THPS3 PlayStation 2 Foundry export
 
-The retail Foundry exporter reads the geometry submitted by the game's sector and material batches. Its GLB contains 39,778 triangles and 191 embedded images. The second UV set is present on the 37,242 triangles where it contains finite coordinates. The Khronos validator reported zero errors and zero warnings. Native map rendering still needs the PS2 draw-state integration for color, depth and fog.
+The retail Foundry exporter reads the geometry submitted by the game's sector and material batches. Its GLB contains 39,778 triangles and 191 embedded images. The second UV set is present on the 37,242 triangles where it contains finite coordinates. The Khronos validator reported zero errors and zero warnings.
+
+Single-player Foundry opens with fog disabled. Its load script sets a black background and near and far clipping distances of 12 and 20,000. The engine clears the world fog flag on unload, and neither Foundry's load script nor its startup script enables it. Native display and PNG capture still need the original sector draw order, framebuffer blending and depth behavior.
 
 ## THPS3 PlayStation 2 playable profiles
 
