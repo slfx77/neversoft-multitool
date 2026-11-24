@@ -17,7 +17,7 @@ public class Ps2GsVramTests
         // symmetric for the matching PSM: every (x, y) must round-trip exactly. A skew here
         // would manifest as "ghost silhouette" scramble in framebuffer-feedback dumps even
         // when classifier FBW == TBW. THAW dump 0290 hits this case at FBW=5 PSMCT24. The
-        // PSMZ24 row covers the Z-swizzled (XOR 0x600) read/write path that the bloom
+        // PSMZ24 row covers the depth-page block order on the read/write path that the bloom
         // pyramid's Z-as-texture sample depends on.
         var vram = new Ps2GsVram();
 
@@ -300,13 +300,13 @@ public class Ps2GsVramTests
     [Fact]
     public void PsmZ32_WritesToZSwizzledAddress_DiffersFromPsmct32_AtSameCoord()
     {
-        // Regression for the THAW bloom-pyramid Z-as-texture gap. PCSX2 swizzle32Z
-        // (GSLocalMemory.h:479) reuses swizzleTables32 with blockXor=0x18 â†’ pixel-address
-        // XOR 0x18 << 6 = 0x600. Without this XOR our Z bytes land at the same VRAM word
-        // as PSMCT32 writes at the same coordinate, so games that sample the Z buffer as a
-        // PSMZ24 texture (THAW: 844 sample draws at TBP=0x1A40 PSMZ24 1024x1024) read color
-        // bytes instead of depth. This test pins down both halves: each PSM reads its own
-        // write, and neither sees the other's bytes.
+        // Regression for the THAW bloom-pyramid Z-as-texture gap. A depth page keeps its blocks in
+        // another order than a colour page (Sony's GS User's Manual v6.0, chapter 8, the PSMZ page
+        // diagrams): at (0, 0) a colour buffer uses block 0 and a depth buffer block 24. Without that
+        // order our Z bytes land at the same VRAM word as PSMCT32 writes at the same coordinate, so
+        // games that sample the Z buffer as a PSMZ24 texture (THAW: 844 sample draws at TBP=0x1A40
+        // PSMZ24 1024x1024) read color bytes instead of depth. This test pins down both halves: each
+        // PSM reads its own write, and neither sees the other's bytes.
         var vram = new Ps2GsVram();
 
         vram.WritePixel(0u, 10u, Ps2GsVram.PSMCT32, 0, 0, 0xAA, 0xBB, 0xCC, 0xDD);
@@ -325,8 +325,8 @@ public class Ps2GsVramTests
         // PSMZ24 and PSMCT24 share the alpha-mask write rule (fbmsk | 0xFF000000) but write
         // to different VRAM words after the Z swizzle is applied. The bloom-feedback pattern
         // in THAW relies on this: the game uses TBP=0x1A40 as both the colour buffer and the
-        // depth feedback target, and a write to one must not corrupt the other. The 0x18
-        // block-XOR keeps a PSMCT24 write at the bottom-left corner of one block from
+        // depth feedback target, and a write to one must not corrupt the other. The depth
+        // block order keeps a PSMCT24 write at the bottom-left corner of one block from
         // colliding with a PSMZ24 write at the same coord, so both payloads survive in the
         // same VRAM. This test uses an 8x8 region (single block) where the two address
         // spaces are guaranteed disjoint.
@@ -368,8 +368,8 @@ public class Ps2GsVramTests
     {
         // PSMZ16 / PSMZ16S writes used to be silently dropped (~71k/frame on THAW dump
         // 20260507234126). After the Z-buffer correctness sweep, WritePixel(PSMZ16, ...)
-        // stores (r | g << 8) as a raw halfword â€” PCSX2 WritePixel16Z preserves the low
-        // 16 bits of Z verbatim, no 5-bit quantization. The roundtrip via ReadRectPSMZ16
+        // stores (r | g << 8) as a raw halfword: the low 16 bits of Z are kept as given, with
+        // no 5-bit quantization. The roundtrip via ReadRectPSMZ16
         // returns the raw bytes; both halfword selectors are exercised, including the
         // odd-x upper-halfword case.
         var vram = new Ps2GsVram();
@@ -406,7 +406,7 @@ public class Ps2GsVramTests
     [InlineData(Ps2GsVram.PSMZ16S, Ps2GsVram.PSMCT16S)]
     public void PsmZ16_AtSingleCoord_DoesNotAliasPsmct16(uint zPsm, uint ctPsm)
     {
-        // The Z swizzle XOR (0x600 in word units, 24 blocks within a 32-block page)
+        // The depth block order (block 24 where a colour page has block 0, 1,536 words on)
         // must keep a PSMZ16 write at (x,y) from landing at the same VRAM halfword as a
         // PSMCT16 read at (x,y). Verified at a single coord within the first 16x8 block:
         // a single-coord write fills only block 0 (PSMCT) or block 24 (PSMZ), so cross-PSM
