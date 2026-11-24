@@ -1,5 +1,6 @@
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
+using Slfx77.Multitool.Core.Presentation;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -28,6 +29,26 @@ public static class NdsCollisionWriter
     public static void Populate(ModelDocument document, NdsCollisionFile collision)
     {
         PopulateCore(document, collision, false, CancellationToken.None);
+    }
+
+    /// <summary>Bounds of the level's solid collision faces in the same coordinates as its visual mesh.</summary>
+    internal static Bounds3? MeasureSurfaceBounds(NdsCollisionFile collision, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var minimum = new Vector3(float.PositiveInfinity);
+        var maximum = new Vector3(float.NegativeInfinity);
+        foreach (var face in collision.Faces)
+        {
+            token.ThrowIfCancellationRequested();
+            if (face.IsVolume) continue;
+            var a = ToGltf(collision.Vertices[face.V0]);
+            var b = ToGltf(collision.Vertices[face.V1]);
+            var c = ToGltf(collision.Vertices[face.V2]);
+            if (ModelDocumentGeometryAdapter.IsDegenerate(a, b, c)) continue;
+            minimum = Vector3.Min(minimum, Vector3.Min(a, Vector3.Min(b, c)));
+            maximum = Vector3.Max(maximum, Vector3.Max(a, Vector3.Max(b, c)));
+        }
+        return float.IsFinite(minimum.X) ? new Bounds3(minimum, maximum) : null;
     }
 
     /// <summary>

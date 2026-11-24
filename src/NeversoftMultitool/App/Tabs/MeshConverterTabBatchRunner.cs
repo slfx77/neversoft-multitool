@@ -303,7 +303,7 @@ internal sealed class MeshConverterTabBatchRunner(
         IReadOnlyList<MeshFileEntry> entries,
         string outputDir,
         int size,
-        float azimuth,
+        float? azimuth,
         float elevation,
         bool objectReview,
         WorldzoneTimeOfDay worldzoneTimeOfDay,
@@ -333,13 +333,13 @@ internal sealed class MeshConverterTabBatchRunner(
         string outputDir,
         string stem,
         int size,
-        float azimuth,
+        float? azimuth,
         float elevation,
         bool objectReview)
     {
         await RenderSingleAsync("Progress.MeshRenderingPng", "Status.MeshRenderFailed", "Status.MeshRenderCanceled",
             "Status.MeshPng", (token, onPublished) =>
-                RenderGlbToPngs(glbBytes, outputDir, stem, size, azimuth, elevation, objectReview, onPublished, token),
+                RenderGlbToPngs(glbBytes, outputDir, stem, size, azimuth ?? -90f, elevation, objectReview, onPublished, token),
             (operation, result) => TrySetPngSuccessStatus(operation, result, outputDir));
     }
 
@@ -399,7 +399,7 @@ internal sealed class MeshConverterTabBatchRunner(
         string outputDir,
         string stem,
         int size,
-        float azimuth,
+        float? azimuth,
         float elevation,
         bool objectReview,
         WorldzoneTimeOfDay worldzoneTimeOfDay,
@@ -434,7 +434,7 @@ internal sealed class MeshConverterTabBatchRunner(
                     throw new InvalidOperationException("The selected mesh produced no geometry.");
                 }
 
-                RenderGlbToPngs(glb, outputDir, stem, size, azimuth, elevation, objectReview, onPublished, token);
+                RenderGlbToPngs(glb, outputDir, stem, size, azimuth ?? -90f, elevation, objectReview, onPublished, token);
             }, (operation, result) => TrySetPngSuccessStatus(operation, result, outputDir));
     }
 
@@ -520,7 +520,7 @@ internal sealed class MeshConverterTabBatchRunner(
                             elevation, onPublished, cancellationToken).ConfigureAwait(false);
                         return;
                     }
-                    await MeshNativeRenderService.RenderSkaterEntryAsync(entry, directory, stem, size, azimuth ?? -90f, elevation,
+                    await MeshNativeRenderService.RenderSkaterEntryAsync(entry, directory, stem, size, azimuth, elevation,
                         objectReview, ReferenceEquals(entry, visibilityEntry) ? selectedSkaterState : null,
                         onPublished, cancellationToken).ConfigureAwait(false);
                     return;

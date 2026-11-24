@@ -1979,6 +1979,11 @@ internal static partial class CollisionOverlayResolver
         uint idA,
         NdsModelNames naming,
         CancellationToken cancellationToken = default)
+        => ReadNdsLevelCollision(container, selectedEntry, idA, naming, cancellationToken) is not null;
+
+    internal static NdsCollisionFile? ReadNdsLevelCollision(
+        IArchiveFileSystem container, ArchiveEntry selectedEntry, uint idA, NdsModelNames naming,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -1990,11 +1995,11 @@ internal static partial class CollisionOverlayResolver
                 naming,
                 cancellationToken,
                 out _,
-                out _);
+                out var collision) ? collision : null;
         }
         catch (Exception ex) when (IsOptionalCollisionFailure(ex))
         {
-            return false;
+            return null;
         }
     }
 

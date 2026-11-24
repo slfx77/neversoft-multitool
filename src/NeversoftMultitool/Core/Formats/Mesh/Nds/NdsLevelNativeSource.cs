@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Presentation;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 
@@ -6,6 +7,14 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 internal sealed record NdsLevelNativeSource(uint SetId) : ModelNativeSource(ModelSourceKind.NdsLevel)
 {
     internal Dictionary<int, NdsLevelSurface> Surfaces { get; } = [];
+    internal NdsCollisionFile? Collision { get; private set; }
+    internal Bounds3? ParkBounds { get; private set; }
+
+    internal void SetCollision(NdsCollisionFile? collision, CancellationToken token)
+    {
+        ParkBounds = collision is null ? null : NdsCollisionWriter.MeasureSurfaceBounds(collision, token);
+        Collision = collision;
+    }
 }
 
 internal readonly record struct NdsLevelSurface(NdsMaterialKey Material, bool UsesUnresolvedVertexState);

@@ -2550,7 +2550,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
 
         var size = (int)RenderSizeBox.Value;
-        var azimuth = GetRenderAzimuth() ?? -90f;
+        var azimuth = GetRenderAzimuth();
         var elevation = (float)RenderElevationBox.Value;
         var objectReview = ObjectReviewCheckbox.IsChecked == true;
 
