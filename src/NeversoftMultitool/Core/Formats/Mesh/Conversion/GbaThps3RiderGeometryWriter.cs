@@ -5,8 +5,7 @@ using NeversoftMultitool.Core.Formats.Gba;
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-///     Builds the THPS3 GBA rider as a 3D model: the rider part at the pool's
-///     frame 0 plus the deck at frame 0's deck translation, faces grouped into one
+///     Builds the THPS3 GBA rider and deck in the source pose, faces grouped into one
 ///     primitive per material byte. Every corner carries its authored texture
 ///     coordinate (6.2 fixed-point texels of the library's 64×64 page, normalised
 ///     by 256), and the page itself is now rebuilt from the ROM by
@@ -34,30 +33,34 @@ internal static class GbaThps3RiderGeometryWriter
     /// <param name="document">The retained application document receiving geometry, materials and the encoded page.</param>
     /// <param name="native">The original rider record and ROM companion retained by the caller.</param>
     /// <param name="morphTargets">Optional complete source-frame targets; null retains the static rest pose.</param>
+    /// <param name="basePose">The pose used as the origin for the supplied morph deltas.</param>
     public static void Populate(
-        ModelDocument document, GbaThps3RiderNativeSource native, GbaMorphTargets? morphTargets = null)
+        ModelDocument document, GbaThps3RiderNativeSource native, GbaMorphTargets? morphTargets = null,
+        Vector3[]? basePose = null)
     {
         var rom = native.Rom;
         var model = GbaThps3RiderModel.TryLocate(rom)
                     ?? throw new InvalidDataException("This ROM does not carry the THPS3 rider complex");
 
         var faces = GbaThps3RiderModel.ReadFaces(rom, model);
-        var pose = PoseOf(rom, model, StaticFrame);
+        var pro = native.Pro;
+        if (pro is not null)
+            faces.RemoveAll(face => !pro.DrawsFace(face));
+        var portrait = pro is null ? null : GbaSkaterPortrait.Builder.ForThps3Rider(model, faces);
+        var pose = basePose ?? PoseOf(rom, model, StaticFrame);
         var normals = morphTargets == null ? null : AverageVertexNormals(faces, pose);
 
-        // The page the rasterizer samples is composited into IWRAM at load, but it
-        // is rebuildable from the ROM: see GbaRiderTexturePage. Which part list a
-        // given character uses is chosen at runtime, so the first list is a STATED
-        // choice, not a claim about who this is. The separate part-10 bank uses
-        // the same explicit offline policy: row 0, choice 0, not runtime identity.
-        var page = GbaRiderTexturePage.TryBuildRider(
-            rom, GbaRiderTexturePage.FirstPartList, deckRow: 0, deckChoice: 0);
+        var page = pro is null
+            ? GbaRiderTexturePage.TryBuildRider(rom)
+            : GbaRiderTexturePage.TryBuildRider(rom, pro)
+              ?? throw new InvalidDataException($"The starting outfit or deck for {pro.Name} is incomplete.");
+        var name = pro?.Name ?? MeshName;
         int? pageTexture = null;
         if (page != null)
         {
             document.Textures.Add(new ModelTexture
             {
-                Name = MeshName + "_page",
+                Name = name + "_page",
                 PngBytes = ImageWriter.WritePngToMemory(
                     GbaRiderPage.Size, GbaRiderPage.Size, page.Value.ToRgba()),
                 WrapU = ModelTextureWrap.ClampToEdge,
@@ -66,7 +69,7 @@ internal static class GbaThps3RiderGeometryWriter
             pageTexture = document.Textures.Count - 1;
         }
 
-        var mesh = new ModelMesh { Name = MeshName };
+        var mesh = new ModelMesh { Name = name };
         foreach (var group in faces.GroupBy(static f => f.Material).OrderBy(static g => g.Key))
         {
             var material = group.Key;
@@ -74,12 +77,12 @@ internal static class GbaThps3RiderGeometryWriter
             document.Materials.Add(pageTexture == null
                 ? new RenderMaterial
                 {
-                    Name = $"{MeshName}_m{material:D2}_debug",
+                    Name = $"{name}_m{material:D2}_debug",
                     BaseColor = DiagnosticColour(material)
                 }
                 : new RenderMaterial
                 {
-                    Name = $"{MeshName}_m{material:D2}",
+                    Name = $"{name}_m{material:D2}",
                     TextureIndex = pageTexture.Value,
                     AlphaMode = ModelAlphaMode.Mask,
                     AlphaCutoff = 0.5f
@@ -90,7 +93,10 @@ internal static class GbaThps3RiderGeometryWriter
             var sources = morphTargets == null ? null : new List<int>();
             foreach (var face in group)
             {
-                AppendFace(vertices, indices, sources, pose, normals, face);
+                var before = vertices.Count;
+                AppendFace(vertices, indices, sources, pose, normals, face, pro is null ? null : morphTargets);
+                if (vertices.Count > before)
+                    portrait?.Record(face.Part, face.V0, face.V1, face.V2, mesh.Primitives.Count, before);
             }
 
             ModelDocumentGeometryAdapter.AddPrimitive(
@@ -98,8 +104,9 @@ internal static class GbaThps3RiderGeometryWriter
                 morphTargets: sources == null ? null : morphTargets!.ForPrimitive(sources));
         }
 
-        ModelDocumentGeometryAdapter.AddMeshNode(document, MeshName, mesh);
+        ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh);
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
+        native.Portrait = portrait?.Build();
     }
 
     /// <summary>
@@ -165,7 +172,7 @@ internal static class GbaThps3RiderGeometryWriter
 
     private static void AppendFace(
         List<ModelVertex> vertices, List<int> indices, List<int>? sources,
-        Vector3[] pose, Vector3[]? normals, GbaThps3RiderModel.Face face)
+        Vector3[] pose, Vector3[]? normals, GbaThps3RiderModel.Face face, GbaMorphTargets? targets)
     {
         if (face.V0 >= pose.Length || face.V1 >= pose.Length || face.V2 >= pose.Length)
         {
@@ -178,19 +185,22 @@ internal static class GbaThps3RiderGeometryWriter
         var faceNormal = Vector3.Cross(b - a, c - a);
         faceNormal = faceNormal.LengthSquared() < 1e-12f ? Vector3.UnitY : Vector3.Normalize(faceNormal);
 
-        var before = vertices.Count;
-        ModelDocumentGeometryAdapter.AddTriangle(vertices, indices,
-            new ModelVertex(a, normals?[face.V0] ?? faceNormal, Vector4.One, ToTexCoord(face.T0)),
-            new ModelVertex(b, normals?[face.V1] ?? faceNormal, Vector4.One, ToTexCoord(face.T1)),
-            new ModelVertex(c, normals?[face.V2] ?? faceNormal, Vector4.One, ToTexCoord(face.T2)));
-        if (sources == null || vertices.Count == before)
+        // In original clips 226 and 232 a triangle under the cheek unfolds after the first pose.
+        if (ModelDocumentGeometryAdapter.IsDegenerate(a, b, c) && (targets == null || targets.DeltasByTarget.All(d =>
+                ModelDocumentGeometryAdapter.IsDegenerate(a + d[face.V0], b + d[face.V1], c + d[face.V2]))))
         {
-            return; // a degenerate triangle the adapter dropped
+            return;
         }
-
-        sources.Add(face.V0);
-        sources.Add(face.V1);
-        sources.Add(face.V2);
+        var before = vertices.Count;
+        vertices.Add(new ModelVertex(a, normals?[face.V0] ?? faceNormal, Vector4.One, ToTexCoord(face.T0)));
+        vertices.Add(new ModelVertex(b, normals?[face.V1] ?? faceNormal, Vector4.One, ToTexCoord(face.T1)));
+        vertices.Add(new ModelVertex(c, normals?[face.V2] ?? faceNormal, Vector4.One, ToTexCoord(face.T2)));
+        indices.Add(before);
+        indices.Add(before + 1);
+        indices.Add(before + 2);
+        sources?.Add(face.V0);
+        sources?.Add(face.V1);
+        sources?.Add(face.V2);
     }
 
     // Morph deltas are keyed by base-vertex geometry, so a source vertex must

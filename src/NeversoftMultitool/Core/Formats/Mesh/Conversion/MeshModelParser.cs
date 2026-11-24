@@ -490,7 +490,8 @@ public sealed class MeshModelParser : IModelParser
         // roster or model header. A named pro must match its cartridge's roster row.
         if (record.Length == GbaDhjRiderCatalog.RecordSize)
             return GbaDhjRiderNativeSource.Parse(request, record, rom);
-        if (record.Length == GbaThps3RiderModel.DirectoryRecordSize)
+        if (record.Length == GbaThps3RiderModel.DirectoryRecordSize ||
+            (record.Length == GbaThps3ProRoster.RecordSize && GbaThps3ProRoster.IsCartridge(rom)))
         {
             return ParseGbaThps3Rider(request, record, rom);
         }
@@ -536,20 +537,26 @@ public sealed class MeshModelParser : IModelParser
     }
 
     /// <summary>
-    ///     A carved THPS3 rider: the directory record plus the ROM companion. The
-    ///     record must BE the ROM's own rider directory entry, located by content.
+    ///     A THPS3 rider directory entry or named pro from the companion cartridge.
     /// </summary>
     private static ModelDocument ParseGbaThps3Rider(MeshImportRequest request, byte[] record, byte[] rom)
     {
-        var model = GbaThps3RiderModel.TryLocate(rom)
-                    ?? throw new InvalidOperationException("The companion ROM does not carry the THPS3 rider");
-        if (!rom.AsSpan(model.DirectoryOffset, GbaThps3RiderModel.DirectoryRecordSize).SequenceEqual(record))
+        GbaThps3ProRoster.Pro? pro = null;
+        if (record.Length == GbaThps3ProRoster.RecordSize)
         {
-            throw new InvalidOperationException("The rider record does not belong to the companion ROM");
+            pro = GbaThps3ProRoster.TryResolve(rom, record)
+                  ?? throw new InvalidDataException("The skater record does not belong to this THPS3 cartridge.");
+        }
+        else
+        {
+            var model = GbaThps3RiderModel.TryLocate(rom)
+                        ?? throw new InvalidOperationException("The companion ROM does not carry the THPS3 rider");
+            if (!rom.AsSpan(model.DirectoryOffset, GbaThps3RiderModel.DirectoryRecordSize).SequenceEqual(record))
+                throw new InvalidOperationException("The rider record does not belong to the companion ROM");
         }
 
-        var native = new GbaThps3RiderNativeSource(record, rom);
-        var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.GbaModel, native);
+        var native = new GbaThps3RiderNativeSource(record, rom) { Pro = pro };
+        var document = ModelDocument.CreateNative(pro?.Name ?? request.OutputStem, ModelSourceKind.GbaModel, native);
 
         // Same fail-closed contract as the THPS2 skater: one clip per document,
         // and a request naming no exportable clip is the plain static export.

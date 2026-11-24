@@ -243,15 +243,16 @@ public static class GbaLevelCarver
                     rom.AsSpan(offset, GbaThps3LevelArt.LevelRecordStride).ToArray()));
             }
 
-            // The 3D rider: its 0x14-byte directory record (the whole complex —
-            // mesh, deck, pose bank, clip tables — resolves through the ROM
-            // companion; see GbaThps3RiderModel). THPS3 has one rider, not a
-            // roster, so there is one record.
+            // Keep the shared rider directory alongside the individual starting outfits.
             var rider = GbaThps3RiderModel.TryLocate(rom);
             if (rider != null)
             {
                 result.Add(("models/00_rider.chr.gba",
                     rom.AsSpan(rider.DirectoryOffset, GbaThps3RiderModel.DirectoryRecordSize).ToArray()));
+                foreach (var pro in GbaThps3ProRoster.Read(rom))
+                {
+                    result.Add((pro.EntryName, rom.AsSpan(pro.RecordOffset, GbaThps3ProRoster.RecordSize).ToArray()));
+                }
                 result.Add(("models/" + RomEntryName, rom));
             }
 
@@ -446,7 +447,7 @@ public static class GbaLevelCarver
         return end > start ? Encoding.ASCII.GetString(rom[start..end]) : null;
     }
 
-    private static string Slug(string name)
+    internal static string Slug(string name)
     {
         var sb = new StringBuilder(name.Length);
         foreach (var c in name.ToLowerInvariant())

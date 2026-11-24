@@ -9,8 +9,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     set and the deck's translation, the clip's tick→frame remap names one
 ///     frame per tick, and glTF expresses exactly that — the clip's distinct
 ///     poses become the mesh's targets and the tick sequence a weights track.
-///     The base mesh is the pool's frame 0, so a target is the plain difference
-///     from it; the deck moves by the difference of its per-frame translation.
+///     A named skater's base mesh is the clip's first authored pose. The generic
+///     rider starts at pool frame 0. Each target stores its difference from the base.
 ///     <para>
 ///         <b>One clip per document</b> (a weights track addresses every
 ///         target of the mesh), the same contract as the THPS2 skater. Clips are
@@ -50,7 +50,8 @@ internal static class GbaThps3RiderAnimatedWriter
         }
 
         var ticks = GbaThps3RiderModel.ClipFrames(rom, model, clips[clipIndex]);
-        var basePose = GbaThps3RiderGeometryWriter.PoseOf(rom, model, 0);
+        var firstFrame = native.Pro is null ? 0 : ticks[0];
+        var basePose = GbaThps3RiderGeometryWriter.PoseOf(rom, model, firstFrame);
 
         // Targets are keyed by POSE, not by frame: a hold reuses one target, and
         // a frame whose pose IS the base contributes none — an all-zero target
@@ -89,7 +90,7 @@ internal static class GbaThps3RiderAnimatedWriter
 
         var name = ClipName(clipIndex);
         GbaThps3RiderGeometryWriter.Populate(document, native,
-            frames.Count == 0 ? null : new GbaMorphTargets([.. frames], [.. deltas], name));
+            frames.Count == 0 ? null : new GbaMorphTargets([.. frames], [.. deltas], name), basePose);
 
         // A clip that never leaves the base pose has no motion to express.
         if (frames.Count == 0)

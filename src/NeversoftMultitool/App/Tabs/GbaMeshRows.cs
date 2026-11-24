@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gba;
@@ -9,6 +10,9 @@ namespace NeversoftMultitool;
 /// <summary>Builds model and level rows from carved GBA records and their original ROM companion.</summary>
 internal static class GbaMeshRows
 {
+    // A cartridge's carved archive lives as long as its scan. Retain only the roster names.
+    private static readonly ConditionalWeakTable<ArchiveAssetBackend, Dictionary<string, string>> Thps3Names = new();
+
     internal static IEnumerable<MeshFileEntry> ScanFolderCartridges(IEnumerable<string> paths, string folder,
         ExploreSourceLifetime owner, Action report, CancellationToken token, bool namedSkatersOnly = false)
     {
@@ -34,6 +38,7 @@ internal static class GbaMeshRows
         }
     }
 
+    // Both AT3E and AT6E use 0x44-byte named profiles; the companion selects the game.
     internal static bool IsRosterRecord(long size) =>
         size is GbaSkaterModel.CharacterRecordSize or GbaThps4ProRoster.RecordSize or GbaS3DProRoster.RecordSize
             or GbaDhjRiderCatalog.RecordSize;
@@ -54,7 +59,7 @@ internal static class GbaMeshRows
                 (MeshFileKind.GbaModel, GbaDhjRiderCatalog.RecordSize) => GbaDhjModel.GroupCount,
                 (MeshFileKind.GbaModel, GbaSkaterModel.CharacterRecordSize) => GbaSkaterModel.SubObjectCount,
                 (MeshFileKind.GbaModel, GbaThps3RiderModel.DirectoryRecordSize) => 2,
-                (MeshFileKind.GbaModel, GbaThps4ProRoster.RecordSize) => 3, // Body, head and deck.
+                (MeshFileKind.GbaModel, GbaThps4ProRoster.RecordSize) => 3, // THPS4; THPS3 has two parts.
                 (MeshFileKind.GbaModel, GbaThps4RiderModel.DirectoryRecordSize) => GbaThps4RiderModel.MaxParts,
                 (MeshFileKind.GbaModel, GbaS3DModel.HeaderSize or GbaS3DProRoster.RecordSize) => GbaS3DModel.MaxParts,
                 _ => 0
@@ -70,6 +75,12 @@ internal static class GbaMeshRows
                     using var cartridge = source.TryOpenCompanion(GbaLevelCarver.RomEntryName, 32L * 1024 * 1024);
                     if (cartridge is not null) browserName = GbaDhjRiderCatalog.ReadDisplayName(cartridge, record);
                 }
+            }
+            else if (kind == MeshFileKind.GbaModel && size == GbaThps3ProRoster.RecordSize &&
+                     IsThps3Profile(source, record, out browserName))
+            {
+                if (browserName is null) return null;
+                count = 2; // Body and deck.
             }
             else if (isCourse && GbaDhjCourseCatalog.TryGetIndex(source.EntryName, out var course))
                 browserName = GbaDhjCourseCatalog.DisplayName(course);
@@ -90,5 +101,32 @@ internal static class GbaMeshRows
         {
             return null;
         }
+    }
+
+    private static bool IsThps3Profile(AssetSource source, byte[] record, out string? name)
+    {
+        name = null;
+        if (source is ArchiveAssetSource { Backend.Type: ArchiveAssetType.Gba } carved)
+        {
+            // This archive is constructed by GbaLevelCarver. Only THPS3 has the 20-byte rider directory.
+            if (carved.Backend.FindByPath("models/00_rider.chr.gba")?.Size != GbaThps3RiderModel.DirectoryRecordSize)
+                return false;
+            var names = Thps3Names.GetValue(carved.Backend, static archive =>
+            {
+                var companion = archive.FindByPath("models/" + GbaLevelCarver.RomEntryName);
+                return companion is null ? [] : GbaThps3ProRoster.Read(archive.ReadEntryBytes(companion))
+                    .ToDictionary(pro => pro.EntryName, pro => pro.Name, StringComparer.OrdinalIgnoreCase);
+            });
+            names.TryGetValue(carved.Entry.FullName, out name);
+            return true;
+        }
+
+        using var cartridge = source.TryOpenCompanion(GbaLevelCarver.RomEntryName, 32L * 1024 * 1024);
+        Span<byte> header = stackalloc byte[0xB0];
+        if (cartridge is null || !cartridge.CanSeek || cartridge.Length < header.Length) return false;
+        cartridge.ReadExactly(header);
+        if (!GbaThps3ProRoster.IsCartridge(header)) return false;
+        name = GbaThps3ProRoster.ReadDisplayName(cartridge, record);
+        return true;
     }
 }
