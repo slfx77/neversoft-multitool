@@ -21,20 +21,25 @@ internal sealed class Thps3ProQb
             or QbTokenType.ChecksumName or QbTokenType.Comma or QbTokenType.DebugInfo)).ToArray();
         _ends = new int[_tokens.Length];
         var opens = new Stack<int>();
-        var script = false;
+        var script = -1;
         for (var i = 0; i < _tokens.Length; i++)
         {
             token.ThrowIfCancellationRequested();
             var kind = _tokens[i].Type;
             if (kind == QbTokenType.KeywordScript)
             {
-                script = true;
+                if (script >= 0) throw Bad("A script is nested inside another script.");
+                script = i;
                 if (i + 1 < _tokens.Length && _tokens[i + 1].Type == QbTokenType.Name)
                     Index(_functions, _tokens[i + 1].NameChecksum, i);
             }
-            if (script)
+            if (script >= 0)
             {
-                if (kind == QbTokenType.KeywordEndScript) script = false;
+                if (kind == QbTokenType.KeywordEndScript)
+                {
+                    _ends[script] = i;
+                    script = -1;
+                }
                 continue;
             }
             if (opens.Count == 0 && kind == QbTokenType.Name && i + 2 < _tokens.Length &&
@@ -53,7 +58,7 @@ internal sealed class Thps3ProQb
                 _ends[start] = i;
             }
         }
-        if (script || opens.Count != 0) throw Bad("A script or literal is incomplete.");
+        if (script >= 0 || opens.Count != 0) throw Bad("A script or literal is incomplete.");
     }
 
     private static void Index(Dictionary<uint, int> locations, uint key, int index)
@@ -125,7 +130,25 @@ internal sealed class Thps3ProQb
         internal Vector3 Vector => Kind == QbTokenType.Vector
             ? new Vector3(Token.FloatX, Token.FloatY, Token.FloatZ) : throw Source.Bad("Expected a vector.");
         internal bool Boolean => Integer switch { 0 => false, 1 => true, _ => throw Source.Bad("Expected zero or one.") };
-        private int Next => Kind is QbTokenType.StartArray or QbTokenType.StartStruct ? Source._ends[Index] + 1 : Index + 1;
+        private int Next => Kind is QbTokenType.StartArray or QbTokenType.StartStruct or QbTokenType.KeywordScript
+            ? Source._ends[Index] + 1 : Index + 1;
+
+        // An option can own a named inline script. Its command arguments are not fields of the enclosing option.
+        internal IEnumerable<(uint Name, ReadOnlyMemory<QbToken> Commands)> InlineScripts()
+        {
+            if (Kind != QbTokenType.StartStruct) throw Source.Bad("Expected a structure.");
+            for (var i = Index + 1; i < Source._ends[Index];)
+            {
+                var child = new Value(Source, i);
+                if (child.Kind == QbTokenType.KeywordScript)
+                {
+                    if (i + 1 >= Source._ends[i] || Source._tokens[i + 1].Type != QbTokenType.Name)
+                        throw Source.Bad("Expected a named inline script.");
+                    yield return (Source._tokens[i + 1].NameChecksum, Source._tokens.AsMemory(i + 2, Source._ends[i] - i - 2));
+                }
+                i = child.Next;
+            }
+        }
 
         internal IEnumerable<Value> Elements()
         {

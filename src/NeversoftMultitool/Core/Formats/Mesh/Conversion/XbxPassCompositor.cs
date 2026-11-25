@@ -1,3 +1,4 @@
+using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
@@ -107,9 +108,7 @@ internal static class XbxPassCompositor
             for (var k = 1; k < material.Passes.Length; k++)
             {
                 var pass = material.Passes[k];
-                if (pass.TextureChecksum == 0 ||
-                    pass.BlendMode is < 1 or > 6 ||
-                    (pass.Flags & XbxMaterialFlags.OverlayCompositingSkipMask) != 0)
+                if (!CanBakeOverlay(pass))
                 {
                     continue;
                 }
@@ -152,6 +151,9 @@ internal static class XbxPassCompositor
             canvas?.Dispose();
         }
     }
+
+    internal static bool CanBakeOverlay(XbxPass pass) => pass.TextureChecksum != 0 &&
+        pass.BlendMode is >= 1 and <= 6 && (pass.Flags & XbxMaterialFlags.OverlayCompositingSkipMask) == 0;
 
     /// <summary>
     ///     Deterministic checksum for a baked texture variant: FNV-1a over the
@@ -211,24 +213,7 @@ internal static class XbxPassCompositor
 
     private static void BlendOverlayOntoCanvas(Image<Rgba32> canvas, Image<Rgba32> overlay, XbxPass pass)
     {
-        // Pass colour modulates the overlay texel with 0.5 = neutral (the
-        // engine multiplies then doubles — material.cpp:656, render.cpp _x4
-        // with c.rgb loaded as colour/2), so the effective factor is colour×2.
-        var modulate = pass.HasColor &&
-                       (MathF.Abs(pass.Color.X - 0.5f) > 0.001f ||
-                        MathF.Abs(pass.Color.Y - 0.5f) > 0.001f ||
-                        MathF.Abs(pass.Color.Z - 0.5f) > 0.001f);
-        var factorR = modulate ? pass.Color.X * 2f : 1f;
-        var factorG = modulate ? pass.Color.Y * 2f : 1f;
-        var factorB = modulate ? pass.Color.Z * 2f : 1f;
-
-        // *_FIXED modes blend by the constant scalar; per-pixel modes by texel alpha.
-        var fixedScale = pass.BlendMode is 2 or 4 or 6 ? FixedAlphaScale(pass.FixedAlpha) : -1f;
-
-        // ADD/ADD_FIXED = +1 sign, SUBTRACT/SUB_FIXED = -1, BLEND/BLEND_FIXED = lerp.
-        var isLerp = pass.BlendMode is 5 or 6;
-        var sign = pass.BlendMode is 3 or 4 ? -1f : 1f;
-
+        var blend = new OverlayBlend(pass, FixedAlphaScale(pass.FixedAlpha));
         var ow = overlay.Width;
         var oh = overlay.Height;
         var cw = canvas.Width;
@@ -244,26 +229,38 @@ internal static class XbxPassCompositor
                 {
                     var ox = (int)((long)x * ow / cw);
                     var o = overlay[ox, oy];
-
-                    var a = fixedScale >= 0f ? fixedScale : o.A / 255f;
-                    if (a <= 0f)
-                    {
-                        continue;
-                    }
-
-                    var or = Math.Min(255f, o.R * factorR);
-                    var og = Math.Min(255f, o.G * factorG);
-                    var ob = Math.Min(255f, o.B * factorB);
-
-                    var p = row[x];
-                    row[x] = new Rgba32(
-                        BlendChannel(p.R, or, a, isLerp, sign),
-                        BlendChannel(p.G, og, a, isLerp, sign),
-                        BlendChannel(p.B, ob, a, isLerp, sign),
-                        p.A);
+                    row[x] = blend.Apply(row[x], new Vector4(o.R, o.G, o.B, o.A));
                 }
             }
         });
+    }
+
+    internal readonly struct OverlayBlend
+    {
+        private readonly Vector3 _factor;
+        private readonly float _fixedAlpha;
+        private readonly float _sign;
+        private readonly bool _lerp;
+
+        internal OverlayBlend(XbxPass pass, float fixedAlpha)
+        {
+            // Pass colour is doubled by the source shader; 0.5 is neutral.
+            var delta = Vector3.Abs(pass.Color - new Vector3(0.5f));
+            var modulate = pass.HasColor && (delta.X > 0.001f || delta.Y > 0.001f || delta.Z > 0.001f);
+            _factor = modulate ? pass.Color * 2f : Vector3.One;
+            _fixedAlpha = pass.BlendMode is 2 or 4 or 6 ? fixedAlpha : -1f;
+            _lerp = pass.BlendMode is 5 or 6;
+            _sign = pass.BlendMode is 3 or 4 ? -1f : 1f;
+        }
+
+        internal Rgba32 Apply(Rgba32 basis, Vector4 texel, float vertexAlpha = 1f)
+        {
+            var a = _fixedAlpha >= 0 ? _fixedAlpha : Math.Clamp(texel.W * vertexAlpha / 255f, 0, 1);
+            if (a == 0) return basis;
+            return new Rgba32(BlendChannel(basis.R, Math.Min(255, texel.X * _factor.X), a, _lerp, _sign),
+                BlendChannel(basis.G, Math.Min(255, texel.Y * _factor.Y), a, _lerp, _sign),
+                BlendChannel(basis.B, Math.Min(255, texel.Z * _factor.Z), a, _lerp, _sign), basis.A);
+        }
     }
 
     private static byte BlendChannel(float basis, float overlay, float a, bool isLerp, float sign)

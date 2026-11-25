@@ -19,13 +19,8 @@ using AlphaMode = SharpGLTF.Materials.AlphaMode;
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 using GltfVertex = VertexBuilder<VertexPositionNormal, HighPrecisionVertexColor1Texture1, VertexEmpty>;
-using GltfSkinnedVertex = VertexBuilder<VertexPositionNormal, HighPrecisionVertexColor1Texture1, VertexJoints4>;
 using PsxOverbrightGltfVertex = VertexBuilder<VertexPositionNormal, PsxOverbrightVertexColor1Texture1, VertexEmpty>;
-using PsxOverbrightGltfSkinnedVertex =
-    VertexBuilder<VertexPositionNormal, PsxOverbrightVertexColor1Texture1, VertexJoints4>;
 using PsxAnimatedGltfVertex = VertexBuilder<VertexPositionNormal, PsxAnimatedVertexColor1Texture1, VertexEmpty>;
-using PsxAnimatedGltfSkinnedVertex =
-    VertexBuilder<VertexPositionNormal, PsxAnimatedVertexColor1Texture1, VertexJoints4>;
 
 public sealed class GltfModelExporter : IModelExporter
 {
@@ -1031,7 +1026,8 @@ public sealed class GltfModelExporter : IModelExporter
         var triangles = 0;
         foreach (var group in GltfSkinGroups.Create(modelMesh, skeletonJoints))
         {
-            triangles += AddSkinGroup(scene, group.Mesh, materials, group.Joints);
+            foreach (var layout in RigidUvLayout.GetRuns(group.Mesh))
+                triangles += AddSkinGroup(scene, layout, materials, group.Joints);
         }
         return triangles;
     }
@@ -1039,34 +1035,42 @@ public sealed class GltfModelExporter : IModelExporter
     private static int AddSkinGroup(SceneBuilder scene, ModelMesh modelMesh, IReadOnlyList<MaterialBuilder> materials,
         (NodeBuilder Node, Matrix4x4 InverseBindMatrix)[] joints)
     {
+        var hasSecondary = modelMesh.Primitives[0].SecondaryTexCoords is not null;
         if (HasTextureWibble(modelMesh))
         {
-            return AddPsxAnimatedSkinnedMesh(scene, modelMesh, materials, joints);
-        }
+            if (hasSecondary)
+                throw new InvalidDataException($"Mesh '{modelMesh.Name}' assigns both PS1 wibble and source UVs to TEXCOORD_1.");
 
+            return Write<PsxAnimatedVertexColor1Texture1>(static (p, i) => new(p.Vertices[i]), true);
+        }
         if (HasPsxPacketColor(modelMesh) || HasOutOfRangeVertexColor(modelMesh) || HasColourPulse(modelMesh))
         {
-            return AddPsxOverbrightSkinnedMesh(scene, modelMesh, materials, joints);
+            return hasSecondary
+                ? Write<PsxOverbrightVertexColor1Texture2>(static (p, i) => new(p.Vertices[i], p.SecondaryTexCoords![i]), true)
+                : Write<PsxOverbrightVertexColor1Texture1>(static (p, i) => new(p.Vertices[i]), true);
         }
 
-        var mesh = new GltfSkinnedMeshBuilder<HighPrecisionVertexColor1Texture1>(modelMesh.Name);
-        var totalTriangles = 0;
-        foreach (var primitive in modelMesh.Primitives)
+        return hasSecondary
+            ? Write<HighPrecisionVertexColor1Texture2>(RigidUvLayout.MakeMaterial<HighPrecisionVertexColor1Texture2>)
+            : Write<HighPrecisionVertexColor1Texture1>(RigidUvLayout.MakeMaterial<HighPrecisionVertexColor1Texture1>);
+
+        int Write<TMaterial>(Func<ModelPrimitive, int, TMaterial> makeMaterial, bool psxCarriers = false)
+            where TMaterial : struct, IVertexMaterial
         {
-            if (primitive.Skin is { } skin)
+            var mesh = new GltfSkinnedMeshBuilder<TMaterial>(modelMesh.Name);
+            var triangles = 0;
+            foreach (var primitive in modelMesh.Primitives)
             {
-                var material = ResolveMaterial(primitive, materials);
-                var prim = mesh.UsePrimitive(material);
-                totalTriangles += AddSkinnedTriangles(mesh, prim, primitive, skin);
+                var target = mesh.UsePrimitive(ResolveMaterial(primitive, materials));
+                ValidateCompleteTriangleIndices(primitive);
+                triangles += GltfSkinnedTriangles.Add(mesh, target, primitive, makeMaterial);
             }
+            if (psxCarriers)
+                ApplyMeshExtras(mesh, modelMesh, true);
+            if (triangles > 0)
+                scene.AddSkinnedMesh(mesh, joints);
+            return triangles;
         }
-
-        if (totalTriangles > 0)
-        {
-            scene.AddSkinnedMesh(mesh, joints);
-        }
-
-        return totalTriangles;
     }
 
     private static int AddPsxAnimatedRigidMesh(
@@ -1092,35 +1096,6 @@ public sealed class GltfModelExporter : IModelExporter
         return totalTriangles;
     }
 
-    private static int AddPsxAnimatedSkinnedMesh(
-        SceneBuilder scene,
-        ModelMesh modelMesh,
-        IReadOnlyList<MaterialBuilder> materials,
-        (NodeBuilder Node, Matrix4x4 InverseBindMatrix)[] joints)
-    {
-        var mesh = new GltfSkinnedMeshBuilder<PsxAnimatedVertexColor1Texture1>(modelMesh.Name);
-        var totalTriangles = 0;
-        foreach (var primitive in modelMesh.Primitives)
-        {
-            if (primitive.Skin is not { } skin)
-            {
-                continue;
-            }
-
-            var material = ResolveMaterial(primitive, materials);
-            var prim = mesh.UsePrimitive(material);
-            totalTriangles += AddPsxAnimatedSkinnedTriangles(mesh, prim, primitive, skin);
-        }
-
-        ApplyMeshExtras(mesh, modelMesh, true);
-        if (totalTriangles > 0)
-        {
-            scene.AddSkinnedMesh(mesh, joints);
-        }
-
-        return totalTriangles;
-    }
-
     private static int AddPsxOverbrightRigidMesh(
         SceneBuilder scene,
         ModelMesh modelMesh,
@@ -1139,35 +1114,6 @@ public sealed class GltfModelExporter : IModelExporter
 
         ApplyMeshExtras(mesh, modelMesh, true);
         scene.AddRigidMesh(mesh, worldTransform);
-        return totalTriangles;
-    }
-
-    private static int AddPsxOverbrightSkinnedMesh(
-        SceneBuilder scene,
-        ModelMesh modelMesh,
-        IReadOnlyList<MaterialBuilder> materials,
-        (NodeBuilder Node, Matrix4x4 InverseBindMatrix)[] joints)
-    {
-        var mesh = new GltfSkinnedMeshBuilder<PsxOverbrightVertexColor1Texture1>(modelMesh.Name);
-        var totalTriangles = 0;
-        foreach (var primitive in modelMesh.Primitives)
-        {
-            if (primitive.Skin is not { } skin)
-            {
-                continue;
-            }
-
-            var material = ResolveMaterial(primitive, materials);
-            var prim = mesh.UsePrimitive(material);
-            totalTriangles += AddPsxOverbrightSkinnedTriangles(mesh, prim, primitive, skin);
-        }
-
-        ApplyMeshExtras(mesh, modelMesh, true);
-        if (totalTriangles > 0)
-        {
-            scene.AddSkinnedMesh(mesh, joints);
-        }
-
         return totalTriangles;
     }
 
@@ -1591,128 +1537,6 @@ public sealed class GltfModelExporter : IModelExporter
             new PsxOverbrightVertexColor1Texture1(vertex));
     }
 
-    private static int AddSkinnedTriangles(
-        GltfSkinnedMeshBuilder<HighPrecisionVertexColor1Texture1> mesh,
-        PrimitiveBuilder<MaterialBuilder, VertexPositionNormal, HighPrecisionVertexColor1Texture1, VertexJoints4> prim,
-        ModelPrimitive primitive,
-        ModelSkinBinding skin)
-    {
-        ValidateCompleteTriangleIndices(primitive);
-        var triangles = 0;
-        for (var i = 0; i + 2 < primitive.Indices.Length; i += 3)
-        {
-            var ia = primitive.Indices[i];
-            var ib = primitive.Indices[i + 1];
-            var ic = primitive.Indices[i + 2];
-            if ((uint)ia >= (uint)primitive.Vertices.Length ||
-                (uint)ib >= (uint)primitive.Vertices.Length ||
-                (uint)ic >= (uint)primitive.Vertices.Length)
-            {
-                continue;
-            }
-
-            if (mesh.AddSkinnedTriangle(prim,
-                    MakeSkinnedVertex(primitive.Vertices[ia], skin.Influences[ia]),
-                    MakeSkinnedVertex(primitive.Vertices[ib], skin.Influences[ib]),
-                    MakeSkinnedVertex(primitive.Vertices[ic], skin.Influences[ic])))
-            {
-                triangles++;
-            }
-        }
-
-        return triangles;
-    }
-
-    private static GltfSkinnedVertex MakeSkinnedVertex(ModelVertex vertex, ModelBoneInfluences influences)
-    {
-        return new GltfSkinnedVertex(
-            new VertexPositionNormal(vertex.Position, vertex.Normal),
-            new HighPrecisionVertexColor1Texture1(vertex.Color, vertex.TexCoord),
-            new VertexJoints4(
-                (influences.Joint0, influences.Weight0),
-                (influences.Joint1, influences.Weight1),
-                (influences.Joint2, influences.Weight2),
-                (influences.Joint3, influences.Weight3)));
-    }
-
-    private static int AddPsxAnimatedSkinnedTriangles(
-        GltfSkinnedMeshBuilder<PsxAnimatedVertexColor1Texture1> mesh,
-        PrimitiveBuilder<MaterialBuilder, VertexPositionNormal, PsxAnimatedVertexColor1Texture1, VertexJoints4> prim,
-        ModelPrimitive primitive,
-        ModelSkinBinding skin)
-    {
-        ValidateCompleteTriangleIndices(primitive);
-        var triangles = 0;
-        for (var i = 0; i + 2 < primitive.Indices.Length; i += 3)
-        {
-            var ia = primitive.Indices[i];
-            var ib = primitive.Indices[i + 1];
-            var ic = primitive.Indices[i + 2];
-            if ((uint)ia >= (uint)primitive.Vertices.Length ||
-                (uint)ib >= (uint)primitive.Vertices.Length ||
-                (uint)ic >= (uint)primitive.Vertices.Length)
-            {
-                continue;
-            }
-
-            if (mesh.AddSkinnedTriangle(prim,
-                    MakePsxAnimatedSkinnedVertex(primitive.Vertices[ia], skin.Influences[ia]),
-                    MakePsxAnimatedSkinnedVertex(primitive.Vertices[ib], skin.Influences[ib]),
-                    MakePsxAnimatedSkinnedVertex(primitive.Vertices[ic], skin.Influences[ic])))
-            {
-                triangles++;
-            }
-        }
-
-        return triangles;
-    }
-
-    private static PsxAnimatedGltfSkinnedVertex MakePsxAnimatedSkinnedVertex(
-        ModelVertex vertex,
-        ModelBoneInfluences influences)
-    {
-        return new PsxAnimatedGltfSkinnedVertex(
-            new VertexPositionNormal(vertex.Position, vertex.Normal),
-            new PsxAnimatedVertexColor1Texture1(vertex),
-            new VertexJoints4(
-                (influences.Joint0, influences.Weight0),
-                (influences.Joint1, influences.Weight1),
-                (influences.Joint2, influences.Weight2),
-                (influences.Joint3, influences.Weight3)));
-    }
-
-    private static int AddPsxOverbrightSkinnedTriangles(
-        GltfSkinnedMeshBuilder<PsxOverbrightVertexColor1Texture1> mesh,
-        PrimitiveBuilder<MaterialBuilder, VertexPositionNormal, PsxOverbrightVertexColor1Texture1, VertexJoints4> prim,
-        ModelPrimitive primitive,
-        ModelSkinBinding skin)
-    {
-        ValidateCompleteTriangleIndices(primitive);
-        var triangles = 0;
-        for (var i = 0; i + 2 < primitive.Indices.Length; i += 3)
-        {
-            var ia = primitive.Indices[i];
-            var ib = primitive.Indices[i + 1];
-            var ic = primitive.Indices[i + 2];
-            if ((uint)ia >= (uint)primitive.Vertices.Length ||
-                (uint)ib >= (uint)primitive.Vertices.Length ||
-                (uint)ic >= (uint)primitive.Vertices.Length)
-            {
-                continue;
-            }
-
-            if (mesh.AddSkinnedTriangle(prim,
-                    MakePsxOverbrightSkinnedVertex(primitive.Vertices[ia], skin.Influences[ia]),
-                    MakePsxOverbrightSkinnedVertex(primitive.Vertices[ib], skin.Influences[ib]),
-                    MakePsxOverbrightSkinnedVertex(primitive.Vertices[ic], skin.Influences[ic])))
-            {
-                triangles++;
-            }
-        }
-
-        return triangles;
-    }
-
     private static void ValidateCompleteTriangleIndices(ModelPrimitive primitive)
     {
         if (primitive.Indices.Length % 3 != 0)
@@ -1721,19 +1545,5 @@ public sealed class GltfModelExporter : IModelExporter
                 $"Mesh primitive '{primitive.Name}' has {primitive.Indices.Length} indices; " +
                 "triangle indices must contain complete triples.");
         }
-    }
-
-    private static PsxOverbrightGltfSkinnedVertex MakePsxOverbrightSkinnedVertex(
-        ModelVertex vertex,
-        ModelBoneInfluences influences)
-    {
-        return new PsxOverbrightGltfSkinnedVertex(
-            new VertexPositionNormal(vertex.Position, vertex.Normal),
-            new PsxOverbrightVertexColor1Texture1(vertex),
-            new VertexJoints4(
-                (influences.Joint0, influences.Weight0),
-                (influences.Joint1, influences.Weight1),
-                (influences.Joint2, influences.Weight2),
-                (influences.Joint3, influences.Weight3)));
     }
 }

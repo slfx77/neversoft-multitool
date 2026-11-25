@@ -18,6 +18,7 @@ public sealed class Thps4PcDaisyShopTests(TestPaths paths)
         var catalog = Thps4PcSkaterCatalog.Find(FindInstall(), token);
         Assert.NotNull(catalog);
         var daisy = Assert.Single(catalog.Entries, entry => entry.Id == "jenna");
+        Assert.True(daisy.Flipped);
         Assert.Equal("Daisy", daisy.DisplayName);
         Assert.Equal("Idle_JennaPose1", daisy.IdleName);
         Assert.Null(daisy.DeckImagePath);
@@ -32,11 +33,11 @@ public sealed class Thps4PcDaisyShopTests(TestPaths paths)
         foreach (var time in new[] { 0f, .5f })
         {
             evaluator.EvaluateClip(pose, 0, time, token);
-            // Evaluated independently from the retail skeleton, default pose, idle DAT and scaling.qb.
+            // The stock script mirrors this idle. Use human.ske's opposite tracks on the original bind.
             CheckPoint(pose, "torso", 0xE94D4646, new(5.125f, 53.375f, 2.4375f),
-                time == 0 ? new(3.621570f, 54.982586f, 8.598232f) : new(3.653984f, 54.959760f, 8.639158f));
+                time == 0 ? new(5.186373f, 51.502157f, 9.405303f) : new(5.152092f, 51.472593f, 9.437465f));
             CheckPoint(pose, "board", 0x8A57D773, new(1.4375f, 2.625f, 10.4375f),
-                time == 0 ? new(-10.855233f, 24.662588f, 14.757954f) : new(-10.896706f, 24.626997f, 14.757864f));
+                time == 0 ? new(10.718658f, 25.015148f, 11.485335f) : new(10.760115f, 24.979545f, 11.485244f));
         }
     }
 

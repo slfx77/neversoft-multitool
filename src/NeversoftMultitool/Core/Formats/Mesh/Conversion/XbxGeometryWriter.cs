@@ -16,8 +16,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </summary>
 internal static class XbxGeometryWriter
 {
-    private const string OpaqueAlphaMode = "OPAQUE";
-
     public static void PopulateXbxScene(
         ModelDocument document,
         ParsedXbxScene scene,
@@ -59,7 +57,8 @@ internal static class XbxGeometryWriter
         Thps4PcSkinAnimation.ValidateVertices(scene, rig.Bones.Count, token);
         var materialStart = MeshModelParser.AppendXbxMaterials(document, scene, prefix);
         var previousTriangles = document.TriangleCount;
-        AppendGeometry(document, scene, textureProvider, 1f, 0, materialStart, prefix, null, prefix, inverseBindMatrices);
+        var outfit = new Thps4PcOutfitDraws(scene, textureProvider, token);
+        AppendGeometry(document, scene, textureProvider, 1f, 0, materialStart, prefix, null, prefix, inverseBindMatrices, outfit);
         if (document.TriangleCount == previousTriangles)
             throw new InvalidDataException($"The THPS4 Windows skater part '{prefix}' contains no bound triangles.");
     }
@@ -67,7 +66,7 @@ internal static class XbxGeometryWriter
     private static void AppendGeometry(ModelDocument document, ParsedXbxScene scene,
         MeshChecksumTextureResolver? textureProvider, float coordinateScale, int? skeletonIndex,
         int materialStartIndex, string prefix, NativeRenderMetadata? primitiveMetadata, string? textureNamePrefix,
-        Matrix4x4[]? inverseBindMatrices = null)
+        Matrix4x4[]? inverseBindMatrices = null, Thps4PcOutfitDraws? shop = null)
     {
         var materialMap = new Dictionary<uint, int>();
         for (var i = 0;
@@ -76,12 +75,15 @@ internal static class XbxGeometryWriter
         {
             var documentMaterialIndex = materialStartIndex + i;
             materialMap[scene.Materials[i].Checksum] = documentMaterialIndex;
-            ApplyXbxMaterial(
-                document,
-                document.Materials[documentMaterialIndex],
-                scene.Materials[i],
-                textureProvider,
-                textureNamePrefix);
+            if (shop is null)
+            {
+                XbxSceneMaterials.Apply(document, document.Materials[documentMaterialIndex], scene.Materials[i],
+                    textureProvider, textureNamePrefix);
+            }
+            else
+            {
+                shop.ApplyMaterial(document, scene.Materials[i], documentMaterialIndex, prefix);
+            }
         }
 
         var hierarchyTransforms = ResolveHierarchyTransforms(scene, coordinateScale);
@@ -92,7 +94,7 @@ internal static class XbxGeometryWriter
             var rigidMesh = sector.RigidTransform.HasValue ? new ModelMesh { Name = sectorName } : null;
             Matrix4x4? hierarchyPlacement = hierarchyTransforms.TryGetValue(sector.BoneIndex, out var resolved)
                 ? resolved : null;
-            foreach (var xbxMesh in sector.Meshes)
+            foreach (var (xbxMesh, overrideIndex) in Thps4PcOutfitDraws.Enumerate(sector.Meshes, shop))
             {
                 if (xbxMesh.Vertices.Length < 3 || xbxMesh.FaceIndices.Length < 3)
                 {
@@ -108,6 +110,7 @@ internal static class XbxGeometryWriter
                     });
                 }
 
+                materialIndex = overrideIndex ?? materialIndex;
                 var mesh = rigidMesh ?? new ModelMesh { Name = sectorName };
                 var vertices = new List<ModelVertex>();
                 var indices = new List<int>();
@@ -117,7 +120,9 @@ internal static class XbxGeometryWriter
                 var reverseWinding = document.Materials[materialIndex].NativeMetadata
                     .OfType<PspGeMaterialRenderMetadata>()
                     .Any(static metadata => metadata.State is { CullEnable: 1, CullMode: 1 });
-                AddXbxTriangles(vertices, indices, influences, xbxMesh, coordinateScale, reverseWinding);
+                var secondaryUvs = shop is not null && xbxMesh.ExtraTexCoords.Length > 0
+                    ? new List<Vector2>() : null;
+                AddXbxTriangles(vertices, indices, influences, xbxMesh, coordinateScale, reverseWinding, secondaryUvs);
 
                 var skin = influences is { Count: > 0 }
                     ? new ModelSkinBinding
@@ -128,7 +133,7 @@ internal static class XbxGeometryWriter
                     }
                     : null;
                 var primitive = ModelDocumentGeometryAdapter.AddPrimitive(
-                    mesh, "triangles", materialIndex, vertices, indices, skin);
+                    mesh, "triangles", materialIndex, vertices, indices, skin, secondaryTexCoords: secondaryUvs?.ToArray());
                 if (primitive != null && primitiveMetadata != null)
                 {
                     primitive.NativeMetadata.Add(primitiveMetadata);
@@ -200,223 +205,13 @@ internal static class XbxGeometryWriter
         return worldByBone;
     }
 
-    private static void ApplyXbxMaterial(
-        ModelDocument document,
-        RenderMaterial renderMaterial,
-        XbxMaterial material,
-        MeshChecksumTextureResolver? textureProvider,
-        string? textureNamePrefix)
-    {
-        if (material.PspGe is { } psp)
-        {
-            ApplyPspGeMaterial(document, renderMaterial, material, psp, textureProvider, textureNamePrefix);
-            return;
-        }
-
-        if (material.ThawXenV3 != null)
-        {
-            // +0x0D is the only v3 header render flag independently matched
-            // against the Windows twin. Keep the legacy material defaults out
-            // of this exact profile.
-            renderMaterial.DoubleSided = !material.SingleSided;
-            RegisterPass0Texture(
-                document,
-                renderMaterial,
-                material,
-                textureProvider,
-                textureNamePrefix);
-            return;
-        }
-
-        var (textureAlphaMode, bakeApplied) =
-            RegisterPass0Texture(document, renderMaterial, material, textureProvider, textureNamePrefix);
-
-        // Pass-0 blend mode — not the texture's alpha histogram — decides
-        // framebuffer blending: the engine alpha-BLENDS hair/overlay cards
-        // (vBLEND_MODE_ADD..BLEND_FIXED = 1..6, DrawOrder-sorted, with
-        // AlphaCutoff usually 1 just to kill a==0 texels). Classifying those
-        // bimodal textures as MASK@cutoff-1/255 rendered every fringe texel
-        // fully opaque WITH depth-write → hair-card z-fighting (billyjoe,
-        // boone). Sorted alone never forces BLEND. A baked ADD/SUBTRACT texture
-        // (modes 1-4) always framebuffer-blends, even when the SOURCE image was
-        // opaque — the bake moved the blend strength into its alpha channel.
-        var firstBlendMode = material.Passes.Length > 0 ? material.Passes[0].BlendMode : 0;
-        var framebufferBlends = firstBlendMode is >= 1 and <= 6;
-        if (framebufferBlends && (textureAlphaMode != OpaqueAlphaMode || bakeApplied))
-        {
-            renderMaterial.AlphaMode = ModelAlphaMode.Blend;
-        }
-        else if (textureAlphaMode == "MASK" ||
-                 (material.AlphaCutoff >= 1 && textureAlphaMode != OpaqueAlphaMode))
-        {
-            // Opaque framebuffer write + D3D alpha test (ALPHAREF 0-255, GEQUAL).
-            renderMaterial.AlphaMode = ModelAlphaMode.Mask;
-            renderMaterial.AlphaCutoff = material.AlphaCutoff >= 1
-                ? material.AlphaCutoff / 255f
-                : 0.5f;
-        }
-    }
-
-    private static void ApplyPspGeMaterial(
-        ModelDocument document,
-        RenderMaterial renderMaterial,
-        XbxMaterial material,
-        PspGeMaterialInfo state,
-        MeshChecksumTextureResolver? textureProvider,
-        string? textureNamePrefix)
-    {
-        renderMaterial.DoubleSided = state.CullEnable != 1 || state.CullMode is not (0 or 1);
-        // A GE alpha-test reference does nothing while command 0x22 disables
-        // the test. Do not let an image histogram or Xbox pass defaults turn
-        // these authored opaque draws into MASK/BLEND materials.
-        if (state is { AlphaBlendEnable: 1, Blend: 0x32 })
-        {
-            renderMaterial.AlphaMode = ModelAlphaMode.Blend;
-        }
-        else if (state is { AlphaBlendEnable: 0, AlphaTestEnable: 1 }
-                                             && PspGeMaterialRenderMetadata.IsPortableAlphaTest(state.AlphaTest))
-        {
-            renderMaterial.AlphaMode = ModelAlphaMode.Mask;
-            renderMaterial.AlphaCutoff = ((state.AlphaTest!.Value >> 8) & 0xFF) / 255f;
-        }
-
-        var textureChecksum = material.Passes.Length > 0 ? material.Passes[0].TextureChecksum : (uint?)null;
-        var metadata = new PspGeMaterialRenderMetadata(material.Checksum, textureChecksum, state);
-        if (textureChecksum is > 0 && textureProvider?.Invoke(textureChecksum.Value) is { Length: > 0 } png)
-        {
-            // Raw embedded pixels: no Xbox overlay compositor, framebuffer
-            // blend bake, alpha scaling, or RGB-double texture modification.
-            var textureIndex = ModelDocumentGeometryAdapter.AddTexture(
-                document,
-                (textureNamePrefix ?? string.Empty) + $"psp_tex_{textureChecksum.Value:X8}",
-                png,
-                textureChecksum,
-                (state.TextureWrap.GetValueOrDefault() & 1) != 0
-                    ? ModelTextureWrap.ClampToEdge
-                    : ModelTextureWrap.Repeat,
-                (state.TextureWrap.GetValueOrDefault() & 0x100) != 0
-                    ? ModelTextureWrap.ClampToEdge
-                    : ModelTextureWrap.Repeat,
-                true,
-                distinguishChecksumVariantsByName: textureNamePrefix != null);
-            metadata = metadata with { BaseTextureDecoded = true };
-            if (state is { TextureEnable: 1, MapMode: { } mapMode } && (mapMode & 3) == 0
-                && !metadata.TextureFunctionUnapplied)
-            {
-                renderMaterial.TextureIndex = textureIndex;
-                metadata = metadata with { BaseTextureBound = true };
-            }
-        }
-
-        // Standalone writer callers need the same metadata as MeshModelParser.
-        var metadataIndex = renderMaterial.NativeMetadata.FindIndex(static item => item is PspGeMaterialRenderMetadata);
-        if (metadataIndex < 0)
-        {
-            renderMaterial.NativeMetadata.Add(metadata);
-        }
-        else
-        {
-            renderMaterial.NativeMetadata[metadataIndex] = metadata;
-        }
-    }
-
-    /// <summary>
-    ///     Resolves, bakes, and registers the material's document texture.
-    ///     Returns the RAW pass-0 image's alpha classification (so the caller's
-    ///     Blend/MASK decisions stay byte-identical to the pre-bake behaviour)
-    ///     and whether a pass-0 ADD/SUBTRACT framebuffer bake was applied.
-    /// </summary>
-    private static (string TextureAlphaMode, bool BakeApplied) RegisterPass0Texture(
-        ModelDocument document,
-        RenderMaterial renderMaterial,
-        XbxMaterial material,
-        MeshChecksumTextureResolver? textureProvider,
-        string? textureNamePrefix)
-    {
-        if (textureProvider == null || material.Passes.Length == 0)
-        {
-            return (OpaqueAlphaMode, false);
-        }
-
-        var pass = material.Passes[0];
-        if (pass.TextureChecksum == 0)
-        {
-            return (OpaqueAlphaMode, false);
-        }
-
-        var pngBytes = textureProvider(pass.TextureChecksum);
-        if (pngBytes == null)
-        {
-            return (OpaqueAlphaMode, false);
-        }
-
-        var textureAlphaMode = Ps2GeomDestinationAlphaSynthesis.ClassifyTextureAlphaMode(pngBytes);
-
-        // Bake what glTF cannot express: composite pass-k overlays (in-shader
-        // ADD/SUB/LERP layers — tattoos, detail maps) onto the pass-0 image,
-        // then convert a pass-0 ADD/SUBTRACT framebuffer blend into the
-        // portable alpha approximation.
-        var finalPng = pngBytes;
-        var composited = 0;
-        if (material.Passes.Length > 1 && material.ThawXenV3 == null)
-        {
-            (finalPng, composited) = XbxPassCompositor.CompositeOverlays(material, finalPng, textureProvider);
-        }
-
-        var bakeApplied = material.ThawXenV3 == null
-                          && XbxPassCompositor.IsFramebufferBakeMode(pass.BlendMode);
-        if (bakeApplied)
-        {
-            finalPng = XbxPassCompositor.ApplyFramebufferBlendBake(finalPng, pass.BlendMode, pass.FixedAlpha);
-            MarkBakedRecipe(renderMaterial, pass.BlendMode is 1 or 2 ? "additive" : "subtractive");
-        }
-
-        // Baked variants register under a synthetic checksum + name suffix so a
-        // plain material sharing the same source texture keeps the pristine
-        // copy (the PSX per-ABR-rate precedent).
-        var checksum = composited > 0 || bakeApplied
-            ? XbxPassCompositor.CreateSyntheticTextureChecksum(material)
-            : pass.TextureChecksum;
-        var name = (textureNamePrefix ?? string.Empty) +
-                   ModelDocumentGeometryAdapter.ResolveQbName(pass.TextureChecksum,
-                       $"tex_{pass.TextureChecksum:X8}") +
-                   XbxPassCompositor.TextureNameSuffix(pass.BlendMode, composited);
-        renderMaterial.TextureIndex ??= ModelDocumentGeometryAdapter.AddTexture(
-            document,
-            name,
-            finalPng,
-            checksum,
-            pass.UAddressing == 3 ? ModelTextureWrap.ClampToEdge : ModelTextureWrap.Repeat,
-            pass.VAddressing == 3 ? ModelTextureWrap.ClampToEdge : ModelTextureWrap.Repeat,
-            true,
-            distinguishChecksumVariantsByName: textureNamePrefix != null);
-
-        return (textureAlphaMode, bakeApplied);
-    }
-
-    /// <summary>
-    ///     Records the baked shader recipe on the material's
-    ///     <see cref="XbxMaterialRenderMetadata" /> so the Blender importer's
-    ///     xbx_material branch can pick the matching Eevee recipe.
-    /// </summary>
-    private static void MarkBakedRecipe(RenderMaterial renderMaterial, string recipe)
-    {
-        for (var i = 0; i < renderMaterial.NativeMetadata.Count; i++)
-        {
-            if (renderMaterial.NativeMetadata[i] is XbxMaterialRenderMetadata xbxMeta)
-            {
-                renderMaterial.NativeMetadata[i] = xbxMeta with { BakedRecipe = recipe };
-            }
-        }
-    }
-
     private static void AddXbxTriangles(
         List<ModelVertex> vertices,
         List<int> indices,
         List<ModelBoneInfluences>? influences,
         XbxMesh mesh,
         float coordinateScale,
-        bool reverseWinding)
+        bool reverseWinding, List<Vector2>? secondaryUvs)
     {
         foreach (var (i0, i1, i2) in EnumerateTriangleIndices(mesh))
         {
@@ -425,10 +220,11 @@ internal static class XbxGeometryWriter
             // Reverse after strip alternation, carrying every vertex channel
             // and skin influence with its corner. Never alter disabled draws.
             var source0 = mesh.Vertices[i0];
-            var source1 = mesh.Vertices[reverseWinding ? i2 : i1];
-            var source2 = mesh.Vertices[reverseWinding ? i1 : i2];
-            if (influences != null
-                && ModelDocumentGeometryAdapter.IsDegenerate(
+            var second = reverseWinding ? i2 : i1;
+            var third = reverseWinding ? i1 : i2;
+            var source1 = mesh.Vertices[second];
+            var source2 = mesh.Vertices[third];
+            if (ModelDocumentGeometryAdapter.IsDegenerate(
                     source0.Position,
                     source1.Position,
                     source2.Position))
@@ -436,6 +232,13 @@ internal static class XbxGeometryWriter
                 continue;
             }
 
+            if (secondaryUvs is not null)
+            {
+                var uv1 = mesh.ExtraTexCoords[0];
+                secondaryUvs.Add(uv1[i0]);
+                secondaryUvs.Add(uv1[second]);
+                secondaryUvs.Add(uv1[third]);
+            }
             var v0 = MakeXbxVertex(source0, coordinateScale);
             var v1 = MakeXbxVertex(source1, coordinateScale);
             var v2 = MakeXbxVertex(source2, coordinateScale);
@@ -454,7 +257,7 @@ internal static class XbxGeometryWriter
         }
     }
 
-    private static IEnumerable<(int I0, int I1, int I2)> EnumerateTriangleIndices(XbxMesh mesh)
+    internal static IEnumerable<(int I0, int I1, int I2)> EnumerateTriangleIndices(XbxMesh mesh)
     {
         if (mesh.IsPreTriangulated)
         {

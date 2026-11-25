@@ -21,7 +21,10 @@ internal static class Thps4PcSkaterModel
         var defaultPose = ReadCharacterAnimation(entry.DefaultPosePath, table, skeleton.Bones.Length);
         var rig = Ps2SkeletonDefaultPose.EnrichWithDefaultPose(skeleton, defaultPose);
         if (!rig.HasThps4PcDefaultPose)
+        {
             throw new InvalidDataException("The THPS4 Windows shop appearance requires its V1 character rig and default pose.");
+        }
+
         var idle = ReadCharacterAnimation(entry.IdlePath, table, rig.Bones.Length);
 
         var document = new ModelDocument { Name = entry.DisplayName, SourceKind = ModelSourceKind.XbxScene };
@@ -33,21 +36,26 @@ internal static class Thps4PcSkaterModel
         {
             var slot = part.Slot switch
             {
-                "skater_f_torso" => "torso",
-                "skater_f_legs" => "legs",
+                "skater_m_head" or "skater_f_head" => "head",
+                "skater_m_torso" or "skater_f_torso" => "torso",
+                "skater_m_legs" or "skater_f_legs" => "legs",
                 _ => part.Slot
             };
             AppendPart(document, entry, part, slot + "__", inverseBinds, token);
             if (slot is not ("body" or "board"))
+            {
                 clothing.Add(slot, Path.GetFileName(part.SkinPath));
+            }
         }
         token.ThrowIfCancellationRequested();
-        Thps4PcSkinAnimation.Attach(document, (entry.IdleName, idle));
+        var shopIdle = Thps4PcShopPose.Apply(idle, rig, entry.Flipped);
+        Thps4PcSkinAnimation.Attach(document, (entry.IdleName, shopIdle));
         document.NativeMetadata.Add(new Thps4PcSkaterMetadata(entry.Id, Path.GetFileName(entry.BodyPath),
             Path.GetFileName(entry.BoardPath), Path.GetFileName(entry.SkeletonPath), Path.GetFileName(entry.DefaultPosePath),
             entry.IdleName, Path.GetFileName(entry.IdlePath), idle.Duration, Path.GetFileName(entry.DeckImagePath),
             entry.DeckTextureChecksum, Path.GetFileName(entry.GriptapeImagePath), entry.GriptapeTextureChecksum,
-            clothing));
+            clothing, entry.Artwork.Select(swap => new Thps4PcSkaterTextureMetadata(swap.Slot,
+                swap.ReplaceTexture, swap.RelativeImagePath, swap.TextureChecksum)).ToArray(), entry.Flipped));
         return document;
     }
 
@@ -79,40 +87,43 @@ internal static class Thps4PcSkaterModel
         var texturePath = part.TexturePath;
         var dictionary = Thps4PcDatTextureFile.Parse(texturePath);
         if (!dictionary.Success)
+        {
             throw new InvalidDataException($"'{Path.GetFileName(texturePath)}': {dictionary.ErrorMessage}");
+        }
+
         var textures = new Dictionary<uint, Ps2Texture>(dictionary.Textures.Count);
         foreach (var texture in dictionary.Textures)
         {
             if (!textures.TryAdd(texture.Checksum, texture))
+            {
                 throw new InvalidDataException($"'{Path.GetFileName(texturePath)}' repeats texture 0x{texture.Checksum:X8}.");
+            }
         }
         var used = scene.Materials.SelectMany(material => material.Passes)
             .Select(pass => pass.TextureChecksum).Where(checksum => checksum != 0).ToHashSet();
         foreach (var checksum in used)
         {
             if (!textures.ContainsKey(checksum))
+            {
                 throw new InvalidDataException($"'{Path.GetFileName(texturePath)}' is missing texture 0x{checksum:X8}.");
+            }
         }
-        if (part.Slot == "board")
+        foreach (var swap in entry.Artwork)
         {
-            if (entry.DeckImagePath is { } deckPath && entry.DeckTextureChecksum is { } deckChecksum)
-                ReplaceBoardImage(textures, used, deckChecksum, deckPath);
-            if (entry.GriptapeImagePath is { } gripPath && entry.GriptapeTextureChecksum is { } gripChecksum)
-                ReplaceBoardImage(textures, used, gripChecksum, gripPath);
+            if (swap.Slot != part.Slot)
+            {
+                continue;
+            }
+
+            if (!used.Contains(swap.TextureChecksum))
+            {
+                throw new InvalidDataException($"'{part.Slot}' does not use source texture '{swap.ReplaceTexture}'.");
+            }
+            // Apply in shop order to this part's dictionary; other slots can reuse the same native checksum.
+            textures[swap.TextureChecksum] = Thps4PcSkaterArtwork.ReadImage(swap.ImagePath, token);
         }
         var provider = MeshCompanionResolver.CreateXbxTextureResolver(textures);
         XbxGeometryWriter.AppendThps4PcSkaterPart(document, scene, provider, prefix, inverseBinds, token);
     }
 
-    private static void ReplaceBoardImage(Dictionary<uint, Ps2Texture> textures, HashSet<uint> used,
-        uint checksum, string imagePath)
-    {
-        if (!used.Contains(checksum))
-            throw new InvalidDataException($"The selected board does not use texture 0x{checksum:X8}.");
-        var replacement = Thps4PcDatImageFile.Parse(File.ReadAllBytes(imagePath));
-        if (!replacement.Success || replacement.Textures is not [{ Pixels: not null } image])
-            throw new InvalidDataException($"'{Path.GetFileName(imagePath)}' has no usable board image. {replacement.ErrorMessage}");
-        // Keep the native pass, material and sampling state; only its bound artwork changes.
-        textures[checksum] = image;
-    }
 }
