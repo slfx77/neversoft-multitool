@@ -87,6 +87,7 @@ public static class Thps4PcDatAnimationFile
             throw new InvalidDataException("THPS4 PC SKA: parsed header does not match the source header");
         }
 
+        animation.IsThps4PcCharacterAnimation = flags == CompressedFlags && compressTable != ValidationTable;
         return animation;
     }
 }

@@ -38,10 +38,14 @@ public static class Thps4PcDatSceneFile
     public static bool IsCandidateFileName(string fileName)
     {
         var name = Path.GetFileName(fileName);
-        return IsDelimiterFreeSuffix(name, SkinSuffix)
+        return IsSkinFileName(name)
                || IsDelimiterFreeSuffix(name, ModelSuffix)
                || IsDelimiterFreeSuffix(name, SceneSuffix);
     }
+
+    /// <summary>Matches the delimiter-free skin name used by the Windows port.</summary>
+    public static bool IsSkinFileName(string fileName) =>
+        IsDelimiterFreeSuffix(Path.GetFileName(fileName), SkinSuffix);
 
     public static XbxScene Parse(string filePath)
     {

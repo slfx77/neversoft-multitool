@@ -532,7 +532,7 @@ internal static class XbxGeometryWriter
         return hasSkinnedTriangle;
     }
 
-    private static bool HasValidInfluences(XbxVertex vertex, int jointCount)
+    internal static bool HasValidInfluences(XbxVertex vertex, int jointCount)
     {
         // The sector flag says this record is skinned. An all-zero packed Xbox
         // record intentionally leaves HasSkinData false and binds rigidly to root.

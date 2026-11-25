@@ -18,6 +18,9 @@ public sealed class SkaAnimation
     /// <summary>True only when the THPS3 parser accounted for the complete declared Q/T payload without truncation or a tail.</summary>
     internal bool HasCompleteThps3Payload { get; init; }
 
+    /// <summary>Read through the complete THPS4 Windows character DAT grammar with decoded key values.</summary>
+    internal bool IsThps4PcCharacterAnimation { get; set; }
+
     /// <summary>
     ///     Authored non-TRS events that follow the animation key streams.
     ///     THAW cutscene masters use these for camera FOV changes and scripts.

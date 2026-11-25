@@ -11,4 +11,7 @@ public sealed class Ps2Skeleton
     /// <summary>Source flags; bit 0 marks a female skeleton.</summary>
     public required int Flags { get; init; }
     public required Ps2Bone[] Bones { get; init; }
+
+    /// <summary>The complete matching Windows default animation supplied this V1 rig's bind pose.</summary>
+    internal bool HasThps4PcDefaultPose { get; init; }
 }

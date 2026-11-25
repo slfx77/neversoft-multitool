@@ -42,6 +42,7 @@ internal static class Ps2SkeletonDefaultPose
                 var track = defaultAnim.BoneTracks[i];
                 if (track.RotationKeys.Length > 0)
                 {
+                    // ReconstructQuat already converted the stored Windows DAT rotor to the runtime local rotation.
                     rotation = Quaternion.Normalize(track.RotationKeys[0].Rotation);
                 }
 
@@ -101,7 +102,9 @@ internal static class Ps2SkeletonDefaultPose
         {
             Version = skeleton.Version,
             Flags = skeleton.Flags,
-            Bones = enriched
+            Bones = enriched,
+            HasThps4PcDefaultPose = skeleton.Version == 1 && defaultAnim.IsThps4PcCharacterAnimation
+                                     && defaultAnim.BoneTracks.Length == count
         };
     }
 }
