@@ -71,19 +71,19 @@ public class Ps2ImgV2GsSwizzleTests(TestPaths paths)
     /// </summary>
     [Theory]
     // flag 0x00100000, PSMT4, non-POT (de-strided)
-    [InlineData(@"images\mainmenusprites\sharedsprites\level_top_piece.img.ps2", 254, 32,
+    [InlineData("images/mainmenusprites/sharedsprites/level_top_piece.img.ps2", 254, 32,
         "EDC59FBDA877184345E92CB1A9A69C0419BAAEE47C3A693C7EA740FAE9BB4FAE")]
     // flag 0x00200000, PSMT8, non-POT — legible "00123456789:" timer digits
-    [InlineData(@"fonts\timerfont\newtimerfont.img.ps2", 400, 50,
+    [InlineData("fonts/timerfont/newtimerfont.img.ps2", 400, 50,
         "EC7FE83CC3EADF0789EF548D6E423A1A571DF61C706FFAE5B73B3C56B7AF61BC")]
     // flag 0x00200000, PSMT4, non-POT — legible ESRB rating panel
-    [InlineData(@"images\multiplayersprites\esrb.img.ps2", 128, 87,
+    [InlineData("images/multiplayersprites/esrb.img.ps2", 128, 87,
         "7859334D82965DB254579761386FA48BED7DF9AB8EF34FC60A6755B8DB0A9299")]
     // flag 0x00200000, PSMT8, POT — the "WORLD DESTRUCTION TOUR" logo
-    [InlineData(@"images\mainmenusprites\wdt_logo_big.img.ps2", 256, 256,
+    [InlineData("images/mainmenusprites/wdt_logo_big.img.ps2", 256, 256,
         "3A3BB47D6DB0224391CA17C014CAEC85F10DE858C9654A9C32C2F51201E5C0D8")]
     // flag 0x00200000, PSMT4, POT — graffiti menu background
-    [InlineData(@"images\mainmenusprites\new_bg_1.img.ps2", 512, 256,
+    [InlineData("images/mainmenusprites/new_bg_1.img.ps2", 512, 256,
         "CA18DB511114F1FEAB19745AB2A211A445FC4DE0FB97490BDC6692C4E48BFFF7")]
     public void Parse_GsSwizzledFixtures_DecodeToPinnedRgba(
         string relativePath, int width, int height, string rgbaSha256)
@@ -111,8 +111,8 @@ public class Ps2ImgV2GsSwizzleTests(TestPaths paths)
     ///     platform convention (PS2 0-128 vs PSP 0-255) and is excluded.
     /// </summary>
     [Theory]
-    [InlineData(@"fonts\timerfont\newtimerfont.img.ps2", @"fonts\timerfont\newtimerfont.img.psp")]
-    [InlineData(@"images\multiplayersprites\esrb.img.ps2", @"images\multiplayersprites\esrb.img.psp")]
+    [InlineData("fonts/timerfont/newtimerfont.img.ps2", "fonts/timerfont/newtimerfont.img.psp")]
+    [InlineData("images/multiplayersprites/esrb.img.ps2", "images/multiplayersprites/esrb.img.psp")]
     public void Parse_GsSwizzledFile_MatchesRemixPspTwinRgb(string ps2Relative, string pspRelative)
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
