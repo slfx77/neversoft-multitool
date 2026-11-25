@@ -296,7 +296,8 @@ internal static class Thug2XbxPackedParkCatalog
             ? new(park, main, sky, mainTexture, skyTexture) : null;
     }
 
-    private static ArchiveAssetSource? Unique(ArchiveAssetBackend backend, string member, CancellationToken token)
+    /// <summary>Finds one nonempty member by its full archive-relative path.</summary>
+    internal static ArchiveAssetSource? Unique(ArchiveAssetBackend backend, string member, CancellationToken token)
     {
         ArchiveEntry? found = null;
         foreach (var entry in backend.FindAllByName(Path.GetFileName(member)))

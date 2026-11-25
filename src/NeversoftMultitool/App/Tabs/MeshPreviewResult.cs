@@ -40,6 +40,9 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// <summary>Opening subject bounds for a posed skater whose board is animated away from the body.</summary>
     public Slfx77.Multitool.Core.Presentation.Bounds3? OpeningSkaterBounds { get; init; }
 
+    /// <summary>World-space course bounds derived from an original park script during preview preparation.</summary>
+    internal Bounds3? ParkFocus { get; init; }
+
     /// <summary>Materials that blend over an opaque background in display space.</summary>
     public NativeSceneDisplayBlends? DisplayBlends { get; init; }
 

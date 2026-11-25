@@ -74,6 +74,46 @@ public sealed class MeshNativePngCapturePlanTests
         AssertVector(new Vector3(-MathF.Sqrt(.5f), 0, MathF.Sqrt(.5f)), plan.Camera.Pose.Forward);
     }
 
+    /// <summary>The park's course fills each selected view while the surrounding water still participates in the depth interval.</summary>
+    /// <param name="azimuth">Requested horizontal orbit angle in degrees.</param>
+    /// <param name="elevation">Requested vertical orbit angle in degrees.</param>
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(45, 32)]
+    [InlineData(-124, -17)]
+    public void ParkFocusCentersCourseAtRequestedAnglesAndRetainsFullSceneDepth(float azimuth, float elevation)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var bounds = new Bounds3(new Vector3(10, 4, -6), new Vector3(18, 8, 6));
+        var course = new ScenePrimitive("course", Vertices(bounds.Minimum, bounds.Maximum, new Vector3(18, 4, -6)), TriangleIndices);
+        var surroundings = new ScenePrimitive("water",
+            Vertices(new Vector3(-900, -20, -750), new Vector3(800, -20, -750), new Vector3(800, -20, 750)), TriangleIndices);
+        var source = new SharedModelDocument("fixture", "park", [new SceneDefinition("scene", SingleRoot)],
+            [new SceneNode("park", Matrix4x4.Identity, meshIndex: 0)], [new SceneMesh("park", [course, surroundings])]);
+        var (pose, presentation) = Rest(source);
+
+        var overview = MeshNativePngCapturePlan.Create(pose, presentation, 384, azimuth, elevation, token);
+        var focused = MeshNativePngCapturePlan.Create(pose, presentation, 384, azimuth, elevation, token, parkFocus: bounds);
+
+        Assert.NotNull(overview);
+        Assert.NotNull(focused);
+        AssertVector(overview.Camera.Pose.Forward, focused.Camera.Pose.Forward);
+        AssertVector(overview.Camera.Pose.Up, focused.Camera.Pose.Up);
+        var center = Project(focused.Camera, bounds.Center);
+        Assert.InRange(new Vector2(center.X, center.Y).Length(), 0, .0002f);
+        var projected = (from x in new[] { bounds.Minimum.X, bounds.Maximum.X }
+                         from y in new[] { bounds.Minimum.Y, bounds.Maximum.Y }
+                         from z in new[] { bounds.Minimum.Z, bounds.Maximum.Z }
+                         select Project(focused.Camera, new Vector3(x, y, z))).ToArray();
+        Assert.InRange(projected.Max(static point => MathF.Abs(point.X)), .98f, 1.0001f);
+        Assert.InRange(projected.Max(static point => MathF.Abs(point.Y)), .98f, 1.0001f);
+        Assert.Contains(surroundings.Vertices, vertex => MathF.Abs(Project(focused.Camera, vertex.Position).X) > 1);
+        foreach (var vertex in surroundings.Vertices)
+        {
+            Assert.InRange(Project(focused.Camera, vertex.Position).Z, 0, 1);
+        }
+    }
+
     /// <summary>Axial and vertical views preserve the legacy handedness and azimuth-specific roll without a degenerate world-up vector.</summary>
     /// <param name="view">The independently specified source camera view.</param>
     /// <param name="azimuth">The captured azimuth in degrees.</param>

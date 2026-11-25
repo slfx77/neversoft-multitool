@@ -16,6 +16,13 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </summary>
 internal static class XbxGeometryWriter
 {
+    /// <summary>Returns the exact source-derived mesh identity used for every draw in a sector.</summary>
+    /// <param name="sector">The authored sector, including any explicit object name.</param>
+    /// <param name="prefix">The composition's bank prefix.</param>
+    /// <returns>The generated identity; callers must reject ambiguous source identities before joining.</returns>
+    internal static string SectorMeshName(XbxSector sector, string prefix) =>
+        prefix + (sector.Name ?? $"sector_{sector.Checksum:X8}");
+
     public static void PopulateXbxScene(
         ModelDocument document,
         ParsedXbxScene scene,
@@ -93,7 +100,7 @@ internal static class XbxGeometryWriter
 
         foreach (var sector in scene.Sectors)
         {
-            var sectorName = prefix + (sector.Name ?? $"sector_{sector.Checksum:X8}");
+            var sectorName = SectorMeshName(sector, prefix);
             var rigidMesh = sector.RigidTransform.HasValue ? new ModelMesh { Name = sectorName } : null;
             Matrix4x4? hierarchyPlacement = hierarchyTransforms.TryGetValue(sector.BoneIndex, out var resolved)
                 ? resolved : null;

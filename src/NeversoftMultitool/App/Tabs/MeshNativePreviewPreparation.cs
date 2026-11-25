@@ -31,7 +31,8 @@ internal static class MeshNativePreviewPreparation
             {
                 SourceDocument = document,
                 SharedScene = park,
-                DisplayBlends = GetParkBlends(park, cancellationToken)
+                DisplayBlends = GetParkBlends(park, cancellationToken),
+                ParkFocus = Thug2XbxParkFocusSource.Measure(entry.Thug2XbxPark, entry.Source, document, cancellationToken)
             };
         }
         if (entry.Thps4PcSkater is not null && MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } shopIdentity &&

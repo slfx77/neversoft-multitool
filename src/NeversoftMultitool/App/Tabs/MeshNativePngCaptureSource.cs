@@ -32,7 +32,7 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
     /// <param name="depthFormat">The source depth format used by color and inspection.</param>
     /// <param name="applicationTextures">Selected original image/sampler uses prepared before native acquisition.</param>
     /// <param name="animationSource">The exact original DFF/SKA document when capturing one admitted animated pose.</param>
-    /// <param name="preparedPreview">The prepared preview supplies display blending and identifies an admitted roster pose.</param>
+    /// <param name="preparedPreview">The prepared preview supplies display blending, optional course bounds and the admitted roster pose.</param>
     /// <exception cref="ArgumentNullException">The document, captured state or source factory is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The scene ordinal is outside the document.</exception>
     /// <exception cref="ArgumentException">The captured name is blank, or the state selects unsupported animation.</exception>
@@ -71,6 +71,7 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         DepthFormat = depthFormat;
         ApplicationTextures = applicationTextures;
         DisplayBlends = preparedPreview?.DisplayBlends;
+        ParkFocus = preparedPreview?.ParkFocus;
         HasPsxCharacterSelectPose = preparedPreview is { HasPsxCharacterSelectPose: true } && preparedPreview.CanCaptureRosterPose(document, state);
         _inputs = new MediaInputOwner(acquireSourceLease() ??
             throw new InvalidOperationException("The original PNG capture source supplied no lease."));
@@ -94,6 +95,8 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
     /// <summary>Gets source-bound base/detail texture uses without native resources.</summary>
     internal NativeSceneTextureDeclarations? ApplicationTextures { get; }
     internal NativeSceneDisplayBlends? DisplayBlends { get; }
+    /// <summary>Gets the original park subject used to frame each requested capture angle.</summary>
+    internal Bounds3? ParkFocus { get; }
     internal bool HasPsxCharacterSelectPose { get; }
     /// <summary>Original cartridge face points measured on the captured full-body pose.</summary>
     internal GbaSkaterPortrait? GbaPortrait { get; init; }
