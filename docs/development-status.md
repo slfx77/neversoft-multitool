@@ -26,6 +26,16 @@ Motox uses Hoffman's sky geometry. Its own scene package omits the matching sky 
 
 For the retail PS2 and Windows releases, the Scripts browser and the `qb` command read the original random branches and numbered script lines. For example, run `qb "<PS2 install>/SKATE4/Scripts/skateshop.qb" -o "<output>"` and find `SkateshopAI` in the decompiled text. The Windows release keeps the corresponding script under `Game/data/scripts`. The browser can also open the PS2 script inside `SKATE4.WAD` under `pre/qb.pre`.
 
+## THPS4 Windows skinned animation export
+
+From the retail install's `Game/data` directory, export Jango Fett with his skate shop idle using the original clip, skin and human skeleton.
+
+```powershell
+NeversoftMultitool ska "anims/skateshop/Idle_Jangoska.dat" --skin "models/Skater_Secret/skater_jangoskin.dat" --ske "skeletons/human.ske" --format blend -o "C:\Exports\Jango"
+```
+
+The command uses the skin's matching texture dictionary, the game's compression tables, and the rig's original default pose. Choose `--format glb` for a skinned glTF export or `--format both` to write both formats directly from the model document. Eddie uses `skater_eddieskin.dat` and `Idle_Eddieska.dat`. Daisy's files use her internal name, `skater_jennaskin.dat` and `Idle_JennaPose1ska.dat`. For pro outfits made of separate body, clothing and board meshes, `--skin` exports the selected piece.
+
 ## Underground PlayStation 2 parks
 
 Open the US retail install folder or its `SKATE5.WAD` in Levels. The catalog resolves 19 named scenes, each with ordinary and network geometry. The gallery uses the names and loading images from `SKATE5/Scripts/game/Levels.qb`. The two versions of New Jersey share a title and loading image. Their scene identifiers, `NJ` and `NJ_net`, distinguish them.

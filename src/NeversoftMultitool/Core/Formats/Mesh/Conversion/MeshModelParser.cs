@@ -2632,6 +2632,7 @@ public sealed class MeshModelParser : IModelParser
             _ when ThawSceneFile.IsThawScene(data) => ThawSceneFile.Parse(data),
             _ => XbxSceneFile.Parse(data)
         };
+        var thps4PcAnimation = isThps4PcDat ? Thps4PcSkinAnimation.Select(request, scene) : null;
         MeshChecksumTextureResolver? textureProvider = (pspLevel, pspMesh) switch
         {
             ({ } level, _) => level.ResolveTexture,
@@ -2727,6 +2728,9 @@ public sealed class MeshModelParser : IModelParser
             primitiveMetadata: isStandalonePspSky
                 ? new PsxSkyRenderMetadata(LayerIndex: 0)
                 : null);
+
+        if (thps4PcAnimation is { } selected)
+            Thps4PcSkinAnimation.Attach(document, selected);
 
         if (pspLevel != null)
         {
