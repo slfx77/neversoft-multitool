@@ -239,6 +239,7 @@ internal static class MeshConverterTabFileScanner
         });
 
         var list = results.ToList();
+        Thps3Ps2LevelRows.ApplyFolder(inputDir, list, buckets.Thps3Ps2ParkSources, sourceOwner, ct);
         Thps4PcLevelRows.Apply(list, ct);
         Thug2XbxLevelRows.Apply(list, ct);
         Thug2PackedLevelRows.AddFolder(list, buckets.Thug2ScriptPackages, sourceOwner, ct);
@@ -393,7 +394,8 @@ internal static class MeshConverterTabFileScanner
         }
 
         var parkRows = new List<MeshFileEntry>();
-        var (workItems, iskinStems, skaterIdle, skaterProfile) = CollectArchiveWorkItems(backend, sourceOwner, parkRows, ct);
+        var children = new Dictionary<(ArchiveAssetBackend Parent, ArchiveEntry Entry), ArchiveAssetBackend?>();
+        var (workItems, iskinStems, skaterIdle, skaterProfile) = CollectArchiveWorkItems(backend, sourceOwner, parkRows, children, ct);
 
         var results = new ConcurrentBag<MeshFileEntry>();
         var processed = 0;
@@ -445,6 +447,7 @@ internal static class MeshConverterTabFileScanner
         });
 
         var list = RemoveNestedRwDffCopiesThatMatchRoot(results.ToList(), ct);
+        Thps3Ps2LevelRows.ApplyArchive(backend, list, sourceOwner, children, ct);
         Thug2PackedLevelRows.ApplyArchive(backend, list, ct);
         ThugPs2LevelRows.ApplyArchive(backend, list, ct);
         ThpsPsxLevelRows.ApplyDisc(backend, list, ct);
@@ -500,11 +503,13 @@ internal static class MeshConverterTabFileScanner
     /// <param name="root">The original borrowed root backend.</param>
     /// <param name="sourceOwner">Retains every opened child through subsequent preview and export reads.</param>
     /// <param name="parkRows">Receives the image-based park rows from recognized Zodiac archives.</param>
+    /// <param name="children">Retains the exact already-opened child occurrences for named park binding.</param>
     /// <param name="ct">Cancels further traversal after preserving ownership of opened children.</param>
     /// <returns>Ordered scan candidates and the complete set of precompiled-skin companion stems.</returns>
     private static (List<ArchiveScanItem> WorkItems, HashSet<string> IskinStems,
         AssetSource? SkaterIdle, AssetSource? SkaterProfile) CollectArchiveWorkItems(
-        ArchiveAssetBackend root, ExploreSourceLifetime sourceOwner, List<MeshFileEntry> parkRows, CancellationToken ct)
+        ArchiveAssetBackend root, ExploreSourceLifetime sourceOwner, List<MeshFileEntry> parkRows,
+        Dictionary<(ArchiveAssetBackend Parent, ArchiveEntry Entry), ArchiveAssetBackend?> children, CancellationToken ct)
     {
         var workItems = new List<ArchiveScanItem>();
         AssetSource? skaterIdle = null;
@@ -573,6 +578,7 @@ internal static class MeshConverterTabFileScanner
                 var nested = sourceOwner.OpenNested(backend, archiveEntry, ct);
                 if (nested != null)
                 {
+                    children.Add((backend, archiveEntry), nested);
                     if (ReferenceEquals(backend, root))
                     {
                         skaterIdle ??= Thps3SkaterIdleSource.FindNestedIdle(backend, archiveEntry, nested);
@@ -695,6 +701,10 @@ internal static class MeshConverterTabFileScanner
         foreach (var file in EnumerateFiles(inputDir, ct))
         {
             var fileName = Path.GetFileName(file);
+            if (Thps3Ps2LevelRows.IsCatalogCandidate(fileName))
+            {
+                buckets.Thps3Ps2ParkSources.Add(file);
+            }
             if (fileName.Equals("qb_scripts.prx", StringComparison.OrdinalIgnoreCase))
             {
                 buckets.Thug2ScriptPackages.Add(file);
@@ -1062,7 +1072,7 @@ internal static class MeshConverterTabFileScanner
         }
     }
 
-    private static MeshFileEntry? ScanRwBspFile(AssetSource source, string displayPath, string rootDir)
+    internal static MeshFileEntry? ScanRwBspFile(AssetSource source, string displayPath, string rootDir)
     {
         try
         {
@@ -1485,6 +1495,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> PsxExecutables { get; } = [];
         public List<string> ThugPs2Wads { get; } = [];
         public List<string> Thug2ScriptPackages { get; } = [];
+        public List<string> Thps3Ps2ParkSources { get; } = [];
         public List<string> NdsGeometryFiles { get; } = [];
         public List<string> NdsCartridges { get; } = [];
         public List<string> PsxFiles { get; } = [];

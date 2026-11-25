@@ -122,7 +122,9 @@ internal static class Thps3Ps2LevelManifest
     ///     single-player <c>loadlevelgeometry</c> arm. An empty <c>Sky</c>
     ///     remains an explicit no-sky result.
     /// </summary>
-    internal static bool TryParse(QbFile qb, out IReadOnlyList<Entry> entries)
+    internal static bool TryParse(QbFile qb, out IReadOnlyList<Entry> entries) => TryParse(qb, false, out entries);
+
+    internal static bool TryParse(QbFile qb, bool loadingArtwork, out IReadOnlyList<Entry> entries)
     {
         entries = [];
         if (!TryReadMasterEntries(qb, out var masterEntries)
@@ -131,6 +133,7 @@ internal static class Thps3Ps2LevelManifest
             return false;
         }
 
+        var pictures = loadingArtwork ? Thps3Ps2LoadingScreens.Read(qb, scripts) : null;
         var parsed = new List<Entry>(masterEntries.Count);
         var levelPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var master in masterEntries)
@@ -152,7 +155,10 @@ internal static class Thps3Ps2LevelManifest
                 geometry.LevelAssetPath,
                 geometry.SkyAssetPath,
                 geometry.PreSet,
-                background));
+                background)
+            {
+                ArtworkPath = pictures is null ? null : Thps3Ps2LoadingScreens.ForLoad(qb, range, pictures)
+            });
         }
 
         entries = parsed;
@@ -828,7 +834,8 @@ internal static class Thps3Ps2LevelManifest
             {
                 var scripts = FindUniqueChildDirectory(directory, "Scripts");
                 var pre = FindUniqueChildDirectory(directory, "pre");
-                var manifest = scripts == null ? null : FindUniqueChildFile(scripts, "levels.qb");
+                var manifest = (scripts == null ? null : FindUniqueChildFile(scripts, "levels.qb"))
+                    ?? FileSystemAssetSource.FindRelativeFile(directory, "pre/qb/scripts/levels.qb");
                 if (pre != null && manifest != null)
                 {
                     preRoot = pre;
@@ -921,7 +928,10 @@ internal static class Thps3Ps2LevelManifest
         string LevelAssetPath,
         string? SkyAssetPath,
         string? PreSet,
-        uint? BackgroundColor);
+        uint? BackgroundColor)
+    {
+        internal string? ArtworkPath { get; init; }
+    }
 
     internal sealed record Resolved(
         Entry ManifestEntry,

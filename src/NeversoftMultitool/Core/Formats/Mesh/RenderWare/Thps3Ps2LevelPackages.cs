@@ -77,7 +77,8 @@ internal static class Thps3Ps2LevelPackages
         var files = pre.EnumerateFiles().Where(file => Same(file.Extension, ".pre") &&
                                                         (file.Attributes & FileAttributes.ReparsePoint) == 0)
             .Select(file => new Package(file.Name, file.OpenRead, () => ArchiveAssetBackend.TryOpen(file.FullName))).ToArray();
-        var path = FileSystemAssetSource.FindRelativeFile(data.FullName, ManifestPath);
+        var path = FileSystemAssetSource.FindRelativeFile(data.FullName, ManifestPath)
+            ?? FileSystemAssetSource.FindRelativeFile(data.FullName, "pre/qb/scripts/levels.qb");
         return new Install(Path.GetFileName(selected.ArchivePath), files, path is null ? null : new FileSystemAssetSource(path));
     }
 
@@ -92,14 +93,16 @@ internal static class Thps3Ps2LevelPackages
             ? ScriptAssetParser.ParseQb(new ArchiveAssetSource(qb, member), token) : null;
     }
 
-    private static IReadOnlyList<ArchiveEntry> ReadTable(Package package)
+    private static IReadOnlyList<ArchiveEntry> ReadTable(Package package) => ReadTable(package.OpenTable);
+
+    internal static IReadOnlyList<ArchiveEntry> ReadTable(Func<Stream> open)
     {
-        using var buffered = new BufferedStream(package.OpenTable());
+        using var buffered = new BufferedStream(open());
         return CompressedPreArchive.IsCompressedPre(buffered)
             ? CompressedPreArchive.GetFileList(buffered) : PreArchive.GetFileList(buffered);
     }
 
-    private static ArchiveEntry? FindUnique(IReadOnlyList<ArchiveEntry> entries, string path)
+    internal static ArchiveEntry? FindUnique(IReadOnlyList<ArchiveEntry> entries, string path)
     {
         ArchiveEntry? match = null;
         foreach (var entry in entries)
@@ -111,7 +114,7 @@ internal static class Thps3Ps2LevelPackages
         return match;
     }
 
-    private static bool IsPackagedPre(string path) => path.StartsWith("pre/", StringComparison.OrdinalIgnoreCase) &&
+    internal static bool IsPackagedPre(string path) => path.StartsWith("pre/", StringComparison.OrdinalIgnoreCase) &&
         path.IndexOf('/', 4) < 0 && path.EndsWith(".pre", StringComparison.OrdinalIgnoreCase);
 
     private static string Normalize(string path) => path.Replace('\\', '/').TrimStart('/');

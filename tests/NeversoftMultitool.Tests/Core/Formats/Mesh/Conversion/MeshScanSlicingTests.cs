@@ -197,6 +197,31 @@ public sealed class MeshScanSlicingTests
         Assert.Equal(original, facts);
     }
 
+    /// <summary>The named PS2 park replaces only proven component occurrences in Levels, leaving raw BSPs inspectable.</summary>
+    [Theory]
+    [InlineData("Levels/Foundry/Foundry.bsp", false)]
+    [InlineData("pre/Foundry.pre/Levels/Foundry/Foundry.bsp", true)]
+    [InlineData("Levels/Foundry/Foundry_Sky.bsp", true)]
+    [InlineData("Levels/Unrelated/Foundry_Sky.bsp", false)]
+    [InlineData("OtherInstall/Levels/Foundry/Foundry.bsp", false)]
+    public void Thps3Ps2CatalogReplacesOnlyItsProvenRawComponents(string path, bool represented)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var facts = Facts(Path.GetFileName(path)) with
+        {
+            FilePath = "SKATE3.WAD::" + path,
+            RelativePath = path,
+            IsThps3Ps2ParkComponent = represented
+        };
+        var original = facts;
+
+        Assert.True(MeshLevelPolicy.IsLevelContent(facts));
+        Assert.Equal(!represented, MeshScanSlicing.Includes(MeshScanSlice.Levels, facts));
+        Assert.Equal(represented, MeshScanSlicing.Includes(MeshScanSlice.Models, facts));
+        Assert.True(MeshScanSlicing.Includes(MeshScanSlice.All, facts));
+        Assert.Equal(original, facts);
+    }
+
     /// <summary>Creates an otherwise unclassified row without accessing a scanner, companion resolver or source file.</summary>
     private static MeshLevelFacts Facts(string fileName)
     {

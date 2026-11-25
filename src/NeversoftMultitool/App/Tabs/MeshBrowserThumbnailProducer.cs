@@ -123,7 +123,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
-            if (entry.IsZodiacLevel || entry.ThpsPsxLevel is not null || entry.Thps4PcPark is not null ||
+            if (entry.IsZodiacLevel || entry.ThpsPsxLevel is not null || entry.Thps3Ps2Park is not null || entry.Thps4PcPark is not null ||
                 entry.ThugPs2Park is not null || entry.Thug2XbxPark is not null)
             {
                 if (entry.SourceLifetime is not { } lifetime)
@@ -131,6 +131,12 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     return Diagnostic(DocumentText.Resource("Models.Thumbnail.SourceUnavailable"));
                 }
                 await using var lease = lifetime.AcquireLease();
+                if (entry.Thps3Ps2Park is not null)
+                {
+                    return entry.Thps3Ps2LoadingArtwork is { } thps3Artwork
+                        ? new ThumbnailContent(Thps3Ps2LevelArtwork.Read(thps3Artwork, pixels, token))
+                        : Diagnostic(DocumentText.Resource("Levels.Thumbnail.MissingParkArt"));
+                }
                 if (entry.Thug2XbxPark is { } underground2)
                     return underground2.ArtworkPath is { } imagePath
                         ? new ThumbnailContent(Thug2XbxParkArtwork.Read(new FileSystemAssetSource(imagePath), pixels, token))
