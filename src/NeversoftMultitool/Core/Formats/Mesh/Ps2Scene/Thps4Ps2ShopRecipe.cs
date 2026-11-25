@@ -10,84 +10,121 @@ internal static class Thps4Ps2ShopRecipe
 {
     internal static IReadOnlyList<Thps4Ps2ShopCatalog.Entry> Read(Thps4Ps2ShopSources sources, CancellationToken token)
     {
-        // An incomplete/unsupported recipe is not a complete named actor. Resource/retirement errors still escape.
+        var scripts = new Dictionary<string, Lazy<Thps3ProQb>>(StringComparer.OrdinalIgnoreCase);
+        Thps3ProQb Script(string name)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!scripts.TryGetValue(name, out var cached))
+            {
+                // Many outfits share the same scripts. A failed read is also authoritative for this catalog.
+                cached = new Lazy<Thps3ProQb>(() => ReadScript(sources, name, token));
+                scripts.Add(name, cached);
+            }
+            return cached.Value;
+        }
+
+        IReadOnlyList<Thps4PcSkaterRecipe.Profile> roster;
         try
         {
-            var scripts = new Dictionary<string, Thps3ProQb>(StringComparer.OrdinalIgnoreCase);
-            Thps3ProQb Script(string name)
-            {
-                if (scripts.TryGetValue(name, out var found))
-                {
-                    return found;
-                }
-                var source = sources.Find("scripts/" + name, "qb", token)
-                    ?? throw new InvalidDataException($"Missing PS2 shop script '{name}'.");
-                var bytes = ReadBytes(source, token);
-                using var stream = new MemoryStream(bytes, writable: false);
-                var parsed = QbFile.Parse(stream, source.EntryName, token, QbDialect.Thps4);
-                token.ThrowIfCancellationRequested();
-                if (parsed.Tokens.LastOrDefault() is not { Type: QbTokenType.EndOfFile } eof || eof.Offset != bytes.Length - 1)
-                {
-                    throw new InvalidDataException($"Incomplete PS2 shop script '{name}'.");
-                }
-                found = new Thps3ProQb(parsed, token);
-                scripts.Add(name, found);
-                return found;
-            }
-            var profile = Thps4PcSkaterRecipe.FindProfiles(Script("skater_profile.qb"), token)
-                .SingleOrDefault(candidate => candidate.Id == "jango");
-            if (profile is null || !profile.IsSecret)
-            {
-                return [];
-            }
-            var outfit = Thps4PcSkaterRecipe.ReadOutfit(profile, Script, token);
-            var motion = Thps4PcSkaterRecipe.ReadMotion(profile, Script("skateshop.qb"), Script("allanims.qb"),
-                Script("skeleton.qb"), token);
-            if (outfit is null || motion is null || outfit.BodyShape is not null || outfit.PartArtwork.Count != 0
-                || motion.PropSetup is not null || outfit.Parts.Count != 2
-                || outfit.Parts.Count(part => part.Slot == "body") != 1
-                || outfit.Parts.Count(part => part.Slot == "board") != 1)
-            {
-                return [];
-            }
-            var assets = new Dictionary<string, AssetSource>(StringComparer.Ordinal);
-            void Add(string slot, string path, string package)
-            {
-                assets.Add(slot, sources.Find(path, package, token)
-                    ?? throw new InvalidDataException($"Missing PS2 shop asset '{path}'."));
-            }
-            foreach (var part in outfit.Parts)
-            {
-                Add(part.Slot + ".skin", part.Stem + ".skin.ps2", "skaterparts");
-                Add(part.Slot + ".tex", part.Stem + ".tex.ps2", "skaterparts");
-                Add(part.Slot + ".cas", part.Stem + ".cas.ps2", "casfiles");
-            }
-            Add("skeleton", motion.Skeleton, "skeletons");
-            Add("default", motion.DefaultStem + ".ska.ps2", "anims");
-            Add("idle", motion.IdleStem + ".ska.ps2", "skateshop");
-            Add("rotation", "anims/standardkeyQ.bin", "Bits");
-            Add("translation", "anims/standardkeyT.bin", "Bits");
-            if (outfit.Deck is { } deck)
-            {
-                Add("deck", deck.ImageStem + ".img.ps2", "skaterparts");
-            }
-            if (outfit.Griptape is { } grip)
-            {
-                Add("grip", grip.ImageStem + ".img.ps2", "skaterparts");
-            }
-            token.ThrowIfCancellationRequested();
-            return Array.AsReadOnly<Thps4Ps2ShopCatalog.Entry>([new(profile.Id, profile.DisplayName, motion.IdleName, motion.Flipped)
-            {
-                Sources = new System.Collections.ObjectModel.ReadOnlyDictionary<string, AssetSource>(assets),
-                DeckTarget = outfit.Deck?.ReplaceTexture,
-                GripTarget = outfit.Griptape?.ReplaceTexture
-            }]);
+            roster = Thps4PcSkaterRecipe.FindProfiles(Script("skater_profile.qb"), token);
         }
         catch (InvalidDataException error) when (error.Data.Count == 0)
         {
             token.ThrowIfCancellationRequested();
             return [];
         }
+
+        var entries = new List<Thps4Ps2ShopCatalog.Entry>();
+        foreach (var profile in roster)
+        {
+            token.ThrowIfCancellationRequested();
+            // Muska's selected clothing needs PS2 reverse-subtract blending.
+            if (profile.Id == "muska")
+            {
+                continue;
+            }
+            try
+            {
+                if (ReadEntry(profile, Script, sources, token) is { } entry)
+                {
+                    entries.Add(entry);
+                }
+            }
+            catch (InvalidDataException error) when (error.Data.Count == 0)
+            {
+                // Missing or unsupported stock inputs invalidate only the actor that selected them.
+                token.ThrowIfCancellationRequested();
+            }
+        }
+        return entries.AsReadOnly();
+    }
+
+    private static Thps3ProQb ReadScript(Thps4Ps2ShopSources sources, string name, CancellationToken token)
+    {
+        var source = sources.Find("scripts/" + name, "qb", token)
+            ?? throw new InvalidDataException($"Missing PS2 shop script '{name}'.");
+        var bytes = ReadBytes(source, token);
+        using var stream = new MemoryStream(bytes, writable: false);
+        var parsed = QbFile.Parse(stream, source.EntryName, token, QbDialect.Thps4);
+        token.ThrowIfCancellationRequested();
+        if (parsed.Tokens.LastOrDefault() is not { Type: QbTokenType.EndOfFile } eof || eof.Offset != bytes.Length - 1)
+        {
+            throw new InvalidDataException($"Incomplete PS2 shop script '{name}'.");
+        }
+        return new Thps3ProQb(parsed, token);
+    }
+
+    private static Thps4Ps2ShopCatalog.Entry? ReadEntry(Thps4PcSkaterRecipe.Profile profile, Func<string, Thps3ProQb> script,
+        Thps4Ps2ShopSources sources, CancellationToken token)
+    {
+        var outfit = Thps4PcSkaterRecipe.ReadOutfit(profile, script, token);
+        if (outfit is null)
+        {
+            return null;
+        }
+        var shopShoes = outfit.Parts.Any(part => part.Slot == "shoes") &&
+            Thps4PcSkaterRecipe.InitDisablesShoes(script("tricks.qb"), profile.Key, token);
+        var motion = Thps4PcSkaterRecipe.ReadMotion(profile, script("skateshop.qb"), script("allanims.qb"),
+            script("skeleton.qb"), token, shopShoes);
+        if (motion is null)
+        {
+            return null;
+        }
+
+        AssetSource Require(string path, string package) => sources.Find(path, package, token)
+            ?? throw new InvalidDataException($"Missing PS2 shop asset '{path}'.");
+        Thps4Ps2ShopCatalog.ArtworkSource Art(string target, string image) => new(target, Require(image + ".img.ps2", "skaterparts"));
+
+        var swaps = outfit.PartArtwork.ToLookup(swap => swap.Slot, StringComparer.Ordinal);
+        var parts = new List<Thps4Ps2ShopCatalog.PartSource>(outfit.Parts.Count);
+        foreach (var part in outfit.Parts)
+        {
+            var art = swaps[part.Slot].Select(swap => Art(swap.ReplaceTexture, swap.ImageStem)).ToList();
+            if (part.Slot == "board")
+            {
+                if (outfit.Deck is { } deck)
+                {
+                    art.Add(Art(deck.ReplaceTexture, deck.ImageStem));
+                }
+                if (outfit.Griptape is { } grip)
+                {
+                    art.Add(Art(grip.ReplaceTexture, grip.ImageStem));
+                }
+            }
+            parts.Add(new Thps4Ps2ShopCatalog.PartSource(part.Slot, Require(part.Stem + ".skin.ps2", "skaterparts"),
+                Require(part.Stem + ".tex.ps2", "skaterparts"), Require(part.Stem + ".cas.ps2", "casfiles"), art.AsReadOnly()));
+        }
+        var shape = outfit.BodyShape is { } key ? Thps4PcSkaterBodyShape.Read(script("scaling.qb"), key, token) : null;
+        var item = Thps4PcShopPropRecipe.Read(motion, script, static path => path, token, ".ps2");
+        var prop = item is null ? null : new Thps4Ps2ShopCatalog.PropSource(item.Name,
+            new Thps4Ps2ShopCatalog.PartSource(item.Name, Require(item.SkinPath, "Bits"), Require(item.TexturePath, "Bits"),
+                Require(item.CasPath, "Bits"), []),
+            Require(item.SkeletonPath, "skeletons"), Require(item.DefaultPosePath, "anims"), Require(item.IdlePath, "anims"),
+            item.IdleName, item.Flipped);
+        return new Thps4Ps2ShopCatalog.Entry(profile.Id, profile.DisplayName, motion.IdleName, motion.Flipped,
+            parts.AsReadOnly(), shape, Require(motion.Skeleton, "skeletons"), Require(motion.DefaultStem + ".ska.ps2", "anims"),
+            Require(motion.IdleStem + ".ska.ps2", "skateshop"), Require("anims/standardkeyQ.bin", "Bits"),
+            Require("anims/standardkeyT.bin", "Bits"), prop);
     }
 
     internal static string AssetPath(AssetSource source, string directory)

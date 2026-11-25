@@ -10,31 +10,39 @@ public sealed class Thps4Ps2ShopCommandTests(TestPaths paths)
     private const string Retail = "Tony Hawk's Pro Skater 4 (2002-9-30, PS2 - Final)";
 
     [CorpusFact]
-    public async Task InstallAndDiscListTheSameNamedOutfit()
+    public async Task InstallAndDiscListTheSameStockAppearances()
     {
         var disc = FindDisc();
         var packed = await Invoke("mesh", "skater", disc);
         var folder = await Invoke("mesh", "skater", Path.GetDirectoryName(disc)!);
         Assert.True(packed.Code == 0, packed.Error);
         Assert.Equal(packed, folder);
-        Assert.Contains("jango\tJango Fett", packed.Output.Split(Environment.NewLine));
+        var rows = packed.Output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Split('\t')).ToDictionary(columns => columns[0], columns => columns[1]);
+        string[] appearances = ["hawk", "burnquist", "caballero", "campbell", "glifberg", "koston", "lasek", "margera",
+            "mullen", "reynolds", "rowley", "steamer", "thomas", "vallely", "eddie", "jenna", "jango"];
+        Assert.All(appearances, id => Assert.True(rows.ContainsKey(id), id));
+        Assert.Equal("Jango Fett", rows["jango"]);
         var unknown = await Invoke("mesh", "skater", disc, "missing_outfit");
         Assert.Equal(1, unknown.Code);
         Assert.Contains("missing_outfit", unknown.Error, StringComparison.Ordinal);
     }
 
-    [CorpusFact]
-    public async Task PackedOutfitExportsAnEditableShopIdle()
+    [CorpusTheory]
+    [InlineData("JANGO", "Idle_Jango")]
+    [InlineData("STEAMER", "StandIdleA")]
+    public async Task PackedOutfitExportsAnEditableShopIdle(string id, string action)
     {
+        ArgumentNullException.ThrowIfNull(id);
         var disc = FindDisc();
         var output = Directory.CreateTempSubdirectory("nmt-ps2-shop-");
         try
         {
-            var result = await Invoke("mesh", "skater", disc, "JANGO", "--format", "glb", "-o", output.FullName);
+            var result = await Invoke("mesh", "skater", disc, id, "--format", "glb", "-o", output.FullName);
             Assert.True(result.Code == 0, result.Error);
-            var glb = ModelRoot.Load(Path.Combine(output.FullName, "jango.glb"));
+            var glb = ModelRoot.Load(Path.Combine(output.FullName, id.ToLowerInvariant() + ".glb"));
             var idle = Assert.Single(glb.LogicalAnimations);
-            Assert.Equal("Idle_Jango", idle.Name);
+            Assert.Equal(action, idle.Name);
             Assert.NotEmpty(idle.Channels);
             Assert.NotEmpty(glb.LogicalImages);
             var draws = glb.LogicalNodes.Where(node => node.Mesh != null).ToArray();

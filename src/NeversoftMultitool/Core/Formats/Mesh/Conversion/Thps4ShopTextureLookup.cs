@@ -8,6 +8,12 @@ internal static class Thps4ShopTextureLookup
 {
     internal static uint? Find(string name, IReadOnlyDictionary<uint, int> ownersByKey, IReadOnlySet<uint> used)
     {
+        return FindSource(name, ownersByKey.ContainsKey) is { } key && ownersByKey[key] == 1 && used.Contains(key)
+            ? key : null;
+    }
+
+    internal static uint? FindSource(string name, Func<uint, bool> containsKey)
+    {
         if (!name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
         {
             return null;
@@ -20,9 +26,9 @@ internal static class Thps4ShopTextureLookup
             foreach (var multiplier in multipliers)
             {
                 var checksum = unchecked(hash * multiplier);
-                if (ownersByKey.TryGetValue(checksum, out var owners))
+                if (containsKey(checksum))
                 {
-                    return owners == 1 && used.Contains(checksum) ? checksum : null;
+                    return checksum;
                 }
             }
         }

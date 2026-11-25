@@ -78,14 +78,14 @@ internal static class Thps4PcSkaterModel
         var skeletonIndex = document.Skeletons.Count;
         // The item entity shares the actor's origin, while its bind, stance, scale and pose are independent.
         document.Skeletons.Add(Ps2SceneGeometryWriter.BuildPs2Skeleton(rig, name: prop.Name));
-        Thps4PcSkinAnimation.AttachSynchronizedProp(document, skeletonIndex, Thps4PcShopPose.Apply(idle, rig, prop.Flipped),
+        Thps4ShopPose.AttachSynchronizedProp(document, skeletonIndex, Thps4PcShopPose.Apply(idle, rig, prop.Flipped),
             prop.IdleName, shopDuration);
         var part = new Thps4PcSkaterCatalog.Part(prop.Name, prop.SkinPath, prop.TexturePath, prop.CasPath);
         var cas = Thps4PcCasOutfit.Read([prop.CasPath], token);
         AppendPart(document, part, cas, [], prop.Name + "__", skeletonIndex, null, token);
     }
 
-    private static Matrix4x4[]? BuildBodyShapeBinds(ModelSkeleton skeleton, Thps4PcSkaterBodyShape? shape)
+    internal static Matrix4x4[]? BuildBodyShapeBinds(ModelSkeleton skeleton, Thps4PcSkaterBodyShape? shape)
     {
         if (shape == null) return null;
         // The game evaluates the complete hierarchy before scaling each joint's basis rows.

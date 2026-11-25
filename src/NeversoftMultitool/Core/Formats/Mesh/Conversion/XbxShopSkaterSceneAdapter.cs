@@ -37,8 +37,9 @@ internal static class XbxShopSkaterSceneAdapter
                 [{ Bones.Count: JointCount }, { Bones.Count: 2 }]),
             (null, not null, null) => document.Skeletons is [{ Bones.Count: >= JointCount } human] &&
                 human.Bones[Thug2HeadJoint].NativeChecksum == 0xDDEC28AF,
-            (null, null, not null) => document.Skeletons is [{ Bones.Count: JointCount } human] &&
-                human.Bones[Thps4HeadJoint].NativeChecksum == 0x580C0963,
+            (null, null, not null) => document.Skeletons is ([{ Bones.Count: JointCount }] or
+                [{ Bones.Count: JointCount }, { Bones.Count: 2 }]) &&
+                document.Skeletons[0].Bones[Thps4HeadJoint].NativeChecksum == 0x580C0963,
             _ => false
         };
         if (!validRigs ||

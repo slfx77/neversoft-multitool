@@ -33,7 +33,10 @@ public static class Ps2TexFile
     }
 
     /// <summary>In-memory variant of <see cref="Parse(string)" />.</summary>
-    public static Ps2TexResult Parse(byte[] data)
+    public static Ps2TexResult Parse(byte[] data) => Parse(data, fixAllZeroAlpha: true);
+
+    /// <summary>Controls whether a fully transparent native TEX or v2 IMG becomes opaque for standalone viewing.</summary>
+    internal static Ps2TexResult Parse(byte[] data, bool fixAllZeroAlpha)
     {
         try
         {
@@ -68,8 +71,8 @@ public static class Ps2TexFile
 
             return version switch
             {
-                2 => Ps2ImgV2File.Parse(data),
-                3 or 4 or 5 => ParseTex(data, (int)version),
+                2 => Ps2ImgV2File.Parse(data, fixAllZeroAlpha),
+                3 or 4 or 5 => ParseTex(data, (int)version, fixAllZeroAlpha),
                 0x0016 => RwTxdFile.Parse(data), // RenderWare TXD (THPS3 PS2)
                 _ => Ps2TexResult.Fail($"Unsupported version {version} (expected 2-5)")
             };
@@ -306,7 +309,7 @@ public static class Ps2TexFile
     /// <summary>
     ///     Parses a TEX dictionary file (versions 3-5).
     /// </summary>
-    private static Ps2TexResult ParseTex(byte[] data, int version)
+    private static Ps2TexResult ParseTex(byte[] data, int version, bool fixAllZeroAlpha)
     {
         var offset = 4; // skip version
         if (offset + 4 > data.Length)
@@ -407,7 +410,7 @@ public static class Ps2TexFile
                 // Align to 16 bytes
                 offset = Align16(offset);
 
-                var pixels = ReadTextureData(data, ref offset, width, height, psm, cpsm, mxl, gsSwizzled);
+                var pixels = ReadTextureData(data, ref offset, width, height, psm, cpsm, mxl, gsSwizzled, fixAllZeroAlpha);
                 textures.Add(new Ps2Texture(checksum, width, height, psm, cpsm, pixels));
             }
         }
@@ -420,7 +423,7 @@ public static class Ps2TexFile
     ///     Only reads mip level 0 (full resolution).
     /// </summary>
     private static byte[]? ReadTextureData(byte[] data, ref int offset, int width, int height,
-        uint psm, uint cpsm, int mxl, bool gsSwizzled)
+        uint psm, uint cpsm, int mxl, bool gsSwizzled, bool fixAllZeroAlpha)
     {
         try
         {
@@ -482,7 +485,7 @@ public static class Ps2TexFile
                 }
             }
 
-            return Ps2TexPixelDecoder.DecodePixels(texData, width, height, psm, cpsm, clut);
+            return Ps2TexPixelDecoder.DecodePixels(texData, width, height, psm, cpsm, clut, fixAllZeroAlpha: fixAllZeroAlpha);
         }
         catch
         {

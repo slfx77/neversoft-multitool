@@ -7,6 +7,7 @@ using NeversoftMultitool.Core.Formats.Texture.Ps2;
 using SharpGLTF.Schema2;
 using SixLabors.ImageSharp.PixelFormats;
 using Image = SixLabors.ImageSharp.Image;
+using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 using ScenePoseBounds = Slfx77.Multitool.Core.Models.ScenePoseBounds;
 using ScenePoseEvaluator = Slfx77.Multitool.Core.Models.ScenePoseEvaluator;
 
@@ -69,18 +70,12 @@ public sealed class Thps4Ps2ShopModelTests(TestPaths paths)
     public void OriginalHumanAndHoverKeepTheSelectedDeckAndWeightedJangoShopPose()
     {
         var token = TestContext.Current.CancellationToken;
-        Assert.SkipWhen(paths.SampleBuildsDir is null, "The THPS4 PS2 retail disc is unavailable.");
-        var disc = Path.Combine(paths.SampleBuildsDir,
-            paths.ResolveBuildName("Tony Hawk's Pro Skater 4 (2002-9-30, PS2 - Final)"), "SKATE4.WAD");
-        Assert.SkipWhen(!File.Exists(disc), "The THPS4 PS2 retail disc is unavailable.");
-        using var catalog = Thps4Ps2ShopCatalog.TryOpen(disc, token);
-        Assert.NotNull(catalog);
+        using var catalog = OpenRetail(token);
         var jango = Assert.Single(catalog.Entries, e => e.Id == "jango");
         var assets = catalog.ReadInputs(jango, token);
-        Assert.NotNull(assets.Deck);
-        Assert.Null(assets.Grip);
-        var sourceDeck = Assert.Single(Ps2TexFile.Parse(assets.Deck.Image.Bytes).Textures);
-        var sourceSkin = Ps2SceneFile.Parse(assets.BodySkin.Bytes);
+        var deck = Assert.Single(Assert.Single(assets.Parts, p => p.Slot == "board").Artwork);
+        var sourceDeck = Assert.Single(Ps2TexFile.Parse(deck.Image.Bytes).Textures);
+        var sourceSkin = Ps2SceneFile.Parse(Assert.Single(assets.Parts, p => p.Slot == "body").Skin.Bytes);
         var corners = sourceSkin.MeshGroups.SelectMany(g => g.Meshes).SelectMany(m => m.Vertices).ToArray();
         Assert.Equal(4547, corners.Length);
         Assert.Equal(582, corners.Count(v => v.BoneWeight2 > 0));
@@ -128,6 +123,116 @@ public sealed class Thps4Ps2ShopModelTests(TestPaths paths)
         var hoverCorner = new Vector3(-1.625f, 6.1875f, 18.125f);
         AssertAnimatedCorner(glb, idle, deckName, hoverCorner, hoverCorner, hoverCorner);
     }
+
+    [CorpusFact]
+    public void OriginalEddieBodyAndBoardUseOneScaleAndTheirOwnJointPivots()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var catalog = OpenRetail(token);
+        var eddie = Assert.Single(catalog.Entries, e => e.Id == "eddie");
+        var model = Thps4Ps2ShopModel.Build(catalog, eddie, token);
+        var human = Assert.Single(model.Skeletons);
+        Assert.Equal(Matrix4x4.CreateScale(1.2f), human.RootTransform);
+        var draws = model.Meshes.SelectMany(m => m.Primitives).ToArray();
+        var palette = draws[0].Skin!.InverseBindMatrices;
+        Assert.NotNull(palette);
+        Assert.All(draws, draw => Assert.Same(palette, draw.Skin!.InverseBindMatrices));
+        var collar = human.Bones.FindIndex(b => b.NativeChecksum == 0x4C54D6A3);
+        Assert.True(collar >= 0);
+        Assert.Equal(human.Bones[collar].InverseBindMatrix * Matrix4x4.CreateScale(.85f, .85f, 1f), palette[collar]);
+        var (bytes, _) = ModelExportService.BuildGlbBytes(model);
+        Assert.NotNull(bytes);
+        using var stream = new MemoryStream(bytes);
+        var glb = ModelRoot.ReadGLB(stream);
+        var idle = Assert.Single(glb.LogicalAnimations);
+        // PS2 and Windows have identical original human, neutral, Idle_Eddie and key tables.
+        // The PS2 skin's mixed upper-arm/collar corner and single-joint wheel share those reference positions.
+        AssertAnimatedCorner(glb, idle, MaterialName("body", 0x4F75233F), new(9.4375f, 63.1875f, -2.0625f),
+            new(8.379757f, 65.366242f, 7.595766f), new(7.867492f, 66.385451f, 7.543674f));
+        AssertAnimatedCorner(glb, idle, MaterialName("board", 0xB04A2810), new(3.4375f, 2.8125f, 10.375f),
+            new(.295949f, 3.045620f, -3.789770f), new(.451397f, 3.085213f, -3.789938f));
+    }
+
+    [CorpusFact]
+    public void OriginalVallelyOutfitRetainsSeparateShirtAndLogoDrawsAndHidesTheCoveredBodyPass()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var catalog = OpenRetail(token);
+        var vallely = Assert.Single(catalog.Entries, e => e.Id == "vallely");
+        var assets = catalog.ReadInputs(vallely, token);
+        Assert.Equal(7, assets.Parts.Count);
+        var torso = Assert.Single(assets.Parts, p => p.Slot == "skater_m_torso");
+        var model = Thps4Ps2ShopModel.Build(catalog, vallely, token);
+        var primitives = model.Meshes.SelectMany(m => m.Primitives).ToArray();
+        var hidden = MaterialName("body", 0xB9A5E7B5);
+        Assert.Contains(model.Materials, m => m.Name == hidden);
+        Assert.DoesNotContain(primitives, p => model.Materials[p.MaterialIndex].Name == hidden);
+        var bind = new Vector3(-7.5625f, 61.0625f, 1.25f);
+        CheckDraw(0x17D8D0B2, "CS_NH_shirt.png", 0x1A, new(.25602877f, 1.1619184f));
+        CheckDraw(0x17D8D0B3, "CS_NH_logo_none.png", 0x44, new(.03749953f, .00049961f));
+
+        void CheckDraw(uint checksum, string target, ulong alpha, Vector2 uv)
+        {
+            var name = MaterialName("torso", checksum);
+            var material = Assert.Single(model.Materials, m => m.Name == name);
+            Assert.Equal(alpha, Assert.Single(material.NativeMetadata.OfType<Ps2GsRenderMetadata>()).Alpha);
+            Assert.Equal(alpha == 0x44 ? ModelAlphaMode.Blend : ModelAlphaMode.Opaque, material.AlphaMode);
+            var draws = primitives.Where(p => model.Materials[p.MaterialIndex] == material).ToArray();
+            Assert.Equal(36, draws.Sum(p => p.TriangleCount));
+            Assert.Contains(draws.SelectMany(p => p.Vertices), v => v.Position == bind && Vector2.Distance(v.TexCoord, uv) < .00001f);
+            var replacement = Assert.Single(torso.Artwork, a => a.ReplaceTexture.Equals(target, StringComparison.OrdinalIgnoreCase));
+            var source = Assert.Single(Ps2TexFile.Parse(replacement.Image.Bytes).Textures);
+            Assert.NotNull(source.Pixels);
+            Assert.NotNull(material.TextureIndex);
+            using var image = Image.Load<Rgba32>(model.Textures[material.TextureIndex.Value].PngBytes!);
+            Assert.Equal((source.Width, source.Height), (image.Width, image.Height));
+            var rgba = new byte[source.Pixels.Length];
+            image.CopyPixelDataTo(rgba);
+            Assert.True(rgba.AsSpan().SequenceEqual(source.Pixels));
+        }
+    }
+
+    [CorpusFact]
+    public void OriginalSteamerEyeCardLeavesThePrintedIrisVisible()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var catalog = OpenRetail(token);
+        var steamer = Assert.Single(catalog.Entries, entry => entry.Id == "steamer");
+        var model = Thps4Ps2ShopModel.Build(catalog, steamer, token);
+        var card = Assert.Single(model.Materials, m => m.Name == MaterialName("head", 0x42C08CE0));
+        Assert.Equal(ModelAlphaMode.Blend, card.AlphaMode);
+        Assert.Equal(0x090940F0u, Assert.Single(card.NativeMetadata.OfType<Ps2GsRenderMetadata>()).TextureChecksum);
+        Assert.NotNull(card.TextureIndex);
+        using var overlay = Image.Load<Rgba32>(model.Textures[card.TextureIndex.Value].PngBytes!);
+        Assert.Equal((16, 16), (overlay.Width, overlay.Height));
+        // Every PSMT4 nibble selects CLUT entry zero (FF FF FF 00).
+        for (var y = 0; y < overlay.Height; y++)
+        {
+            for (var x = 0; x < overlay.Width; x++)
+            {
+                Assert.Equal(new Rgba32(255, 255, 255, 0), overlay[x, y]);
+            }
+        }
+        var face = Assert.Single(model.Materials, m => m.Name == MaterialName("head", 0x42C08CDF));
+        Assert.NotNull(face.TextureIndex);
+        using var baseImage = Image.Load<Rgba32>(model.Textures[face.TextureIndex.Value].PngBytes!);
+        // The PSMT8 face texel at source row 67 / column 105 selects entry 248 (24 0E 00 80).
+        Assert.Equal(new Rgba32(36, 14, 0, 255), baseImage[105, 60]);
+    }
+
+    private Thps4Ps2ShopCatalog OpenRetail(CancellationToken token)
+    {
+        Assert.SkipWhen(paths.SampleBuildsDir is null, "The THPS4 PS2 retail disc is unavailable.");
+        var disc = Path.Combine(paths.SampleBuildsDir,
+            paths.ResolveBuildName("Tony Hawk's Pro Skater 4 (2002-9-30, PS2 - Final)"), "SKATE4.WAD");
+        Assert.SkipWhen(!File.Exists(disc), "The THPS4 PS2 retail disc is unavailable.");
+        var catalog = Thps4Ps2ShopCatalog.TryOpen(disc, token);
+        Assert.NotNull(catalog);
+        return catalog;
+    }
+
+    private static string MaterialName(string slot, uint checksum) =>
+        slot + "__" + (QbChecksum.TryResolve(checksum) ?? $"mat_{checksum:X8}");
 
     private static string DrawName(ModelDocument model, uint texture, string prefix) =>
         model.Materials.First(m => m.Name.StartsWith(prefix, StringComparison.Ordinal) &&
