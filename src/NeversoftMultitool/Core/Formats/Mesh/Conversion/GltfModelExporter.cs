@@ -379,6 +379,11 @@ public sealed class GltfModelExporter : IModelExporter
                 thps4Collision, NativeRenderMetadataJsonContext.Default.NativeMetadataArray);
         }
 
+        if (document.NativeMetadata.OfType<Thps3Ps2LevelCompositionMetadata>().FirstOrDefault() is { } rwLevel)
+        {
+            extras["neversoftThps3Ps2Level"] = JsonSerializer.SerializeToNode(
+                NativeRenderMetadataJson.ToDictionary(rwLevel), NativeRenderMetadataJsonContext.Default.NativeMetadata);
+        }
         ApplyColourPulseTable(extras, document);
         ApplyLevelLights(extras, document);
         PspGeMipChainExport.WriteSceneExtras(extras, model, document);

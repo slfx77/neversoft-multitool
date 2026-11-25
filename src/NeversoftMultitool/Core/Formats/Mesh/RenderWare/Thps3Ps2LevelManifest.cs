@@ -139,7 +139,7 @@ internal static class Thps3Ps2LevelManifest
         foreach (var master in masterEntries)
         {
             if (!scripts.TryGetValue(master.LoadScriptChecksum, out var range)
-                || !TryReadLoadScript(qb, range.Start, range.End, out var geometry, out var background))
+                || !TryReadLoadScript(qb, range.Start, range.End, out var geometry, out var background, out var settings))
             {
                 return false;
             }
@@ -157,7 +157,9 @@ internal static class Thps3Ps2LevelManifest
                 geometry.PreSet,
                 background)
             {
-                ArtworkPath = pictures is null ? null : Thps3Ps2LoadingScreens.ForLoad(qb, range, pictures)
+                ArtworkPath = pictures is null ? null : Thps3Ps2LoadingScreens.ForLoad(qb, range, pictures),
+                ClipDistances = settings.ClipDistances,
+                NodeArrayAssetPath = settings.NodeArrayAssetPath
             });
         }
 
@@ -379,10 +381,12 @@ internal static class Thps3Ps2LevelManifest
         int start,
         int end,
         out GeometryCall selected,
-        out uint? background)
+        out uint? background,
+        out Thps3Ps2LevelLoadSettings settings)
     {
         selected = null!;
         background = null;
+        settings = new Thps3Ps2LevelLoadSettings();
         var geometryCalls = new List<GeometryCall>();
         var backgrounds = new List<BackgroundCall>();
         var path = new List<BranchArm>();
@@ -392,6 +396,11 @@ internal static class Thps3Ps2LevelManifest
             var token = qb.Tokens[i];
             switch (token.Type)
             {
+                case QbTokenType.KeywordSwitch or QbTokenType.KeywordBegin or QbTokenType.KeywordReturn
+                    or QbTokenType.Jump or QbTokenType.KeywordRandom or QbTokenType.KeywordRandom2
+                    or QbTokenType.KeywordRandomNoRepeat or QbTokenType.KeywordRandomPermute:
+                    settings.RejectControlFlow();
+                    continue;
                 case QbTokenType.KeywordIf:
                     path.Add(new BranchArm(
                         nextFrame++,
@@ -440,6 +449,13 @@ internal static class Thps3Ps2LevelManifest
                      && TryReadBackgroundCall(qb, i, statementEnd, path, out var color))
             {
                 backgrounds.Add(color);
+            }
+            else if (Thps3Ps2LevelLoadSettings.IsCommand(token.NameChecksum)
+                     && (i == start || qb.Tokens[i - 1].Type is QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber)
+                     && !path.Any(static arm => arm.IsNonSinglePlayerCondition && arm.Arm == 0))
+            {
+                settings.ReadCall(qb.Tokens, i, statementEnd,
+                    path.All(static arm => arm.IsNonSinglePlayerCondition && arm.Arm == 1));
             }
         }
 
@@ -749,10 +765,10 @@ internal static class Thps3Ps2LevelManifest
             return allowEmpty;
         }
 
-        return TryNormalizeAssetPath(value, out normalized);
+        return TryNormalizeAssetPath(value, ".bsp", out normalized);
     }
 
-    private static bool TryNormalizeAssetPath(string value, out string normalized)
+    internal static bool TryNormalizeAssetPath(string value, string extension, out string normalized)
     {
         normalized = string.Empty;
         if (value.Length > 260 || Path.IsPathRooted(value))
@@ -768,7 +784,7 @@ internal static class Thps3Ps2LevelManifest
             return false;
         }
 
-        if (!Path.GetExtension(parts[2]).Equals(".bsp", StringComparison.OrdinalIgnoreCase)
+        if (!Path.GetExtension(parts[2]).Equals(extension, StringComparison.OrdinalIgnoreCase)
             || !Path.GetFileNameWithoutExtension(parts[2]).Equals(parts[1], StringComparison.OrdinalIgnoreCase))
         {
             return false;
@@ -931,6 +947,8 @@ internal static class Thps3Ps2LevelManifest
         uint? BackgroundColor)
     {
         internal string? ArtworkPath { get; init; }
+        internal Thps3Ps2ClipDistances? ClipDistances { get; init; }
+        internal string? NodeArrayAssetPath { get; init; }
     }
 
     internal sealed record Resolved(

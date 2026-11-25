@@ -64,11 +64,7 @@ public static class MeshCommand
             Description =
                 CliHelp.Get("CLI.Help.MeshCommand.Create.psxLightOption.Help")
         };
-        var collisionOverlayOption = new Option<bool>("--collision-overlay")
-        {
-            Description =
-                CliHelp.Get("CLI.Help.MeshCommand.Create.collisionOverlayOption.Help")
-        };
+        var collisionOverlayOption = MeshExportCliOptions.CreateCollisionOverlayOption();
         var n64AnimationsOption = new Option<bool>("--n64-animations")
         {
             Description =

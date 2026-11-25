@@ -49,6 +49,47 @@ public sealed class Thps3Ps2LevelManifestTests(TestPaths paths)
     }
 
     [Fact]
+    public void ScriptSettingsRespectStandaloneCallsAndSinglePlayerControlFlow()
+    {
+        var qb = BuildManifest([Master("Level", "Load_Level")],
+            [Script("Load_Level", Geometry("Main", ""),
+                Clips(Integer(16), Integer(100)), If("InNetGame"),
+                [Name("LoadNodeArray"), String(@"levels\Net\Net.qb")],
+                Else(), [Name("LoadNodeArray"), String(@"levels\Actual\Actual.qb")],
+                Clips(new QbToken { Type = QbTokenType.Float, FloatValue = 2.5f }, Integer(500)),
+                EndIf(), [Name("OtherCommand"), .. Clips(Integer(4), Integer(40))])]);
+
+        Assert.True(Thps3Ps2LevelManifest.TryParse(qb, out var entries));
+        var entry = Assert.Single(entries);
+        Assert.Equal(new Thps3Ps2ClipDistances(2.5f, 500), entry.ClipDistances);
+        Assert.Equal("levels/Actual/Actual.qb", entry.NodeArrayAssetPath);
+    }
+
+    [Fact]
+    public void UnknownOrMalformedOverridesKeepGeometryAndOmitUnprovenSettings()
+    {
+        var known = Clips(Integer(12), Integer(20000));
+        var cases = new IReadOnlyList<QbToken>[][]
+        {
+            [known, Clips(Integer(12), Name("runtime_far"))],
+            [known, Clips(Integer(20), Integer(12))],
+            [known, If("IsCareerMode"), Clips(Integer(12), Integer(16000)), EndIf()],
+            [known, [Name("SetClippingDistances"), Name("far"), Token(QbTokenType.Equals), Integer(12000)]]
+        };
+        foreach (var statements in cases)
+        {
+            var qb = BuildManifest([Master("Level", "Load_Level")],
+                [Script("Load_Level", [Geometry("Main", ""), .. statements,
+                    [Name("LoadNodeArray"), String(@"levels\A\A.qb")],
+                    [Name("LoadNodeArray"), String(@"levels\B\B.qb")]])]);
+            Assert.True(Thps3Ps2LevelManifest.TryParse(qb, out var entries));
+            var entry = Assert.Single(entries);
+            Assert.Null(entry.ClipDistances);
+            Assert.Null(entry.NodeArrayAssetPath);
+        }
+    }
+
+    [Fact]
     public void TryParse_RejectsTwoSinglePlayerSkyCandidates()
     {
         var qb = BuildManifest(
@@ -119,22 +160,22 @@ public sealed class Thps3Ps2LevelManifestTests(TestPaths paths)
         Assert.True(Thps3Ps2LevelManifest.TryParse(QbFile.Parse(manifest), out var entries));
         Assert.Equal(13, entries.Count);
 
-        var expected = new Dictionary<string, (string Main, string? Sky, uint? Background)>
+        var expected = new Dictionary<string, (string Main, string? Sky, uint? Background, int? Far)>
             (StringComparer.OrdinalIgnoreCase)
         {
-            ["Foundry"] = ("Foun", null, 0x000000),
-            ["Canada"] = ("Can", "Can_Sky", 0xA7AFC5),
-            ["Rio"] = ("Rio", "Rio_Sky", 0x646EC8),
-            ["Suburbia"] = ("Sub", "Sub_Sky", 0x505050),
-            ["Airport"] = ("Ap", "Ap_Sky", null),
-            ["Skater Island"] = ("SI", "SI_Sky", 0x3787C8),
-            ["Los Angeles"] = ("La", "La_Sky", 0x000000),
-            ["Tokyo"] = ("Tok", "Tok_Sky", 0x000000),
-            ["Cruise Ship"] = ("Shp", "Shp_Sky", 0x0064FF),
-            ["Warehouse"] = ("Ware", null, null),
-            ["Burnside"] = ("Burn", "Burn_Sky", 0x808080),
-            ["Roswell"] = ("Ros", "Ros_Sky", 0x000000),
-            ["Tutorials"] = ("Tut", "Sk3Ed_Bch_Sky", 0x808080)
+            ["Foundry"] = ("Foun", null, 0x000000, 20000),
+            ["Canada"] = ("Can", "Can_Sky", 0xA7AFC5, 16000),
+            ["Rio"] = ("Rio", "Rio_Sky", 0x646EC8, 30000),
+            ["Suburbia"] = ("Sub", "Sub_Sky", 0x505050, 13500),
+            ["Airport"] = ("Ap", "Ap_Sky", null, 92000),
+            ["Skater Island"] = ("SI", "SI_Sky", 0x3787C8, 12000),
+            ["Los Angeles"] = ("La", "La_Sky", 0x000000, 14000),
+            ["Tokyo"] = ("Tok", "Tok_Sky", 0x000000, 17000),
+            ["Cruise Ship"] = ("Shp", "Shp_Sky", 0x0064FF, 32000),
+            ["Warehouse"] = ("Ware", null, null, null),
+            ["Burnside"] = ("Burn", "Burn_Sky", 0x808080, 20000),
+            ["Roswell"] = ("Ros", "Ros_Sky", 0x000000, 9000),
+            ["Tutorials"] = ("Tut", "Sk3Ed_Bch_Sky", 0x808080, 20000)
         };
 
         Assert.Equal(expected.Keys.Order(StringComparer.OrdinalIgnoreCase),
@@ -146,6 +187,8 @@ public sealed class Thps3Ps2LevelManifestTests(TestPaths paths)
             Assert.Equal(value.Sky == null ? null : $"Levels/{value.Sky}/{value.Sky}.bsp",
                 entry.SkyAssetPath, true);
             Assert.Equal(value.Background, entry.BackgroundColor);
+            Assert.Equal(value.Far is { } far ? new Thps3Ps2ClipDistances(12, far) : null, entry.ClipDistances);
+            Assert.Equal($"levels/{value.Main}/{value.Main}.qb", entry.NodeArrayAssetPath, ignoreCase: true);
         }
 
         Assert.Equal(11, entries.Count(static entry => entry.SkyAssetPath != null));
@@ -313,6 +356,10 @@ public sealed class Thps3Ps2LevelManifestTests(TestPaths paths)
             Name("Pre_set"), Token(QbTokenType.Equals), String(main)
         ];
     }
+
+    private static IReadOnlyList<QbToken> Clips(QbToken near, QbToken far) =>
+        [Name("SetClippingDistances"), Name("far"), Token(QbTokenType.Equals), far,
+            Name("near"), Token(QbTokenType.Equals), near];
 
     private static IReadOnlyList<QbToken> Background(int r, int g, int b)
     {

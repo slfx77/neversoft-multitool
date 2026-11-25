@@ -1,4 +1,6 @@
+using System.IO.Compression;
 using System.Numerics;
+using System.Text.Json.Nodes;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -11,6 +13,55 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
 {
     private const string Build = "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)";
+
+    private static readonly int[] FoundryUntexturedFaces = [8, 154, 618, 155];
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ExportedSceneRetainsOnlyAuthoredClipAndRestartData(bool authored)
+    {
+        var document = new ModelDocument { Name = "level", SourceKind = ModelSourceKind.RenderWareBsp };
+        document.Materials.Add(new RenderMaterial { Name = "stone" });
+        RwBspGeometryWriter.PopulateRwBsp(document, World("stone"), null, cancellationToken: TestContext.Current.CancellationToken);
+        document.NativeMetadata.Add(new Thps3Ps2LevelCompositionMetadata(
+            "Test level", "Load_Test", "Levels/Test/Test.bsp", null, 0)
+        {
+            ClipDistances = authored ? new Thps3Ps2ClipDistances(12, 20000) : null,
+            NodeArrayAssetPath = "Levels/Test/Test.qb",
+            PlayerOneRestart = authored ? new Thps3Ps2ParkRestart(
+                "start", 0xABCDEF01, new Vector3(1, -2, 3), new Vector3(0, .25f, 0)) : null
+        });
+        var (bytes, _) = ModelExportService.BuildGlbBytes(document);
+        Assert.NotNull(bytes);
+        using var glbStream = new MemoryStream(bytes);
+        var glb = SharpGLTF.Schema2.ModelRoot.ReadGLB(glbStream);
+        Assert.Empty(glb.LogicalCameras);
+        var level = Assert.IsType<JsonObject>(glb.DefaultScene.Extras!["neversoftThps3Ps2Level"]);
+        Assert.Equal("Load_Test", level["loadScriptName"]!.GetValue<string>());
+        Assert.Equal("Levels/Test/Test.qb", level["nodeArrayAssetPath"]!.GetValue<string>());
+        if (authored)
+        {
+            Assert.Equal(12f, level["nearClipDistance"]!.GetValue<float>());
+            Assert.Equal(20000f, level["farClipDistance"]!.GetValue<float>());
+            var start = level["playerOneRestart"]!;
+            Assert.Equal(0xABCDEF01u, start["nameChecksum"]!.GetValue<uint>());
+            Assert.Equal(-2f, start["position"]![1]!.GetValue<float>());
+            Assert.Equal(.25f, start["anglesRadians"]![1]!.GetValue<float>());
+        }
+        else
+        {
+            Assert.False(level.ContainsKey("nearClipDistance"));
+            Assert.False(level.ContainsKey("farClipDistance"));
+            Assert.False(level.ContainsKey("playerOneRestart"));
+        }
+        using var payload = new MemoryStream();
+        BlendPackageWriter.Write(document, payload, "level.blend");
+        payload.Position = 0;
+        using var package = new ZipArchive(payload, ZipArchiveMode.Read);
+        using var manifest = package.GetEntry("manifest.json")!.Open();
+        Assert.True(JsonNode.DeepEquals(level, JsonNode.Parse(manifest)!["NativeMetadata"]![0]));
+    }
 
     [Fact]
     public void Writer_AppendsMaterialWindowsAndTagsOnlySkyPrimitives()
@@ -155,10 +206,20 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
                 entry => entry.LevelAssetPath.Equals(composition.LevelAssetPath,
                     StringComparison.OrdinalIgnoreCase));
             Assert.Equal(expected.SkyAssetPath, composition.SkyAssetPath, true);
+            Assert.Equal(expected.ClipDistances, composition.ClipDistances);
             Assert.NotEmpty(document.Meshes);
-            if (source.EntryName.Equals("Foun.bsp", StringComparison.OrdinalIgnoreCase))
+            var submittedTriangles = Path.GetFileNameWithoutExtension(source.EntryName).ToLowerInvariant() switch
             {
-                AssertFoundrySubmission(document);
+                "burn" => 4_575,
+                "foun" => 39_778,
+                "shp" => 39_225,
+                "tut" => 16_940,
+                "ware" => 2_644,
+                _ => 0
+            };
+            if (submittedTriangles > 0)
+            {
+                AssertStaticSubmission(document, submittedTriangles);
             }
             else
             {
@@ -200,31 +261,40 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
         Assert.Equal(11, authoredBackdrops);
     }
 
-    private static void AssertFoundrySubmission(ModelDocument document)
+    private static void AssertStaticSubmission(ModelDocument document, int expectedTriangles)
     {
-        var primitives = Assert.Single(document.Meshes).Primitives;
-        var untextured = primitives.Where(p => document.Materials[p.MaterialIndex].Name == "rw_material")
-            .GroupBy(p => p.MaterialIndex).OrderBy(g => g.Key);
-        Assert.Equal(new[] { 8, 154, 618, 155 }, untextured.Select(g => g.Sum(p => p.TriangleCount)));
-        Assert.Equal(39_778, document.TriangleCount);
-        Assert.Equal(37_242, primitives.Where(p => p.SecondaryTexCoords is not null).Sum(p => p.TriangleCount));
-
         var source = Assert.IsType<RenderWareBspNativeSource>(document.NativeSource);
+        var primitives = Assert.Single(document.Meshes, mesh => mesh.Name == "level").Primitives;
+        var firstMaterial = source.Sky?.World.Materials.Length ?? 0;
+        Assert.Equal(expectedTriangles, primitives.Sum(p => p.TriangleCount));
+        if (document.Name.Equals("Foun", StringComparison.OrdinalIgnoreCase))
+        {
+            var untextured = primitives.Where(p => document.Materials[p.MaterialIndex].Name == "rw_material")
+                .GroupBy(p => p.MaterialIndex).OrderBy(g => g.Key);
+            Assert.Equal(FoundryUntexturedFaces, untextured.Select(g => g.Sum(p => p.TriangleCount)));
+            Assert.Equal(37_242, primitives.Where(p => p.SecondaryTexCoords is not null).Sum(p => p.TriangleCount));
+        }
         Assert.NotNull(source.LoadedDraws);
         using var actual = primitives.SelectMany(p => p.Indices.Select(i => (Primitive: p, Index: i))).GetEnumerator();
         foreach (var bucket in source.LoadedDraws)
-        foreach (var batch in bucket.Batches)
-        for (var corner = 0; corner < batch.TriangleCorners.Length; corner++)
         {
-            Assert.True(actual.MoveNext());
-            var (primitive, index) = actual.Current;
-            var point = batch.GetVertexIndex(corner);
-            Assert.Equal(bucket.Material.MaterialIndex, primitive.MaterialIndex);
-            Assert.Equal(batch.Sector.Vertices[point], primitive.Vertices[index].Position);
-            Assert.Equal(batch.Sector.UVs![point], primitive.Vertices[index].TexCoord);
-            Assert.Equal(RwGeometryWriter.ToColor(batch.Sector.Colors![point]), primitive.Vertices[index].Color);
-            if (primitive.SecondaryTexCoords is { } uv)
-                Assert.Equal(batch.Sector.SecondaryUVs![point], uv[index]);
+            foreach (var batch in bucket.Batches)
+            {
+                for (var corner = 0; corner < batch.TriangleCorners.Length; corner++)
+                {
+                    Assert.True(actual.MoveNext());
+                    var (primitive, index) = actual.Current;
+                    var point = batch.GetVertexIndex(corner);
+                    Assert.Equal(firstMaterial + bucket.Material.MaterialIndex, primitive.MaterialIndex);
+                    Assert.Equal(batch.Sector.Vertices[point], primitive.Vertices[index].Position);
+                    Assert.Equal(batch.Sector.UVs![point], primitive.Vertices[index].TexCoord);
+                    Assert.Equal(RwGeometryWriter.ToColor(batch.Sector.Colors![point]), primitive.Vertices[index].Color);
+                    if (primitive.SecondaryTexCoords is { } uv)
+                    {
+                        Assert.Equal(batch.Sector.SecondaryUVs![point], uv[index]);
+                    }
+                }
+            }
         }
         Assert.False(actual.MoveNext());
     }

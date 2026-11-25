@@ -18,6 +18,7 @@ internal static class Thps3Ps2ParkCatalog
     }
     internal sealed record Park(int MenuIndex, string Name, string LevelStem, Asset Main, Asset? Sky, Asset? Artwork)
     {
+        internal Thps3Ps2ClipDistances? ClipDistances { get; init; }
         internal Asset? AlternativeMain { get; init; }
         internal Asset? AlternativeSky { get; init; }
         internal bool HasTextureDictionaries => Main.HasTextureDictionary && (Sky?.HasTextureDictionary ?? true);
@@ -92,6 +93,7 @@ internal static class Thps3Ps2ParkCatalog
                 parks.Add(new Park(index, entry.DisplayName, Path.GetFileNameWithoutExtension(entry.LevelAssetPath),
                     useLoose ? main! : packagedMain!, useLoose ? sky : packagedSky, art)
                 {
+                    ClipDistances = entry.ClipDistances,
                     AlternativeMain = useLoose ? packagedMain : main,
                     AlternativeSky = useLoose ? packagedSky : sky
                 });
@@ -132,7 +134,10 @@ internal static class Thps3Ps2ParkCatalog
                 }
                 var art = entry.ArtworkPath is { } image && OptionalMember(wad, image) is { } photo
                     ? new Asset(path, null, Normalize(photo.FullName)) : null;
-                parks.Add(new Park(index, entry.DisplayName, Path.GetFileNameWithoutExtension(entry.LevelAssetPath), main!, sky, art));
+                parks.Add(new Park(index, entry.DisplayName, Path.GetFileNameWithoutExtension(entry.LevelAssetPath), main!, sky, art)
+                {
+                    ClipDistances = entry.ClipDistances
+                });
             }
             return parks;
         }
@@ -186,7 +191,7 @@ internal static class Thps3Ps2ParkCatalog
         {
             return ScriptAssetParser.ParseQb(new FileSystemAssetSource(path), token);
         }
-        return ReadOwnedManifest(ArchiveAssetBackend.TryOpen(path), token);
+        return ReadOwnedScript(ArchiveAssetBackend.TryOpen(path), Paths.Manifest, ScriptAssetParser.ParseQb, token);
     }
 
     private static QbFile? ReadNestedManifest(ArchiveAssetBackend wad, CancellationToken token)
@@ -195,10 +200,11 @@ internal static class Thps3Ps2ParkCatalog
         {
             return null;
         }
-        return ReadOwnedManifest(wad.TryOpenNested(package, token), token);
+        return ReadOwnedScript(wad.TryOpenNested(package, token), Paths.Manifest, ScriptAssetParser.ParseQb, token);
     }
 
-    private static QbFile? ReadOwnedManifest(ArchiveAssetBackend? package, CancellationToken token)
+    internal static QbFile? ReadOwnedScript(ArchiveAssetBackend? package, string memberPath,
+        Func<AssetSource, CancellationToken, QbFile> parse, CancellationToken token)
     {
         if (package is null)
         {
@@ -212,8 +218,8 @@ internal static class Thps3Ps2ParkCatalog
         {
             token.ThrowIfCancellationRequested();
             qb = package.Type is ArchiveAssetType.Pre or ArchiveAssetType.CompressedPre &&
-                 Thps3Ps2LevelPackages.FindUnique(package.Entries, Paths.Manifest) is { } entry
-                ? ScriptAssetParser.ParseQb(new ArchiveAssetSource(package, entry), token) : null;
+                 Thps3Ps2LevelPackages.FindUnique(package.Entries, memberPath) is { } entry
+                ? parse(new ArchiveAssetSource(package, entry), token) : null;
         }
         catch (Exception failure)
         {
@@ -301,7 +307,7 @@ internal static class Thps3Ps2ParkCatalog
     }
 
     private static string Normalize(string path) => path.Replace('\\', '/').TrimStart('/');
-    private static bool OptionalFailure(Exception failure) => failure is (IOException or InvalidDataException or
+    internal static bool OptionalFailure(Exception failure) => failure is (IOException or InvalidDataException or
         UnauthorizedAccessException or ArgumentException or OverflowException or FormatException or NotSupportedException)
         && ArchiveFileSystem.IsUnmarkedInputFailure(failure);
 }
