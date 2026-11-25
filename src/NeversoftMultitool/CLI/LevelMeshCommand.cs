@@ -10,7 +10,7 @@ namespace NeversoftMultitool.CLI;
 
 internal static class LevelMeshCommand
 {
-    private sealed record Park(string Name, string Stem, string FileName, bool Network)
+    internal sealed record Park(string Name, string Stem, string FileName, bool Network)
     {
         public AssetSource? Scene { get; }
         public Thug2XbxPackedParkCatalog.Park? Package { get; }
@@ -78,6 +78,12 @@ internal static class LevelMeshCommand
             return Thps4PcParkCatalog.Read(thps4, token).Select(row =>
                 new Park(row.Name, row.LevelStem, new FileSystemAssetSource(row.ScenePath))).ToArray();
         }
+        return FindThug2Parks(input, token);
+    }
+
+    /// <summary>Resolves the same loose or packed retail selection for native rendering and ordinary export.</summary>
+    internal static Park[]? FindThug2Parks(string input, CancellationToken token)
+    {
         var manifest = Thug2XbxParkCatalog.FindManifest(input);
         var loose = manifest == null ? [] : Thug2XbxParkCatalog.Read(manifest, token);
         var stems = loose.Select(row => row.LevelStem).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -155,18 +161,7 @@ internal static class LevelMeshCommand
         }
 
         var selected = ParseFormat(format);
-        var park = levels.FirstOrDefault(row => row.Stem.Equals(name, StringComparison.OrdinalIgnoreCase));
-        if (park is null)
-        {
-            var matches = levels.Where(row => row.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
-            if (matches.Length == 0) throw new InvalidDataException(CliHelp.Format("CLI.MeshLevel.Unknown", name));
-            var ordinary = matches.Where(row => !row.Network).ToArray();
-            var candidates = ordinary.Length > 0 ? ordinary : matches;
-            if (candidates.Length > 1)
-                throw new InvalidDataException(CliHelp.Format("CLI.MeshLevel.Ambiguous", name,
-                    string.Join(", ", matches.Select(row => row.Stem))));
-            park = candidates[0];
-        }
+        var park = SelectPark(levels, name);
 
         ArchiveAssetBackend? backend = null;
         try
@@ -201,6 +196,34 @@ internal static class LevelMeshCommand
         {
             backend?.FileSystem.Dispose();
         }
+    }
+
+    /// <summary>Selects an exact selector or the ordinary variant of an unambiguous original display name.</summary>
+    internal static Park SelectPark(IReadOnlyList<Park> levels, string name)
+    {
+        var exact = levels.Where(row => row.Stem.Equals(name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        if (exact.Length > 1)
+        {
+            throw new InvalidDataException(CliHelp.Format("CLI.MeshLevel.Ambiguous", name, string.Join(", ", exact.Select(row => row.Stem))));
+        }
+        var park = exact.FirstOrDefault();
+        if (park is null)
+        {
+            var matches = levels.Where(row => row.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (matches.Length == 0)
+            {
+                throw new InvalidDataException(CliHelp.Format("CLI.MeshLevel.Unknown", name));
+            }
+            var ordinary = matches.Where(row => !row.Network).ToArray();
+            var candidates = ordinary.Length > 0 ? ordinary : matches;
+            if (candidates.Length > 1)
+            {
+                throw new InvalidDataException(CliHelp.Format("CLI.MeshLevel.Ambiguous", name,
+                    string.Join(", ", matches.Select(row => row.Stem))));
+            }
+            park = candidates[0];
+        }
+        return park;
     }
 
     private static void RunPlayStation(string path, string? name, string output, string? format,

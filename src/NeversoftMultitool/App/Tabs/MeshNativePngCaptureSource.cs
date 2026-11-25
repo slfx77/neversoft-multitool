@@ -32,7 +32,7 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
     /// <param name="depthFormat">The source depth format used by color and inspection.</param>
     /// <param name="applicationTextures">Selected original image/sampler uses prepared before native acquisition.</param>
     /// <param name="animationSource">The exact original DFF/SKA document when capturing one admitted animated pose.</param>
-    /// <param name="preparedSkater">The selected PlayStation model and its matched character-select pose.</param>
+    /// <param name="preparedPreview">The prepared preview supplies display blending and identifies an admitted roster pose.</param>
     /// <exception cref="ArgumentNullException">The document, captured state or source factory is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The scene ordinal is outside the document.</exception>
     /// <exception cref="ArgumentException">The captured name is blank, or the state selects unsupported animation.</exception>
@@ -44,7 +44,7 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         bool useSourceCoordinates = false, NativeSceneColorDomain colorDomain = NativeSceneColorDomain.LinearLightSrgb,
         NativeSceneDrawSchedule? drawSchedule = null, NativeSceneDepthFormat depthFormat = NativeSceneDepthFormat.D32Float,
         NativeSceneTextureDeclarations? applicationTextures = null,
-        ModelDocument? animationSource = null, MeshPreviewResult? preparedSkater = null)
+        ModelDocument? animationSource = null, MeshPreviewResult? preparedPreview = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(state);
@@ -56,7 +56,7 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         }
         if (!PsxNativeColourPulse.CanCapture(document, state) &&
             !DffSkaAnimationAdmission.CanCapture(animationSource, document, state) &&
-            preparedSkater?.CanCaptureRosterPose(document, state) != true)
+            preparedPreview?.CanCaptureRosterPose(document, state) != true)
         {
             throw new ArgumentException("This animation state cannot be captured with the selected native model.", nameof(state));
         }
@@ -70,8 +70,8 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         DrawSchedule = drawSchedule;
         DepthFormat = depthFormat;
         ApplicationTextures = applicationTextures;
-        DisplayBlends = preparedSkater?.DisplayBlends;
-        HasPsxCharacterSelectPose = preparedSkater is { HasPsxCharacterSelectPose: true } && preparedSkater.CanCaptureRosterPose(document, state);
+        DisplayBlends = preparedPreview?.DisplayBlends;
+        HasPsxCharacterSelectPose = preparedPreview is { HasPsxCharacterSelectPose: true } && preparedPreview.CanCaptureRosterPose(document, state);
         _inputs = new MediaInputOwner(acquireSourceLease() ??
             throw new InvalidOperationException("The original PNG capture source supplied no lease."));
     }

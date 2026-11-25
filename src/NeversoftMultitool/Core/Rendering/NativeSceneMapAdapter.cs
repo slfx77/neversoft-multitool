@@ -13,7 +13,8 @@ namespace NeversoftMultitool.Core.Rendering;
 /// <remarks>
 /// DdmGeometryWriter emits (-x,-y,z); RwGeometryWriter applies its Z-up to Y-up root rotation;
 /// PsxGeometryWriter emits (x,-y,-z); GbaModelGeometryWriter emits (x,z,-y) times its existing scale.
-/// Their native scene adapters retain those Y-up preview coordinates, including DFF rest skins and GBA morphs.
+/// XbxGeometryWriter retains the Y-up positions of composed THUG2 parks. The native scene adapters retain
+/// these preview coordinates, including DFF rest skins and GBA morphs.
 /// This adapter declares the resulting numeric X/Z plane, not geographic north, authored terrain, verified
 /// physical scale or registration with the independent GBA/GBC pixel maps. It never admits render content,
 /// samples poses, transforms geometry, or acquires a source. Shared retains the actual inspection domain,
@@ -79,6 +80,7 @@ internal static class NativeSceneMapAdapter
             (ModelSourceKind.Psx, "PSX") => true,
             (ModelSourceKind.GbaModel, "GBA") => true,
             (ModelSourceKind.NdsLevel, "NDS") => true,
+            (ModelSourceKind.XbxScene, Thug2XbxParkSceneAdapter.SourceFormat) => true,
             _ => false
         };
     }

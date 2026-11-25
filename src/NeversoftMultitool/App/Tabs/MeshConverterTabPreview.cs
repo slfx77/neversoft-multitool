@@ -176,7 +176,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         var document = result.SharedScene!;
         source = new MeshNativePngCaptureSource(document, state, name, expectedEntry.SourceLifetime!.AcquireLease,
             result.DrawRouteFactory, colorDomain: result.ColorDomain, animationSource: result.SourceDocument,
-            preparedSkater: result.HasRosterPose ? result : null)
+            preparedPreview: result)
         {
             LightFromCamera = result.HasRosterPose || DffPs2SkinSceneAdapter.UsesNativeRoute(document),
             GbaPortrait = result.GbaPortrait
@@ -951,7 +951,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         var source = result.SourceDocument?.NativeSource;
         var focus = result.OpeningSkaterBounds ?? (source as NdsLevelNativeSource)?.ParkBounds ?? bounds;
         var eye = result.OpeningSkaterCamera is { } opening ? -opening.Forward :
-            source is GbaLevelNativeSource or GbaDhjCourseNativeSource or NdsLevelNativeSource ? Vector3.One :
+            source is GbaLevelNativeSource or GbaDhjCourseNativeSource or NdsLevelNativeSource ||
+            result.SharedScene?.SourceFormat == Thug2XbxParkSceneAdapter.SourceFormat ? Vector3.One :
             result.FacesPositiveZ ? new Vector3(-0.45f, 0.28f, 0.85f) : new Vector3(0.45f, 0.28f, -0.85f);
         var frame = CameraFraming.Perspective(focus, eye, Vector3.UnitY,
             MathF.PI / 3, aspect, minimumRadius: 0.01);

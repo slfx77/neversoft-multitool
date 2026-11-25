@@ -30,10 +30,15 @@ internal static class MeshNativeRenderService
         MeshFileEntry? selected = null;
         string? retainedSkaterId = null;
         Thps3SkaterInstall? retainedInstallation = null;
-        if (options.LevelName is { } levelName)
+        if (options.LevelName is { } levelName && MeshRenderCommand.IsLevelCartridge(path))
         {
             (selected, inputs) = await CartridgeLevelRenderInput.OpenAsync(path, levelName, cancellationToken).ConfigureAwait(false);
             source = selected.Source;
+        }
+        else if (options.LevelName is not null || (options.EntryPath is null && options.SkaterId is null
+            && Thug2ParkRenderInput.IsScenePackage(path)))
+        {
+            (source, archiveInput, inputs) = Thug2ParkRenderInput.Open(path, options.LevelName, cancellationToken);
         }
         else if (options.SkaterId is { } id && SkaterMeshCommand.FindPlayStationRoster(path) is { } executable)
         {
@@ -153,7 +158,9 @@ internal static class MeshNativeRenderService
             throw new ArgumentException("A retained archive input requires its original archive source.", nameof(archiveInput));
         }
         var kind = MeshTypeDetector.DetectByName(source.EntryName).Kind;
-        if (options.SkaterId is null && kind is not (MeshFileKind.Ddm or MeshFileKind.RenderWareDff or MeshFileKind.Psx or MeshFileKind.GbaModel or MeshFileKind.GbaLevel))
+        var thug2Candidate = kind == MeshFileKind.XbxScene && source.EntryName.EndsWith(".scn.xbx", StringComparison.OrdinalIgnoreCase);
+        if (options.SkaterId is null && !thug2Candidate
+            && kind is not (MeshFileKind.Ddm or MeshFileKind.RenderWareDff or MeshFileKind.Psx or MeshFileKind.GbaModel or MeshFileKind.GbaLevel))
         {
             throw new NotSupportedException("Native PNG rendering supports selected DDM, DFF, PlayStation PSX and Game Boy Advance models and levels.");
         }
@@ -169,6 +176,10 @@ internal static class MeshNativeRenderService
             ? SelectSkater(source, id, cancellationToken)
             : MeshConverterTabFileScanner.ScanFile(source, cancellationToken) ??
                 throw new NotSupportedException("The original file or its required companions could not be admitted by the mesh scanner.");
+        if (thug2Candidate && entry.Thug2XbxPark is null)
+        {
+            throw new NotSupportedException(CliHelp.Get("CLI.Console.MeshRender.Thug2RequiresMain"));
+        }
         entry.NativeArchiveInput = archiveInput;
         return await PrepareEntryAsync(entry, acquireSourceLease, options, cancellationToken).ConfigureAwait(false);
     }
@@ -191,11 +202,11 @@ internal static class MeshNativeRenderService
     {
         cancellationToken.ThrowIfCancellationRequested();
         var placedDdm = entry.HasPlacedPsxCompanion && MeshTypeDetector.DetectByName(entry.Source.EntryName).Kind == MeshFileKind.Ddm;
-        if (!entry.IsNdsLevel && ((entry.IsLevelContent && !placedDdm && !entry.IsGbaLevel) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
+        if (!entry.IsNdsLevel && entry.Thug2XbxPark is null && ((entry.IsLevelContent && !placedDdm && !entry.IsGbaLevel) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
                 entry.HasSupportedLevelObjectCompanion, entry.SupportsExplicitXbxSkeleton,
                 entry.HasSupportedCollisionOverlayCompanion)))
         {
-            throw new NotSupportedException("Native level capture supports placed DDM worlds, registered Game Boy Advance maps and named Nintendo DS parks.");
+            throw new NotSupportedException("Native level capture supports placed DDM worlds, registered Game Boy Advance maps, Nintendo DS parks and named THUG2 Xbox or Windows parks.");
         }
         var result = options.AnimationPath is not null
             ? PrepareAnimation(entry, options, cancellationToken)
@@ -255,7 +266,7 @@ internal static class MeshNativeRenderService
             sourceCoordinates ? NativeSceneDepthFormat.D24UnormS8 : NativeSceneDepthFormat.D32Float,
             sourceCoordinates ? Rendering.DdmNativeSceneProgram.CreateTextures(scene) : null,
             animationSource: hasDffPose ? result.SourceDocument : null,
-            preparedSkater: result.HasRosterPose ? result : null)
+            preparedPreview: result)
         {
             LightFromCamera = result.HasRosterPose || DffPs2SkinSceneAdapter.UsesNativeRoute(scene),
             GbaPortrait = result.GbaPortrait
@@ -269,7 +280,8 @@ internal static class MeshNativeRenderService
         if (entry.NamedSkaterId is not null && entry.SourceLifetime is null)
             throw new InvalidOperationException("A retained skater roster row is required.");
         var options = new MeshRenderOptions(entry.Source.DisplayName, null, size, azimuth, elevation,
-            objectReview ? "object-review" : null, null, null, null) { SkaterId = entry.NamedSkaterId };
+            objectReview ? "object-review" : null, null, null, null)
+        { SkaterId = entry.NamedSkaterId };
         // The GUI export workflow already holds the original scan lease through the picker, every render, and
         // native retirement. The document owns its decoded arrays; a later scan cannot supply this row's inputs.
         return CreateCaptureAsync(entry, result, static () => MediaInputLease.Own(), options, token);
