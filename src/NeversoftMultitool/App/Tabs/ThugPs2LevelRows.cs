@@ -32,7 +32,7 @@ internal static class ThugPs2LevelRows
         Bind(rootRows, ThugPs2ParkCatalog.ReadArchive(backend, token), token);
     }
 
-    internal static void ApplyFolder(List<MeshFileEntry> rows, IEnumerable<string> wadPaths,
+    internal static void ApplyFolder(string folder, List<MeshFileEntry> rows, IEnumerable<string> wadPaths,
         ExploreSourceLifetime owner, CancellationToken token)
     {
         var loose = rows.Where(row => row.IsPs2Geom && row.Source.FileSystemPath is not null)
@@ -44,6 +44,7 @@ internal static class ThugPs2LevelRows
                 Bind(group, ThugPs2ParkCatalog.ReadLoose(data, token), token);
         }
 
+        var remix = PspRemixLevelRows.LooseByData(rows);
         foreach (var wad in wadPaths)
         {
             token.ThrowIfCancellationRequested();
@@ -56,11 +57,15 @@ internal static class ThugPs2LevelRows
             {
                 backend = owner.OpenFolderArchive(wad, token, ".wad", ArchiveAssetType.Wad);
             }
-            catch (Exception error) when (named.Count > 0 && ThugPs2ParkCatalog.IsOptionalWadFailure(error))
+            catch (Exception error) when ((named.Count > 0 || remix.Contains(data)) && ThugPs2ParkCatalog.IsOptionalWadFailure(error))
             {
                 continue;
             }
             if (backend is null) continue;
+            if (PspRemixLevelRows.AddFolderArchive(backend, remix[data], folder, rows, token))
+            {
+                continue;
+            }
             var localByPath = local.ToLookup(row => Path.GetFullPath(row.FilePath), Paths);
             foreach (var park in ThugPs2ParkCatalog.ReadArchive(backend, token))
             {

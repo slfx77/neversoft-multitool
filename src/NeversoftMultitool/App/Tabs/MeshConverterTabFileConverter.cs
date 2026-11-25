@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 
 namespace NeversoftMultitool;
 
@@ -243,10 +244,13 @@ internal static class MeshConverterTabFileConverter
         var preparedSkeleton = XbxPreparedSkeletonRequest.Create(
             entry.SupportsExplicitXbxSkeleton,
             xbxSkeletonSelection);
+        var source = entry.PspRemixPark is { } remix
+            ? PspRemixParkCatalog.ResolveMain(remix, cancellationToken)
+            : entry.Source;
         return new MeshImportRequest
         {
             CancellationToken = cancellationToken,
-            Source = entry.IsThps3Skater ? entry.Source : preparationSource ?? entry.Source,
+            Source = entry.IsThps3Skater ? entry.Source : preparationSource ?? source,
             Thps3SkaterId = entry.Thps3SkaterId,
             Thps4PcSkater = entry.Thps4PcSkater,
             Thug2Skater = entry.Thug2Skater,

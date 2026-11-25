@@ -48,6 +48,9 @@ public readonly record struct MeshLevelFacts(
     /// <summary>A sky or alternate scene copy represented in Levels by the same installation's selected THUG2 park.</summary>
     public bool IsThug2XbxParkComponent { get; init; }
 
+    /// <summary>A sky, shell, network scene or extra WAD occurrence represented by a Remix menu park.</summary>
+    public bool IsPspRemixParkComponent { get; init; }
+
     /// <summary>A Visual Impact polygon course with its original coordinate scale.</summary>
     public bool IsDownhillJamCourse { get; init; }
 
