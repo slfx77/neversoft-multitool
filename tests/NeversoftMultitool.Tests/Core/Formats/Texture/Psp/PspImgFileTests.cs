@@ -79,17 +79,17 @@ public class PspImgFileTests(TestPaths paths)
     ///     trademark text is legible only under the correct decode).
     /// </summary>
     [Theory]
-    [InlineData(@"fonts\buttons\buttonsps2.img.psp", 700, 50,
+    [InlineData("fonts/buttons/buttonsps2.img.psp", 700, 50,
         "EDF03B2D16CA56DF975D4844F524642D57D1859198C4E7EAA32F486E6B78C79C")]
-    [InlineData(@"images\multiplayersprites\globe.img.psp", 512, 512,
+    [InlineData("images/multiplayersprites/globe.img.psp", 512, 512,
         "616ADD86AD7029F25AECAC812F50B345C96BB4BA2D5573C069B7FB1E446CC6BE")]
-    [InlineData(@"images\bits\apm_crate02_xploder02.img.psp", 64, 64,
+    [InlineData("images/bits/apm_crate02_xploder02.img.psp", 64, 64,
         "08BA96102B9081E1F343BC890D98EB23A1D16828581A37536213F05D799A1E71")]
-    [InlineData(@"images\bits\police_line2.img.psp", 64, 64,
+    [InlineData("images/bits/police_line2.img.psp", 64, 64,
         "2C2836593DA405D8F897D8197BBBD3B73023FF5B4823E533753412BF245C6702")]
-    [InlineData(@"images\particles\dt_nj_light01.img.psp", 32, 32,
+    [InlineData("images/particles/dt_nj_light01.img.psp", 32, 32,
         "100D7930C02FCA035A23429663298A1D58E9A90A76010050EED58C3802B76E30")]
-    [InlineData(@"images\loadscrn.img.psp", 480, 272,
+    [InlineData("images/loadscrn.img.psp", 480, 272,
         "F885279B242BE9C67BCA6E61247427584E7F28BA41D5607C18741634F2AA9EE9")]
     public void Parse_ClassFixtures_DecodeToPinnedRgba(
         string relativePath, int width, int height, string rgbaSha256)

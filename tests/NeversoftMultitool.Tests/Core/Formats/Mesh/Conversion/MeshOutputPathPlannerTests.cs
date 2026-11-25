@@ -103,11 +103,12 @@ public class MeshOutputPathPlannerTests
     [Fact]
     public void Plan_ExpandedOutputs_ReservesDerivedAndNaturalAliasesGlobally()
     {
+        var root = Path.Combine(Path.GetTempPath(), "game");
         string[] files =
         [
-            @"C:\game\same\foo.tex",
-            @"C:\game\same\foo_mip1.img",
-            @"C:\game\else\unique.img"
+            Path.Combine(root, "same", "foo.tex"),
+            Path.Combine(root, "same", "foo_mip1.img"),
+            Path.Combine(root, "else", "unique.img")
         ];
 
         static string PreferredStem(string file)
@@ -126,7 +127,7 @@ public class MeshOutputPathPlannerTests
             files,
             PreferredStem,
             OutputStems,
-            @"C:\game");
+            root);
         var byFile = plan.ToDictionary(static item => item.File);
 
         Assert.Equal("same", byFile[files[0]].Subdirectory);

@@ -32,7 +32,7 @@ public sealed partial class GbcThps2SpriteArtServiceTests
         using var mixed = Golden("GbcThps2SpriteVram.json");
         Assert.Equal(GbcThps2SpriteCatalog.SupportedSha256, mixed.RootElement.GetProperty("romSha256").GetString());
         Assert.Equal(mixed.RootElement.GetProperty("sourceFixtureSha256").GetString(),
-            Hash(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps2Sprites.json"))));
+            OriginalFixtureHash("GbcThps2Sprites.json"));
         foreach (var row in mixed.RootElement.GetProperty("cases").EnumerateArray())
         {
             Bytes(row, "artHex").CopyTo(vram, 0);

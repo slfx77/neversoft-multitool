@@ -184,7 +184,10 @@ public sealed class RetainedDdxCommandTests : IDisposable
         {
             using var unexpected = File.Open(input, FileMode.Open, FileAccess.Read, FileShare.None);
         });
-        Assert.Equal(32, failure.HResult & 0xFFFF);
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal(32, failure.HResult & 0xFFFF); // ERROR_SHARING_VIOLATION
+        }
     }
 
     /// <summary>Checks exact published bytes and excludes later outputs or leftover staging files.</summary>
