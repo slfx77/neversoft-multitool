@@ -76,6 +76,8 @@ Keep `DJ_scripts.prx` beside `DJscn.prx` in an Xbox install. Downhill Jam’s le
 
 ## Underground 2 Windows and Xbox skater animations
 
+Run `cas profiles "<game folder>"` to list the 18 original character-select entries in menu order. They include 16 named skaters, Custom Skater and the Secret Skaters chooser. Use `cas profiles "<game folder>" --skater hawk` to inspect Tony's selected body, board, deck graphic and griptape. On Xbox you can also open `data/pre/qb_scripts.prx` directly.
+
 From the Windows game's `Data` directory, this example writes a Blender file containing Tony Hawk's body and the pedestrian idle as an editable action.
 
 ```powershell
