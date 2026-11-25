@@ -28,14 +28,26 @@ internal static class Thps4PcSkaterModel
         var shopRig = Ps2SceneGeometryWriter.BuildPs2Skeleton(rig, Matrix4x4.CreateScale(entry.BodyShape?.ObjectScale ?? 1f));
         document.Skeletons.Add(shopRig);
         var inverseBinds = BuildBodyShapeBinds(shopRig, entry.BodyShape);
-        AppendPart(document, entry.BodyPath, entry.BodyTexturePath, "body__", null, inverseBinds, token);
-        AppendPart(document, entry.BoardPath, entry.BoardTexturePath, "board__", entry, inverseBinds, token);
+        var clothing = new Dictionary<string, string>();
+        foreach (var part in entry.Parts)
+        {
+            var slot = part.Slot switch
+            {
+                "skater_f_torso" => "torso",
+                "skater_f_legs" => "legs",
+                _ => part.Slot
+            };
+            AppendPart(document, entry, part, slot + "__", inverseBinds, token);
+            if (slot is not ("body" or "board"))
+                clothing.Add(slot, Path.GetFileName(part.SkinPath));
+        }
         token.ThrowIfCancellationRequested();
         Thps4PcSkinAnimation.Attach(document, (entry.IdleName, idle));
         document.NativeMetadata.Add(new Thps4PcSkaterMetadata(entry.Id, Path.GetFileName(entry.BodyPath),
             Path.GetFileName(entry.BoardPath), Path.GetFileName(entry.SkeletonPath), Path.GetFileName(entry.DefaultPosePath),
             entry.IdleName, Path.GetFileName(entry.IdlePath), idle.Duration, Path.GetFileName(entry.DeckImagePath),
-            entry.DeckTextureChecksum, Path.GetFileName(entry.GriptapeImagePath), entry.GriptapeTextureChecksum));
+            entry.DeckTextureChecksum, Path.GetFileName(entry.GriptapeImagePath), entry.GriptapeTextureChecksum,
+            clothing));
         return document;
     }
 
@@ -59,11 +71,12 @@ internal static class Thps4PcSkaterModel
         return animation;
     }
 
-    private static void AppendPart(ModelDocument document, string skinPath, string texturePath,
-        string prefix, Thps4PcSkaterCatalog.Entry? board, Matrix4x4[]? inverseBinds, CancellationToken token)
+    private static void AppendPart(ModelDocument document, Thps4PcSkaterCatalog.Entry entry,
+        Thps4PcSkaterCatalog.Part part, string prefix, Matrix4x4[]? inverseBinds, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var scene = Thps4PcDatSceneFile.Parse(skinPath);
+        var scene = Thps4PcDatSceneFile.Parse(part.SkinPath, entry.CasOutfit, part.CasPath, token);
+        var texturePath = part.TexturePath;
         var dictionary = Thps4PcDatTextureFile.Parse(texturePath);
         if (!dictionary.Success)
             throw new InvalidDataException($"'{Path.GetFileName(texturePath)}': {dictionary.ErrorMessage}");
@@ -80,10 +93,11 @@ internal static class Thps4PcSkaterModel
             if (!textures.ContainsKey(checksum))
                 throw new InvalidDataException($"'{Path.GetFileName(texturePath)}' is missing texture 0x{checksum:X8}.");
         }
-        if (board != null)
+        if (part.Slot == "board")
         {
-            ReplaceBoardImage(textures, used, board.DeckTextureChecksum, board.DeckImagePath);
-            if (board.GriptapeImagePath is { } gripPath && board.GriptapeTextureChecksum is { } gripChecksum)
+            if (entry.DeckImagePath is { } deckPath && entry.DeckTextureChecksum is { } deckChecksum)
+                ReplaceBoardImage(textures, used, deckChecksum, deckPath);
+            if (entry.GriptapeImagePath is { } gripPath && entry.GriptapeTextureChecksum is { } gripChecksum)
                 ReplaceBoardImage(textures, used, gripChecksum, gripPath);
         }
         var provider = MeshCompanionResolver.CreateXbxTextureResolver(textures);
