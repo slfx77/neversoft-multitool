@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Gbc;
 using Art = NeversoftMultitool.Core.Formats.Gbc.GbcThps2SpriteArtService;
@@ -436,6 +437,15 @@ public sealed partial class GbcThps2SpriteArtServiceTests(TestPaths paths)
     private JsonDocument Golden(string name)
     {
         return JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, name)));
+    }
+
+    private string OriginalFixtureHash(string name)
+    {
+        // The reference reports recorded UTF-8 JSON with CRLF before Git normalized the fixtures.
+        var utf8 = new UTF8Encoding(false, true);
+        var text = utf8.GetString(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, name)));
+        var crlf = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", "\r\n", StringComparison.Ordinal);
+        return Hash(utf8.GetBytes(crlf));
     }
 
     private static void Apply(byte[] control, JsonElement changes)

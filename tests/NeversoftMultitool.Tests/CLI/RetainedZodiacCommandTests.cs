@@ -251,7 +251,10 @@ public sealed class RetainedZodiacCommandTests : IDisposable
         {
             using var unexpected = File.Open(input, FileMode.Open, FileAccess.Read, FileShare.None);
         });
-        Assert.Equal(32, failure.HResult & 0xFFFF);
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal(32, failure.HResult & 0xFFFF); // ERROR_SHARING_VIOLATION
+        }
     }
 
     /// <summary>Checks original naming/bytes and excludes unreported members and stale temporary files.</summary>

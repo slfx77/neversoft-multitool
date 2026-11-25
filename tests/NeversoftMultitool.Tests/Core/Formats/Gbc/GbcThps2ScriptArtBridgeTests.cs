@@ -18,7 +18,7 @@ public sealed partial class GbcThps2SpriteArtServiceTests
         Assert.Equal(GbcThps2SpriteCatalog.SupportedSha256, root.GetProperty("sourceSha256").GetString());
         Assert.Equal(256900, root.GetProperty("originalInstructions").GetInt32());
         Assert.Equal(root.GetProperty("sourceFixtureSha256").GetString(),
-            Hash(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps2SpriteSequences.json"))));
+            OriginalFixtureHash("GbcThps2SpriteSequences.json"));
         var output = Enumerable.Range(0, 512).Select(i => (byte)(i * 37 + 11)).ToArray();
         var history = Enumerable.Range(0, 2048).Select(i => (byte)(i * 73 + 19)).ToArray();
         var template = Bytes(art.RootElement, "controlTemplateHex");

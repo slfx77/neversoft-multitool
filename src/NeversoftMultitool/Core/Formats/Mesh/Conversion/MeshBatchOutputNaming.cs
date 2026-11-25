@@ -10,21 +10,15 @@ internal static class MeshBatchOutputNaming
 {
     public static string ConversionStem(string displayPath)
     {
-        var normalized = NormalizeVirtualPath(displayPath);
-        var stem = normalized.EndsWith(MeshTypeDetector.N64ModelSuffix, StringComparison.OrdinalIgnoreCase)
-            ? MeshTypeDetector.GetN64BundleStem(normalized)
-            : MeshTypeDetector.GetStem(normalized);
+        var stem = displayPath.EndsWith(MeshTypeDetector.N64ModelSuffix, StringComparison.OrdinalIgnoreCase)
+            ? MeshTypeDetector.GetN64BundleStem(displayPath)
+            : MeshTypeDetector.GetStem(displayPath);
         return SafeStem(stem);
     }
 
     public static string RenderStem(string displayPath)
     {
-        return SafeStem(MeshTypeDetector.GetStem(NormalizeVirtualPath(displayPath)));
-    }
-
-    private static string NormalizeVirtualPath(string displayPath)
-    {
-        return displayPath.Replace("::", "/");
+        return SafeStem(MeshTypeDetector.GetStem(displayPath));
     }
 
     private static string SafeStem(string stem)

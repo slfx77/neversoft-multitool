@@ -449,7 +449,8 @@ public static class MeshTypeDetector
     /// </summary>
     public static string GetStem(string fileName)
     {
-        var name = Path.GetFileName(fileName);
+        // Original archive member names can use Windows separators on any host.
+        var name = Path.GetFileName(fileName.Replace("::", "/", StringComparison.Ordinal).Replace('\\', '/'));
         var suffix = MatchSuffix(name);
         return suffix == null ? Path.GetFileNameWithoutExtension(name) : name[..^suffix.Length];
     }
