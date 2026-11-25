@@ -10,6 +10,11 @@ internal static class NeutralSceneCopy
 {
     /// <summary>Copies a single skeleton's linear TRS channels using the decoded duration, including its final hold.</summary>
     internal static SceneAnimation BoneAnimation(ModelAnimation clip, int firstJoint, float duration, CancellationToken token)
+        => BoneAnimation(clip, [firstJoint], duration, token);
+
+    /// <summary>Each rig occupies its own contiguous joint-node range in the shared scene hierarchy.</summary>
+    internal static SceneAnimation BoneAnimation(ModelAnimation clip, IReadOnlyList<int> firstJoints, float duration,
+        CancellationToken token)
     {
         var tracks = new List<SceneTransformTrack>(clip.Channels.Count);
         foreach (var channel in clip.Channels)
@@ -22,7 +27,8 @@ internal static class NeutralSceneCopy
                 ModelAnimationProperty.Scale => SceneTransformProperty.Scale,
                 _ => throw new InvalidDataException("Unknown bone animation channel.")
             };
-            tracks.Add(new SceneTransformTrack(firstJoint + channel.BoneIndex, property, channel.Times, channel.Values,
+            var joint = firstJoints[channel.SkeletonIndex] + channel.BoneIndex;
+            tracks.Add(new SceneTransformTrack(joint, property, channel.Times, channel.Values,
                 SceneInterpolation.Linear));
         }
         return new SceneAnimation(clip.Name, [], transformTracks: tracks, durationSeconds: duration);

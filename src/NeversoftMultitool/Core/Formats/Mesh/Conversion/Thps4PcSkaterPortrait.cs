@@ -25,5 +25,5 @@ internal static class Thps4PcSkaterPortrait
 
     private static bool HasSkaterHead(ScenePoseWorkspace pose) =>
         pose.HasPose && Thps4PcSkaterSceneAdapter.UsesNativeRoute(pose.Document) &&
-        pose.Document.Skins is [{ JointNodeIndices.Count: Thps4PcSkaterSceneAdapter.JointCount }];
+        pose.Document.Skins is [{ JointNodeIndices.Count: Thps4PcSkaterSceneAdapter.JointCount }, ..];
 }

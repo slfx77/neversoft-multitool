@@ -17,7 +17,7 @@ internal sealed class Thps4PcSkaterCatalog
         string SkeletonPath, string DefaultPosePath, string IdlePath,
         string IdleName, IReadOnlyList<Artwork> Artwork, Artwork? Deck, Artwork? Griptape,
         Thps4PcSkaterBodyShape? BodyShape, string RotationTablePath,
-        string TranslationTablePath, bool Flipped)
+        string TranslationTablePath, bool Flipped, Thps4PcShopPropRecipe? Prop = null)
     {
         internal string BodyPath => Parts[0].SkinPath;
         internal string BodyTexturePath => Parts[0].TexturePath;
@@ -204,6 +204,6 @@ internal sealed class Thps4PcSkaterCatalog
             requireFile(motion.Skeleton), requireFile(motion.DefaultStem + "ska.dat"),
             requireFile(motion.IdleStem + "ska.dat"), motion.IdleName,
             selected.AsReadOnly(), deck, grip, shape, requireFile("anims/standardkeyQ.bin"), requireFile("anims/standardkeyT.bin"),
-            motion.Flipped);
+            motion.Flipped, Thps4PcShopPropRecipe.Read(motion, readScript, requireFile, token));
     }
 }

@@ -50,4 +50,23 @@ internal static class Thps4PcSkinAnimation
         if (document.Animations.Count != 1)
             throw new InvalidDataException($"The THPS4 Windows clip '{selected.Name}' produced no animation channels.");
     }
+
+    internal static void AttachSynchronizedProp(ModelDocument document, int skeletonIndex, SkaAnimation prop,
+        string clipName, float duration)
+    {
+        if (document.Animations is not [var clip] || clip.Name != clipName ||
+            !float.IsFinite(duration) || duration <= 0 || prop.Duration != duration ||
+            !prop.IsThps4PcCharacterAnimation || prop.BoneTracks.Length != document.Skeletons[skeletonIndex].Bones.Count)
+        {
+            throw new InvalidDataException($"The shop item animation does not match '{clipName}' and its source rig.");
+        }
+
+        var before = clip.Channels.Count;
+        SkaAnimationWriter.AppendTracks(clip, document.Skeletons[skeletonIndex], skeletonIndex, prop,
+            preserveConstantChannels: true);
+        if (clip.Channels.Count == before)
+        {
+            throw new InvalidDataException($"The shop item produced no animated channels for '{clipName}'.");
+        }
+    }
 }

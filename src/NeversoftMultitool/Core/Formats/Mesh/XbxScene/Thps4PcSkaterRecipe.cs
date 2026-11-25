@@ -15,7 +15,8 @@ internal static class Thps4PcSkaterRecipe
     internal sealed record PartArtwork(string Slot, string ReplaceTexture, string ImageStem);
     internal sealed record Outfit(IReadOnlyList<MeshPart> Parts, Artwork? Deck, Artwork? Griptape, uint? BodyShape,
         IReadOnlyList<PartArtwork> PartArtwork);
-    internal sealed record Motion(string IdleName, string IdleStem, string DefaultStem, string Skeleton, bool Flipped);
+    internal sealed record Motion(string IdleName, string IdleStem, string DefaultStem, string Skeleton, bool Flipped,
+        uint? PropSetup = null);
 
     internal static IReadOnlyList<Profile> FindProfiles(Thps3ProQb source, CancellationToken token)
     {
@@ -143,7 +144,18 @@ internal static class Thps4PcSkaterRecipe
 
         var idle = RegisteredAnimation(animations, "animload_skateshop", clip.Key, "anims/skateshop/", token);
         var bind = RegisteredAnimation(animations, "animload_human", QbChecksum.HashLower("default"), "anims/", token);
-        if (idle is null || bind is null || skeletons.Function(QbChecksum.HashLower("skeletonload_all")) is not { } rigs)
+        if (idle is null || bind is null)
+        {
+            return null;
+        }
+
+        var skeleton = RegisteredSkeleton(skeletons, QbChecksum.HashLower("human"), token);
+        return skeleton is null ? null : new Motion(animations.ResolveName(clip.Key), idle, bind, skeleton, clip.Flipped, clip.PropSetup);
+    }
+
+    internal static string? RegisteredSkeleton(Thps3ProQb skeletons, uint key, CancellationToken token)
+    {
+        if (skeletons.Function(QbChecksum.HashLower("skeletonload_all")) is not { } rigs)
         {
             return null;
         }
@@ -155,7 +167,7 @@ internal static class Thps4PcSkaterRecipe
             token.ThrowIfCancellationRequested();
             if (!Thps3ProQb.Named(commands[i], "LoadSkeleton") ||
                 !Thps3ProQb.Assigns(commands, i + 1, "name", QbTokenType.String) ||
-                !Thps3ProQb.Named(commands[i + 4], "human"))
+                commands[i + 4].Type != QbTokenType.Name || commands[i + 4].NameChecksum != key)
             {
                 continue;
             }
@@ -168,10 +180,10 @@ internal static class Thps4PcSkaterRecipe
 
             skeleton = path;
         }
-        return skeleton is null ? null : new Motion(animations.ResolveName(clip.Key), idle, bind, skeleton, clip.Flipped);
+        return skeleton;
     }
 
-    private static string? RegisteredAnimation(Thps3ProQb animations, string function, uint clip, string root,
+    internal static string? RegisteredAnimation(Thps3ProQb animations, string function, uint clip, string root,
         CancellationToken token)
     {
         if (animations.Function(QbChecksum.HashLower(function)) is not { } load) return null;

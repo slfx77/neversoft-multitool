@@ -36,7 +36,7 @@ Use `mesh skater "<game folder>" hawk --format both -o "<output>"` for Tony Hawk
 
 Named shop appearances apply the skater's stance and the selected shop animation's flip state. For the keys as stored in the animation file, use the `ska --skin` workflow below.
 
-The Windows retail roster currently supplies 17 named appearances. Steve Caballero is the remaining skater. His shop scene plays synchronized animations on the skater and a separate two-joint guitar rig.
+The Windows retail shop has 18 named appearances. Steve Caballero's `caballero` entry includes his guitar. The shop plays `Idle_Caballero1` on his 50-joint skeleton and the guitar's separate two-joint rig. Both use the same timeline, so you can edit the guitar independently of the skater.
 
 Select **Eddie** in Models or use the roster ID `eddie` in the same commands. Eddie uses the Default board with his own deck artwork and Generic 9 griptape. His skin follows the game's per-joint proportions, and the assembled actor and board use the shop's 1.2× scale.
 

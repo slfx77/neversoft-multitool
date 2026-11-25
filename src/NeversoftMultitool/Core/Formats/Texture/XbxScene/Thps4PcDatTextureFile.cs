@@ -38,7 +38,7 @@ public static class Thps4PcDatTextureFile
             return Ps2TexResult.Fail(error);
         }
 
-        var parsed = XbxTexFile.Parse(data);
+        var parsed = XbxTexFile.Parse(data, swizzledRawTexels: true);
         if (!parsed.Success)
         {
             return parsed;

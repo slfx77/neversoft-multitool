@@ -90,48 +90,64 @@ internal static class DffSkinnedSceneAdapter
         return new SceneSkinInfluences(4, joints, weights);
     }
 
-    /// <summary>Appends the original HAnim palette under its separate coordinate root, retaining mesh/source node indices.</summary>
-    /// <param name="document">The admitted source whose atomics share one skeleton and one identity mesh node.</param>
-    /// <param name="meshNodes">The ordinary copied source nodes.</param>
-    /// <param name="scenes">The original scene roots.</param>
-    /// <param name="token">Cancels each copied joint and completed publication.</param>
-    /// <returns>The complete nodes, scene roots and exact inverse-bind palette.</returns>
+    /// <summary>Appends each palette as a separate hierarchy, preserving source mesh and scene node indices.</summary>
     internal static (SceneNode[] Nodes, SceneDefinition[] Scenes, SceneSkin[] Skins) CreateHierarchy(
         ModelDocument document, SceneNode[] meshNodes, SceneDefinition[] scenes, CancellationToken token)
     {
-        var skeleton = document.Skeletons[0];
-        var root = meshNodes.Length;
+        var nodes = new SceneNode[checked(meshNodes.Length + document.Skeletons.Sum(rig => rig.Bones.Count + 1))];
+        for (var index = 0; index < meshNodes.Length; index++)
+        {
+            var mesh = meshNodes[index];
+            // DFF's ordinary mesh has an implicit primary skin. Its alternate bind palettes supply explicit indices.
+            nodes[index] = new SceneNode(mesh.Name, mesh.LocalTransform, mesh.Children, mesh.MeshIndex,
+                skinIndex: mesh.MeshIndex.HasValue ? mesh.SkinIndex ?? 0 : null);
+        }
+
+        var roots = new int[document.Skeletons.Count];
+        var skins = new SceneSkin[document.Skeletons.Count];
+        var next = meshNodes.Length;
+        for (var rig = 0; rig < skins.Length; rig++)
+        {
+            token.ThrowIfCancellationRequested();
+            var skeleton = document.Skeletons[rig];
+            roots[rig] = next;
+            skins[rig] = AppendRig(skeleton, nodes, next, document.Animations.Count > 0, token);
+            next += skeleton.Bones.Count + 1;
+        }
+
+        var definitions = scenes.Select(scene => new SceneDefinition(scene.Name, scene.RootNodeIndices.Concat(roots))).ToArray();
+        token.ThrowIfCancellationRequested();
+        return (nodes, definitions, skins);
+    }
+
+    private static SceneSkin AppendRig(ModelSkeleton skeleton, SceneNode[] nodes, int root, bool animated,
+        CancellationToken token)
+    {
         var firstJoint = root + 1;
-        var nodes = new SceneNode[firstJoint + skeleton.Bones.Count];
         var children = new List<int>[skeleton.Bones.Count + 1];
         for (var index = 0; index < children.Length; index++)
         {
             children[index] = [];
         }
-        for (var bone = 0; bone < skeleton.Bones.Count; bone++)
+        for (var index = 0; index < skeleton.Bones.Count; index++)
         {
-            children[skeleton.Bones[bone].ParentIndex + 1].Add(firstJoint + bone);
+            children[skeleton.Bones[index].ParentIndex + 1].Add(firstJoint + index);
         }
-        for (var index = 0; index < meshNodes.Length; index++)
-        {
-            var mesh = meshNodes[index];
-            nodes[index] = new SceneNode(mesh.Name, mesh.LocalTransform, mesh.Children, mesh.MeshIndex,
-                skinIndex: mesh.MeshIndex.HasValue ? mesh.SkinIndex ?? 0 : null);
-        }
+
         nodes[root] = new SceneNode(skeleton.Name + "_root", skeleton.RootTransform, children[0]);
         for (var index = 0; index < skeleton.Bones.Count; index++)
         {
             token.ThrowIfCancellationRequested();
             var bone = skeleton.Bones[index];
             var extras = string.Create(CultureInfo.InvariantCulture, $"{{\"neversoftNativeBoneId\":{bone.NativeChecksum}}}");
-            if (document.Animations.Count == 0)
+            if (!animated)
             {
                 nodes[firstJoint + index] = new SceneNode(bone.Name, bone.LocalTransform, children[index + 1],
                     extrasJson: extras);
             }
             else
             {
-                // THPS3 replaces the complete Q/T slots. Preserve rest exactly without decomposing scale or shear.
+                // Animated Q/T slots retain their source bind basis, including scale or shear.
                 var slot = bone.LocalTransform;
                 slot.Translation = Vector3.Zero;
                 nodes[firstJoint + index] = new SceneNode(bone.Name,
@@ -139,10 +155,7 @@ internal static class DffSkinnedSceneAdapter
                     extrasJson: extras);
             }
         }
-        var definitions = scenes.Select(scene => new SceneDefinition(scene.Name, scene.RootNodeIndices.Append(root))).ToArray();
-        var skin = new SceneSkin(skeleton.Name, Enumerable.Range(firstJoint, skeleton.Bones.Count),
+        return new SceneSkin(skeleton.Name, Enumerable.Range(firstJoint, skeleton.Bones.Count),
             skeleton.Bones.Select(static bone => bone.InverseBindMatrix), root);
-        token.ThrowIfCancellationRequested();
-        return (nodes, definitions, [skin]);
     }
 }

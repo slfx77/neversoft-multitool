@@ -17,14 +17,7 @@ internal static class Thps4PcSkaterModel
         token.ThrowIfCancellationRequested();
         var table = SkaCompressTable.TryLoad(entry.RotationTablePath, entry.TranslationTablePath)
             ?? throw new InvalidDataException("The THPS4 Windows character compression tables could not be read.");
-        var skeleton = SkeletonAssetLoader.Parse(entry.SkeletonPath, File.ReadAllBytes(entry.SkeletonPath));
-        var defaultPose = ReadCharacterAnimation(entry.DefaultPosePath, table, skeleton.Bones.Length);
-        var rig = Ps2SkeletonDefaultPose.EnrichWithDefaultPose(skeleton, defaultPose);
-        if (!rig.HasThps4PcDefaultPose)
-        {
-            throw new InvalidDataException("The THPS4 Windows shop appearance requires its V1 character rig and default pose.");
-        }
-
+        var rig = ReadRig(entry.SkeletonPath, entry.DefaultPosePath, table);
         var idle = ReadCharacterAnimation(entry.IdlePath, table, rig.Bones.Length);
 
         var document = new ModelDocument { Name = entry.DisplayName, SourceKind = ModelSourceKind.XbxScene };
@@ -41,7 +34,7 @@ internal static class Thps4PcSkaterModel
                 "skater_m_legs" or "skater_f_legs" => "legs",
                 _ => part.Slot
             };
-            AppendPart(document, entry, part, slot + "__", inverseBinds, token);
+            AppendPart(document, part, entry.CasOutfit, entry.Artwork, slot + "__", 0, inverseBinds, token);
             if (slot is not ("body" or "board"))
             {
                 clothing.Add(slot, Path.GetFileName(part.SkinPath));
@@ -50,6 +43,11 @@ internal static class Thps4PcSkaterModel
         token.ThrowIfCancellationRequested();
         var shopIdle = Thps4PcShopPose.Apply(idle, rig, entry.Flipped);
         Thps4PcSkinAnimation.Attach(document, (entry.IdleName, shopIdle));
+        if (entry.Prop is { } prop)
+        {
+            AppendProp(document, prop, table, shopIdle.Duration, token);
+        }
+
         document.NativeMetadata.Add(new Thps4PcSkaterMetadata(entry.Id, Path.GetFileName(entry.BodyPath),
             Path.GetFileName(entry.BoardPath), Path.GetFileName(entry.SkeletonPath), Path.GetFileName(entry.DefaultPosePath),
             entry.IdleName, Path.GetFileName(entry.IdlePath), idle.Duration, Path.GetFileName(entry.DeckImagePath),
@@ -57,6 +55,34 @@ internal static class Thps4PcSkaterModel
             clothing, entry.Artwork.Select(swap => new Thps4PcSkaterTextureMetadata(swap.Slot,
                 swap.ReplaceTexture, swap.RelativeImagePath, swap.TextureChecksum)).ToArray(), entry.Flipped));
         return document;
+    }
+
+    private static Ps2Skeleton ReadRig(string skeletonPath, string defaultPosePath, SkaCompressTable table)
+    {
+        var skeleton = SkeletonAssetLoader.Parse(skeletonPath, File.ReadAllBytes(skeletonPath));
+        var defaultPose = ReadCharacterAnimation(defaultPosePath, table, skeleton.Bones.Length);
+        var rig = Ps2SkeletonDefaultPose.EnrichWithDefaultPose(skeleton, defaultPose);
+        if (!rig.HasThps4PcDefaultPose)
+        {
+            throw new InvalidDataException($"'{Path.GetFileName(skeletonPath)}' requires its V1 Windows default pose.");
+        }
+        return rig;
+    }
+
+    private static void AppendProp(ModelDocument document, Thps4PcShopPropRecipe prop, SkaCompressTable table,
+        float shopDuration, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var rig = ReadRig(prop.SkeletonPath, prop.DefaultPosePath, table);
+        var idle = ReadCharacterAnimation(prop.IdlePath, table, rig.Bones.Length);
+        var skeletonIndex = document.Skeletons.Count;
+        // The item entity shares the actor's origin, while its bind, stance, scale and pose are independent.
+        document.Skeletons.Add(Ps2SceneGeometryWriter.BuildPs2Skeleton(rig, name: prop.Name));
+        Thps4PcSkinAnimation.AttachSynchronizedProp(document, skeletonIndex, Thps4PcShopPose.Apply(idle, rig, prop.Flipped),
+            prop.IdleName, shopDuration);
+        var part = new Thps4PcSkaterCatalog.Part(prop.Name, prop.SkinPath, prop.TexturePath, prop.CasPath);
+        var cas = Thps4PcCasOutfit.Read([prop.CasPath], token);
+        AppendPart(document, part, cas, [], prop.Name + "__", skeletonIndex, null, token);
     }
 
     private static Matrix4x4[]? BuildBodyShapeBinds(ModelSkeleton skeleton, Thps4PcSkaterBodyShape? shape)
@@ -79,11 +105,12 @@ internal static class Thps4PcSkaterModel
         return animation;
     }
 
-    private static void AppendPart(ModelDocument document, Thps4PcSkaterCatalog.Entry entry,
-        Thps4PcSkaterCatalog.Part part, string prefix, Matrix4x4[]? inverseBinds, CancellationToken token)
+    private static void AppendPart(ModelDocument document, Thps4PcSkaterCatalog.Part part, Thps4PcCasOutfit cas,
+        IReadOnlyList<Thps4PcSkaterCatalog.Artwork> artwork, string prefix, int skeletonIndex,
+        Matrix4x4[]? inverseBinds, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var scene = Thps4PcDatSceneFile.Parse(part.SkinPath, entry.CasOutfit, part.CasPath, token);
+        var scene = Thps4PcDatSceneFile.Parse(part.SkinPath, cas, part.CasPath, token);
         var texturePath = part.TexturePath;
         var dictionary = Thps4PcDatTextureFile.Parse(texturePath);
         if (!dictionary.Success)
@@ -108,7 +135,7 @@ internal static class Thps4PcSkaterModel
                 throw new InvalidDataException($"'{Path.GetFileName(texturePath)}' is missing texture 0x{checksum:X8}.");
             }
         }
-        foreach (var swap in entry.Artwork)
+        foreach (var swap in artwork)
         {
             if (swap.Slot != part.Slot)
             {
@@ -123,7 +150,7 @@ internal static class Thps4PcSkaterModel
             textures[swap.TextureChecksum] = Thps4PcSkaterArtwork.ReadImage(swap.ImagePath, token);
         }
         var provider = MeshCompanionResolver.CreateXbxTextureResolver(textures);
-        XbxGeometryWriter.AppendThps4PcSkaterPart(document, scene, provider, prefix, inverseBinds, token);
+        XbxGeometryWriter.AppendThps4PcSkaterPart(document, scene, provider, prefix, skeletonIndex, inverseBinds, token);
     }
 
 }

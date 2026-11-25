@@ -90,10 +90,9 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
                 ExtractNextGenTextures(entry.Source, data, outputDir, stem),
             TextureFileFormat.Ps3Img =>
                 ExtractPs3Img(entry.Source, data, outputDir, stem, createSubDirs),
-            TextureFileFormat.XbxTex => ExtractXbxTextures(data, outputDir, stem, entry.Format),
-            TextureFileFormat.XbxImg => ExtractXbxImage(data, outputDir, stem, createSubDirs, entry.Format),
-            TextureFileFormat.Thps4PcDatImg =>
-                ExtractXbxImage(data, outputDir, stem, createSubDirs, entry.Format),
+            TextureFileFormat.XbxTex => ExtractXbxTextures(data, outputDir, stem, entry),
+            TextureFileFormat.XbxImg or TextureFileFormat.Thps4PcDatImg =>
+                ExtractXbxImage(data, outputDir, stem, createSubDirs, entry),
             TextureFileFormat.N64Tex => ExtractN64Texture(data, outputDir, stem, createSubDirs),
             TextureFileFormat.GbaImage => ExtractGbaImages(data, outputDir, stem),
             TextureFileFormat.NdsTextureBank =>
@@ -346,15 +345,15 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
     /// <param name="data">The original reader payload.</param>
     /// <param name="outputDir">The captured destination directory.</param>
     /// <param name="stem">The established output stem.</param>
-    /// <param name="format">The original detected format.</param>
+    /// <param name="entry">The original format and source name used to select the dictionary decoder.</param>
     /// <returns>The existing output counts and success/skip flags.</returns>
     private static TextureExtractionResult ExtractXbxTextures(
         byte[] data,
         string outputDir,
         string stem,
-        TextureFileFormat format)
+        TextureExtractionRequest entry)
     {
-        var result = TextureSourceDecoding.ParseXbxTextures(data, format);
+        var result = TextureSourceDecoding.ParseXbxTextures(data, entry.Format, entry.Source.EntryName);
         if (!result.Success)
         {
             return new(0, 0, false, false);
@@ -416,16 +415,16 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
     /// <param name="outputDir">The captured destination directory.</param>
     /// <param name="stem">The established output stem.</param>
     /// <param name="createSubDirs">Whether to use the format's established per-input directory.</param>
-    /// <param name="format">The original detected format.</param>
+    /// <param name="entry">The original format and source name used to select the image decoder.</param>
     /// <returns>The existing output counts and success/skip flags.</returns>
     private static TextureExtractionResult ExtractXbxImage(
         byte[] data,
         string outputDir,
         string stem,
         bool createSubDirs,
-        TextureFileFormat format)
+        TextureExtractionRequest entry)
     {
-        var result = TextureSourceDecoding.ParseXbxTextures(data, format);
+        var result = TextureSourceDecoding.ParseXbxTextures(data, entry.Format, entry.Source.EntryName);
         if (!result.Success)
         {
             return new(0, 0, false, false);
