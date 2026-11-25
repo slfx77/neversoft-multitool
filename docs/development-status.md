@@ -68,7 +68,7 @@ Use `mesh level "<Game>"` on the retail Windows game folder to list the 15 parks
 
 Use `mesh level "<Game>" "The Triangle" --format glb -o "<output>"` to export the ordinary park and its sky. On Windows, choose `SE2_net` for the network version. On Xbox, `mesh level "<Game>/data/pre/DJscn.prx" DJ --format glb -o "<output>"` opens Downhill Jam from its scene package alongside the original `qb_scripts.prx`.
 
-To render Downhill Jam as a PNG on Windows, run `mesh-render "<Xbox game folder>" --level "Downhill Jam" --azimuth 45 --elevation 32 -o "<output>"`. The command uses the gallery’s native park scene, including its terrain textures and camera-relative sky. The renderer draws the prepared park materials. Reproducing the Xbox’s original multipass blending and draw order remains open.
+To render Downhill Jam as a PNG on Windows, run `mesh-render "<Xbox game folder>" --level "Downhill Jam" --azimuth 45 --elevation 32 -o "<output>"`. The command uses the gallery’s native park scene, including its terrain textures and camera-relative sky. In Levels, turning on collision shows the surfaces from the park’s original collision file. The renderer draws the prepared park materials. Reproducing the Xbox’s original multipass blending and draw order remains open.
 
 ## Tony Hawk model previews on Windows
 

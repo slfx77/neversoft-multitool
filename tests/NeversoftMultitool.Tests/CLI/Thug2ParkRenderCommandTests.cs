@@ -23,6 +23,7 @@ public sealed class Thug2ParkRenderCommandTests(TestPaths paths)
     public async Task NamedCaptureSelectsAndRetainsTheMenuGeometry(string release, string relative, string? selector,
         string stem, bool packed)
     {
+        ArgumentNullException.ThrowIfNull(relative);
         var path = GetInput(release, relative);
         using var output = new StringWriter(CultureInfo.InvariantCulture);
         var captured = false;
