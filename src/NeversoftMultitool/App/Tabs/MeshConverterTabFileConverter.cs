@@ -1,26 +1,10 @@
-using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
-using NeversoftMultitool.Core.Formats.Archives;
-using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Core.Formats.Mesh.Ddm;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
-using NeversoftMultitool.Core.Formats.Mesh.Lit;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
-using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
-using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
-using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skin;
-using NeversoftMultitool.Core.Formats.Mesh.Psx;
-using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
-using NeversoftMultitool.Core.Formats.Texture;
-using NeversoftMultitool.Core.Formats.Texture.Ps2;
-using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.SceneTex;
-using NeversoftMultitool.Core.Formats.Texture.Psx;
-using NeversoftMultitool.Core.Formats.Texture.RenderWare;
-using SharpGLTF.Schema2;
 
 namespace NeversoftMultitool;
 
@@ -85,8 +69,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="xbxSkeletonSelection">The caller's retained explicit rig.</param>
     /// <param name="includeCollisionOverlay">Whether to include the reader's collision overlay.</param>
     /// <param name="cancellationToken">Cancels preparation and rejects obsolete results.</param>
-    /// <param name="preferNative">Admits supported static DDM, ordinary DFF rest, or explicitly source-unlit static PSX v3/v6 with supported textures/cutouts
-    /// with retained loose or exact archive identity.</param>
+    /// <param name="preferNative">Uses the selected format's native scene adapter when its source and materials are supported.</param>
     /// <param name="preparationSource">Optional same-read thumbnail observer; native identity still comes from the original row.</param>
     /// <param name="encodeCompatibility">Whether a declined native preparation needs an encoded compatibility preview; thumbnails pass false.</param>
     /// <param name="preferNativeWorld">Whether the owning Models, Levels or thumbnail presenter may attempt placed-DDM admission before compatibility encoding.</param>
@@ -132,100 +115,11 @@ internal static class MeshConverterTabFileConverter
                 NativeWorldCandidate = true
             };
         }
-        if (preferNative && entry.Thps4PcSkater is not null && GetNativeSourceIdentity(entry) is { } shopIdentity &&
-            Thps4PcSkaterSceneAdapter.TryAdapt(document, shopIdentity, out var shopScene, out unsupportedReason, cancellationToken))
+        if (preferNative && MeshNativePreviewPreparation.Prepare(entry, document, groups, skaterPngOnly,
+                gbaInspectionLight, out unsupportedReason, cancellationToken) is { } native)
         {
-            return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.FormatDisplay)
-            {
-                SourceDocument = document,
-                SharedScene = shopScene
-            };
+            return native;
         }
-        if (preferNative && !entry.IsLevelContent && (entry.Format == "DDM" || entry.IsRwDff || entry.IsThps3Skater) &&
-            GetNativeSourceIdentity(entry) is { } sourceIdentity)
-        {
-            var admitted = entry.IsRwDff || entry.IsThps3Skater
-                ? DffSkinnedSceneAdapter.TryAdaptForNativePreview(document, sourceIdentity,
-                    out var scene, out unsupportedReason, cancellationToken)
-                : DdmNeutralSceneAdapter.TryAdaptForNativePreview(document, sourceIdentity,
-                    out scene, out unsupportedReason, cancellationToken);
-            if (admitted && scene is not null)
-            {
-                var triangles = scene.Meshes.Sum(static mesh => mesh.Primitives.Sum(static primitive => primitive.Indices.Count / 3));
-                return new MeshPreviewResult(null, triangles, groups, null,
-                    $"{entry.FormatDisplay} | {triangles:N0} triangles")
-                {
-                    SharedScene = scene,
-                    SourceDocument = document,
-#if WINDOWS_GUI
-                    DrawRouteFactory = DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
-                        ? () => new Rendering.DffPs2SkinSceneRoute(scene) : null,
-                    ColorDomain = DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
-                        ? Slfx77.Multitool.WinUI.Direct3D12.Scenes.NativeSceneColorDomain.DisplaySrgbOpaque
-                        : Slfx77.Multitool.WinUI.Direct3D12.Scenes.NativeSceneColorDomain.LinearLightSrgb
-#endif
-                };
-            }
-        }
-        if (preferNative && (entry.IsNdsLevel || entry.IsGbaLevel || entry.IsGbaModel && !entry.IsLevelContent) &&
-            GetNativeSourceIdentity(entry) is { } handheldIdentity)
-        {
-            Slfx77.Multitool.Core.Models.ModelDocument? handheldScene;
-            var admitted = document.SourceKind switch
-            {
-                ModelSourceKind.NdsLevel => NdsLevelSceneAdapter.TryAdapt(document, handheldIdentity, out handheldScene,
-                    out unsupportedReason, cancellationToken),
-                ModelSourceKind.GbaLevel => GbaLevelSceneAdapter.TryAdapt(document, handheldIdentity, out handheldScene,
-                    out unsupportedReason, cancellationToken),
-                _ => GbaMorphSceneAdapter.TryAdaptRestForNativePreview(document, handheldIdentity, out handheldScene,
-                    out unsupportedReason, cancellationToken, inspectionLightDirection: gbaInspectionLight)
-            };
-            if (admitted)
-            {
-                return new MeshPreviewResult(null, document.TriangleCount, groups, null,
-                    $"{entry.FormatDisplay} | {document.TriangleCount:N0} triangles")
-                {
-                    SharedScene = handheldScene,
-                    SourceDocument = document
-                };
-            }
-        }
-#if WINDOWS_GUI
-        if (preferNative && PsxSkaterPreview.IsCandidate(entry) && GetNativeSourceIdentity(entry) is { } skaterIdentity)
-        {
-            var skater = PsxSkaterPreview.Prepare(document, skaterIdentity, entry.FormatDisplay,
-                out unsupportedReason, cancellationToken);
-            if (skater is not null)
-            {
-                return skater;
-            }
-        }
-        else if (preferNative && !skaterPngOnly && !entry.IsLevelContent && document.SourceKind == ModelSourceKind.Psx &&
-            GetNativeSourceIdentity(entry) is { } psxIdentity)
-        {
-            var revision = document.NativeSource is PsxNativeSource native ? native.File.Version : (ushort)0;
-            Slfx77.Multitool.Core.Models.ModelDocument? psxScene;
-            var admitted = revision switch
-            {
-                3 => PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(document, psxIdentity,
-                    out psxScene, out unsupportedReason, cancellationToken),
-                4 => PsxV6StaticSceneAdapter.TryAdaptV4ForNativePreview(document, psxIdentity,
-                    out psxScene, out unsupportedReason, cancellationToken),
-                _ => PsxV6StaticSceneAdapter.TryAdaptForNativePreview(document, psxIdentity,
-                    out psxScene, out unsupportedReason, cancellationToken)
-            };
-            if (admitted && psxScene is not null)
-            {
-                return new MeshPreviewResult(null, document.TriangleCount, groups, null,
-                    $"{entry.FormatDisplay} | {document.TriangleCount:N0} triangles")
-                {
-                    SharedScene = psxScene,
-                    SourceDocument = document,
-                    DrawRouteFactory = () => new Rendering.PsxV6StaticSceneRoute(psxScene, revision)
-                };
-            }
-        }
-#endif
         if (!encodeCompatibility)
         {
             return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.FormatDisplay)

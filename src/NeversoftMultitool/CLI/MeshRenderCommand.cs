@@ -185,10 +185,28 @@ public static class MeshRenderCommand
     {
         var extension = Path.GetExtension(options.Input);
         var isNds = extension.Equals(".nds", StringComparison.OrdinalIgnoreCase);
+        var isThug2Level = options.LevelName != null && !IsLevelCartridge(options.Input)
+            && Thug2ParkRenderInput.IsCandidate(options.Input);
+        if (options.LevelName is null && options.EntryPath is null && options.SkaterId is null)
+        {
+            if (Thug2ParkRenderInput.IsScenePackage(options.Input))
+            {
+                if (options.TexturePath != null || options.DdxPath != null || options.DdmTexturePath != null ||
+                    options.AnimationPath != null || options.AnimationTimeSeconds != null)
+                {
+                    throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.Thug2OwnsInputs"), nameof(options));
+                }
+            }
+            else if ((Directory.Exists(options.Input) || Path.GetFileName(options.Input).Equals("qb_scripts.prx", StringComparison.OrdinalIgnoreCase))
+                     && Thug2ParkRenderInput.IsCandidate(options.Input))
+            {
+                throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.Thug2SelectPark"), nameof(options));
+            }
+        }
         if (!options.IncludeLevelObjects && (options.LevelName is null || !isNds))
             throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.LevelObjectsNeedLevel"), nameof(options));
         if (options.LevelName is { } level && (string.IsNullOrWhiteSpace(level) ||
-            (!isNds && !extension.Equals(".gba", StringComparison.OrdinalIgnoreCase)) ||
+            (!IsLevelCartridge(options.Input) && !isThug2Level) ||
             options.EntryPath is not null || options.SkaterId is not null || options.TexturePath is not null ||
             options.DdxPath is not null || options.DdmTexturePath is not null || options.AnimationPath is not null))
             throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.LevelNeedsCart"), nameof(options));
@@ -233,7 +251,7 @@ public static class MeshRenderCommand
         {
             throw new FileNotFoundException(CliHelp.Get("CLI.Console.MeshRender.AnimationMustExist"), animationPath);
         }
-        if (!File.Exists(options.Input) && !(hasInstallRoster && Directory.Exists(options.Input)))
+        if (!File.Exists(options.Input) && !((hasInstallRoster || isThug2Level) && Directory.Exists(options.Input)))
         {
             throw new FileNotFoundException(CliHelp.Format(CliHelp.Catalog,
                 "CLI.Console.MeshRender.InputMustBeOneExistingOriginal"), options.Input);
@@ -247,6 +265,9 @@ public static class MeshRenderCommand
             }
         }
     }
+
+    internal static bool IsLevelCartridge(string path) =>
+        path.EndsWith(".nds", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".gba", StringComparison.OrdinalIgnoreCase);
 
     internal static bool IsValidSkaterId(string? id) =>
         id is not null && VideoOutputStemPlanner.IsSafeOutputStem(id) &&

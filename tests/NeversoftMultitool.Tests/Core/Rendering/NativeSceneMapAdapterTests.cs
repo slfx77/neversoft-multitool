@@ -26,6 +26,7 @@ public sealed class NativeSceneMapAdapterTests
     [InlineData(ModelSourceKind.RenderWareDff, "DFF")]
     [InlineData(ModelSourceKind.Psx, "PSX")]
     [InlineData(ModelSourceKind.GbaModel, "GBA")]
+    [InlineData(ModelSourceKind.XbxScene, "THUG2 park")]
     public void KnownFamiliesProjectTheUnscaledPreviewPlane(ModelSourceKind kind, string format)
     {
         var document = Document(format);
