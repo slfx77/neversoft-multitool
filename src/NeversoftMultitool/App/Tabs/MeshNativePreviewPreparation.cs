@@ -24,13 +24,24 @@ internal static class MeshNativePreviewPreparation
         out string? unsupportedReason, CancellationToken cancellationToken)
     {
         unsupportedReason = null;
-        if ((entry.Thug2XbxPark is not null || entry.Thps4PcPark is not null) &&
+        if ((entry.Thug2XbxPark is not null || entry.Thps4PcPark is not null || entry.PspRemixPark is not null) &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } parkIdentity)
         {
             var underground = entry.Thug2XbxPark;
-            var admitted = underground is not null
-                ? Thug2XbxParkSceneAdapter.TryAdapt(document, parkIdentity, out var park, out unsupportedReason, cancellationToken)
-                : Thps4PcParkSceneAdapter.TryAdapt(document, parkIdentity, out park, out unsupportedReason, cancellationToken);
+            SharedDocument? park;
+            bool admitted;
+            if (entry.PspRemixPark is { } remix)
+            {
+                admitted = PspRemixParkSceneAdapter.TryAdapt(document, parkIdentity, remix, out park, out unsupportedReason, cancellationToken);
+            }
+            else if (underground is not null)
+            {
+                admitted = Thug2XbxParkSceneAdapter.TryAdapt(document, parkIdentity, out park, out unsupportedReason, cancellationToken);
+            }
+            else
+            {
+                admitted = Thps4PcParkSceneAdapter.TryAdapt(document, parkIdentity, out park, out unsupportedReason, cancellationToken);
+            }
             if (admitted && park is not null)
             {
                 return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.FormatDisplay)

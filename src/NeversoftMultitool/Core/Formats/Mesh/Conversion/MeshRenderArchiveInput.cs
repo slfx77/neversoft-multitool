@@ -127,6 +127,33 @@ internal sealed class MeshRenderArchiveInput : IAsyncDisposable
         }
     }
 
+    /// <summary>Takes ownership of a catalog-selected occurrence after its game-specific duplicate checks.</summary>
+    /// <param name="source">The original entry and its owned root backend, transferred even if admission fails.</param>
+    /// <param name="token">Cancels capture admission without interrupting cleanup.</param>
+    /// <returns>The selected source and its original occurrence-qualified reference.</returns>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000",
+        Justification = "The selected filesystem transfers to the result; failed admission retires or retains its owner.")]
+    internal static MeshRenderArchiveInput Adopt(ArchiveAssetSource source, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var fileSystem = source.Backend.FileSystem;
+        var inputs = new MediaInputOwner(new ExploreArchiveOwner(fileSystem));
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            var entryIndex = new ExploreArchiveEntryIndex(
+                new Uri(Path.GetFullPath(fileSystem.ContainerPath)).AbsoluteUri, source.Backend.Entries);
+            _ = entryIndex.GetReference(entryIndex.GetOrdinal(source.Entry));
+            token.ThrowIfCancellationRequested();
+            return new MeshRenderArchiveInput(source, inputs, entryIndex);
+        }
+        catch (Exception failure)
+        {
+            AssetInputRetirement.RetireFailedAdmission(failure, [inputs], nameof(MeshRenderArchiveInput));
+            throw;
+        }
+    }
+
     /// <summary>Validates a selector before archive admission, preserving ordinary virtual-path normalization.</summary>
     /// <param name="entryPath">The user-selected relative archive path.</param>
     /// <param name="strings">The command's captured diagnostic catalog.</param>

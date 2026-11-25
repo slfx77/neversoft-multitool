@@ -2,6 +2,7 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using Slfx77.Multitool.Core.Media;
 
@@ -12,6 +13,9 @@ internal static class NamedParkRenderInput
 {
     internal static bool IsCandidate(string path) => FindThps4Manifest(path) != null || Thug2XbxParkCatalog.FindManifest(path) != null
         || Thug2XbxPackedParkCatalog.FindScriptPackage(path) != null;
+
+    internal static bool IsRemixCandidate(string path) => PspRemixParkCatalog.FindLooseSource(path) is not null ||
+        PspRemixParkCatalog.FindDisc(path) is not null;
 
     internal static bool IsScenePackage(string path) => path.EndsWith("scn.prx", StringComparison.OrdinalIgnoreCase)
         && File.Exists(path) && Thug2XbxPackedParkCatalog.FindScriptPackage(path) != null;
@@ -33,27 +37,16 @@ internal static class NamedParkRenderInput
     /// <summary>Returns the selected source and its owner to be retained through renderer retirement.</summary>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000",
         Justification = "The caller receives the original source owner; failed PRX admission retires or retains it before rethrowing.")]
-    internal static (AssetSource Scene, MeshRenderArchiveInput? Archive, MediaInputOwner Inputs) Open(
+    internal static (AssetSource Scene, MeshRenderArchiveInput? Archive, MediaInputOwner Inputs, PspRemixParkCatalog.Park? Remix) Open(
         string path, string? name, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var parks = LevelMeshCommand.FindXbxParks(FindThps4Manifest(path) ?? path, token) ?? [];
-        if ((path.EndsWith(".scn.xbx", StringComparison.OrdinalIgnoreCase) || IsThps4Scene(path)) && File.Exists(path))
+        if (parks.Length == 0 && IsRemixCandidate(path))
         {
-            // An explicitly selected loose mesh stays bound to that file even if the install has other named scenes.
-            var selected = Path.GetFullPath(path);
-            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-            parks = parks.Where(row => string.Equals(row.Scene?.FileSystemPath, selected, comparison)).ToArray();
+            return OpenRemix(path, name, token);
         }
-        if (parks.Length == 0)
-        {
-            throw new InvalidDataException(CliHelp.Get("CLI.Console.MeshRender.ParkRequiresMain"));
-        }
-        if (name == null && parks.Length != 1)
-        {
-            throw new InvalidDataException(CliHelp.Get("CLI.Console.MeshRender.SelectPark"));
-        }
-        var park = name == null ? parks[0] : LevelMeshCommand.SelectPark(parks, name);
+        var park = Select(path, name, parks);
         if (park.Package is { } package)
         {
             var archive = MeshRenderArchiveInput.Open(package.ScenePackagePath, package.SceneMemberPath, CliHelp.Catalog, token);
@@ -67,7 +60,7 @@ internal static class NamedParkRenderInput
                     throw new InvalidDataException(CliHelp.Format("CLI.MeshLevel.MissingGeometry", park.FileName));
                 }
                 token.ThrowIfCancellationRequested();
-                return (scene, archive, inputs);
+                return (scene, archive, inputs, null);
             }
             catch (Exception failure)
             {
@@ -76,6 +69,68 @@ internal static class NamedParkRenderInput
             }
         }
         var loose = park.Scene ?? throw new InvalidDataException(CliHelp.Format("CLI.MeshLevel.MissingGeometry", park.FileName));
-        return (loose, null, new MediaInputOwner(new ExploreArchiveOwner(loose.OpenRead(token))));
+        return (loose, null, new MediaInputOwner(new ExploreArchiveOwner(loose.OpenRead(token))), null);
+    }
+
+    private static LevelMeshCommand.Park Select(string path, string? name, LevelMeshCommand.Park[] parks)
+    {
+        if (File.Exists(path) && (path.EndsWith(".scn.xbx", StringComparison.OrdinalIgnoreCase) || IsThps4Scene(path) ||
+            path.EndsWith(PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase)))
+        {
+            // An explicitly selected loose mesh stays bound to that file even if the install has other named scenes.
+            var selected = Path.GetFullPath(path);
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            parks = parks.Where(row => string.Equals((row.Remix?.Main ?? row.Scene)?.FileSystemPath, selected, comparison)).ToArray();
+        }
+        if (parks.Length == 0)
+        {
+            throw new InvalidDataException(CliHelp.Get("CLI.Console.MeshRender.ParkRequiresMain"));
+        }
+        if (name == null && parks.Length != 1)
+        {
+            throw new InvalidDataException(CliHelp.Get("CLI.Console.MeshRender.SelectPark"));
+        }
+        return name == null ? parks[0] : LevelMeshCommand.SelectPark(parks, name);
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000",
+        Justification = "The returned capture owner retains all opened sources; failed admission transfers pending cleanup.")]
+    private static (AssetSource Scene, MeshRenderArchiveInput? Archive, MediaInputOwner Inputs, PspRemixParkCatalog.Park? Remix)
+        OpenRemix(string path, string? name, CancellationToken token)
+    {
+        ArchiveAssetBackend? backend = null;
+        try
+        {
+            var parks = LevelMeshCommand.FindRemixParks(path, token, out backend);
+            var park = Select(path, name, parks).Remix!;
+            var main = PspRemixParkCatalog.ResolveMain(park, token);
+            if (main is ArchiveAssetSource member)
+            {
+                // Adopt the compared original occurrence. A second path lookup would be ambiguous on retail HEDs.
+                if (!ReferenceEquals(member.Backend, backend))
+                {
+                    throw new InvalidDataException(CliHelp.Format("CLI.MeshLevel.MissingGeometry", main.EntryName));
+                }
+                backend = null;
+                var archive = MeshRenderArchiveInput.Adopt(member, token);
+                return (main, archive, new MediaInputOwner(archive), park);
+            }
+            var loose = new ExploreArchiveOwner(main.OpenRead(token));
+            var inputs = backend is null ? new MediaInputOwner(loose) :
+                new MediaInputOwner(loose, new ExploreArchiveOwner(backend.FileSystem));
+            return (main, null, inputs, park);
+        }
+        catch (Exception failure) when (backend is not null)
+        {
+            if (MeshExportCliOptions.HasPendingRetirement(failure))
+            {
+                MeshExportCliOptions.RetainSourceBehindPending(failure, backend.FileSystem);
+            }
+            else
+            {
+                AssetInputRetirement.RetireFailedAdmission(failure, [new ExploreArchiveOwner(backend.FileSystem)], nameof(NamedParkRenderInput));
+            }
+            throw;
+        }
     }
 }

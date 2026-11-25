@@ -44,7 +44,9 @@ internal static class PreparedXbxParkSceneAdapter
             return false;
         }
 
-        var (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, true, token);
+        var (images, samplers) = composition is PspLevelCompositionMetadata
+            ? PspLevelSceneTextures.Copy(document, token)
+            : NeutralSceneCopy.ImagesAndSamplers(document, true, token);
         var materials = new List<SceneMaterial>(document.Materials.Count);
         foreach (var material in document.Materials)
         {
@@ -182,7 +184,7 @@ internal static class PreparedXbxParkSceneAdapter
                 {
                     continue;
                 }
-                var refusal = PrimitiveReason(document, primitive, token);
+                var refusal = PrimitiveReason(document, primitive, composition is PspLevelCompositionMetadata, token);
                 if (refusal is not null)
                 {
                     return refusal;
@@ -209,15 +211,20 @@ internal static class PreparedXbxParkSceneAdapter
                 return "Nested sky nodes require an explicit shared-anchor policy.";
             }
         }
+        if (composition is PspLevelCompositionMetadata { SkySceneName: null })
+        {
+            return main && !sky ? validateLayers?.Invoke(usedMeshes) : "The selected park requires terrain without a sky.";
+        }
         return main && sky ? validateLayers?.Invoke(usedMeshes) : "Both main geometry and authored sky geometry are required.";
     }
 
     /// <summary>Validates one drawn primitive against the existing portable viewer projection.</summary>
     /// <param name="document">The material/image domains.</param>
     /// <param name="primitive">A reachable nonempty draw.</param>
+    /// <param name="allowPspLevelMips">The level adapter copies every authored image level.</param>
     /// <param name="token">Cancels bounded corner checks.</param>
     /// <returns>A refusal for effects that the native copy would otherwise discard.</returns>
-    private static string? PrimitiveReason(ModelDocument document, ModelPrimitive primitive, CancellationToken token)
+    private static string? PrimitiveReason(ModelDocument document, ModelPrimitive primitive, bool allowPspLevelMips, CancellationToken token)
     {
         if (primitive.Topology != ModelPrimitiveTopology.Triangles || primitive.Skin is not null
             || primitive.MorphTargets is { Count: > 0 })
@@ -254,7 +261,7 @@ internal static class PreparedXbxParkSceneAdapter
         }
         if (material.TextureIndex is { } image && ((uint)image >= (uint)document.Textures.Count
             || document.Textures[image].PngBytes is not { Length: > 0 }
-            || document.Textures[image].NativePspMipLevels is not null))
+            || (!allowPspLevelMips && document.Textures[image].NativePspMipLevels is not null)))
         {
             return "A drawn park material requires a prepared level-zero PNG.";
         }

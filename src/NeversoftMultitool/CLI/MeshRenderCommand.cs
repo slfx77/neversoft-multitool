@@ -155,6 +155,10 @@ public static class MeshRenderCommand
         catch (Exception failure)
         {
             // Do not normalize errors that still own native, writer or original-source prerequisites.
+            if (MeshExportCliOptions.HasPendingRetirement(failure))
+            {
+                throw;
+            }
             if (DdxCompanionTextureCache.GetRetirement(failure) is { } retirement)
             {
                 try
@@ -185,8 +189,10 @@ public static class MeshRenderCommand
     {
         var extension = Path.GetExtension(options.Input);
         var isNds = extension.Equals(".nds", StringComparison.OrdinalIgnoreCase);
-        var isNamedPark = options.LevelName != null && !IsLevelCartridge(options.Input)
-            && NamedParkRenderInput.IsCandidate(options.Input);
+        var selectsPark = options.LevelName is not null && !IsLevelCartridge(options.Input);
+        var existingPark = selectsPark && NamedParkRenderInput.IsCandidate(options.Input);
+        var remixPark = selectsPark && !existingPark && NamedParkRenderInput.IsRemixCandidate(options.Input);
+        var isNamedPark = existingPark || remixPark;
         if (options.LevelName is null && options.EntryPath is null && options.SkaterId is null)
         {
             if (NamedParkRenderInput.IsScenePackage(options.Input) || NamedParkRenderInput.IsThps4Scene(options.Input))
@@ -204,8 +210,10 @@ public static class MeshRenderCommand
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.SelectPark"), nameof(options));
             }
         }
-        if (!options.IncludeLevelObjects && (options.LevelName is null || !isNds))
+        if (!options.IncludeLevelObjects && (options.LevelName is null || !isNds && !remixPark))
+        {
             throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.LevelObjectsNeedLevel"), nameof(options));
+        }
         if (options.LevelName is { } level && (string.IsNullOrWhiteSpace(level) ||
             (!IsLevelCartridge(options.Input) && !isNamedPark) ||
             options.EntryPath is not null || options.SkaterId is not null || options.TexturePath is not null ||
