@@ -1011,6 +1011,29 @@ internal static class MeshCompanionResolver
             return null;
         }
 
+        return DecodeXbxSceneTextureProvider(texBytes, isThps4PcDat);
+    }
+
+    /// <summary>Decodes the exact texture bank already selected by a retained level owner, without companion fallback.</summary>
+    /// <param name="texture">The original physical or archive texture source, borrowed through decoding.</param>
+    /// <param name="token">Cancels before and after source reading and texture decoding.</param>
+    /// <returns>A resolver owning decoded pixels, or null for an unsupported texture bank.</returns>
+    internal static MeshChecksumTextureResolver? BuildXbxSceneTextureProvider(AssetSource texture, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var bytes = texture.ReadBytes();
+        token.ThrowIfCancellationRequested();
+        var result = DecodeXbxSceneTextureProvider(bytes, false);
+        token.ThrowIfCancellationRequested();
+        return result;
+    }
+
+    /// <summary>Uses the existing Xbox/PC texture dialects and first-authored checksum policy for an owned byte array.</summary>
+    /// <param name="texBytes">The complete selected original bank.</param>
+    /// <param name="isThps4PcDat">Whether the caller selected the distinct THPS4 Windows format.</param>
+    /// <returns>A resolver owning decoded pixels, or null when decoding fails.</returns>
+    private static MeshChecksumTextureResolver? DecodeXbxSceneTextureProvider(byte[] texBytes, bool isThps4PcDat)
+    {
         var texResult = isThps4PcDat
             ? Thps4PcDatTextureFile.Parse(texBytes)
             : XbxTexFile.Parse(texBytes);

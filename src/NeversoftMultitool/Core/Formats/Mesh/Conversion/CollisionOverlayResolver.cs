@@ -79,6 +79,12 @@ internal static partial class CollisionOverlayResolver
         // main-to-collision relation is exact only for the fingerprinted final
         // manifests; keep the recognized namespace terminal so skies, editor
         // residue, and damaged/ambiguous owners cannot inherit generic pairs.
+        if (sourceKind == ModelSourceKind.XbxScene && source is ArchiveAssetSource packed
+            && Thug2XbxPackedParkCatalog.IsCanonicalSceneCandidate(packed, cancellationToken))
+        {
+            return Thug2XbxPackedCollision.HasSupportedCompanion(packed, sceneFileName, cancellationToken);
+        }
+
         if (sourceKind == ModelSourceKind.XbxScene
             && Thug2XbxLevelManifest.IsCanonicalSceneCandidate(
                 source, cancellationToken))
@@ -176,6 +182,13 @@ internal static partial class CollisionOverlayResolver
                 sceneFileName,
                 xbxCoordinateScale,
                 cancellationToken);
+        }
+
+        if (sourceKind == ModelSourceKind.XbxScene && source is ArchiveAssetSource packed
+            && Thug2XbxPackedParkCatalog.IsCanonicalSceneCandidate(packed, cancellationToken))
+        {
+            return Thug2XbxPackedCollision.TryPopulate(document, packed, sceneFileName,
+                xbxCoordinateScale, cancellationToken);
         }
 
         if (sourceKind == ModelSourceKind.XbxScene
@@ -630,7 +643,6 @@ internal static partial class CollisionOverlayResolver
         float positionScale,
         CancellationToken cancellationToken = default)
     {
-        DocumentMutationSnapshot? mutation = null;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -651,6 +663,28 @@ internal static partial class CollisionOverlayResolver
                 return false;
             }
 
+            return AppendThug2XbxCollision(document, collision, companionName, positionScale, cancellationToken);
+        }
+        catch (Exception error) when (Thug2XbxLevelComposer.IsOptionalFailure(error))
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Atomically appends already validated THUG2 collision, restoring all document collections on failure.</summary>
+    /// <param name="document">The admitted main/sky document.</param>
+    /// <param name="collision">Decoded and source-bound collision.</param>
+    /// <param name="companionName">The exact original member name.</param>
+    /// <param name="positionScale">The same coordinate scale used for both render layers.</param>
+    /// <param name="cancellationToken">Cancels before publication and during geometry generation.</param>
+    /// <returns>Whether a nonempty overlay was committed.</returns>
+    internal static bool AppendThug2XbxCollision(ModelDocument document, ColScene collision,
+        string companionName, float positionScale, CancellationToken cancellationToken)
+    {
+        DocumentMutationSnapshot? mutation = null;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             mutation = DocumentMutationSnapshot.Capture(document);
             var before = CountDocumentTriangles(document);
             CollisionGeometryWriter.PopulateCollision(
@@ -759,40 +793,8 @@ internal static partial class CollisionOverlayResolver
 
             cancellationToken.ThrowIfCancellationRequested();
             var sceneData = source.ReadBytes();
-            if (!XbxSceneFile.IsXbxScene(sceneData))
-            {
-                composition = null;
-                return false;
-            }
-
-            var renderScene = XbxSceneFile.Parse(sceneData);
-            cancellationToken.ThrowIfCancellationRequested();
             var collisionData = File.ReadAllBytes(composition.CollisionPath);
-            if (collisionData.Length < 36
-                || BinaryPrimitives.ReadInt32LittleEndian(collisionData) != 10
-                || BinaryPrimitives.ReadUInt32LittleEndian(
-                    collisionData.AsSpan(32)) == 0)
-            {
-                composition = null;
-                return false;
-            }
-
-            var parsed = ColFile.Parse(collisionData);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (renderScene.TotalTriangles <= 0
-                || parsed.Version != 10
-                || !HasExactV10CollisionLayout(
-                    collisionData,
-                    parsed,
-                    cancellationToken)
-                || !HasRenderableTriangle(parsed, cancellationToken)
-                || !TryGetSceneBounds(
-                    renderScene, cancellationToken, out var sceneMin, out var sceneMax)
-                || !TryGetCollisionBounds(
-                    parsed, cancellationToken, out var collisionMin, out var collisionMax)
-                || !BoundsOverlap(sceneMin, sceneMax, collisionMin, collisionMax)
-                || !HasSharedSceneObjectChecksum(
-                    renderScene, parsed, cancellationToken))
+            if (!TryValidateThug2XbxCollision(sceneData, collisionData, out var parsed, cancellationToken))
             {
                 composition = null;
                 return false;
@@ -814,6 +816,52 @@ internal static partial class CollisionOverlayResolver
             collision = null;
             return false;
         }
+    }
+
+    /// <summary>Validates the exact v10 layout, finite overlapping bounds and shared object identity for either source layout.</summary>
+    /// <param name="sceneData">Owned bytes of the selected main scene.</param>
+    /// <param name="collisionData">Owned bytes of its unique authored collision member.</param>
+    /// <param name="cancellationToken">Cancels decoding and validation.</param>
+    /// <param name="collision">The complete decoded result on success.</param>
+    /// <returns>Whether the collision is structurally usable and belongs to the main.</returns>
+    internal static bool TryValidateThug2XbxCollision(byte[] sceneData, byte[] collisionData,
+        out ColScene? collision, CancellationToken cancellationToken)
+    {
+        collision = null;
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!XbxSceneFile.IsXbxScene(sceneData)) return false;
+        var renderScene = XbxSceneFile.Parse(sceneData);
+        if (collisionData.Length < 36
+            || BinaryPrimitives.ReadInt32LittleEndian(collisionData) != 10
+            || BinaryPrimitives.ReadUInt32LittleEndian(
+                collisionData.AsSpan(32)) == 0)
+        {
+            return false;
+        }
+
+        var parsed = ColFile.Parse(collisionData);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (renderScene.TotalTriangles <= 0
+            || parsed.Version != 10
+            || !HasExactV10CollisionLayout(
+                collisionData,
+                parsed,
+                cancellationToken)
+            || !HasRenderableTriangle(parsed, cancellationToken)
+            || !TryGetSceneBounds(
+                renderScene, cancellationToken, out var sceneMin, out var sceneMax)
+            || !TryGetCollisionBounds(
+                parsed, cancellationToken, out var collisionMin, out var collisionMax)
+            || !BoundsOverlap(sceneMin, sceneMax, collisionMin, collisionMax)
+            || !HasSharedSceneObjectChecksum(
+                renderScene, parsed, cancellationToken))
+        {
+            return false;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        collision = parsed;
+        return true;
     }
 
     private static bool HasSharedSceneObjectChecksum(

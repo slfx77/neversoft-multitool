@@ -53,7 +53,14 @@ internal static class MeshConverterTabFileScanner
             ThpsPsxSkaterRows.ApplySingle(entry, cancellationToken);
             ThpsPsxLevelRows.ApplySingle(entry, cancellationToken);
             Thps4PcLevelRows.Apply([entry], cancellationToken);
-            Thug2XbxLevelRows.Apply([entry], cancellationToken);
+            if (source is ArchiveAssetSource selected)
+            {
+                Thug2PackedLevelRows.ApplyArchive(selected.Backend, [entry], cancellationToken);
+            }
+            else
+            {
+                Thug2XbxLevelRows.Apply([entry], cancellationToken);
+            }
             ThugPs2LevelRows.ApplySingle(entry, cancellationToken);
         }
         cancellationToken.ThrowIfCancellationRequested();
@@ -234,6 +241,7 @@ internal static class MeshConverterTabFileScanner
         var list = results.ToList();
         Thps4PcLevelRows.Apply(list, ct);
         Thug2XbxLevelRows.Apply(list, ct);
+        Thug2PackedLevelRows.AddFolder(list, buckets.Thug2ScriptPackages, sourceOwner, ct);
         ThugPs2LevelRows.ApplyFolder(list, buckets.ThugPs2Wads, sourceOwner, ct);
         var discs = new ThpsPsxInstallDiscs(sourceOwner, ct);
         ThpsPsxLevelRows.AddFolder(inputDir, buckets.PsxExecutables, discs, list, ct);
@@ -437,6 +445,7 @@ internal static class MeshConverterTabFileScanner
         });
 
         var list = RemoveNestedRwDffCopiesThatMatchRoot(results.ToList(), ct);
+        Thug2PackedLevelRows.ApplyArchive(backend, list, ct);
         ThugPs2LevelRows.ApplyArchive(backend, list, ct);
         ThpsPsxLevelRows.ApplyDisc(backend, list, ct);
         ThpsPsxSkaterRows.ApplyDisc(backend, list, ct);
@@ -686,6 +695,11 @@ internal static class MeshConverterTabFileScanner
         foreach (var file in EnumerateFiles(inputDir, ct))
         {
             var fileName = Path.GetFileName(file);
+            if (fileName.Equals("qb_scripts.prx", StringComparison.OrdinalIgnoreCase))
+            {
+                buckets.Thug2ScriptPackages.Add(file);
+                continue;
+            }
             if (ThugPs2LevelRows.IsDiscPath(file))
             {
                 buckets.ThugPs2Wads.Add(file);
@@ -1258,7 +1272,7 @@ internal static class MeshConverterTabFileScanner
     /// <param name="pspPakRigMap">The existing PAK-local PSP skeleton bindings, when available.</param>
     /// <param name="preparedData">The complete ambiguous-routing payload, or null to read the source normally.</param>
     /// <returns>The existing scene row projection, or null when reading or parsing fails.</returns>
-    private static MeshFileEntry? ScanXbxSceneFile(
+    internal static MeshFileEntry? ScanXbxSceneFile(
         AssetSource source,
         string displayPath,
         string rootDir,
@@ -1470,6 +1484,7 @@ internal static class MeshConverterTabFileScanner
         public List<Thps3SkaterRows.Candidate> SkaterRosters { get; } = [];
         public List<string> PsxExecutables { get; } = [];
         public List<string> ThugPs2Wads { get; } = [];
+        public List<string> Thug2ScriptPackages { get; } = [];
         public List<string> NdsGeometryFiles { get; } = [];
         public List<string> NdsCartridges { get; } = [];
         public List<string> PsxFiles { get; } = [];

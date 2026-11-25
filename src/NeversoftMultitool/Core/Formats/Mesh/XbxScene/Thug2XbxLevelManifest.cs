@@ -19,6 +19,8 @@ internal static class Thug2XbxLevelManifest
         "SE2", "SC", "PH", "DJ", "LA", "CA", "AP"
     ];
 
+    internal static bool IsShippingStem(string stem) => ShippingLevelNames.Contains(stem, StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     ///     Identifies the authored THUG2 scene namespace without trusting the
     ///     manifests' contents. Callers use this as a terminal gate: a damaged,
@@ -86,8 +88,7 @@ internal static class Thug2XbxLevelManifest
                 || !Path.GetFileName(location.OwnerDirectory).Equals(
                     levelName, StringComparison.OrdinalIgnoreCase)
                 || (location.IsExtractedPre && isNetworkVariant)
-                || !ShippingLevelNames.Contains(
-                    levelName, StringComparer.OrdinalIgnoreCase))
+                || !IsShippingStem(levelName))
             {
                 return false;
             }

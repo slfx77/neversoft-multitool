@@ -10,7 +10,18 @@ namespace NeversoftMultitool.CLI;
 
 internal static class LevelMeshCommand
 {
-    private sealed record Park(string Name, string Stem, AssetSource Scene, bool Network = false);
+    private sealed record Park(string Name, string Stem, string FileName, bool Network)
+    {
+        public AssetSource? Scene { get; }
+        public Thug2XbxPackedParkCatalog.Park? Package { get; }
+
+        public Park(string name, string stem, AssetSource scene, bool network = false)
+            : this(name, stem, scene.EntryName, network) => Scene = scene;
+
+        public Park(Thug2XbxPackedParkCatalog.Park package)
+            : this(package.Name, package.LevelStem, Path.GetFileName(package.SceneMemberPath), false)
+            => Package = package;
+    }
 
     internal static Command Create()
     {
@@ -67,12 +78,18 @@ internal static class LevelMeshCommand
             return Thps4PcParkCatalog.Read(thps4, token).Select(row =>
                 new Park(row.Name, row.LevelStem, new FileSystemAssetSource(row.ScenePath))).ToArray();
         }
-        if (Thug2XbxParkCatalog.FindManifest(input) is { } thug2)
+        var manifest = Thug2XbxParkCatalog.FindManifest(input);
+        var loose = manifest == null ? [] : Thug2XbxParkCatalog.Read(manifest, token);
+        var stems = loose.Select(row => row.LevelStem).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var packed = Thug2XbxPackedParkCatalog.Read(input, stems, token);
+        if (manifest == null && packed.Count == 0)
         {
-            return Thug2XbxParkCatalog.Read(thug2, token).Select(row =>
-                new Park(row.Name, row.LevelStem, new FileSystemAssetSource(row.ScenePath), row.IsNetworkVariant)).ToArray();
+            return null;
         }
-        return null;
+        return loose.Select(row => (row.MenuIndex, Park: new Park(row.Name, row.LevelStem,
+                new FileSystemAssetSource(row.ScenePath), row.IsNetworkVariant)))
+            .Concat(packed.Select(row => (row.MenuIndex, Park: new Park(row))))
+            .OrderBy(item => item.MenuIndex).ThenBy(item => item.Park.Network).Select(item => item.Park).ToArray();
     }
 
     private static bool TryRunPs2(string path, string? name, string output, string? format,
@@ -133,7 +150,7 @@ internal static class LevelMeshCommand
         if (name is null)
         {
             foreach (var level in levels)
-                invocation.Output.WriteLine($"{level.Name}\t{level.Stem}\t{level.Scene.EntryName}");
+                invocation.Output.WriteLine($"{level.Name}\t{level.Stem}\t{level.FileName}");
             return;
         }
 
@@ -151,15 +168,39 @@ internal static class LevelMeshCommand
             park = candidates[0];
         }
 
-        Export(new MeshImportRequest
+        ArchiveAssetBackend? backend = null;
+        try
         {
-            Source = park.Scene,
-            FileName = park.Scene.EntryName,
-            SourceKind = kind,
-            OutputStem = park.Stem,
-            IncludeLevelObjects = includeObjects,
-            CancellationToken = token
-        }, output, selected, blender, invocation, token);
+            var scene = park.Scene;
+            if (park.Package is { } package)
+            {
+                backend = ArchiveAssetBackend.TryOpen(package.ScenePackagePath);
+                scene = backend == null ? null : Thug2XbxPackedParkCatalog.FindMain(package, backend, token);
+            }
+            if (scene is null)
+            {
+                throw new FileNotFoundException(CliHelp.Format("CLI.MeshLevel.MissingGeometry", park.FileName));
+            }
+            Export(new MeshImportRequest
+            {
+                Source = scene,
+                FileName = scene.EntryName,
+                SourceKind = kind,
+                OutputStem = park.Stem,
+                IncludeLevelObjects = includeObjects,
+                CancellationToken = token
+            }, output, selected, blender, invocation, token);
+        }
+        catch (Exception failure) when (backend != null && MeshExportCliOptions.HasPendingRetirement(failure))
+        {
+            MeshExportCliOptions.RetainSourceBehindPending(failure, backend.FileSystem);
+            backend = null;
+            throw;
+        }
+        finally
+        {
+            backend?.FileSystem.Dispose();
+        }
     }
 
     private static void RunPlayStation(string path, string? name, string output, string? format,
