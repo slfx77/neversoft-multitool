@@ -5,17 +5,22 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psx;
 
 public class PshFileTests(TestPaths paths)
 {
-    private string? FindHawk2Psh()
+    private IEnumerable<string> FindHawk2Files(string name)
     {
-        if (!paths.HasSampleBuilds)
-        {
-            return null;
-        }
+        if (paths.SampleBuildsDir is not { } builds) yield break;
 
-        var files = Directory.GetFiles(paths.SampleBuildsDir!, "hawk2.psh",
-            new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = true });
-        return files.Length > 0 ? files[0] : null;
+        var retail = paths.ResolveBuildName("Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)");
+        var preferred = Path.Combine(builds, retail, "CD", name);
+        if (File.Exists(preferred)) yield return preferred;
+
+        var search = new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = true };
+        foreach (var path in Directory.EnumerateFiles(builds, name, search))
+        {
+            if (path != preferred) yield return path;
+        }
     }
+
+    private string? FindHawk2Psh() => FindHawk2Files("hawk2.psh").FirstOrDefault();
 
     [Fact]
     public void Parse_Hawk2Psh_ReturnsCorrectBoneCount()
@@ -86,25 +91,11 @@ public class PshFileTests(TestPaths paths)
     [Fact]
     public void FindCompanion_ForHawk2Psx_ReturnsPshFile()
     {
-        Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
-
-        // Find a hawk2.PSX that has a companion hawk2.psh
-        var psxFiles = Directory.GetFiles(paths.SampleBuildsDir!, "hawk2.psx",
-            new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = true });
-        Assert.SkipWhen(psxFiles.Length == 0, "hawk2.PSX not found");
-
-        // Try each hawk2.PSX until we find one with a companion .psh
-        PshFile? psh = null;
-        foreach (var psxPath in psxFiles)
-        {
-            psh = PshFile.FindCompanion(psxPath);
-            if (psh != null)
-            {
-                break;
-            }
-        }
-
-        Assert.SkipWhen(psh == null, "No hawk2.psh companion found alongside hawk2.PSX");
+        var search = new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive };
+        var psx = FindHawk2Files("hawk2.psx").FirstOrDefault(path =>
+            Directory.EnumerateFiles(Path.GetDirectoryName(path)!, "hawk2.psh", search).Any());
+        Assert.SkipWhen(psx == null, "No hawk2.psh companion found alongside hawk2.PSX");
+        var psh = Assert.IsType<PshFile>(PshFile.FindCompanion(psx));
         Assert.True(psh.Bones.Count > 0);
     }
 
