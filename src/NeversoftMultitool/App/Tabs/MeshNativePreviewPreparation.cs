@@ -24,16 +24,24 @@ internal static class MeshNativePreviewPreparation
         out string? unsupportedReason, CancellationToken cancellationToken)
     {
         unsupportedReason = null;
-        if (entry.Thug2XbxPark is not null && MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } parkIdentity &&
-            Thug2XbxParkSceneAdapter.TryAdapt(document, parkIdentity, out var park, out unsupportedReason, cancellationToken))
+        if ((entry.Thug2XbxPark is not null || entry.Thps4PcPark is not null) &&
+            MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } parkIdentity)
         {
-            return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.FormatDisplay)
+            var underground = entry.Thug2XbxPark;
+            var admitted = underground is not null
+                ? Thug2XbxParkSceneAdapter.TryAdapt(document, parkIdentity, out var park, out unsupportedReason, cancellationToken)
+                : Thps4PcParkSceneAdapter.TryAdapt(document, parkIdentity, out park, out unsupportedReason, cancellationToken);
+            if (admitted && park is not null)
             {
-                SourceDocument = document,
-                SharedScene = park,
-                DisplayBlends = GetParkBlends(park, cancellationToken),
-                ParkFocus = Thug2XbxParkFocusSource.Measure(entry.Thug2XbxPark, entry.Source, document, cancellationToken)
-            };
+                return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.FormatDisplay)
+                {
+                    SourceDocument = document,
+                    SharedScene = park,
+                    DisplayBlends = GetParkBlends(park, cancellationToken),
+                    ParkFocus = underground is null ? null :
+                        Thug2XbxParkFocusSource.Measure(underground, entry.Source, document, cancellationToken)
+                };
+            }
         }
         if (entry.Thps4PcSkater is not null && MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } shopIdentity &&
             Thps4PcSkaterSceneAdapter.TryAdapt(document, shopIdentity, out var shopScene, out unsupportedReason, cancellationToken))

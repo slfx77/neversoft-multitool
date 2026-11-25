@@ -29,7 +29,7 @@ public sealed class Thug2ParkRenderCommandTests(TestPaths paths)
         var captured = false;
         var command = MeshRenderCommand.Create(async (options, _, token) =>
         {
-            var selected = Thug2ParkRenderInput.Open(Path.GetFullPath(options.Input), options.LevelName, token);
+            var selected = NamedParkRenderInput.Open(Path.GetFullPath(options.Input), options.LevelName, token);
             await using var owner = selected.Inputs;
             Assert.Equal(stem + ".scn.xbx", selected.Scene.EntryName, ignoreCase: true);
             Assert.Equal(stem, options.GetOutputStem(selected.Scene.EntryName), ignoreCase: true);
@@ -96,9 +96,9 @@ public sealed class Thug2ParkRenderCommandTests(TestPaths paths)
         Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(options with { IncludeLevelObjects = false }));
         Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(options with { TexturePath = path }));
         Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(options with { LevelName = null, AnimationPath = path }));
-        Assert.Throws<InvalidDataException>(() => Thug2ParkRenderInput.Open(path, "Boston", token));
+        Assert.Throws<InvalidDataException>(() => NamedParkRenderInput.Open(path, "Boston", token));
         var sky = GetInput(Xbox, "data/pre/DJscn/levels/DJ_sky/DJ_sky.scn.xbx");
-        Assert.Throws<InvalidDataException>(() => Thug2ParkRenderInput.Open(sky, "DJ", token));
+        Assert.Throws<InvalidDataException>(() => NamedParkRenderInput.Open(sky, "DJ", token));
     }
 
     [Fact]

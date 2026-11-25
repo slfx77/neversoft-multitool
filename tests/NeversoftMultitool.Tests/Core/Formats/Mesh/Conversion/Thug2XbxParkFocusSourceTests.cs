@@ -80,10 +80,10 @@ public sealed class Thug2XbxParkFocusSourceTests(TestPaths paths)
         Assert.Equal(new Vector3(7441.25f, 576.9375f, 7118.8125f), course.Maximum);
         Assert.True(Thug2XbxParkSceneAdapter.TryAdapt(document, source.DisplayName, out var scene, out var reason, token), reason);
         var mainTriangles = scene.Meshes.Where(static mesh => mesh.Name.StartsWith("level__", StringComparison.Ordinal))
-            .Sum(static mesh => mesh.Primitives.Sum(static draw => draw.Indices.Count / 3));
+            .Sum(CountTriangles);
         Assert.Equal(7627, mainTriangles);
         Assert.True(triangles > mainTriangles);
-        Assert.Equal(triangles, scene.Meshes.Sum(static mesh => mesh.Primitives.Sum(static draw => draw.Indices.Count / 3)));
+        Assert.Equal(triangles, scene.Meshes.Sum(CountTriangles));
 
         var evaluator = ScenePoseEvaluator.CreateRetainingSourceGeometry(scene, useSourceCoordinates: true, cancellationToken: token);
         var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, token);
@@ -95,6 +95,8 @@ public sealed class Thug2XbxParkFocusSourceTests(TestPaths paths)
         var wholeSpan = whole.Maximum - whole.Minimum;
         Assert.True(courseSpan.X < wholeSpan.X / 4 && courseSpan.Z < wholeSpan.Z / 4);
     }
+
+    private static int CountTriangles(SceneMesh mesh) => mesh.Primitives.Sum(static draw => draw.Indices.Count / 3);
 
     private static SourceDocument ParseDj(AssetSource source, CancellationToken token) => new MeshModelParser().Parse(
         new MeshImportRequest

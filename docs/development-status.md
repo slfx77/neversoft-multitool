@@ -14,6 +14,8 @@ Open the installed game folder to browse the parks named in `Game/data/scripts/L
 
 Run `mesh level "<install>"` for the names, geometry stems, and main scene filenames. Export College with `mesh level "<install>" College --format glb -o "<output>"`. Use `--format blend` for Blender. For the two Created Park layouts, select `sk4ed` or `sk4ed2`.
 
+On Windows, `mesh-render "<install>" --level College --azimuth 45 --elevation 32 -o "<directory>"` renders the same terrain and sky as Levels. Use `--level sk4ed` or `--level sk4ed2` to render a Created Park with its original outer shell.
+
 ## THPS4 PlayStation 2 parks
 
 Open the US game folder or `SKATE4.WAD` in Levels to see the 13 scenes defined in `SKATE4/Scripts/Levels.qb`, each with its original loading image. The two entries named Created Park have different geometry, skies and outer shells. Their scene identifiers, `sk4ed` and `sk4ed2`, distinguish them.

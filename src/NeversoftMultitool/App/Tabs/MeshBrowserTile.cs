@@ -68,7 +68,8 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
     public override string Caption => Entry.ThpsPsxLevel?.Location ?? Entry.Thps4PcPark?.LevelStem ??
                                       Entry.ThugPs2Park?.LevelStem ?? Entry.Thug2XbxPark?.LevelStem ?? FormatDisplay;
     /// <summary>List fallback metadata without replacing the authored table columns.</summary>
-    public override string ListCaption => string.Join(" · ", Entry.ThugPs2Park?.LevelStem ?? Entry.Thug2XbxPark?.LevelStem ?? FormatDisplay,
+    public override string ListCaption => string.Join(" · ",
+        Entry.Thps4PcPark?.LevelStem ?? Entry.ThugPs2Park?.LevelStem ?? Entry.Thug2XbxPark?.LevelStem ?? FormatDisplay,
         ObjectsDisplay, MeshesDisplay, TrianglesDisplay);
     /// <summary>The existing conversion state shown independently of thumbnail preparation.</summary>
     public override string Badge => StatusDisplay;
