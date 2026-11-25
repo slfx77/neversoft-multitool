@@ -370,11 +370,9 @@ internal static class TextureTabTextureOperations
             case TextureFileFormat.Ps3Img:
                 return GetPreviewTexture(Ps3ImgFile.Parse(source, data), textureIndex);
             case TextureFileFormat.XbxTex:
-                return GetPreviewTexture(TextureSourceDecoding.ParseXbxTextures(data, format), textureIndex);
             case TextureFileFormat.XbxImg:
-                return GetPreviewTexture(TextureSourceDecoding.ParseXbxTextures(data, format), textureIndex);
             case TextureFileFormat.Thps4PcDatImg:
-                return GetPreviewTexture(TextureSourceDecoding.ParseXbxTextures(data, format), textureIndex);
+                return GetPreviewTexture(TextureSourceDecoding.ParseXbxTextures(data, format, source.EntryName), textureIndex);
             case TextureFileFormat.Pvr:
                 return textureIndex == 0 ? PvrFileDecoder.DecodeToRgba(data) : null;
             case TextureFileFormat.N64Tex:
@@ -481,7 +479,7 @@ internal static class TextureTabTextureOperations
         // The label reflects the decoder that actually succeeded — .stex is
         // shared between THAW PC DXT containers and PS2 zone TEX, so the
         // extension family alone must not claim "Xbox".
-        var result = TextureSourceDecoding.ParseXbxTextures(data, parent.Format, out var formatLabel);
+        var result = TextureSourceDecoding.ParseXbxTextures(data, parent.Format, parent.Source.EntryName, out var formatLabel);
         return result.Success
             ? result.Textures.Select((texture, index) => (Texture: texture, Index: index))
                 .Where(item => item.Texture.Pixels != null)

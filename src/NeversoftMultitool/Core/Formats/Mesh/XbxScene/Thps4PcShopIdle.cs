@@ -8,13 +8,14 @@ namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 /// <summary>Chooses a playable clip from the character's normal SkateshopAI motion switch.</summary>
 internal static class Thps4PcShopIdle
 {
-    internal readonly record struct Choice(uint Key, bool Flipped);
+    internal readonly record struct Choice(uint Key, bool Flipped, uint? PropSetup = null);
 
     internal static Choice? Select(ReadOnlyMemory<QbToken> script, Thps4PcSkaterRecipe.Profile profile, CancellationToken token)
     {
         var tokens = script.Span;
         var board = false;
         var useDefault = false;
+        uint? propSetup = null;
         ReadOnlyMemory<QbToken>? selected = null;
         for (var i = 0; i + 2 < tokens.Length; i++)
         {
@@ -44,7 +45,15 @@ internal static class Thps4PcShopIdle
             var hasActor = cases.TryGetValue(profile.Key, out var arm);
             if (hasActor && HasSeparateProp(arm.Span))
             {
-                return null;
+                var guard = arm.Span;
+                if (propSetup.HasValue || guard.Length != 5 || guard[0].Type != QbTokenType.KeywordIf ||
+                    guard[1].Type != QbTokenType.KeywordNot || !Thps3ProQb.Named(guard[2], "SpecialItemExists") ||
+                    guard[3].Type != QbTokenType.Name || guard[4].Type != QbTokenType.KeywordEndIf)
+                {
+                    return null;
+                }
+
+                propSetup = guard[3].NameChecksum;
             }
             // Other name switches set up props or remap identities for the custom-skater screen.
             if (!cases.ContainsKey(QbChecksum.HashLower("editskater_male")) ||
@@ -61,7 +70,18 @@ internal static class Thps4PcShopIdle
             selected = arm;
             useDefault = !hasActor;
         }
-        return board && selected is { } branch ? SelectClip(branch.Span, profile, useDefault, token) : null;
+        if (!board || selected is not { } branch)
+        {
+            return null;
+        }
+
+        if (!propSetup.HasValue)
+        {
+            return SelectClip(branch.Span, profile, useDefault, token);
+        }
+
+        return !useDefault && Thps4PcShopPropRecipe.SelectPermutedIdle(branch.Span) is { } key
+            ? new Choice(key, profile.Flipped, propSetup) : null;
     }
 
     private static Dictionary<uint, ReadOnlyMemory<QbToken>>? Cases(ReadOnlyMemory<QbToken> body, CancellationToken token)
@@ -119,7 +139,8 @@ internal static class Thps4PcShopIdle
     {
         foreach (var command in arm)
         {
-            if (Thps3ProQb.Named(command, "TurnOnSSGuitar") || Thps3ProQb.Named(command, "TurnOnSpecialItem"))
+            if (Thps3ProQb.Named(command, "SpecialItemExists") || Thps3ProQb.Named(command, "TurnOnSSGuitar") ||
+                Thps3ProQb.Named(command, "TurnOnSpecialItem"))
             {
                 return true;
             }

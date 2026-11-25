@@ -1,3 +1,4 @@
+using System.Numerics;
 using NeversoftMultitool.Core.BinaryIO;
 
 namespace NeversoftMultitool.Core.Formats.Texture.XbxScene;
@@ -37,7 +38,9 @@ public static class XbxTexFile
     }
 
     /// <summary>Parse a .tex.xbx byte array and return all textures as RGBA32 pixel data.</summary>
-    public static Ps2TexResult Parse(ReadOnlySpan<byte> data)
+    public static Ps2TexResult Parse(ReadOnlySpan<byte> data) => Parse(data, swizzledRawTexels: false);
+
+    internal static Ps2TexResult Parse(ReadOnlySpan<byte> data, bool swizzledRawTexels)
     {
         try
         {
@@ -130,7 +133,7 @@ public static class XbxTexFile
                         }
 
                         pixels = DecodeMip(data.Slice(offset, dataSize), width, height,
-                            texelDepth, dxtVersion, palette);
+                            texelDepth, dxtVersion, palette, swizzledRawTexels);
                     }
 
                     offset += dataSize;
@@ -174,16 +177,18 @@ public static class XbxTexFile
     }
 
     private static byte[]? DecodeMip(ReadOnlySpan<byte> data, int width, int height,
-        int texelDepth, int dxtVersion, byte[]? palette)
+        int texelDepth, int dxtVersion, byte[]? palette, bool swizzledRawTexels)
     {
+        var order = swizzledRawTexels && dxtVersion == 0 && BitOperations.IsPow2(width) && BitOperations.IsPow2(height)
+            ? new MortonTexels(width, height) : null;
         return dxtVersion switch
         {
             1 => DxtDecoder.DecodeDxt1(data, width, height),
             2 => DxtDecoder.DecodeDxt1(data, width, height),
             5 => DxtDecoder.DecodeDxt5(data, width, height),
-            0 when palette != null => DecodePaletted(data, width, height, texelDepth, palette),
-            0 when texelDepth == 32 => DecodeBgra32(data, width, height),
-            0 when texelDepth == 16 => DecodeArgb1555(data, width, height),
+            0 when palette != null => DecodePaletted(data, width, height, texelDepth, palette, order),
+            0 when texelDepth == 32 => DecodeBgra32(data, width, height, order),
+            0 when texelDepth == 16 => DecodeArgb1555(data, width, height, order),
             _ => null // unknown format
         };
     }
@@ -209,7 +214,7 @@ public static class XbxTexFile
     }
 
     private static byte[] DecodePaletted(ReadOnlySpan<byte> data, int width, int height,
-        int texelDepth, byte[] palette)
+        int texelDepth, byte[] palette, MortonTexels? order)
     {
         var output = new byte[width * height * 4];
         var paletteEntries = palette.Length / 4; // BGRA entries
@@ -218,7 +223,7 @@ public static class XbxTexFile
         {
             for (var i = 0; i < width * height && i < data.Length; i++)
             {
-                var idx = data[i];
+                var idx = data[order?.SourceIndex(i) ?? i];
                 if (idx < paletteEntries)
                 {
                     var pi = idx * 4;
@@ -234,13 +239,14 @@ public static class XbxTexFile
         {
             for (var i = 0; i < width * height; i++)
             {
-                var byteIdx = i / 2;
+                var source = order?.SourceIndex(i) ?? i;
+                var byteIdx = source / 2;
                 if (byteIdx >= data.Length)
                 {
                     break;
                 }
 
-                var idx = (i & 1) == 0 ? data[byteIdx] & 0x0F : data[byteIdx] >> 4;
+                var idx = (source & 1) == 0 ? data[byteIdx] & 0x0F : data[byteIdx] >> 4;
                 if (idx < paletteEntries)
                 {
                     var pi = idx * 4;
@@ -256,12 +262,12 @@ public static class XbxTexFile
         return output;
     }
 
-    private static byte[] DecodeBgra32(ReadOnlySpan<byte> data, int width, int height)
+    private static byte[] DecodeBgra32(ReadOnlySpan<byte> data, int width, int height, MortonTexels? order)
     {
         var output = new byte[width * height * 4];
         for (var i = 0; i < width * height && (i + 1) * 4 <= data.Length; i++)
         {
-            var si = i * 4;
+            var si = (order?.SourceIndex(i) ?? i) * 4;
             var oi = i * 4;
             output[oi] = data[si + 2]; // B→R
             output[oi + 1] = data[si + 1]; // G→G
@@ -272,12 +278,13 @@ public static class XbxTexFile
         return output;
     }
 
-    private static byte[] DecodeArgb1555(ReadOnlySpan<byte> data, int width, int height)
+    private static byte[] DecodeArgb1555(ReadOnlySpan<byte> data, int width, int height, MortonTexels? order)
     {
         var output = new byte[width * height * 4];
         for (var i = 0; i < width * height && (i + 1) * 2 <= data.Length; i++)
         {
-            var val = BitConverter.ToUInt16(data[(i * 2)..]);
+            var source = order?.SourceIndex(i) ?? i;
+            var val = BitConverter.ToUInt16(data[(source * 2)..]);
             var oi = i * 4;
             var r = (val >> 10) & 0x1F;
             var g = (val >> 5) & 0x1F;
@@ -290,5 +297,17 @@ public static class XbxTexFile
         }
 
         return output;
+    }
+
+    // Precompute the independent x and y address bits once per mip. The short axis stops
+    // interleaving at its final bit, allowing the long axis to continue on rectangular textures.
+    private sealed class MortonTexels(int width, int height)
+    {
+        private readonly int[] _columns = Enumerable.Range(0, width)
+            .Select(x => XbxImgFile.MortonIndex(x, 0, width, height)).ToArray();
+        private readonly int[] _rows = Enumerable.Range(0, height)
+            .Select(y => XbxImgFile.MortonIndex(0, y, width, height)).ToArray();
+
+        internal int SourceIndex(int rasterIndex) => _rows[rasterIndex / _columns.Length] | _columns[rasterIndex % _columns.Length];
     }
 }

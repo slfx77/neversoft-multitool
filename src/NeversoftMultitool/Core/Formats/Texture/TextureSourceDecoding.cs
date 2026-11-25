@@ -143,7 +143,7 @@ internal static class TextureSourceDecoding
                 TextureFileFormat.NextGenTex => CountParsedTextures(ParseNextGenTextures(source, data)),
                 TextureFileFormat.Ps3Img => CountParsedTextures(Ps3ImgFile.Parse(source, data)),
                 TextureFileFormat.XbxTex or TextureFileFormat.XbxImg or TextureFileFormat.Thps4PcDatImg =>
-                    CountParsedTextures(ParseXbxTextures(data, format)),
+                    CountParsedTextures(ParseXbxTextures(data, format, source.EntryName)),
                 TextureFileFormat.N64Tex => N64TexFile.IsN64Texture(data) ? 1 : 0,
                 TextureFileFormat.Fnt => TryParseFnt(data)?.Glyphs.Length ?? 0,
                 TextureFileFormat.GbaImage => GbaRomImages.ScanFullScreenImages(data).Count,
@@ -324,22 +324,31 @@ internal static class TextureSourceDecoding
     /// <summary>Preserves Xbox, THAW and PS2 zone texture detection and the resulting format label.</summary>
     /// <param name="data">The original reader payload.</param>
     /// <param name="format">The original detected format.</param>
+    /// <param name="entryName">The original loose or archive entry name that identifies Aspyr dictionaries.</param>
     /// <returns>The existing decoded texture result, including failures.</returns>
-    internal static Ps2TexResult ParseXbxTextures(byte[] data, TextureFileFormat format)
+    internal static Ps2TexResult ParseXbxTextures(byte[] data, TextureFileFormat format, string entryName)
     {
-        return ParseXbxTextures(data, format, out _);
+        return ParseXbxTextures(data, format, entryName, out _);
     }
 
     /// <summary>Preserves Xbox, THAW and PS2 zone texture detection and the resulting format label.</summary>
     /// <param name="data">The original reader payload.</param>
     /// <param name="format">The original detected format.</param>
+    /// <param name="entryName">The original loose or archive entry name that identifies Aspyr dictionaries.</param>
     /// <param name="formatLabel">Receives the existing detected format description.</param>
     /// <returns>The existing decoded texture result, including failures.</returns>
     internal static Ps2TexResult ParseXbxTextures(
         byte[] data,
         TextureFileFormat format,
+        string entryName,
         out string formatLabel)
     {
+        if (format == TextureFileFormat.XbxTex && Thps4PcDatTextureFile.IsCandidateFileName(entryName))
+        {
+            formatLabel = "THPS4 PC TEX";
+            return Thps4PcDatTextureFile.Parse(data);
+        }
+
         if (format == TextureFileFormat.Thps4PcDatImg)
         {
             formatLabel = "THPS4 PC IMG";

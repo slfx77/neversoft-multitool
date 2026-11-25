@@ -181,7 +181,7 @@ public static class XbxImgFile
     ///     Calculate morton (Z-order) index by interleaving bits of x and y.
     ///     This is the standard Xbox texture swizzle pattern.
     /// </summary>
-    private static int MortonIndex(int x, int y, int width, int height)
+    internal static int MortonIndex(int x, int y, int width, int height)
     {
         // Build bit masks for x and y based on the smaller dimension
         var bit = 1;

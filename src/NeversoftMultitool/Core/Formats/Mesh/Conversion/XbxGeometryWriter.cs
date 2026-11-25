@@ -49,18 +49,21 @@ internal static class XbxGeometryWriter
             materialStartIndex, namePrefix ?? string.Empty, primitiveMetadata, textureNamePrefix);
     }
 
-    /// <summary>Appends a PC shop part onto the document's one shared, already-bound character rig.</summary>
+    /// <summary>Appends a PC shop part to its selected rig, preserving the part's own draw materials.</summary>
     internal static void AppendThps4PcSkaterPart(ModelDocument document, ParsedXbxScene scene,
-        MeshChecksumTextureResolver textureProvider, string prefix, Matrix4x4[]? inverseBindMatrices, CancellationToken token)
+        MeshChecksumTextureResolver textureProvider, string prefix, int skeletonIndex, Matrix4x4[]? inverseBindMatrices,
+        CancellationToken token)
     {
-        var rig = document.Skeletons.Single();
+        var rig = document.Skeletons[skeletonIndex];
         Thps4PcSkinAnimation.ValidateVertices(scene, rig.Bones.Count, token);
         var materialStart = MeshModelParser.AppendXbxMaterials(document, scene, prefix);
         var previousTriangles = document.TriangleCount;
         var outfit = new Thps4PcOutfitDraws(scene, textureProvider, token);
-        AppendGeometry(document, scene, textureProvider, 1f, 0, materialStart, prefix, null, prefix, inverseBindMatrices, outfit);
+        AppendGeometry(document, scene, textureProvider, 1f, skeletonIndex, materialStart, prefix, null, prefix, inverseBindMatrices, outfit);
         if (document.TriangleCount == previousTriangles)
+        {
             throw new InvalidDataException($"The THPS4 Windows skater part '{prefix}' contains no bound triangles.");
+        }
     }
 
     private static void AppendGeometry(ModelDocument document, ParsedXbxScene scene,

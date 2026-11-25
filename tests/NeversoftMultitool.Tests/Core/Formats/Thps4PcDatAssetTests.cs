@@ -87,6 +87,56 @@ public sealed class Thps4PcDatAssetTests(TestPaths paths)
         Assert.Contains("expected exactly 8", result.ErrorMessage, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData(32)]
+    [InlineData(16)]
+    [InlineData(8)]
+    [InlineData(4)]
+    public void UncompressedDictionaryMipUsesRectangularMortonTexelOrder(int depth)
+    {
+        // An 8x2 level occupies four adjacent 2x2 tiles. Each label is its intended raster index.
+        byte[] stored = [0, 1, 8, 9, 2, 3, 10, 11, 4, 5, 12, 13, 6, 7, 14, 15];
+        var indexed = depth <= 8;
+        var paletteSize = indexed ? 16 * 4 : 0;
+        var data = BuildSupportedTexture(8, 2, (uint)depth, 0, (uint)paletteSize, 16 * depth / 8);
+        var level = data.AsSpan(44 + paletteSize);
+        for (var i = 0; i < stored.Length; i++)
+        {
+            var label = stored[i];
+            if (indexed)
+            {
+                data[40 + i * 4 + 2] = ExpandFiveBits(i);
+                data[40 + i * 4 + 3] = 255;
+            }
+            switch (depth)
+            {
+                case 32:
+                    level[i * 4 + 2] = ExpandFiveBits(label);
+                    level[i * 4 + 3] = 255;
+                    break;
+                case 16:
+                    BinaryPrimitives.WriteUInt16LittleEndian(level[(i * 2)..], (ushort)(0x8000 | (label << 10)));
+                    break;
+                case 8:
+                    level[i] = label;
+                    break;
+                case 4:
+                    level[i / 2] |= (byte)(label << ((i % 2) * 4));
+                    break;
+            }
+        }
+
+        var result = Thps4PcDatTextureFile.Parse(data);
+        Assert.True(result.Success, result.ErrorMessage);
+        var pixels = Assert.Single(result.Textures).Pixels!;
+        for (var i = 0; i < stored.Length; i++)
+        {
+            Assert.Equal(new byte[] { ExpandFiveBits(i), 0, 0, 255 }, pixels[(i * 4)..(i * 4 + 4)]);
+        }
+
+        static byte ExpandFiveBits(int value) => (byte)((value << 3) | (value >> 2));
+    }
+
     [Fact]
     public void TexturePayloadGate_RejectsOversizedDxt1Mip()
     {

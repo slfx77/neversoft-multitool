@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 using Slfx77.Multitool.Core.Models;
 using SharedDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
@@ -22,36 +23,50 @@ internal static class Thps4PcSkaterSceneAdapter
         token.ThrowIfCancellationRequested();
         scene = null;
         var metadata = document.NativeMetadata.OfType<Thps4PcSkaterMetadata>().SingleOrDefault();
-        if (metadata == null || document.Skeletons is not [{ Bones.Count: JointCount }] ||
+        if (metadata == null || document.Skeletons is not ([{ Bones.Count: JointCount }] or
+                [{ Bones.Count: JointCount }, { Bones.Count: 2 }]) ||
             document.Meshes.Count == 0 || document.Nodes.Count == 0 ||
             document.Animations is not [var idle] || idle.Name != metadata.IdleName ||
             !float.IsFinite(metadata.IdleDurationSeconds) || metadata.IdleDurationSeconds <= 0 ||
             idle.MorphChannel != null || idle.NativePspPose != null || idle.Channels.Count == 0 ||
-            idle.Channels.Any(channel => channel.SkeletonIndex != 0 || (uint)channel.BoneIndex >= JointCount ||
-                channel.Interpolation != ModelAnimationInterpolation.Linear))
+            idle.Channels.Any(channel => (uint)channel.SkeletonIndex >= (uint)document.Skeletons.Count ||
+                (uint)channel.BoneIndex >= (uint)document.Skeletons[channel.SkeletonIndex].Bones.Count ||
+                channel.Interpolation != ModelAnimationInterpolation.Linear) ||
+            idle.Channels.Select(channel => channel.SkeletonIndex).Distinct().Count() != document.Skeletons.Count)
         {
             reason = "A THPS4 Windows roster skater with its 50-joint rig and selected shop idle is required.";
             return false;
         }
 
-        var inverseBinds = document.Meshes.SelectMany(mesh => mesh.Primitives).FirstOrDefault()?.Skin?.InverseBindMatrices;
-        if (inverseBinds is { Length: not JointCount })
-        {
-            reason = "The THPS4 Windows body shape requires an inverse bind for each source joint.";
-            return false;
-        }
+        var rigBinds = new Dictionary<int, Matrix4x4[]?>();
+        var meshRigs = new int[document.Meshes.Count];
         var meshes = new List<SceneMesh>(document.Meshes.Count);
         foreach (var mesh in document.Meshes)
         {
+            if (mesh.Primitives.FirstOrDefault()?.Skin is not { } firstSkin ||
+                (uint)firstSkin.SkeletonIndex >= (uint)document.Skeletons.Count)
+            {
+                reason = "A THPS4 shop mesh requires a source rig.";
+                return false;
+            }
+
+            var rig = firstSkin.SkeletonIndex;
+            meshRigs[meshes.Count] = rig;
+            var bind = firstSkin.InverseBindMatrices;
+            if (bind != null && bind.Length != document.Skeletons[rig].Bones.Count ||
+                rigBinds.TryGetValue(rig, out var previous) && !SameBind(previous, bind))
+            {
+                reason = "The THPS4 shop mesh has incompatible inverse binds for its source rig.";
+                return false;
+            }
+            rigBinds.TryAdd(rig, bind);
             var draws = new List<ScenePrimitive>(mesh.Primitives.Count);
             foreach (var primitive in mesh.Primitives)
             {
                 token.ThrowIfCancellationRequested();
                 if (primitive.Topology != ModelPrimitiveTopology.Triangles || primitive.MorphTargets is { Count: > 0 } ||
                     (uint)primitive.MaterialIndex >= (uint)document.Materials.Count ||
-                    primitive.Skin is not { SkeletonIndex: 0 } skin ||
-                    !(ReferenceEquals(skin.InverseBindMatrices, inverseBinds) ||
-                      skin.InverseBindMatrices != null && inverseBinds != null && skin.InverseBindMatrices.AsSpan().SequenceEqual(inverseBinds)) ||
+                    primitive.Skin is not { } skin || skin.SkeletonIndex != rig || !SameBind(skin.InverseBindMatrices, bind) ||
                     skin.Influences.Length != primitive.Vertices.Length)
                 {
                     reason = "A THPS4 character draw does not reference its roster material and shared skin.";
@@ -78,16 +93,31 @@ internal static class Thps4PcSkaterSceneAdapter
                 material.AlphaCutoff, material.DoubleSided, unlit: false));
         }
 
-        var meshNodes = document.Nodes.Select(node => new SceneNode(node.Name, node.Transform, node.ChildNodeIndices,
-            node.MeshIndex)).ToArray();
+        var meshNodes = new SceneNode[document.Nodes.Count];
+        for (var i = 0; i < meshNodes.Length; i++)
+        {
+            var node = document.Nodes[i];
+            if (node.MeshIndex is { } index && (uint)index >= (uint)meshRigs.Length)
+            {
+                reason = "A THPS4 shop node references a missing mesh.";
+                return false;
+            }
+
+            meshNodes[i] = new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex,
+                skinIndex: node.MeshIndex is { } mesh ? meshRigs[mesh] : null);
+        }
         var (nodes, scenes, skins) = DffSkinnedSceneAdapter.CreateHierarchy(document, meshNodes,
             NeutralSceneCopy.Scenes(document), token);
-        if (inverseBinds != null)
+        foreach (var (index, overrides) in rigBinds)
         {
-            var rig = skins[0];
-            skins[0] = new SceneSkin(rig.Name, rig.JointNodeIndices, inverseBinds, rig.SkeletonRootNodeIndex);
+            if (overrides != null)
+            {
+                var rig = skins[index];
+                skins[index] = new SceneSkin(rig.Name, rig.JointNodeIndices, overrides, rig.SkeletonRootNodeIndex);
+            }
         }
-        var action = NeutralSceneCopy.BoneAnimation(idle, skins[0].JointNodeIndices[0], metadata.IdleDurationSeconds, token);
+        var firstJoints = skins.Select(rig => rig.JointNodeIndices[0]).ToArray();
+        var action = NeutralSceneCopy.BoneAnimation(idle, firstJoints, metadata.IdleDurationSeconds, token);
         var result = new SharedDocument(SourceFormat, document.Name, scenes, nodes, meshes, materials, images, samplers,
             skins: skins, animations: [action], sourceIdentity: sourceIdentity);
         SceneValidation.Validate(result, token);
@@ -95,4 +125,7 @@ internal static class Thps4PcSkaterSceneAdapter
         reason = null;
         return true;
     }
+
+    private static bool SameBind(Matrix4x4[]? left, Matrix4x4[]? right) =>
+        ReferenceEquals(left, right) || left != null && right != null && left.AsSpan().SequenceEqual(right);
 }

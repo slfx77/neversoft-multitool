@@ -97,7 +97,7 @@ internal static class Thps4PcStockParts
                 continue;
             }
 
-            if (!IsStockOption(option, profile.Key) || !ReadArtwork(slot, option, selected, artwork))
+            if (!IsStockOption(option, profile.Key, selected, script) || !ReadArtwork(slot, option, selected, artwork))
             {
                 return null;
             }
@@ -125,7 +125,8 @@ internal static class Thps4PcStockParts
         return new Dressed(meshes.AsReadOnly(), artwork.AsReadOnly(), board);
     }
 
-    private static bool IsStockOption(QbValue option, uint actor)
+    private static bool IsStockOption(QbValue option, uint actor, Dictionary<string, QbValue> selected,
+        Func<string, Thps3ProQb> script)
     {
         foreach (var (key, _) in option.Fields())
         {
@@ -139,7 +140,9 @@ internal static class Thps4PcStockParts
             }
 
             if (name == "flags" && option.Require("flags").Fields().All(f => f.Data is null &&
-                (f.Key.Key == QbChecksum.HashLower("is_pro_head") || f.Key.Key == QbChecksum.HashLower("is_steamer_head"))))
+                (f.Key.Key == QbChecksum.HashLower("is_pro_head") || f.Key.Key == QbChecksum.HashLower("is_steamer_head") ||
+                 f.Key.Key == QbChecksum.HashLower("is_caballero_head") &&
+                 HasNoSelectedExclusions(f.Key.Key, selected, script("iniskater_exceptions.qb")))))
             {
                 continue;
             }
@@ -152,6 +155,17 @@ internal static class Thps4PcStockParts
         }
         return (option.Field("only_with") is not { } owners || owners.Elements().Any(owner => owner.Key == actor)) &&
                (option.Field("only_if_unlocked") is not { } unlock || unlock.Key == actor);
+    }
+
+    private static bool HasNoSelectedExclusions(uint flag, Dictionary<string, QbValue> selected, Thps3ProQb script)
+    {
+        // Caballero's head excludes whole CAS slots. His stock appearance leaves all of those slots empty.
+        var rules = script.RequireGlobal("cas_general_exceptions").Elements()
+            .Where(row => row.Kind == QbTokenType.StartStruct && row.Field("condition") is { Kind: QbTokenType.StartStruct } condition &&
+                          condition.Field("flag") is { Kind: QbTokenType.Name } test && test.Key == flag).ToArray();
+        return rules is [var rule] && rule.Field("disqualify") is { Kind: QbTokenType.StartArray } excludes &&
+               excludes.Elements().All(slot => slot.Kind == QbTokenType.StartStruct &&
+                   slot.Fields().ToArray() is [{ Data: null } target] && !selected.ContainsKey(target.Key.Name.ToLowerInvariant()));
     }
 
     private static bool ReadArtwork(string slot, QbValue option, Dictionary<string, QbValue> selected,

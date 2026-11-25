@@ -352,12 +352,13 @@ internal static class Ps2SceneGeometryWriter
             vertex.BoneWeight0, vertex.BoneWeight1, vertex.BoneWeight2, 0f);
     }
 
-    internal static ModelSkeleton BuildPs2Skeleton(Ps2Skeleton skeleton, Matrix4x4? rootTransform = null)
+    internal static ModelSkeleton BuildPs2Skeleton(Ps2Skeleton skeleton, Matrix4x4? rootTransform = null,
+        string name = "skeleton")
     {
         // PS2 .ske bones store local rotation+translation in glTF-friendly coordinates
         // (no Z-up→Y-up swap needed). The IR's LocalTransform mirrors what SharpGLTF
         // would flatten an AffineTransform to: row-vector M = R * T.
-        var result = new ModelSkeleton { Name = "skeleton", RootTransform = rootTransform ?? Matrix4x4.Identity };
+        var result = new ModelSkeleton { Name = name, RootTransform = rootTransform ?? Matrix4x4.Identity };
         foreach (var bone in skeleton.Bones)
         {
             var local = Matrix4x4.CreateFromQuaternion(bone.LocalRotation)
