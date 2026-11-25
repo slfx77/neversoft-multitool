@@ -26,6 +26,11 @@ internal static class NativeRenderMetadataJson
                 result["idleDurationSeconds"] = skater.IdleDurationSeconds;
                 result["deckImage"] = skater.DeckImageName;
                 result["deckTextureChecksum"] = skater.DeckTextureChecksum;
+                if (skater.GriptapeImageName is { } griptape)
+                {
+                    result["griptapeImage"] = griptape;
+                    result["griptapeTextureChecksum"] = skater.GriptapeTextureChecksum;
+                }
                 break;
             case GbaDhjCourseMaterialMetadata course:
                 result["courseIndex"] = course.Course;

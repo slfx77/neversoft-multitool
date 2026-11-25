@@ -1,3 +1,4 @@
+using System.Numerics;
 using NeversoftMultitool.Core.Formats.Qb;
 using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
@@ -71,6 +72,7 @@ internal sealed class Thps3ProQb
 
     internal InvalidDataException Bad(string detail) => new($"{_file.FileName}: {detail}");
     internal string FileName => _file.FileName;
+    internal string ResolveName(uint key) => _file.ResolveName(key);
 
     internal static bool Named(QbToken token, string name) => token.Type == QbTokenType.Name &&
         token.NameChecksum == QbChecksum.HashLower(name);
@@ -120,6 +122,8 @@ internal sealed class Thps3ProQb
         internal int Integer => Kind == QbTokenType.Integer ? Token.IntValue : throw Source.Bad("Expected an integer.");
         internal float Number => Kind == QbTokenType.Float && float.IsFinite(Token.FloatValue)
             ? Token.FloatValue : Integer;
+        internal Vector3 Vector => Kind == QbTokenType.Vector
+            ? new Vector3(Token.FloatX, Token.FloatY, Token.FloatZ) : throw Source.Bad("Expected a vector.");
         internal bool Boolean => Integer switch { 0 => false, 1 => true, _ => throw Source.Bad("Expected zero or one.") };
         private int Next => Kind is QbTokenType.StartArray or QbTokenType.StartStruct ? Source._ends[Index] + 1 : Index + 1;
 

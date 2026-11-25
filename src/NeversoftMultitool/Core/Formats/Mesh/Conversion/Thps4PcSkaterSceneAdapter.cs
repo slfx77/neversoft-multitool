@@ -34,6 +34,12 @@ internal static class Thps4PcSkaterSceneAdapter
             return false;
         }
 
+        var inverseBinds = document.Meshes.SelectMany(mesh => mesh.Primitives).FirstOrDefault()?.Skin?.InverseBindMatrices;
+        if (inverseBinds is { Length: not JointCount })
+        {
+            reason = "The THPS4 Windows body shape requires an inverse bind for each source joint.";
+            return false;
+        }
         var meshes = new List<SceneMesh>(document.Meshes.Count);
         foreach (var mesh in document.Meshes)
         {
@@ -43,7 +49,9 @@ internal static class Thps4PcSkaterSceneAdapter
                 token.ThrowIfCancellationRequested();
                 if (primitive.Topology != ModelPrimitiveTopology.Triangles || primitive.MorphTargets is { Count: > 0 } ||
                     (uint)primitive.MaterialIndex >= (uint)document.Materials.Count ||
-                    primitive.Skin is not { SkeletonIndex: 0, InverseBindMatrices: null } skin ||
+                    primitive.Skin is not { SkeletonIndex: 0 } skin ||
+                    !(ReferenceEquals(skin.InverseBindMatrices, inverseBinds) ||
+                      skin.InverseBindMatrices != null && inverseBinds != null && skin.InverseBindMatrices.AsSpan().SequenceEqual(inverseBinds)) ||
                     skin.Influences.Length != primitive.Vertices.Length)
                 {
                     reason = "A THPS4 character draw does not reference its roster material and shared skin.";
@@ -72,6 +80,11 @@ internal static class Thps4PcSkaterSceneAdapter
             node.MeshIndex)).ToArray();
         var (nodes, scenes, skins) = DffSkinnedSceneAdapter.CreateHierarchy(document, meshNodes,
             NeutralSceneCopy.Scenes(document), token);
+        if (inverseBinds != null)
+        {
+            var rig = skins[0];
+            skins[0] = new SceneSkin(rig.Name, rig.JointNodeIndices, inverseBinds, rig.SkeletonRootNodeIndex);
+        }
         var action = NeutralSceneCopy.BoneAnimation(idle, skins[0].JointNodeIndices[0], metadata.IdleDurationSeconds, token);
         var result = new SharedDocument(SourceFormat, document.Name, scenes, nodes, meshes, materials, images, samplers,
             skins: skins, animations: [action], sourceIdentity: sourceIdentity);

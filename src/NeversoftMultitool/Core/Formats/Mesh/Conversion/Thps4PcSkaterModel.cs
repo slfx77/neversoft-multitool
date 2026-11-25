@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.Numerics;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
@@ -24,16 +25,29 @@ internal static class Thps4PcSkaterModel
         var idle = ReadCharacterAnimation(entry.IdlePath, table, rig.Bones.Length);
 
         var document = new ModelDocument { Name = entry.DisplayName, SourceKind = ModelSourceKind.XbxScene };
-        document.Skeletons.Add(Ps2SceneGeometryWriter.BuildPs2Skeleton(rig));
-        AppendPart(document, entry.BodyPath, entry.BodyTexturePath, "body__", null, token);
-        AppendPart(document, entry.BoardPath, entry.BoardTexturePath, "board__", entry, token);
+        var shopRig = Ps2SceneGeometryWriter.BuildPs2Skeleton(rig, Matrix4x4.CreateScale(entry.BodyShape?.ObjectScale ?? 1f));
+        document.Skeletons.Add(shopRig);
+        var inverseBinds = BuildBodyShapeBinds(shopRig, entry.BodyShape);
+        AppendPart(document, entry.BodyPath, entry.BodyTexturePath, "body__", null, inverseBinds, token);
+        AppendPart(document, entry.BoardPath, entry.BoardTexturePath, "board__", entry, inverseBinds, token);
         token.ThrowIfCancellationRequested();
         Thps4PcSkinAnimation.Attach(document, (entry.IdleName, idle));
         document.NativeMetadata.Add(new Thps4PcSkaterMetadata(entry.Id, Path.GetFileName(entry.BodyPath),
             Path.GetFileName(entry.BoardPath), Path.GetFileName(entry.SkeletonPath), Path.GetFileName(entry.DefaultPosePath),
             entry.IdleName, Path.GetFileName(entry.IdlePath), idle.Duration, Path.GetFileName(entry.DeckImagePath),
-            entry.DeckTextureChecksum));
+            entry.DeckTextureChecksum, Path.GetFileName(entry.GriptapeImagePath), entry.GriptapeTextureChecksum));
         return document;
+    }
+
+    private static Matrix4x4[]? BuildBodyShapeBinds(ModelSkeleton skeleton, Thps4PcSkaterBodyShape? shape)
+    {
+        if (shape == null) return null;
+        // The game evaluates the complete hierarchy before scaling each joint's basis rows.
+        // Incorporating that scale after the original inverse bind keeps every child's animated
+        // transform independent of its parent's body shape, including on vertices with mixed weights.
+        return skeleton.Bones.Select(bone => shape.BoneScales.TryGetValue(bone.NativeChecksum, out var scale)
+            ? bone.InverseBindMatrix * Matrix4x4.CreateScale(scale)
+            : bone.InverseBindMatrix).ToArray();
     }
 
     private static SkaAnimation ReadCharacterAnimation(string path, SkaCompressTable table, int boneCount)
@@ -46,7 +60,7 @@ internal static class Thps4PcSkaterModel
     }
 
     private static void AppendPart(ModelDocument document, string skinPath, string texturePath,
-        string prefix, Thps4PcSkaterCatalog.Entry? deck, CancellationToken token)
+        string prefix, Thps4PcSkaterCatalog.Entry? board, Matrix4x4[]? inverseBinds, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var scene = Thps4PcDatSceneFile.Parse(skinPath);
@@ -66,20 +80,25 @@ internal static class Thps4PcSkaterModel
             if (!textures.ContainsKey(checksum))
                 throw new InvalidDataException($"'{Path.GetFileName(texturePath)}' is missing texture 0x{checksum:X8}.");
         }
-
-        if (deck != null)
+        if (board != null)
         {
-            if (!used.Contains(deck.DeckTextureChecksum))
-                throw new InvalidDataException($"The selected board does not use deck texture 0x{deck.DeckTextureChecksum:X8}.");
-            var replacement = Thps4PcDatImageFile.Parse(File.ReadAllBytes(deck.DeckImagePath));
-            if (!replacement.Success || replacement.Textures is not [{ Pixels: not null } image])
-                throw new InvalidDataException($"'{Path.GetFileName(deck.DeckImagePath)}' has no usable deck image. {replacement.ErrorMessage}");
-
-            // The game replaces one texture binding. The board still uses the same material,
-            // UVs, sampler and pass state, including when another part reuses that checksum.
-            textures[deck.DeckTextureChecksum] = image;
+            ReplaceBoardImage(textures, used, board.DeckTextureChecksum, board.DeckImagePath);
+            if (board.GriptapeImagePath is { } gripPath && board.GriptapeTextureChecksum is { } gripChecksum)
+                ReplaceBoardImage(textures, used, gripChecksum, gripPath);
         }
         var provider = MeshCompanionResolver.CreateXbxTextureResolver(textures);
-        XbxGeometryWriter.AppendThps4PcSkaterPart(document, scene, provider, prefix, token);
+        XbxGeometryWriter.AppendThps4PcSkaterPart(document, scene, provider, prefix, inverseBinds, token);
+    }
+
+    private static void ReplaceBoardImage(Dictionary<uint, Ps2Texture> textures, HashSet<uint> used,
+        uint checksum, string imagePath)
+    {
+        if (!used.Contains(checksum))
+            throw new InvalidDataException($"The selected board does not use texture 0x{checksum:X8}.");
+        var replacement = Thps4PcDatImageFile.Parse(File.ReadAllBytes(imagePath));
+        if (!replacement.Success || replacement.Textures is not [{ Pixels: not null } image])
+            throw new InvalidDataException($"'{Path.GetFileName(imagePath)}' has no usable board image. {replacement.ErrorMessage}");
+        // Keep the native pass, material and sampling state; only its bound artwork changes.
+        textures[checksum] = image;
     }
 }
