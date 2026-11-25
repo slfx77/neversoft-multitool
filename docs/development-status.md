@@ -22,7 +22,13 @@ Run `mesh level "<install>"` to list the available scenes. Use `mesh level "<ins
 
 ## Tony Hawk model previews on Windows
 
-For the original THPS1 PlayStation roster, the Models gallery uses the selected skater's own mesh and textures. It matches the sibling character-select bank by joint order and hierarchy, then frames the face and shoulders at the opening pose. The Models viewer shows the full skater and board. For supported skaters, `mesh-render` faces the current pose by default. Its `object-review` preset uses that same direction for the front and rear views. Pass `--azimuth` to choose an absolute single-view angle.
+For the US PlayStation release of THPS1, open the game folder containing `SLUS_008.60`. Models reads all 12 named outfits from the game, including Officer Dick and Private Carrera, and loads each skater's starting deck. Gallery portraits frame the face and shoulders at the opening character-select pose. The full-body view includes the board.
+
+Run `mesh skater "<install>"` to list outfit IDs. Use `mesh skater "<install>" hawk --format blend -o "<output>"` for Tony's editable Blender model, or choose `--format glb` for glTF. Both writers use the internal model document. The original character-select action has 29 frames at 30 Hz. Opening a loose gameplay model such as `hawk.psx` also loads the action when its matching menu bank is beside it. On Windows, `mesh-render "<install>" --skater hawk -o "<output>"` renders the full outfit, and `generate-actor-thumbnails "<install>" -o "<portraits>"` renders the roster.
+
+Tony's saved action has 19 bones and 133 editable Blender curves. Compared with the decoded game animation at the original frames and three points between each pair, the maximum surface difference was 0.003483 model units in Blender and 0.0000873 in GLB.
+
+For supported skaters, `mesh-render` faces the current pose by default. Its `object-review` preset uses that same direction for the front and rear views. Pass `--azimuth` to choose an absolute single-view angle.
 
 The Models gallery reads the named THPS3 PS2 skaters from the retail outfit profiles, including their head, clothes, colors and board. It samples the original gameplay idle at 0.8 seconds and frames the posed head and shoulders at a slight three-quarter angle, with a light on the visible side of the face. A loose `skater_m.skn` can also use the idle clip. When that clip is missing, the loose model uses the bind pose and the thumbnail tooltip identifies it.
 
@@ -100,7 +106,7 @@ mesh skater "<install>/SKATE3/Scripts/skater_profile.qb" hawk --format both -o "
 
 ## Generating skater portraits
 
-The Windows CLI writes the Models gallery's skater portraits as individual PNGs. Pass an install folder and an output directory. On PlayStation, the verified retail rosters include THPS1 (12 portraits), US THPS2 (16) and US THPS3 (15). The two later games can render their rosters from the original executable, WAD and HED. The THPS3 PlayStation 2 roster has 21 skaters. On Game Boy Advance, the rosters include THPS2 (15), THPS3 (16), THPS4 (18), Underground (17), Underground 2 (10), American Sk8land (8) and Downhill Jam (24).
+The Windows CLI writes the Models gallery's skater portraits as individual PNGs. Pass an install folder and an output directory. On PlayStation, the verified retail rosters include THPS1 (12 portraits), US THPS2 (16) and US THPS3 (15). All three can render the roster from the original executable, WAD and HED. The THPS3 PlayStation 2 roster has 21 skaters. On Game Boy Advance, the rosters include THPS2 (15), THPS3 (16), THPS4 (18), Underground (17), Underground 2 (10), American Sk8land (8) and Downhill Jam (24).
 
 ```
 NeversoftMultitool generate-actor-thumbnails "C:\Games\THPS3" -o "C:\Portraits\THPS3"

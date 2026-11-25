@@ -59,19 +59,41 @@ internal static class ThpsPsxInstall
     {
         if (disc is not { Type: ArchiveAssetType.Wad } || disc.FileSystem.Parent is not null ||
             !Path.GetFileName(disc.ArchivePath).Equals(DiscName, StringComparison.OrdinalIgnoreCase)) return null;
-        var model = AtRoot(skater.GameplayFile);
-        return model is not null && Companions(skater).All(name => AtRoot(name) is not null)
+        var model = FindRootEntry(disc, skater.GameplayFile);
+        return model is not null && Companions(skater).All(name =>
+            FindRootEntry(disc, name, skater.Game == ThpsPsxRoster.Release.Thps1 && name == skater.DefaultDeckTexture) is not null)
             ? new ArchiveAssetSource(disc, model) : null;
-
-        ArchiveEntry? AtRoot(string name)
-        {
-            var matches = disc.FindAllByName(name)
-                .Where(entry => entry.FullName.Equals(name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
-            return matches is [{ Size: > 0 } entry] ? entry : null;
-        }
     }
 
-    private static string[] Companions(ThpsPsxRoster.Entry skater) =>
-        [Path.ChangeExtension(skater.GameplayFile, ".psh"), ThpsPsxRoster.FrontEndBank,
-            Path.ChangeExtension(ThpsPsxRoster.FrontEndBank, ".psh"), skater.DefaultDeckTexture];
+    internal static byte[]? ReadStockDeck(AssetSource source, ThpsPsxRoster.Entry skater)
+    {
+        if (skater.Game == ThpsPsxRoster.Release.Thps1 && source is ArchiveAssetSource archive &&
+            archive.Backend.Type == ArchiveAssetType.Wad && archive.Backend.FileSystem.Parent is null &&
+            archive.Entry.FullName.Equals(skater.GameplayFile, StringComparison.OrdinalIgnoreCase) &&
+            Path.GetFileName(archive.Backend.ArchivePath).Equals(DiscName, StringComparison.OrdinalIgnoreCase))
+            return FindRootEntry(archive.Backend, skater.DefaultDeckTexture, allowDuplicateDeck: true) is { } deck
+                ? archive.Backend.ReadEntryBytes(deck) : null;
+        return source.TryReadRelativeCompanion(skater.DefaultDeckTexture);
+    }
+
+    private static ArchiveEntry? FindRootEntry(ArchiveAssetBackend disc, string name, bool allowDuplicateDeck = false)
+    {
+        var matches = disc.FindAllByName(name)
+            .Where(entry => entry.FullName.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (matches is [{ Size: > 0 } single]) return single;
+        // THPS1 ships the same b_hawk02.bmp in two separate disc sectors. The largest stock
+        // deck is a 32x64 indexed BMP with a 256-entry palette and four-byte file alignment.
+        const int maxDeckBytes = (54 + 256 * 4 + 32 * 64 + 3) & ~3;
+        if (!allowDuplicateDeck || matches.Length < 2 || matches[0].Size is <= 0 or > maxDeckBytes ||
+            matches.Any(entry => entry.Size != matches[0].Size)) return null;
+        var first = disc.ReadEntryBytes(matches[0]);
+        for (var i = 1; i < matches.Length; i++)
+            if (!first.AsSpan().SequenceEqual(disc.ReadEntryBytes(matches[i]))) return null;
+        return matches[0];
+    }
+
+    private static string[] Companions(ThpsPsxRoster.Entry skater) => skater.Game == ThpsPsxRoster.Release.Thps1
+        ? [skater.SelectBankFile, skater.DefaultDeckTexture]
+        : [Path.ChangeExtension(skater.GameplayFile, ".psh"), skater.SelectBankFile,
+            Path.ChangeExtension(skater.SelectBankFile, ".psh"), skater.DefaultDeckTexture];
 }

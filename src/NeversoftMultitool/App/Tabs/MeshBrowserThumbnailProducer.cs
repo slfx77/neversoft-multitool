@@ -230,7 +230,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         recipe = PsxSkaterRecipe;
                         if (entry.PsxSkater is { } psxSkater)
                         {
-                            var release = psxSkater.Game == ThpsPsxRoster.Release.Thps3 ? "thps3" : "thps2";
+                            var release = psxSkater.Game.ToString().ToLowerInvariant();
                             recipe = $"{release}-psx-select-v1;slot={psxSkater.SelectSlot};deck={psxSkater.DefaultDeckTexture};frame0";
                         }
                         clipTime = PsxSkaterSelectPose.SampleTimeSeconds;

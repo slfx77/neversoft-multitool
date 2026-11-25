@@ -71,7 +71,7 @@ internal static class ActorThumbnailExport
         var cartridges = new List<string>();
         var playstation = new Dictionary<string, AssetSource>(folder.PathComparer);
         var discs = new List<string>();
-        var psxRosterExecutables = new List<string>();
+        var laterPsxExecutables = new List<string>();
         await foreach (var file in folder.EnumerateAsync(cancellationToken: token).ConfigureAwait(false))
         {
             var path = Path.Combine(install, file.Reference.Path);
@@ -80,7 +80,10 @@ internal static class ActorThumbnailExport
             {
                 profiles.Add(profile);
             }
-            else if (ThpsPsxRoster.IsExecutable(name)) psxRosterExecutables.Add(path);
+            // THPS1 has separate gameplay and self-contained menu banks. Its existing disc selection
+            // chooses one complete original per actor before the scanner attaches the executable's roster row.
+            else if (ThpsPsxRoster.IsExecutable(name) && !name.Equals(ThpsPsxRoster.Thps1ExecutableName, StringComparison.OrdinalIgnoreCase))
+                laterPsxExecutables.Add(path);
             else if (name.Equals("CD.WAD", StringComparison.OrdinalIgnoreCase)) discs.Add(path);
             else if (name.EndsWith(".psx", StringComparison.OrdinalIgnoreCase) &&
                      PsxSkaterSelectPose.GetGameplayFileName(name) is { } gameFile)
@@ -88,7 +91,7 @@ internal static class ActorThumbnailExport
                 // Two banks can represent the same actor. Prefer the gameplay outfit and borrow its menu pose.
                 var canonical = Path.Combine(Path.GetDirectoryName(path)!, gameFile);
                 var source = new FileSystemAssetSource(path);
-                if (folder.PathComparer.Equals(name, gameFile)) playstation[canonical] = source;
+                if (name.Equals(gameFile, StringComparison.OrdinalIgnoreCase)) playstation[canonical] = source;
                 else playstation.TryAdd(canonical, source);
             }
             else if (name.EndsWith(".gba", StringComparison.OrdinalIgnoreCase))
@@ -100,10 +103,11 @@ internal static class ActorThumbnailExport
                     rows.Add(row);
             }
         }
-        var rosterRoots = psxRosterExecutables.Select(exe => Path.GetDirectoryName(exe)!).ToHashSet(folder.PathComparer);
+        var rosterRoots = laterPsxExecutables.Select(exe => Path.GetDirectoryName(exe)!).ToHashSet(folder.PathComparer);
         var selected = new DirectoryInfo(install);
         if (selected.Name.Equals("CD", StringComparison.OrdinalIgnoreCase) && selected.Parent is { } parent &&
-            ThpsPsxInstall.FindExecutable(parent.FullName) is not null)
+            ThpsPsxInstall.FindExecutable(parent.FullName) is { } parentExecutable &&
+            !Path.GetFileName(parentExecutable).Equals(ThpsPsxRoster.Thps1ExecutableName, StringComparison.OrdinalIgnoreCase))
             rosterRoots.Add(parent.FullName);
         foreach (var path in discs)
         {
@@ -118,13 +122,19 @@ internal static class ActorThumbnailExport
             if (source.FileSystemPath is { } loose && new FileInfo(loose).Directory is { } directory &&
                 (rosterRoots.Contains(directory.FullName) || directory.Name.Equals("CD", StringComparison.OrdinalIgnoreCase) &&
                  directory.Parent is { } discRoot && rosterRoots.Contains(discRoot.FullName))) continue;
-            if (MeshConverterTabFileScanner.ScanFile(source, token) is { } row &&
-                PsxSkaterPreview.IsCandidate(row)) rows.Add(row);
+            if (MeshConverterTabFileScanner.ScanPsxFile(source, source.DisplayName,
+                    source.FileSystemPath is null ? string.Empty : install) is not { } row ||
+                !PsxSkaterPreview.IsCandidate(row)) continue;
+            if (source is FileSystemAssetSource) ThpsPsxSkaterRows.ApplySingle(row, token);
+            rows.Add(row);
         }
+        foreach (var discRows in rows.Where(row => row.Source is ArchiveAssetSource)
+                     .GroupBy(row => ((ArchiveAssetSource)row.Source).Backend))
+            ThpsPsxSkaterRows.ApplyDisc(discRows.Key, discRows, token);
         rows.AddRange(GbaMeshRows.ScanFolderCartridges(cartridges, install, owner, static () => { }, token, namedSkatersOnly: true));
         rows.AddRange(Thps3SkaterRows.ScanFolder(profiles, install, owner, token));
-        var installDiscs = new ThpsPsxInstallDiscs(owner, token);
-        ThpsPsxSkaterRows.AddFolder(install, psxRosterExecutables, installDiscs, rows, token);
+        if (rosterRoots.Count > 0)
+            ThpsPsxSkaterRows.AddFolder(install, laterPsxExecutables, new ThpsPsxInstallDiscs(owner, token), rows, token);
         rows.Sort((left, right) => StringComparer.Ordinal.Compare(left.FilePath, right.FilePath));
         return rows;
     }

@@ -4,9 +4,10 @@ using System.Text;
 
 namespace NeversoftMultitool.Core.Formats.Animation;
 
-/// <summary>Stock player-select outfits and animation slots in the US THPS2 and THPS3 PlayStation executables.</summary>
+/// <summary>Stock player-select outfits and animation slots in the original US PlayStation releases.</summary>
 internal static class ThpsPsxRoster
 {
+    internal const string Thps1ExecutableName = "SLUS_008.60";
     internal const string Thps2ExecutableName = "SLUS_010.66";
     internal const string Thps3ExecutableName = "SLUS_014.19";
     internal const string FrontEndBank = "anims_fe.psx";
@@ -17,32 +18,45 @@ internal static class ThpsPsxRoster
     private const int ImageOffset = 0x800;
     private const uint LoadAddress = 0x80010000;
     private const int RecordSize = 0x154;
-    internal enum Release { Thps2, Thps3 }
+    internal enum Release { Thps2, Thps3, Thps1 }
 
     // playsel.bin indexes these tables at 0x800B6834 (THPS2 +0x2CC8)
     // and 0x800B7A9C (THPS3 +0x52F4). Their final named unlockables differ.
-    private sealed record Layout(Release Game, string Executable, int Table, int Slots, string LastBody);
+    private sealed record Layout(Release Game, string Executable, int Table, int Slots, string FirstBody, string LastBody)
+    {
+        // In THPS1 the game copies Private Carrera's separate record into the bonus slot.
+        internal int RecordOffset(int index) => Game == Release.Thps1 && index == Slots - 1
+            ? 0x98740 : Table + index * RecordSize;
+    }
     private static readonly Layout[] Layouts =
     [
-        new(Release.Thps2, Thps2ExecutableName, 0xA7034, 20, "secret3"),
-        new(Release.Thps3, Thps3ExecutableName, 0xA829C, 18, "secret2")
+        new(Release.Thps1, Thps1ExecutableName, 0x94CFC, 12, "hawk", "skater"),
+        new(Release.Thps2, Thps2ExecutableName, 0xA7034, 20, "hawk2", "secret3"),
+        new(Release.Thps3, Thps3ExecutableName, 0xA829C, 18, "hawk2", "secret2")
     ];
 
     internal sealed record Entry(int Index, int RecordOffset, string Name, string GameplayFile,
-        string LowDetailFile, string AlternateFile, string DeckMenuImage, int SelectSlot, int SelectFrames)
+        string? LowDetailFile, string? AlternateFile, string DeckMenuImage, int SelectSlot, int SelectFrames)
     {
         internal required Release Game { get; init; }
+        internal string SelectBankFile { get; init; } = FrontEndBank;
+        internal string? TwoPlayerFile { get; init; }
+        internal uint? DeckTextureChecksum { get; init; }
+        // SLUS_008.60 at 0x800256AC replaces byte 1 with '_' for the in-game deck.
         // playsel.bin replaces byte 2 of the inventory bitmap name for the 3D draw
         // (THPS2 +0x5E04..5E34, THPS3 +0x5454..5474).
-        internal string DefaultDeckTexture => string.Concat(DeckMenuImage.AsSpan(0, 2), "g", DeckMenuImage.AsSpan(3));
+        internal string DefaultDeckTexture => Game == Release.Thps1
+            ? string.Concat(DeckMenuImage.AsSpan(0, 1), "_", DeckMenuImage.AsSpan(2))
+            : string.Concat(DeckMenuImage.AsSpan(0, 2), "g", DeckMenuImage.AsSpan(3));
     }
 
     internal static bool IsExecutable(string name) =>
         Layouts.Any(layout => layout.Executable.Equals(name, StringComparison.OrdinalIgnoreCase));
 
-    internal static int FrontEndFrames(Release game, int slot) => slot switch
+    internal static int FrontEndFrames(Release game, int slot) => (game, slot) switch
     {
-        0 => 49, 1 => 46, 2 => game == Release.Thps3 ? 64 : 50, 3 => 90, _ => 0
+        (Release.Thps1, 0) => 29, (Release.Thps1, _) => 0,
+        (_, 0) => 49, (_, 1) => 46, (_, 2) => game == Release.Thps3 ? 64 : 50, (_, 3) => 90, _ => 0
     };
 
     internal static IReadOnlyList<Entry> Read(ReadOnlySpan<byte> executable, string? executableName = null)
@@ -57,9 +71,10 @@ internal static class ThpsPsxRoster
         {
             if (executableName != null && !candidate.Executable.Equals(executableName, StringComparison.OrdinalIgnoreCase))
                 continue;
-            if (executable.Length < candidate.Table + candidate.Slots * RecordSize ||
-                ReadString(executable, candidate.Table) != "hawk2" ||
-                ReadString(executable, candidate.Table + (candidate.Slots - 1) * RecordSize) != candidate.LastBody)
+            var lastRecord = candidate.RecordOffset(candidate.Slots - 1);
+            if (executable.Length < lastRecord + RecordSize ||
+                ReadString(executable, candidate.Table) != candidate.FirstBody ||
+                ReadString(executable, lastRecord) != candidate.LastBody)
                 continue;
             if (layout != null) return [];
             layout = candidate;
@@ -69,7 +84,14 @@ internal static class ThpsPsxRoster
         var models = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var slotIndex = 0; slotIndex < layout.Slots; slotIndex++)
         {
-            var record = layout.Table + slotIndex * RecordSize;
+            var record = layout.RecordOffset(slotIndex);
+            if (layout.Game == Release.Thps1)
+            {
+                var entry = ReadThps1(executable, record, slotIndex);
+                if (entry is null || !models.Add(entry.GameplayFile)) return [];
+                entries.Add(entry);
+                continue;
+            }
             // Both releases mark player-authored outfit slots with bit 1; their default
             // executable strings are placeholders even when a stored model stem is substituted.
             if ((Word(executable, record + 0x140) & 2) != 0) continue;
@@ -90,6 +112,25 @@ internal static class ThpsPsxRoster
                 deck, slot, frames) { Game = layout.Game });
         }
         return entries;
+    }
+
+    private static Entry? ReadThps1(ReadOnlySpan<byte> executable, int record, int index)
+    {
+        var body = ReadString(executable, record);
+        var twoPlayer = ReadString(executable, record + 4);
+        var selectBank = ReadString(executable, record + 8);
+        var name = ReadString(executable, record + 0x2C);
+        var texture = Word(executable, record + 0x48);
+        var deck = ReadString(executable, record + 0x54);
+        if (body is null || !IsStem(body) || twoPlayer is null || !IsStem(twoPlayer) ||
+            selectBank is null || !IsStem(selectBank) || name is null || texture == 0 ||
+            deck is null || !deck.StartsWith("b1", StringComparison.OrdinalIgnoreCase) ||
+            !deck.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase) || !IsStem(deck[..^4])) return null;
+        return new Entry(index, record, name, body + ".psx", null, null, deck, 0, FrontEndFrames(Release.Thps1, 0))
+        {
+            Game = Release.Thps1, SelectBankFile = selectBank + ".psx", TwoPlayerFile = twoPlayer + ".psx",
+            DeckTextureChecksum = texture
+        };
     }
 
     private static bool IsStem(string value) => value.Length is > 0 and <= 8 &&

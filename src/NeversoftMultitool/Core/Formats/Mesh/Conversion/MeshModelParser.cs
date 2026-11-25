@@ -638,12 +638,20 @@ public sealed class MeshModelParser : IModelParser
         var textureProvider = MeshCompanionResolver.BuildPsxTextureProvider(request.Source, request.FileName, psxData);
         if (request.PsxSkater is { } outfit)
             textureProvider = ThpsPsxDeck.Bind(psxData, psxFile, request.Source, outfit, textureProvider);
+        PsxAnimationClip? defaultClip = null;
+        if (request.PsxAnimationClips is null && request.PsxDecodedAnimations is null)
+        {
+            defaultClip = request.PsxSkater is { } skater
+                ? ThpsPsxSkaterPose.TryRead(request.Source, psxFile, skater, request.CancellationToken)
+                  ?? throw new InvalidDataException($"The player-select pose for {skater.Name} could not be read.")
+                : PsxSkaterSelectPose.ReadOptionalClip(request.Source, psxFile, psxData, request.CancellationToken);
+        }
         PshFile? pshFile = null;
         if (psxFile.HasHierarchy)
         {
             var stem = Path.GetFileNameWithoutExtension(request.FileName);
-            var pshBytes = request.PsxSkater is null ? request.Source.TryReadCompanion(stem + ".psh")
-                : request.Source.TryReadRelativeCompanion(stem + ".psh");
+            var pshBytes = request.PsxSkater is not null || defaultClip is not null
+                ? request.Source.TryReadRelativeCompanion(stem + ".psh") : request.Source.TryReadCompanion(stem + ".psh");
             pshFile = pshBytes != null ? PshFile.Parse(pshBytes) : null;
         }
 
@@ -713,12 +721,9 @@ public sealed class MeshModelParser : IModelParser
             splineChains, visibility.HiddenObjectIndices,
             reconstructSplineAppendages, context: geometryContext);
 
-        if (request.PsxSkater is { } skater &&
-            request.PsxAnimationClips is not { Count: > 0 } && request.PsxDecodedAnimations is not { Count: > 0 })
+        if (defaultClip is not null && document.Skeletons.Count > 0)
         {
-            var pose = ThpsPsxSkaterPose.TryRead(request.Source, psxFile, skater, request.CancellationToken)
-                ?? throw new InvalidDataException($"The player-select pose for {skater.Name} could not be read.");
-            PsxAnimationChannelWriter.PopulatePsxAnimationClips(document, psxFile, 0, [pose],
+            PsxAnimationChannelWriter.PopulatePsxAnimationClips(document, psxFile, 0, [defaultClip],
                 request.PsxAnimationOptions ?? new PsxAnimationOptions());
         }
 

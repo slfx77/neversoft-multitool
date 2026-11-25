@@ -234,8 +234,7 @@ internal static class MeshConverterTabFileScanner
         Thps4PcLevelRows.Apply(list, ct);
         ThugPs2LevelRows.ApplyFolder(list, buckets.ThugPs2Wads, sourceOwner, ct);
         var discs = new ThpsPsxInstallDiscs(sourceOwner, ct);
-        ThpsPsxLevelRows.AddFolder(inputDir, buckets.Thps1Executables.Concat(buckets.PsxRosterExecutables),
-            discs, list, ct);
+        ThpsPsxLevelRows.AddFolder(inputDir, buckets.PsxRosterExecutables, discs, list, ct);
         ThpsPsxSkaterRows.AddFolder(inputDir, buckets.PsxRosterExecutables, discs, list, ct);
         list.Sort(RelativePathComparer);
         return list;
@@ -688,11 +687,6 @@ internal static class MeshConverterTabFileScanner
             if (ThugPs2LevelRows.IsDiscPath(file))
             {
                 buckets.ThugPs2Wads.Add(file);
-                continue;
-            }
-            if (fileName.Equals(ThpsPsxLevelCatalog.Thps1ExecutableName, StringComparison.OrdinalIgnoreCase))
-            {
-                buckets.Thps1Executables.Add(file);
                 continue;
             }
             if (ThpsPsxRoster.IsExecutable(fileName))
@@ -1470,7 +1464,6 @@ internal static class MeshConverterTabFileScanner
         public List<string> GbaModelFiles { get; } = [];
         public List<string> GbaCartridges { get; } = [];
         public List<Thps3SkaterRows.Candidate> SkaterRosters { get; } = [];
-        public List<string> Thps1Executables { get; } = [];
         public List<string> PsxRosterExecutables { get; } = [];
         public List<string> ThugPs2Wads { get; } = [];
         public List<string> NdsGeometryFiles { get; } = [];

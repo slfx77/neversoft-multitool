@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using NeversoftMultitool.Core.Formats.Animation;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.IO;
@@ -127,12 +128,19 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
     /// <summary>Observes exact owner-relative detail reads without exposing a path or changing source-specific resolution.</summary>
     /// <param name="relativePath">The original relative request, including its authored detail filename.</param>
     /// <returns>The same array fingerprinted here, or the recorded missing/ambiguous result.</returns>
-    public override byte[]? TryReadRelativeCompanion(string relativePath)
+    public override byte[]? TryReadRelativeCompanion(string relativePath) =>
+        ObserveRelativeCompanion(relativePath, () => _source.TryReadRelativeCompanion(relativePath));
+
+    /// <summary>Records the stock artwork selected by the same disc or loose-file resolver as ordinary export.</summary>
+    internal byte[]? ReadStockDeck(ThpsPsxRoster.Entry skater) =>
+        ObserveRelativeCompanion(skater.DefaultDeckTexture, () => ThpsPsxInstall.ReadStockDeck(_source, skater));
+
+    private byte[]? ObserveRelativeCompanion(string relativePath, Func<byte[]?> read)
     {
         EnsureReading();
         try
         {
-            var bytes = _source.TryReadRelativeCompanion(relativePath);
+            var bytes = read();
             Record("relative-companion", relativePath, bytes);
             return bytes;
         }

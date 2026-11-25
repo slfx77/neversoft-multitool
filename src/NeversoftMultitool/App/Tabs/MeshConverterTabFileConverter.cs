@@ -184,8 +184,8 @@ internal static class MeshConverterTabFileConverter
 #if WINDOWS_GUI
         if (preferNative && PsxSkaterPreview.IsCandidate(entry) && GetNativeSourceIdentity(entry) is { } skaterIdentity)
         {
-            var skater = PsxSkaterPreview.Prepare(document, preparationSource ?? entry.Source, skaterIdentity,
-                entry.FormatDisplay, entry.PsxSkater is not null, out unsupportedReason, cancellationToken);
+            var skater = PsxSkaterPreview.Prepare(document, skaterIdentity, entry.FormatDisplay,
+                out unsupportedReason, cancellationToken);
             if (skater is not null)
             {
                 return skater;
