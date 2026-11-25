@@ -124,33 +124,14 @@ internal static class LevelMeshCommand
     private static bool TryRunRemix(string path, string? name, string output, string? format,
         string? blender, bool includeObjects, InvocationConfiguration invocation, CancellationToken token)
     {
-        var loose = PspRemixParkCatalog.ReadLoose(path, token);
         ArchiveAssetBackend? archive = null;
         try
         {
-            IReadOnlyList<PspRemixParkCatalog.Park> packed = [];
-            if (PspRemixParkCatalog.FindDisc(path) is { } disc)
-            {
-                try
-                {
-                    archive = MeshExportCliOptions.ExecuteWithInputRetirement(() => ArchiveAssetBackend.TryOpen(disc));
-                    if (archive is not null)
-                    {
-                        packed = MeshExportCliOptions.ExecuteWithInputRetirement(() => PspRemixParkCatalog.ReadArchive(archive, token));
-                    }
-                }
-                catch (Exception error) when (loose.Count > 0 && !MeshExportCliOptions.HasPendingRetirement(error) &&
-                                              ThugPs2ParkCatalog.IsOptionalWadFailure(error))
-                {
-                    token.ThrowIfCancellationRequested();
-                }
-            }
-            if (loose.Count == 0 && packed.Count == 0)
+            var parks = FindRemixParks(path, token, out archive);
+            if (parks.Length == 0)
             {
                 return false;
             }
-            var parks = loose.Concat(packed).DistinctBy(row => row.LevelStem, StringComparer.OrdinalIgnoreCase)
-                .OrderBy(row => row.MenuIndex).Select(row => new Park(row)).ToArray();
             RunNamed(parks, ModelSourceKind.XbxScene, name, output, format, blender, includeObjects, invocation, token);
             return true;
         }
@@ -164,7 +145,32 @@ internal static class LevelMeshCommand
         {
             archive?.FileSystem.Dispose();
         }
+    }
 
+    /// <summary>Returns the common export/render menu. The caller owns the original WAD, including on failed discovery.</summary>
+    internal static Park[] FindRemixParks(string path, CancellationToken token, out ArchiveAssetBackend? archive)
+    {
+        archive = null;
+        var loose = PspRemixParkCatalog.ReadLoose(path, token);
+        IReadOnlyList<PspRemixParkCatalog.Park> packed = [];
+        if (PspRemixParkCatalog.FindDisc(path) is { } disc)
+        {
+            try
+            {
+                archive = MeshExportCliOptions.ExecuteWithInputRetirement(() => ArchiveAssetBackend.TryOpen(disc));
+                if (archive is { } selected)
+                {
+                    packed = MeshExportCliOptions.ExecuteWithInputRetirement(() => PspRemixParkCatalog.ReadArchive(selected, token));
+                }
+            }
+            catch (Exception error) when (loose.Count > 0 && !MeshExportCliOptions.HasPendingRetirement(error) &&
+                                          ThugPs2ParkCatalog.IsOptionalWadFailure(error))
+            {
+                token.ThrowIfCancellationRequested();
+            }
+        }
+        return loose.Concat(packed).DistinctBy(row => row.LevelStem, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(row => row.MenuIndex).Select(row => new Park(row)).ToArray();
     }
 
     private static bool TryRunPs2(string path, string? name, string output, string? format,

@@ -4,6 +4,7 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
@@ -28,6 +29,7 @@ internal static class MeshNativeRenderService
         MediaInputOwner inputs;
         MeshRenderArchiveInput? archiveInput = null;
         MeshFileEntry? selected = null;
+        PspRemixParkCatalog.Park? remixPark = null;
         string? retainedSkaterId = null;
         Thps3SkaterInstall? retainedInstallation = null;
         if (options.LevelName is { } levelName && MeshRenderCommand.IsLevelCartridge(path))
@@ -38,7 +40,7 @@ internal static class MeshNativeRenderService
         else if (options.LevelName is not null || (options.EntryPath is null && options.SkaterId is null
             && NamedParkRenderInput.IsScenePackage(path)))
         {
-            (source, archiveInput, inputs) = NamedParkRenderInput.Open(path, options.LevelName, cancellationToken);
+            (source, archiveInput, inputs, remixPark) = NamedParkRenderInput.Open(path, options.LevelName, cancellationToken);
         }
         else if (options.SkaterId is { } id && SkaterMeshCommand.FindPlayStationRoster(path) is { } executable)
         {
@@ -77,6 +79,11 @@ internal static class MeshNativeRenderService
         Exception? failure = null;
         try
         {
+            if (remixPark is not null)
+            {
+                selected = PspRemixLevelRows.Create(source, remixPark, source.DisplayName);
+                selected.NativeArchiveInput = archiveInput;
+            }
             if (retainedInstallation is { } roster && retainedSkaterId is { } profileSkaterId)
             {
                 selected = SelectSkater(source, profileSkaterId, cancellationToken);
@@ -218,7 +225,7 @@ internal static class MeshNativeRenderService
     {
         cancellationToken.ThrowIfCancellationRequested();
         var placedDdm = entry.HasPlacedPsxCompanion && MeshTypeDetector.DetectByName(entry.Source.EntryName).Kind == MeshFileKind.Ddm;
-        if (!entry.IsNdsLevel && entry.Thug2XbxPark is null && entry.Thps4PcPark is null && ((entry.IsLevelContent && !placedDdm && !entry.IsGbaLevel) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
+        if (!entry.IsNdsLevel && entry.PspRemixPark is null && entry.Thug2XbxPark is null && entry.Thps4PcPark is null && ((entry.IsLevelContent && !placedDdm && !entry.IsGbaLevel) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
                 entry.HasSupportedLevelObjectCompanion, entry.SupportsExplicitXbxSkeleton,
                 entry.HasSupportedCollisionOverlayCompanion)))
         {

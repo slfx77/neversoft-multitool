@@ -176,7 +176,7 @@ internal static class PspRemixLevelRows
         return found;
     }
 
-    private static MeshFileEntry Create(AssetSource source, Park? park, string relative) => new()
+    internal static MeshFileEntry Create(AssetSource source, Park? park, string relative) => new()
     {
         FileName = source.EntryName,
         FilePath = source.DisplayName,
