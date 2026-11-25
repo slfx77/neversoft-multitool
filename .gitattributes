@@ -1,0 +1,6 @@
+# Preserve the original line endings of the dependency texts distributed with the application.
+LICENSES/nuget/microsoft.netcore.app.runtime.*/** -text
+LICENSES/nuget/spectre.console*/** -text
+LICENSES/nuget/system.commandline/** -text
+LICENSES/nuget/system.io.hashing/** -text
+LICENSES/nuget/system.numerics.tensors/** -text

@@ -131,15 +131,6 @@
     <PackageReference Include="System.IO.Hashing" />
   </ItemGroup>
 
-  <!-- Pfim also ships with the portable CLI; leave its notice beside each single-file publish. -->
-  <ItemGroup>
-    <None Include="../../LICENSES/nuget/pfim/0.11.2/NOTICE.txt"
-          Link="LICENSES/nuget/pfim/0.11.2/NOTICE.txt"
-          CopyToOutputDirectory="PreserveNewest"
-          CopyToPublishDirectory="PreserveNewest"
-          ExcludeFromSingleFile="true" />
-  </ItemGroup>
-
   <!-- Keep the owned-code license readable beside both single-file targets. -->
   <ItemGroup>
     <None Include="../../LICENSE.md"
@@ -164,11 +155,27 @@
           ExcludeFromSingleFile="true" />
   </ItemGroup>
 
-  <!-- Keep exact Microsoft package texts readable beside Windows outputs and single-file publishes. -->
+  <!-- Keep dependency texts readable outside single-file bundles; runtime packs are selected separately. -->
   <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
     <None Include="../../LICENSES/nuget/**/*"
-          Exclude="../../LICENSES/nuget/pfim/0.11.2/NOTICE.txt"
+          Exclude="../../LICENSES/nuget/microsoft.netcore.app.runtime.*/**/*"
           Link="LICENSES/nuget/%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+  </ItemGroup>
+  <ItemGroup Condition="!$(TargetFramework.Contains('windows'))">
+    <None Include="../../LICENSES/nuget/**/*"
+          Exclude="../../LICENSES/nuget/microsoft.windows*/**/*;../../LICENSES/nuget/microsoft.web.webview2/**/*;../../LICENSES/nuget/system.numerics.tensors/**/*;../../LICENSES/nuget/microsoft.netcore.app.runtime.*/**/*"
+          Link="LICENSES/nuget/%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+  </ItemGroup>
+  <!-- These texts match the 10.0.12 runtime packs selected by the pinned SDK for Windows/Linux delivery. -->
+  <ItemGroup Condition="'$(SelfContained)' == 'true' and ('$(RuntimeIdentifier)' == 'win-x64' or '$(RuntimeIdentifier)' == 'linux-x64')">
+    <None Include="../../LICENSES/nuget/microsoft.netcore.app.runtime.$(RuntimeIdentifier)/10.0.12/*"
+          Link="LICENSES/nuget/microsoft.netcore.app.runtime.$(RuntimeIdentifier)/10.0.12/%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest"
           ExcludeFromSingleFile="true" />
