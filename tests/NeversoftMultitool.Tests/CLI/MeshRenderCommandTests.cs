@@ -269,6 +269,7 @@ public sealed class MeshRenderCommandTests
     }
 
     [Theory]
+    [InlineData(ThpsPsxRoster.Thps1ExecutableName)]
     [InlineData(ThpsPsxRoster.Thps2ExecutableName)]
     [InlineData(ThpsPsxRoster.Thps3ExecutableName)]
     public void PlayStationRosterSelectsItsOwnModelAndSelectionClip(string executableName)

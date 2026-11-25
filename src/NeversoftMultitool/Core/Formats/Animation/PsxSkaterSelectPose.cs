@@ -70,16 +70,33 @@ internal static class PsxSkaterSelectPose
             (file.EntryName.Equals(menuName, StringComparison.OrdinalIgnoreCase) || file.FindRelativeCompanionPath(menuName) is not null);
     }
 
-    internal static PsxAnimation? TryRead(AssetSource source, CancellationToken token) => Read(source, null, token);
+    internal static PsxAnimation? TryRead(AssetSource source, CancellationToken token) => Read(source, null, null, token);
 
     /// <summary>Uses the model already parsed from the selected source, so gameplay models read only their menu companion.</summary>
     internal static PsxAnimation? TryRead(AssetSource source, PsxMeshFile selectedModel, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(selectedModel);
-        return Read(source, selectedModel, token);
+        return Read(source, selectedModel, null, token);
     }
 
-    private static PsxAnimation? Read(AssetSource source, PsxMeshFile? selectedModel, CancellationToken token)
+    /// <summary>Loads the optional original menu action during ordinary model import, reusing the selected bank's bytes.</summary>
+    internal static PsxAnimationClip? ReadOptionalClip(AssetSource source, PsxMeshFile selectedModel, byte[] selectedBytes,
+        CancellationToken token)
+    {
+        try
+        {
+            var pose = Read(source, selectedModel, selectedBytes, token);
+            return pose is null ? null : new PsxAnimationClip(ClipName, pose);
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            // An inaccessible optional menu sibling still leaves a usable standalone gameplay model.
+            token.ThrowIfCancellationRequested();
+            return null;
+        }
+    }
+
+    private static PsxAnimation? Read(AssetSource source, PsxMeshFile? selectedModel, byte[]? selectedBytes, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(source);
         token.ThrowIfCancellationRequested();
@@ -92,7 +109,7 @@ internal static class PsxSkaterSelectPose
             !selectedModel.IsSuperModel || selectedModel.Objects.Count != BoneCount || selectedModel.MeshNameHashes.Length != BoneCount))
             return null;
 
-        var bankData = isFrontEnd ? source.ReadBytes() : source.TryReadRelativeCompanion(skater.SelectFile);
+        var bankData = isFrontEnd ? selectedBytes ?? source.ReadBytes() : source.TryReadRelativeCompanion(skater.SelectFile);
         token.ThrowIfCancellationRequested();
         if (bankData == null || !TryReadBank(bankData, skater, true, out var menuRig, out var animation))
             return null;

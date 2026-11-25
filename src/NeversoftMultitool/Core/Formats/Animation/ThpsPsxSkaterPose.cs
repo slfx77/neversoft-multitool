@@ -21,6 +21,13 @@ internal static class ThpsPsxSkaterPose
 
         var modelName = Path.GetFileName(source.EntryName.Replace('\\', '/'));
         if (!modelName.Equals(entry.GameplayFile, StringComparison.OrdinalIgnoreCase)) return null;
+        if (entry.Game == ThpsPsxRoster.Release.Thps1)
+        {
+            if (!entry.SelectBankFile.Equals(PsxSkaterSelectPose.GetBankFileName(modelName), StringComparison.OrdinalIgnoreCase))
+                return null;
+            var selectPose = PsxSkaterSelectPose.TryRead(source, model, token);
+            return selectPose is null ? null : new PsxAnimationClip(PsxSkaterSelectPose.ClipName, selectPose);
+        }
         var data = source.TryReadRelativeCompanion(ThpsPsxRoster.FrontEndBank);
         var bankNames = ReadNames(ThpsPsxRoster.FrontEndBank);
         var targetNames = ReadNames(modelName);

@@ -96,10 +96,8 @@ public sealed class MeshImportRequest
     public string? WorldzoneDebugDirectory { get; init; }
 
     /// <summary>
-    ///     Options for embedding PSX character animations into the document. When
-    ///     null, no animation tracks are populated. When set, the parser also
-    ///     consults <see cref="PsxDecodedAnimations" /> for the pre-decoded slot
-    ///     list to embed.
+    ///     Options for embedding PSX character animations. A verified player-select clip uses default
+    ///     options for ordinary model import. Supplying either slot list disables automatic clip selection.
     /// </summary>
     public PsxAnimationOptions? PsxAnimationOptions { get; init; }
 

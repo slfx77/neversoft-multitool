@@ -14,6 +14,35 @@ internal static class ThpsPsxDeck
     internal static MeshChecksumTextureResolver Bind(byte[] modelData, PsxMeshFile model,
         AssetSource source, ThpsPsxRoster.Entry skater, MeshChecksumTextureResolver original)
     {
+        var textures = PsxLibraryLookup.EnumerateTextures(modelData);
+        var (selectedHash, target) = skater.Game == ThpsPsxRoster.Release.Thps1
+            ? FindThps1Deck(model, textures, skater)
+            : FindBoardSurface(modelData, model, source, skater, textures);
+        if (target is not { PalSize: 256, Width: 32, Height: 64 })
+            throw new InvalidDataException($"The original indexed deck surface is unavailable for {skater.Name}.");
+        var bitmap = source is MeshThumbnailIdentitySource observer
+            ? observer.ReadStockDeck(skater) : ThpsPsxInstall.ReadStockDeck(source, skater);
+        if (bitmap is null)
+            throw new InvalidDataException($"Missing deck artwork {skater.DefaultDeckTexture} for {skater.Name}.");
+        var rgba = ReadPaletteBitmap(bitmap, target.Width, target.Height);
+        var png = ImageWriter.WritePngToMemory(target.Width, target.Height, rgba);
+        return hash => hash == selectedHash ? png : original(hash);
+    }
+
+    // The THPS1 board upload uses the texture checksum stored in the outfit record itself.
+    private static (uint, PsxTextureHeader?) FindThps1Deck(PsxMeshFile model,
+        List<(PsxTextureHeader Header, uint NameHash)> textures, ThpsPsxRoster.Entry skater)
+    {
+        if (skater.DeckTextureChecksum is not { } hash ||
+            !model.Meshes.Any(mesh => mesh.Faces.Any(face => face.IsTextured && face.TextureHash == hash)))
+            throw new InvalidDataException($"The original deck texture is missing from {skater.GameplayFile}.");
+        var matches = textures.Where(texture => texture.NameHash == hash).ToArray();
+        return (hash, matches.Length == 1 ? matches[0].Header : null);
+    }
+
+    private static (uint, PsxTextureHeader?) FindBoardSurface(byte[] modelData, PsxMeshFile model,
+        AssetSource source, ThpsPsxRoster.Entry skater, List<(PsxTextureHeader Header, uint NameHash)> textures)
+    {
         var partName = Path.ChangeExtension(skater.GameplayFile, ".psh");
         var partData = source.TryReadRelativeCompanion(partName);
         var parts = partData is null ? null : PshFile.Parse(partData);
@@ -25,7 +54,6 @@ internal static class ThpsPsxDeck
         // playsel.bin selects the board texture with the most distinct palette indices, keeping
         // the first tie (THPS2 +0x5CAC; THPS3 +0x53A0..53D8 and SLUS_014.19 at 0x8006A6E8).
         var board = model.Meshes[model.Objects[boards[0].Index].MeshIndex];
-        var textures = PsxLibraryLookup.EnumerateTextures(modelData);
         uint selectedHash = 0;
         PsxTextureHeader? target = null;
         var highest = 0;
@@ -42,13 +70,7 @@ internal static class ThpsPsxDeck
             target = header;
         }
 
-        if (target is not { PalSize: 256, Width: 32, Height: 64 })
-            throw new InvalidDataException($"The original indexed deck surface is unavailable for {skater.Name}.");
-        var bitmap = source.TryReadRelativeCompanion(skater.DefaultDeckTexture) ??
-                     throw new InvalidDataException($"Missing deck artwork {skater.DefaultDeckTexture} for {skater.Name}.");
-        var rgba = ReadPaletteBitmap(bitmap, target.Width, target.Height);
-        var png = ImageWriter.WritePngToMemory(target.Width, target.Height, rgba);
-        return hash => hash == selectedHash ? png : original(hash);
+        return (selectedHash, target);
     }
 
     private static int CountUsedIndices(ReadOnlySpan<byte> data, PsxTextureHeader header)

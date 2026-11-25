@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Models;
+using NmtModelDocument = NeversoftMultitool.Core.Formats.Mesh.Conversion.ModelDocument;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -20,12 +21,9 @@ public sealed class PsxSkaterSceneAdapterTests(TestPaths paths)
         Assert.SkipWhen(path is null, "The original THPS1 PlayStation disc files are unavailable.");
         var source = new FileSystemAssetSource(path);
         var token = TestContext.Current.CancellationToken;
-        var selected = PsxSkaterSelectPose.TryRead(source, token);
-        Assert.NotNull(selected);
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
             Source = source, FileName = source.EntryName, OutputStem = stem, SourceKind = ModelSourceKind.Psx,
-            PsxAnimationOptions = new PsxAnimationOptions(), PsxDecodedAnimations = [(PsxSkaterSelectPose.ClipName, selected)],
             CancellationToken = token
         });
         Assert.True(PsxSkaterSceneAdapter.TryAdapt(document, path, out var scene, out var reason, token), reason);
@@ -36,6 +34,8 @@ public sealed class PsxSkaterSceneAdapterTests(TestPaths paths)
         Assert.Equal(skeleton.Bones.Select(b => b.Name), skin.JointNodeIndices.Select(j => scene.Nodes[j].Name));
         Assert.Equal(skeleton.Bones.Select(b => b.InverseBindMatrix), skin.InverseBindMatrices);
         var original = Assert.Single(document.Animations);
+        Assert.Equal(PsxSkaterSelectPose.ClipName, original.Name);
+        Assert.Equal(28f / 30f, original.Channels.Max(channel => channel.Times[^1]));
         var actual = Assert.Single(scene.Animations);
         Assert.Equal(original.Name, actual.Name);
         Assert.Equal(original.Channels.Count, actual.TransformTracks.Count);
@@ -87,5 +87,50 @@ public sealed class PsxSkaterSceneAdapterTests(TestPaths paths)
         var direction = Vector3.TransformNormal(Vector3.UnitZ, pose.GetSkinMatrices(0).Span[head]);
         var forward = Vector3.Normalize(new Vector3(direction.X, 0, direction.Z));
         Assert.True(Vector3.Dot(-opening.Forward, forward) > .95f);
+    }
+
+    [CorpusFact]
+    public void StandaloneGameplayStaysEditableAndFrontEndCarriesItsOwnAction()
+    {
+        var path = paths.FindSampleFile("Tony Hawk's Pro Skater (1999-8-22, PSX - Final)", "hawk.psx");
+        Assert.SkipWhen(path is null, "The original THPS1 PlayStation disc files are unavailable.");
+        var token = TestContext.Current.CancellationToken;
+        var menu = FileSystemAssetSource.FindRelativeFile(Path.GetDirectoryName(path)!, "hawk_fe.psx");
+        Assert.NotNull(menu);
+        var parser = new MeshModelParser();
+        NmtModelDocument Parse(AssetSource source, IReadOnlyList<PsxAnimationClip>? clips = null) => parser.Parse(new MeshImportRequest
+        {
+            Source = source, FileName = source.EntryName, OutputStem = source.EntryName, SourceKind = ModelSourceKind.Psx,
+            PsxAnimationClips = clips, PsxAnimationOptions = clips is null ? null : new PsxAnimationOptions(),
+            CancellationToken = token
+        });
+
+        var isolated = Parse(new IsolatedBank(path));
+        Assert.Empty(isolated.Animations);
+        Assert.Equal(19, Assert.Single(isolated.Skeletons).Bones.Count);
+        Assert.Empty(Parse(new IsolatedBank(path, "hawk_fe.psx")).Animations);
+        var action = Assert.Single(Parse(new IsolatedBank(menu)).Animations);
+        Assert.Equal(PsxSkaterSelectPose.ClipName, action.Name);
+        Assert.Equal(28f / 30f, action.Channels.Max(channel => channel.Times[^1]));
+
+        var original = new FileSystemAssetSource(path);
+        Assert.Empty(Parse(original, []).Animations);
+        var selected = PsxSkaterSelectPose.TryRead(original, token);
+        Assert.NotNull(selected);
+        Assert.Equal("Explicit selection", Assert.Single(Parse(original,
+            [new PsxAnimationClip("Explicit selection", selected)]).Animations).Name);
+    }
+
+    private sealed class IsolatedBank(string path, string? damagedSibling = null) : AssetSource
+    {
+        public override string EntryName => Path.GetFileName(path);
+        public override string DisplayName => EntryName;
+        public override byte[] ReadBytes() => File.ReadAllBytes(path);
+        public override bool CompanionExists(string nameWithExtension) => false;
+        public override byte[]? TryReadCompanion(string nameWithExtension) => null;
+        public override byte[]? TryReadCompanion(string stem, IReadOnlyList<string> extensions,
+            IReadOnlyList<string>? subdirs = null) => null;
+        public override byte[]? TryReadRelativeCompanion(string relativePath) =>
+            relativePath == damagedSibling ? throw new InvalidDataException("Damaged archive member.") : null;
     }
 }
