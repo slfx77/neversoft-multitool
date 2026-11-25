@@ -4,6 +4,7 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
+using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 namespace NeversoftMultitool.CLI;
@@ -14,6 +15,7 @@ internal static class LevelMeshCommand
     {
         public AssetSource? Scene { get; }
         public Thug2XbxPackedParkCatalog.Park? Package { get; }
+        public Thps3Ps2ParkCatalog.Asset? RenderWareScene { get; }
 
         public Park(string name, string stem, AssetSource scene, bool network = false)
             : this(name, stem, scene.EntryName, network) => Scene = scene;
@@ -21,6 +23,10 @@ internal static class LevelMeshCommand
         public Park(Thug2XbxPackedParkCatalog.Park package)
             : this(package.Name, package.LevelStem, Path.GetFileName(package.SceneMemberPath), false)
             => Package = package;
+
+        public Park(Thps3Ps2ParkCatalog.Park park)
+            : this(park.Name, park.LevelStem, Path.GetFileName(park.Main.MemberPath ?? park.Main.OwnerPath), false)
+            => RenderWareScene = park.Main;
     }
 
     internal static Command Create()
@@ -57,9 +63,17 @@ internal static class LevelMeshCommand
         {
             var path = Path.GetFullPath(input);
             if (FindXbxParks(path, token) is { } parks)
+            {
                 RunNamed(parks, ModelSourceKind.XbxScene, name, output, format, blender, includeObjects, invocation, token);
+            }
+            else if (FindThps3Ps2Parks(path, token) is { } renderWareParks)
+            {
+                RunNamed(renderWareParks, ModelSourceKind.RenderWareBsp, name, output, format, blender, includeObjects, invocation, token);
+            }
             else if (!TryRunPs2(path, name, output, format, blender, includeObjects, invocation, token))
+            {
                 RunPlayStation(path, name, output, format, blender, includeObjects, invocation, token);
+            }
             return 0;
         }
         catch (Exception error) when (!MeshExportCliOptions.HasPendingRetirement(error) &&
@@ -127,6 +141,54 @@ internal static class LevelMeshCommand
         }
     }
 
+    private static Park[]? FindThps3Ps2Parks(string path, CancellationToken token)
+    {
+        var authoredCount = 0;
+        var loose = MeshExportCliOptions.ExecuteWithInputRetirement(() =>
+            Thps3Ps2ParkCatalog.ReadLoose(path, out authoredCount, token));
+        if (loose.Count != 0 && loose.Count == authoredCount && loose.All(park => park.HasTextureDictionaries))
+        {
+            return loose.Select(park => new Park(park)).ToArray();
+        }
+        var wad = Thps3Ps2ParkCatalog.FindDisc(path);
+        if (wad is null && loose.Count == 0)
+        {
+            return null;
+        }
+
+        IReadOnlyList<Thps3Ps2ParkCatalog.Park> packed = [];
+        if (wad != null)
+        {
+            ArchiveAssetBackend? archive = null;
+            try
+            {
+                archive = MeshExportCliOptions.ExecuteWithInputRetirement(() => ArchiveAssetBackend.TryOpen(wad));
+                if (archive != null)
+                {
+                    packed = MeshExportCliOptions.ExecuteWithInputRetirement(() => Thps3Ps2ParkCatalog.ReadArchive(archive, token));
+                }
+            }
+            catch (Exception failure) when (archive != null && MeshExportCliOptions.HasPendingRetirement(failure))
+            {
+                MeshExportCliOptions.RetainSourceBehindPending(failure, archive.FileSystem);
+                archive = null;
+                throw;
+            }
+            catch (Exception error) when (loose.Count != 0 && !MeshExportCliOptions.HasPendingRetirement(error)
+                && ThugPs2ParkCatalog.IsOptionalWadFailure(error))
+            {
+                token.ThrowIfCancellationRequested();
+            }
+            finally
+            {
+                archive?.FileSystem.Dispose();
+            }
+        }
+        return loose.Concat(packed).GroupBy(park => park.LevelStem, StringComparer.OrdinalIgnoreCase)
+            .Select(candidates => candidates.FirstOrDefault(park => park.HasTextureDictionaries) ?? candidates.First())
+            .OrderBy(park => park.MenuIndex).Select(park => new Park(park)).ToArray();
+    }
+
     private static IReadOnlyList<ThugPs2ParkCatalog.Park> ReadPs2Disc(string path, string? manifest, bool hasLoose,
         CancellationToken token, out ArchiveAssetBackend? archive)
     {
@@ -164,6 +226,7 @@ internal static class LevelMeshCommand
         var park = SelectPark(levels, name);
 
         ArchiveAssetBackend? backend = null;
+        ArchiveAssetBackend? nested = null;
         try
         {
             var scene = park.Scene;
@@ -171,6 +234,15 @@ internal static class LevelMeshCommand
             {
                 backend = ArchiveAssetBackend.TryOpen(package.ScenePackagePath);
                 scene = backend == null ? null : Thug2XbxPackedParkCatalog.FindMain(package, backend, token);
+            }
+            else if (park.RenderWareScene is { } main)
+            {
+                if (main.MemberPath != null)
+                {
+                    backend = MeshExportCliOptions.ExecuteWithInputRetirement(() => ArchiveAssetBackend.TryOpen(main.OwnerPath));
+                }
+                scene = MeshExportCliOptions.ExecuteWithInputRetirement(() => Thps3Ps2ParkCatalog.Resolve(main,
+                    backend, (parent, entry, cancellation) => nested = parent.TryOpenNested(entry, cancellation), token));
             }
             if (scene is null)
             {
@@ -188,12 +260,18 @@ internal static class LevelMeshCommand
         }
         catch (Exception failure) when (backend != null && MeshExportCliOptions.HasPendingRetirement(failure))
         {
+            if (nested != null)
+            {
+                MeshExportCliOptions.RetainSourceBehindPending(failure, nested.FileSystem);
+            }
             MeshExportCliOptions.RetainSourceBehindPending(failure, backend.FileSystem);
+            nested = null;
             backend = null;
             throw;
         }
         finally
         {
+            nested?.FileSystem.Dispose();
             backend?.FileSystem.Dispose();
         }
     }

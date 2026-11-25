@@ -138,7 +138,11 @@ Opening a retail DS install folder exposes the same named levels as opening its 
 
 The native Windows renderer draws Alcatraz's terrain, sky and placed objects from the retail *American Sk8land* cartridge. Use `mesh-render "<game>.nds" --level Alcatraz -o "<directory>"`. Add `--no-level-objects` for terrain and sky alone, or clear **Include level objects** in Levels. Static NPCs and pickups use the game's ground query, rotation and level lights. The gallery and opening camera frame the park's solid collision surfaces. Overlapping translucent surfaces can blend twice where the DS would suppress a second blend with the same polygon ID.
 
-## THPS3 PlayStation 2 Foundry export
+## THPS3 PlayStation 2 parks
+
+Open the retail game folder or `SKATE3.WAD` in Levels to browse the 13 named parks with their original loading pictures. Other BSP worlds, including editor and test scenes, keep their filenames.
+
+Use `mesh level "<install>"` to list the 13 single-player parks from the retail game. Select a park by its menu name or BSP stem. For example, `mesh level "<install>/SKATE3.WAD" Tutorials --format glb -o "<output>"` exports `tut.glb` with the beach sky from its separate package. Keep `SKATE3.HED` beside the WAD. An extracted game folder also works. Use `--format blend` for a Blender scene.
 
 The retail Foundry exporter reads the geometry submitted by the game's sector and material batches. Its GLB contains 39,778 triangles and 191 embedded images. The second UV set is present on the 37,242 triangles where it contains finite coordinates. The Khronos validator reported zero errors and zero warnings.
 

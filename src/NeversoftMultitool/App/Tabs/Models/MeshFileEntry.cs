@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
+using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Rendering.Level2d;
 
@@ -38,6 +39,11 @@ public class MeshFileEntry : BaseFileEntry
     /// <summary>The matching single-player park in the original THPS PlayStation level menu.</summary>
     internal ThpsPsxLevelCatalog.Entry? ThpsPsxLevel { get; set; }
     internal AssetSource? ThpsPsxMenuArtwork { get; set; }
+
+    /// <summary>The original THPS3 PS2 menu entry over this exact loose or archive world.</summary>
+    internal Thps3Ps2ParkCatalog.Park? Thps3Ps2Park { get; set; }
+    internal AssetSource? Thps3Ps2LoadingArtwork { get; set; }
+    internal bool IsThps3Ps2ParkComponent { get; set; }
 
     /// <summary>The THPS4 Windows park whose manifest resolves to this row's original main scene.</summary>
     internal Thps4PcParkCatalog.Park? Thps4PcPark { get; set; }
@@ -190,6 +196,7 @@ public class MeshFileEntry : BaseFileEntry
         IsZodiacLevel = IsZodiacLevel,
         IsDownhillJamCourse = IsDownhillJamCourse,
         IsThpsPsxPark = ThpsPsxLevel is not null,
+        IsThps3Ps2ParkComponent = IsThps3Ps2ParkComponent,
         IsThps4PcParkComponent = IsThps4PcParkComponent,
         IsThugPs2ParkComponent = IsThugPs2ParkComponent,
         IsThug2XbxParkComponent = IsThug2XbxParkComponent
@@ -202,7 +209,7 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsN64Model => Format == "N64";
     internal bool IsGbaLevel => Format == "GBA Level";
     internal bool IsDownhillJamCourse { get; init; }
-    internal string? BrowserName { get => ThpsPsxLevel?.Name ?? Thps4PcPark?.Name ?? ThugPs2Park?.Name ?? Thug2XbxPark?.Name ?? field; init; }
+    internal string? BrowserName { get => ThpsPsxLevel?.Name ?? Thps3Ps2Park?.Name ?? Thps4PcPark?.Name ?? ThugPs2Park?.Name ?? Thug2XbxPark?.Name ?? field; init; }
     internal bool IsZodiacLevel => Format == ZodiacLevelRows.Format;
     internal bool IsImageOnlyLevel => IsGbcLevel || IsZodiacLevel;
     internal bool IsGbcLevel => GbcLevelSource != null;
