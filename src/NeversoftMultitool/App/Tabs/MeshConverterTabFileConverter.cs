@@ -253,6 +253,7 @@ internal static class MeshConverterTabFileConverter
             Source = entry.IsThps3Skater ? entry.Source : preparationSource ?? source,
             Thps3SkaterId = entry.Thps3SkaterId,
             Thps4PcSkater = entry.Thps4PcSkater,
+            Thps4Ps2Skater = entry.Thps4Ps2Skater,
             Thug2Skater = entry.Thug2Skater,
             PsxSkater = entry.PsxSkater,
             ThpsPsxLevel = entry.ThpsPsxLevel,
@@ -284,7 +285,7 @@ internal static class MeshConverterTabFileConverter
     {
         if (entry.IsShopSkater)
         {
-            return ModelSourceKind.XbxScene;
+            return entry.Thps4Ps2Skater is not null ? ModelSourceKind.Ps2Scene : ModelSourceKind.XbxScene;
         }
 
         if (entry.IsCol)

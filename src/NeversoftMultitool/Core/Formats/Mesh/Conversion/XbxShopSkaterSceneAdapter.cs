@@ -10,11 +10,13 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 internal static class XbxShopSkaterSceneAdapter
 {
     private const string Thps4Format = "THPS4 Windows skater";
+    private const string Thps4Ps2Format = "THPS4 PS2 skater";
     internal const string Thug2Format = "THUG2 skater";
     internal const int JointCount = 50;
     internal const int Thug2HeadJoint = 28;
+    internal const int Thps4HeadJoint = 5;
 
-    internal static bool UsesNativeRoute(SharedDocument scene) => scene.SourceFormat is Thps4Format or Thug2Format;
+    internal static bool UsesNativeRoute(SharedDocument scene) => scene.SourceFormat is Thps4Format or Thps4Ps2Format or Thug2Format;
 
     /// <summary>Snapshots the assembled model directly, retaining its draw order, textures and shared joint palette.</summary>
     internal static bool TryAdapt(ModelDocument document, string sourceIdentity, [NotNullWhen(true)] out SharedDocument? scene,
@@ -25,14 +27,20 @@ internal static class XbxShopSkaterSceneAdapter
         token.ThrowIfCancellationRequested();
         scene = null;
         var shop = document.NativeMetadata.OfType<Thps4PcSkaterMetadata>().SingleOrDefault();
+        var ps2 = document.NativeMetadata.OfType<Thps4Ps2ShopMetadata>().SingleOrDefault();
         var underground = document.NativeMetadata.OfType<Thug2XbxSkaterMetadata>().SingleOrDefault();
-        var idleName = underground?.IdleName ?? shop?.IdleName;
-        var duration = underground?.IdleDurationSeconds ?? shop?.IdleDurationSeconds ?? 0f;
-        var validRigs = underground is null
-            ? shop is not null && document.Skeletons is ([{ Bones.Count: JointCount }] or
-                [{ Bones.Count: JointCount }, { Bones.Count: 2 }])
-            : shop is null && document.Skeletons is [{ Bones.Count: >= JointCount } human] &&
-              human.Bones[Thug2HeadJoint].NativeChecksum == 0xDDEC28AF;
+        var idleName = underground?.IdleName ?? shop?.IdleName ?? ps2?.IdleName;
+        var duration = underground?.IdleDurationSeconds ?? shop?.IdleDurationSeconds ?? ps2?.IdleDurationSeconds ?? 0f;
+        var validRigs = (shop, underground, ps2) switch
+        {
+            (not null, null, null) => document.Skeletons is ([{ Bones.Count: JointCount }] or
+                [{ Bones.Count: JointCount }, { Bones.Count: 2 }]),
+            (null, not null, null) => document.Skeletons is [{ Bones.Count: >= JointCount } human] &&
+                human.Bones[Thug2HeadJoint].NativeChecksum == 0xDDEC28AF,
+            (null, null, not null) => document.Skeletons is [{ Bones.Count: JointCount } human] &&
+                human.Bones[Thps4HeadJoint].NativeChecksum == 0x580C0963,
+            _ => false
+        };
         if (!validRigs ||
             document.Meshes.Count == 0 || document.Nodes.Count == 0 ||
             document.Animations is not [var idle] || idle.Name != idleName ||
@@ -133,7 +141,13 @@ internal static class XbxShopSkaterSceneAdapter
         }
         var firstJoints = skins.Select(rig => rig.JointNodeIndices[0]).ToArray();
         var action = NeutralSceneCopy.BoneAnimation(idle, firstJoints, duration, token);
-        var result = new SharedDocument(underground is null ? Thps4Format : Thug2Format, document.Name, scenes, nodes, meshes, materials, images, samplers,
+        var sourceFormat = (underground, ps2) switch
+        {
+            (not null, _) => Thug2Format,
+            (_, not null) => Thps4Ps2Format,
+            _ => Thps4Format
+        };
+        var result = new SharedDocument(sourceFormat, document.Name, scenes, nodes, meshes, materials, images, samplers,
             skins: skins, animations: [action], sourceIdentity: sourceIdentity);
         SceneValidation.Validate(result, token);
         scene = result;

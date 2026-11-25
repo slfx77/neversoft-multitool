@@ -53,6 +53,12 @@ internal static class MeshNativeRenderService
             source = selected.Source;
             inputs = new MediaInputOwner(new ExploreArchiveOwner(source.OpenRead(cancellationToken)));
         }
+        else if (options.SkaterId is { } ps2Id && options.EntryPath is null &&
+                 Thps4Ps2SkaterRows.TrySelect(path, ps2Id, cancellationToken) is { } ps2Shop)
+        {
+            (selected, inputs) = ps2Shop;
+            source = selected.Source;
+        }
         else if (options.SkaterId is { } thps3Id && options.EntryPath is null &&
                  Thps3SkaterInstall.TryOpen(path, cancellationToken) is { } installation)
         {

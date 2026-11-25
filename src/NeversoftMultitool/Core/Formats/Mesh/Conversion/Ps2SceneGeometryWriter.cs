@@ -18,6 +18,20 @@ internal static class Ps2SceneGeometryWriter
         MeshChecksumTextureResolver? textureProvider,
         Ps2Skeleton? skeleton = null)
     {
+        int? skeletonIndex = null;
+        if (skeleton != null)
+        {
+            skeletonIndex = document.Skeletons.Count;
+            document.Skeletons.Add(BuildPs2Skeleton(skeleton));
+        }
+        AppendScene(document, scene, textureProvider, 0, skeletonIndex, "skinned_mesh", CancellationToken.None);
+    }
+
+    /// <summary>Appends one original scene's strips with its own materials and an existing skeleton, when supplied.</summary>
+    internal static void AppendScene(ModelDocument document, ParsedPs2Scene scene,
+        MeshChecksumTextureResolver? textureProvider, int firstMaterial, int? skeletonIndex, string skinnedMeshName,
+        CancellationToken token)
+    {
         var materialMap = new Dictionary<uint, int>();
         var nativeMaterials = new Dictionary<uint, Ps2Material>();
         foreach (var material in scene.Materials)
@@ -25,17 +39,11 @@ internal static class Ps2SceneGeometryWriter
             nativeMaterials.TryAdd(material.Checksum, material);
         }
 
-        for (var i = 0; i < scene.Materials.Count && i < document.Materials.Count; i++)
+        for (var i = 0; i < scene.Materials.Count && firstMaterial + i < document.Materials.Count; i++)
         {
-            materialMap[scene.Materials[i].Checksum] = i;
-            Ps2MaterialWriter.ApplyPs2Material(document, document.Materials[i], scene.Materials[i], textureProvider);
-        }
-
-        int? skeletonIndex = null;
-        if (skeleton != null)
-        {
-            skeletonIndex = document.Skeletons.Count;
-            document.Skeletons.Add(BuildPs2Skeleton(skeleton));
+            token.ThrowIfCancellationRequested();
+            materialMap[scene.Materials[i].Checksum] = firstMaterial + i;
+            Ps2MaterialWriter.ApplyPs2Material(document, document.Materials[firstMaterial + i], scene.Materials[i], textureProvider);
         }
 
         // THPS4 (mesh version 4) strips carry no reliable winding: the ADC
@@ -54,12 +62,13 @@ internal static class Ps2SceneGeometryWriter
         // so the glTF exporter emits one skin shared across the whole character —
         // matching the legacy Ps2SceneGltfWriter behavior. Rigid scenes keep one
         // ModelMesh per native mesh group so per-group placement stays distinct.
-        var skinnedMesh = skeletonIndex.HasValue ? new ModelMesh { Name = "skinned_mesh" } : null;
+        var skinnedMesh = skeletonIndex.HasValue ? new ModelMesh { Name = skinnedMeshName } : null;
         foreach (var group in scene.MeshGroups)
         {
             var groupName = ModelDocumentGeometryAdapter.ResolveQbName(group.Checksum, $"group_{group.Checksum:X8}");
             foreach (var nativeMesh in group.Meshes)
             {
+                token.ThrowIfCancellationRequested();
                 if (nativeMesh.Vertices.Length < 3)
                 {
                     continue;
@@ -347,9 +356,24 @@ internal static class Ps2SceneGeometryWriter
             return ModelBoneInfluences.Single(0);
         }
 
-        return new ModelBoneInfluences(
-            vertex.BoneIndex0, vertex.BoneIndex1, vertex.BoneIndex2, 0,
-            vertex.BoneWeight0, vertex.BoneWeight1, vertex.BoneWeight2, 0f);
+        Span<int> joints = [vertex.BoneIndex0, vertex.BoneIndex1, vertex.BoneIndex2];
+        Span<float> weights = [vertex.BoneWeight0, vertex.BoneWeight1, vertex.BoneWeight2];
+        // A PS2 corner can multiply the same joint matrix more than once. Preserve the native
+        // transform by summing its contributions into the first weighted lane for that joint.
+        for (var lane = 1; lane < weights.Length; lane++)
+        {
+            for (var earlier = 0; earlier < lane; earlier++)
+            {
+                if (weights[lane] > 0 && weights[earlier] > 0 && joints[lane] == joints[earlier])
+                {
+                    weights[earlier] += weights[lane];
+                    weights[lane] = 0;
+                    joints[lane] = 0;
+                    break;
+                }
+            }
+        }
+        return new ModelBoneInfluences(joints[0], joints[1], joints[2], 0, weights[0], weights[1], weights[2], 0f);
     }
 
     internal static ModelSkeleton BuildPs2Skeleton(Ps2Skeleton skeleton, Matrix4x4? rootTransform = null,

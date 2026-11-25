@@ -1,5 +1,6 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Script;
@@ -14,6 +15,10 @@ internal static class Thps3SkaterRows
 
     internal static Candidate? Classify(string file, string name)
     {
+        if (Same(name, "SKATE4.WAD") && new FileInfo(file).Directory is { } parent)
+        {
+            return new Candidate(file, Path.Combine(parent.FullName, "SKATE4"), Layout.Disc);
+        }
         if (!Same(name, Thps3SkaterInstall.ProfileName) && !Same(name, Thps3SkaterInstall.QbPre) &&
             !Same(name, Thps3SkaterInstall.GameWad)) return null;
         var directory = new FileInfo(file).Directory;
@@ -40,6 +45,20 @@ internal static class Thps3SkaterRows
             if (candidate.Layout == Layout.Loose && Thps4PcSkaterCatalog.Find(candidate.Path, token) is { } windows)
             {
                 foreach (var actor in windows.Entries) yield return Thps4PcSkaterRows.Create(windows, actor, folder);
+                continue;
+            }
+            if (Thps4Ps2ShopCatalog.FindSourcePath(candidate.Path) is not null)
+            {
+                var ps2Rows = Thps4Ps2SkaterRows.ReadFolder(candidate.Path, folder, owner, token) ?? [];
+                if (ps2Rows.Count == 0 && candidate.Layout != Layout.Disc &&
+                    group.FirstOrDefault(item => item.Layout == Layout.Disc) is { } disc)
+                {
+                    ps2Rows = Thps4Ps2SkaterRows.ReadFolder(disc.Path, folder, owner, token) ?? ps2Rows;
+                }
+                foreach (var row in ps2Rows)
+                {
+                    yield return row;
+                }
                 continue;
             }
             var source = Open(candidate, owner, token);

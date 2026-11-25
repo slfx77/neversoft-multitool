@@ -472,8 +472,17 @@ internal static class MeshConverterTabFileScanner
             list.AddRange(underground.FixedSkaters.Select(actor => Thug2XbxSkaterRows.Create(underground, actor,
                 underground.DataDirectory, packedProfile)));
         }
-        if (skaterProfile is not null)
+        var shopRows = Thps4Ps2SkaterRows.ReadArchive(backend, sourceOwner, null,
+            (parent, entry, token) => children.TryGetValue((parent, entry), out var existing)
+                ? existing : sourceOwner.OpenNested(parent, entry, token), ct);
+        if (shopRows is not null)
+        {
+            list.AddRange(shopRows);
+        }
+        else if (skaterProfile is not null)
+        {
             list.AddRange(Thps3SkaterRows.Read(skaterProfile, skaterProfile.EntryName, ct));
+        }
         var pieces = list.Where(row => row.IsNdsGeometry && row.Source is ArchiveAssetSource)
             .Select(row => new NdsLevelCatalog.Piece((ArchiveAssetSource)row.Source, row.FileName,
                 row.MeshCount, row.TriangleCount));

@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using Slfx77.Multitool.Core.Assets;
@@ -22,13 +23,21 @@ internal static class ActorThumbnailExport
         // A selected disc or package is the sole roster source, even if a loose copy is beside it.
         var selectedFile = File.Exists(install);
         var underground = Thug2XbxSkaterCatalog.Read(install, token);
-        var selectedProfile = selectedFile ? underground?.PhysicalSource ?? Thps3SkaterInstall.FindRosterPath(install) : null;
+        var ps2Shop = Thps4Ps2ShopCatalog.FindSourcePath(install);
+        var selectedProfile = selectedFile
+            ? underground?.PhysicalSource ?? ps2Shop ?? Thps3SkaterInstall.FindRosterPath(install)
+            : null;
         if (selectedFile && selectedProfile is null)
         {
             error.WriteLine(CliHelp.Format("CLI.ActorThumbnails.Empty", install));
             return 1;
         }
         var folderPath = selectedProfile is null ? install : Path.GetDirectoryName(selectedProfile)!;
+        if (selectedFile && ps2Shop is not null &&
+            Thps3SkaterRows.Classify(ps2Shop, Path.GetFileName(ps2Shop)) is { Layout: not Thps3SkaterRows.Layout.Disc } ps2Candidate)
+        {
+            folderPath = ps2Candidate.Installation;
+        }
         await using var session = new BrowserSession();
         var folder = new FolderAssetSource(folderPath);
         await session.ReplaceAsync(folder, token).ConfigureAwait(false);
@@ -38,6 +47,10 @@ internal static class ActorThumbnailExport
         if (underground is not null)
         {
             rows = underground.FixedSkaters.Select(actor => Thug2XbxSkaterRows.Create(underground, actor, folderPath)).ToList();
+        }
+        else if (ps2Shop is not null && Thps4Ps2SkaterRows.ReadFolder(install, folderPath, owner, token) is { } ps2Rows)
+        {
+            rows = ps2Rows.ToList();
         }
         else if (selectedProfile is null)
         {

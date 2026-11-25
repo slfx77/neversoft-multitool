@@ -1247,9 +1247,13 @@ formats. NO planned support for shaders (`.shd.ngc`) or particles (`.pfx`).**
     the container platform suffix on CAS members; bare authoring CUTs stay bare. The retained CUT census
     pins 1,058 typed members / 561,520 bytes / 59,188 records, including 662 empty headers whose dialect
     is knowable only from the container suffix.
-  - **Still open (not blockers):** applying CAS records to geometry remains unresolved because PS2
-    needs the runtime DMA/ADC binding and Xbox needs companion mesh load-order/strip identity. THAW
-    `.cas.ngc` uses a distinct big-endian `0x041000FE` envelope and is not accepted.
+  - The US THPS4 PS2 executable (`SLUS_205.04`) indexes each part's CAS records by corner ordinal
+    at `0x144644`. The ordinal starts at zero for each mesh group (`0x163288`) and advances across
+    its meshes. A skinned corner registers the address of its draw flag at `0x165438`. When an
+    outfit mask overlaps a record, `0x144988` writes `0xC000` there, suppressing the triangle
+    ending at that corner while preserving the next triangle's preceding vertices. THPS4 Windows
+    shop outfits use the Xbox mesh-order and three-index binding. Other game versions still need
+    their own geometry binding. THAW's big-endian `.cas.ngc` envelope remains unsupported.
   - ✅ **Compiled PS2 WGT v1/v2 and Xbox WGT v1 mesh-scaling metadata inspection — v1 SHIPPED
     2026-08-11; PS2 v2 SHIPPED 2026-09-04.** The retained THUG runtime reads a four-byte version, a
     signed vertex count, then exposes `3 × vertexCount` little-endian float weights followed by
