@@ -30,9 +30,11 @@ For the retail PS2 and Windows releases, the Scripts browser and the `qb` comman
 
 ## THPS4 PlayStation 2 skate shop
 
-Open the retail game folder or `SKATE4.WAD` in Models and select **Jango Fett**. His shop profile supplies his outfit, Hover board, deck artwork and `Idle_Jango` action. Keep the matching `SKATE4.HED` beside the WAD.
+Open the retail game folder or `SKATE4.WAD` in Models to browse the named skaters. The PS2 shop supplies their clothes, deck artwork, body proportions and idle animations. Steve Caballero's guitar uses its own two-joint rig and plays in time with his idle. Jango Fett uses his Hover board and `Idle_Jango`. Keep the matching `SKATE4.HED` beside the WAD.
 
-Run `mesh skater "<install>"` to list supported appearances. To export Jango directly from the disc to Blender, run `mesh skater "<install>/SKATE4.WAD" jango --format blend -o "<output>"`. Use `--format glb` for glTF. On Windows, `generate-actor-thumbnails "<install>" -o "<portraits>"` writes his gallery portrait, and `mesh-render "<install>" --skater jango -o "<renders>"` captures his full body and board.
+Run `mesh skater "<install>"` to list supported appearances and their IDs. For example, `mesh skater "<install>/SKATE4.WAD" caballero --format blend -o "<output>"` exports Steve and his guitar directly to Blender. Use `--format glb` for glTF. On Windows, `generate-actor-thumbnails "<install>" -o "<portraits>"` writes a portrait for each supported skater. Use `mesh-render "<install>" --skater steamer -o "<renders>"` for Elissa's full-body view.
+
+The PS2 applies an alpha test while blending parts of Andrew Reynolds's head, Kareem Campbell's shirt and Bam Margera's head. The preview and exports preserve the blend, so some faint edge pixels the console discards may remain visible. Chad Muska's stock appearance is omitted because its headgear uses a PS2 subtractive blend.
 
 ## THPS4 Windows skate shop
 

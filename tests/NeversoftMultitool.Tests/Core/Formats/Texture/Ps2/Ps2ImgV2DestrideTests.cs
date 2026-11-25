@@ -16,6 +16,22 @@ public class Ps2ImgV2DestrideTests
     private const uint Psmt8 = 0x13;
     private const uint Psmt4 = 0x14;
 
+    [Theory]
+    [InlineData(Psmt4)]
+    [InlineData(Psmt8)]
+    public void FullyTransparentReplacementArtRetainsPaletteRgbWhenRequested(uint psm)
+    {
+        var clut = new byte[(psm == Psmt4 ? 16 : 256) * 4];
+        SetClutEntry(clut, 3, 12, 34, 56);
+        clut[3 * 4 + 3] = 0;
+        byte[] indices = psm == Psmt4 ? [0x33] : [3, 3];
+        var data = BuildImgV2(1, 0, psm, Psmct32, 2, 1, clut, indices);
+        var original = Assert.Single(Ps2TexFile.Parse(data, fixAllZeroAlpha: false).Textures);
+        Assert.Equal(new byte[] { 12, 34, 56, 0, 12, 34, 56, 0 }, original.Pixels);
+        var standalone = Assert.Single(Ps2TexFile.Parse(data).Textures);
+        Assert.Equal(new byte[] { 12, 34, 56, 255, 12, 34, 56, 255 }, standalone.Pixels);
+    }
+
     [Fact]
     public void Parse_NonzeroMxl_Fails()
     {

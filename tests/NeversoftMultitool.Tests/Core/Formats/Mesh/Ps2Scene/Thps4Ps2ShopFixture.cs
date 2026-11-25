@@ -19,13 +19,15 @@ internal sealed class Thps4Ps2ShopFixture : IDisposable
     {
         ["scripts/skater_profile.qb"] = Qb("""
             master_skater_list = [
-              { name = jango display_name = "Jango Fett" is_secret default_appearance = appearance_jango stance = regular }
               { name = hawk display_name = "Tony Hawk" is_pro default_appearance = appearance_hawk stance = goofy }
+              { name = jango display_name = "Jango Fett" is_secret default_appearance = appearance_jango stance = regular }
             ]
             """),
         ["scripts/cas_skater_m.qb"] = Qb("""
             appearance_jango = { body = { desc_id = jango_body } board = { desc_id = hover } deck_graphic = { desc_id = jango_deck } }
-            body = [ { desc_id = jango_body mesh = "models/skater_secret/skater_Jango.skin" } ]
+            appearance_hawk = { body = { desc_id = hawk_body } board = { desc_id = hover } }
+            body = [ { desc_id = jango_body mesh = "models/skater_secret/skater_Jango.skin" }
+                     { desc_id = hawk_body mesh = "models/skater_m/body_hawk.skin" } ]
             board = [ { desc_id = hover mesh = "models/skater_m/board_hover.skin" no_griptape } ]
             """),
         ["scripts/decks.qb"] = Qb("""
@@ -40,12 +42,15 @@ internal sealed class Thps4Ps2ShopFixture : IDisposable
             case editskater_female
             case jango
             PlayAnim Anim = Idle_Jango
+            case hawk
+            PlayAnim Anim = Idle_Hawk
             endswitch
             endscript
             """),
         ["scripts/allanims.qb"] = Qb("""
             script animload_skateshop
             LoadAnim name = "anims/skateshop/Idle_Jango.ska" descChecksum = Idle_Jango
+            LoadAnim name = "anims/skateshop/Idle_Hawk.ska" descChecksum = Idle_Hawk
             endscript
             script animload_human
             LoadAnim name = "anims/skater_basics/Default.ska" descChecksum = default
@@ -66,6 +71,7 @@ internal sealed class Thps4Ps2ShopFixture : IDisposable
         ["skeletons/human.ske"] = [22, 23, 24],
         ["anims/skater_basics/Default.ska.ps2"] = [25, 26, 27],
         ["anims/skateshop/Idle_Jango.ska.ps2"] = [28, 29, 30],
+        ["anims/skateshop/Idle_Hawk.ska.ps2"] = [37, 38, 39],
         ["anims/standardkeyQ.bin"] = [31, 32, 33],
         ["anims/standardkeyT.bin"] = [34, 35, 36]
     };

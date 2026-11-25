@@ -33,7 +33,7 @@ internal static class Ps2ImgV2File
     private const uint SwizzleFlags = 0x00300000;
 
     /// <summary>Parses a version-2 IMG file and returns its single texture.</summary>
-    internal static Ps2TexResult Parse(byte[] data)
+    internal static Ps2TexResult Parse(byte[] data, bool fixAllZeroAlpha = true)
     {
         if (data.Length < 32)
         {
@@ -129,7 +129,7 @@ internal static class Ps2ImgV2File
             texData = Unswizzle(data.AsSpan(offset, origBytes), width, height, psm, gsSwizzled);
         }
 
-        var pixels = Ps2TexPixelDecoder.DecodePixels(texData, width, height, psm, cpsm, clut);
+        var pixels = Ps2TexPixelDecoder.DecodePixels(texData, width, height, psm, cpsm, clut, fixAllZeroAlpha: fixAllZeroAlpha);
         if (pixels == null)
         {
             return Ps2TexResult.Fail("Failed to decode pixel data");

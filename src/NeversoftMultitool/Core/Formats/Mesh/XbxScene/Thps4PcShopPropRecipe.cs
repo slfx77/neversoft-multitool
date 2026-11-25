@@ -13,7 +13,7 @@ internal sealed record Thps4PcShopPropRecipe(string Name, string SkinPath, strin
     // The ordinary shop actor is valid on its own when its setup arm has no item.
     // A selected but unresolved item invalidates that actor at the catalog's existing source-error boundary.
     internal static Thps4PcShopPropRecipe? Read(Thps4PcSkaterRecipe.Motion motion, Func<string, Thps3ProQb> readScript,
-        Func<string, string> requireFile, CancellationToken token)
+        Func<string, string> requireFile, CancellationToken token, string platformExtension = ".dat")
     {
         if (motion.PropSetup is not { } setup)
         {
@@ -89,9 +89,12 @@ internal sealed record Thps4PcShopPropRecipe(string Name, string SkinPath, strin
         }
 
         var source = "models/" + skin;
+        // The Windows compiler joins the type to the stem (Guitarskin.dat); PS2 retains Guitar.skin.ps2.
+        string Asset(string stem, string type) => requireFile(platformExtension == ".ps2"
+            ? $"{stem}.{type}.ps2" : $"{stem}{type}{platformExtension}");
         return new Thps4PcShopPropRecipe(definition.Require("Name").Name,
-            requireFile(source + "skin.dat"), requireFile(source + "tex.dat"), requireFile(source + "cas.dat"),
-            requireFile(skeleton), requireFile(rest + "ska.dat"), requireFile(idle + "ska.dat"), motion.IdleName, flipped);
+            Asset(source, "skin"), Asset(source, "tex"), Asset(source, "cas"), requireFile(skeleton),
+            Asset(rest, "ska"), Asset(idle, "ska"), motion.IdleName, flipped);
     }
 
     // A single PlayAnim permutes literal animation arguments. Use the most frequent complete alternative.

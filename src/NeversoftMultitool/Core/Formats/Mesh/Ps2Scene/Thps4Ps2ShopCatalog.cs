@@ -1,28 +1,32 @@
 // SPDX-License-Identifier: 0BSD
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 
-/// <summary>A source-owned, complete PS2 shop outfit. Only the qualified Jango recipe is published.</summary>
+/// <summary>Complete stock appearances from the selected THPS4 PS2 shop and its original packages.</summary>
 /// <remarks>Archive callbacks lend owners until catalog retirement. Owned inputs retire children before parents;
 /// a failed disposal leaves the same owner available for retry. This synchronous catalog is not thread-safe.</remarks>
 internal sealed class Thps4Ps2ShopCatalog : IDisposable
 {
     internal sealed record Asset(string Path, string Source, byte[] Bytes);
     internal sealed record Artwork(string ReplaceTexture, Asset Image);
-    internal sealed record Inputs(Asset BodySkin, Asset BodyTextures, Asset BodyCas,
-        Asset BoardSkin, Asset BoardTextures, Asset BoardCas, Asset Skeleton, Asset DefaultPose,
-        Asset Idle, Asset RotationTable, Asset TranslationTable, Artwork? Deck, Artwork? Grip);
+    internal sealed record Part(string Slot, Asset Skin, Asset Textures, Asset Cas, IReadOnlyList<Artwork> Artwork);
+    internal sealed record Prop(string Name, Part Part, Asset Skeleton, Asset DefaultPose, Asset Idle, string IdleName, bool Flipped);
+    internal sealed record Inputs(IReadOnlyList<Part> Parts, Thps4PcSkaterBodyShape? BodyShape, Asset Skeleton,
+        Asset DefaultPose, Asset Idle, Asset RotationTable, Asset TranslationTable, Prop? Prop);
 
-    internal sealed record Entry(string Id, string DisplayName, string IdleName, bool Flipped)
-    {
-        internal IReadOnlyDictionary<string, AssetSource> Sources { get; init; } = new Dictionary<string, AssetSource>();
-        internal string? DeckTarget { get; init; }
-        internal string? GripTarget { get; init; }
-    }
+    internal sealed record ArtworkSource(string ReplaceTexture, AssetSource Image);
+    internal sealed record PartSource(string Slot, AssetSource Skin, AssetSource Textures, AssetSource Cas,
+        IReadOnlyList<ArtworkSource> Artwork);
+    internal sealed record PropSource(string Name, PartSource Part, AssetSource Skeleton, AssetSource DefaultPose,
+        AssetSource Idle, string IdleName, bool Flipped);
+    internal sealed record Entry(string Id, string DisplayName, string IdleName, bool Flipped,
+        IReadOnlyList<PartSource> Parts, Thps4PcSkaterBodyShape? BodyShape, AssetSource Skeleton,
+        AssetSource DefaultPose, AssetSource Idle, AssetSource RotationTable, AssetSource TranslationTable, PropSource? Prop);
 
     private readonly Thps4Ps2ShopSources _sources;
     private readonly MediaInputOwner _owners;
@@ -191,17 +195,25 @@ internal sealed class Thps4Ps2ShopCatalog : IDisposable
         {
             throw new ArgumentException("The entry does not belong to this PS2 shop catalog.", nameof(entry));
         }
-        Asset Read(string slot)
+        var loaded = new Dictionary<AssetSource, Asset>(ReferenceEqualityComparer.Instance);
+        Asset Read(AssetSource source)
         {
-            var source = entry.Sources[slot];
-            return new Asset(Thps4Ps2ShopRecipe.AssetPath(source, DataDirectory), source.DisplayName,
+            token.ThrowIfCancellationRequested();
+            if (loaded.TryGetValue(source, out var asset))
+            {
+                return asset;
+            }
+            asset = new Asset(Thps4Ps2ShopRecipe.AssetPath(source, DataDirectory), source.DisplayName,
                 Thps4Ps2ShopRecipe.ReadBytes(source, token));
+            loaded.Add(source, asset);
+            return asset;
         }
-        var result = new Inputs(Read("body.skin"), Read("body.tex"), Read("body.cas"),
-            Read("board.skin"), Read("board.tex"), Read("board.cas"), Read("skeleton"), Read("default"),
-            Read("idle"), Read("rotation"), Read("translation"),
-            entry.DeckTarget is { } deck ? new Artwork(deck, Read("deck")) : null,
-            entry.GripTarget is { } grip ? new Artwork(grip, Read("grip")) : null);
+        Part LoadPart(PartSource part) => new(part.Slot, Read(part.Skin), Read(part.Textures), Read(part.Cas),
+            Array.AsReadOnly(part.Artwork.Select(art => new Artwork(art.ReplaceTexture, Read(art.Image))).ToArray()));
+        var prop = entry.Prop is { } item ? new Prop(item.Name, LoadPart(item.Part), Read(item.Skeleton),
+            Read(item.DefaultPose), Read(item.Idle), item.IdleName, item.Flipped) : null;
+        var result = new Inputs(Array.AsReadOnly(entry.Parts.Select(LoadPart).ToArray()), entry.BodyShape,
+            Read(entry.Skeleton), Read(entry.DefaultPose), Read(entry.Idle), Read(entry.RotationTable), Read(entry.TranslationTable), prop);
         token.ThrowIfCancellationRequested();
         return result;
     }

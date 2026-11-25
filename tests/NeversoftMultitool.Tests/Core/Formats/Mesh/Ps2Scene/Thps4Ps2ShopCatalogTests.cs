@@ -38,11 +38,13 @@ public sealed class Thps4Ps2ShopCatalogTests(TestPaths paths)
         Assert.True(entry.Flipped);
         var first = catalog.ReadInputs(entry, token);
         AssertComponents(fixture, first);
-        Assert.NotNull(first.Deck);
-        Assert.Equal("CS_NH_board_default.png", first.Deck.ReplaceTexture);
-        Assert.Null(first.Grip);
-        first.BodySkin.Bytes[0] = 99;
-        Assert.Equal(fixture.Files[first.BodySkin.Path], catalog.ReadInputs(entry, token).BodySkin.Bytes);
+        Assert.Equal(["body", "board"], first.Parts.Select(part => part.Slot));
+        Assert.Equal("CS_NH_board_default.png", Assert.Single(first.Parts[1].Artwork).ReplaceTexture);
+        Assert.Null(first.BodyShape);
+        Assert.Null(first.Prop);
+        var body = first.Parts[0].Skin;
+        body.Bytes[0] = 99;
+        Assert.Equal(fixture.Files[body.Path], catalog.ReadInputs(entry, token).Parts[0].Skin.Bytes);
         if (layout is "wad" or "pre")
         {
             var source = Assert.IsType<ArchiveAssetSource>(catalog.ProfileSource);
@@ -63,6 +65,25 @@ public sealed class Thps4Ps2ShopCatalogTests(TestPaths paths)
         {
             Assert.Throws<ObjectDisposedException>(() => catalog.GetReference(archived));
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void IncompleteFirstAppearanceDoesNotHideTheFollowingActor(bool includeHawkTextures)
+    {
+        using var fixture = new Thps4Ps2ShopFixture();
+        fixture.Files.Add("models/skater_m/body_hawk.skin.ps2", [1]);
+        fixture.Files.Add("models/skater_m/body_hawk.cas.ps2", [2]);
+        if (includeHawkTextures)
+        {
+            fixture.Files.Add("models/skater_m/body_hawk.tex.ps2", [3]);
+        }
+        fixture.WritePackages(wad: true);
+        using var catalog = Thps4Ps2ShopCatalog.TryOpen(fixture.Wad, TestContext.Current.CancellationToken);
+        Assert.NotNull(catalog);
+        string[] expected = includeHawkTextures ? ["hawk", "jango"] : ["jango"];
+        Assert.Equal(expected, catalog.Entries.Select(entry => entry.Id));
     }
 
     [Theory]
@@ -204,7 +225,7 @@ public sealed class Thps4Ps2ShopCatalogTests(TestPaths paths)
     [InlineData("folder")]
     [InlineData("pre")]
     [InlineData("wad")]
-    public void OriginalJangoHasTheSameDeclaredNativeInputsAcrossOwners(string layout)
+    public void OriginalShopPreservesRosterOrderAndDeclaredNativeInputsAcrossOwners(string layout)
     {
         Assert.SkipWhen(paths.SampleBuildsDir is null, "THPS4 PS2 original inputs unavailable.");
         var install = Path.Combine(paths.SampleBuildsDir!, paths.ResolveBuildName(Retail));
@@ -213,27 +234,48 @@ public sealed class Thps4Ps2ShopCatalogTests(TestPaths paths)
         Assert.SkipWhen(layout == "folder" ? !Directory.Exists(input) : !File.Exists(input), "Selected retail owner unavailable.");
         using var catalog = Thps4Ps2ShopCatalog.TryOpen(input, TestContext.Current.CancellationToken);
         Assert.NotNull(catalog);
-        var entry = Assert.Single(catalog.Entries);
-        Assert.Equal("jango", entry.Id);
+        string[] ids = ["hawk", "burnquist", "caballero", "campbell", "glifberg", "koston", "lasek", "margera",
+            "mullen", "reynolds", "rowley", "steamer", "thomas", "eddie", "jango", "vallely", "jenna"];
+        Assert.Equal(ids, catalog.Entries.Select(entry => entry.Id));
+        var caballero = Assert.Single(catalog.Entries, row => row.Id == "caballero");
+        Assert.NotNull(caballero.Prop);
+        Assert.Equal("Idle_Caballero1", caballero.Prop.IdleName);
+        Assert.EndsWith("Guitar.skin.ps2", caballero.Prop.Part.Skin.EntryName, StringComparison.OrdinalIgnoreCase);
+        var hawk = Assert.Single(catalog.Entries, row => row.Id == "hawk");
+        Assert.Contains(hawk.Parts, part => part.Slot == "skater_m_head");
+        var daisy = Assert.Single(catalog.Entries, row => row.Id == "jenna");
+        Assert.NotNull(daisy.BodyShape);
+        Assert.Equal(.95f, daisy.BodyShape.ObjectScale);
+        Assert.Contains(daisy.Parts, part => part.Slot == "shoes");
+        var entry = Assert.Single(catalog.Entries, row => row.Id == "jango");
         Assert.Equal("Jango Fett", entry.DisplayName);
         Assert.Equal("Idle_Jango", entry.IdleName);
         Assert.True(entry.Flipped);
         var assets = catalog.ReadInputs(entry, TestContext.Current.CancellationToken);
-        Assert.Equal(293280, assets.BodySkin.Bytes.Length);
-        Assert.Equal(84384, assets.BodyTextures.Bytes.Length);
-        Assert.NotNull(assets.Deck);
-        Assert.Equal("CS_NH_board_default.png", assets.Deck.ReplaceTexture);
-        Assert.Null(assets.Grip);
-        AssertOriginal(assets.BodySkin, "Models/Skater_Secret/skater_jango.skin.ps2");
-        AssertOriginal(assets.BodyTextures, "Models/Skater_Secret/skater_jango.tex.ps2");
-        AssertOriginal(assets.BoardSkin, "Models/Skater_m/board_hover.skin.ps2");
+        Assert.Equal(["body", "board"], assets.Parts.Select(part => part.Slot));
+        var body = assets.Parts[0];
+        var board = assets.Parts[1];
+        Assert.Equal(293280, body.Skin.Bytes.Length);
+        Assert.Equal(84384, body.Textures.Bytes.Length);
+        var deck = Assert.Single(board.Artwork);
+        Assert.Equal("CS_NH_board_default.png", deck.ReplaceTexture);
+        AssertOriginal(body.Skin, "Models/Skater_Secret/skater_jango.skin.ps2");
+        AssertOriginal(body.Textures, "Models/Skater_Secret/skater_jango.tex.ps2");
+        AssertOriginal(board.Skin, "Models/Skater_m/board_hover.skin.ps2");
         AssertOriginal(assets.Skeleton, "Skeletons/human.ske");
         AssertOriginal(assets.DefaultPose, "pre/anims/anims/skater_basics/Default.ska.ps2");
         AssertOriginal(assets.Idle, "pre/skateshop/anims/skateshop/Idle_Jango.ska.ps2");
-        AssertOriginal(assets.Deck.Image, "Textures/Boards/jangoB01.img.ps2");
+        AssertOriginal(deck.Image, "Textures/Boards/jangoB01.img.ps2");
         if (layout == "wad")
         {
-            Assert.All(entry.Sources.Values, source => Assert.IsType<ArchiveAssetSource>(source));
+            Assert.All(catalog.Entries.SelectMany(actor => actor.Parts), part =>
+            {
+                Assert.IsType<ArchiveAssetSource>(part.Skin);
+                Assert.IsType<ArchiveAssetSource>(part.Textures);
+                Assert.IsType<ArchiveAssetSource>(part.Cas);
+                Assert.All(part.Artwork, swap => Assert.IsType<ArchiveAssetSource>(swap.Image));
+            });
+            Assert.IsType<ArchiveAssetSource>(caballero.Prop.Part.Skin);
         }
 
         void AssertOriginal(Thps4Ps2ShopCatalog.Asset asset, string relative)
@@ -246,9 +288,9 @@ public sealed class Thps4Ps2ShopCatalogTests(TestPaths paths)
 
     private static void AssertComponents(Thps4Ps2ShopFixture fixture, Thps4Ps2ShopCatalog.Inputs inputs)
     {
-        Thps4Ps2ShopCatalog.Asset[] assets = [inputs.BodySkin, inputs.BodyTextures, inputs.BodyCas, inputs.BoardSkin,
-            inputs.BoardTextures, inputs.BoardCas, inputs.Skeleton, inputs.DefaultPose, inputs.Idle,
-            inputs.RotationTable, inputs.TranslationTable, inputs.Deck!.Image];
+        Thps4Ps2ShopCatalog.Asset[] assets = [inputs.Skeleton, inputs.DefaultPose, inputs.Idle, inputs.RotationTable,
+            inputs.TranslationTable, .. inputs.Parts.Select(part => part.Skin), .. inputs.Parts.Select(part => part.Textures),
+            .. inputs.Parts.Select(part => part.Cas), .. inputs.Parts.SelectMany(part => part.Artwork).Select(art => art.Image)];
         Assert.All(assets, asset => Assert.Equal(fixture.Files[asset.Path], asset.Bytes));
     }
 

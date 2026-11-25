@@ -2,6 +2,7 @@
 using System.CommandLine;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using SharpGLTF.Schema2;
 using Slfx77.Multitool.Core.Models;
@@ -9,7 +10,7 @@ using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Tests.CLI;
 
-public sealed class Thps4PcCaballeroShopTests(TestPaths paths)
+public sealed class Thps4CaballeroShopTests(TestPaths paths)
 {
     private static readonly int[] JointCounts = [50, 2];
     // Original guitar skin point, evaluated from its own two-joint skeleton and synchronized shop clip.
@@ -20,18 +21,19 @@ public sealed class Thps4PcCaballeroShopTests(TestPaths paths)
         (.5f, new(-5.055616f, 44.349740f, 12.941340f))
     ];
 
-    [CorpusFact]
-    public async Task CaballerosGuitarKeepsItsOwnRigAndShopAnimationInPreviewAndGlb()
+    [CorpusTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CaballerosGuitarKeepsItsOwnRigAndShopAnimationInPreviewAndGlb(bool ps2)
     {
         var token = TestContext.Current.CancellationToken;
-        var exe = paths.FindSampleFile("Tony Hawk's Pro Skater 4 (2003-7-18, PC - Final)", "Skate4.exe");
-        Assert.SkipWhen(exe is null, "The THPS4 Windows retail installation is unavailable.");
-        var install = Path.GetDirectoryName(exe)!;
-        var roster = Thps4PcSkaterCatalog.Find(install, token);
-        Assert.NotNull(roster);
-        var entry = Assert.Single(roster.Entries, row => row.Id == "caballero");
-        var model = Thps4PcSkaterModel.Load(entry, token);
-        Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(model, entry.Id, out var scene, out var reason, token), reason);
+        var source = ps2
+            ? paths.FindSampleFile("Tony Hawk's Pro Skater 4 (2002-9-30, PS2 - Final)", "SKATE4.WAD")
+            : paths.FindSampleFile("Tony Hawk's Pro Skater 4 (2003-7-18, PC - Final)", "Skate4.exe");
+        Assert.SkipWhen(source is null, "The selected THPS4 retail release is unavailable.");
+        var install = ps2 ? source : Path.GetDirectoryName(source)!;
+        var model = BuildCaballero(install, ps2, token);
+        Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(model, "caballero", out var scene, out var reason, token), reason);
 
         Assert.Equal(JointCounts, scene.Skins.Select(skin => skin.JointNodeIndices.Count));
         Assert.Empty(scene.Skins[0].JointNodeIndices.Intersect(scene.Skins[1].JointNodeIndices));
@@ -76,6 +78,20 @@ public sealed class Thps4PcCaballeroShopTests(TestPaths paths)
         {
             output.Delete(true);
         }
+    }
+
+    private static NeversoftMultitool.Core.Formats.Mesh.Conversion.ModelDocument BuildCaballero(
+        string install, bool ps2, CancellationToken token)
+    {
+        if (ps2)
+        {
+            using var disc = Thps4Ps2ShopCatalog.TryOpen(install, token);
+            Assert.NotNull(disc);
+            return Thps4Ps2ShopModel.Build(disc, Assert.Single(disc.Entries, row => row.Id == "caballero"), token);
+        }
+        var roster = Thps4PcSkaterCatalog.Find(install, token);
+        Assert.NotNull(roster);
+        return Thps4PcSkaterModel.Load(Assert.Single(roster.Entries, row => row.Id == "caballero"), token);
     }
 
     private static void CheckGlb(ModelRoot glb)

@@ -24,13 +24,14 @@ internal static class Ps2SceneGeometryWriter
             skeletonIndex = document.Skeletons.Count;
             document.Skeletons.Add(BuildPs2Skeleton(skeleton));
         }
-        AppendScene(document, scene, textureProvider, 0, skeletonIndex, "skinned_mesh", CancellationToken.None);
+        AppendScene(document, scene, textureProvider, 0, skeletonIndex, "skinned_mesh", null,
+            retainAllDraws: false, CancellationToken.None);
     }
 
     /// <summary>Appends one original scene's strips with its own materials and an existing skeleton, when supplied.</summary>
     internal static void AppendScene(ModelDocument document, ParsedPs2Scene scene,
         MeshChecksumTextureResolver? textureProvider, int firstMaterial, int? skeletonIndex, string skinnedMeshName,
-        CancellationToken token)
+        Matrix4x4[]? inverseBinds, bool retainAllDraws, CancellationToken token)
     {
         var materialMap = new Dictionary<uint, int>();
         var nativeMaterials = new Dictionary<uint, Ps2Material>();
@@ -83,7 +84,8 @@ internal static class Ps2SceneGeometryWriter
                     });
                 }
 
-                if (!dedupByMaterial.TryGetValue(nativeMesh.MaterialChecksum, out var dedup))
+                HashSet<(Vector3, Vector3, Vector3)>? dedup = null;
+                if (!retainAllDraws && !dedupByMaterial.TryGetValue(nativeMesh.MaterialChecksum, out dedup))
                 {
                     dedup = [];
                     dedupByMaterial[nativeMesh.MaterialChecksum] = dedup;
@@ -103,7 +105,7 @@ internal static class Ps2SceneGeometryWriter
                     preserveVertexAlpha,
                     false,
                     skeletonIndex,
-                    orientToStoredNormals);
+                    orientToStoredNormals, inverseBinds);
                 if (skinnedMesh == null)
                 {
                     ModelDocumentGeometryAdapter.AddMeshNode(document, groupName, mesh);
@@ -230,7 +232,8 @@ internal static class Ps2SceneGeometryWriter
         bool preserveVertexAlpha,
         bool bakeVertexColorsToWhite,
         int? skeletonIndex = null,
-        bool orientToStoredNormals = false)
+        bool orientToStoredNormals = false,
+        Matrix4x4[]? inverseBinds = null)
     {
         var vertices = new List<ModelVertex>();
         var indices = new List<int>();
@@ -344,7 +347,12 @@ internal static class Ps2SceneGeometryWriter
         }
 
         var skin = influences is { Count: > 0 }
-            ? new ModelSkinBinding { SkeletonIndex = skeletonIndex!.Value, Influences = influences.ToArray() }
+            ? new ModelSkinBinding
+            {
+                SkeletonIndex = skeletonIndex!.Value,
+                Influences = influences.ToArray(),
+                InverseBindMatrices = inverseBinds
+            }
             : null;
         return ModelDocumentGeometryAdapter.AddPrimitive(mesh, name, materialIndex, vertices, indices, skin);
     }

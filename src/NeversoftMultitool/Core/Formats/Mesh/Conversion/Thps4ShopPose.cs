@@ -8,6 +8,26 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Applies the original THPS4 shop animation component's active stance to a complete, keyed character pose.</summary>
 internal static class Thps4ShopPose
 {
+    /// <summary>Adds the independently skinned shop item to the actor's selected, synchronized action.</summary>
+    internal static void AttachSynchronizedProp(ModelDocument document, int skeletonIndex, SkaAnimation prop,
+        string clipName, float duration)
+    {
+        if (document.Animations is not [var clip] || clip.Name != clipName ||
+            !float.IsFinite(duration) || duration <= 0 || prop.Duration != duration ||
+            prop.BoneTracks.Length != document.Skeletons[skeletonIndex].Bones.Count)
+        {
+            throw new InvalidDataException($"The shop item animation does not match '{clipName}' and its source rig.");
+        }
+
+        var before = clip.Channels.Count;
+        SkaAnimationWriter.AppendTracks(clip, document.Skeletons[skeletonIndex], skeletonIndex, prop,
+            preserveConstantChannels: true);
+        if (clip.Channels.Count == before)
+        {
+            throw new InvalidDataException($"The shop item produced no animated channels for '{clipName}'.");
+        }
+    }
+
     internal static SkaAnimation Apply(SkaAnimation clip, Ps2Skeleton rig, bool flipped)
     {
         if (!flipped)
