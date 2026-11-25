@@ -11,7 +11,7 @@ internal static class CasProfilesCommand
     internal static Command Create()
     {
         var catalog = CliHelp.Catalog;
-        var input = new Argument<string>("skater_profile.qb") { Description = CliHelp.Get("CLI.CasProfiles.Input") };
+        var input = new Argument<string>("roster") { Description = CliHelp.Get("CLI.CasProfiles.Input") };
         var skater = new Option<string?>("--skater") { Description = CliHelp.Get("CLI.CasProfiles.Skater") };
         var command = new Command("profiles", CliHelp.Get("CLI.CasProfiles.Help"));
         command.Arguments.Add(input);
@@ -30,7 +30,8 @@ internal static class CasProfilesCommand
         token.ThrowIfCancellationRequested();
         try
         {
-            var source = new FileSystemAssetSource(path);
+            using var install = Thps3SkaterInstall.TryOpen(path, token);
+            var source = install?.Profile ?? new FileSystemAssetSource(path);
             var script = ScriptAssetParser.ParseQb(source, token);
             var profiles = Thps3ProRoster.Read(script, token);
             if (skater is null)
@@ -39,7 +40,12 @@ internal static class CasProfilesCommand
                 foreach (var profile in profiles)
                 {
                     token.ThrowIfCancellationRequested();
-                    var role = profile.IsSecret ? "Secret" : profile.IsPro ? "Pro" : "Custom";
+                    var role = (profile.IsSecret, profile.IsPro) switch
+                    {
+                        (true, _) => "Secret",
+                        (_, true) => "Pro",
+                        _ => "Custom"
+                    };
                     output.WriteLine($"{profile.Id}\t{profile.DisplayName}\t{CliHelp.Get("CLI.CasProfiles." + role)}");
                 }
                 return 0;
@@ -62,7 +68,7 @@ internal static class CasProfilesCommand
         }
     }
 
-    private static void WriteAppearance(FileSystemAssetSource source, Thps3ProProfile profile, TextWriter output,
+    private static void WriteAppearance(AssetSource source, Thps3ProProfile profile, TextWriter output,
         CancellationToken token)
     {
         var appearance = Thps3ProParts.ReadBeside(source, token).Resolve(profile, token);

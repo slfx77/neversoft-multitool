@@ -2,7 +2,9 @@ using System.CommandLine;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using NeversoftMultitool.Core.Formats.Script;
 
 namespace NeversoftMultitool.CLI;
 
@@ -97,16 +99,7 @@ internal static class SkaterMeshCommand
             }
             else
             {
-                if (Directory.Exists(profile))
-                    throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.MissingRoster"));
-                if (id is null)
-                    throw new ArgumentException(CliHelp.Get("CLI.MeshSkater.ProfileIdRequired"));
-                var source = new FileSystemAssetSource(profile);
-                Write(new MeshImportRequest
-                {
-                    Source = source, FileName = source.EntryName, OutputStem = id, SourceKind = ModelSourceKind.RenderWareDff,
-                    Thps3SkaterId = id, CancellationToken = token
-                });
+                ExportThps3Ps2(profile, id, invocation.Output, Write, token);
             }
             return 0;
         }
@@ -124,6 +117,49 @@ internal static class SkaterMeshCommand
                 foreach (var path in result.OutputPaths) invocation.Output.WriteLine(path);
                 foreach (var warning in result.Warnings) invocation.Error.WriteLine(warning);
             });
+    }
+
+    private static void ExportThps3Ps2(string input, string? id, TextWriter output,
+        Action<MeshImportRequest> write, CancellationToken token)
+    {
+        var install = Thps3SkaterInstall.TryOpen(input, token);
+        try
+        {
+            var profile = install?.Profile;
+            if (profile is null)
+            {
+                // Keep explicit QB inputs usable when a caller supplies an individual extracted script.
+                if (!File.Exists(input) || !Path.GetExtension(input).Equals(".qb", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.MissingRoster"));
+                }
+                profile = new FileSystemAssetSource(input);
+            }
+            if (id is null)
+            {
+                var roster = Thps3ProRoster.Read(ScriptAssetParser.ParseQb(profile, token), token);
+                foreach (var row in roster.Where(row => !row.Id.Equals("custom", StringComparison.OrdinalIgnoreCase)))
+                {
+                    output.WriteLine($"{row.Id}\t{row.DisplayName}");
+                }
+                return;
+            }
+            write(new MeshImportRequest
+            {
+                Source = profile, FileName = profile.EntryName, OutputStem = id, SourceKind = ModelSourceKind.RenderWareDff,
+                Thps3SkaterId = id, CancellationToken = token
+            });
+        }
+        catch (Exception failure) when (install is not null && MeshExportCliOptions.HasPendingRetirement(failure))
+        {
+            MeshExportCliOptions.RetainSourceBehindPending(failure, install);
+            install = null;
+            throw;
+        }
+        finally
+        {
+            install?.Dispose();
+        }
     }
 
     private static void ExportPlayStation(string executable, ThpsPsxRoster.Entry skater, string outputStem,

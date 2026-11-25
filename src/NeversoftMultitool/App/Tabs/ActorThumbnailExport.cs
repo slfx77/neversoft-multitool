@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
+using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Media.Images;
@@ -17,12 +18,32 @@ internal static class ActorThumbnailExport
     internal static async Task<int> RunAsync(string install, string outputDirectory, int pixels,
         TextWriter output, TextWriter error, CancellationToken token)
     {
+        // A selected disc or package is the sole roster source, even if a loose copy is beside it.
+        var selectedFile = File.Exists(install);
+        var selectedProfile = selectedFile ? Thps3SkaterInstall.FindRosterPath(install) : null;
+        if (selectedFile && selectedProfile is null)
+        {
+            error.WriteLine(CliHelp.Format("CLI.ActorThumbnails.Empty", install));
+            return 1;
+        }
+        var folderPath = selectedProfile is null ? install : Path.GetDirectoryName(selectedProfile)!;
         await using var session = new BrowserSession();
-        var folder = new FolderAssetSource(install);
+        var folder = new FolderAssetSource(folderPath);
         await session.ReplaceAsync(folder, token).ConfigureAwait(false);
         await using var owner = new ExploreSourceLifetime(session.Current!);
-        owner.ValidateScanSource(install, directory: true);
-        var rows = await FindSkatersAsync(folder, install, owner, token).ConfigureAwait(false);
+        owner.ValidateScanSource(folderPath, directory: true);
+        List<MeshFileEntry> rows;
+        if (selectedProfile is null)
+        {
+            rows = await FindSkatersAsync(folder, folderPath, owner, token).ConfigureAwait(false);
+        }
+        else
+        {
+            // Explicit loose profiles can live outside the disc's Scripts directory.
+            var candidate = Thps3SkaterRows.Classify(selectedProfile, Path.GetFileName(selectedProfile))
+                ?? new Thps3SkaterRows.Candidate(selectedProfile, folderPath, Thps3SkaterRows.Layout.Loose);
+            rows = Thps3SkaterRows.ScanFolder([candidate], folderPath, owner, token).ToList();
+        }
         owner.CompleteScan();
         if (rows.Count == 0)
         {
@@ -31,7 +52,7 @@ internal static class ActorThumbnailExport
         }
 
         var names = rows.ToDictionary(row => row.FilePath, PreferredStem, StringComparer.Ordinal);
-        var destinations = MeshOutputPathPlanner.Plan(rows.Select(row => row.FilePath).ToArray(), file => names[file], install);
+        var destinations = MeshOutputPathPlanner.Plan(rows.Select(row => row.FilePath).ToArray(), file => names[file], folderPath);
         await using var gallery = new MeshBrowserThumbnailProducer(null);
         var written = 0;
         for (var index = 0; index < rows.Count; index++)
@@ -42,8 +63,9 @@ internal static class ActorThumbnailExport
             var result = gallery.Produce(row, pixels, token);
             if (result.Image is not { } image)
             {
-                var reason = result.Diagnostics.FirstOrDefault()?.Resolve(CliHelp.Catalog)
-                    ?? CliHelp.Get("Models.Thumbnail.UnsupportedFormat");
+                var reason = result.Diagnostics is [var first, ..]
+                    ? first.Resolve(CliHelp.Catalog)
+                    : CliHelp.Get("Models.Thumbnail.UnsupportedFormat");
                 error.WriteLine($"{row.FileName}: {reason}");
                 continue;
             }
