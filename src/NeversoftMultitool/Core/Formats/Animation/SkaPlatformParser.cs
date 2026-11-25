@@ -321,8 +321,8 @@ internal static class SkaPlatformParser
             throw new InvalidDataException("SKA platform: per-bone counts did not consume the declared Q/T streams");
         }
 
-        var customKeys = ParseCustomTail(
-            data, checked((int)streamsEnd), numCustomKeys, requireExactContainer);
+        var customKeys = SkaCustomKeyParser.ParseLegacyTail(
+            data, checked((int)streamsEnd), numCustomKeys, "SKA platform", requireExactContainer);
         return new SkaAnimation
         {
             Version = version,
@@ -331,45 +331,6 @@ internal static class SkaPlatformParser
             BoneTracks = tracks,
             CustomKeys = customKeys
         };
-    }
-
-    private static SkaCustomKey[] ParseCustomTail(
-        ReadOnlySpan<byte> data, int streamEnd, uint numCustomKeys,
-        bool requireExactContainer)
-    {
-        try
-        {
-            return SkaCustomKeyParser.ParseLittleEndianExact(
-                data, streamEnd, numCustomKeys, "SKA platform",
-                !requireExactContainer);
-        }
-        catch (InvalidDataException rawError)
-        {
-            var aligned = Align4(streamEnd);
-            if (aligned == streamEnd || aligned > data.Length)
-            {
-                throw;
-            }
-
-            for (var i = streamEnd; i < aligned; i++)
-            {
-                if (data[i] != 0)
-                {
-                    throw;
-                }
-            }
-
-            try
-            {
-                return SkaCustomKeyParser.ParseLittleEndianExact(
-                    data, aligned, numCustomKeys, "SKA platform",
-                    !requireExactContainer);
-            }
-            catch (InvalidDataException)
-            {
-                throw rawError;
-            }
-        }
     }
 
     private static void ValidateHiResPadding(

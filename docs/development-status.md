@@ -74,6 +74,16 @@ To render Downhill Jam as a PNG on Windows, run `mesh-render "<Xbox game folder>
 
 Keep `DJ_scripts.prx` beside `DJscn.prx` in an Xbox install. Downhill Jam’s level script identifies the water that resets the skater. The opening view frames the course and still draws the water. With the script absent, the camera includes the full park.
 
+## Underground 2 Windows and Xbox skater animations
+
+From the Windows game's `Data` directory, this example writes a Blender file containing Tony Hawk's body and the pedestrian idle as an editable action.
+
+```powershell
+NeversoftMultitool ska "anims/Ped_M_Idles/Ped_M_Idle1.ska.xbx" --skin "models/Skater_Pro/Skater_Hawk.skin.xbx" --ske "skeletons/THPS6_Human.ske.xbx" --format blend -o "output"
+```
+
+For an extracted Xbox install, pass the loose clip from the `anims` archive and the rig from the `skeletons` archive. Keep `Skater_Hawk.tex.xbx` beside the skin to include Tony's textures. Choose `--format glb` for a GLB of the same animated body. Each writer reads the internal model document directly. The skateboard is a separate game asset.
+
 ## Tony Hawk model previews on Windows
 
 For the US PlayStation release of THPS1, open the game folder containing `SLUS_008.60`. Models reads all 12 named outfits from the game, including Officer Dick and Private Carrera, and loads each skater's starting deck. Gallery portraits frame the face and shoulders at the opening character-select pose. The full-body view includes the board.

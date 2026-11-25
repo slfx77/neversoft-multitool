@@ -34,7 +34,7 @@ public sealed class XbxGeometryWriterBlendTests
         using var ms = new MemoryStream();
         using (var w = new BinaryWriter(ms, Encoding.UTF8, true))
         {
-            w.Write(0x7FFu); // packed weights: weight0 = 1.0
+            w.Write(0x3FFu); // positive 1.0 in the first signed 11-bit lane
             w.Write((ushort)(5 * 3)); // bone 5
             w.Write((ushort)(9 * 3)); // bone 9
             w.Write((ushort)(12 * 3)); // bone 12

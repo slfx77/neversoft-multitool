@@ -29,6 +29,48 @@ public sealed class SkaCompressedParserAllocationTests
         Assert.Equal(Vector3.Zero, key.Translation);
     }
 
+    [Fact]
+    public void ExactThug2LooseFileAllowsOnlyTheZeroBytesToTheNextWord()
+    {
+        var data = BuildSingleTranslationTrack(7);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), 0x06834000u);
+        // The key ends at byte 47. The original loose files may retain the
+        // native cursor's one-byte advance here; it belongs to no key.
+        Assert.Empty(SkaFile.ParseLegacyExact(data).CustomKeys);
+        Assert.Empty(SkaFile.ParseLegacyExact([.. data, 0]).CustomKeys);
+        Assert.Throws<InvalidDataException>(() => SkaFile.ParseLegacyExact([.. data, 1]));
+        Assert.Throws<InvalidDataException>(() => SkaFile.ParseLegacyExact([.. data, 0, 0]));
+        Assert.Throws<InvalidDataException>(() => SkaFile.ParseLegacyExact([.. data, 0, 0, 0, 0, 0]));
+    }
+
+    [Fact]
+    public void ExactThug2LooseFileAlignsBeforeTheFirstCustomRecord()
+    {
+        var data = BuildSingleTranslationTrack(7);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), 0x06834000u);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(24), 1);
+        var aligned = new byte[64];
+        data.CopyTo(aligned, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(aligned.AsSpan(48), 2);
+        BinaryPrimitives.WriteUInt32LittleEndian(aligned.AsSpan(52), 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(aligned.AsSpan(56), 16);
+        BinaryPrimitives.WriteUInt32LittleEndian(aligned.AsSpan(60), 0x12345678);
+        var key = Assert.Single(SkaFile.ParseLegacyExact(aligned).CustomKeys);
+        Assert.Equal(2u, key.Timestamp);
+        Assert.Equal(0x12345678u, key.ScriptQbKey);
+        var ordinaryKey = Assert.Single(SkaFile.Parse(aligned).CustomKeys);
+        Assert.Equal(key.Timestamp, ordinaryKey.Timestamp);
+        Assert.Equal(key.ScriptQbKey, ordinaryKey.ScriptQbKey);
+
+        // Unpadded legacy events already accepted by the ordinary parser remain valid.
+        byte[] unpadded = [.. data, .. aligned.AsSpan(48)];
+        Assert.Equal(key.ScriptQbKey, Assert.Single(SkaFile.Parse(unpadded).CustomKeys).ScriptQbKey);
+        Assert.Equal(key.ScriptQbKey, Assert.Single(SkaFile.ParseLegacyExact(unpadded).CustomKeys).ScriptQbKey);
+
+        aligned[47] = 0xCD;
+        Assert.Throws<InvalidDataException>(() => SkaFile.ParseLegacyExact(aligned));
+    }
+
     private static byte[] BuildSingleTranslationTrack(uint tAllocationSize)
     {
         var data = new byte[47];

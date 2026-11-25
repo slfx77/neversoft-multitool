@@ -1,6 +1,4 @@
-using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
-using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
 
@@ -40,41 +38,9 @@ internal static class SkaThps4PcSkin
         return Ps2SkeletonDefaultPose.EnrichWithDefaultPose(skeleton, pose);
     }
 
-    /// <summary>Exports a selected PC clip together with the weighted geometry through the model document.</summary>
-    internal static MeshExportResult Export(string skinPath, string skeletonPath, Ps2Skeleton skeleton,
-        string? texturePath, string stem, SkaAnimation clip, string outputDirectory, MeshOutputFormat format,
-        string? blenderHelperPath, CancellationToken token)
-    {
-        if (clip.BoneTracks.Length != skeleton.Bones.Length || !HasKeys(clip))
-        {
-            throw IncompatibleClip(stem);
-        }
-        var document = new MeshModelParser().Parse(new MeshImportRequest
-        {
-            Source = new FileSystemAssetSource(skinPath),
-            FileName = Path.GetFileName(skinPath),
-            OutputStem = stem,
-            SourceKind = ModelSourceKind.XbxScene,
-            PreparedSkeleton = skeleton,
-            PreparedSkeletonSourceName = Path.GetFileName(skeletonPath),
-            TexturePath = texturePath,
-            SkaAnimations = [(stem, clip)],
-            CancellationToken = token
-        });
-        if (document.Meshes.Count == 0 || document.Skeletons.Count != 1 || document.Animations.Count != 1 ||
-            !document.Animations[0].Channels.Any(channel => channel.KeyCount > 0))
-        {
-            throw IncompatibleClip(stem);
-        }
-        return SkaCommand.ExportDocument(document, outputDirectory, stem, format, blenderHelperPath, token);
-    }
-
     private static bool HasKeys(SkaAnimation clip) =>
         clip.BoneTracks.Any(track => track.RotationKeys.Length > 0 || track.TranslationKeys.Length > 0);
 
     private static InvalidDataException MissingPose(string skeletonPath) =>
         new(CliHelp.Format("CLI.Console.Ska.Thps4PcPose", Path.GetFileName(skeletonPath)));
-
-    private static InvalidDataException IncompatibleClip(string stem) =>
-        new(CliHelp.Format("CLI.Console.Ska.Thps4PcClip", stem));
 }
