@@ -14,7 +14,7 @@ internal static class MeshNativeGifRenderer
     /// <summary>The one authored idle admitted for this named skater and its original duration.</summary>
     internal static float? GetIdleDuration(Slfx77.Multitool.Core.Models.ModelDocument scene) =>
         scene.Animations is [{ DurationSeconds: { } duration }] && float.IsFinite(duration) && duration > 0 &&
-        (Thps4PcSkaterSceneAdapter.UsesNativeRoute(scene) || DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene))
+        (XbxShopSkaterSceneAdapter.UsesNativeRoute(scene) || DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene))
             ? duration : null;
 
     /// <summary>Renders the named skater's authored gameplay idle into one looping, atomically published GIF.</summary>

@@ -2809,7 +2809,7 @@ def _edit_bone_local_matrix(bone):
     return Matrix.LocRotScale(translation, rotation, (1.0, 1.0, 1.0))
 
 
-def _make_armatures(manifest, root, joint_local_bindings=None):
+def _make_armatures(manifest, root, joint_local_bindings=None, static_parent_scales=None):
     """Create one Blender Armature object per ModelSkeleton in the manifest.
 
     Returns a list of (armature_obj, [bone_name, ...]) tuples indexed by
@@ -2827,6 +2827,7 @@ def _make_armatures(manifest, root, joint_local_bindings=None):
     and puts the authored bind TRS directly into each pose bone."""
     armatures = []
     joint_local_bindings = joint_local_bindings or {}
+    static_parent_scales = static_parent_scales or {}
     skeletons = manifest.get("Skeletons", [])
     for skeleton_index, skeleton in enumerate(skeletons):
         bones = skeleton.get("Bones", [])
@@ -2835,6 +2836,7 @@ def _make_armatures(manifest, root, joint_local_bindings=None):
             continue
 
         local_bind_trs = joint_local_bindings.get(skeleton_index)
+        parent_scales = static_parent_scales.get(skeleton_index, {})
         if skeleton.get("BindMode") is not None and local_bind_trs is None:
             raise RuntimeError("Joint-local identity-bind skeleton was not validated before armature creation.")
 
@@ -2855,7 +2857,7 @@ def _make_armatures(manifest, root, joint_local_bindings=None):
         def _edit_world_bind(index, visiting):
             if edit_world_binds[index] is not None:
                 return edit_world_binds[index]
-            local = _edit_bone_local_matrix(bones[index])
+            local = Matrix.Identity(4) if index in parent_scales else _edit_bone_local_matrix(bones[index])
             parent_index = bones[index].get("ParentIndex", -1)
             if (0 <= parent_index < len(bones) and parent_index != index
                     and parent_index not in visiting):
@@ -2909,6 +2911,10 @@ def _make_armatures(manifest, root, joint_local_bindings=None):
         for bone_index, bone_name in enumerate(bone_names):
             pose_bone = armature_obj.pose.bones[bone_name]
             pose_bone.rotation_mode = 'QUATERNION'
+            if bone_index in parent_scales:
+                # The checked helper is pure static scale. Keep edit rests rigid,
+                # and let its full pose matrix affect every native descendant.
+                pose_bone.scale = parent_scales[bone_index]
             if local_bind_trs is not None:
                 # Identity edit rests make the authored TRS the pose basis itself.
                 # Never invert, decompose again, or replace a collapsed scale.
@@ -3705,13 +3711,18 @@ def main():
     manifest, package, package_dir = _load_package()
     blend_path = manifest["BlendPath"]
     joint_local_bindings = _validated_joint_local_bindings(manifest, package, package_dir)
+    static_parent_scales = {}
+    if any(item.get("kind") == "thug2_xbx_skater" for item in manifest.get("NativeMetadata", [])):
+        body_scale_helper = runpy.run_path(os.path.join(os.path.dirname(__file__), "thug2_body_scale.py"))
+        static_parent_scales = body_scale_helper["validated_scales"](
+            manifest, lambda skin: _read_skin_influences(package, package_dir, skin))
 
     _clear_scene()
     _apply_scene_metadata(manifest)
     root = _root_matrix(manifest)
     colour_pulse_channels = _validated_colour_pulse_channels(manifest)
     materials = _make_materials(manifest, package, package_dir)
-    armatures = _make_armatures(manifest, root, joint_local_bindings)
+    armatures = _make_armatures(manifest, root, joint_local_bindings, static_parent_scales)
     _make_cameras(manifest, armatures)
     _make_objects(
         manifest,

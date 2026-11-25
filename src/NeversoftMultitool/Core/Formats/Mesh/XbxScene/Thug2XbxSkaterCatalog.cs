@@ -25,6 +25,12 @@ internal sealed class Thug2XbxSkaterCatalog
     internal Layout SourceLayout { get; }
     internal string ProfileSource { get; }
     internal string ShopSource { get; }
+    internal string PhysicalSource => _packagePath ?? ProfileSource;
+    internal IEnumerable<Thug2XbxSkaterRoster.Profile> FixedSkaters =>
+        Menu.Where(profile => !profile.OpensPedMenu && (profile.IsPro || profile.IsSecret));
+
+    internal Thug2XbxSkaterRoster.Profile? FindFixedSkater(string id) =>
+        FixedSkaters.FirstOrDefault(profile => Names.Equals(profile.Id, id));
     internal IReadOnlyList<Thug2XbxSkaterRoster.Profile> Profiles { get; }
     internal IReadOnlyList<Thug2XbxSkaterRoster.Profile> Menu { get; }
 
@@ -97,8 +103,7 @@ internal sealed class Thug2XbxSkaterCatalog
             }
             return found ?? (Thug2XbxPackedParkCatalog.FindScriptPackage(path) is { } archive ? ReadPackage(archive, token) : null);
         }
-        catch (Exception error) when ((error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException
-            or NotSupportedException or OverflowException or IndexOutOfRangeException) && ArchiveFileSystem.IsUnmarkedInputFailure(error))
+        catch (Exception error) when (IsInputFailure(error))
         {
             return null;
         }
@@ -181,12 +186,38 @@ internal sealed class Thug2XbxSkaterCatalog
     }
 
     private static Thug2XbxSkaterCatalog? ReadPackage(string path, CancellationToken token) =>
-        Thug2XbxPrxPackage.Read(path, backend =>
+        Thug2XbxPrxPackage.Read(path, backend => ReadArchive(backend, token, out _), token);
+
+    internal static Thug2XbxSkaterCatalog? ReadArchive(ArchiveAssetBackend backend, CancellationToken token,
+        out ArchiveAssetSource? profile)
+    {
+        token.ThrowIfCancellationRequested();
+        profile = null;
+        if (!Thug2XbxPrxPackage.IsPhysical(backend) || !Names.Equals(Path.GetFileName(backend.ArchivePath), Package) ||
+            Thug2XbxPackedParkCatalog.FindScriptPackage(backend.ArchivePath) is not { } package ||
+            !Thug2XbxPrxPackage.Matches(backend, package))
         {
-            var profiles = Thug2XbxPackedParkCatalog.Unique(backend, Profile, token);
+            return null;
+        }
+
+        try
+        {
+            profile = Thug2XbxPackedParkCatalog.Unique(backend, Profile, token);
             var shop = Thug2XbxPackedParkCatalog.Unique(backend, Shop, token);
-            return profiles is not null && shop is not null
-                ? new Thug2XbxSkaterCatalog(new FileInfo(path).Directory!.Parent!.FullName, Layout.PackedPrx, profiles, shop, token)
+            return profile is not null && shop is not null
+                ? new Thug2XbxSkaterCatalog(new FileInfo(package).Directory!.Parent!.FullName, Layout.PackedPrx, profile, shop, token)
                 : null;
-        }, token);
+        }
+        catch (Exception error) when (IsInputFailure(error))
+        {
+            profile = null;
+            return null;
+        }
+    }
+
+    private static bool IsInputFailure(Exception error) =>
+        (error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException
+            or NotSupportedException or OverflowException or IndexOutOfRangeException) && ArchiveFileSystem.IsUnmarkedInputFailure(error);
 }
+
+internal sealed record Thug2XbxSkaterSelection(Thug2XbxSkaterCatalog Catalog, Thug2XbxSkaterRoster.Profile Profile);

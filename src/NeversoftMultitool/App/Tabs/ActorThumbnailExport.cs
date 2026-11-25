@@ -6,6 +6,7 @@ using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Media.Images;
@@ -20,7 +21,8 @@ internal static class ActorThumbnailExport
     {
         // A selected disc or package is the sole roster source, even if a loose copy is beside it.
         var selectedFile = File.Exists(install);
-        var selectedProfile = selectedFile ? Thps3SkaterInstall.FindRosterPath(install) : null;
+        var underground = Thug2XbxSkaterCatalog.Read(install, token);
+        var selectedProfile = selectedFile ? underground?.PhysicalSource ?? Thps3SkaterInstall.FindRosterPath(install) : null;
         if (selectedFile && selectedProfile is null)
         {
             error.WriteLine(CliHelp.Format("CLI.ActorThumbnails.Empty", install));
@@ -33,7 +35,11 @@ internal static class ActorThumbnailExport
         await using var owner = new ExploreSourceLifetime(session.Current!);
         owner.ValidateScanSource(folderPath, directory: true);
         List<MeshFileEntry> rows;
-        if (selectedProfile is null)
+        if (underground is not null)
+        {
+            rows = underground.FixedSkaters.Select(actor => Thug2XbxSkaterRows.Create(underground, actor, folderPath)).ToList();
+        }
+        else if (selectedProfile is null)
         {
             rows = await FindSkatersAsync(folder, folderPath, owner, token).ConfigureAwait(false);
         }
@@ -90,6 +96,7 @@ internal static class ActorThumbnailExport
     {
         var rows = new List<MeshFileEntry>();
         var profiles = new List<Thps3SkaterRows.Candidate>();
+        var undergroundSources = new List<string>();
         var cartridges = new List<string>();
         var playstation = new Dictionary<string, AssetSource>(folder.PathComparer);
         var discs = new List<string>();
@@ -98,7 +105,11 @@ internal static class ActorThumbnailExport
         {
             var path = Path.Combine(install, file.Reference.Path);
             var name = Path.GetFileName(path);
-            if (Thps3SkaterRows.Classify(path, name) is { } profile)
+            if (Thug2XbxSkaterRows.IsPackage(path) || Thug2XbxSkaterRows.IsLooseProfile(path, name))
+            {
+                undergroundSources.Add(path);
+            }
+            else if (Thps3SkaterRows.Classify(path, name) is { } profile)
             {
                 profiles.Add(profile);
             }
@@ -154,6 +165,7 @@ internal static class ActorThumbnailExport
                      .GroupBy(row => ((ArchiveAssetSource)row.Source).Backend))
             ThpsPsxSkaterRows.ApplyDisc(discRows.Key, discRows, token);
         rows.AddRange(GbaMeshRows.ScanFolderCartridges(cartridges, install, owner, static () => { }, token, namedSkatersOnly: true));
+        rows.AddRange(Thug2XbxSkaterRows.Scan(undergroundSources, install, token));
         rows.AddRange(Thps3SkaterRows.ScanFolder(profiles, install, owner, token));
         if (rosterRoots.Count > 0)
             ThpsPsxSkaterRows.AddFolder(install, laterPsxExecutables, new ThpsPsxInstallDiscs(owner, token), rows, token);

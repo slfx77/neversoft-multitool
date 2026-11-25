@@ -46,7 +46,7 @@ public sealed class Thps4PcProOutfitTests(TestPaths paths)
         var embeddedCap = Assert.Single(dictionary.Textures, t => t.Checksum == 0x96A0AE48);
         Assert.NotNull(embeddedCap.Pixels);
         var model = Thps4PcSkaterModel.Load(entry, token);
-        Assert.True(Thps4PcSkaterSceneAdapter.TryAdapt(model, entry.Id, out var scene, out var reason, token), reason);
+        Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(model, entry.Id, out var scene, out var reason, token), reason);
         var material = Assert.Single(scene.Materials, m => m.Name == Name("hat", 0x6106E370));
         Assert.NotNull(material.Texture);
         using var image = Image.Load<Rgba32>(scene.Images[material.Texture.Value.ImageIndex].CopyContent());
@@ -110,7 +110,7 @@ public sealed class Thps4PcProOutfitTests(TestPaths paths)
         Assert.NotNull(catalog);
         var entry = Assert.Single(catalog.Entries, row => row.Id == "margera");
         var actor = Thps4PcSkaterModel.Load(entry, token);
-        Assert.True(Thps4PcSkaterSceneAdapter.TryAdapt(actor, entry.Id, out var scene, out var reason, token), reason);
+        Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(actor, entry.Id, out var scene, out var reason, token), reason);
         Assert.Equal("Idle_Bam", Assert.Single(scene.Animations).Name);
         var binding = Assert.Single(entry.Artwork, row => row.TextureChecksum == 0xF6663E94);
         Assert.Equal("body", binding.Slot);
@@ -134,7 +134,7 @@ public sealed class Thps4PcProOutfitTests(TestPaths paths)
         Assert.NotNull(catalog);
         var entry = Assert.Single(catalog.Entries, row => row.Id == "koston");
         var model = Thps4PcSkaterModel.Load(entry, token);
-        Assert.True(Thps4PcSkaterSceneAdapter.TryAdapt(model, entry.Id, out var scene, out var reason, token), reason);
+        Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(model, entry.Id, out var scene, out var reason, token), reason);
         Check(0x17D8D0B2, 53, 91, new Rgba32(18, 18, 16, 255));
         Check(0x17D8D0AA, 114, 106, new Rgba32(19, 21, 19, 255));
 

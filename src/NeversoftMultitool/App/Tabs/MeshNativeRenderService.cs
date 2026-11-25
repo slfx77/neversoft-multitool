@@ -45,11 +45,9 @@ internal static class MeshNativeRenderService
             (selected, inputs) = await PsxSkaterRenderInput.OpenAsync(executable, id, cancellationToken).ConfigureAwait(false);
             source = selected.Source;
         }
-        else if (options.SkaterId is { } windowsId && Thps4PcSkaterCatalog.Find(path, cancellationToken) is { } windows)
+        else if (options.SkaterId is { } shopId && FindShopSkater(path, shopId, cancellationToken) is { } shopSkater)
         {
-            var actor = windows.Entries.FirstOrDefault(entry => entry.Id.Equals(windowsId, StringComparison.OrdinalIgnoreCase))
-                ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", windowsId));
-            selected = Thps4PcSkaterRows.Create(windows, actor, Path.GetDirectoryName(windows.ProfilePath)!);
+            selected = shopSkater;
             source = selected.Source;
             inputs = new MediaInputOwner(new ExploreArchiveOwner(source.OpenRead(cancellationToken)));
         }
@@ -191,6 +189,23 @@ internal static class MeshNativeRenderService
     /// <param name="cancellationToken">Cancels roster reading before native preparation.</param>
     /// <returns>The matching gallery row borrowing the retained profile.</returns>
     /// <exception cref="InvalidDataException">The original roster does not provide the requested skater.</exception>
+    private static MeshFileEntry? FindShopSkater(string path, string id, CancellationToken token)
+    {
+        if (Thps4PcSkaterCatalog.Find(path, token) is { } windows)
+        {
+            var actor = windows.Entries.FirstOrDefault(entry => entry.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", id));
+            return Thps4PcSkaterRows.Create(windows, actor, Path.GetDirectoryName(windows.ProfilePath)!);
+        }
+        if (Thug2XbxSkaterCatalog.Read(path, token) is { } underground)
+        {
+            var actor = underground.FindFixedSkater(id)
+                ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", id));
+            return Thug2XbxSkaterRows.Create(underground, actor, underground.DataDirectory);
+        }
+        return null;
+    }
+
     private static MeshFileEntry SelectSkater(AssetSource source, string id, CancellationToken cancellationToken) =>
         Thps3SkaterRows.Read(source, source.EntryName, cancellationToken).SingleOrDefault(row =>
             string.Equals(row.Thps3SkaterId, id, StringComparison.OrdinalIgnoreCase) &&

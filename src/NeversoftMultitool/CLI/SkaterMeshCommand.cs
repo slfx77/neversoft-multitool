@@ -97,6 +97,29 @@ internal static class SkaterMeshCommand
                     Thps4PcSkater = skater, CancellationToken = token
                 });
             }
+            else if (Thug2XbxSkaterCatalog.Read(profile, token) is { } underground)
+            {
+                if (id is null)
+                {
+                    foreach (var entry in underground.FixedSkaters)
+                    {
+                        invocation.Output.WriteLine($"{entry.Id}\t{entry.DisplayName}");
+                    }
+                    return 0;
+                }
+                var skater = underground.FindFixedSkater(id)
+                    ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", id));
+                var source = new FileSystemAssetSource(underground.PhysicalSource);
+                Write(new MeshImportRequest
+                {
+                    Source = source,
+                    FileName = source.EntryName,
+                    OutputStem = skater.Id,
+                    SourceKind = ModelSourceKind.XbxScene,
+                    Thug2Skater = new(underground, skater),
+                    CancellationToken = token
+                });
+            }
             else
             {
                 ExportThps3Ps2(profile, id, invocation.Output, Write, token);
@@ -112,7 +135,7 @@ internal static class SkaterMeshCommand
         }
 
         void Write(MeshImportRequest request) =>
-            MeshExportCliOptions.ExportRequest(request, destination, selected, blender, token, exportStem: request.Thps4PcSkater?.Id, onPublished: result =>
+            MeshExportCliOptions.ExportRequest(request, destination, selected, blender, token, exportStem: request.Thps4PcSkater?.Id ?? request.Thug2Skater?.Profile.Id, onPublished: result =>
             {
                 foreach (var path in result.OutputPaths) invocation.Output.WriteLine(path);
                 foreach (var warning in result.Warnings) invocation.Error.WriteLine(warning);

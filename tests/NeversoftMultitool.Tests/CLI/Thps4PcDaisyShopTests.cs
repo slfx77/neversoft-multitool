@@ -26,7 +26,7 @@ public sealed class Thps4PcDaisyShopTests(TestPaths paths)
         Assert.NotNull(daisy.BodyShape);
         Assert.Equal(.95f, daisy.BodyShape.ObjectScale);
         var model = Thps4PcSkaterModel.Load(daisy, token);
-        Assert.True(Thps4PcSkaterSceneAdapter.TryAdapt(model, daisy.Id, out var scene, out var reason, token), reason);
+        Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(model, daisy.Id, out var scene, out var reason, token), reason);
         Assert.Equal(50, Assert.Single(scene.Skins).JointNodeIndices.Count);
         var evaluator = ScenePoseEvaluator.CreateRetainingSourceMaterials(scene, token);
         var pose = evaluator.CreateWorkspace(0, token);

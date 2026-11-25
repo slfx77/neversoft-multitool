@@ -73,6 +73,39 @@ internal static class XbxGeometryWriter
         }
     }
 
+    /// <summary>Appends an explicitly validated skin part to an existing rig with its own materials and texture bank.</summary>
+    /// <remarks>The caller owns publication; a rejected part can leave this unpublished document partially populated.</remarks>
+    internal static void AppendExplicitSkinPart(ModelDocument document, ParsedXbxScene scene,
+        MeshChecksumTextureResolver textureProvider, string prefix, int skeletonIndex, Ps2Skeleton sourceSkeleton,
+        Matrix4x4[]? inverseBindMatrices, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if ((uint)skeletonIndex >= (uint)document.Skeletons.Count ||
+            !CanEmitExplicitSkin(scene, sourceSkeleton, 1f))
+        {
+            throw new InvalidDataException($"The skin part '{prefix}' does not bind to the selected skeleton.");
+        }
+        var rig = document.Skeletons[skeletonIndex];
+        if (rig.Bones.Count < sourceSkeleton.Bones.Length ||
+            rig.Bones.Take(sourceSkeleton.Bones.Length).Where((bone, index) => bone.NativeChecksum != sourceSkeleton.Bones[index].NameChecksum).Any() ||
+            inverseBindMatrices is not null && inverseBindMatrices.Length != rig.Bones.Count)
+        {
+            throw new InvalidDataException($"The skin part '{prefix}' does not address the document's selected rig.");
+        }
+
+        var firstMesh = document.Meshes.Count;
+        var previousTriangles = document.TriangleCount;
+        var materialStart = MeshModelParser.AppendXbxMaterials(document, scene, prefix);
+        AppendGeometry(document, scene, textureProvider, 1f, skeletonIndex, materialStart, prefix, null, prefix,
+            inverseBindMatrices);
+        token.ThrowIfCancellationRequested();
+        if (document.TriangleCount == previousTriangles ||
+            document.Meshes.Skip(firstMesh).SelectMany(mesh => mesh.Primitives).Any(primitive => primitive.Skin is null))
+        {
+            throw new InvalidDataException($"The skin part '{prefix}' did not bind every emitted triangle to the selected rig.");
+        }
+    }
+
     private static void AppendGeometry(ModelDocument document, ParsedXbxScene scene,
         MeshChecksumTextureResolver? textureProvider, float coordinateScale, int? skeletonIndex,
         int materialStartIndex, string prefix, NativeRenderMetadata? primitiveMetadata, string? textureNamePrefix,

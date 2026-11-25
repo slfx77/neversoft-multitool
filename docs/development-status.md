@@ -78,7 +78,9 @@ Keep `DJ_scripts.prx` beside `DJscn.prx` in an Xbox install. Downhill Jam’s le
 
 Run `cas profiles "<game folder>"` to list the 18 original character-select entries in menu order. They include 16 named skaters, Custom Skater and the Secret Skaters chooser. Use `cas profiles "<game folder>" --skater hawk` to inspect Tony's selected body, board, deck graphic and griptape. On Xbox you can also open `data/pre/qb_scripts.prx` directly.
 
-From the Windows game's `Data` directory, this example writes a Blender file containing Tony Hawk's body and the pedestrian idle as an editable action.
+Use `mesh skater "<game folder>"` to list the fixed outfits and their IDs. For example, `mesh skater "<game folder>" hawk --format both -o "<output>"` exports Tony, his board, the selected deck and grip, and the shop's standing idle. Blender and GLB are written independently from the assembled model. The Models gallery and `generate-actor-thumbnails` use the same roster. The frontend hides the board during the standing idle.
+
+For a single skin and clip, run the following command from the Windows game's `Data` directory. It writes a Blender file containing Tony Hawk's body and the pedestrian idle as an editable action.
 
 ```powershell
 NeversoftMultitool ska "anims/Ped_M_Idles/Ped_M_Idle1.ska.xbx" --skin "models/Skater_Pro/Skater_Hawk.skin.xbx" --ske "skeletons/THPS6_Human.ske.xbx" --format blend -o "output"

@@ -31,7 +31,7 @@ public sealed class Thps4PcCaballeroShopTests(TestPaths paths)
         Assert.NotNull(roster);
         var entry = Assert.Single(roster.Entries, row => row.Id == "caballero");
         var model = Thps4PcSkaterModel.Load(entry, token);
-        Assert.True(Thps4PcSkaterSceneAdapter.TryAdapt(model, entry.Id, out var scene, out var reason, token), reason);
+        Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(model, entry.Id, out var scene, out var reason, token), reason);
 
         Assert.Equal(JointCounts, scene.Skins.Select(skin => skin.JointNodeIndices.Count));
         Assert.Empty(scene.Skins[0].JointNodeIndices.Intersect(scene.Skins[1].JointNodeIndices));
@@ -46,7 +46,7 @@ public sealed class Thps4PcCaballeroShopTests(TestPaths paths)
         evaluator.EvaluateClip(pose, 0, 0f, token);
         var bounds = ScenePoseBounds.Measure(pose, token);
         Assert.NotNull(bounds);
-        Assert.True(Thps4PcSkaterPortrait.TryFrame(pose, bounds, 1f, out var portrait, token));
+        Assert.True(XbxShopSkaterPortrait.TryFrame(pose, bounds, 1f, out var portrait, token));
         Assert.InRange(portrait.Lens.VerticalExtent, .01f, (bounds.Maximum.Y - bounds.Minimum.Y) / 2);
         var guitar = pose.Instances.Select((instance, index) => (instance, index))
             .Where(pair => pair.instance.SkinIndex == 1)

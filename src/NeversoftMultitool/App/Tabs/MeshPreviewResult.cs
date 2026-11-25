@@ -26,7 +26,7 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// <summary>Identifies a skater paired with its verified PlayStation character-select clip.</summary>
     public bool HasPsxCharacterSelectPose { get; init; }
 
-    internal bool HasShopIdle => SharedScene is { } scene && Thps4PcSkaterSceneAdapter.UsesNativeRoute(scene);
+    internal bool HasShopIdle => SharedScene is { } scene && XbxShopSkaterSceneAdapter.UsesNativeRoute(scene);
     internal bool HasRosterPose => HasPsxCharacterSelectPose || HasShopIdle;
 
     internal bool CanCaptureRosterPose(Slfx77.Multitool.Core.Models.ModelDocument scene, SceneCaptureState state) =>

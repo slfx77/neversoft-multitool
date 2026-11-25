@@ -62,7 +62,7 @@ public sealed class Thps4PcEddieShopTests(TestPaths paths)
         Assert.Equal(new Vector3(.8f, .8f, 1f), eddie.BodyShape.BoneScales[0x9F73267F]); // right_hip
 
         var model = Thps4PcSkaterModel.Load(eddie, token);
-        Assert.True(Thps4PcSkaterSceneAdapter.TryAdapt(model, eddie.Id, out var scene, out var reason, token), reason);
+        Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(model, eddie.Id, out var scene, out var reason, token), reason);
         Assert.Equal("Idle_Eddie", Assert.Single(scene.Animations).Name);
         foreach (var (material, imageFile) in BoardArtwork)
         {

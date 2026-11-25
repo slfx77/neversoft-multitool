@@ -164,6 +164,11 @@ internal static class MeshConverterTabFileScanner
         foreach (var row in Thps3SkaterRows.ScanFolder(buckets.SkaterRosters, inputDir, sourceOwner, ct))
             results.Add(row);
 
+        foreach (var row in Thug2XbxSkaterRows.Scan(buckets.Thug2Profiles.Concat(buckets.Thug2ScriptPackages), inputDir, ct))
+        {
+            results.Add(row);
+        }
+
         foreach (var path in buckets.ZodiacArchives)
         {
             foreach (var member in ZodiacLevelCatalog.ReadFolderArchive(path, sourceOwner, ct))
@@ -453,6 +458,12 @@ internal static class MeshConverterTabFileScanner
         ThpsPsxLevelRows.ApplyDisc(backend, list, ct);
         ThpsPsxSkaterRows.ApplyDisc(backend, list, ct);
         list.AddRange(parkRows);
+        if (Thug2XbxSkaterRows.IsPackage(archivePath) &&
+            Thug2XbxSkaterCatalog.ReadArchive(backend, ct, out var packedProfile) is { } underground && packedProfile is not null)
+        {
+            list.AddRange(underground.FixedSkaters.Select(actor => Thug2XbxSkaterRows.Create(underground, actor,
+                underground.DataDirectory, packedProfile)));
+        }
         if (skaterProfile is not null)
             list.AddRange(Thps3SkaterRows.Read(skaterProfile, skaterProfile.EntryName, ct));
         var pieces = list.Where(row => row.IsNdsGeometry && row.Source is ArchiveAssetSource)
@@ -708,6 +719,11 @@ internal static class MeshConverterTabFileScanner
             if (fileName.Equals("qb_scripts.prx", StringComparison.OrdinalIgnoreCase))
             {
                 buckets.Thug2ScriptPackages.Add(file);
+                continue;
+            }
+            if (Thug2XbxSkaterRows.IsLooseProfile(file, fileName))
+            {
+                buckets.Thug2Profiles.Add(file);
                 continue;
             }
             if (ThugPs2LevelRows.IsDiscPath(file))
@@ -1494,6 +1510,7 @@ internal static class MeshConverterTabFileScanner
         public List<Thps3SkaterRows.Candidate> SkaterRosters { get; } = [];
         public List<string> PsxExecutables { get; } = [];
         public List<string> ThugPs2Wads { get; } = [];
+        public List<string> Thug2Profiles { get; } = [];
         public List<string> Thug2ScriptPackages { get; } = [];
         public List<string> Thps3Ps2ParkSources { get; } = [];
         public List<string> NdsGeometryFiles { get; } = [];

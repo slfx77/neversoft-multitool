@@ -100,7 +100,7 @@ internal static class MeshConverterTabFileConverter
         cancellationToken.ThrowIfCancellationRequested();
         if (skaterPngOnly)
         {
-            preferNative = entry.Thps4PcSkater is not null || entry.PsxSkater is not null ||
+            preferNative = entry.IsShopSkater || entry.PsxSkater is not null ||
                 MeshGuiRenderPolicy.IsSkaterPngCandidate(document, entry.FileName, entry.IsThps3Skater);
         }
         var groups = document.VisibilityGroups.ToArray();
@@ -249,6 +249,7 @@ internal static class MeshConverterTabFileConverter
             Source = entry.IsThps3Skater ? entry.Source : preparationSource ?? entry.Source,
             Thps3SkaterId = entry.Thps3SkaterId,
             Thps4PcSkater = entry.Thps4PcSkater,
+            Thug2Skater = entry.Thug2Skater,
             PsxSkater = entry.PsxSkater,
             ThpsPsxLevel = entry.ThpsPsxLevel,
             Thps3SourceRead = thps3SourceRead,
@@ -277,7 +278,10 @@ internal static class MeshConverterTabFileConverter
 
     private static ModelSourceKind GetSourceKind(MeshFileEntry entry)
     {
-        if (entry.Thps4PcSkater is not null) return ModelSourceKind.XbxScene;
+        if (entry.IsShopSkater)
+        {
+            return ModelSourceKind.XbxScene;
+        }
 
         if (entry.IsCol)
         {
