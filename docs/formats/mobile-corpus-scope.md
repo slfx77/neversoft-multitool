@@ -44,3 +44,66 @@ For accepted samples, retain original package names, source locations, manifest 
 Flag unreadable packages for review rather than treating failed extraction as an empty game. ZIP/JAR expansion exposes files for investigation; it does not decode proprietary resources or demonstrate that a package runs. Native J2ME resources, N-Gage files, and Zodiac databases require separate format investigation before asset decoder support is claimed.
 
 Existing Pro Skater 4 readers may be useful when Disney is investigated. The repository currently documents [PRE/PRX archives, textures, meshes, collision, and scripts](../../README.md) for Tony Hawk builds, but this pass found no Disney-specific support documentation or tests. Partial compatibility remains unverified until Disney samples are checked against the relevant readers.
+
+## Rehearsing the historical mobile tests on Linux
+
+The default suite uses the curated catalog, including its per-package Project 8 and Proving Ground goldens. Three archive tests retain expectations for the original 197 readable JARs and two damaged JARs. Two opt-in tests cover all eleven historical THAW packages and the alternate Downhill Jam soundtrack. Run these five in a second test host. The archived importer at `ca8cffb3` generates their original directory layout from the supplied collection.
+
+Use Bash, Python 3 and the .NET 10 SDK. Set `nmt` to a clean checkout with its portable Release tests already built, the curated `Sample/Builds` available and its sibling `Media` accessible. Set `originals` to the original collection directory (the folder named `96x65pixels_j2me` in the preservation backup). The importer needs NuGet access or a populated cache on first use.
+
+The default suite also uses local originals in `tests/TestData` and their preserved comparison files under `tests/NeversoftMultitool.Tests/GoldenFiles/{Archives/Wad,Psx,Rle}`. Historical build names resolve through the private `../CorpusTool/profiles/NeversoftMultitool.json`. If that profile is stored elsewhere, set `NEVERSOFT_CORPUS_PROFILE` to its readable path.
+
+```bash
+set -euo pipefail
+nmt=$(pwd -P)
+originals=/path/to/96x65pixels_j2me
+scratch=$(mktemp -d)
+legacy="$scratch/historical"
+bin="$nmt/tests/NeversoftMultitool.Tests/bin/Release/net10.0"
+mkdir -p "$scratch/tool" "$legacy/runner" "$legacy/TestOutput"
+profile=${NEVERSOFT_CORPUS_PROFILE:-"$nmt/../CorpusTool/profiles/NeversoftMultitool.json"}
+if [[ -r "$profile" ]]; then export NEVERSOFT_CORPUS_PROFILE="$profile"; fi
+git -C "$nmt" archive ca8cffb3 -- src tools/corpus/SampleGenerator Directory.Build.props Directory.Build.rsp |
+  tar -x -C "$scratch/tool"
+DOTNET_PROCESSOR_COUNT=1 dotnet run -c Release --project "$scratch/tool/tools/corpus/SampleGenerator" \
+  -p:TargetFrameworks=net10.0 -p:RuntimeIdentifiers=linux-x64 -p:RunAnalyzers=false \
+  -p:EnableWindowsTargeting=true -p:UseSharedCompilation=false -p:NuGetAudit=false -- \
+  --mobile-root "$originals" --research-root "$scratch/cache" --sample-root "$legacy/Sample/Builds"
+```
+
+The importer should report 199 imported packages (197 JARs, one N-Gage and one Zodiac) and two quarantined packages. To share the non-mobile builds, link the directories that the curated catalog does not own. The test host locates fixtures relative to its assembly, so put a copy of the test DLL in the temporary tree alongside links to its dependencies and the committed goldens.
+
+```bash
+python3 - "$nmt/Sample/Builds" "$legacy/Sample/Builds" <<'PY'
+import json, sys
+from pathlib import Path
+live, legacy = (Path(p).resolve(strict=True) for p in sys.argv[1:])
+rows = json.loads((live / "mobile-catalog.json").read_text(encoding="utf-8-sig"))["variants"]
+mobile = {row.get("outputPath") for row in rows}
+for build in live.iterdir():
+    if build.is_dir() and build.name not in mobile:
+        (legacy / build.name).symlink_to(build, target_is_directory=True)
+PY
+ln -s "$nmt/tests" "$legacy/tests"
+for item in "$bin"/*; do
+  case ${item##*/} in TestOutput|TestResults|NeversoftMultitool.Tests.dll) continue;; esac
+  ln -s "$item" "$legacy/runner/"
+done
+cp "$bin/NeversoftMultitool.Tests.dll" "$legacy/runner/"
+
+historical_defaults=(
+  '*MobileArchiveCorpusTests.ImportedJars_EveryMemberMatchesPreservedContents'
+  '*MobileArchiveCorpusTests.Project8AndProvingGround_AllNestedBundlesReadWithExactNamesAndBytes'
+  '*MobileArchiveCorpusTests.DamagedJars_CannotBeFullyReadThroughSharedBackend'
+)
+historical_explicit=(
+  '*JamdatArchiveTests.ImportedThawCorpus_ContainsTwoValidatedBundleFamilies'
+  '*MobileAudioCorpusTests.Mp3_DownhillJamAlternateSoundtrackMatchesReferencePcm'
+)
+dotnet "$bin/NeversoftMultitool.Tests.dll" --filter-not-method "${historical_defaults[@]}"
+dotnet "$legacy/runner/NeversoftMultitool.Tests.dll" --explicit on \
+  --filter-method "${historical_defaults[@]}" "${historical_explicit[@]}"
+rm -r -- "$scratch"
+```
+
+Record both host results. The historical run should report five passes and zero skips. Separate opt-in corpus sweeps have their own fixture requirements.
