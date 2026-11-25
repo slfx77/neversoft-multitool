@@ -43,8 +43,8 @@ internal static class MeshNativePreviewPreparation
                 };
             }
         }
-        if (entry.Thps4PcSkater is not null && MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } shopIdentity &&
-            Thps4PcSkaterSceneAdapter.TryAdapt(document, shopIdentity, out var shopScene, out unsupportedReason, cancellationToken))
+        if (entry.IsShopSkater && MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } shopIdentity &&
+            XbxShopSkaterSceneAdapter.TryAdapt(document, shopIdentity, out var shopScene, out unsupportedReason, cancellationToken))
         {
             return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.FormatDisplay)
             {

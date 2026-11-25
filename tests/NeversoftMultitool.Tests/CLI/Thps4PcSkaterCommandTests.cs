@@ -98,7 +98,7 @@ public sealed class Thps4PcSkaterCommandTests(TestPaths paths)
         Assert.Equal("jangoB01img.dat", Path.GetFileName(entry.DeckImagePath), ignoreCase: true);
         Assert.Equal(HoverDeck, entry.DeckTextureChecksum);
         var model = Thps4PcSkaterModel.Load(entry, token);
-        Assert.True(Thps4PcSkaterSceneAdapter.TryAdapt(model, entry.Id, out var scene, out var reason, token), reason);
+        Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(model, entry.Id, out var scene, out var reason, token), reason);
         Assert.Equal(50, Assert.Single(scene.Skins).JointNodeIndices.Count);
         Assert.Equal(model.Meshes.Count, scene.Meshes.Count);
         Assert.Equal(model.Materials.Count, scene.Materials.Count);
@@ -121,12 +121,12 @@ public sealed class Thps4PcSkaterCommandTests(TestPaths paths)
         // Only the shop clip is mirrored. The retail helmet point stays in its original bind space.
         var crown = Vector3.Transform(new Vector3(-1.9375f, 76.375f, -0.1875f), pose.GetSkinMatrices(0).Span[5]);
         Assert.InRange(Vector3.Distance(crown, new(-3.233798f, 72.560486f, 4.549708f)), 0f, .005f);
-        var azimuth = Thps4PcSkaterPortrait.FacingAzimuth(pose);
+        var azimuth = XbxShopSkaterPortrait.FacingAzimuth(pose);
         Assert.NotNull(azimuth);
         Assert.InRange(azimuth.Value, -86f, -85.9f);
         var bounds = ScenePoseBounds.Measure(pose, token);
         Assert.NotNull(bounds);
-        Assert.True(Thps4PcSkaterPortrait.TryFrame(pose, bounds, 1f, out var portrait, token));
+        Assert.True(XbxShopSkaterPortrait.TryFrame(pose, bounds, 1f, out var portrait, token));
         var faceForward = new Vector3(.069180f, -.192584f, .978839f);
         Assert.True(Vector3.Dot(-portrait.Pose.Forward, faceForward) > .85f);
         var clip = Vector4.Transform(new Vector4(crown, 1), portrait.ViewProjection);

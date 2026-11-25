@@ -219,7 +219,8 @@ public static class MeshRenderCommand
             if (!IsValidSkaterId(id))
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.InvalidSkaterId"), nameof(options));
             hasInstallRoster = SkaterMeshCommand.FindPlayStationRoster(options.Input) is not null ||
-                Thps4PcSkaterCatalog.FindProfilePath(options.Input) is not null;
+                Thps4PcSkaterCatalog.FindProfilePath(options.Input) is not null ||
+                Thug2XbxSkaterCatalog.Read(options.Input) is not null;
             if (hasInstallRoster && (options.EntryPath is not null || options.AnimationPath is not null))
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.PsxSkaterOwnsPose"), nameof(options));
             hasInstallRoster |= options.EntryPath is null && Thps3SkaterInstall.FindRosterPath(options.Input) is not null;

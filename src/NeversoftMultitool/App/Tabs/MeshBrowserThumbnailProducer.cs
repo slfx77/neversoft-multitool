@@ -158,7 +158,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             var staticPsxCandidate = entry.IsPsx && !entry.IsLevelContent && !entry.IsAnimatableCharacter;
             var gbaCandidate = entry.IsGbaLevel || entry.IsGbaModel && !entry.IsLevelContent;
             var isDffModel = entry.IsRwDff || entry.IsThps3Skater;
-            if (entry.Thps4PcSkater is null && !isDffModel && !staticPsxCandidate && !PsxSkaterPreview.IsCandidate(entry) && !gbaCandidate && !entry.IsNdsLevel &&
+            if (!entry.IsShopSkater && !isDffModel && !staticPsxCandidate && !PsxSkaterPreview.IsCandidate(entry) && !gbaCandidate && !entry.IsNdsLevel &&
                 (entry.Format is not ("DDM" or "DDM (placed)") || entry.IsAnimatableCharacter))
             {
                 return Diagnostic(DocumentText.Resource("Models.Thumbnail.UnsupportedFormat"));
@@ -237,7 +237,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     double? clipTime = isSkaterIdle ? DffPs2SkinSceneAdapter.SkaterIdleThumbnailSeconds : null;
                     if (prepared.HasShopIdle)
                     {
-                        framePortrait = Thps4PcSkaterPortrait.TryFrame;
+                        framePortrait = XbxShopSkaterPortrait.TryFrame;
                         clipTime = 0;
                     }
                     if (prepared.HasPsxCharacterSelectPose)

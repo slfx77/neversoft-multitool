@@ -126,7 +126,7 @@ internal static class MeshNativePngRenderer
         presentation.Update(pose, presentation.RequiresCamera
             ? new CameraFrame(source.State.Camera, source.State.Lens, 1) : null, cancellationToken);
         var skater = source.GbaPortrait is not null || source.HasPsxCharacterSelectPose ||
-            Thps4PcSkaterSceneAdapter.UsesNativeRoute(source.Document) ||
+            XbxShopSkaterSceneAdapter.UsesNativeRoute(source.Document) ||
             DffPs2SkinSceneAdapter.UsesNativeRoute(source.Document);
         var views = MeshGuiRenderPolicy.ResolvePngViews(objectReview, azimuth, elevation,
             skater ? pose : null, source.GbaPortrait);
