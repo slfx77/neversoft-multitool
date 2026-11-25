@@ -19,13 +19,21 @@ internal static class NativeRenderMetadataJson
                 result["id"] = skater.Id;
                 result["body"] = skater.BodyName;
                 result["board"] = skater.BoardName;
+                if (skater.Clothing != null)
+                {
+                    foreach (var (slot, fileName) in skater.Clothing)
+                        result[slot] = fileName;
+                }
                 result["skeleton"] = skater.SkeletonName;
                 result["defaultPose"] = skater.DefaultPoseName;
                 result["idleName"] = skater.IdleName;
                 result["idleSource"] = skater.IdleSourceName;
                 result["idleDurationSeconds"] = skater.IdleDurationSeconds;
-                result["deckImage"] = skater.DeckImageName;
-                result["deckTextureChecksum"] = skater.DeckTextureChecksum;
+                if (skater.DeckImageName is { } deck)
+                {
+                    result["deckImage"] = deck;
+                    result["deckTextureChecksum"] = skater.DeckTextureChecksum;
+                }
                 if (skater.GriptapeImageName is { } griptape)
                 {
                     result["griptapeImage"] = griptape;

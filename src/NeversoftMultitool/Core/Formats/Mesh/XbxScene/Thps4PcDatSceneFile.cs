@@ -52,7 +52,15 @@ public static class Thps4PcDatSceneFile
         return Parse(File.ReadAllBytes(filePath));
     }
 
-    public static XbxScene Parse(byte[] data)
+    internal static XbxScene Parse(string meshPath, Thps4PcCasOutfit outfit, string casPath, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        return Parse(File.ReadAllBytes(meshPath), outfit.Bind(casPath), token);
+    }
+
+    public static XbxScene Parse(byte[] data) => Parse(data, null, default);
+
+    private static XbxScene Parse(byte[] data, Thps4PcCasBinding? removals, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(data);
         var reader = new Reader(data);
@@ -88,7 +96,8 @@ public static class Thps4PcDatSceneFile
         var sectorsByBone = new Dictionary<int, uint>();
         for (var i = 0; i < sectors.Length; i++)
         {
-            var sector = ReadSector(reader, i, materialChecksums);
+            token.ThrowIfCancellationRequested();
+            var sector = ReadSector(reader, i, materialChecksums, removals, token);
             sectors[i] = sector;
             if (!sectorChecksums.Add(sector.Checksum))
             {
@@ -105,6 +114,7 @@ public static class Thps4PcDatSceneFile
 
         var links = ReadHierarchy(reader, sectorsByBone);
         reader.RequireEnd("THPS4 PC scene hierarchy");
+        removals?.Complete();
 
         return new XbxScene
         {
@@ -269,7 +279,9 @@ public static class Thps4PcDatSceneFile
     private static XbxSector ReadSector(
         Reader reader,
         int sectorIndex,
-        HashSet<uint> materialChecksums)
+        HashSet<uint> materialChecksums,
+        Thps4PcCasBinding? removals,
+        CancellationToken token)
     {
         var label = $"sector {sectorIndex}";
         var checksum = reader.ReadUInt32($"{label} checksum");
@@ -414,6 +426,7 @@ public static class Thps4PcDatSceneFile
         var meshes = new XbxMesh[meshCount];
         for (var meshIndex = 0; meshIndex < meshes.Length; meshIndex++)
         {
+            token.ThrowIfCancellationRequested();
             var meshFlags = reader.ReadUInt32($"{label} mesh {meshIndex} flags");
             var materialChecksum = reader.ReadUInt32($"{label} mesh {meshIndex} material checksum");
             if (!materialChecksums.Contains(materialChecksum))
@@ -437,6 +450,7 @@ public static class Thps4PcDatSceneFile
                 }
             }
 
+            if (removals != null) sourceIndices = removals.Apply((uint)meshIndex, sourceIndices, token);
             var (meshVertices, meshIndices) = CompactVertexPool(vertices, sourceIndices);
             meshes[meshIndex] = new XbxMesh
             {

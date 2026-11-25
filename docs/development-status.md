@@ -32,7 +32,9 @@ Open the folder containing `Skate4.exe` in Models and select **Jango Fett** to s
 
 From the CLI, `mesh skater "<game folder>"` lists supported shop appearances. Export Jango with `mesh skater "<game folder>" jango --format blend -o "<output>"` or select `--format glb`. On Windows, `generate-actor-thumbnails "<game folder>" -o "<portraits>"` writes the gallery portrait and `mesh-render "<game folder>" --skater jango -o "<renders>"` renders the full actor.
 
-Select **Eddie** in Models or use the roster ID `eddie` in the same commands. Eddie uses the Default board with his own deck artwork and Generic 9 griptape. His skin follows the game's per-joint proportions, and the assembled actor and board use the shop's 1.2× scale. Daisy is available as an individual skin with the command below. Her shop outfit still requires clothing assembly and polygon removal.
+Select **Eddie** in Models or use the roster ID `eddie` in the same commands. Eddie uses the Default board with his own deck artwork and Generic 9 griptape. His skin follows the game's per-joint proportions, and the assembled actor and board use the shop's 1.2× scale.
+
+Select **Daisy** in Models or use her original roster ID, `jenna`. Her shop outfit includes the tube top, shorts, high heels and Banana board. The shorts hide the underlying body triangles specified by the game. The shop enables her shoes and uses several idle sequences. The gallery uses `Idle_JennaPose1`, one of the standalone poses in that sequence.
 
 ## THPS4 Windows skinned animation export
 
