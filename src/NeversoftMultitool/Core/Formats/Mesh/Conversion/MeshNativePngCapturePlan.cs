@@ -19,6 +19,7 @@ internal static class MeshNativePngCapturePlan
     /// <param name="frameCount">The number of sampled poses sharing this camera. The opening pose is already current.</param>
     /// <param name="sampleFrame">Updates both workspaces in place for each subsequent frame of an animation.</param>
     /// <param name="bodyFocus">Optional single-pose subject for the automatic skater view. All geometry still contributes depth.</param>
+    /// <param name="parkFocus">Optional world-space course bounds for fitting the requested view. All non-sky geometry contributes depth.</param>
     /// <returns>A tight camera/canvas, or null when no referenced geometry exists or both spans are below 0.001.</returns>
     /// <exception cref="ArgumentException">An argument is null or an angle/size is invalid.</exception>
     /// <exception cref="InvalidOperationException">The pose or presentation is unmatched, unpublished, stale or changes during measurement.</exception>
@@ -31,7 +32,7 @@ internal static class MeshNativePngCapturePlan
     internal static MeshNativePngCapturePlanResult? Create(ScenePoseWorkspace pose,
         ScenePresentationWorkspace presentation, int longEdge, float azimuthDegrees, float elevationDegrees,
         CancellationToken cancellationToken = default, int frameCount = 1, Action<int>? sampleFrame = null,
-        PsxSkaterBodyFocus? bodyFocus = null)
+        PsxSkaterBodyFocus? bodyFocus = null, Bounds3? parkFocus = null)
     {
         ArgumentNullException.ThrowIfNull(pose);
         ArgumentNullException.ThrowIfNull(presentation);
@@ -92,7 +93,8 @@ internal static class MeshNativePngCapturePlan
         {
             return null;
         }
-        var span = bounds.Maximum - bounds.Minimum;
+        var frameBounds = parkFocus is null ? bounds : ProjectParkFocus(parkFocus, bounds, right, up);
+        var span = frameBounds.Maximum - frameBounds.Minimum;
         RequireFinite(span);
         if (span.X < .001f && span.Y < .001f)
         {
@@ -115,8 +117,8 @@ internal static class MeshNativePngCapturePlan
         var verticalHalfExtent = height / (double)pixelsPerUnit;
         var depthPadding = Math.Max(1d, Math.Max(span.Z, Math.Abs((double)bounds.Maximum.Z) * .0001));
         var eye = Unproject(right, up, outward,
-            ((double)bounds.Minimum.X + bounds.Maximum.X) / 2,
-            -((double)bounds.Minimum.Y + bounds.Maximum.Y) / 2,
+            ((double)frameBounds.Minimum.X + frameBounds.Maximum.X) / 2,
+            -((double)frameBounds.Minimum.Y + frameBounds.Maximum.Y) / 2,
             bounds.Maximum.Z + depthPadding);
         var cameraPose = CameraPose.FromBasis(eye, -outward, right, up);
         var provisional = new CameraFrame(cameraPose,
@@ -177,6 +179,35 @@ internal static class MeshNativePngCapturePlan
             throw new ArithmeticException("The native PNG projected aspect cannot be represented by the CPU dimension policy.");
         }
         return Math.Max(1, (int)scaled);
+    }
+
+    /// <summary>Fits the course in the requested view while keeping the original scene's full depth interval.</summary>
+    /// <param name="course">Prepared world-space bounds of the playable course.</param>
+    /// <param name="scene">Projected bounds of all visible non-sky indexed geometry.</param>
+    /// <param name="right">Requested screen-right basis.</param>
+    /// <param name="up">Requested screen-up basis; projected PNG bounds use screen-down Y.</param>
+    /// <returns>The projected course rectangle and complete depth, or the original scene when the course projects to a point.</returns>
+    private static Bounds3 ProjectParkFocus(Bounds3 course, Bounds3 scene, Vector3 right, Vector3 up)
+    {
+        var minimum = new Vector3(float.PositiveInfinity, float.PositiveInfinity, scene.Minimum.Z);
+        var maximum = new Vector3(float.NegativeInfinity, float.NegativeInfinity, scene.Maximum.Z);
+        for (var corner = 0; corner < 8; corner++)
+        {
+            var position = new Vector3(
+                (corner & 1) == 0 ? course.Minimum.X : course.Maximum.X,
+                (corner & 2) == 0 ? course.Minimum.Y : course.Maximum.Y,
+                (corner & 4) == 0 ? course.Minimum.Z : course.Maximum.Z);
+            var x = Vector3.Dot(position, right);
+            var y = -Vector3.Dot(position, up);
+            minimum.X = MathF.Min(minimum.X, x);
+            minimum.Y = MathF.Min(minimum.Y, y);
+            maximum.X = MathF.Max(maximum.X, x);
+            maximum.Y = MathF.Max(maximum.Y, y);
+        }
+        RequireFinite(minimum);
+        RequireFinite(maximum);
+        return maximum.X - minimum.X < .001f && maximum.Y - minimum.Y < .001f
+            ? scene : new Bounds3(minimum, maximum);
     }
 
     /// <summary>Measures only visible indexed corners, using either the exact CPU rotation or an actual shared camera matrix.</summary>

@@ -949,7 +949,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     private static CameraNavigationState Frame(Bounds3 bounds, float aspect, MeshPreviewResult result)
     {
         var source = result.SourceDocument?.NativeSource;
-        var focus = result.OpeningSkaterBounds ?? (source as NdsLevelNativeSource)?.ParkBounds ?? bounds;
+        var focus = result.OpeningSkaterBounds ?? result.ParkFocus ?? (source as NdsLevelNativeSource)?.ParkBounds ?? bounds;
         var eye = result.OpeningSkaterCamera is { } opening ? -opening.Forward :
             source is GbaLevelNativeSource or GbaDhjCourseNativeSource or NdsLevelNativeSource ||
             result.SharedScene?.SourceFormat == Thug2XbxParkSceneAdapter.SourceFormat ? Vector3.One :

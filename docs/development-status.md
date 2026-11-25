@@ -70,6 +70,8 @@ Use `mesh level "<Game>" "The Triangle" --format glb -o "<output>"` to export th
 
 To render Downhill Jam as a PNG on Windows, run `mesh-render "<Xbox game folder>" --level "Downhill Jam" --azimuth 45 --elevation 32 -o "<output>"`. The command uses the gallery’s native park scene, including its terrain textures and camera-relative sky. In Levels, turning on collision shows the surfaces from the park’s original collision file. The renderer draws the prepared park materials. Reproducing the Xbox’s original multipass blending and draw order remains open.
 
+Keep `DJ_scripts.prx` beside `DJscn.prx` in an Xbox install. Downhill Jam’s level script identifies the water that resets the skater. The opening view frames the course and still draws the water. With the script absent, the camera includes the full park.
+
 ## Tony Hawk model previews on Windows
 
 For the US PlayStation release of THPS1, open the game folder containing `SLUS_008.60`. Models reads all 12 named outfits from the game, including Officer Dick and Private Carrera, and loads each skater's starting deck. Gallery portraits frame the face and shoulders at the opening character-select pose. The full-body view includes the board.

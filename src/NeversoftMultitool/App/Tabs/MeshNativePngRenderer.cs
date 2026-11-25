@@ -137,7 +137,7 @@ internal static class MeshNativePngRenderer
         {
             var view = views[index];
             plans[index] = (view, MeshNativePngCapturePlan.Create(pose, presentation, size,
-                view.Azimuth, view.Elevation, cancellationToken, bodyFocus: bodyFocus));
+                view.Azimuth, view.Elevation, cancellationToken, bodyFocus: bodyFocus, parkFocus: source.ParkFocus));
         }
         return plans;
     }
