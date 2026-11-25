@@ -129,7 +129,11 @@ public class MeshFileEntry : BaseFileEntry
     // True only when the scanner found a companion that the current parser can
     // assemble with this mesh. Unsupported formats remain false even if they
     // happen to use a similarly named sibling file.
-    internal bool HasSupportedLevelObjectCompanion { get; init; }
+    internal bool HasSupportedLevelObjectCompanion
+    {
+        get => field || Thps3Ps2Park?.Main.HasStartupObjectFiles == true;
+        init;
+    }
 
     /// <summary>
     ///     Scan-time content verdict for the manual Xbox/PC/GameCube skeleton

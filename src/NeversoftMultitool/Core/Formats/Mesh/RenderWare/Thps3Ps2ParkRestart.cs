@@ -57,7 +57,12 @@ public sealed record Thps3Ps2ParkRestart(string Name, uint NameChecksum, Vector3
         }
     }
 
-    internal static Thps3Ps2ParkRestart? ReadExpanded(Thps3Ps2LevelManifest.Resolved level, CancellationToken token)
+    internal static Thps3Ps2ParkRestart? ReadExpanded(Thps3Ps2LevelManifest.Resolved level, CancellationToken token) =>
+        Read(ReadExpandedScript(level, token), token);
+
+    /// <summary>Reads the one optional expanded node script for reuse by restart and prop consumers.</summary>
+    /// <exception cref="OperationCanceledException">The caller cancelled discovery or parsing.</exception>
+    internal static QbFile? ReadExpandedScript(Thps3Ps2LevelManifest.Resolved level, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         try
@@ -68,22 +73,46 @@ public sealed record Thps3Ps2ParkRestart(string Name, uint NameChecksum, Vector3
             {
                 return null;
             }
+            var source = FindExpandedNodeScript(pre, member, token);
+            var script = source is null ? null : ParseScript(source, token);
+            return script is { Tokens.Count: > 0 } && script.Tokens[^1].Type == QbTokenType.EndOfFile ? script : null;
+        }
+        catch (Exception failure) when (Thps3Ps2ParkCatalog.OptionalFailure(failure))
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Locates one exact node member across the selected installation's expanded PRE directories without parsing it.</summary>
+    /// <exception cref="OperationCanceledException">The caller cancelled discovery.</exception>
+    internal static FileSystemAssetSource? FindExpandedNodeScript(string preRoot, string nodeMemberPath, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        try
+        {
+            var directory = new DirectoryInfo(preRoot);
+            if (!Thps3Ps2ParkPaths.Same(directory.Name, "pre") ||
+                !Thps3Ps2ParkPaths.Same(directory.Parent?.Name, "SKATE3"))
+            {
+                return null;
+            }
             string? path = null;
-            foreach (var package in new DirectoryInfo(pre).EnumerateDirectories())
+            var packages = directory.EnumerateDirectories().ToArray();
+            foreach (var package in packages)
             {
                 token.ThrowIfCancellationRequested();
                 if ((package.Attributes & FileAttributes.ReparsePoint) != 0 ||
-                    FileSystemAssetSource.FindRelativeFile(package.FullName, member) is not { } candidate)
+                    FileSystemAssetSource.FindRelativeFile(package.FullName, nodeMemberPath) is not { } candidate)
                 {
                     continue;
                 }
-                if (path is not null)
+                if (path is not null || packages.Count(other => Thps3Ps2ParkPaths.Same(other.Name, package.Name)) != 1)
                 {
                     return null;
                 }
                 path = candidate;
             }
-            return path is null ? null : Read(ParseScript(new FileSystemAssetSource(path), token), token);
+            return path is null ? null : new FileSystemAssetSource(path);
         }
         catch (Exception failure) when (Thps3Ps2ParkCatalog.OptionalFailure(failure))
         {

@@ -41,6 +41,8 @@ public sealed class Thps3Ps2ParkCatalogTests(TestPaths paths)
             Assert.Equal(file.ClipDistances, original.ClipDistances);
             Assert.True(file.HasTextureDictionaries);
             Assert.True(original.HasTextureDictionaries);
+            Assert.Equal(i == 0, file.Main.HasStartupObjectFiles);
+            Assert.Equal(i == 0, original.Main.HasStartupObjectFiles);
             Assert.Null(file.Main.MemberPath);
             Assert.NotNull(file.AlternativeMain);
             Assert.Equal(original.Main.MemberPath, file.AlternativeMain.MemberPath, ignoreCase: true);
@@ -94,6 +96,8 @@ public sealed class Thps3Ps2ParkCatalogTests(TestPaths paths)
             var main = await Write("SKATE3/pre/FoundrySource/Levels/Foun/Foun.bsp", [4]);
             const string path = "Levels/Foun/Foun.bsp";
             var pre = await Write("SKATE3/pre/FoundryRuntime.pre", ScriptSourceScannerFixture.BuildPre((path, [1]), ("Levels/Foun/Foun.tex", [2])));
+            await Write("SKATE3/pre/FoundrySource/Levels/Foun/Foun.dff", [3]);
+            await Write("SKATE3/pre/FoundryNodes/Levels/Foun/Foun.qb", [4]);
             await Write("SKATE3/Levels/Editor/Foun.bsp", [1]);
             await Write("Other/SKATE3/Levels/Foun/Foun.bsp", [1]);
             var chosen = Assert.Single(Catalog.ReadLoose(manifest, out var count, token));
@@ -105,6 +109,8 @@ public sealed class Thps3Ps2ParkCatalogTests(TestPaths paths)
             Assert.Equal(editor, Catalog.FindDirectCounterpart(chosen.Main)?.OwnerPath);
             Assert.Equal(editor, Catalog.FindDirectCounterpart(chosen.AlternativeMain!)?.OwnerPath);
             Assert.True(chosen.HasTextureDictionaries);
+            Assert.False(chosen.Main.HasStartupObjectFiles);
+            Assert.True(chosen.AlternativeMain!.HasStartupObjectFiles);
             Assert.Null(chosen.Artwork);
             Assert.Equal(main, Assert.Single(Catalog.ReadLoose(main, token)).Main.OwnerPath);
             Assert.Equal(pre, Assert.Single(Catalog.ReadLoose(pre, token)).Main.OwnerPath);
@@ -112,6 +118,9 @@ public sealed class Thps3Ps2ParkCatalogTests(TestPaths paths)
             var remaining = Assert.Single(Catalog.ReadLoose(manifest, token));
             Assert.Equal(main, remaining.Main.OwnerPath);
             Assert.False(remaining.HasTextureDictionaries);
+            Assert.True(remaining.Main.HasStartupObjectFiles);
+            await Write("SKATE3/pre/SecondNodeOwner/Levels/Foun/Foun.qb", [5]);
+            Assert.False(Assert.Single(Catalog.ReadLoose(manifest, token)).Main.HasStartupObjectFiles);
         }
         finally
         {
