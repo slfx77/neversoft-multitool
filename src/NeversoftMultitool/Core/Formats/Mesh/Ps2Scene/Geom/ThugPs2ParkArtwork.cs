@@ -19,7 +19,7 @@ internal static class ThugPs2ParkArtwork
             throw new InvalidDataException("Expected a version 2 PS2 loading image.");
         var result = Ps2ImgV2File.Parse(bytes);
         if (!result.Success || result.Textures.Count != 1 || result.Textures[0].Pixels is not { } rgba)
-            throw new InvalidDataException(result.ErrorMessage ?? "Invalid Underground PS2 loading image.");
+            throw new InvalidDataException(result.ErrorMessage ?? "Invalid PS2 park loading image.");
         var image = result.Textures[0];
         return ImageThumbnailFitter.Fit(new DecodedImage(image.Width, image.Height, rgba), pixels, token);
     }

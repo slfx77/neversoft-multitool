@@ -6,7 +6,7 @@ using Park = NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom.ThugPs2ParkCatal
 
 namespace NeversoftMultitool;
 
-/// <summary>Joins the Underground PS2 games’ original park catalogs to the corresponding scanned GEOM occurrences.</summary>
+/// <summary>Matches named PS2 parks and their loading images to the geometry in the selected source.</summary>
 internal static class ThugPs2LevelRows
 {
     private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;

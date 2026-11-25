@@ -1633,6 +1633,30 @@ public sealed class MeshModelParser : IModelParser
             return thugComposed;
         }
 
+        if (request.Source is ArchiveAssetSource archived
+            && Thps4Ps2LevelSources.FromArchive(archived, request.CancellationToken) is { } packed)
+        {
+            var usePackedMain = true;
+            byte[]? explicitMain = null;
+            try
+            {
+                var path = MeshCompanionResolver.ResolveExplicitPath(request.TexturePath, request.OutputStem,
+                    Ps2TexExtensions, Ps2TexSubdirs);
+                if (path != null)
+                {
+                    usePackedMain = false;
+                    explicitMain = File.ReadAllBytes(path);
+                }
+            }
+            catch (Exception ex) when (Thps4Ps2LevelSources.IsInputFailure(ex)) { usePackedMain = false; }
+            var textures = packed.ReadPackedTextures(usePackedMain, request.CancellationToken);
+            BuildOptionalPs2TextureResolvers(usePackedMain ? textures.Main : explicitMain, scene, "THPS4 PS2 main",
+                request.CancellationToken, out var mainTextureProvider, out var mainTex0Resolver);
+            if (TryComposeThps4Ps2Level(request, scene, mainTextureProvider, mainTex0Resolver, packed, textures,
+                    out var packedDocument)) return packedDocument;
+            return BuildPs2GeomDocument(request.OutputStem, scene, mainTextureProvider, mainTex0Resolver, request.CancellationToken);
+        }
+
         MeshChecksumTextureResolver? textureProvider;
         Ps2Tex0ChecksumResolver? tex0Resolver;
         try
@@ -1676,7 +1700,8 @@ public sealed class MeshModelParser : IModelParser
                 scene,
                 textureProvider,
                 tex0Resolver,
-                composition,
+                Thps4Ps2LevelSources.FromLoose(composition, request.Source),
+                null,
                 out var composed))
         {
             return composed;
@@ -1833,7 +1858,8 @@ public sealed class MeshModelParser : IModelParser
         Ps2GeomScene levelScene,
         MeshChecksumTextureResolver? levelTextureProvider,
         Ps2Tex0ChecksumResolver? levelTex0Resolver,
-        Thps4Ps2LevelManifest.Resolved composition,
+        Thps4Ps2LevelSources composition,
+        Thps4Ps2LevelSources.Textures? packedTextures,
         out ModelDocument document)
     {
         document = null!;
@@ -1843,38 +1869,24 @@ public sealed class MeshModelParser : IModelParser
             Ps2GeomScene? skyScene = null;
             MeshChecksumTextureResolver? skyTextureProvider = null;
             Ps2Tex0ChecksumResolver? skyTex0Resolver = null;
-            if (composition.SkyScenePath != null)
+            if (composition.Sky is { } skySource)
             {
-                var skySource = new FileSystemAssetSource(composition.SkyScenePath);
                 skyScene = Ps2GeomFile.Parse(skySource.ReadBytes());
                 request.CancellationToken.ThrowIfCancellationRequested();
-                var skyTextureBytes = MeshCompanionResolver.ReadTextureCompanion(
-                    skySource,
-                    composition.ManifestEntry.SkyName!,
-                    Ps2TexExtensions,
-                    Ps2TexSubdirs,
-                    searchBuildTree: true);
-                skyTextureProvider = MeshCompanionResolver.BuildPs2TextureProvider(skyTextureBytes);
-                skyTex0Resolver = BuildPs2GeomTex0Resolver(skyTextureBytes);
+                (skyTextureProvider, skyTex0Resolver) = ReadLayerTextures(
+                    skySource, composition.Definition.SkyName!, skyScene, packedTextures?.Sky);
             }
 
             request.CancellationToken.ThrowIfCancellationRequested();
             Ps2GeomScene? shellScene = null;
             MeshChecksumTextureResolver? shellTextureProvider = null;
             Ps2Tex0ChecksumResolver? shellTex0Resolver = null;
-            if (composition.OuterShellScenePath != null)
+            if (composition.Shell is { } shellSource)
             {
-                var shellSource = new FileSystemAssetSource(composition.OuterShellScenePath);
                 shellScene = Ps2GeomFile.Parse(shellSource.ReadBytes());
                 request.CancellationToken.ThrowIfCancellationRequested();
-                var shellTextureBytes = MeshCompanionResolver.ReadTextureCompanion(
-                    shellSource,
-                    composition.ManifestEntry.OuterShellName!,
-                    Ps2TexExtensions,
-                    Ps2TexSubdirs,
-                    searchBuildTree: true);
-                shellTextureProvider = MeshCompanionResolver.BuildPs2TextureProvider(shellTextureBytes);
-                shellTex0Resolver = BuildPs2GeomTex0Resolver(shellTextureBytes);
+                (shellTextureProvider, shellTex0Resolver) = ReadLayerTextures(
+                    shellSource, composition.Definition.OuterShellName!, shellScene, packedTextures?.Shell);
             }
 
             // Build into a fresh document only after every optional GEOM has
@@ -1950,29 +1962,30 @@ public sealed class MeshModelParser : IModelParser
             }
 
             composed.NativeMetadata.Add(new Thps4Ps2LevelCompositionMetadata(
-                composition.ManifestEntry.StructureName,
-                Path.GetFileName(composition.LevelScenePath),
-                composition.SkyScenePath == null
-                    ? null
-                    : Path.GetFileName(composition.SkyScenePath),
-                composition.OuterShellScenePath == null
-                    ? null
-                    : Path.GetFileName(composition.OuterShellScenePath)));
+                composition.Definition.StructureName,
+                composition.Main.EntryName,
+                composition.Sky?.EntryName,
+                composition.Shell?.EntryName));
             document = composed;
             return true;
         }
-        catch (Exception ex) when (ex is InvalidDataException
-                                       or IOException
-                                       or UnauthorizedAccessException
-                                       or OverflowException
-                                       or ArgumentException
-                                       or FormatException
-                                       or InvalidOperationException
-                                       or KeyNotFoundException
-                                       or IndexOutOfRangeException
-                                       or NotSupportedException)
+        catch (Exception ex) when (Thps4Ps2LevelSources.IsInputFailure(ex))
         {
             return false;
+        }
+
+        (MeshChecksumTextureResolver?, Ps2Tex0ChecksumResolver?) ReadLayerTextures(
+            AssetSource source, string stem, Ps2GeomScene layer, byte[]? packedBytes)
+        {
+            if (packedTextures != null)
+            {
+                BuildOptionalPs2TextureResolvers(packedBytes, layer, "THPS4 PS2 " + stem, request.CancellationToken,
+                    out var provider, out var resolver);
+                return (provider, resolver);
+            }
+            var bytes = MeshCompanionResolver.ReadTextureCompanion(source, stem, Ps2TexExtensions, Ps2TexSubdirs,
+                searchBuildTree: true);
+            return (MeshCompanionResolver.BuildPs2TextureProvider(bytes), BuildPs2GeomTex0Resolver(bytes));
         }
     }
 

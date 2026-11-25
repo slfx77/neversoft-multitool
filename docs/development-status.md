@@ -14,6 +14,14 @@ Open the installed game folder to browse the parks named in `Game/data/scripts/L
 
 Run `mesh level "<install>"` for the names, geometry stems, and main scene filenames. Export College with `mesh level "<install>" College --format glb -o "<output>"`. Use `--format blend` for Blender. For the two Created Park layouts, select `sk4ed` or `sk4ed2`.
 
+## THPS4 PlayStation 2 parks
+
+Open the US game folder or `SKATE4.WAD` in Levels to see the 13 scenes defined in `SKATE4/Scripts/Levels.qb`, each with its original loading image. The two entries named Created Park have different geometry, skies and outer shells. Their scene identifiers, `sk4ed` and `sk4ed2`, distinguish them.
+
+Run `mesh level "<install>"` to list the parks. To export Alcatraz with its sky directly from the disc archive, run `mesh level "<install>/SKATE4.WAD" Alcatraz --format glb -o "<output>"`. Keep the matching `SKATE4.HED` beside the WAD.
+
+Motox uses Hoffman's sky geometry. Its own scene package omits the matching sky texture dictionary, so the archive preview and export show that sky untextured.
+
 ## THPS4 scripts
 
 For the retail PS2 and Windows releases, the Scripts browser and the `qb` command read the original random branches and numbered script lines. For example, run `qb "<PS2 install>/SKATE4/Scripts/skateshop.qb" -o "<output>"` and find `SkateshopAI` in the decompiled text. The Windows release keeps the corresponding script under `Game/data/scripts`. The browser can also open the PS2 script inside `SKATE4.WAD` under `pre/qb.pre`.
