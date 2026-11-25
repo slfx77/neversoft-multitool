@@ -62,6 +62,12 @@ Run `mesh level "<install>"` to list the available scenes. Use `mesh level "<ins
 
 Open the US retail install folder or its `DATAP.WAD` in Levels to browse the 15 parks from Training through Airport, each with ordinary and network geometry. The gallery uses the original loading image and both versions open with the sky named by the game. Run `mesh level "<install>"` to list the 30 scenes. Use `mesh level "<install>" "The Triangle" --format glb -o "<output>"` to export the ordinary park or select `SE2_net` for its network version. Keep `DATAP.HED` beside the WAD.
 
+## Underground 2 Windows and Xbox parks
+
+Use `mesh level "<Game>"` on the retail Windows game folder to list the 15 parks in menu order. Each has an ordinary and a network scene. The Levels gallery uses the park names and loading pictures from the game. On Xbox, the catalog reads the 15 ordinary parks when the scene packages have been extracted under `data/pre`.
+
+Use `mesh level "<Game>" "The Triangle" --format glb -o "<output>"` to export the ordinary park and its sky. On Windows, choose `SE2_net` for the network version.
+
 ## Tony Hawk model previews on Windows
 
 For the US PlayStation release of THPS1, open the game folder containing `SLUS_008.60`. Models reads all 12 named outfits from the game, including Officer Dick and Private Carrera, and loads each skater's starting deck. Gallery portraits frame the face and shoulders at the opening character-select pose. The full-body view includes the board.

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 /// <summary>
@@ -19,31 +17,6 @@ internal static class Thug2XbxLevelManifest
     [
         "TR", "BO", "BA", "BE", "AU", "NO", "ST", "SE",
         "SE2", "SC", "PH", "DJ", "LA", "CA", "AP"
-    ];
-
-    private static readonly BuildProfile[] BuildProfiles =
-    [
-        new(
-            Layout.XboxExtractedPre,
-            "thug2_xbox_final_extracted_pre",
-            40_602,
-            "573DE1EFBA93FC5A88EC34E25979745B77F2E62FE9FD4E6C7DD60A846042656F",
-            56_196,
-            "646DCAD2D372576BF363749178C71F3515B9FDE94ACEC220C8246E724D07AE17"),
-        new(
-            Layout.WindowsExtractedPre,
-            "thug2_windows_final_extracted_pre",
-            39_707,
-            "05FD27EB295BA535CF46CCA8CCF890C2388EF1FA4C7294DBC9F4703EEDE379D8",
-            55_991,
-            "687A49F5E2B0A6ED0DCEC13D3D17136DE983D174F0F69A692F15368B672B4CDC"),
-        new(
-            Layout.WindowsDirect,
-            "thug2_windows_final_direct",
-            40_644,
-            "3E684EF9220C88E727B4FD73D2BC9FC438085094B8384C19891C8376C45B3FF5",
-            56_287,
-            "E7AA225C4A85F64953519DCD27FECBDDBBD9E404809DB340E2C250A770F62295")
     ];
 
     /// <summary>
@@ -89,7 +62,11 @@ internal static class Thug2XbxLevelManifest
     internal static bool TryResolve(
         string scenePath,
         out Resolved? resolved,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        TryResolve(scenePath, null, out resolved, cancellationToken);
+
+    internal static bool TryResolve(string scenePath, Thug2XbxLevelScripts? scripts, out Resolved? resolved,
+        CancellationToken cancellationToken)
     {
         resolved = null;
         if (string.IsNullOrWhiteSpace(scenePath) || !File.Exists(scenePath))
@@ -162,13 +139,10 @@ internal static class Thug2XbxLevelManifest
                     out var menuManifestPath)
                 || levelsManifestPath == null
                 || menuManifestPath == null
-                || !TryMatchBuildProfile(
-                    location,
-                    levelsManifestPath,
-                    menuManifestPath,
-                    cancellationToken,
-                    out var profile)
-                || profile == null)
+                || (scripts ??= Thug2XbxLevelScripts.Read(location.IsExtractedPre, levelsManifestPath,
+                    menuManifestPath, cancellationToken)) == null
+                || !PathsEqual(scripts.LevelsPath, levelsManifestPath)
+                || !PathsEqual(scripts.MenuPath, menuManifestPath))
             {
                 return false;
             }
@@ -213,8 +187,8 @@ internal static class Thug2XbxLevelManifest
 
             resolved = new Resolved(
                 new Entry("Level_" + levelName.ToUpperInvariant(), levelName, skyName),
-                profile.Layout,
-                profile.BuildLabel,
+                scripts.SourceLayout,
+                scripts.BuildLabel,
                 levelsManifestPath,
                 menuManifestPath,
                 expectedMain,
@@ -259,50 +233,6 @@ internal static class Thug2XbxLevelManifest
                 collisionOwner, levelName + CollisionSuffix, cancellationToken);
     }
 
-    private static bool TryMatchBuildProfile(
-        SceneLocation location,
-        string levelsManifestPath,
-        string menuManifestPath,
-        CancellationToken cancellationToken,
-        out BuildProfile? profile)
-    {
-        profile = null;
-        cancellationToken.ThrowIfCancellationRequested();
-        var levelsBytes = File.ReadAllBytes(levelsManifestPath);
-        cancellationToken.ThrowIfCancellationRequested();
-        var menuBytes = File.ReadAllBytes(menuManifestPath);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        foreach (var candidate in BuildProfiles)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var candidateIsDirect = candidate.Layout == Layout.WindowsDirect;
-            if (candidateIsDirect != !location.IsExtractedPre
-                || levelsBytes.Length != candidate.LevelsLength
-                || menuBytes.Length != candidate.MenuLength
-                || !HasSha256(levelsBytes, candidate.LevelsSha256)
-                || !HasSha256(menuBytes, candidate.MenuSha256))
-            {
-                continue;
-            }
-
-            if (profile != null)
-            {
-                return false;
-            }
-
-            profile = candidate;
-        }
-
-        return profile != null;
-    }
-
-    private static bool HasSha256(byte[] bytes, string expectedHex)
-    {
-        return Convert.ToHexString(SHA256.HashData(bytes))
-            .Equals(expectedHex, StringComparison.Ordinal);
-    }
-
     private static bool TryFindManifestPair(
         SceneLocation location,
         CancellationToken cancellationToken,
@@ -333,6 +263,18 @@ internal static class Thug2XbxLevelManifest
             : FindUniqueChildFile(
                 menu, "gamemenu_levelselect.qb", cancellationToken);
         return levelsPath != null && menuPath != null;
+    }
+
+    internal static string? FindSceneManifest(string scenePath)
+    {
+        if (!TryDescribeScenePath(scenePath, out var location)
+            || !TryFindManifestPair(location, default, out var levels, out var menu)
+            || levels == null || menu == null
+            || !Thug2XbxLevelScripts.HasRetailLengths(location.IsExtractedPre, levels, menu))
+        {
+            return null;
+        }
+        return levels;
     }
 
     private static bool HasManifestDirectoryAnchor(
@@ -536,14 +478,6 @@ internal static class Thug2XbxLevelManifest
         string SkyTexturePath,
         string? CollisionPath,
         bool IsNetworkVariant);
-
-    private sealed record BuildProfile(
-        Layout Layout,
-        string BuildLabel,
-        int LevelsLength,
-        string LevelsSha256,
-        int MenuLength,
-        string MenuSha256);
 
     private readonly record struct SceneLocation(
         string OwnerDirectory,

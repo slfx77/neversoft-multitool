@@ -34,7 +34,7 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
     public string FilePath => Entry.FilePath;
     /// <summary>The game name for registered parks and outfits, or the source-relative path.</summary>
     public string RelativePath => Entry.ThpsPsxLevel?.Name ?? Entry.Thps4PcPark?.Name ?? Entry.ThugPs2Park?.Name ??
-                                  Entry.PsxSkater?.Name ?? Entry.RelativePath;
+                                  Entry.Thug2XbxPark?.Name ?? Entry.PsxSkater?.Name ?? Entry.RelativePath;
     /// <summary>The original invariant format classifier used for sorting.</summary>
     public string Format => Entry.Format;
     /// <summary>The existing format display value.</summary>
@@ -66,9 +66,9 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
     };
     /// <summary>The park location or scene identifier distinguishes authored entries below their artwork.</summary>
     public override string Caption => Entry.ThpsPsxLevel?.Location ?? Entry.Thps4PcPark?.LevelStem ??
-                                      Entry.ThugPs2Park?.LevelStem ?? FormatDisplay;
+                                      Entry.ThugPs2Park?.LevelStem ?? Entry.Thug2XbxPark?.LevelStem ?? FormatDisplay;
     /// <summary>List fallback metadata without replacing the authored table columns.</summary>
-    public override string ListCaption => string.Join(" · ", Entry.ThugPs2Park?.LevelStem ?? FormatDisplay,
+    public override string ListCaption => string.Join(" · ", Entry.ThugPs2Park?.LevelStem ?? Entry.Thug2XbxPark?.LevelStem ?? FormatDisplay,
         ObjectsDisplay, MeshesDisplay, TrianglesDisplay);
     /// <summary>The existing conversion state shown independently of thumbnail preparation.</summary>
     public override string Badge => StatusDisplay;

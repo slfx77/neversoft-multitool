@@ -45,8 +45,8 @@ internal static class LevelMeshCommand
         try
         {
             var path = Path.GetFullPath(input);
-            if (Thps4PcParkCatalog.FindManifest(path) is { } manifest)
-                RunWindows(manifest, name, output, format, blender, includeObjects, invocation, token);
+            if (FindXbxParks(path, token) is { } parks)
+                RunNamed(parks, ModelSourceKind.XbxScene, name, output, format, blender, includeObjects, invocation, token);
             else if (!TryRunPs2(path, name, output, format, blender, includeObjects, invocation, token))
                 RunPlayStation(path, name, output, format, blender, includeObjects, invocation, token);
             return 0;
@@ -60,12 +60,19 @@ internal static class LevelMeshCommand
         }
     }
 
-    private static void RunWindows(string manifest, string? name, string output, string? format,
-        string? blender, bool includeObjects, InvocationConfiguration invocation, CancellationToken token)
+    private static Park[]? FindXbxParks(string input, CancellationToken token)
     {
-        var levels = Thps4PcParkCatalog.Read(manifest, token).Select(row =>
-            new Park(row.Name, row.LevelStem, new FileSystemAssetSource(row.ScenePath))).ToArray();
-        RunNamed(levels, ModelSourceKind.XbxScene, name, output, format, blender, includeObjects, invocation, token);
+        if (Thps4PcParkCatalog.FindManifest(input) is { } thps4)
+        {
+            return Thps4PcParkCatalog.Read(thps4, token).Select(row =>
+                new Park(row.Name, row.LevelStem, new FileSystemAssetSource(row.ScenePath))).ToArray();
+        }
+        if (Thug2XbxParkCatalog.FindManifest(input) is { } thug2)
+        {
+            return Thug2XbxParkCatalog.Read(thug2, token).Select(row =>
+                new Park(row.Name, row.LevelStem, new FileSystemAssetSource(row.ScenePath), row.IsNetworkVariant)).ToArray();
+        }
+        return null;
     }
 
     private static bool TryRunPs2(string path, string? name, string output, string? format,

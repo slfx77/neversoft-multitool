@@ -834,7 +834,7 @@
   "CLI.MeshSkater.UnknownPsxId": "This PlayStation roster has no outfit with ID '{0}'.",
   "CLI.MeshSkater.MissingModel": "The roster's model '{0}' could not be found in this installation.",
   "CLI.MeshSkater.Format": "Choose glb, blend, or both.",
-  "CLI.MeshLevel.Help": "List or export parks from THPS4, THUG or THUG2 for PlayStation 2, THPS4 for Windows, or the US PlayStation releases of THPS1 through THPS4",
+  "CLI.MeshLevel.Help": "List or export parks from THPS4, THUG or THUG2 for PlayStation 2, THPS4 or THUG2 for Windows, THUG2 for Xbox, or the US PlayStation releases of THPS1 through THPS4",
   "CLI.MeshLevel.Install": "Game folder, PS2 archive (SKATE4.WAD, SKATE5.WAD or DATAP.WAD), Levels.qb, or US PlayStation executable",
   "CLI.MeshLevel.Park": "Park name or geometry stem. A THUG or THUG2 park name selects its ordinary scene when available. Use the _net stem for the network scene. Omit to list parks.",
   "CLI.MeshLevel.TerrainOnly": "Omit the park's placed object layer where supported",

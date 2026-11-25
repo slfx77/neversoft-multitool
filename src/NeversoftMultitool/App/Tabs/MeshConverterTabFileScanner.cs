@@ -53,6 +53,7 @@ internal static class MeshConverterTabFileScanner
             ThpsPsxSkaterRows.ApplySingle(entry, cancellationToken);
             ThpsPsxLevelRows.ApplySingle(entry, cancellationToken);
             Thps4PcLevelRows.Apply([entry], cancellationToken);
+            Thug2XbxLevelRows.Apply([entry], cancellationToken);
             ThugPs2LevelRows.ApplySingle(entry, cancellationToken);
         }
         cancellationToken.ThrowIfCancellationRequested();
@@ -232,6 +233,7 @@ internal static class MeshConverterTabFileScanner
 
         var list = results.ToList();
         Thps4PcLevelRows.Apply(list, ct);
+        Thug2XbxLevelRows.Apply(list, ct);
         ThugPs2LevelRows.ApplyFolder(list, buckets.ThugPs2Wads, sourceOwner, ct);
         var discs = new ThpsPsxInstallDiscs(sourceOwner, ct);
         ThpsPsxLevelRows.AddFolder(inputDir, buckets.PsxExecutables, discs, list, ct);
