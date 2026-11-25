@@ -38,7 +38,7 @@ public sealed class Thps2PsxLevelCatalogTests(TestPaths paths)
             Assert.False(ThpsPsxLevelCatalog.TryMatch(parks, stem + "_2.psx", out _));
             Assert.False(ThpsPsxLevelCatalog.TryMatch(parks, park.ObjectFile, out _));
             Assert.Equal("s2levl" + photos[park.Index] + ".bmp", park.MenuArtwork);
-            Assert.Equal("s2rend" + renders[park.Index] + ".bmp", park.LoadingArtwork);
+            Assert.Equal("s2rend" + renders[park.Index] + ".bmp", park.AlternateArtwork);
 
             var geometry = ThpsPsxLevelInstall.FindLoose(install, park);
             var member = ThpsPsxLevelInstall.FindMember(disc, park);
@@ -47,7 +47,7 @@ public sealed class Thps2PsxLevelCatalogTests(TestPaths paths)
             Assert.True(File.ReadAllBytes(geometry).AsSpan().SequenceEqual(member.ReadBytes()), park.GeometryFile);
             var directory = Path.GetDirectoryName(geometry)!;
             foreach (var filename in new[] { park.TriggerFile, park.ObjectFile, park.TextureFile,
-                         park.MenuArtwork, park.LoadingArtwork })
+                         park.MenuArtwork, park.AlternateArtwork })
             {
                 var loose = FileSystemAssetSource.FindRelativeFile(directory, filename);
                 var packed = ThpsPsxLevelInstall.FindDiscMember(disc, filename);

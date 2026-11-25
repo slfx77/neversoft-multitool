@@ -52,7 +52,7 @@ public sealed class Thps1PsxLevelCatalogTests(TestPaths paths)
         }
         var warehouse = parks[0];
         Assert.Equal(("skware.psx", "skware_t.trg", "levsel0.bmp", "load_war.bmp"),
-            (warehouse.GeometryFile, warehouse.TriggerFile, warehouse.MenuArtwork, warehouse.LoadingArtwork));
+            (warehouse.GeometryFile, warehouse.TriggerFile, warehouse.MenuArtwork, warehouse.AlternateArtwork));
         var downhill = disc.FindAllByName(parks[5].MenuArtwork).ToArray();
         Assert.Equal(new long[] { 0x519000, 0x54F000 }, downhill.Select(m => m.Offset));
         Assert.All(downhill, m => Assert.Equal(73208L, m.Size));

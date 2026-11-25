@@ -272,6 +272,7 @@ public sealed class MeshRenderCommandTests
     [InlineData(ThpsPsxRoster.Thps1ExecutableName)]
     [InlineData(ThpsPsxRoster.Thps2ExecutableName)]
     [InlineData(ThpsPsxRoster.Thps3ExecutableName)]
+    [InlineData(ThpsPsxRoster.Thps4ExecutableName)]
     public void PlayStationRosterSelectsItsOwnModelAndSelectionClip(string executableName)
     {
         using var fixture = new Fixture();

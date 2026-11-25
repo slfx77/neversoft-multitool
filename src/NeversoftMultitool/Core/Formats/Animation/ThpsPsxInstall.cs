@@ -6,6 +6,8 @@ namespace NeversoftMultitool.Core.Formats.Animation;
 /// <summary>Resolves a named US PlayStation outfit from its own executable, extracted assets or disc.</summary>
 internal static class ThpsPsxInstall
 {
+    // 32x64 indexed BMP with a 256-entry palette and four-byte file alignment.
+    private const int MaxStockDeckBytes = (54 + 256 * 4 + 32 * 64 + 3) & ~3;
     internal const string DiscName = "CD.WAD";
 
     /// <summary>Returns the only supported release executable in this folder. Do not pair a shared CD.WAD with an ambiguous owner.</summary>
@@ -51,8 +53,10 @@ internal static class ThpsPsxInstall
         var model = FileSystemAssetSource.FindRelativeFile(install, relative);
         if (model is null) return null;
         var directory = Path.GetDirectoryName(model)!;
-        return Companions(skater).All(name => FileSystemAssetSource.FindRelativeFile(directory, name) is not null)
-            ? model : null;
+        var alias = PreviousDeckFileName(skater);
+        return Companions(skater).All(name => alias is not null && name == skater.DefaultDeckTexture
+            ? ReadLooseDeckWithAlias(directory, name, alias) is not null
+            : FileSystemAssetSource.FindRelativeFile(directory, name) is not null) ? model : null;
     }
 
     internal static ArchiveAssetSource? FindMember(ArchiveAssetBackend? disc, ThpsPsxRoster.Entry skater)
@@ -67,6 +71,9 @@ internal static class ThpsPsxInstall
 
     internal static byte[]? ReadStockDeck(AssetSource source, ThpsPsxRoster.Entry skater)
     {
+        if (source is FileSystemAssetSource loose && PreviousDeckFileName(skater) is { } alias)
+            return ReadLooseDeckWithAlias(Path.GetDirectoryName(Path.GetFullPath(loose.FileSystemPath))!,
+                skater.DefaultDeckTexture, alias);
         if (skater.Game == ThpsPsxRoster.Release.Thps1 && source is ArchiveAssetSource archive &&
             archive.Backend.Type == ArchiveAssetType.Wad && archive.Backend.FileSystem.Parent is null &&
             archive.Entry.FullName.Equals(skater.GameplayFile, StringComparison.OrdinalIgnoreCase) &&
@@ -76,15 +83,45 @@ internal static class ThpsPsxInstall
         return source.TryReadRelativeCompanion(skater.DefaultDeckTexture);
     }
 
+    // Prior extractions of the THPS4 hashed HED kept these two stock decks under their original CRCs.
+    private static string? PreviousDeckFileName(ThpsPsxRoster.Entry skater) => skater.Game == ThpsPsxRoster.Release.Thps4
+        ? skater.DefaultDeckTexture.ToLowerInvariant() switch
+        {
+            "s2gbb01o.bmp" => "AD95AF4C.dat",
+            "s2glp01n.bmp" => "193E7281.dat",
+            _ => null
+        } : null;
+
+    private static byte[]? ReadLooseDeckWithAlias(string directory, string name, string alias)
+    {
+        // Extracting again over an older folder may leave both spellings of the same artwork.
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        byte[]? artwork = null;
+        foreach (var path in Directory.EnumerateFileSystemEntries(directory))
+        {
+            var candidate = Path.GetFileName(path);
+            if (!name.Equals(candidate, StringComparison.OrdinalIgnoreCase) &&
+                !alias.Equals(candidate, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!names.Add(candidate) ||
+                (File.GetAttributes(path) & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0) return null;
+            using var file = File.OpenRead(path);
+            var length = file.Length;
+            if (length is <= 0 or > MaxStockDeckBytes) return null;
+            var bytes = new byte[(int)length];
+            file.ReadExactly(bytes);
+            if (artwork is not null && !artwork.AsSpan().SequenceEqual(bytes)) return null;
+            artwork = bytes;
+        }
+        return artwork;
+    }
+
     private static ArchiveEntry? FindRootEntry(ArchiveAssetBackend disc, string name, bool allowDuplicateDeck = false)
     {
         var matches = disc.FindAllByName(name)
             .Where(entry => entry.FullName.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
         if (matches is [{ Size: > 0 } single]) return single;
-        // THPS1 ships the same b_hawk02.bmp in two separate disc sectors. The largest stock
-        // deck is a 32x64 indexed BMP with a 256-entry palette and four-byte file alignment.
-        const int maxDeckBytes = (54 + 256 * 4 + 32 * 64 + 3) & ~3;
-        if (!allowDuplicateDeck || matches.Length < 2 || matches[0].Size is <= 0 or > maxDeckBytes ||
+        // THPS1 ships the same b_hawk02.bmp in two separate disc sectors.
+        if (!allowDuplicateDeck || matches.Length < 2 || matches[0].Size is <= 0 or > MaxStockDeckBytes ||
             matches.Any(entry => entry.Size != matches[0].Size)) return null;
         var first = disc.ReadEntryBytes(matches[0]);
         for (var i = 1; i < matches.Length; i++)

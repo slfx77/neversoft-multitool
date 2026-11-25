@@ -13,6 +13,16 @@ internal static class HedDictionaryPart5
 {
     internal static void AddEntries(Dictionary<uint, string> names)
     {
+        // THPS4 levelsel.bin selects these park photographs by menu slot.
+        names[0x79DFFF87] = "a1_img.bmp";
+        names[0xA87A29C1] = "a2_img.bmp";
+        names[0x8C9A0FAE] = "a3_img.bmp";
+        names[0xECC6D3C6] = "a5_img.bmp";
+        names[0x3D630580] = "a6_img.bmp";
+        names[0x198323EF] = "a7_img.bmp";
+        names[0x6CBB557B] = "a8_img.bmp";
+        names[0x485B7314] = "a9_img.bmp";
+
         names[0x1188FCC3] = "a1col_g.psx";
         names[0x49C6C4DD] = "a1col_l.psx";
         names[0x35245DA2] = "a1col_o.psx";
@@ -282,5 +292,7 @@ internal static class HedDictionaryPart5
         names[0x153BE2C0] = "txtnol.bmp";
         names[0xCCCBC6A1] = "txtswtch.bmp";
         names[0x035A71EE] = "vvlogo.bmp";
+        names[0xAD95AF4C] = "s2gbb01o.bmp";
+        names[0x193E7281] = "s2glp01n.bmp";
     }
 }

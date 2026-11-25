@@ -10,6 +10,7 @@ internal static class ThpsPsxRoster
     internal const string Thps1ExecutableName = "SLUS_008.60";
     internal const string Thps2ExecutableName = "SLUS_010.66";
     internal const string Thps3ExecutableName = "SLUS_014.19";
+    internal const string Thps4ExecutableName = "SLUS_014.85";
     internal const string FrontEndBank = "anims_fe.psx";
     // The original animation start resets the frame counters (THPS2 SLUS 0x8004A7F4;
     // THPS3 SLUS 0x8004B470..478). The selected character opens on tick zero.
@@ -18,10 +19,11 @@ internal static class ThpsPsxRoster
     private const int ImageOffset = 0x800;
     private const uint LoadAddress = 0x80010000;
     private const int RecordSize = 0x154;
-    internal enum Release { Thps2, Thps3, Thps1 }
+    internal enum Release { Thps2, Thps3, Thps1, Thps4 }
 
     // playsel.bin indexes these tables at 0x800B6834 (THPS2 +0x2CC8)
-    // and 0x800B7A9C (THPS3 +0x52F4). Their final named unlockables differ.
+    // and 0x800B7A9C (THPS3 +0x52F4). THPS4 +0x52F8 uses 0x800B9B00,
+    // and its selection loops at +0x47B0 and +0x4CAC visit eighteen records.
     private sealed record Layout(Release Game, string Executable, int Table, int Slots, string FirstBody, string LastBody)
     {
         // In THPS1 the game copies Private Carrera's separate record into the bonus slot.
@@ -32,7 +34,8 @@ internal static class ThpsPsxRoster
     [
         new(Release.Thps1, Thps1ExecutableName, 0x94CFC, 12, "hawk", "skater"),
         new(Release.Thps2, Thps2ExecutableName, 0xA7034, 20, "hawk2", "secret3"),
-        new(Release.Thps3, Thps3ExecutableName, 0xA829C, 18, "hawk2", "secret2")
+        new(Release.Thps3, Thps3ExecutableName, 0xA829C, 18, "hawk2", "secret2"),
+        new(Release.Thps4, Thps4ExecutableName, 0xAA300, 18, "hawk2", "bam")
     ];
 
     internal sealed record Entry(int Index, int RecordOffset, string Name, string GameplayFile,
@@ -44,7 +47,7 @@ internal static class ThpsPsxRoster
         internal uint? DeckTextureChecksum { get; init; }
         // SLUS_008.60 at 0x800256AC replaces byte 1 with '_' for the in-game deck.
         // playsel.bin replaces byte 2 of the inventory bitmap name for the 3D draw
-        // (THPS2 +0x5E04..5E34, THPS3 +0x5454..5474).
+        // (THPS2 +0x5E04..5E34, THPS3 and THPS4 +0x5454..5474).
         internal string DefaultDeckTexture => Game == Release.Thps1
             ? string.Concat(DeckMenuImage.AsSpan(0, 1), "_", DeckMenuImage.AsSpan(2))
             : string.Concat(DeckMenuImage.AsSpan(0, 2), "g", DeckMenuImage.AsSpan(3));
@@ -56,7 +59,7 @@ internal static class ThpsPsxRoster
     internal static int FrontEndFrames(Release game, int slot) => (game, slot) switch
     {
         (Release.Thps1, 0) => 29, (Release.Thps1, _) => 0,
-        (_, 0) => 49, (_, 1) => 46, (_, 2) => game == Release.Thps3 ? 64 : 50, (_, 3) => 90, _ => 0
+        (_, 0) => 49, (_, 1) => 46, (_, 2) => game == Release.Thps2 ? 50 : 64, (_, 3) => 90, _ => 0
     };
 
     internal static IReadOnlyList<Entry> Read(ReadOnlySpan<byte> executable, string? executableName = null)
@@ -92,7 +95,7 @@ internal static class ThpsPsxRoster
                 entries.Add(entry);
                 continue;
             }
-            // Both releases mark player-authored outfit slots with bit 1; their default
+            // These releases mark player-authored outfit slots with bit 1; their default
             // executable strings are placeholders even when a stored model stem is substituted.
             if ((Word(executable, record + 0x140) & 2) != 0) continue;
             var gameplay = ReadString(executable, record);
@@ -100,7 +103,7 @@ internal static class ThpsPsxRoster
             var alternate = ReadString(executable, record + 8);
             var name = ReadString(executable, record + 0x20);
             var deck = ReadString(executable, record + 0x28);
-            // playsel.bin +0x279C (THPS2) and +0x1F24 (THPS3) start this player's slot at unit speed.
+            // playsel.bin +0x279C (THPS2) and +0x1F24 (THPS3/4) start this player's slot at unit speed.
             var slot = unchecked((int)Word(executable, record + 0x148));
             var frames = FrontEndFrames(layout.Game, slot);
             if (gameplay is null or "error" || low is null || alternate is null || name is null || deck is null || frames == 0 ||

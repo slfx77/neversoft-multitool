@@ -1,10 +1,10 @@
 # Development status (unreleased)
 
-## THPS1 and THPS2 PlayStation parks
+## THPS1 through THPS4 PlayStation parks
 
-Open the US game folder containing `SLUS_008.60` (THPS1) or `SLUS_010.66` (THPS2). Levels reads the fixed parks in the game's menu order and shows each park's original photograph and location. THPS1 has nine parks. THPS2 has ten, including Chopper Drop and Skate Heaven. Skate Heaven has no location caption in the original menu. Select a park to open its 3D geometry. The scanner reads extracted assets under `CD` or the paired `CD.WAD` and `CD.HED` alongside the executable.
+Open the US game folder containing `SLUS_008.60` (THPS1), `SLUS_010.66` (THPS2), `SLUS_014.19` (THPS3) or `SLUS_014.85` (THPS4). Levels shows each fixed park's original menu photograph and location. The CLI lists the parks in the game's menu order. THPS1 has nine parks. THPS2 has ten, including Chopper Drop and Skate Heaven. Skate Heaven has no location caption in the original menu. THPS3 has nine parks from Foundry through Downhill. Airport, Canada and Downhill have empty location captions. Downhill shares Suburbia’s menu photograph. THPS4 has eight fixed parks from California College through Little Big World. Its level selector skips image slot 4. The gallery reads the original 156 × 150 photographs from the disc or an extraction, including older copies that retain their hexadecimal `.dat` filenames. Select a park to open its 3D geometry. The scanner reads extracted assets under `CD` or the paired `CD.WAD` and `CD.HED` alongside the executable.
 
-Run `mesh level "<install>"` to list the parks. To export a park with its placed objects, use `mesh level "<THPS1 folder>" Warehouse --format glb -o "<output>"` or `mesh level "<THPS2 folder>" "The Hangar" --format blend -o "<output>"`. Choose `--format both` for both exports, or add `--no-level-objects` for terrain alone. The output uses the game's geometry stem, such as `skware.glb` or `skhan.blend`.
+Run `mesh level "<install>"` to list the parks. To export a park with its placed objects, use `mesh level "<THPS1 folder>" Warehouse --format glb -o "<output>"` or `mesh level "<THPS2 folder>" "The Hangar" --format blend -o "<output>"`. Choose `--format both` for both exports, or add `--no-level-objects` for terrain alone. The output uses the game's geometry stem, such as `skware.glb` or `skhan.blend`. For THPS3, `mesh level "<THPS3 folder>" Tokyo --format glb -o "<output>"` exports `aajap.glb`. To export the THPS4 PlayStation version of Alcatraz, use `mesh level "<THPS4 PS1 folder>" Alcatraz --format glb -o "<output>"`.
 
 The Windows 3D preview uses the compatibility renderer. For parks identified from the PlayStation menu, textures interpolate across the screen as on the console. The preview sorts individually exported translucent terrain faces by the farthest original corner and the park's depth offset when those inputs are known. Placed props and other unmarked surfaces use the viewer's usual sorting. Drawing opaque and translucent packets together in the original order and reproducing framebuffer blending remain open. The gallery photograph comes directly from the game menu.
 
@@ -37,6 +37,8 @@ For the US PlayStation release of THPS2, open the install folder containing `SLU
 To export the same skater, use `mesh skater "<install>/SLUS_010.66" hawk2 --format glb -o "<output>"`. Use `--format blend` for an editable Blender model. The ID is the default outfit's filename without its extension, such as `steam2` for Elissa Steamer or `secret3` for Spider-Man. Elissa's two exports contain 19 joints, 11 textures and her 1.5-second player-select action. The reopened Blender action has 133 editable curves.
 
 For THPS3 on the original US PlayStation, open the folder containing `SLUS_014.19`. The game has 15 named skaters, including Bam Margera, Officer Dick and Wolverine. Run `mesh skater "<install>"` to list their names and outfit IDs. Use `mesh skater "<install>" secret2 --format blend -o "<output>"` for Wolverine with his original deck and character-select action. Choose `--format glb` for a GLB. On Windows, `mesh-render "<install>" --skater steam2 -o "<output>"` renders Elissa's full outfit and board. `generate-actor-thumbnails "<install>" -o "<portraits>"` renders the roster's head-and-shoulders gallery portraits.
+
+For THPS4 on the original US PlayStation, open the folder containing `SLUS_014.85`. Models lists 15 skaters, including Little Person and Bam Margera. Use `mesh skater "<install>" secret1 --format blend -o "<output>"` for Little Person with his original board and player-select animation. NMT reads the packed disc and previously extracted files.
 
 Wolverine's original 64-frame action holds the board away from his body. The opening view frames Wolverine. To see the parked board as well, choose an angle with `--azimuth` or use `--preset object-review`. Both model exports retain the board's original placement. NMT displays the model's own proportions. The original character-select screen also scales Wolverine's whole body for that menu.
 
@@ -106,7 +108,7 @@ mesh skater "<install>/SKATE3/Scripts/skater_profile.qb" hawk --format both -o "
 
 ## Generating skater portraits
 
-The Windows CLI writes the Models gallery's skater portraits as individual PNGs. Pass an install folder and an output directory. On PlayStation, the verified retail rosters include THPS1 (12 portraits), US THPS2 (16) and US THPS3 (15). All three can render the roster from the original executable, WAD and HED. The THPS3 PlayStation 2 roster has 21 skaters. On Game Boy Advance, the rosters include THPS2 (15), THPS3 (16), THPS4 (18), Underground (17), Underground 2 (10), American Sk8land (8) and Downhill Jam (24).
+The Windows CLI writes the Models gallery's skater portraits as individual PNGs. Pass an install folder and an output directory. On PlayStation, the verified retail rosters include THPS1 (12 portraits), US THPS2 (16), US THPS3 (15) and US THPS4 (15). All four can render the roster from the original executable, WAD and HED. The THPS3 PlayStation 2 roster has 21 skaters. On Game Boy Advance, the rosters include THPS2 (15), THPS3 (16), THPS4 (18), Underground (17), Underground 2 (10), American Sk8land (8) and Downhill Jam (24).
 
 ```
 NeversoftMultitool generate-actor-thumbnails "C:\Games\THPS3" -o "C:\Portraits\THPS3"

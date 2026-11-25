@@ -10,10 +10,14 @@ public sealed class ThpsPsxLevelCommandTests(TestPaths paths)
 {
     private const string Thps1 = "Tony Hawk's Pro Skater (1999-8-22, PSX - Final)";
     private const string Thps2 = "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)";
+    private const string Thps3 = "Tony Hawk's Pro Skater 3 (2001-10-3, PSX - Final)";
+    private const string Thps4 = "Tony Hawk's Pro Skater 4 (2002-9-28, PSX - Final)";
 
     [CorpusTheory]
     [InlineData(Thps1, ThpsPsxLevelCatalog.Thps1ExecutableName, 9, "Warehouse", "skware.psx", "Roswell")]
     [InlineData(Thps2, ThpsPsxLevelCatalog.Thps2ExecutableName, 10, "The Hangar", "skhan.psx", "Skate Heaven")]
+    [InlineData(Thps3, ThpsPsxLevelCatalog.Thps3ExecutableName, 9, "Foundry", "aafoun.psx", "Downhill")]
+    [InlineData(Thps4, ThpsPsxLevelCatalog.Thps4ExecutableName, 8, "California College", "a1col_g.psx", "Little Big World")]
     public async Task ListsNamedParksFromTheInstallFolderWithoutExporting(string build, string executable,
         int count, string first, string scene, string last)
     {
@@ -35,6 +39,8 @@ public sealed class ThpsPsxLevelCommandTests(TestPaths paths)
     [CorpusTheory]
     [InlineData(Thps1, ThpsPsxLevelCatalog.Thps1ExecutableName, 9, 46)]
     [InlineData(Thps2, ThpsPsxLevelCatalog.Thps2ExecutableName, 10, 31)]
+    [InlineData(Thps3, ThpsPsxLevelCatalog.Thps3ExecutableName, 9, 31)]
+    [InlineData(Thps4, ThpsPsxLevelCatalog.Thps4ExecutableName, 8, 123)]
     public void MenuPicturesAreTheSameFromDiscAndLooseFiles(string build, string executable, int count, int height)
     {
         var exe = paths.FindSampleFile(build, executable);
@@ -50,7 +56,7 @@ public sealed class ThpsPsxLevelCommandTests(TestPaths paths)
         {
             var archive = ThpsPsxLevelInstall.FindDiscMember(disc, park.MenuArtwork);
             Assert.NotNull(archive);
-            var loose = FileSystemAssetSource.FindRelativeFile(directory, "CD/" + park.MenuArtwork);
+            var loose = ThpsPsxLevelInstall.FindLooseMenuArtwork(Path.Combine(directory, "CD"), park);
             Assert.NotNull(loose);
             var photo = ThpsPsxLevelArtwork.Read(archive, 128, token);
             var extracted = ThpsPsxLevelArtwork.Read(new FileSystemAssetSource(loose), 128, token);
