@@ -82,6 +82,10 @@ public sealed class Thps4PcLevelCompositionTests(TestPaths paths)
 
             var composition = Assert.Single(
                 document.NativeMetadata.OfType<Thps4PcLevelCompositionMetadata>());
+            Assert.True(Thps4PcParkSceneAdapter.TryAdapt(document, mainPath, out var native, out var reason,
+                TestContext.Current.CancellationToken), reason);
+            Assert.Equal(document.TriangleCount, native.Meshes.Sum(static mesh =>
+                mesh.Primitives.Sum(static primitive => primitive.Indices.Count / 3)));
             Assert.Equal(Path.GetFileName(mainPath), composition.LevelSceneName, true);
             Assert.EndsWith(Thps4PcDatSceneFile.SceneSuffix, composition.SkySceneName,
                 StringComparison.OrdinalIgnoreCase);

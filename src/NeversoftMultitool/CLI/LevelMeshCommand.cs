@@ -71,7 +71,7 @@ internal static class LevelMeshCommand
         }
     }
 
-    private static Park[]? FindXbxParks(string input, CancellationToken token)
+    internal static Park[]? FindXbxParks(string input, CancellationToken token)
     {
         if (Thps4PcParkCatalog.FindManifest(input) is { } thps4)
         {
@@ -82,7 +82,7 @@ internal static class LevelMeshCommand
     }
 
     /// <summary>Resolves the same loose or packed retail selection for native rendering and ordinary export.</summary>
-    internal static Park[]? FindThug2Parks(string input, CancellationToken token)
+    private static Park[]? FindThug2Parks(string input, CancellationToken token)
     {
         var manifest = Thug2XbxParkCatalog.FindManifest(input);
         var loose = manifest == null ? [] : Thug2XbxParkCatalog.Read(manifest, token);

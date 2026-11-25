@@ -7,14 +7,28 @@ using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.CLI;
 
-/// <summary>Resolves a THUG2 native capture to the same authored loose or packed main scene as mesh level.</summary>
-internal static class Thug2ParkRenderInput
+/// <summary>Resolves a native THPS4 Windows or THUG2 capture to the authored main scene listed by mesh level.</summary>
+internal static class NamedParkRenderInput
 {
-    internal static bool IsCandidate(string path) => Thug2XbxParkCatalog.FindManifest(path) != null
+    internal static bool IsCandidate(string path) => FindThps4Manifest(path) != null || Thug2XbxParkCatalog.FindManifest(path) != null
         || Thug2XbxPackedParkCatalog.FindScriptPackage(path) != null;
 
     internal static bool IsScenePackage(string path) => path.EndsWith("scn.prx", StringComparison.OrdinalIgnoreCase)
         && File.Exists(path) && Thug2XbxPackedParkCatalog.FindScriptPackage(path) != null;
+
+    internal static bool IsThps4Scene(string path) => path.EndsWith(Thps4PcDatSceneFile.SceneSuffix, StringComparison.OrdinalIgnoreCase)
+        && Thps4PcDatSceneFile.IsCandidateFileName(path);
+
+    private static string? FindThps4Manifest(string path)
+    {
+        if (IsThps4Scene(path) && File.Exists(path))
+        {
+            var levels = new FileInfo(path).Directory?.Parent;
+            return levels?.Parent is { } data && levels.Name.Equals("levels", StringComparison.OrdinalIgnoreCase)
+                ? Thps4PcParkCatalog.FindManifest(data.FullName) : null;
+        }
+        return Thps4PcParkCatalog.FindManifest(path);
+    }
 
     /// <summary>Returns the selected source and its owner to be retained through renderer retirement.</summary>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000",
@@ -23,8 +37,8 @@ internal static class Thug2ParkRenderInput
         string path, string? name, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var parks = LevelMeshCommand.FindThug2Parks(path, token) ?? [];
-        if (path.EndsWith(".scn.xbx", StringComparison.OrdinalIgnoreCase) && File.Exists(path))
+        var parks = LevelMeshCommand.FindXbxParks(FindThps4Manifest(path) ?? path, token) ?? [];
+        if ((path.EndsWith(".scn.xbx", StringComparison.OrdinalIgnoreCase) || IsThps4Scene(path)) && File.Exists(path))
         {
             // An explicitly selected loose mesh stays bound to that file even if the install has other named scenes.
             var selected = Path.GetFullPath(path);
@@ -33,11 +47,11 @@ internal static class Thug2ParkRenderInput
         }
         if (parks.Length == 0)
         {
-            throw new InvalidDataException(CliHelp.Get("CLI.Console.MeshRender.Thug2RequiresMain"));
+            throw new InvalidDataException(CliHelp.Get("CLI.Console.MeshRender.ParkRequiresMain"));
         }
         if (name == null && parks.Length != 1)
         {
-            throw new InvalidDataException(CliHelp.Get("CLI.Console.MeshRender.Thug2SelectPark"));
+            throw new InvalidDataException(CliHelp.Get("CLI.Console.MeshRender.SelectPark"));
         }
         var park = name == null ? parks[0] : LevelMeshCommand.SelectPark(parks, name);
         if (park.Package is { } package)
@@ -57,7 +71,7 @@ internal static class Thug2ParkRenderInput
             }
             catch (Exception failure)
             {
-                AssetInputRetirement.RetireFailedAdmission(failure, [inputs], nameof(Thug2ParkRenderInput));
+                AssetInputRetirement.RetireFailedAdmission(failure, [inputs], nameof(NamedParkRenderInput));
                 throw;
             }
         }

@@ -36,9 +36,9 @@ internal static class MeshNativeRenderService
             source = selected.Source;
         }
         else if (options.LevelName is not null || (options.EntryPath is null && options.SkaterId is null
-            && Thug2ParkRenderInput.IsScenePackage(path)))
+            && NamedParkRenderInput.IsScenePackage(path)))
         {
-            (source, archiveInput, inputs) = Thug2ParkRenderInput.Open(path, options.LevelName, cancellationToken);
+            (source, archiveInput, inputs) = NamedParkRenderInput.Open(path, options.LevelName, cancellationToken);
         }
         else if (options.SkaterId is { } id && SkaterMeshCommand.FindPlayStationRoster(path) is { } executable)
         {
@@ -158,8 +158,9 @@ internal static class MeshNativeRenderService
             throw new ArgumentException("A retained archive input requires its original archive source.", nameof(archiveInput));
         }
         var kind = MeshTypeDetector.DetectByName(source.EntryName).Kind;
-        var thug2Candidate = kind == MeshFileKind.XbxScene && source.EntryName.EndsWith(".scn.xbx", StringComparison.OrdinalIgnoreCase);
-        if (options.SkaterId is null && !thug2Candidate
+        var parkCandidate = kind == MeshFileKind.XbxScene &&
+            (source.EntryName.EndsWith(".scn.xbx", StringComparison.OrdinalIgnoreCase) || NamedParkRenderInput.IsThps4Scene(source.EntryName));
+        if (options.SkaterId is null && !parkCandidate
             && kind is not (MeshFileKind.Ddm or MeshFileKind.RenderWareDff or MeshFileKind.Psx or MeshFileKind.GbaModel or MeshFileKind.GbaLevel))
         {
             throw new NotSupportedException("Native PNG rendering supports selected DDM, DFF, PlayStation PSX and Game Boy Advance models and levels.");
@@ -176,9 +177,9 @@ internal static class MeshNativeRenderService
             ? SelectSkater(source, id, cancellationToken)
             : MeshConverterTabFileScanner.ScanFile(source, cancellationToken) ??
                 throw new NotSupportedException("The original file or its required companions could not be admitted by the mesh scanner.");
-        if (thug2Candidate && entry.Thug2XbxPark is null)
+        if (parkCandidate && entry.Thug2XbxPark is null && entry.Thps4PcPark is null)
         {
-            throw new NotSupportedException(CliHelp.Get("CLI.Console.MeshRender.Thug2RequiresMain"));
+            throw new NotSupportedException(CliHelp.Get("CLI.Console.MeshRender.ParkRequiresMain"));
         }
         entry.NativeArchiveInput = archiveInput;
         return await PrepareEntryAsync(entry, acquireSourceLease, options, cancellationToken).ConfigureAwait(false);
@@ -202,11 +203,11 @@ internal static class MeshNativeRenderService
     {
         cancellationToken.ThrowIfCancellationRequested();
         var placedDdm = entry.HasPlacedPsxCompanion && MeshTypeDetector.DetectByName(entry.Source.EntryName).Kind == MeshFileKind.Ddm;
-        if (!entry.IsNdsLevel && entry.Thug2XbxPark is null && ((entry.IsLevelContent && !placedDdm && !entry.IsGbaLevel) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
+        if (!entry.IsNdsLevel && entry.Thug2XbxPark is null && entry.Thps4PcPark is null && ((entry.IsLevelContent && !placedDdm && !entry.IsGbaLevel) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
                 entry.HasSupportedLevelObjectCompanion, entry.SupportsExplicitXbxSkeleton,
                 entry.HasSupportedCollisionOverlayCompanion)))
         {
-            throw new NotSupportedException("Native level capture supports placed DDM worlds, registered Game Boy Advance maps, Nintendo DS parks and named THUG2 Xbox or Windows parks.");
+            throw new NotSupportedException(CliHelp.Get("CLI.Console.MeshRender.NativeLevelSources"));
         }
         var result = options.AnimationPath is not null
             ? PrepareAnimation(entry, options, cancellationToken)
