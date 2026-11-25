@@ -12,6 +12,8 @@ internal sealed class ScriptArchiveAssetSource(
     IArchiveFileSystem fileSystem,
     ArchiveEntry entry) : AssetSource
 {
+    internal IArchiveFileSystem FileSystem => fileSystem;
+
     public override string DisplayName => $"{fileSystem.DisplayPath}::{entry.FullName}";
 
     public override string EntryName => EntryBasename(entry.Name);
