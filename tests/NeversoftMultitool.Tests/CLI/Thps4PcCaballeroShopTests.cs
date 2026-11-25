@@ -44,6 +44,10 @@ public sealed class Thps4PcCaballeroShopTests(TestPaths paths)
         var evaluator = ScenePoseEvaluator.CreateRetainingSourceMaterials(scene, token);
         var pose = evaluator.CreateWorkspace(0, token);
         evaluator.EvaluateClip(pose, 0, 0f, token);
+        var bounds = ScenePoseBounds.Measure(pose, token);
+        Assert.NotNull(bounds);
+        Assert.True(Thps4PcSkaterPortrait.TryFrame(pose, bounds, 1f, out var portrait, token));
+        Assert.InRange(portrait.Lens.VerticalExtent, .01f, (bounds.Maximum.Y - bounds.Minimum.Y) / 2);
         var guitar = pose.Instances.Select((instance, index) => (instance, index))
             .Where(pair => pair.instance.SkinIndex == 1)
             .Select(pair => (Index: pair.index, Draw: scene.Meshes[pair.instance.MeshIndex].Primitives[pair.instance.PrimitiveIndex]))

@@ -16,7 +16,7 @@ internal static class SkinnedPortraitSurface
 
     internal static bool TryFrame(ScenePoseWorkspace pose, Bounds3 fullActor, float aspect, int head,
         Vector3 bindForward, bool requireHeadMajority, [NotNullWhen(true)] out CameraFrame? frame,
-        CancellationToken token)
+        CancellationToken token, string? meshNamePrefix = null)
     {
         frame = null;
         var forward = Vector3.TransformNormal(bindForward, pose.GetSkinMatrices(0).Span[head]);
@@ -31,7 +31,12 @@ internal static class SkinnedPortraitSurface
         for (var i = 0; i < pose.Instances.Count; i++)
         {
             var instance = pose.Instances[i];
-            var primitive = pose.Document.Meshes[instance.MeshIndex].Primitives[instance.PrimitiveIndex];
+            var mesh = pose.Document.Meshes[instance.MeshIndex];
+            if (meshNamePrefix is not null && !mesh.Name.StartsWith(meshNamePrefix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+            var primitive = mesh.Primitives[instance.PrimitiveIndex];
             if (instance.SkinIndex is not { } skin || skin < 0 ||
                 pose.Document.Skins[skin].JointNodeIndices.Count <= head ||
                 pose.Document.Skins[skin].JointNodeIndices[head] != pose.Document.Skins[0].JointNodeIndices[head] ||
