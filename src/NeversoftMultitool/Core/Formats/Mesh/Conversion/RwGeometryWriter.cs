@@ -24,6 +24,31 @@ internal static class RwGeometryWriter
         IReadOnlyList<RwGeometryTextures>? geometryTextures = null,
         float modelScale = 1)
     {
+        var materialMap = AddDffMaterials(document, clump, textureProvider, geometryTextures);
+        var skinnedAtomic = clump.Atomics.FirstOrDefault(a => a.SkinData != null);
+        if (skinnedAtomic?.SkinData != null)
+        {
+            PopulateRwDffSkinned(document, clump, clump.BaseHierarchySkin ?? skinnedAtomic.SkinData, materialMap, modelScale);
+        }
+        else
+        {
+            AppendRigidGeometry(document, clump, materialMap, RwDffZupToYupRotation);
+        }
+        ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
+    }
+
+    internal static void AppendParkProp(ModelDocument document, Thps3Ps2ParkProp prop,
+        MeshNamedTextureResolver? textureProvider)
+    {
+        // DFF materials sample original dictionary pixels. The BSP can apply its own colour key to the same texture.
+        var materials = AddDffMaterials(document, prop.Clump, textureProvider, textureNamePrefix: "prop__");
+        AppendRigidGeometry(document, prop.Clump, materials, prop.Placement, prop.Name);
+    }
+
+    private static Dictionary<(int Geometry, int Material), int> AddDffMaterials(ModelDocument document,
+        RwDffClump clump, MeshNamedTextureResolver? textureProvider,
+        IReadOnlyList<RwGeometryTextures>? geometryTextures = null, string? textureNamePrefix = null)
+    {
         var materialMap = new Dictionary<(int Geometry, int Material), int>();
         for (var geometryIndex = 0; geometryIndex < clump.Geometries.Length; geometryIndex++)
         {
@@ -33,18 +58,15 @@ internal static class RwGeometryWriter
             {
                 materialMap[(geometryIndex, materialIndex)] =
                     AddRwMaterial(document, geometry.Materials[materialIndex], owner?.Resolve ?? textureProvider,
-                        false, owner?.NamePrefix, owner?.ColorOverride(geometry.Materials[materialIndex]));
+                        false, owner?.NamePrefix ?? textureNamePrefix, owner?.ColorOverride(geometry.Materials[materialIndex]));
             }
         }
+        return materialMap;
+    }
 
-        var skinnedAtomic = clump.Atomics.FirstOrDefault(a => a.SkinData != null);
-        if (skinnedAtomic?.SkinData != null)
-        {
-            PopulateRwDffSkinned(document, clump, clump.BaseHierarchySkin ?? skinnedAtomic.SkinData, materialMap, modelScale);
-            ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
-            return;
-        }
-
+    private static void AppendRigidGeometry(ModelDocument document, RwDffClump clump,
+        Dictionary<(int Geometry, int Material), int> materialMap, Matrix4x4 placement, string? propName = null)
+    {
         var frameWorld = BuildRwFrameWorldTransforms(clump.Frames);
         foreach (var atomic in clump.Atomics)
         {
@@ -59,7 +81,7 @@ internal static class RwGeometryWriter
                 continue;
             }
 
-            var mesh = new ModelMesh { Name = $"geom_{atomic.GeometryIndex}" };
+            var mesh = new ModelMesh { Name = propName ?? $"geom_{atomic.GeometryIndex}" };
             foreach (var group in geometry.Triangles.GroupBy(static tri => tri.MaterialIndex))
             {
                 var materialIndex = materialMap.TryGetValue((atomic.GeometryIndex, group.Key), out var mapped)
@@ -84,11 +106,9 @@ internal static class RwGeometryWriter
             var authoredWorld = atomic.FrameIndex >= 0 && atomic.FrameIndex < frameWorld.Length
                 ? frameWorld[atomic.FrameIndex]
                 : Matrix4x4.Identity;
-            var transform = authoredWorld * RwDffZupToYupRotation;
-            ModelDocumentGeometryAdapter.AddMeshNode(document, $"atomic_{atomic.GeometryIndex}", mesh, transform);
+            ModelDocumentGeometryAdapter.AddMeshNode(document, propName ?? $"atomic_{atomic.GeometryIndex}", mesh,
+                authoredWorld * placement);
         }
-
-        ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
     }
 
     private static Matrix4x4[] BuildRwFrameWorldTransforms(RwFrame[] frames)

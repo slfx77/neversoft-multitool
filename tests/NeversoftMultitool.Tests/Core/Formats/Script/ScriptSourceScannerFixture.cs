@@ -8,20 +8,24 @@ namespace NeversoftMultitool.Tests.Core.Formats.Script;
 internal sealed class ScriptSourceScannerFixture : IDisposable
 {
     private readonly VideoConversionTestDirectory _directory = new();
-    private readonly List<string> _subdirectories = [];
+    private readonly HashSet<string> _subdirectories = [];
 
     /// <summary>The exact directory owned by this fixture.</summary>
     internal string DirectoryPath => _directory.Path;
 
-    /// <summary>Writes a synthetic input asynchronously and tracks any immediate child directory for cleanup.</summary>
+    /// <summary>Writes a synthetic input and tracks its parent directories for cleanup.</summary>
     internal async Task<string> WriteFileAsync(string relativePath, byte[] bytes, CancellationToken token)
     {
-        var path = Path.Combine(DirectoryPath, relativePath);
-        var parent = Path.GetDirectoryName(path)!;
-        if (!string.Equals(parent, DirectoryPath, StringComparison.Ordinal) && !_subdirectories.Contains(parent))
+        var path = Path.GetFullPath(relativePath, DirectoryPath);
+        if (!path.StartsWith(DirectoryPath + Path.DirectorySeparatorChar, StringComparison.Ordinal))
         {
-            Directory.CreateDirectory(parent);
-            _subdirectories.Add(parent);
+            throw new ArgumentOutOfRangeException(nameof(relativePath));
+        }
+        var parent = Path.GetDirectoryName(path)!;
+        Directory.CreateDirectory(parent);
+        while (parent != DirectoryPath && _subdirectories.Add(parent))
+        {
+            parent = Path.GetDirectoryName(parent)!;
         }
         await File.WriteAllBytesAsync(path, bytes, token);
         return path;
@@ -86,7 +90,7 @@ internal sealed class ScriptSourceScannerFixture : IDisposable
     /// <summary>Deletes only files and directories created by this fixture, without a recursive filesystem operation.</summary>
     public void Dispose()
     {
-        foreach (var directory in _subdirectories.AsEnumerable().Reverse())
+        foreach (var directory in _subdirectories.OrderByDescending(static path => path.Length))
         {
             foreach (var path in Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly))
             {

@@ -178,7 +178,9 @@ Add `--collision-overlay` to a named export to include the park's collision surf
 
 The level's GLB scene extras and Blender scene metadata include the selected load script and its declared clipping distances where present. The player-one restart carries its original node name, position and angles. Warehouse's load script leaves its clipping distances unspecified.
 
-The retail Foundry exporter reads the geometry submitted by the game's sector and material batches. Its GLB contains 39,778 triangles and 191 embedded images. The second UV set is present on the 37,242 triangles where it contains finite coordinates. The Khronos validator reported zero errors and zero warnings.
+Foundry exports its five cooling-vat barrels and one crate as individually named, textured objects at their original single-player starting positions. Both the Blender scene and the GLB include them by default. For the terrain alone, add `--no-level-objects` to `mesh level "<install>/SKATE3.WAD" Foundry`. In Levels, use **Include level objects**.
+
+Foundry's terrain contains 39,778 triangles from the game's sector and material batches. The second UV set is present on the 37,242 terrain triangles where it contains finite coordinates. The six startup objects add 192 triangles. Their placement describes the start of play, before collisions move them.
 
 Single-player Foundry opens with fog disabled. Its load script sets a black background and near and far clipping distances of 12 and 20,000. The engine clears the world fog flag on unload, and neither Foundry's load script nor its startup script enables it. Native display and PNG capture still need the original sector draw order, framebuffer blending and depth behavior.
 

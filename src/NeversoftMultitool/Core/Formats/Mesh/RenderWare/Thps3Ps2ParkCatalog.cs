@@ -15,6 +15,7 @@ internal static class Thps3Ps2ParkCatalog
     internal sealed record Asset(string OwnerPath, string? PackageMember, string? MemberPath)
     {
         internal bool HasTextureDictionary { get; init; }
+        internal bool HasStartupObjectFiles { get; init; }
     }
     internal sealed record Park(int MenuIndex, string Name, string LevelStem, Asset Main, Asset? Sky, Asset? Artwork)
     {

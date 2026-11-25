@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using Asset = NeversoftMultitool.Core.Formats.Mesh.RenderWare.Thps3Ps2ParkCatalog.Asset;
 using Entry = NeversoftMultitool.Core.Formats.Mesh.RenderWare.Thps3Ps2LevelManifest.Entry;
 using Paths = NeversoftMultitool.Core.Formats.Mesh.RenderWare.Thps3Ps2ParkPaths;
@@ -14,16 +15,25 @@ internal sealed class Thps3Ps2ParkIndex(IReadOnlyList<Entry> entries)
     private readonly HashSet<string> _wanted = entries.SelectMany(static entry => entry.SkyAssetPath is { } sky
         ? new[] { entry.LevelAssetPath, sky } : [entry.LevelAssetPath]).ToHashSet(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Asset?> _assets = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Entry? _foundry = entries.FirstOrDefault(static entry =>
+        RenderWareBspNativeSource.IsFoundryLoad(entry.LevelAssetPath, entry.SkyAssetPath));
+    private int _nodeScriptCount;
 
     internal bool TryPair(Entry entry, out Asset? main, out Asset? sky)
     {
         _assets.TryGetValue(entry.LevelAssetPath, out main);
+        if (main is { HasStartupObjectFiles: true } && (_nodeScriptCount != 1 || entry != _foundry))
+        {
+            main = main with { HasStartupObjectFiles = false };
+        }
         sky = entry.SkyAssetPath is { } path ? _assets.GetValueOrDefault(path) : null;
         return main != null && (entry.SkyAssetPath is null || sky != null);
     }
 
     internal void ReadExpanded(string pre, CancellationToken token)
     {
+        _nodeScriptCount = _foundry?.NodeArrayAssetPath is { } nodePath &&
+            Thps3Ps2ParkRestart.FindExpandedNodeScript(pre, nodePath, token) is not null ? 1 : 0;
         var tree = new EnumerationOptions
         {
             RecurseSubdirectories = true,
@@ -42,7 +52,12 @@ internal sealed class Thps3Ps2ParkIndex(IReadOnlyList<Entry> entries)
                 {
                     var stem = Path.GetFileNameWithoutExtension(path);
                     var dictionary = new FileSystemAssetSource(path).TryResolveCompanionPath(stem, DictionaryExtensions, DictionarySubdirectories);
-                    Add(member, new Asset(path, null, null) { HasTextureDictionary = dictionary is not null });
+                    Add(member, new Asset(path, null, null)
+                    {
+                        HasTextureDictionary = dictionary is not null,
+                        HasStartupObjectFiles = Paths.Same(member, _foundry?.LevelAssetPath) &&
+                            FileSystemAssetSource.FindRelativeFile(folder.FullName, stem + ".dff") is not null
+                    });
                 }
             }
         }
@@ -96,10 +111,20 @@ internal sealed class Thps3Ps2ParkIndex(IReadOnlyList<Entry> entries)
     {
         var dictionaries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var duplicates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var objectPath = Path.ChangeExtension(_foundry?.LevelAssetPath, ".dff");
+        var objectCount = 0;
         foreach (var entry in entries)
         {
             token.ThrowIfCancellationRequested();
             var member = entry.FullName.Replace('\\', '/').TrimStart('/');
+            if (Paths.Same(member, objectPath))
+            {
+                objectCount++;
+            }
+            if (Paths.Same(member, _foundry?.NodeArrayAssetPath))
+            {
+                _nodeScriptCount += ambiguous ? 2 : 1;
+            }
             if (member.EndsWith(".tex", StringComparison.OrdinalIgnoreCase) && !dictionaries.Add(member))
             {
                 duplicates.Add(member);
@@ -114,7 +139,8 @@ internal sealed class Thps3Ps2ParkIndex(IReadOnlyList<Entry> entries)
                 var dictionary = member[..^4] + ".tex";
                 Add(member, ambiguous ? null : new Asset(owner, package, member)
                 {
-                    HasTextureDictionary = dictionaries.Contains(dictionary) && !duplicates.Contains(dictionary)
+                    HasTextureDictionary = dictionaries.Contains(dictionary) && !duplicates.Contains(dictionary),
+                    HasStartupObjectFiles = objectCount == 1 && Paths.Same(member, _foundry?.LevelAssetPath)
                 });
             }
         }

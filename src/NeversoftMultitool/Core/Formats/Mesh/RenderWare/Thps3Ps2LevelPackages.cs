@@ -9,9 +9,14 @@ internal static class Thps3Ps2LevelPackages
 {
     private const string ManifestPath = "Scripts/levels.qb";
 
+    /// <summary>
+    ///     Borrows the selected package and reads optional nodes once for both callbacks.
+    ///     Parsed nodes are detached; sky sources are borrowed only during their callback.
+    /// </summary>
     internal static Thps3Ps2LevelManifest.Entry? Read(ArchiveAssetSource source, Action<ArchiveAssetSource> readSky,
-        CancellationToken token, Action<Thps3Ps2ParkRestart>? readRestart = null)
+        CancellationToken token, Action<Thps3Ps2ParkRestart>? readRestart = null, Action<QbFile>? readNodes = null)
     {
+        token.ThrowIfCancellationRequested();
         var memberPath = Normalize(source.Entry.FullName);
         if (source.Backend.Type is not (ArchiveAssetType.Pre or ArchiveAssetType.CompressedPre) ||
             !memberPath.StartsWith("Levels/", StringComparison.OrdinalIgnoreCase) ||
@@ -43,7 +48,8 @@ internal static class Thps3Ps2LevelPackages
                 if (skyPackage is not null) return null;
                 skyPackage = package;
             }
-            if (readRestart is not null && level.NodeArrayAssetPath is { } nodePath && nodeCopies < 2)
+            if ((readRestart is not null || readNodes is not null) &&
+                level.NodeArrayAssetPath is { } nodePath && nodeCopies < 2)
             {
                 foreach (var entry in table)
                 {
@@ -80,14 +86,22 @@ internal static class Thps3Ps2LevelPackages
             }
         }
         if (nodeCopies == 1 && nodePackage is not null && level.NodeArrayAssetPath is { } path &&
-            ReadRestart(nodePackage, mainPackage[0], source.Backend, path, token) is { } restart)
+            install.Packages.Count(package => Same(package.Name, nodePackage.Name)) == 1 &&
+            ReadNodes(nodePackage, mainPackage[0], source.Backend, path, token) is { } nodes)
         {
-            readRestart?.Invoke(restart);
+            if (readRestart is not null && Thps3Ps2ParkRestart.Read(nodes, token) is { } restart)
+            {
+                readRestart(restart);
+            }
+            token.ThrowIfCancellationRequested();
+            readNodes?.Invoke(nodes);
         }
+        token.ThrowIfCancellationRequested();
         return level;
     }
 
-    private static Thps3Ps2ParkRestart? ReadRestart(Package package, Package selected, ArchiveAssetBackend borrowed,
+    /// <summary>Parses the optional owned node script once; callbacks receive detached parsed data.</summary>
+    private static QbFile? ReadNodes(Package package, Package selected, ArchiveAssetBackend borrowed,
         string member, CancellationToken token)
     {
         try
@@ -96,7 +110,7 @@ internal static class Thps3Ps2LevelPackages
             var script = package == selected
                 ? Thps3Ps2ParkRestart.ParseScript(new ArchiveAssetSource(borrowed, FindUnique(borrowed.Entries, member)!), token)
                 : Thps3Ps2ParkCatalog.ReadOwnedScript(package.OpenArchive(), member, Thps3Ps2ParkRestart.ParseScript, token);
-            return Thps3Ps2ParkRestart.Read(script, token);
+            return script is { Tokens.Count: > 0 } && script.Tokens[^1].Type == QbTokenType.EndOfFile ? script : null;
         }
         catch (Exception failure) when (Thps3Ps2ParkCatalog.OptionalFailure(failure))
         {
