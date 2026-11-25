@@ -97,6 +97,46 @@ internal static class SkaCustomKeyParser
         return keys;
     }
 
+    /// <summary>Reads original legacy events immediately after Q/T data or after its zero-filled word boundary.</summary>
+    internal static SkaCustomKey[] ParseLegacyTail(
+        ReadOnlySpan<byte> data, int streamEnd, uint numCustomKeys, string context,
+        bool requireExactContainer)
+    {
+        try
+        {
+            return ParseLittleEndianExact(
+                data, streamEnd, numCustomKeys, context,
+                !requireExactContainer);
+        }
+        catch (InvalidDataException rawError)
+        {
+            var aligned = checked((int)(((long)streamEnd + 3) & ~3L));
+            if (aligned == streamEnd || aligned > data.Length)
+            {
+                throw;
+            }
+
+            for (var i = streamEnd; i < aligned; i++)
+            {
+                if (data[i] != 0)
+                {
+                    throw;
+                }
+            }
+
+            try
+            {
+                return ParseLittleEndianExact(
+                    data, aligned, numCustomKeys, context,
+                    !requireExactContainer);
+            }
+            catch (InvalidDataException)
+            {
+                throw rawError;
+            }
+        }
+    }
+
     private static bool IsZeroAlignmentPadding(ReadOnlySpan<byte> data, int offset)
     {
         if (offset < 0 || offset > data.Length)

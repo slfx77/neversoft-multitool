@@ -12,6 +12,10 @@ internal static class SkaCompressedParser
     private const uint FlagCompactQuaternionKeys = 1u << 15;
     private const uint FlagSeparateQuaternionTimestamps = 1u << 8;
 
+    internal static bool IsThug2LooseFamily(uint version, uint flags) =>
+        version == 1 && flags is 0x06810000u or 0x06834000u or 0x06835000u
+            or 0x0683C000u or 0x0683D000u or 0x068B4000u or 0x068B5000u or 0x068BC000u;
+
     internal static SkaAnimation ParseCompressed(
         ReadOnlySpan<byte> data, uint version, uint flags, float duration,
         SkaCompressTable? compressTable,
@@ -33,12 +37,8 @@ internal static class SkaCompressedParser
         // Unknown compact envelopes must not fall through to classic widths.
         var compact = (flags & FlagCompactQuaternionKeys) != 0;
         var retainSourceTicks = version == 1 && flags is 0x06919000u or 0x06919100u;
-        var scalar = version == 1 && flags is
-            0x06919000u or 0x06919100u // Remix CUT
-            or 0x06911000u or 0x06911100u // THUG2 CUT, noncompact
-            or 0x06810000u or 0x06834000u or 0x06835000u // THUG2 loose, noncompact
-            or 0x0683C000u or 0x0683D000u // THUG2 loose, compact
-            or 0x068B4000u or 0x068B5000u or 0x068BC000u; // THUG2 partial
+        var scalar = IsThug2LooseFamily(version, flags) ||
+                     (version == 1 && flags is 0x06919000u or 0x06919100u or 0x06911000u or 0x06911100u);
         if (compact && !scalar)
         {
             throw new InvalidDataException(
@@ -212,9 +212,11 @@ internal static class SkaCompressedParser
                 $"SKA compressed: decoded {decodedTKeys} T keys, not the declared {numTKeysRaw}");
         }
 
-        var customKeys = SkaCustomKeyParser.ParseLittleEndianExact(
-            data, checked((int)streamsEnd), numCustomKeys, "SKA compressed",
-            !requireExactContainer);
+        var customStart = checked((int)streamsEnd);
+        var customKeys = IsThug2LooseFamily(version, flags)
+            ? SkaCustomKeyParser.ParseLegacyTail(data, customStart, numCustomKeys, "SKA compressed", requireExactContainer)
+            : SkaCustomKeyParser.ParseLittleEndianExact(data, customStart, numCustomKeys, "SKA compressed",
+                !requireExactContainer);
 
         return new SkaAnimation
         {

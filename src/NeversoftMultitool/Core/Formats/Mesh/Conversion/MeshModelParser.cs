@@ -2602,6 +2602,10 @@ public sealed class MeshModelParser : IModelParser
     private static ModelDocument ParseXbxScene(MeshImportRequest request)
     {
         var data = request.Source.ReadBytes();
+        if (request.SkaAnimations is { Count: > 0 } && Thug2XbxSkinAnimation.IsSkinName(request.FileName))
+        {
+            return Thug2XbxSkinAnimation.Import(request, data);
+        }
         var isThps4PcDat = Thps4PcDatSceneFile.IsCandidateFileName(request.FileName);
         var isNgc = NgcSceneFile.IsNgcScene(data);
         var nextGenRoute = NextGenSceneFile.IsNextGenScene(data)

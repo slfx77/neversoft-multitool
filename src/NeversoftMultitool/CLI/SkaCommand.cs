@@ -102,6 +102,14 @@ public static class SkaCommand
         cancellationToken.ThrowIfCancellationRequested();
 
         var isThps4PcSkin = skinPath != null && Thps4PcDatSceneFile.IsSkinFileName(skinPath);
+        var isThug2XbxSkin = skinPath != null && Thug2XbxSkinAnimation.IsSkinName(skinPath);
+        var isSelectedXbxSkin = isThps4PcSkin || isThug2XbxSkin;
+        if (isThug2XbxSkin && (skePath?.EndsWith(".ske.xbx", StringComparison.OrdinalIgnoreCase) != true
+                              || sknPath != null || animationSkePath != null))
+        {
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ska.Thug2XbxRig"));
+            return 1;
+        }
         if (isThps4PcSkin && (skePath == null || sknPath != null || animationSkePath != null))
         {
             AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ska.Thps4PcRig"));
@@ -124,11 +132,17 @@ public static class SkaCommand
         Ps2Skeleton? skeleton = null;
         if (skePath != null)
         {
-            if (isThps4PcSkin)
+            if (isSelectedXbxSkin)
             {
                 try
                 {
-                    skeleton = SkaThps4PcSkin.LoadBindPose(skePath, texPath, cancellationToken);
+                    skeleton = isThps4PcSkin
+                        ? SkaThps4PcSkin.LoadBindPose(skePath, texPath, cancellationToken)
+                        : LoadSkeleton(skePath);
+                    if (isThug2XbxSkin && skeleton.Version != 2)
+                    {
+                        throw new InvalidDataException(CliHelp.Get("CLI.Console.Ska.Thug2XbxRig"));
+                    }
                 }
                 catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidDataException)
                 {
@@ -166,7 +180,7 @@ public static class SkaCommand
         var isLaterPs3Skin = false;
         var sourceRigIsExactLaterXen = false;
         var sourceRigIsExactLaterPs3 = false;
-        if (!isThps4PcSkin && skinPath != null && skeleton != null)
+        if (!isSelectedXbxSkin && skinPath != null && skeleton != null)
         {
             var skinData = File.ReadAllBytes(skinPath);
             NextGenSceneAssetRoute? nextGenRoute = null;
@@ -275,7 +289,7 @@ public static class SkaCommand
         }
 
         // Texture summary (the per-anim parser handles actual embedding).
-        if (!isThps4PcSkin && texPath != null)
+        if (!isSelectedXbxSkin && texPath != null)
         {
             var textureCache = Ps2TextureLoader.BuildTextureCache([], texPath, verbose);
             if (textureCache.Count > 0)
@@ -310,7 +324,7 @@ public static class SkaCommand
         if (files.Count == 0)
         {
             AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ska.NoSKAFilesFound"));
-            return isThps4PcSkin ? 1 : 0;
+            return isSelectedXbxSkin ? 1 : 0;
         }
 
         AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Console.Ska.FoundSKAFiles", files.Count));
@@ -322,7 +336,7 @@ public static class SkaCommand
 
         // THPS4 V1 skeletons have no bind-pose data in the .ske file — the engine
         // loaded it from a "default animation" per archetype. Try to find + apply it.
-        if (!isThps4PcSkin && skeleton is { Version: 1 } && skePath != null)
+        if (!isSelectedXbxSkin && skeleton is { Version: 1 } && skePath != null)
         {
             var defaultSkaPath = FindDefaultPoseFile(skePath, files[0]);
             if (defaultSkaPath != null)
@@ -391,7 +405,7 @@ public static class SkaCommand
                 var data = File.ReadAllBytes(file);
                 if (!SkaFile.IsSkaFile(data))
                 {
-                    if (verbose || isThps4PcSkin)
+                    if (verbose || isSelectedXbxSkin)
                     {
                         AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog,
                             "CLI.Console.Ska.NotAValidSKAFile",
@@ -403,12 +417,16 @@ public static class SkaCommand
                 }
 
                 var compressTable = FindCompressTable(file);
-                var anim = Thps4PcDatAnimationFile.IsCandidateFileName(file)
-                    ? Thps4PcDatAnimationFile.ParseExact(data, compressTable)
-                    : SkaFile.Parse(data, compressTable);
-                if (isThps4PcSkin)
+                var anim = file switch
                 {
-                    var result = SkaThps4PcSkin.Export(skinPath!, skePath!, skeleton!, texPath,
+                    _ when isThug2XbxSkin => Thug2XbxSkinAnimation.ReadClip(file, data, compressTable),
+                    _ when Thps4PcDatAnimationFile.IsCandidateFileName(file) =>
+                        Thps4PcDatAnimationFile.ParseExact(data, compressTable),
+                    _ => SkaFile.Parse(data, compressTable)
+                };
+                if (isSelectedXbxSkin)
+                {
+                    var result = SkaXbxSkinExport.Export(skinPath!, skePath!, skeleton!, texPath,
                         planned.Stem, anim, plannedOutput, format, blenderHelperPath, cancellationToken);
                     if (verbose)
                     {
@@ -452,7 +470,10 @@ public static class SkaCommand
                     }
                 }
 
-                if (isThps4PcSkin) continue;
+                if (isSelectedXbxSkin)
+                {
+                    continue;
+                }
 
                 if (anim.IsIntermediateFormat)
                 {
@@ -566,7 +587,7 @@ public static class SkaCommand
                                        !MeshExportCliOptions.HasPendingRetirement(ex))
             {
                 failed++;
-                if (verbose || isThps4PcSkin)
+                if (verbose || isSelectedXbxSkin)
                 {
                     AnsiConsole.MarkupLine(
                         $"  [red]{Markup.Escape(Path.GetFileName(file))}: " +

@@ -18,19 +18,20 @@ internal static class XbxSkinVertexCodec
         var boneIndex2 = ReadBoneIndex(r);
         var boneIndex3 = ReadBoneIndex(r);
 
-        var weight0 = (packedWeights & 0x7FF) / 2047f;
-        var weight1 = ((packedWeights >> 11) & 0x7FF) / 2047f;
-        var weight2 = ((packedWeights >> 22) & 0x3FF) / 1023f;
-        var weight3 = MathF.Max(0f, 1f - weight0 - weight1 - weight2);
+        // Xbox NORMPACKED3 stores three nonnegative weights in signed 11/11/10-bit
+        // lanes. The shader reads at most three matrices; the fourth SHORT4 index
+        // has no authored weight. Normalize only the packed lanes for quantization.
+        var weight0 = (packedWeights & 0x7FF) / 1023f;
+        var weight1 = ((packedWeights >> 11) & 0x7FF) / 1023f;
+        var weight2 = ((packedWeights >> 22) & 0x3FF) / 511f;
 
-        var sum = weight0 + weight1 + weight2 + weight3;
+        var sum = weight0 + weight1 + weight2;
         if (sum > 0)
         {
             var invSum = 1f / sum;
             weight0 *= invSum;
             weight1 *= invSum;
             weight2 *= invSum;
-            weight3 *= invSum;
         }
 
         vertex.BoneIndex0 = boneIndex0;
@@ -40,7 +41,7 @@ internal static class XbxSkinVertexCodec
         vertex.BoneWeight0 = weight0;
         vertex.BoneWeight1 = weight1;
         vertex.BoneWeight2 = weight2;
-        vertex.BoneWeight3 = weight3;
+        vertex.BoneWeight3 = 0f;
         vertex.HasSkinData = packedWeights != 0 || boneIndex0 != 0 || boneIndex1 != 0 || boneIndex2 != 0 ||
                              boneIndex3 != 0;
     }
