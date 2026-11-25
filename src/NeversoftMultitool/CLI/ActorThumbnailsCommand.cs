@@ -50,7 +50,7 @@ public static class ActorThumbnailsCommand
                 return 1;
             }
             var source = parsed.GetValue(install)!;
-            if (!Directory.Exists(source))
+            if (!Directory.Exists(source) && !File.Exists(source))
             {
                 await error.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.MissingInstall", source)).ConfigureAwait(false);
                 return 1;
@@ -66,7 +66,7 @@ public static class ActorThumbnailsCommand
                 return await export(Path.GetFullPath(source), Path.GetFullPath(target), pixels,
                     parsed.InvocationConfiguration.Output, error, token).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {
                 await error.WriteLineAsync(ex.Message).ConfigureAwait(false);
                 return 1;

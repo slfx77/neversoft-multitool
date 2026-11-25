@@ -1,5 +1,6 @@
 using System.CommandLine;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Video;
@@ -202,6 +203,7 @@ public static class MeshRenderCommand
                 Thps4PcSkaterCatalog.FindProfilePath(options.Input) is not null;
             if (hasInstallRoster && (options.EntryPath is not null || options.AnimationPath is not null))
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.PsxSkaterOwnsPose"), nameof(options));
+            hasInstallRoster |= options.EntryPath is null && Thps3SkaterInstall.FindRosterPath(options.Input) is not null;
             if (!hasInstallRoster && !Path.GetFileName(member).Equals("skater_profile.qb", StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.SkaterNeedsRoster"), nameof(options));
             if (options.TexturePath is not null || options.DdxPath is not null || options.DdmTexturePath is not null)

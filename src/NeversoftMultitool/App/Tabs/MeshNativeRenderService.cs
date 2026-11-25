@@ -4,6 +4,7 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using Slfx77.Multitool.Core.Media;
@@ -27,6 +28,8 @@ internal static class MeshNativeRenderService
         MediaInputOwner inputs;
         MeshRenderArchiveInput? archiveInput = null;
         MeshFileEntry? selected = null;
+        string? retainedSkaterId = null;
+        Thps3SkaterInstall? retainedInstallation = null;
         if (options.LevelName is { } levelName)
         {
             (selected, inputs) = await CartridgeLevelRenderInput.OpenAsync(path, levelName, cancellationToken).ConfigureAwait(false);
@@ -44,6 +47,14 @@ internal static class MeshNativeRenderService
             selected = Thps4PcSkaterRows.Create(windows, actor, Path.GetDirectoryName(windows.ProfilePath)!);
             source = selected.Source;
             inputs = new MediaInputOwner(new ExploreArchiveOwner(source.OpenRead(cancellationToken)));
+        }
+        else if (options.SkaterId is { } thps3Id && options.EntryPath is null &&
+                 Thps3SkaterInstall.TryOpen(path, cancellationToken) is { } installation)
+        {
+            source = installation.Profile;
+            inputs = new MediaInputOwner(new ExploreArchiveOwner(installation));
+            retainedSkaterId = thps3Id;
+            retainedInstallation = installation;
         }
         else if (options.EntryPath is { } entryPath)
         {
@@ -63,15 +74,30 @@ internal static class MeshNativeRenderService
         Exception? failure = null;
         try
         {
+            if (retainedInstallation is { } roster && retainedSkaterId is { } profileSkaterId)
+            {
+                selected = SelectSkater(source, profileSkaterId, cancellationToken);
+                if (source is ArchiveAssetSource archived)
+                {
+                    var reference = roster.GetReference(archived);
+                    selected.ScannedSkaterIdentity = $"{reference.SourceId}::{reference.OccurrenceId}::{reference.Path}::skater/{selected.Thps3SkaterId}";
+                }
+            }
             if (options.AnimationPath is { } animationPath)
             {
                 // Keep the selected original SKA read-shared through native retirement, just like the mesh.
                 inputs = new MediaInputOwner(new ExploreArchiveOwner(
                     new FileSystemAssetSource(Path.GetFullPath(animationPath)).OpenRead(cancellationToken)), inputs);
             }
-            var outputDirectory = options.Output is null
-                ? Directory.Exists(path) ? path : Path.GetDirectoryName(path)!
-                : Path.GetFullPath(options.Output);
+            string outputDirectory;
+            if (options.Output is { } output)
+            {
+                outputDirectory = Path.GetFullPath(output);
+            }
+            else
+            {
+                outputDirectory = Directory.Exists(path) ? path : Path.GetDirectoryName(path)!;
+            }
 #pragma warning disable CA2000 // RenderOwnedAsync accepts the capture; earlier failures retire pendingCapture below, retaining failed cleanup for retry.
             pendingCapture = selected is null
                 ? await PrepareAsync(source, inputs.AcquireLease, options, archiveInput, cancellationToken).ConfigureAwait(false)
@@ -140,15 +166,24 @@ internal static class MeshNativeRenderService
             throw new NotSupportedException("--ddx and --textures apply only to DDM capture.");
         }
         var entry = options.SkaterId is { } id
-            ? Thps3SkaterRows.Read(source, source.EntryName, cancellationToken).SingleOrDefault(row =>
-                string.Equals(row.Thps3SkaterId, id, StringComparison.OrdinalIgnoreCase) &&
-                MeshRenderCommand.IsValidSkaterId(row.Thps3SkaterId)) ??
-                throw new InvalidDataException(CliHelp.Format(CliHelp.Catalog, "CLI.Console.MeshRender.UnknownSkaterId", id))
+            ? SelectSkater(source, id, cancellationToken)
             : MeshConverterTabFileScanner.ScanFile(source, cancellationToken) ??
                 throw new NotSupportedException("The original file or its required companions could not be admitted by the mesh scanner.");
         entry.NativeArchiveInput = archiveInput;
         return await PrepareEntryAsync(entry, acquireSourceLease, options, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Selects the same authored roster row from an explicitly retained profile or archive occurrence.</summary>
+    /// <param name="source">The profile whose original file or archive remains owned through capture.</param>
+    /// <param name="id">The exact authored skater ID requested by the command.</param>
+    /// <param name="cancellationToken">Cancels roster reading before native preparation.</param>
+    /// <returns>The matching gallery row borrowing the retained profile.</returns>
+    /// <exception cref="InvalidDataException">The original roster does not provide the requested skater.</exception>
+    private static MeshFileEntry SelectSkater(AssetSource source, string id, CancellationToken cancellationToken) =>
+        Thps3SkaterRows.Read(source, source.EntryName, cancellationToken).SingleOrDefault(row =>
+            string.Equals(row.Thps3SkaterId, id, StringComparison.OrdinalIgnoreCase) &&
+            MeshRenderCommand.IsValidSkaterId(row.Thps3SkaterId)) ??
+        throw new InvalidDataException(CliHelp.Format(CliHelp.Catalog, "CLI.Console.MeshRender.UnknownSkaterId", id));
 
     /// <summary>Prepares the original selected row, including its retained archive occurrence and gameplay outfit.</summary>
     private static async Task<MeshNativePngCaptureSource> PrepareEntryAsync(MeshFileEntry entry,

@@ -136,7 +136,7 @@ The retail PS2 executable (`SLUS_200.13`) maps those clip planes to about 65,528
 
 ## THPS3 PlayStation 2 playable profiles
 
-`cas profiles <path/to/SKATE3/Scripts/skater_profile.qb>` lists the game’s skaters in roster order. Add `--skater hawk` to inspect Tony Hawk’s outfit, board, and texture selections. The command resolves available parts from the option scripts beside the profile file.
+`mesh skater "<install>"` lists the named skaters in game order. You can also open `SKATE3.WAD` directly with its matching `SKATE3.HED` alongside it. To inspect Tony Hawk's outfit, board and texture selections on the disc, run `cas profiles "<install>/SKATE3.WAD" --skater hawk`.
 
 The Windows Models gallery and the skater export command read the same model document. Tony's profile supplies his shirt, shorts, deck artwork, body proportions and gameplay idle. The Blender and GLB writers each read that document directly.
 
@@ -145,8 +145,10 @@ THPS3 PS2 uses inches for world positions, and both skater exports retain those 
 **Render GIF** uses the named skater's native scene and authored idle for a single selection or checked roster rows. Auto faces the skater and fits the whole loop to one camera. A retail offscreen export of Elissa Steamer at 6 fps produced six distinct frames over 1.07 seconds, with her board in view.
 
 ```powershell
-mesh skater "<install>/SKATE3/Scripts/skater_profile.qb" hawk --format both -o "<output>"
+mesh skater "<install>/SKATE3.WAD" hawk --format both -o "<output>"
 ```
+
+On Windows, use `mesh-render "<install>/SKATE3.WAD" --skater hawk -o "<output>"` for Tony's posed full body, or `generate-actor-thumbnails "<install>/SKATE3.WAD" -o "<portraits>"` for the roster's head-and-shoulders portraits.
 
 ## Generating skater portraits
 
