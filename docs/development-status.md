@@ -26,6 +26,14 @@ Motox uses Hoffman's sky geometry. Its own scene package omits the matching sky 
 
 For the retail PS2 and Windows releases, the Scripts browser and the `qb` command read the original random branches and numbered script lines. For example, run `qb "<PS2 install>/SKATE4/Scripts/skateshop.qb" -o "<output>"` and find `SkateshopAI` in the decompiled text. The Windows release keeps the corresponding script under `Game/data/scripts`. The browser can also open the PS2 script inside `SKATE4.WAD` under `pre/qb.pre`.
 
+## THPS4 Windows skate shop
+
+Open the folder containing `Skate4.exe` in Models and select **Jango Fett** to see the original Hover board, its Jango deck graphic, and his shop idle. The gallery portrait frames his helmet and shoulders. The full-body view includes the board. Both use the viewer's inspection lighting.
+
+From the CLI, `mesh skater "<game folder>"` lists supported shop appearances. Export Jango with `mesh skater "<game folder>" jango --format blend -o "<output>"` or select `--format glb`. On Windows, `generate-actor-thumbnails "<game folder>" -o "<portraits>"` writes the gallery portrait and `mesh-render "<game folder>" --skater jango -o "<renders>"` renders the full actor.
+
+The named catalog currently supports Jango. Eddie and Daisy can be exported as individual skins with the command below. Their complete shop appearances also need the game's scaling, clothing, or polygon-removal rules.
+
 ## THPS4 Windows skinned animation export
 
 From the retail install's `Game/data` directory, export Jango Fett with his skate shop idle using the original clip, skin and human skeleton.

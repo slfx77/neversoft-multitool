@@ -241,7 +241,7 @@ internal static class DdmNeutralSceneAdapter
                 ? material.NativeMetadata.OfType<DdmBlendRenderMetadata>().FirstOrDefault() : null;
             var cutout = ddmState?.SourceAlphaMode == DdmSourceAlphaMode.Cutout;
             var disableCulling = ddmState is not null && (ddmState.Flags & 2) != 0;
-            materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding, Alpha(material.AlphaMode),
+            materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding, NeutralSceneCopy.Alpha(material.AlphaMode),
                 material.AlphaCutoff, material.DoubleSided, material.Unlit,
                 MaterialExtras(material, forStaticDff, dffTextureMaterials?[materialIndex]))
             {
@@ -831,12 +831,4 @@ internal static class DdmNeutralSceneAdapter
         return SceneJson.Serialize(new JsonObject { ["neversoftDdmBlend"] = new JsonObject { ["version"] = 2, ["records"] = records } });
     }
 
-    /// <summary>Maps portable surface alpha without changing native fallback policy.</summary>
-    private static SceneAlphaMode Alpha(ModelAlphaMode mode) => mode switch
-    {
-        ModelAlphaMode.Opaque => SceneAlphaMode.Opaque,
-        ModelAlphaMode.Mask => SceneAlphaMode.Mask,
-        ModelAlphaMode.Blend => SceneAlphaMode.Blend,
-        _ => throw new InvalidDataException("Unsupported DDM alpha mode.")
-    };
 }

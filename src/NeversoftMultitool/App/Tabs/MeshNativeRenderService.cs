@@ -4,6 +4,7 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Presentation;
@@ -35,6 +36,14 @@ internal static class MeshNativeRenderService
         {
             (selected, inputs) = await PsxSkaterRenderInput.OpenAsync(executable, id, cancellationToken).ConfigureAwait(false);
             source = selected.Source;
+        }
+        else if (options.SkaterId is { } windowsId && Thps4PcSkaterCatalog.Find(path, cancellationToken) is { } windows)
+        {
+            var actor = windows.Entries.FirstOrDefault(entry => entry.Id.Equals(windowsId, StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", windowsId));
+            selected = Thps4PcSkaterRows.Create(windows, actor, Path.GetDirectoryName(windows.ProfilePath)!);
+            source = selected.Source;
+            inputs = new MediaInputOwner(new ExploreArchiveOwner(source.OpenRead(cancellationToken)));
         }
         else if (options.EntryPath is { } entryPath)
         {
@@ -179,7 +188,7 @@ internal static class MeshNativeRenderService
         if (useGameplayIdle && !DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene))
             throw new NotSupportedException(CliHelp.Get("CLI.Console.MeshRender.MissingSkaterIdle"));
         var hasDffPose = useGameplayIdle || options.AnimationPath is not null;
-        if (scene.Animations.Count != 0 && !hasDffPose && !result.HasPsxCharacterSelectPose &&
+        if (scene.Animations.Count != 0 && !hasDffPose && !result.HasRosterPose &&
             !PsxNativeColourPulse.HasPresentationClock(scene))
         {
             throw new NotSupportedException("Native mesh PNG capture requires rest geometry or the admitted surface-color clock.");
@@ -197,13 +206,13 @@ internal static class MeshNativeRenderService
             new Vector3(-0.4f, 0.8f, -0.6f), 0.75f, new Vector3(0.2f));
         double? duration = scene.Animations.Count == 1 ? scene.Animations[0].DurationSeconds : null;
         var clipTime = hasDffPose ? options.ResolveDffPoseTime(duration)
-            : result.HasPsxCharacterSelectPose ? options.ResolvePsxPoseTime(duration) : 0;
+            : result.HasRosterPose ? options.ResolveRosterPoseTime(duration) : 0;
         var state = new SceneCaptureState(scene.DefaultSceneIndex, options.Size, options.Size,
             appearance.Camera, appearance.Lens, appearance.Background, appearance.LightDirection,
             appearance.Ambient, appearance.LightIntensity, false,
-            hasDffPose || result.HasPsxCharacterSelectPose ? 0 : null, clipTime, 0);
+            hasDffPose || result.HasRosterPose ? 0 : null, clipTime, 0);
         cancellationToken.ThrowIfCancellationRequested();
-        return new MeshNativePngCaptureSource(scene, state, entry.Thps3SkaterId ?? (entry.IsNdsLevel ? entry.FileName : entry.Source.EntryName), acquireSourceLease,
+        return new MeshNativePngCaptureSource(scene, state, entry.NamedSkaterId ?? (entry.IsNdsLevel ? entry.FileName : entry.Source.EntryName), acquireSourceLease,
             sourceCoordinates ? () => new Rendering.DdmNativeSceneRoute(scene) :
                 options.ObjectReview ? result.InspectionDrawRoute() : result.DrawRouteFactory, sourceCoordinates,
             sourceCoordinates ? NativeSceneColorDomain.DisplaySrgbOpaque : result.ColorDomain,
@@ -211,9 +220,9 @@ internal static class MeshNativeRenderService
             sourceCoordinates ? NativeSceneDepthFormat.D24UnormS8 : NativeSceneDepthFormat.D32Float,
             sourceCoordinates ? Rendering.DdmNativeSceneProgram.CreateTextures(scene) : null,
             animationSource: hasDffPose ? result.SourceDocument : null,
-            preparedSkater: result.HasPsxCharacterSelectPose ? result : null)
+            preparedSkater: result.HasRosterPose ? result : null)
         {
-            LightFromCamera = result.HasPsxCharacterSelectPose || DffPs2SkinSceneAdapter.UsesNativeRoute(scene),
+            LightFromCamera = result.HasRosterPose || DffPs2SkinSceneAdapter.UsesNativeRoute(scene),
             GbaPortrait = result.GbaPortrait
         };
     }
@@ -222,10 +231,10 @@ internal static class MeshNativeRenderService
     internal static Task<MeshNativePngCaptureSource> PrepareCheckedEntryAsync(MeshFileEntry entry, MeshPreviewResult result,
         int size, float? azimuth, float elevation, bool objectReview, CancellationToken token)
     {
-        if (entry.IsThps3Skater && entry.SourceLifetime is null)
+        if (entry.NamedSkaterId is not null && entry.SourceLifetime is null)
             throw new InvalidOperationException("A retained skater roster row is required.");
         var options = new MeshRenderOptions(entry.Source.DisplayName, null, size, azimuth, elevation,
-            objectReview ? "object-review" : null, null, null, null) { SkaterId = entry.Thps3SkaterId };
+            objectReview ? "object-review" : null, null, null, null) { SkaterId = entry.NamedSkaterId };
         // The GUI export workflow already holds the original scan lease through the picker, every render, and
         // native retirement. The document owns its decoded arrays; a later scan cannot supply this row's inputs.
         return CreateCaptureAsync(entry, result, static () => MediaInputLease.Own(), options, token);

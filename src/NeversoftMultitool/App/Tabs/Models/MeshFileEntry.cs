@@ -51,6 +51,8 @@ public class MeshFileEntry : BaseFileEntry
     /// <summary>The source occurrence retained by an export even if another scan replaces this row during a picker.</summary>
     internal string? ScannedSkaterIdentity { get; set; }
 
+    internal Thps4PcSkaterCatalog.Entry? Thps4PcSkater { get; init; }
+    internal string? NamedSkaterId => Thps3SkaterId ?? Thps4PcSkater?.Id;
     internal bool IsThps3Skater => Thps3SkaterId is not null;
 
     /// <summary>The completed Explore catalog retaining original source and nested archive identities.</summary>
@@ -348,7 +350,7 @@ public class MeshFileEntry : BaseFileEntry
 
     public string FormatDisplay => Format;
     public string ObjectsDisplay => ObjectCount.ToString("N0");
-    public string MeshesDisplay => IsThps3Skater ? "" : MeshCount.ToString("N0");
+    public string MeshesDisplay => NamedSkaterId is not null ? "" : MeshCount.ToString("N0");
 
     /// <summary>Included in batch Convert / Render runs (default: everything).</summary>
     public bool IsChecked

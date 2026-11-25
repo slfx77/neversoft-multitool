@@ -141,9 +141,9 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
 
     /// <summary>Gets the gameplay idle from the currently displayed roster row without rescanning its QB source.</summary>
     internal float? GetGameplayIdleDuration(MeshFileEntry entry) =>
-        entry.IsThps3Skater && _current is { Published: true, NativeShown: true, Result.SharedScene: { } scene } request &&
-        ReferenceEquals(request.Entry, entry) && IsCurrent(request) && DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene)
-            ? scene.Animations[0].DurationSeconds : null;
+        entry.NamedSkaterId is not null && _current is { Published: true, NativeShown: true, Result.SharedScene: { } scene } request &&
+        ReferenceEquals(request.Entry, entry) && IsCurrent(request)
+            ? MeshNativeGifRenderer.GetIdleDuration(scene) : null;
 
     internal bool PlayGameplayIdle(MeshFileEntry entry) =>
         GetGameplayIdleDuration(entry) is { } duration && _nativeHost?.View.Play(0, duration, loop: true) == true;
@@ -171,14 +171,14 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         source = null;
         if (!TryGetNativePngState(expectedEntry, out var result, out var state)) return false;
-        if (skaterOnly && !expectedEntry.IsThps3Skater && !result.HasPsxCharacterSelectPose && result.GbaPortrait is null)
+        if (skaterOnly && !expectedEntry.IsThps3Skater && !result.HasRosterPose && result.GbaPortrait is null)
             return false;
         var document = result.SharedScene!;
         source = new MeshNativePngCaptureSource(document, state, name, expectedEntry.SourceLifetime!.AcquireLease,
             result.DrawRouteFactory, colorDomain: result.ColorDomain, animationSource: result.SourceDocument,
-            preparedSkater: result.HasPsxCharacterSelectPose ? result : null)
+            preparedSkater: result.HasRosterPose ? result : null)
         {
-            LightFromCamera = result.HasPsxCharacterSelectPose || DffPs2SkinSceneAdapter.UsesNativeRoute(document),
+            LightFromCamera = result.HasRosterPose || DffPs2SkinSceneAdapter.UsesNativeRoute(document),
             GbaPortrait = result.GbaPortrait
         };
         return true;
@@ -207,7 +207,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         var surfaceClock = PsxNativeColourPulse.HasPresentationClock(document);
         var dffAnimation = (expectedEntry.IsRwDff || expectedEntry.IsThps3Skater) && result.SourceDocument?.NativeSource is
             RenderWareDffNativeSource { SkaAnimations.Count: > 0 };
-        var animatedModel = dffAnimation || result.HasPsxCharacterSelectPose;
+        var animatedModel = dffAnimation || result.HasRosterPose;
         if (document.Animations.Count != 0 && !surfaceClock && !animatedModel)
         {
             return false;
@@ -228,7 +228,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         if (captureState.SceneIndex != sceneIndex ||
             (!PsxNativeColourPulse.CanCapture(document, captureState) &&
              !DffSkaAnimationAdmission.CanCapture(result.SourceDocument, document, captureState) &&
-             !PsxSkaterPreview.CanCapture(result, document, captureState)))
+             !result.CanCaptureRosterPose(document, captureState)))
         {
             return false;
         }
@@ -814,7 +814,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                                     DisplayBlends = result.DisplayBlends,
                                     InitialLightDirection = result.OpeningSkaterCamera is { } opening
                                         ? MeshPreviewLighting.FromCamera(camera?.Camera.Pose ?? opening)
-                                        : result.HasPsxCharacterSelectPose || DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
+                                        : result.HasRosterPose || DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
                                             ? MeshPreviewLighting.SkaterKey : null,
                                     MapCoordinates = result.SourceDocument is { } original
                                         ? NativeSceneMapAdapter.Create(original.SourceKind, scene, scene.DefaultSceneIndex)
@@ -828,6 +828,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                                 throw _nativeHost.View.Snapshot.Failure ??
                                     new InvalidOperationException("Native scene adoption was rejected.");
                             }
+                            if (result.HasShopIdle && !_nativeHost.View.Seek(0, 0f, token))
+                                throw new InvalidOperationException("The skate shop idle could not be presented.");
                             request.NativeShown = true;
                             _nativeHost.View.SetWireframe(_wireframe);
                             _native.SetPresentationActive(_active);
@@ -1314,7 +1316,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             var result = prepare(token);
             var gbaPortrait = result.GbaPortrait;
             if (result.OpeningSkaterCamera is null && result.SharedScene is { } scene &&
-                (result.HasPsxCharacterSelectPose || request.Entry.IsThps3Skater || gbaPortrait is not null ||
+                (result.HasRosterPose || request.Entry.IsThps3Skater || gbaPortrait is not null ||
                     DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene)) &&
                 MeshGuiRenderPolicy.GetOpeningSkaterCamera(scene, token, gbaPortrait, out var bodyBounds) is { } camera)
                 return result with { OpeningSkaterCamera = camera, OpeningSkaterBounds = bodyBounds };

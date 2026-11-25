@@ -23,17 +23,22 @@ internal static class Thps4PcSkinAnimation
             || selected.Animation.BoneTracks.Length != skeleton.Bones.Length || request.SkaQbKeyBoneMap != null)
             throw new InvalidDataException("The selected Windows character DAT must address the supplied skeleton directly, with one track per bone.");
 
+        ValidateVertices(scene, skeleton.Bones.Length, request.CancellationToken);
+        return selected;
+    }
+
+    internal static void ValidateVertices(ParsedXbxScene scene, int boneCount, CancellationToken token)
+    {
         // PC skins store four literal U16 bone indices alongside four weights, with no remapping table.
         // Check every referenced vertex, including strip connectors, before the geometry writer can fall back to rigid output.
         foreach (var sector in scene.Sectors)
         foreach (var mesh in sector.Meshes)
         {
-            request.CancellationToken.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
             if (mesh.Vertices.Length > 0 && (!sector.IsSkinned || mesh.Vertices.Any(vertex =>
-                    !vertex.HasSkinData || !XbxGeometryWriter.HasValidInfluences(vertex, skeleton.Bones.Length))))
+                    !vertex.HasSkinData || !XbxGeometryWriter.HasValidInfluences(vertex, boneCount))))
                 throw new InvalidDataException("The THPS4 Windows skin contains vertices without a valid binding to the selected rig.");
         }
-        return selected;
     }
 
     internal static void Attach(ModelDocument document, (string Name, SkaAnimation Animation) selected)

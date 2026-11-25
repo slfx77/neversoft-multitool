@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
@@ -31,8 +30,4 @@ internal static class PsxSkaterPreview
         };
     }
 
-    internal static bool CanCapture(MeshPreviewResult? prepared, SharedModelDocument scene, SceneCaptureState state) =>
-        prepared is { HasPsxCharacterSelectPose: true } && ReferenceEquals(prepared.SharedScene, scene) &&
-        state.ClipIndex == 0 && state.AnimationLayers is not { Count: > 0 } && scene.Animations.Count == 1 &&
-        scene.Animations[0].DurationSeconds is { } duration && state.ClipTimeSeconds <= duration;
 }

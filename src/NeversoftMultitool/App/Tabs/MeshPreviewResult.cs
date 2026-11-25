@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 
 namespace NeversoftMultitool;
@@ -25,6 +26,14 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// <summary>Identifies a skater paired with its verified PlayStation character-select clip.</summary>
     public bool HasPsxCharacterSelectPose { get; init; }
 
+    internal bool HasShopIdle => SharedScene is { } scene && Thps4PcSkaterSceneAdapter.UsesNativeRoute(scene);
+    internal bool HasRosterPose => HasPsxCharacterSelectPose || HasShopIdle;
+
+    internal bool CanCaptureRosterPose(Slfx77.Multitool.Core.Models.ModelDocument scene, SceneCaptureState state) =>
+        HasRosterPose && ReferenceEquals(SharedScene, scene) && state.ClipIndex == 0 &&
+        state.AnimationLayers is not { Count: > 0 } && scene.Animations.Count == 1 &&
+        scene.Animations[0].DurationSeconds is { } duration && state.ClipTimeSeconds >= 0 && state.ClipTimeSeconds <= duration;
+
     /// <summary>Opening full-body orientation sampled on the Models worker for this skater's original clip.</summary>
     public Slfx77.Multitool.Core.Presentation.CameraPose? OpeningSkaterCamera { get; init; }
 
@@ -40,7 +49,7 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     internal GbaSkaterPortrait? GbaPortrait => GbaSkaterPortrait.FromSource(SourceDocument?.NativeSource);
 
     /// <summary>These skater and PS1 model adapters present their front along positive Z.</summary>
-    public bool FacesPositiveZ => SourceDocument?.NativeSource is GbaModelNativeSource or PsxNativeSource { File.Version: 4 } ||
+    public bool FacesPositiveZ => HasShopIdle || SourceDocument?.NativeSource is GbaModelNativeSource or PsxNativeSource { File.Version: 4 } ||
         SharedScene is { } scene && DffPs2SkinSceneAdapter.UsesNativeRoute(scene);
 
     /// <summary>Adds a display-only fill to prelit v4 artwork in the browser.</summary>

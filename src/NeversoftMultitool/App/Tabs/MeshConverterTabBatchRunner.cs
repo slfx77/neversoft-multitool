@@ -431,7 +431,7 @@ internal sealed class MeshConverterTabBatchRunner(
         }
         else
         {
-            var requiresNative = entry.IsThps3Skater || entry.IsDownhillJamCourse;
+            var requiresNative = entry.NamedSkaterId is not null || entry.IsDownhillJamCourse;
             var result = MeshConverterTabFileConverter.PreparePreview(entry, timeOfDay, worldScale, visibility,
                 includeLevelObjects, skeleton, includeCollision, encodeCompatibility: !requiresNative,
                 gbaInspectionLight: MeshPreviewLighting.SkaterKey, cancellationToken: token, skaterPngOnly: !entry.IsDownhillJamCourse);
@@ -527,7 +527,7 @@ internal sealed class MeshConverterTabBatchRunner(
                         skeletons[entry], includeCollisionOverlay, captured, onPublished, cancellationToken).ConfigureAwait(false);
                     return;
                 }
-                if (entry.IsThps3Skater)
+                if (entry.NamedSkaterId is not null)
                 {
                     var directory = GetPlannedOutputDirectory(outputDir, planned?.Subdirectory ?? "");
                     var actor = captured?.Take() ?? await MeshNativeRenderService.PrepareCheckedEntryAsync(entry,

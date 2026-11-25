@@ -1,6 +1,7 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Script;
 
 namespace NeversoftMultitool;
@@ -40,6 +41,11 @@ internal static class Thps3SkaterRows
             token.ThrowIfCancellationRequested();
             // An extracted disc can contain the loose roster, the unpacked QB PRE and the original disc archive.
             var candidate = group.OrderBy(item => item.Layout).ThenBy(item => item.Path, StringComparer.Ordinal).First();
+            if (candidate.Layout == Layout.Loose && Thps4PcSkaterCatalog.Find(candidate.Path, token) is { } windows)
+            {
+                foreach (var actor in windows.Entries) yield return Thps4PcSkaterRows.Create(windows, actor, folder);
+                continue;
+            }
             var source = Open(candidate, owner, token);
             if (source is null) continue;
             var relative = Path.GetRelativePath(folder, candidate.Path);

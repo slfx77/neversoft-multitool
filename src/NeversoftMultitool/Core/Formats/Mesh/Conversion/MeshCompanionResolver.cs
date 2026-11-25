@@ -1033,9 +1033,14 @@ internal static class MeshCompanionResolver
             }
         }
 
+        return CreateXbxTextureResolver(cache);
+    }
+
+    internal static MeshChecksumTextureResolver CreateXbxTextureResolver(IReadOnlyDictionary<uint, Ps2Texture> textures)
+    {
         return checksum =>
         {
-            if (!cache.TryGetValue(checksum, out var tex) || tex.Pixels == null)
+            if (!textures.TryGetValue(checksum, out var tex) || tex.Pixels == null)
             {
                 return null;
             }

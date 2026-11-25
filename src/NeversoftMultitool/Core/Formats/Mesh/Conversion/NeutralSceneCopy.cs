@@ -8,6 +8,34 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Copies already interpreted neutral scene data without applying a format admission policy.</summary>
 internal static class NeutralSceneCopy
 {
+    /// <summary>Copies a single skeleton's linear TRS channels using the decoded duration, including its final hold.</summary>
+    internal static SceneAnimation BoneAnimation(ModelAnimation clip, int firstJoint, float duration, CancellationToken token)
+    {
+        var tracks = new List<SceneTransformTrack>(clip.Channels.Count);
+        foreach (var channel in clip.Channels)
+        {
+            token.ThrowIfCancellationRequested();
+            var property = channel.Property switch
+            {
+                ModelAnimationProperty.Rotation => SceneTransformProperty.Rotation,
+                ModelAnimationProperty.Translation => SceneTransformProperty.Translation,
+                ModelAnimationProperty.Scale => SceneTransformProperty.Scale,
+                _ => throw new InvalidDataException("Unknown bone animation channel.")
+            };
+            tracks.Add(new SceneTransformTrack(firstJoint + channel.BoneIndex, property, channel.Times, channel.Values,
+                SceneInterpolation.Linear));
+        }
+        return new SceneAnimation(clip.Name, [], transformTracks: tracks, durationSeconds: duration);
+    }
+
+    internal static SceneAlphaMode Alpha(ModelAlphaMode mode) => mode switch
+    {
+        ModelAlphaMode.Opaque => SceneAlphaMode.Opaque,
+        ModelAlphaMode.Mask => SceneAlphaMode.Mask,
+        ModelAlphaMode.Blend => SceneAlphaMode.Blend,
+        _ => throw new InvalidDataException("Unsupported material alpha mode.")
+    };
+
     /// <summary>Copies prepared PNG occurrences and, when requested, their existing sampling declarations.</summary>
     /// <param name="document">The borrowed document whose image order and checksums remain authoritative.</param>
     /// <param name="includeSamplers">False when a format supplies separate per-material sampler declarations.</param>

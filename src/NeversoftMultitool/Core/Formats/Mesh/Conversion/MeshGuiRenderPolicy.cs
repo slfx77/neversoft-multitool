@@ -65,7 +65,7 @@ internal static class MeshGuiRenderPolicy
     }
 
     private static float? SkaterFacingAzimuth(ScenePoseWorkspace pose) =>
-        PsxSkaterPortrait.FacingAzimuth(pose) ?? DffPs2SkaterPortrait.FacingAzimuth(pose);
+        Thps4PcSkaterPortrait.FacingAzimuth(pose) ?? PsxSkaterPortrait.FacingAzimuth(pose) ?? DffPs2SkaterPortrait.FacingAzimuth(pose);
 
     public static bool IsSkeletonPreviewPending(
         bool hasPreviewEntry,

@@ -2,6 +2,7 @@ using System.CommandLine;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 namespace NeversoftMultitool.CLI;
 
@@ -76,6 +77,24 @@ internal static class SkaterMeshCommand
                     throw new InvalidDataException(CliHelp.Format("CLI.MeshSkater.UnknownPsxId", id));
                 ExportPlayStation(executable, skater, id, Write, token);
             }
+            else if (Thps4PcSkaterCatalog.Find(profile, token) is { } windows)
+            {
+                if (windows.Entries.Count == 0)
+                    throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.MissingOutfits"));
+                if (id is null)
+                {
+                    foreach (var entry in windows.Entries) invocation.Output.WriteLine($"{entry.Id}\t{entry.DisplayName}");
+                    return 0;
+                }
+                var skater = windows.Entries.FirstOrDefault(entry => entry.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", id));
+                var source = new FileSystemAssetSource(windows.ProfilePath);
+                Write(new MeshImportRequest
+                {
+                    Source = source, FileName = source.EntryName, OutputStem = skater.Id, SourceKind = ModelSourceKind.XbxScene,
+                    Thps4PcSkater = skater, CancellationToken = token
+                });
+            }
             else
             {
                 if (Directory.Exists(profile))
@@ -100,7 +119,7 @@ internal static class SkaterMeshCommand
         }
 
         void Write(MeshImportRequest request) =>
-            MeshExportCliOptions.ExportRequest(request, destination, selected, blender, token, onPublished: result =>
+            MeshExportCliOptions.ExportRequest(request, destination, selected, blender, token, exportStem: request.Thps4PcSkater?.Id, onPublished: result =>
             {
                 foreach (var path in result.OutputPaths) invocation.Output.WriteLine(path);
                 foreach (var warning in result.Warnings) invocation.Error.WriteLine(warning);

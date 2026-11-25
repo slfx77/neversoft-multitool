@@ -42,6 +42,8 @@ public sealed class MeshModelParser : IModelParser
             ModelSourceKind.Ps2Scene => ParsePs2Scene(request),
             ModelSourceKind.Ps2Geom => ParsePs2Geom(request),
             ModelSourceKind.Ps2Worldzone => ParsePs2Worldzone(request),
+            ModelSourceKind.XbxScene when request.Thps4PcSkater is { } shopSkater =>
+                Thps4PcSkaterModel.Load(shopSkater, request.CancellationToken),
             ModelSourceKind.XbxScene => ParseXbxScene(request),
             ModelSourceKind.RenderWareDff => RwDffModelParser.Parse(request),
             ModelSourceKind.RenderWareBsp => RwBspModelParser.Parse(request),
@@ -3179,7 +3181,7 @@ public sealed class MeshModelParser : IModelParser
         }
     }
 
-    private static int AppendXbxMaterials(
+    internal static int AppendXbxMaterials(
         ModelDocument document,
         XbxScene.XbxScene scene,
         string? namePrefix = null)

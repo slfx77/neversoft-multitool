@@ -40,8 +40,6 @@ internal static class XbxGeometryWriter
             throw new ArgumentOutOfRangeException(nameof(materialStartIndex));
         }
 
-        var prefix = namePrefix ?? string.Empty;
-
         int? skeletonIndex = null;
         if (CanEmitExplicitSkin(scene, explicitSkeleton, coordinateScale))
         {
@@ -49,6 +47,27 @@ internal static class XbxGeometryWriter
             document.Skeletons.Add(Ps2SceneGeometryWriter.BuildPs2Skeleton(explicitSkeleton!));
         }
 
+        AppendGeometry(document, scene, textureProvider, coordinateScale, skeletonIndex,
+            materialStartIndex, namePrefix ?? string.Empty, primitiveMetadata, textureNamePrefix);
+    }
+
+    /// <summary>Appends a PC shop part onto the document's one shared, already-bound character rig.</summary>
+    internal static void AppendThps4PcSkaterPart(ModelDocument document, ParsedXbxScene scene,
+        MeshChecksumTextureResolver textureProvider, string prefix, CancellationToken token)
+    {
+        var rig = document.Skeletons.Single();
+        Thps4PcSkinAnimation.ValidateVertices(scene, rig.Bones.Count, token);
+        var materialStart = MeshModelParser.AppendXbxMaterials(document, scene, prefix);
+        var previousTriangles = document.TriangleCount;
+        AppendGeometry(document, scene, textureProvider, 1f, 0, materialStart, prefix, null, prefix);
+        if (document.TriangleCount == previousTriangles)
+            throw new InvalidDataException($"The THPS4 Windows skater part '{prefix}' contains no bound triangles.");
+    }
+
+    private static void AppendGeometry(ModelDocument document, ParsedXbxScene scene,
+        MeshChecksumTextureResolver? textureProvider, float coordinateScale, int? skeletonIndex,
+        int materialStartIndex, string prefix, NativeRenderMetadata? primitiveMetadata, string? textureNamePrefix)
+    {
         var materialMap = new Dictionary<uint, int>();
         for (var i = 0;
              i < scene.Materials.Length && materialStartIndex + i < document.Materials.Count;
@@ -592,7 +611,7 @@ internal static class XbxGeometryWriter
             vertex.BoneIndex0, vertex.BoneIndex1, vertex.BoneIndex2, vertex.BoneIndex3,
             vertex.BoneIndex4, vertex.BoneIndex5, vertex.BoneIndex6, vertex.BoneIndex7
         ];
-        Span<float> weights = stackalloc float[4];
+        Span<double> weights = stackalloc double[4];
         Span<int> joints = stackalloc int[4];
         weights.Clear();
         joints.Clear();
@@ -605,26 +624,24 @@ internal static class XbxGeometryWriter
                 continue;
             }
 
-            if (compactIndex == weights.Length)
+            // One bone may occupy several source lanes. Both act with the same matrix;
+            // Blender vertex groups and the portable skin each need their combined weight.
+            var slot = joints[..compactIndex].IndexOf(sourceJoints[i]);
+            if (slot < 0)
             {
-                throw new InvalidDataException(
-                    "A skinned vertex has more than four positive bone influences");
+                if (compactIndex == weights.Length)
+                    throw new InvalidDataException("A skinned vertex has more than four distinct bone influences.");
+                slot = compactIndex++;
+                joints[slot] = sourceJoints[i];
             }
-
-            joints[compactIndex] = sourceJoints[i];
-            weights[compactIndex] = sourceWeights[i];
+            weights[slot] += sourceWeights[i];
             totalWeight += sourceWeights[i];
-            compactIndex++;
-        }
-
-        for (var i = 0; i < compactIndex; i++)
-        {
-            weights[i] = (float)(weights[i] / totalWeight);
         }
 
         return new ModelBoneInfluences(
             joints[0], joints[1], joints[2], joints[3],
-            weights[0], weights[1], weights[2], weights[3]);
+            (float)(weights[0] / totalWeight), (float)(weights[1] / totalWeight),
+            (float)(weights[2] / totalWeight), (float)(weights[3] / totalWeight));
     }
 
     private static ModelVertex MakeXbxVertex(XbxVertex vertex, float coordinateScale)
