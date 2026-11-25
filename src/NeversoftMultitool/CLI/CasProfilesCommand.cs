@@ -1,11 +1,12 @@
 using System.CommandLine;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Script;
 
 namespace NeversoftMultitool.CLI;
 
-/// <summary>Inspects playable skaters and their selected appearances in a THPS3 PS2 profile script.</summary>
+/// <summary>Lists a game's skater profiles and inspects the selected appearance.</summary>
 internal static class CasProfilesCommand
 {
     internal static Command Create()
@@ -30,6 +31,10 @@ internal static class CasProfilesCommand
         token.ThrowIfCancellationRequested();
         try
         {
+            if (Thug2XbxSkaterCatalog.Read(path, token) is { } underground)
+            {
+                return Thug2CasProfiles.Write(underground, skater, output, error, token);
+            }
             using var install = Thps3SkaterInstall.TryOpen(path, token);
             var source = install?.Profile ?? new FileSystemAssetSource(path);
             var script = ScriptAssetParser.ParseQb(source, token);
@@ -61,7 +66,8 @@ internal static class CasProfilesCommand
             WriteAppearance(source, selected, output, token);
             return 0;
         }
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidDataException or FormatException)
+        catch (Exception failure) when (!MeshExportCliOptions.HasPendingRetirement(failure) &&
+            failure is IOException or UnauthorizedAccessException or InvalidDataException or FormatException)
         {
             error.WriteLine(failure.Message);
             return 1;
