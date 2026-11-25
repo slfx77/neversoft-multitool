@@ -6,28 +6,26 @@ using Park = NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom.ThugPs2ParkCatal
 
 namespace NeversoftMultitool;
 
-/// <summary>Joins the original Underground park catalog to the corresponding scanned GEOM occurrences.</summary>
+/// <summary>Joins the Underground PS2 games’ original park catalogs to the corresponding scanned GEOM occurrences.</summary>
 internal static class ThugPs2LevelRows
 {
     private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
 
-    internal static bool IsDiscPath(string path) =>
-        Paths.Equals(Path.GetFileName(path), "SKATE5.WAD") &&
-        !Paths.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "MTX");
+    internal static bool IsDiscPath(string path) => ThugPs2ParkCatalog.IsDiscPath(path);
 
     internal static void ApplySingle(MeshFileEntry entry, CancellationToken token)
     {
         if (!entry.IsPs2Geom) return;
         if (entry.Source is ArchiveAssetSource archived)
             ApplyArchive(archived.Backend, [entry], token);
-        else if (LooseInstall(entry) is { } install)
-            Bind([entry], ThugPs2ParkCatalog.ReadLoose(install, token), token);
+        else if (LooseDataDirectory(entry) is { } data)
+            Bind([entry], ThugPs2ParkCatalog.ReadLoose(data, token), token);
     }
 
     internal static void ApplyArchive(ArchiveAssetBackend backend, IReadOnlyList<MeshFileEntry> rows,
         CancellationToken token)
     {
-        if (!ThugPs2ParkCatalog.IsArchiveCandidate(backend)) return;
+        if (ThugPs2ParkCatalog.ArchiveDataDirectory(backend) is null) return;
         // Nested PRE entries can have the same relative names. Only the owner of the GEOM may supply its catalog.
         var rootRows = rows.Where(row => row.IsPs2Geom && row.Source is ArchiveAssetSource member &&
             ReferenceEquals(member.Backend, backend));
@@ -38,21 +36,21 @@ internal static class ThugPs2LevelRows
         ExploreSourceLifetime owner, CancellationToken token)
     {
         var loose = rows.Where(row => row.IsPs2Geom && row.Source.FileSystemPath is not null)
-            .ToLookup(LooseInstall, Paths);
+            .ToLookup(LooseDataDirectory, Paths);
         foreach (var group in loose)
         {
             token.ThrowIfCancellationRequested();
-            if (group.Key is { } install)
-                Bind(group, ThugPs2ParkCatalog.ReadLoose(install, token), token);
+            if (group.Key is { } data)
+                Bind(group, ThugPs2ParkCatalog.ReadLoose(data, token), token);
         }
 
         foreach (var wad in wadPaths)
         {
             token.ThrowIfCancellationRequested();
-            var install = Path.GetDirectoryName(Path.GetFullPath(wad))!;
-            var local = loose[install];
+            var data = Path.ChangeExtension(Path.GetFullPath(wad), null);
+            var local = loose[data];
             var named = local.Where(row => row.ThugPs2Park is not null)
-                .ToDictionary(row => row.ThugPs2Park!.LevelStem, Paths);
+                .ToLookup(row => row.ThugPs2Park!.LevelStem, Paths);
             ArchiveAssetBackend? backend;
             try
             {
@@ -67,10 +65,11 @@ internal static class ThugPs2LevelRows
             foreach (var park in ThugPs2ParkCatalog.ReadArchive(backend, token))
             {
                 token.ThrowIfCancellationRequested();
-                if (named.TryGetValue(park.LevelStem, out var existing))
+                if (named.Contains(park.LevelStem))
                 {
-                    if (existing.ThugPs2Park is { Artwork: null } extracted && park.Artwork is not null)
-                        existing.ThugPs2Park = extracted with { Artwork = park.Artwork };
+                    foreach (var existing in named[park.LevelStem])
+                        if (existing.ThugPs2Park is { Artwork: null } extracted && park.Artwork is not null)
+                            existing.ThugPs2Park = extracted with { Artwork = park.Artwork };
                     continue;
                 }
                 if (park.Scene is not ArchiveAssetSource main) continue;
@@ -88,20 +87,19 @@ internal static class ThugPs2LevelRows
             {
                 if (source is not ArchiveAssetSource archived) return;
                 var member = archived.Entry.FullName.Replace('\\', '/').TrimStart('/');
-                var path = Path.GetFullPath(Path.Combine(install, "SKATE5", member));
+                var path = Path.GetFullPath(Path.Combine(data, member));
                 foreach (var raw in localByPath[path])
                     if (raw.ThugPs2Park is null) raw.IsThugPs2ParkComponent = true;
             }
         }
     }
 
-    private static string? LooseInstall(MeshFileEntry row)
+    private static string? LooseDataDirectory(MeshFileEntry row)
     {
         if (row.Source.FileSystemPath is not { } path) return null;
         var levels = new FileInfo(path).Directory?.Parent;
-        if (levels?.Parent is not { } skate5 || !Paths.Equals(levels.Name, "Levels") ||
-            !Paths.Equals(skate5.Name, "SKATE5") || Paths.Equals(skate5.Parent?.Name, "MTX")) return null;
-        return skate5.Parent?.FullName;
+        if (levels?.Parent is not { } data || !Paths.Equals(levels.Name, "Levels")) return null;
+        return ThugPs2ParkCatalog.IsDataDirectory(data.FullName) ? data.FullName : null;
     }
 
     private static void Bind(IEnumerable<MeshFileEntry> rows, IReadOnlyList<Park> parks, CancellationToken token)

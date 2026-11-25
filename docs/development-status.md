@@ -24,6 +24,10 @@ Open the US retail install folder or its `SKATE5.WAD` in Levels. The catalog res
 
 Run `mesh level "<install>"` to list the available scenes. Use `mesh level "<install>" "New Jersey" --format blend -o "<output>"` for the ordinary park or `mesh level "<install>/SKATE5.WAD" NJ_net --format glb -o "<output>"` for its network version. Keep `SKATE5.HED` beside the WAD. Both versions use the original `NJ_Sky` geometry.
 
+## Underground 2 PlayStation 2 parks
+
+Open the US retail install folder or its `DATAP.WAD` in Levels to browse the 15 parks from Training through Airport, each with ordinary and network geometry. The gallery uses the original loading image and both versions open with the sky named by the game. Run `mesh level "<install>"` to list the 30 scenes. Use `mesh level "<install>" "The Triangle" --format glb -o "<output>"` to export the ordinary park or select `SE2_net` for its network version. Keep `DATAP.HED` beside the WAD.
+
 ## Tony Hawk model previews on Windows
 
 For the US PlayStation release of THPS1, open the game folder containing `SLUS_008.60`. Models reads all 12 named outfits from the game, including Officer Dick and Private Carrera, and loads each skater's starting deck. Gallery portraits frame the face and shoulders at the opening character-select pose. The full-body view includes the board.

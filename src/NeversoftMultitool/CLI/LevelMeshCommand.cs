@@ -71,16 +71,16 @@ internal static class LevelMeshCommand
     private static bool TryRunUnderground(string path, string? name, string output, string? format,
         string? blender, bool includeObjects, InvocationConfiguration invocation, CancellationToken token)
     {
-        var loose = ThugPs2ParkCatalog.ReadLoose(path, token);
+        var loose = ThugPs2ParkCatalog.ReadLoose(path, out var manifest, token);
         ArchiveAssetBackend? archive = null;
         try
         {
-            var packed = ReadUndergroundDisc(path, loose.Count > 0, token, out archive);
+            var packed = ReadUndergroundDisc(path, manifest, loose.Count > 0, token, out archive);
             if (packed.Count == 0 && loose.Count == 0) return false;
-            // Only a disc next to this installation's SKATE5 tree can supply its missing variants.
             // Explicit manifest, extracted directory and archive selections stay within their own source.
             var looseStems = loose.Select(row => row.LevelStem).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var parks = loose.Concat(packed.Where(row => !looseStems.Contains(row.LevelStem)))
+                .OrderBy(row => row.MenuIndex).ThenBy(row => row.IsNetworkVariant)
                 .Select(row => new Park(row.Name, row.LevelStem, row.Scene, row.IsNetworkVariant)).ToArray();
             RunNamed(parks, ModelSourceKind.Ps2Geom, name, output, format, blender, includeObjects, invocation, token);
             return true;
@@ -97,21 +97,18 @@ internal static class LevelMeshCommand
         }
     }
 
-    private static IReadOnlyList<ThugPs2ParkCatalog.Park> ReadUndergroundDisc(string path, bool hasLoose,
+    private static IReadOnlyList<ThugPs2ParkCatalog.Park> ReadUndergroundDisc(string path, string? manifest, bool hasLoose,
         CancellationToken token, out ArchiveAssetBackend? archive)
     {
-        const string wadName = "SKATE5.WAD";
         archive = null;
         token.ThrowIfCancellationRequested();
         try
         {
-            var directory = Directory.Exists(path);
-            var wad = directory ? FileSystemAssetSource.FindRelativeFile(path, wadName)
-                : Path.GetFileName(path).Equals(wadName, StringComparison.OrdinalIgnoreCase) ? path : null;
+            var wad = ThugPs2ParkCatalog.FindDisc(path, manifest);
             if (wad is null) return [];
             archive = ArchiveAssetBackend.TryOpen(wad);
             var packed = archive is null ? [] : ThugPs2ParkCatalog.ReadArchive(archive, token);
-            if (!directory && packed.Count == 0) throw new InvalidDataException(CliHelp.Get("CLI.MeshLevel.MissingCatalog"));
+            if (ThugPs2ParkCatalog.IsDiscPath(path) && packed.Count == 0) throw new InvalidDataException(CliHelp.Get("CLI.MeshLevel.MissingCatalog"));
             return packed;
         }
         catch (Exception error) when (hasLoose && ThugPs2ParkCatalog.IsOptionalWadFailure(error))

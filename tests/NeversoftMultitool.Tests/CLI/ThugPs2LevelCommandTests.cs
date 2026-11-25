@@ -26,6 +26,29 @@ public sealed class ThugPs2LevelCommandTests(TestPaths paths)
     }
 
     [CorpusTheory]
+    [InlineData("")]
+    [InlineData("DATAP")]
+    [InlineData("DATAP/scripts/game/levels.qb")]
+    [InlineData("DATAP.WAD")]
+    public async Task Underground2ListsFifteenParksWithBothSceneChoicesInMenuOrder(string relative)
+    {
+        const string build = "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
+        var executable = paths.FindSampleFile(build, "SLUS_209.65");
+        Assert.SkipWhen(executable is null, "The Underground 2 PS2 retail installation is unavailable.");
+        var source = Path.Combine(Path.GetDirectoryName(executable)!, relative);
+        Assert.SkipWhen(!Directory.Exists(source) && !File.Exists(source), "The selected Underground 2 source is unavailable.");
+        var result = await Run(source);
+        Assert.True(result.ExitCode == 0, result.Error);
+        Assert.Empty(result.Error);
+        var rows = result.Output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(30, rows.Length);
+        Assert.Equal("Training\tTR\ttr.geom.ps2", rows[0], ignoreCase: true);
+        Assert.Equal("The Triangle\tSE2_net\tse2_net.geom.ps2", rows[17], ignoreCase: true);
+        Assert.Equal("Airport\tAP_net\tap_net.geom.ps2", rows[^1], ignoreCase: true);
+        Assert.Equal(rows.Length, rows.Select(row => row.Split('\t')[1]).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    }
+
+    [CorpusTheory]
     [InlineData("SKATE5", "Skateshop", "mainmenu")]
     [InlineData("SKATE5.WAD", "TestLevel_net", "TestLevel_net")]
     public async Task ExportsOrdinaryTitleOrExplicitNetworkStem(string source, string selector, string stem)
