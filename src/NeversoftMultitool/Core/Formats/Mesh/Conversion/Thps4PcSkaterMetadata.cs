@@ -5,4 +5,5 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 public sealed record Thps4PcSkaterMetadata(
     string Id, string BodyName, string BoardName, string SkeletonName, string DefaultPoseName,
     string IdleName, string IdleSourceName, float IdleDurationSeconds, string DeckImageName,
-    uint DeckTextureChecksum) : NativeRenderMetadata("thps4_pc_skater");
+    uint DeckTextureChecksum, string? GriptapeImageName = null, uint? GriptapeTextureChecksum = null)
+    : NativeRenderMetadata("thps4_pc_skater");

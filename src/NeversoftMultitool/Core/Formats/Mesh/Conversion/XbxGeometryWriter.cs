@@ -53,20 +53,21 @@ internal static class XbxGeometryWriter
 
     /// <summary>Appends a PC shop part onto the document's one shared, already-bound character rig.</summary>
     internal static void AppendThps4PcSkaterPart(ModelDocument document, ParsedXbxScene scene,
-        MeshChecksumTextureResolver textureProvider, string prefix, CancellationToken token)
+        MeshChecksumTextureResolver textureProvider, string prefix, Matrix4x4[]? inverseBindMatrices, CancellationToken token)
     {
         var rig = document.Skeletons.Single();
         Thps4PcSkinAnimation.ValidateVertices(scene, rig.Bones.Count, token);
         var materialStart = MeshModelParser.AppendXbxMaterials(document, scene, prefix);
         var previousTriangles = document.TriangleCount;
-        AppendGeometry(document, scene, textureProvider, 1f, 0, materialStart, prefix, null, prefix);
+        AppendGeometry(document, scene, textureProvider, 1f, 0, materialStart, prefix, null, prefix, inverseBindMatrices);
         if (document.TriangleCount == previousTriangles)
             throw new InvalidDataException($"The THPS4 Windows skater part '{prefix}' contains no bound triangles.");
     }
 
     private static void AppendGeometry(ModelDocument document, ParsedXbxScene scene,
         MeshChecksumTextureResolver? textureProvider, float coordinateScale, int? skeletonIndex,
-        int materialStartIndex, string prefix, NativeRenderMetadata? primitiveMetadata, string? textureNamePrefix)
+        int materialStartIndex, string prefix, NativeRenderMetadata? primitiveMetadata, string? textureNamePrefix,
+        Matrix4x4[]? inverseBindMatrices = null)
     {
         var materialMap = new Dictionary<uint, int>();
         for (var i = 0;
@@ -122,7 +123,8 @@ internal static class XbxGeometryWriter
                     ? new ModelSkinBinding
                     {
                         SkeletonIndex = skeletonIndex!.Value,
-                        Influences = influences.ToArray()
+                        Influences = influences.ToArray(),
+                        InverseBindMatrices = inverseBindMatrices
                     }
                     : null;
                 var primitive = ModelDocumentGeometryAdapter.AddPrimitive(
