@@ -89,6 +89,7 @@ public static class QbDecompiler
                 break;
 
             case QbTokenType.EndOfLine:
+            case QbTokenType.EndOfLineNumber when file.Dialect == QbDialect.Thps4:
                 sb.AppendLine();
                 break;
 

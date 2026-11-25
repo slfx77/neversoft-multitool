@@ -32,6 +32,11 @@ internal static class ScriptAssetParser
     public static AssetSource Materialize(AssetSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
+        if (ClassifyEntryName(source.EntryName) == ScriptAssetKind.Qb)
+        {
+            var dialect = ResolveQbDialect(source);
+            return new BufferedQbSource(source.DisplayName, source.EntryName, source.ReadBytes(), dialect);
+        }
         return new BufferedAssetSource(
             source.DisplayName,
             source.EntryName,
@@ -72,11 +77,34 @@ internal static class ScriptAssetParser
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
+        return ParseQb(source, cancellationToken, ResolveQbDialect(source));
+    }
+
+    private static QbDialect ResolveQbDialect(AssetSource source) =>
+        source switch
+        {
+            BufferedQbSource buffered => buffered.Dialect,
+            ScriptArchiveAssetSource archive => QbDialectResolver.ForArchive(archive.FileSystem),
+            ArchiveAssetSource archive => QbDialectResolver.ForArchive(archive.Backend.FileSystem),
+            _ => QbDialectResolver.ForFile(source.FileSystemPath)
+        };
+
+    private sealed class BufferedQbSource(string displayName, string entryName, byte[] bytes, QbDialect dialect)
+        : BufferedAssetSource(displayName, entryName, bytes)
+    {
+        internal QbDialect Dialect => dialect;
+    }
+
+    /// <summary>Reads a script whose owning game has already been identified, including a buffered member.</summary>
+    internal static QbFile ParseQb(AssetSource source, CancellationToken cancellationToken, QbDialect dialect)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
         using var stream = source.OpenRead(cancellationToken);
         using var snapshot = stream.CanSeek ? null
             : SeekableInputSnapshot.Create(stream, int.MaxValue, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        return QbFile.Parse(snapshot?.Stream ?? stream, source.EntryName, cancellationToken);
+        return QbFile.Parse(snapshot?.Stream ?? stream, source.EntryName, cancellationToken, dialect);
     }
 
     /// <summary>Retains the original trigger-parser entry point for callers without a cancellable operation.</summary>
