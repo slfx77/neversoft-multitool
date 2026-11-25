@@ -115,8 +115,8 @@ internal static class DffSkinnedSceneAdapter
         for (var index = 0; index < meshNodes.Length; index++)
         {
             var mesh = meshNodes[index];
-            nodes[index] = new SceneNode(mesh.Name, mesh.LocalTransform, meshIndex: mesh.MeshIndex,
-                skinIndex: mesh.SkinIndex ?? 0);
+            nodes[index] = new SceneNode(mesh.Name, mesh.LocalTransform, mesh.Children, mesh.MeshIndex,
+                skinIndex: mesh.MeshIndex.HasValue ? mesh.SkinIndex ?? 0 : null);
         }
         nodes[root] = new SceneNode(skeleton.Name + "_root", skeleton.RootTransform, children[0]);
         for (var index = 0; index < skeleton.Bones.Count; index++)

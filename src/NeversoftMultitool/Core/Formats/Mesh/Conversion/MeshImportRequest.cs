@@ -2,6 +2,7 @@ using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -20,6 +21,7 @@ public sealed class MeshImportRequest
     public required ModelSourceKind SourceKind { get; init; }
     /// <summary>Selects an authored THPS3 PS2 outfit from the source profile script.</summary>
     public string? Thps3SkaterId { get; init; }
+    internal Thps4PcSkaterCatalog.Entry? Thps4PcSkater { get; init; }
     /// <summary>The selected PlayStation roster record, including the stock deck and opening animation.</summary>
     internal ThpsPsxRoster.Entry? PsxSkater { get; init; }
     /// <summary>The selected park from the original PlayStation game's level table.</summary>

@@ -93,18 +93,8 @@ internal static class DffSkaAnimationAdmission
         for (var index = 0; index < result.Length; index++)
         {
             token.ThrowIfCancellationRequested();
-            var clip = document.Animations[index];
-            var tracks = new List<SceneTransformTrack>(clip.Channels.Count);
-            foreach (var channel in clip.Channels)
-            {
-                token.ThrowIfCancellationRequested();
-                tracks.Add(new SceneTransformTrack(firstJoint + channel.BoneIndex,
-                    channel.Property == ModelAnimationProperty.Rotation
-                        ? SceneTransformProperty.Rotation : SceneTransformProperty.Translation,
-                    channel.Times, channel.Values, SceneInterpolation.Linear));
-            }
-            result[index] = new SceneAnimation(clip.Name, [], transformTracks: tracks,
-                durationSeconds: source.SkaAnimations[index].Animation.Duration);
+            result[index] = NeutralSceneCopy.BoneAnimation(document.Animations[index], firstJoint,
+                source.SkaAnimations[index].Animation.Duration, token);
         }
         return result;
     }

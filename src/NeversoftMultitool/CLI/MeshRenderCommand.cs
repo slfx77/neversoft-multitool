@@ -1,5 +1,6 @@
 using System.CommandLine;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Video;
 
@@ -192,15 +193,16 @@ public static class MeshRenderCommand
             throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.LevelNeedsCart"), nameof(options));
         var member = options.EntryPath is { } entryPath
             ? MeshRenderArchiveInput.NormalizeEntryPath(entryPath, CliHelp.Catalog) : options.Input;
-        var isPlayStationRoster = false;
+        var hasInstallRoster = false;
         if (options.SkaterId is { } id)
         {
             if (!IsValidSkaterId(id))
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.InvalidSkaterId"), nameof(options));
-            isPlayStationRoster = SkaterMeshCommand.FindPlayStationRoster(options.Input) is not null;
-            if (isPlayStationRoster && (options.EntryPath is not null || options.AnimationPath is not null))
+            hasInstallRoster = SkaterMeshCommand.FindPlayStationRoster(options.Input) is not null ||
+                Thps4PcSkaterCatalog.FindProfilePath(options.Input) is not null;
+            if (hasInstallRoster && (options.EntryPath is not null || options.AnimationPath is not null))
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.PsxSkaterOwnsPose"), nameof(options));
-            if (!isPlayStationRoster && !Path.GetFileName(member).Equals("skater_profile.qb", StringComparison.OrdinalIgnoreCase))
+            if (!hasInstallRoster && !Path.GetFileName(member).Equals("skater_profile.qb", StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.SkaterNeedsRoster"), nameof(options));
             if (options.TexturePath is not null || options.DdxPath is not null || options.DdmTexturePath is not null)
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.SkaterOwnsTextures"), nameof(options));
@@ -229,7 +231,7 @@ public static class MeshRenderCommand
         {
             throw new FileNotFoundException(CliHelp.Get("CLI.Console.MeshRender.AnimationMustExist"), animationPath);
         }
-        if (!File.Exists(options.Input) && !(isPlayStationRoster && Directory.Exists(options.Input)))
+        if (!File.Exists(options.Input) && !(hasInstallRoster && Directory.Exists(options.Input)))
         {
             throw new FileNotFoundException(CliHelp.Format(CliHelp.Catalog,
                 "CLI.Console.MeshRender.InputMustBeOneExistingOriginal"), options.Input);
@@ -278,7 +280,7 @@ internal sealed record MeshRenderOptions(string Input, string? Output, int Size,
         return ResolvePoseTime(duration, defaultTime);
     }
 
-    internal float ResolvePsxPoseTime(double? duration) => ResolvePoseTime(duration, 0);
+    internal float ResolveRosterPoseTime(double? duration) => ResolvePoseTime(duration, 0);
 
     private float ResolvePoseTime(double? duration, float defaultTime)
     {

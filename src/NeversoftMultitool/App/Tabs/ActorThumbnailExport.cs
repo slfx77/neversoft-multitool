@@ -60,7 +60,7 @@ internal static class ActorThumbnailExport
     private static string PreferredStem(MeshFileEntry row)
     {
         var fileName = row.PsxSkater?.GameplayFile ?? PsxSkaterSelectPose.GetGameplayFileName(row.FileName) ?? row.FileName;
-        return row.Thps3SkaterId ?? MeshTypeDetector.GetStem(fileName);
+        return row.NamedSkaterId ?? MeshTypeDetector.GetStem(fileName);
     }
 
     private static async Task<List<MeshFileEntry>> FindSkatersAsync(FolderAssetSource folder, string install,

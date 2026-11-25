@@ -15,6 +15,18 @@ internal static class NativeRenderMetadataJson
 
         switch (metadata)
         {
+            case Thps4PcSkaterMetadata skater:
+                result["id"] = skater.Id;
+                result["body"] = skater.BodyName;
+                result["board"] = skater.BoardName;
+                result["skeleton"] = skater.SkeletonName;
+                result["defaultPose"] = skater.DefaultPoseName;
+                result["idleName"] = skater.IdleName;
+                result["idleSource"] = skater.IdleSourceName;
+                result["idleDurationSeconds"] = skater.IdleDurationSeconds;
+                result["deckImage"] = skater.DeckImageName;
+                result["deckTextureChecksum"] = skater.DeckTextureChecksum;
+                break;
             case GbaDhjCourseMaterialMetadata course:
                 result["courseIndex"] = course.Course;
                 result[course.Flat ? "paletteIndex" : "texturePage"] = course.Index;

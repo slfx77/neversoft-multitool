@@ -281,9 +281,9 @@ public sealed class MeshRenderCommandTests
         var selected = fixture.Options with { Input = fixture.Root, SkaterId = "hawk2" };
         MeshRenderCommand.Validate(selected);
         MeshRenderCommand.Validate(selected with { Input = exe, AnimationTimeSeconds = 0.25f });
-        Assert.Equal(0f, selected.ResolvePsxPoseTime(1));
-        Assert.Equal(0.25f, (selected with { AnimationTimeSeconds = 0.25f }).ResolvePsxPoseTime(1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => (selected with { AnimationTimeSeconds = 2 }).ResolvePsxPoseTime(1));
+        Assert.Equal(0f, selected.ResolveRosterPoseTime(1));
+        Assert.Equal(0.25f, (selected with { AnimationTimeSeconds = 0.25f }).ResolveRosterPoseTime(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => (selected with { AnimationTimeSeconds = 2 }).ResolveRosterPoseTime(1));
         Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { AnimationPath = fixture.Input }));
         Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { EntryPath = "skater_profile.qb" }));
         Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { TexturePath = fixture.Input }));

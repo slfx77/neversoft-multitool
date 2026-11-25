@@ -1643,7 +1643,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
         if (!entry.IsAnimatableCharacter)
         {
-            _animPanel.Reset(DocumentText.Resource(entry.IsThps3Skater
+            _animPanel.Reset(DocumentText.Resource(entry.NamedSkaterId is not null
                 ? "Models.Animation.GameplayIdleUnavailable" : "Models.Animation.NoSkeleton"));
             await LoadStaticPreviewAsync(entry);
             if (!IsCurrentSelectedEntryState(entry, xbxSkeletonSelection))
@@ -2486,7 +2486,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     {
         UpdateRenderButtons();
         UpdateSurfaceAnimationToggleAvailability();
-        var hasRosterIdle = _browser.SelectedEntry is { IsThps3Skater: true } entry &&
+        var hasRosterIdle = _browser.SelectedEntry is { NamedSkaterId: not null } entry &&
                             _preview?.GetGameplayIdleDuration(entry) is not null;
         RosterIdleButton.Visibility = hasRosterIdle ? Visibility.Visible : Visibility.Collapsed;
         AnimDiscoveryStatusText.Visibility = hasRosterIdle ? Visibility.Collapsed : Visibility.Visible;
@@ -2494,7 +2494,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     private void RosterIdleButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_browser.SelectedEntry is { IsThps3Skater: true } entry)
+        if (_browser.SelectedEntry is { NamedSkaterId: not null } entry)
         {
             _preview?.PlayGameplayIdle(entry);
         }
@@ -2524,10 +2524,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var hasGlb = _preview?.HasPreview == true || ModelViewer.LastGlbBytes != null;
         var checkedCount = _items.Count(i => i.IsChecked);
         RenderPngButton.IsEnabled = hasGlb || checkedCount > 0;
-        RenderGifButton.IsEnabled = MeshGuiRenderPolicy.CanRenderGif(selectedEntry?.IsThps3Skater == true,
+        RenderGifButton.IsEnabled = MeshGuiRenderPolicy.CanRenderGif(selectedEntry?.NamedSkaterId is not null,
             selectedEntry is not null && _preview?.GetGameplayIdleDuration(selectedEntry) is > 0,
             hasGlb && ModelViewer.HasAnimations, checkedCount,
-            checkedCount == 1 && _items.Any(entry => entry.IsChecked && entry.IsThps3Skater));
+            checkedCount == 1 && _items.Any(entry => entry.IsChecked && entry.NamedSkaterId is not null));
     }
 
     private async void RenderPng_Click(object sender, RoutedEventArgs e) => await _exportWorkflow.RunAsync(RenderPngAsync);
@@ -2597,8 +2597,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
 
         byte[]? previewGlb;
-        selectedNeedsExportRebuild |= selectedEntry?.IsThps3Skater == true;
-        try { previewGlb = selectedEntry?.IsThps3Skater == true ? null :
+        selectedNeedsExportRebuild |= selectedEntry?.NamedSkaterId is not null;
+        try { previewGlb = selectedEntry?.NamedSkaterId is not null ? null :
             _preview is not null ? await _preview.GetCaptureGlbAsync() : ModelViewer.LastGlbBytes; }
         catch (OperationCanceledException) { return; }
         catch (Exception error)
@@ -2750,7 +2750,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var azimuth = GetRenderAzimuth();
         var elevation = (float)RenderElevationBox.Value;
 
-        if (selectedEntry is { IsThps3Skater: true } &&
+        if (selectedEntry is { NamedSkaterId: not null } &&
             (checkedEntries.Count <= 1 || checkedEntries.Contains(selectedEntry)))
         {
             if (_preview?.GetGameplayIdleDuration(selectedEntry) is > 0 &&
@@ -2762,13 +2762,13 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                     await MeshPendingNativeCapture.RunAsync(actor, RenderCheckedAsync);
                 return;
             }
-            if (checkedEntries.Count <= 1 && !checkedEntries.Any(entry => entry.IsThps3Skater))
+            if (checkedEntries.Count <= 1 && !checkedEntries.Any(entry => entry.NamedSkaterId is not null))
             {
                 status.SetStatusResource("Models.Animation.GameplayIdleUnavailable");
                 return;
             }
         }
-        if (selectedEntry?.IsThps3Skater != true && hasAnimatedPreview && checkedEntries.Count <= 1)
+        if (selectedEntry?.NamedSkaterId is null && hasAnimatedPreview && checkedEntries.Count <= 1)
         {
             var outputPath = await status.PickSaveFileAsync(
                 Path.GetFileName(GetSelectedStem()), "GIF image", [".gif"], CancellationToken.None);

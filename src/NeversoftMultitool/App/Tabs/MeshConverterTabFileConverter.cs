@@ -117,7 +117,7 @@ internal static class MeshConverterTabFileConverter
         cancellationToken.ThrowIfCancellationRequested();
         if (skaterPngOnly)
         {
-            preferNative = entry.PsxSkater is not null ||
+            preferNative = entry.Thps4PcSkater is not null || entry.PsxSkater is not null ||
                 MeshGuiRenderPolicy.IsSkaterPngCandidate(document, entry.FileName, entry.IsThps3Skater);
         }
         var groups = document.VisibilityGroups.ToArray();
@@ -130,6 +130,15 @@ internal static class MeshConverterTabFileConverter
             {
                 SourceDocument = document,
                 NativeWorldCandidate = true
+            };
+        }
+        if (preferNative && entry.Thps4PcSkater is not null && GetNativeSourceIdentity(entry) is { } shopIdentity &&
+            Thps4PcSkaterSceneAdapter.TryAdapt(document, shopIdentity, out var shopScene, out unsupportedReason, cancellationToken))
+        {
+            return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.FormatDisplay)
+            {
+                SourceDocument = document,
+                SharedScene = shopScene
             };
         }
         if (preferNative && !entry.IsLevelContent && (entry.Format == "DDM" || entry.IsRwDff || entry.IsThps3Skater) &&
@@ -240,7 +249,7 @@ internal static class MeshConverterTabFileConverter
     internal static string? GetNativeSourceIdentity(MeshFileEntry entry)
     {
         if (entry.ScannedSkaterIdentity is { } skaterIdentity) return skaterIdentity;
-        var suffix = entry.Thps3SkaterId is { } id ? "::skater/" + id : string.Empty;
+        var suffix = entry.NamedSkaterId is { } id ? "::skater/" + id : string.Empty;
         if (entry.Source is ArchiveAssetSource archive && entry.SourceLifetime is { } owner)
         {
             var reference = owner.GetReference(archive);
@@ -345,6 +354,7 @@ internal static class MeshConverterTabFileConverter
             CancellationToken = cancellationToken,
             Source = entry.IsThps3Skater ? entry.Source : preparationSource ?? entry.Source,
             Thps3SkaterId = entry.Thps3SkaterId,
+            Thps4PcSkater = entry.Thps4PcSkater,
             PsxSkater = entry.PsxSkater,
             ThpsPsxLevel = entry.ThpsPsxLevel,
             Thps3SourceRead = thps3SourceRead,
@@ -373,6 +383,8 @@ internal static class MeshConverterTabFileConverter
 
     private static ModelSourceKind GetSourceKind(MeshFileEntry entry)
     {
+        if (entry.Thps4PcSkater is not null) return ModelSourceKind.XbxScene;
+
         if (entry.IsCol)
         {
             return ModelSourceKind.Collision;
@@ -448,7 +460,7 @@ internal static class MeshConverterTabFileConverter
 
     private static string GetOutputStem(MeshFileEntry entry)
     {
-        if (entry.Thps3SkaterId is { } skaterId) return skaterId;
+        if (entry.NamedSkaterId is { } skaterId) return skaterId;
         if (entry.IsN64Model)
         {
             return MeshTypeDetector.GetN64BundleStem(entry.FileName);

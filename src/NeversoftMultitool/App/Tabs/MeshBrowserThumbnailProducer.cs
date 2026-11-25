@@ -148,7 +148,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             var staticPsxCandidate = entry.IsPsx && !entry.IsLevelContent && !entry.IsAnimatableCharacter;
             var gbaCandidate = entry.IsGbaLevel || entry.IsGbaModel && !entry.IsLevelContent;
             var isDffModel = entry.IsRwDff || entry.IsThps3Skater;
-            if (!isDffModel && !staticPsxCandidate && !PsxSkaterPreview.IsCandidate(entry) && !gbaCandidate && !entry.IsNdsLevel &&
+            if (entry.Thps4PcSkater is null && !isDffModel && !staticPsxCandidate && !PsxSkaterPreview.IsCandidate(entry) && !gbaCandidate && !entry.IsNdsLevel &&
                 (entry.Format is not ("DDM" or "DDM (placed)") || entry.IsAnimatableCharacter))
             {
                 return Diagnostic(DocumentText.Resource("Models.Thumbnail.UnsupportedFormat"));
@@ -225,6 +225,11 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     }
                     TryFramePortrait? framePortrait = isSkaterIdle || isPs2SkinRest ? DffPs2SkaterPortrait.TryFrame : null;
                     double? clipTime = isSkaterIdle ? DffPs2SkinSceneAdapter.SkaterIdleThumbnailSeconds : null;
+                    if (prepared.HasShopIdle)
+                    {
+                        framePortrait = Thps4PcSkaterPortrait.TryFrame;
+                        clipTime = 0;
+                    }
                     if (prepared.HasPsxCharacterSelectPose)
                     {
                         recipe = PsxSkaterRecipe;
@@ -274,7 +279,9 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                             await MeshThumbnailContentKey.ForNdsLevelAsync(entry.Source, reference, recipe, pixels, token)
                                 .ConfigureAwait(false);
                     }
-                    else key = observed.Complete(reference, recipe, pixels);
+                    // Windows outfits read multiple loose files outside the observed source.
+                    // Reuse the gallery tile for this scan; its roster file alone cannot identify a saved thumbnail.
+                    else key = prepared.HasShopIdle ? null : observed.Complete(reference, recipe, pixels);
                     var colorDomain = prepared.NativeWorldCandidate ? NativeSceneColorDomain.DisplaySrgbOpaque : prepared.ColorDomain;
                     var front = prepared.FacesPositiveZ || isThps3Rest ? Vector3.UnitZ : -Vector3.UnitZ;
                     var request = CreateRequest(pixels, front, clipTime, framePortrait, isGbaMap,

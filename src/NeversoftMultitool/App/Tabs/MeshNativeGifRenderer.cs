@@ -11,6 +11,12 @@ namespace NeversoftMultitool;
 
 internal static class MeshNativeGifRenderer
 {
+    /// <summary>The one authored idle admitted for this named skater and its original duration.</summary>
+    internal static float? GetIdleDuration(Slfx77.Multitool.Core.Models.ModelDocument scene) =>
+        scene.Animations is [{ DurationSeconds: { } duration }] && float.IsFinite(duration) && duration > 0 &&
+        (Thps4PcSkaterSceneAdapter.UsesNativeRoute(scene) || DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene))
+            ? duration : null;
+
     /// <summary>Renders the named skater's authored gameplay idle into one looping, atomically published GIF.</summary>
     internal static async Task<(int Frames, double Duration)> RenderOwnedAsync(MeshNativePngCaptureSource source,
         string outputPath, int size, int fps, float? azimuth, float elevation, Action<string> onPublished,
@@ -23,9 +29,8 @@ internal static class MeshNativeGifRenderer
         {
             token.ThrowIfCancellationRequested();
             ArgumentNullException.ThrowIfNull(onPublished);
-            if (source.State.ClipIndex is > 0 || source.State.AnimationLayers is { Count: > 0 } ||
-                !DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(source.Document) ||
-                source.Document.Animations[0].DurationSeconds is not { } duration)
+            if (source.State.ClipIndex is not (null or 0) || source.State.AnimationLayers is { Count: > 0 } ||
+                GetIdleDuration(source.Document) is not { } duration)
                 throw new NotSupportedException("The selected skater has no admitted native gameplay idle.");
             var timing = new GifClipTiming(duration, fps);
             var plan = await Task.Run(() => FrameClip(source, timing, size, azimuth, elevation, token), token)

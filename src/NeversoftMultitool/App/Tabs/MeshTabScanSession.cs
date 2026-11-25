@@ -178,7 +178,7 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
             foreach (var entry in entries)
             {
                 entry.SourceLifetime = source;
-                if (entry.IsThps3Skater)
+                if (entry.NamedSkaterId is not null)
                 {
                     entry.ScannedSkaterIdentity = MeshConverterTabFileConverter.GetNativeSourceIdentity(entry);
                 }
