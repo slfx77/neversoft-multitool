@@ -25,6 +25,10 @@ internal sealed record PspLevelSceneSources(PspLevelCompositionManifest.Game Gam
             return ParseWithStartupObjects(data, placements);
         }
 
+        if (source is ArchiveAssetSource member)
+        {
+            composition = PspRemixParkCatalog.TryResolveScene(member, token);
+        }
         PspLevelCompositionManifest.Resolved? loose = null;
         if (source.FileSystemPath is { } path && PspLevelCompositionManifest.TryResolve(path, out loose, token) &&
             loose != null)

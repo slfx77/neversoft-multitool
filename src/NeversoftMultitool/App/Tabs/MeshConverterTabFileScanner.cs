@@ -75,7 +75,7 @@ internal static class MeshConverterTabFileScanner
     {
         var allFiles = EnumerateFiles(inputDir, ct);
         return new MeshScanSummary(
-            MeshConverterTabScanAnalysis.FindUnsupportedFiles(allFiles),
+            MeshConverterTabScanAnalysis.FindUnsupportedFiles(PspRemixLevelRows.InputsToProbe(allFiles, ct)),
             MeshConverterTabScanAnalysis.CountPotentiallySupportedFiles(allFiles));
     }
 
@@ -86,6 +86,7 @@ internal static class MeshConverterTabFileScanner
         CancellationToken ct = default)
     {
         var buckets = ClassifyFiles(inputDir, ct);
+        var remixRows = PspRemixLevelRows.FromFolder(inputDir, buckets.XbxSceneFiles, ct);
 
         var ddmCompanionPaths = DdmCompanionIdentity.FindCompanionPsxPaths(
             buckets.DdmFiles,
@@ -244,11 +245,12 @@ internal static class MeshConverterTabFileScanner
         });
 
         var list = results.ToList();
+        list.AddRange(remixRows);
         Thps3Ps2LevelRows.ApplyFolder(inputDir, list, buckets.Thps3Ps2ParkSources, sourceOwner, ct);
         Thps4PcLevelRows.Apply(list, ct);
         Thug2XbxLevelRows.Apply(list, ct);
         Thug2PackedLevelRows.AddFolder(list, buckets.Thug2ScriptPackages, sourceOwner, ct);
-        ThugPs2LevelRows.ApplyFolder(list, buckets.ThugPs2Wads, sourceOwner, ct);
+        ThugPs2LevelRows.ApplyFolder(inputDir, list, buckets.ThugPs2Wads, sourceOwner, ct);
         var discs = new ThpsPsxInstallDiscs(sourceOwner, ct);
         ThpsPsxLevelRows.AddFolder(inputDir, buckets.PsxExecutables, discs, list, ct);
         ThpsPsxSkaterRows.AddFolder(inputDir, buckets.PsxExecutables, discs, list, ct);
@@ -401,6 +403,12 @@ internal static class MeshConverterTabFileScanner
         var parkRows = new List<MeshFileEntry>();
         var children = new Dictionary<(ArchiveAssetBackend Parent, ArchiveEntry Entry), ArchiveAssetBackend?>();
         var (workItems, iskinStems, skaterIdle, skaterProfile) = CollectArchiveWorkItems(backend, sourceOwner, parkRows, children, ct);
+        var remixRows = PspRemixLevelRows.FromArchive(backend, ct);
+        if (remixRows.Count > 0)
+        {
+            workItems.RemoveAll(item => ReferenceEquals(item.Backend, backend) && remixRows.ContainsKey(item.Entry));
+            parkRows.AddRange(remixRows.Values);
+        }
 
         var results = new ConcurrentBag<MeshFileEntry>();
         var processed = 0;

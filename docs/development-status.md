@@ -1,5 +1,9 @@
 # Development status (unreleased)
 
+## THUG2 Remix PSP parks
+
+Open the game folder or its `PSP_GAME/USRDIR/datap.wad` in Levels to browse the 19 parks in game menu order, with the original level-select signs. In the CLI, `mesh level "<game folder>"` lists their names and scene stems. For example, `mesh level "<datap.wad>" TRAINING --format glb -o "<output>"` exports the selected park with its authored layers and supported startup objects. Use `--no-level-objects` to omit the startup objects. A network scene can also be opened directly by its `_net.psp_level` filename.
+
 ## THPS1 through THPS4 PlayStation parks
 
 Open the US game folder containing `SLUS_008.60` (THPS1), `SLUS_010.66` (THPS2), `SLUS_014.19` (THPS3) or `SLUS_014.85` (THPS4). Levels shows each fixed park's original menu photograph and location. The CLI lists the parks in the game's menu order. THPS1 has nine parks. THPS2 has ten, including Chopper Drop and Skate Heaven. Skate Heaven has no location caption in the original menu. THPS3 has nine parks from Foundry through Downhill. Airport, Canada and Downhill have empty location captions. Downhill shares Suburbia’s menu photograph. THPS4 has eight fixed parks from California College through Little Big World. Its level selector skips image slot 4. The gallery reads the original 156 × 150 photographs from the disc or an extraction, including older copies that retain their hexadecimal `.dat` filenames. Select a park to open its 3D geometry. The scanner reads extracted assets under `CD` or the paired `CD.WAD` and `CD.HED` alongside the executable.

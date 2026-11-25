@@ -4,6 +4,7 @@ using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
@@ -57,6 +58,11 @@ public class MeshFileEntry : BaseFileEntry
     /// <summary>The authored THUG2 Xbox or Windows park whose actual scene remains this row's source.</summary>
     internal IThug2XbxPark? Thug2XbxPark { get; set; }
     internal bool IsThug2XbxParkComponent { get; set; }
+
+    /// <summary>The original Remix menu record naming this main scene; mesh counts are deferred until opening.</summary>
+    internal PspRemixParkCatalog.Park? PspRemixPark { get; set; }
+    internal bool IsPspRemixParkComponent { get; init; }
+    private bool HasDeferredMeshCounts => PspRemixPark is not null || IsPspRemixParkComponent;
 
     /// <summary>The source occurrence retained by an export even if another scan replaces this row during a picker.</summary>
     internal string? ScannedSkaterIdentity { get; set; }
@@ -201,7 +207,8 @@ public class MeshFileEntry : BaseFileEntry
         IsThps3Ps2ParkComponent = IsThps3Ps2ParkComponent,
         IsThps4PcParkComponent = IsThps4PcParkComponent,
         IsThugPs2ParkComponent = IsThugPs2ParkComponent,
-        IsThug2XbxParkComponent = IsThug2XbxParkComponent
+        IsThug2XbxParkComponent = IsThug2XbxParkComponent,
+        IsPspRemixParkComponent = IsPspRemixParkComponent
     };
 
     /// <summary>True when this row is level-scale content (see <see cref="MeshLevelPolicy" />).</summary>
@@ -211,7 +218,7 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsN64Model => Format == "N64";
     internal bool IsGbaLevel => Format == "GBA Level";
     internal bool IsDownhillJamCourse { get; init; }
-    internal string? BrowserName { get => ThpsPsxLevel?.Name ?? Thps3Ps2Park?.Name ?? Thps4PcPark?.Name ?? ThugPs2Park?.Name ?? Thug2XbxPark?.Name ?? field; init; }
+    internal string? BrowserName { get => ThpsPsxLevel?.Name ?? Thps3Ps2Park?.Name ?? Thps4PcPark?.Name ?? ThugPs2Park?.Name ?? Thug2XbxPark?.Name ?? PspRemixPark?.Name ?? field; init; }
     internal bool IsZodiacLevel => Format == ZodiacLevelRows.Format;
     internal bool IsImageOnlyLevel => IsGbcLevel || IsZodiacLevel;
     internal bool IsGbcLevel => GbcLevelSource != null;
@@ -363,8 +370,8 @@ public class MeshFileEntry : BaseFileEntry
             IsLaterPs3Skin);
 
     public string FormatDisplay => Format;
-    public string ObjectsDisplay => ObjectCount.ToString("N0");
-    public string MeshesDisplay => NamedSkaterId is not null ? "" : MeshCount.ToString("N0");
+    public string ObjectsDisplay => HasDeferredMeshCounts ? "" : ObjectCount.ToString("N0");
+    public string MeshesDisplay => HasDeferredMeshCounts || NamedSkaterId is not null ? "" : MeshCount.ToString("N0");
 
     /// <summary>Included in batch Convert / Render runs (default: everything).</summary>
     public bool IsChecked

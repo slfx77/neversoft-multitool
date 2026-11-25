@@ -3,6 +3,7 @@ using System.CommandLine;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
@@ -16,6 +17,10 @@ internal static class LevelMeshCommand
         public AssetSource? Scene { get; }
         public Thug2XbxPackedParkCatalog.Park? Package { get; }
         public Thps3Ps2ParkCatalog.Asset? RenderWareScene { get; }
+        public PspRemixParkCatalog.Park? Remix { get; }
+
+        public Park(PspRemixParkCatalog.Park park)
+            : this(park.Name, park.LevelStem, park.Main.EntryName, false) => Remix = park;
 
         public Park(string name, string stem, AssetSource scene, bool network = false)
             : this(name, stem, scene.EntryName, network) => Scene = scene;
@@ -62,6 +67,10 @@ internal static class LevelMeshCommand
         try
         {
             var path = Path.GetFullPath(input);
+            if (TryRunRemix(path, name, output, format, blender, includeObjects, invocation, token))
+            {
+                return 0;
+            }
             if (FindXbxParks(path, token) is { } parks)
             {
                 RunNamed(parks, ModelSourceKind.XbxScene, name, output, format, blender, includeObjects, invocation, token);
@@ -110,6 +119,52 @@ internal static class LevelMeshCommand
                 new FileSystemAssetSource(row.ScenePath), row.IsNetworkVariant)))
             .Concat(packed.Select(row => (row.MenuIndex, Park: new Park(row))))
             .OrderBy(item => item.MenuIndex).ThenBy(item => item.Park.Network).Select(item => item.Park).ToArray();
+    }
+
+    private static bool TryRunRemix(string path, string? name, string output, string? format,
+        string? blender, bool includeObjects, InvocationConfiguration invocation, CancellationToken token)
+    {
+        var loose = PspRemixParkCatalog.ReadLoose(path, token);
+        ArchiveAssetBackend? archive = null;
+        try
+        {
+            IReadOnlyList<PspRemixParkCatalog.Park> packed = [];
+            if (PspRemixParkCatalog.FindDisc(path) is { } disc)
+            {
+                try
+                {
+                    archive = MeshExportCliOptions.ExecuteWithInputRetirement(() => ArchiveAssetBackend.TryOpen(disc));
+                    if (archive is not null)
+                    {
+                        packed = MeshExportCliOptions.ExecuteWithInputRetirement(() => PspRemixParkCatalog.ReadArchive(archive, token));
+                    }
+                }
+                catch (Exception error) when (loose.Count > 0 && !MeshExportCliOptions.HasPendingRetirement(error) &&
+                                              ThugPs2ParkCatalog.IsOptionalWadFailure(error))
+                {
+                    token.ThrowIfCancellationRequested();
+                }
+            }
+            if (loose.Count == 0 && packed.Count == 0)
+            {
+                return false;
+            }
+            var parks = loose.Concat(packed).DistinctBy(row => row.LevelStem, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(row => row.MenuIndex).Select(row => new Park(row)).ToArray();
+            RunNamed(parks, ModelSourceKind.XbxScene, name, output, format, blender, includeObjects, invocation, token);
+            return true;
+        }
+        catch (Exception failure) when (archive != null && MeshExportCliOptions.HasPendingRetirement(failure))
+        {
+            MeshExportCliOptions.RetainSourceBehindPending(failure, archive.FileSystem);
+            archive = null;
+            throw;
+        }
+        finally
+        {
+            archive?.FileSystem.Dispose();
+        }
+
     }
 
     private static bool TryRunPs2(string path, string? name, string output, string? format,
@@ -229,7 +284,7 @@ internal static class LevelMeshCommand
         ArchiveAssetBackend? nested = null;
         try
         {
-            var scene = park.Scene;
+            var scene = park.Remix is { } remix ? PspRemixParkCatalog.ResolveMain(remix, token) : park.Scene;
             if (park.Package is { } package)
             {
                 backend = ArchiveAssetBackend.TryOpen(package.ScenePackagePath);
