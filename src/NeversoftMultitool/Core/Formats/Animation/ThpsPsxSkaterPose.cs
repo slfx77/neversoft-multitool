@@ -35,12 +35,12 @@ internal static class ThpsPsxSkaterPose
         if (data is null || bankNames is null || targetNames is null ||
             !TryReadBank(data, entry, out var names, out var parents, out var samples) ||
             !TryGetRoles(bankNames, names, out var bankRoles) ||
-            !TryGetRoles(targetNames, model.MeshNameHashes, out var targetRoles))
+            !TryGetRoles(targetNames, model.MeshNameHashes, out var targetRoles, entry))
             return null;
 
-        // playsel.bin +0x2E68 and SLUS_010.66 0x80068C70 select the text AFTER
-        // the first underscore in each PSH part name. The bank uses burnq_* names
-        // even for other players. Caballero, for example, also reorders his head.
+        // THPS2 playsel.bin +0x2E68 / SLUS 0x80068C70 and THPS4 SLUS 0x8006D8EC /
+        // playsel.bin +0x386C bind the lowercased PSH suffix after the first underscore.
+        // The bank uses burnq_* names even for other players and may reorder their parts.
         var order = new int[PartCount];
         foreach (var (role, bone) in bankRoles)
         {
@@ -89,14 +89,21 @@ internal static class ThpsPsxSkaterPose
             source.TryReadRelativeCompanion(Path.ChangeExtension(fileName, ".psh")) is { } psh ? PshFile.Parse(psh) : null;
     }
 
-    private static bool TryGetRoles(PshFile psh, uint[] hashes, out Dictionary<string, int> roles)
+    private static bool TryGetRoles(PshFile psh, uint[] hashes, out Dictionary<string, int> roles,
+        ThpsPsxRoster.Entry? outfit = null)
     {
         roles = new Dictionary<string, int>(PartCount, StringComparer.Ordinal);
         if (psh.Bones.Count != PartCount) return false;
         for (var bone = 0; bone < PartCount; bone++)
         {
             var name = psh.GetBoneName(bone);
-            if (name is null || NameHash.Hash(name) != hashes[bone]) return false;
+            if (name is null) return false;
+            // The THPS4 muska2.psh parent comments preserve the original "Muska_" prefix.
+            // All 18 non-head mesh checksums use it; the head is authored as "muska_head".
+            var hashName = outfit is { Game: ThpsPsxRoster.Release.Thps4, GameplayFile: "muska2.psx" } &&
+                           name.StartsWith("muska_", StringComparison.Ordinal) && name != "muska_head"
+                ? "M" + name[1..] : name;
+            if (NameHash.Hash(hashName) != hashes[bone]) return false;
             var split = name.IndexOf('_');
             if (split <= 0 || split == name.Length - 1 || !roles.TryAdd(name[(split + 1)..], bone)) return false;
         }

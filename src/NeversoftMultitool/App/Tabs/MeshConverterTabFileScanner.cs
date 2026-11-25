@@ -234,8 +234,8 @@ internal static class MeshConverterTabFileScanner
         Thps4PcLevelRows.Apply(list, ct);
         ThugPs2LevelRows.ApplyFolder(list, buckets.ThugPs2Wads, sourceOwner, ct);
         var discs = new ThpsPsxInstallDiscs(sourceOwner, ct);
-        ThpsPsxLevelRows.AddFolder(inputDir, buckets.PsxRosterExecutables, discs, list, ct);
-        ThpsPsxSkaterRows.AddFolder(inputDir, buckets.PsxRosterExecutables, discs, list, ct);
+        ThpsPsxLevelRows.AddFolder(inputDir, buckets.PsxExecutables, discs, list, ct);
+        ThpsPsxSkaterRows.AddFolder(inputDir, buckets.PsxExecutables, discs, list, ct);
         list.Sort(RelativePathComparer);
         return list;
     }
@@ -689,9 +689,11 @@ internal static class MeshConverterTabFileScanner
                 buckets.ThugPs2Wads.Add(file);
                 continue;
             }
-            if (ThpsPsxRoster.IsExecutable(fileName))
+            if (ThpsPsxRoster.IsExecutable(fileName) ||
+                fileName.StartsWith("SLUS_", StringComparison.OrdinalIgnoreCase) &&
+                ThpsPsxLevelCatalog.ExecutableNames.Contains(fileName, StringComparer.OrdinalIgnoreCase))
             {
-                buckets.PsxRosterExecutables.Add(file);
+                buckets.PsxExecutables.Add(file);
                 continue;
             }
             if (Thps3SkaterRows.Classify(file, fileName) is { } roster)
@@ -1464,7 +1466,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> GbaModelFiles { get; } = [];
         public List<string> GbaCartridges { get; } = [];
         public List<Thps3SkaterRows.Candidate> SkaterRosters { get; } = [];
-        public List<string> PsxRosterExecutables { get; } = [];
+        public List<string> PsxExecutables { get; } = [];
         public List<string> ThugPs2Wads { get; } = [];
         public List<string> NdsGeometryFiles { get; } = [];
         public List<string> NdsCartridges { get; } = [];

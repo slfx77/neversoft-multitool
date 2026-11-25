@@ -14,6 +14,7 @@ public sealed class ThpsPsxSkaterCommandTests(TestPaths paths)
     [InlineData(Thps1, ThpsPsxRoster.Thps1ExecutableName, 12, "hawk\tTony Hawk", "skater\tPrivate Carrera")]
     [InlineData("Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)", ThpsPsxRoster.Thps2ExecutableName, 16, "hawk2\tTony Hawk", "secret3\tSpider-Man")]
     [InlineData("Tony Hawk's Pro Skater 3 (2001-10-3, PSX - Final)", ThpsPsxRoster.Thps3ExecutableName, 15, "hawk2\tTony Hawk", "secret2\tWolverine")]
+    [InlineData("Tony Hawk's Pro Skater 4 (2002-9-28, PSX - Final)", ThpsPsxRoster.Thps4ExecutableName, 15, "hawk2\tTony Hawk", "bam\tBam Margera")]
     public async Task InstallAndExecutableListTheSameStockOutfits(string build, string executableName, int count,
         string first, string last)
     {

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: 0BSD
+using System.Text;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
@@ -10,10 +12,10 @@ internal static class ThpsPsxLevelInstall
 
     internal static string? FindExecutable(string directory)
     {
-        var first = FileSystemAssetSource.FindRelativeFile(directory, ThpsPsxLevelCatalog.Thps1ExecutableName);
-        var second = FileSystemAssetSource.FindRelativeFile(directory, ThpsPsxLevelCatalog.Thps2ExecutableName);
-        if (first is not null && second is not null) return null;
-        return first ?? second;
+        var matches = ThpsPsxLevelCatalog.ExecutableNames
+            .Select(name => FileSystemAssetSource.FindRelativeFile(directory, name))
+            .Where(path => path is not null).Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : null;
     }
 
     internal static IReadOnlyList<ThpsPsxLevelCatalog.Entry> ReadCatalog(string executable, CancellationToken token)
@@ -30,6 +32,15 @@ internal static class ThpsPsxLevelInstall
     {
         return FileSystemAssetSource.FindRelativeFile(install, "CD/" + level.GeometryFile) ??
                FileSystemAssetSource.FindRelativeFile(install, level.GeometryFile);
+    }
+
+    internal static string? FindLooseMenuArtwork(string directory, ThpsPsxLevelCatalog.Entry level)
+    {
+        var named = FileSystemAssetSource.FindRelativeFile(directory, level.MenuArtwork);
+        if (named is not null || level.SourceExecutable != ThpsPsxLevelCatalog.Thps4ExecutableName) return named;
+        // Older extractions retain the original HED hash as an eight-digit .dat basename.
+        var hash = BinaryReaderExtensions.Crc32Neversoft(Encoding.ASCII.GetBytes(level.MenuArtwork));
+        return FileSystemAssetSource.FindRelativeFile(directory, $"{hash:X8}.dat");
     }
 
     internal static ArchiveAssetSource? FindMember(ArchiveAssetBackend? disc, ThpsPsxLevelCatalog.Entry level)

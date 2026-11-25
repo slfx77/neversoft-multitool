@@ -98,7 +98,7 @@ internal static class ThpsPsxLevelRows
     }
 
     private static AssetSource? LooseArtwork(string model, Park park) =>
-        FileSystemAssetSource.FindRelativeFile(Path.GetDirectoryName(model)!, park.MenuArtwork) is { } bmp
+        ThpsPsxLevelInstall.FindLooseMenuArtwork(Path.GetDirectoryName(model)!, park) is { } bmp
             ? new FileSystemAssetSource(bmp) : null;
 
     private static bool Eligible(MeshFileEntry row) =>
