@@ -9,6 +9,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Frames the posed THPS4 human head and shoulders independently of the board position.</summary>
 internal static class Thps4PcSkaterPortrait
 {
+    private const int NeckJoint = 4;
     private const int HeadJoint = 5;
 
     internal static bool TryFrame(ScenePoseWorkspace pose, Bounds3 fullActor, float aspect,
@@ -16,8 +17,18 @@ internal static class Thps4PcSkaterPortrait
     {
         token.ThrowIfCancellationRequested();
         frame = null;
-        return HasSkaterHead(pose) && SkinnedPortraitSurface.TryFrame(pose, fullActor, aspect, HeadJoint, Vector3.UnitZ,
-            requireHeadMajority: false, out frame, token);
+        if (!HasSkaterHead(pose))
+        {
+            return false;
+        }
+        if (SkinnedPortraitSurface.TryFrame(pose, fullActor, aspect, HeadJoint, Vector3.UnitZ,
+                requireHeadMajority: false, out frame, token))
+        {
+            return true;
+        }
+        // Caballero's face and hat are weighted to the neck. Only measure the equipped head for this binding.
+        return SkinnedPortraitSurface.TryFrame(pose, fullActor, aspect, NeckJoint, Vector3.UnitZ,
+            requireHeadMajority: false, out frame, token, meshNamePrefix: "head__");
     }
 
     internal static float? FacingAzimuth(ScenePoseWorkspace pose) =>
