@@ -10,7 +10,7 @@ internal static class Thps3Ps2LevelPackages
     private const string ManifestPath = "Scripts/levels.qb";
 
     internal static Thps3Ps2LevelManifest.Entry? Read(ArchiveAssetSource source, Action<ArchiveAssetSource> readSky,
-        CancellationToken token)
+        CancellationToken token, Action<Thps3Ps2ParkRestart>? readRestart = null)
     {
         var memberPath = Normalize(source.Entry.FullName);
         if (source.Backend.Type is not (ArchiveAssetType.Pre or ArchiveAssetType.CompressedPre) ||
@@ -30,6 +30,8 @@ internal static class Thps3Ps2LevelPackages
         // The Tutorials sky is in Sk3Ed_Bch.pre. Search the stored member paths, independent of package stems.
         // Only the table is read here: the PRE reader seeks past all texture, model and animation payloads.
         Package? skyPackage = null;
+        Package? nodePackage = null;
+        var nodeCopies = 0;
         foreach (var package in install.Packages)
         {
             token.ThrowIfCancellationRequested();
@@ -41,19 +43,65 @@ internal static class Thps3Ps2LevelPackages
                 if (skyPackage is not null) return null;
                 skyPackage = package;
             }
+            if (readRestart is not null && level.NodeArrayAssetPath is { } nodePath && nodeCopies < 2)
+            {
+                foreach (var entry in table)
+                {
+                    if (Same(Normalize(entry.FullName), nodePath))
+                    {
+                        nodePackage = package;
+                        if (++nodeCopies == 2)
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
         }
-        if (level.SkyAssetPath is null) return level;
-        if (skyPackage is null) return null;
-        if (skyPackage == mainPackage[0])
+        if (level.SkyAssetPath is { } skyMember)
         {
-            readSky(new ArchiveAssetSource(source.Backend, FindUnique(source.Backend.Entries, level.SkyAssetPath)!));
-            return level;
+            if (skyPackage is null)
+            {
+                return null;
+            }
+            if (skyPackage == mainPackage[0])
+            {
+                readSky(new ArchiveAssetSource(source.Backend, FindUnique(source.Backend.Entries, skyMember)!));
+            }
+            else
+            {
+                var archive = skyPackage.OpenArchive();
+                using var owner = archive?.FileSystem;
+                if (archive is null || FindUnique(archive.Entries, skyMember) is not { } sky)
+                {
+                    return null;
+                }
+                readSky(new ArchiveAssetSource(archive, sky));
+            }
         }
-        var archive = skyPackage.OpenArchive();
-        using var owner = archive?.FileSystem;
-        if (archive is null || FindUnique(archive.Entries, level.SkyAssetPath) is not { } sky) return null;
-        readSky(new ArchiveAssetSource(archive, sky));
+        if (nodeCopies == 1 && nodePackage is not null && level.NodeArrayAssetPath is { } path &&
+            ReadRestart(nodePackage, mainPackage[0], source.Backend, path, token) is { } restart)
+        {
+            readRestart?.Invoke(restart);
+        }
         return level;
+    }
+
+    private static Thps3Ps2ParkRestart? ReadRestart(Package package, Package selected, ArchiveAssetBackend borrowed,
+        string member, CancellationToken token)
+    {
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            var script = package == selected
+                ? Thps3Ps2ParkRestart.ParseScript(new ArchiveAssetSource(borrowed, FindUnique(borrowed.Entries, member)!), token)
+                : Thps3Ps2ParkCatalog.ReadOwnedScript(package.OpenArchive(), member, Thps3Ps2ParkRestart.ParseScript, token);
+            return Thps3Ps2ParkRestart.Read(script, token);
+        }
+        catch (Exception failure) when (Thps3Ps2ParkCatalog.OptionalFailure(failure))
+        {
+            return null;
+        }
     }
 
     private static Install? FindInstall(ArchiveAssetBackend selected, CancellationToken token)

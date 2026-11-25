@@ -127,6 +127,11 @@ internal static class MeshExportCliOptions
         });
     }
 
+    internal static Option<bool> CreateCollisionOverlayOption() => new("--collision-overlay")
+    {
+        Description = CliHelp.Get("CLI.Help.MeshCommand.Create.collisionOverlayOption.Help")
+    };
+
     public static Option<string> CreateFormatOption()
     {
         return new Option<string>("--format")

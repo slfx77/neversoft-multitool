@@ -22,7 +22,7 @@ internal static partial class Thps4Ps2LevelManifest
         "32F8400726338388B29080C608E27AF678A5754D72D3001A228032BBF2AB5912";
 
     /// <summary>
-    ///     The entire loose SKATE4/Levels namespace is terminal, including
+    ///     The entire loose or archived SKATE4/Levels namespace is terminal, including
     ///     selected skies/shells and damaged owner names. They must not inherit
     ///     a loose same-stem COL after the authored PRE relation is rejected.
     /// </summary>
@@ -31,9 +31,8 @@ internal static partial class Thps4Ps2LevelManifest
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        // Direct WAD composition is not established for this profile. Still
-        // reserve its authored namespace so archive-wide/same-stem lookup cannot
-        // accidentally advertise support without the PRE/manifest proof.
+        // Reserve the authored WAD namespace even when its manifest or PRE is
+        // missing, so archive-wide/same-stem lookup cannot bypass the proof.
         if (source is ArchiveAssetSource archive
             && Path.GetFileName(archive.Backend.ArchivePath)
                 .Equals("SKATE4.WAD", StringComparison.OrdinalIgnoreCase))
@@ -88,11 +87,8 @@ internal static partial class Thps4Ps2LevelManifest
 
             var bytes = File.ReadAllBytes(composition.ManifestPath);
             cancellationToken.ThrowIfCancellationRequested();
-            var qb = QbFile.Parse(bytes);
-            if (!HasExactCollisionManifestEnvelope(bytes, qb, cancellationToken)
-                || !TryParseCollisionOwners(bytes, qb, out var owners, cancellationToken)
-                || !owners.TryGetValue(composition.ManifestEntry.LevelName, out var owner)
-                || owner.Entry != composition.ManifestEntry)
+            if (!TryReadCollisionOwner(bytes, composition.ManifestEntry,
+                    out var packageName, cancellationToken))
             {
                 return false;
             }
@@ -104,11 +100,11 @@ internal static partial class Thps4Ps2LevelManifest
                 return false;
             }
 
-            var mainPackage = FindUniqueChildFile(preDirectory, owner.PackageName, cancellationToken);
-            var shellPackage = owner.Entry.OuterShellName == null
+            var mainPackage = FindUniqueChildFile(preDirectory, packageName!, cancellationToken);
+            var shellPackage = composition.ManifestEntry.OuterShellName == null
                 ? null
-                : FindUniqueChildFile(preDirectory, owner.Entry.OuterShellName + "col.pre", cancellationToken);
-            if (mainPackage == null || (owner.Entry.OuterShellName != null && shellPackage == null))
+                : FindUniqueChildFile(preDirectory, composition.ManifestEntry.OuterShellName + "col.pre", cancellationToken);
+            if (mainPackage == null || (composition.ManifestEntry.OuterShellName != null && shellPackage == null))
             {
                 return false;
             }
@@ -124,6 +120,29 @@ internal static partial class Thps4Ps2LevelManifest
         {
             return false;
         }
+    }
+
+    /// <summary>
+    ///     Validates the complete original loader and owner table, then returns
+    ///     the selected render composition's literal collision PRE filename.
+    ///     Loose and WAD callers apply the same proof to their own manifest bytes.
+    /// </summary>
+    internal static bool TryReadCollisionOwner(
+        byte[] bytes, Entry expected, out string? packageName, CancellationToken cancellationToken)
+    {
+        packageName = null;
+        cancellationToken.ThrowIfCancellationRequested();
+        var qb = QbFile.Parse(bytes);
+        if (!HasExactCollisionManifestEnvelope(bytes, qb, cancellationToken)
+            || !TryParseCollisionOwners(bytes, qb, out var owners, cancellationToken)
+            || !owners.TryGetValue(expected.LevelName, out var owner)
+            || owner.Entry != expected)
+        {
+            return false;
+        }
+
+        packageName = owner.PackageName;
+        return true;
     }
 
     private static bool TryParseCollisionOwners(

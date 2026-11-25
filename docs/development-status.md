@@ -22,6 +22,8 @@ Open the US game folder or `SKATE4.WAD` in Levels to see the 13 scenes defined i
 
 Run `mesh level "<install>"` to list the parks. To export Alcatraz with its sky directly from the disc archive, run `mesh level "<install>/SKATE4.WAD" Alcatraz --format glb -o "<output>"`. Keep the matching `SKATE4.HED` beside the WAD.
 
+Add `--collision-overlay` to include collision from the package selected by the park's load script. For the two Created Park layouts, use `sk4ed` or `sk4ed2` to include the corresponding outer shell's collision along with the park dictionary.
+
 Motox uses Hoffman's sky geometry. Its own scene package omits the matching sky texture dictionary, so the archive preview and export show that sky untextured.
 
 ## THPS4 scripts
@@ -169,6 +171,12 @@ The native Windows renderer draws Alcatraz's terrain, sky and placed objects fro
 Open the retail game folder or `SKATE3.WAD` in Levels to browse the 13 named parks with their original loading pictures. Other BSP worlds, including editor and test scenes, keep their filenames.
 
 Use `mesh level "<install>"` to list the 13 single-player parks from the retail game. Select a park by its menu name or BSP stem. For example, `mesh level "<install>/SKATE3.WAD" Tutorials --format glb -o "<output>"` exports `tut.glb` with the beach sky from its separate package. Keep `SKATE3.HED` beside the WAD. An extracted game folder also works. Use `--format blend` for a Blender scene.
+
+For Burnside, Cruise Ship, Foundry, Tutorials and Warehouse, named exports use the original static sector draw lists. They share vertex indices within a material and omit the faces the loader removes from those draws. Cruise Ship's main world contains 39,225 submitted triangles and Warehouse contains 2,644. A separately loaded sky keeps its own materials and textures.
+
+Add `--collision-overlay` to a named export to include the park's collision surface. For example, `mesh level "<install>/SKATE3.WAD" Tutorials --collision-overlay --format blend -o "<output>"` includes the original beach sky and the Tutorials collision mesh. Its 17,440 collision triangles are grouped by the 27 flag values in the source BSP.
+
+The level's GLB scene extras and Blender scene metadata include the selected load script and its declared clipping distances where present. The player-one restart carries its original node name, position and angles. Warehouse's load script leaves its clipping distances unspecified.
 
 The retail Foundry exporter reads the geometry submitted by the game's sector and material batches. Its GLB contains 39,778 triangles and 191 embedded images. The second UV set is present on the 37,242 triangles where it contains finite coordinates. The Khronos validator reported zero errors and zero warnings.
 

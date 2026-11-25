@@ -38,6 +38,7 @@ public sealed class Thps3Ps2ParkCatalogTests(TestPaths paths)
         {
             var file = loose[i];
             var original = packed[i];
+            Assert.Equal(file.ClipDistances, original.ClipDistances);
             Assert.True(file.HasTextureDictionaries);
             Assert.True(original.HasTextureDictionaries);
             Assert.Null(file.Main.MemberPath);
@@ -50,6 +51,8 @@ public sealed class Thps3Ps2ParkCatalogTests(TestPaths paths)
             Assert.Equal(i is 0 or 9, original.Sky is null);
         }
         var foundry = packed[0];
+        Assert.Equal(new Thps3Ps2ClipDistances(12, 20000), foundry.ClipDistances);
+        Assert.Null(packed[9].ClipDistances); // Warehouse's load script does not set clipping distances.
         Assert.Equal("pre/FounBSP.pre", foundry.Main.PackageMember, ignoreCase: true);
         Assert.Equal("Levels/Foun/Foun.bsp", foundry.Main.MemberPath, ignoreCase: true);
         var tutorialSky = packed[^1].Sky;

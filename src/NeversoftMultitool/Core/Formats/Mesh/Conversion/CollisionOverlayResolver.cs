@@ -99,12 +99,12 @@ internal static partial class CollisionOverlayResolver
             return NgcCollisionBindingResolver.HasRenderableCompanionForScene(source, sceneFileName);
         }
 
-        // THPS4's loose mains own packaged v8 COLs, including both dictionary
+        // THPS4's loose and WAD mains own packaged v8 COLs, including both dictionary
         // and shell components for editors. Rejecting that ownership is terminal.
         if (sourceKind == ModelSourceKind.Ps2Geom
             && Thps4Ps2LevelManifest.IsCanonicalSceneCandidate(source, cancellationToken))
         {
-            return TryReadThps4Ps2Collision(
+            return Thps4Ps2CollisionSources.TryRead(
                 source, sceneFileName, cancellationToken, out _, out _);
         }
 

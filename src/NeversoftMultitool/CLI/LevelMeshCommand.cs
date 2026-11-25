@@ -12,6 +12,9 @@ namespace NeversoftMultitool.CLI;
 
 internal static class LevelMeshCommand
 {
+    private sealed record ExportOptions(string Directory, string? Format, string? BlenderHelper,
+        bool IncludeLevelObjects, bool IncludeCollisionOverlay);
+
     internal sealed record Park(string Name, string Stem, string FileName, bool Network)
     {
         public AssetSource? Scene { get; }
@@ -51,37 +54,42 @@ internal static class LevelMeshCommand
         var format = MeshExportCliOptions.CreateFormatOption();
         var blender = MeshExportCliOptions.CreateBlenderHelperOption();
         var terrainOnly = new Option<bool>("--no-level-objects") { Description = CliHelp.Get("CLI.MeshLevel.TerrainOnly") };
-        var command = new Command("level", CliHelp.Get("CLI.MeshLevel.Help")) { install, name, output, format, blender, terrainOnly };
+        var collision = MeshExportCliOptions.CreateCollisionOverlayOption();
+        var command = new Command("level", CliHelp.Get("CLI.MeshLevel.Help"))
+        {
+            install, name, output, format, blender, terrainOnly, collision
+        };
         command.SetAction((parsed, token) =>
         {
             using var localization = CliHelp.Use(catalog);
-            return Task.FromResult(Run(parsed.GetValue(install)!, parsed.GetValue(name), parsed.GetValue(output)!,
-                parsed.GetValue(format), parsed.GetValue(blender), !parsed.GetValue(terrainOnly), parsed.InvocationConfiguration, token));
+            var options = new ExportOptions(parsed.GetValue(output)!, parsed.GetValue(format), parsed.GetValue(blender),
+                !parsed.GetValue(terrainOnly), parsed.GetValue(collision));
+            return Task.FromResult(Run(parsed.GetValue(install)!, parsed.GetValue(name), options, parsed.InvocationConfiguration, token));
         });
         return command;
     }
 
-    private static int Run(string input, string? name, string output, string? format, string? blender,
-        bool includeObjects, InvocationConfiguration invocation, CancellationToken token)
+    private static int Run(string input, string? name, ExportOptions options,
+        InvocationConfiguration invocation, CancellationToken token)
     {
         try
         {
             var path = Path.GetFullPath(input);
-            if (TryRunRemix(path, name, output, format, blender, includeObjects, invocation, token))
+            if (TryRunRemix(path, name, options, invocation, token))
             {
                 return 0;
             }
             if (FindXbxParks(path, token) is { } parks)
             {
-                RunNamed(parks, ModelSourceKind.XbxScene, name, output, format, blender, includeObjects, invocation, token);
+                RunNamed(parks, ModelSourceKind.XbxScene, name, options, invocation, token);
             }
             else if (FindThps3Ps2Parks(path, token) is { } renderWareParks)
             {
-                RunNamed(renderWareParks, ModelSourceKind.RenderWareBsp, name, output, format, blender, includeObjects, invocation, token);
+                RunNamed(renderWareParks, ModelSourceKind.RenderWareBsp, name, options, invocation, token);
             }
-            else if (!TryRunPs2(path, name, output, format, blender, includeObjects, invocation, token))
+            else if (!TryRunPs2(path, name, options, invocation, token))
             {
-                RunPlayStation(path, name, output, format, blender, includeObjects, invocation, token);
+                RunPlayStation(path, name, options, invocation, token);
             }
             return 0;
         }
@@ -121,8 +129,8 @@ internal static class LevelMeshCommand
             .OrderBy(item => item.MenuIndex).ThenBy(item => item.Park.Network).Select(item => item.Park).ToArray();
     }
 
-    private static bool TryRunRemix(string path, string? name, string output, string? format,
-        string? blender, bool includeObjects, InvocationConfiguration invocation, CancellationToken token)
+    private static bool TryRunRemix(string path, string? name, ExportOptions options,
+        InvocationConfiguration invocation, CancellationToken token)
     {
         ArchiveAssetBackend? archive = null;
         try
@@ -132,7 +140,7 @@ internal static class LevelMeshCommand
             {
                 return false;
             }
-            RunNamed(parks, ModelSourceKind.XbxScene, name, output, format, blender, includeObjects, invocation, token);
+            RunNamed(parks, ModelSourceKind.XbxScene, name, options, invocation, token);
             return true;
         }
         catch (Exception failure) when (archive != null && MeshExportCliOptions.HasPendingRetirement(failure))
@@ -173,8 +181,8 @@ internal static class LevelMeshCommand
             .OrderBy(row => row.MenuIndex).Select(row => new Park(row)).ToArray();
     }
 
-    private static bool TryRunPs2(string path, string? name, string output, string? format,
-        string? blender, bool includeObjects, InvocationConfiguration invocation, CancellationToken token)
+    private static bool TryRunPs2(string path, string? name, ExportOptions options,
+        InvocationConfiguration invocation, CancellationToken token)
     {
         var loose = ThugPs2ParkCatalog.ReadLoose(path, out var manifest, token);
         ArchiveAssetBackend? archive = null;
@@ -187,7 +195,7 @@ internal static class LevelMeshCommand
             var parks = loose.Concat(packed.Where(row => !looseStems.Contains(row.LevelStem)))
                 .OrderBy(row => row.MenuIndex).ThenBy(row => row.IsNetworkVariant)
                 .Select(row => new Park(row.Name, row.LevelStem, row.Scene, row.IsNetworkVariant)).ToArray();
-            RunNamed(parks, ModelSourceKind.Ps2Geom, name, output, format, blender, includeObjects, invocation, token);
+            RunNamed(parks, ModelSourceKind.Ps2Geom, name, options, invocation, token);
             return true;
         }
         catch (Exception failure) when (archive != null && MeshExportCliOptions.HasPendingRetirement(failure))
@@ -272,10 +280,13 @@ internal static class LevelMeshCommand
         }
     }
 
-    private static void RunNamed(IReadOnlyList<Park> levels, ModelSourceKind kind, string? name, string output,
-        string? format, string? blender, bool includeObjects, InvocationConfiguration invocation, CancellationToken token)
+    private static void RunNamed(Park[] levels, ModelSourceKind kind, string? name,
+        ExportOptions options, InvocationConfiguration invocation, CancellationToken token)
     {
-        if (levels.Count == 0) throw new InvalidDataException(CliHelp.Get("CLI.MeshLevel.MissingCatalog"));
+        if (levels.Length == 0)
+        {
+            throw new InvalidDataException(CliHelp.Get("CLI.MeshLevel.MissingCatalog"));
+        }
         if (name is null)
         {
             foreach (var level in levels)
@@ -283,7 +294,7 @@ internal static class LevelMeshCommand
             return;
         }
 
-        var selected = ParseFormat(format);
+        var selected = ParseFormat(options.Format);
         var park = SelectPark(levels, name);
 
         ArchiveAssetBackend? backend = null;
@@ -315,9 +326,10 @@ internal static class LevelMeshCommand
                 FileName = scene.EntryName,
                 SourceKind = kind,
                 OutputStem = park.Stem,
-                IncludeLevelObjects = includeObjects,
+                IncludeLevelObjects = options.IncludeLevelObjects,
+                IncludeCollisionOverlay = options.IncludeCollisionOverlay,
                 CancellationToken = token
-            }, output, selected, blender, invocation, token);
+            }, options.Directory, selected, options.BlenderHelper, invocation, token);
         }
         catch (Exception failure) when (backend != null && MeshExportCliOptions.HasPendingRetirement(failure))
         {
@@ -365,8 +377,8 @@ internal static class LevelMeshCommand
         return park;
     }
 
-    private static void RunPlayStation(string path, string? name, string output, string? format,
-        string? blender, bool includeObjects, InvocationConfiguration invocation, CancellationToken token)
+    private static void RunPlayStation(string path, string? name, ExportOptions options,
+        InvocationConfiguration invocation, CancellationToken token)
     {
         var executable = Directory.Exists(path) ? ThpsPsxLevelInstall.FindExecutable(path) : path;
         if (executable is null || !File.Exists(executable))
@@ -379,7 +391,7 @@ internal static class LevelMeshCommand
                 invocation.Output.WriteLine($"{level.Name}\t{level.Location}\t{level.GeometryFile}");
             return;
         }
-        var selected = ParseFormat(format);
+        var selected = ParseFormat(options.Format);
         var park = levels.FirstOrDefault(row => row.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
             Path.GetFileNameWithoutExtension(row.GeometryFile).Equals(name, StringComparison.OrdinalIgnoreCase));
         if (park is null) throw new InvalidDataException(CliHelp.Format("CLI.MeshLevel.Unknown", name));
@@ -398,9 +410,10 @@ internal static class LevelMeshCommand
             SourceKind = ModelSourceKind.Psx,
             ThpsPsxLevel = park,
             OutputStem = Path.GetFileNameWithoutExtension(park.GeometryFile),
-            IncludeLevelObjects = includeObjects,
+            IncludeLevelObjects = options.IncludeLevelObjects,
+            IncludeCollisionOverlay = options.IncludeCollisionOverlay,
             CancellationToken = token
-        }, output, selected, blender, invocation, token);
+        }, options.Directory, selected, options.BlenderHelper, invocation, token);
     }
 
     private static MeshOutputFormat ParseFormat(string? format)

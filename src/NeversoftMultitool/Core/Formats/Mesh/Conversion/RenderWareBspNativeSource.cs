@@ -21,8 +21,14 @@ public sealed record RenderWareBspNativeSource(
     /// <summary>Retains the original sector submission only after manifest and full topology validation.</summary>
     internal RenderWareBspNativeSource PrepareStaticLoad(Thps3Ps2LevelManifest.Entry? entry, CancellationToken token)
     {
-        if (Sky is not null || !IsFoundryLoad(entry?.LevelAssetPath, entry?.SkyAssetPath) ||
-            World.StaticVisibility is not { } visibility) return this;
+        // The load script identifies the main world even when it also installs a separate sky.
+        // A static sector chain and the ordinary material pipeline make the initial full-world
+        // submission reproducible. Dynamic sector selection still uses compatibility geometry.
+        if (entry is null || World.StaticVisibility is not { } visibility ||
+            World.Sections.Any(sector => !sector.UsesDefaultMaterialPipeline))
+        {
+            return this;
+        }
         try
         {
             return this with

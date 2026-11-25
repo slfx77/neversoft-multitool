@@ -23,19 +23,41 @@ public sealed class Thps3Ps2LevelCommandTests(TestPaths paths)
         Assert.Equal(13, rows.Select(row => row.Split('\t')[1]).Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
 
-    [CorpusFact]
-    public async Task TutorialsExportFromTheDiscIncludesTheSeparatelyPackagedSky()
+    [CorpusTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TutorialsDiscExportIncludesItsSkyAndOptionalClassifiedCollision(bool collision)
     {
         var output = Directory.CreateTempSubdirectory("nmt-thps3-park-");
         try
         {
-            var (code, _, error) = await Run("SKATE3.WAD", "Tutorials", "--format", "glb", "-o", output.FullName);
+            string[] options = collision ? ["--collision-overlay"] : [];
+            var (code, _, error) = await Run("SKATE3.WAD", ["Tutorials", "--format", "glb", "-o", output.FullName, .. options]);
             Assert.True(code == 0, error);
             var file = Assert.Single(output.EnumerateFiles("*.glb"));
             Assert.Equal("Tut.glb", file.Name, ignoreCase: true);
             var model = ModelRoot.Load(file.FullName);
             Assert.Contains(model.LogicalMeshes, mesh => mesh.Name.StartsWith("sky__", StringComparison.Ordinal));
-            Assert.Contains(model.LogicalMeshes, mesh => !mesh.Name.StartsWith("sky__", StringComparison.Ordinal));
+            Assert.Contains(model.LogicalMeshes, mesh => mesh.Name == "level");
+            var overlays = model.LogicalMeshes.Where(mesh => mesh.Name == "collision_overlay").ToArray();
+            if (collision)
+            {
+                var mesh = Assert.Single(overlays);
+                var groups = mesh.Extras!["neversoftCollisionGroups"]!.AsArray();
+                Assert.Equal(27, groups.Count);
+                var offset = 0;
+                foreach (var group in groups)
+                {
+                    Assert.Equal(offset, group!["triangleStart"]!.GetValue<int>());
+                    offset += group["triangleCount"]!.GetValue<int>();
+                }
+                Assert.Equal(17_440, offset);
+                Assert.Equal(offset, mesh.Primitives.Sum(primitive => primitive.GetTriangleIndices().Count()));
+            }
+            else
+            {
+                Assert.Empty(overlays);
+            }
         }
         finally
         {

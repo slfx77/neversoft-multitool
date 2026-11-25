@@ -224,6 +224,32 @@ internal static class NativeRenderMetadataJson
                 result["objectCount"] = ngcCollision.ObjectCount;
                 result["triangleCount"] = ngcCollision.TriangleCount;
                 break;
+            case Thps3Ps2LevelCompositionMetadata rwLevel:
+                result["displayName"] = rwLevel.DisplayName;
+                result["loadScriptName"] = rwLevel.LoadScriptName;
+                result["levelAssetPath"] = rwLevel.LevelAssetPath;
+                result["skyAssetPath"] = rwLevel.SkyAssetPath;
+                result["backgroundColor"] = rwLevel.BackgroundColor;
+                if (rwLevel.NodeArrayAssetPath is { } nodes)
+                {
+                    result["nodeArrayAssetPath"] = nodes;
+                }
+                if (rwLevel.PlayerOneRestart is { } restart)
+                {
+                    result["playerOneRestart"] = new Dictionary<string, object?>
+                    {
+                        ["name"] = restart.Name,
+                        ["nameChecksum"] = restart.NameChecksum,
+                        ["position"] = new[] { restart.Position.X, restart.Position.Y, restart.Position.Z },
+                        ["anglesRadians"] = new[] { restart.AnglesRadians.X, restart.AnglesRadians.Y, restart.AnglesRadians.Z }
+                    };
+                }
+                if (rwLevel.ClipDistances is { } clips)
+                {
+                    result["nearClipDistance"] = clips.Near;
+                    result["farClipDistance"] = clips.Far;
+                }
+                break;
             case PspLevelCompositionMetadata pspLevel:
                 result["game"] = pspLevel.Game;
                 result["structureName"] = pspLevel.StructureName;

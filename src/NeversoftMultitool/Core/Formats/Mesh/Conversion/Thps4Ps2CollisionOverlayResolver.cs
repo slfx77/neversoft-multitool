@@ -86,9 +86,20 @@ internal static partial class CollisionOverlayResolver
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var entryPath = $"Levels/{owner}/{owner}.col.ps2";
         var package = File.ReadAllBytes(packagePath);
         cancellationToken.ThrowIfCancellationRequested();
+        var renderBytes = File.ReadAllBytes(renderPath);
+        return ReadThps4Ps2CollisionComponent(owner, renderBytes, package,
+            Path.GetFileName(packagePath), isDictionary, cancellationToken);
+    }
+
+    /// <summary>Admits detached package/render bytes using the same v8 and sector proof for both source forms.</summary>
+    internal static Thps4Ps2CollisionComponent? ReadThps4Ps2CollisionComponent(
+        string owner, byte[] renderBytes, byte[] package, string packageName,
+        bool isDictionary, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var entryPath = $"Levels/{owner}/{owner}.col.ps2";
         var payload = Thps4Ps2CollisionPackage.Read(package, entryPath, cancellationToken);
         // The existing v8 reader already requires full vertex/face partitions,
         // finite coordinates, object-local indices, and the complete BSP tail.
@@ -99,7 +110,6 @@ internal static partial class CollisionOverlayResolver
             return null;
         }
 
-        var renderBytes = File.ReadAllBytes(renderPath);
         cancellationToken.ThrowIfCancellationRequested();
         var renderScene = Ps2GeomFile.Parse(renderBytes);
         if (!Thps4Ps2CollisionAlignment.Matches(
@@ -110,7 +120,7 @@ internal static partial class CollisionOverlayResolver
 
         return new Thps4Ps2CollisionComponent(
             owner,
-            $"{Path.GetFileName(packagePath)}::{entryPath}",
+            $"{packageName}::{entryPath}",
             isDictionary,
             collision,
             matchedObjects)
@@ -132,10 +142,10 @@ internal static partial class CollisionOverlayResolver
             if (document.SourceKind != ModelSourceKind.Ps2Geom
                 || document.NativeSource is not Ps2GeomNativeSource native
                 || document.NativeMetadata.OfType<Thps4Ps2CollisionOverlayMetadata>().Any()
-                || !TryReadThps4Ps2Collision(source, sceneFileName, cancellationToken,
+                || !Thps4Ps2CollisionSources.TryRead(source, sceneFileName, cancellationToken,
                     out var composition, out var components)
                 || composition == null || components == null || components.Count == 0
-                || !HasMatchingThps4Ps2Composition(document, composition.Composition)
+                || !HasMatchingThps4Ps2Composition(document, composition)
                 || !HasMatchingThps4Ps2NativeScene(native.Scene, components[0].RenderScene, cancellationToken))
             {
                 return false;
@@ -161,7 +171,7 @@ internal static partial class CollisionOverlayResolver
                 document.NativeMetadata.Add(new CollisionOverlayRenderMetadata(
                     component.CompanionName, component.Scene.Objects.Length, added));
                 document.NativeMetadata.Add(new Thps4Ps2CollisionOverlayMetadata(
-                    composition.Composition.ManifestEntry.StructureName,
+                    composition.Definition.StructureName,
                     component.OwnerName, component.CompanionName,
                     component.IsDictionary, component.MatchedRenderObjects));
             }
@@ -182,16 +192,16 @@ internal static partial class CollisionOverlayResolver
     }
 
     private static bool HasMatchingThps4Ps2Composition(
-        ModelDocument document, Thps4Ps2LevelManifest.Resolved composition)
+        ModelDocument document, Thps4Ps2LevelSources composition)
     {
         var metadata = document.NativeMetadata.OfType<Thps4Ps2LevelCompositionMetadata>().ToArray();
         return metadata.Length == 1
-               && metadata[0].StructureName == composition.ManifestEntry.StructureName
-               && string.Equals(metadata[0].LevelSceneName, Path.GetFileName(composition.LevelScenePath),
+               && metadata[0].StructureName == composition.Definition.StructureName
+               && string.Equals(metadata[0].LevelSceneName, composition.Main.EntryName,
                    StringComparison.OrdinalIgnoreCase)
-               && string.Equals(metadata[0].SkySceneName, Path.GetFileName(composition.SkyScenePath),
+               && string.Equals(metadata[0].SkySceneName, composition.Sky?.EntryName,
                    StringComparison.OrdinalIgnoreCase)
-               && string.Equals(metadata[0].OuterShellSceneName, Path.GetFileName(composition.OuterShellScenePath),
+               && string.Equals(metadata[0].OuterShellSceneName, composition.Shell?.EntryName,
                    StringComparison.OrdinalIgnoreCase);
     }
 
