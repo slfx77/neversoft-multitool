@@ -180,6 +180,23 @@ public sealed class MeshScanSlicingTests
         Assert.True(MeshScanSlicing.Includes(MeshScanSlice.All, facts));
     }
 
+    [Theory]
+    [InlineData("BO.scn.xbx", false)]
+    [InlineData("BO_net.scn.xbx", false)]
+    [InlineData("BO_Sky.scn.xbx", true)]
+    [InlineData("BO.scn.wpc", true)]
+    [InlineData("Unrelated_Sky.scn.xbx", false)]
+    public void Underground2OwnedScenesAreHiddenOnlyFromLevels(string filename, bool represented)
+    {
+        var facts = Facts(filename) with { IsThug2XbxParkComponent = represented };
+        var original = facts;
+        Assert.Equal(!represented, MeshScanSlicing.Includes(MeshScanSlice.Levels, facts));
+        Assert.Equal(represented, MeshScanSlicing.Includes(MeshScanSlice.Models, facts));
+        Assert.True(MeshScanSlicing.Includes(MeshScanSlice.All, facts));
+        Assert.True(MeshLevelPolicy.IsLevelContent(facts));
+        Assert.Equal(original, facts);
+    }
+
     /// <summary>Creates an otherwise unclassified row without accessing a scanner, companion resolver or source file.</summary>
     private static MeshLevelFacts Facts(string fileName)
     {

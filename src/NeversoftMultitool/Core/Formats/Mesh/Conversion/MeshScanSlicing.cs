@@ -16,7 +16,8 @@ public static class MeshScanSlicing
     {
         // Preserve individually openable sky and editor shell geometry alongside models.
         // Their owning park previews already load these scenes through the level manifest.
-        if (facts.IsThps4PcParkComponent || facts.IsThugPs2ParkComponent) return slice != MeshScanSlice.Levels;
+        if (facts.IsThps4PcParkComponent || facts.IsThugPs2ParkComponent || facts.IsThug2XbxParkComponent)
+            return slice != MeshScanSlice.Levels;
 
         return slice switch
         {

@@ -42,6 +42,9 @@ public readonly record struct MeshLevelFacts(
     /// <summary>An independently browsable GEOM represented in Levels by the catalogued Underground PS2 park.</summary>
     public bool IsThugPs2ParkComponent { get; init; }
 
+    /// <summary>A sky or alternate scene copy represented in Levels by the same installation's selected THUG2 park.</summary>
+    public bool IsThug2XbxParkComponent { get; init; }
+
     /// <summary>A Visual Impact polygon course with its original coordinate scale.</summary>
     public bool IsDownhillJamCourse { get; init; }
 
