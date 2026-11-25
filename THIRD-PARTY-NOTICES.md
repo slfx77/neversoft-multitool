@@ -4,6 +4,30 @@ The scoped notice below supplements the dependency texts under `LICENSES/nuget/`
 the notices contributed by the pinned Shared projects, and the Blender exporter
 notice under `src/NeversoftMultitool/BlenderExporter/`. It does not replace their terms.
 
+## Managed dependencies and self-contained runtime
+
+The following MIT-licensed components are used by both the Windows application
+and the portable CLI. Their complete texts are copied under `LICENSES/nuget/`
+beside the executable, including single-file publishes.
+
+| Component | Version | Texts |
+| --- | --- | --- |
+| Spectre.Console | 0.57.2 | `spectre.console/0.57.2/LICENSE.md` |
+| Spectre.Console.Ansi | 0.57.2 | `spectre.console.ansi/0.57.2/LICENSE.md` |
+| System.CommandLine | 2.0.11 | `system.commandline/2.0.11/LICENSE.md` |
+| System.IO.Hashing | 10.0.8 | `system.io.hashing/10.0.8/LICENSE.TXT` and `THIRD-PARTY-NOTICES.TXT` |
+| Microsoft.NETCore.App runtime, self-contained Windows or Linux delivery | 10.0.12 | `microsoft.netcore.app.runtime.<rid>/10.0.12/LICENSE.TXT` and `THIRD-PARTY-NOTICES.TXT`, for the delivered `win-x64` or `linux-x64` runtime |
+
+The Spectre.Console, Spectre.Console.Ansi and System.CommandLine licenses come from the upstream commits recorded in their NuGet packages.
+[Spectre license](https://github.com/spectreconsole/spectre.console/blob/bbbb5729dde27b58deee44f447a788eea46ee451/LICENSE.md) · [CommandLine license](https://github.com/dotnet/dotnet/blob/e2f47b0110ed922f21a1522da67279133ce28f32/src/command-line-api/LICENSE.md)
+
+System.IO.Hashing supplies its third-party notices in its NuGet package. Its MIT license comes from the .NET runtime pack.
+Each self-contained publish includes the license and third-party notices from its platform's runtime pack.
+
+The Windows target also uses MIT-licensed System.Numerics.Tensors 9.0.0.
+Its package-provided `LICENSE.TXT` and `THIRD-PARTY-NOTICES.TXT` are in
+`LICENSES/nuget/system.numerics.tensors/9.0.0/`.
+
 ## FFmpeg-derived PS1 MDEC inverse transform
 
 The `Idct` and `Idct1D` routines in
