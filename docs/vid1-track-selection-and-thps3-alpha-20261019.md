@@ -1,5 +1,20 @@
 # VID1 soundtrack selection and THPS3 page transparency
 
+## December 17–21 owner listening check
+
+Allow about five minutes of the shared listening session for NMT. Use the final Windows build and the owner's usual audio output. Both folders below are relative to `Sample/Builds`.
+
+**Before the sitting.** Record the build commit. In **Video**, use **Open folder...** to open `Tony Hawk's Downhill Jam (2006-11-19, Wii - Final)/movies`. Select `JX_Interview01.vid`. Check that the picture advances and that **Tracks** → **Audio** offers five enabled soundtracks. If audio is unavailable, check that NMT can find FFmpeg. The original has 361 video frames at 30 fps and five 48 kHz mono tracks.
+
+**With the owner**
+
+1. **Compare two soundtracks.** Play the interview on the first audio track. Pause and move the seek bar to about **0:03**. Play to **0:08**. Choose the second audio track and replay the same passage, then switch back to the first. Listen for a change of voice or delivery and for the first soundtrack to return. Watch whether the returning audio and picture keep the same timing after the seek.
+2. **Check stereo playback and source replacement.** Select `ATVI.vid` in the same Wii folder (48 kHz stereo). Play from the start, seek to about **0:05**, then replay from the start. Open `Tony Hawk's American Wasteland (2005-8-22, GC - Final)/movies/vid` and play `atvi.vid` (44.1 kHz stereo). Both movies run about 10.6 seconds. Listen for dropouts or lingering sound from the previous clip and watch for sound slipping against the picture.
+
+Build commit __________ · Owner verdict (pass / issue / unable to judge) __________ · If an issue, note clip, track and time __________
+
+## October 19 implementation and qualification
+
 VID1 now exposes each validated, supported soundtrack to the existing Shared native
 track selector. Its application adapter owns one lazily prepared bounded PCM source,
 retires the previous source before reusing input, validates the selected format, and
