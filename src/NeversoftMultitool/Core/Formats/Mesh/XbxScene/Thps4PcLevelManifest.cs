@@ -17,6 +17,7 @@ internal static class Thps4PcLevelManifest
     private static readonly uint OuterShellKey = QbChecksum.HashLower("outer_shell");
     private static readonly uint DisplayNameKey = QbChecksum.HashLower("name");
     private static readonly uint LoadingScreenKey = QbChecksum.HashLower("loading_screen");
+    private static readonly uint ScenePreKey = QbChecksum.HashLower("scnpre");
 
     private static StringComparison PathComparison =>
         OperatingSystem.IsWindows()
@@ -207,6 +208,7 @@ internal static class Thps4PcLevelManifest
         string? shell = null;
         string? displayName = null;
         string? loadingScreen = null;
+        string? scenePre = null;
         var depth = 1;
         for (var index = start + 1; index < closedAt; index++)
         {
@@ -242,6 +244,13 @@ internal static class Thps4PcLevelManifest
             }
 
             var valueToken = tokens[index + 2];
+            if (token.NameChecksum == ScenePreKey)
+            {
+                scenePre = scenePre is null && valueToken.Type == QbTokenType.String
+                    && valueToken.StringValue is { } file && file.EndsWith(".pre", StringComparison.OrdinalIgnoreCase)
+                    && IsAssetName(file[..^4]) ? file : string.Empty;
+                continue;
+            }
             if (token.NameChecksum == DisplayNameKey)
             {
                 // Duplicated or nonliteral presentation fields cannot name a menu row.
@@ -303,7 +312,8 @@ internal static class Thps4PcLevelManifest
         entry = new Entry(structureName, level, sky, shell)
         {
             DisplayName = string.IsNullOrWhiteSpace(displayName) || displayName.Any(char.IsControl) ? null : displayName,
-            LoadingScreen = string.IsNullOrEmpty(loadingScreen) ? null : loadingScreen
+            LoadingScreen = string.IsNullOrEmpty(loadingScreen) ? null : loadingScreen,
+            ScenePre = string.IsNullOrEmpty(scenePre) ? null : scenePre
         };
         return true;
     }
@@ -430,6 +440,7 @@ internal static class Thps4PcLevelManifest
     {
         internal string? DisplayName { get; init; }
         internal string? LoadingScreen { get; init; }
+        internal string? ScenePre { get; init; }
     }
 
     internal sealed record Resolved(

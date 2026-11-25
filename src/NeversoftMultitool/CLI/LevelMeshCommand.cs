@@ -47,7 +47,7 @@ internal static class LevelMeshCommand
             var path = Path.GetFullPath(input);
             if (Thps4PcParkCatalog.FindManifest(path) is { } manifest)
                 RunWindows(manifest, name, output, format, blender, includeObjects, invocation, token);
-            else if (!TryRunUnderground(path, name, output, format, blender, includeObjects, invocation, token))
+            else if (!TryRunPs2(path, name, output, format, blender, includeObjects, invocation, token))
                 RunPlayStation(path, name, output, format, blender, includeObjects, invocation, token);
             return 0;
         }
@@ -68,14 +68,14 @@ internal static class LevelMeshCommand
         RunNamed(levels, ModelSourceKind.XbxScene, name, output, format, blender, includeObjects, invocation, token);
     }
 
-    private static bool TryRunUnderground(string path, string? name, string output, string? format,
+    private static bool TryRunPs2(string path, string? name, string output, string? format,
         string? blender, bool includeObjects, InvocationConfiguration invocation, CancellationToken token)
     {
         var loose = ThugPs2ParkCatalog.ReadLoose(path, out var manifest, token);
         ArchiveAssetBackend? archive = null;
         try
         {
-            var packed = ReadUndergroundDisc(path, manifest, loose.Count > 0, token, out archive);
+            var packed = ReadPs2Disc(path, manifest, loose.Count > 0, token, out archive);
             if (packed.Count == 0 && loose.Count == 0) return false;
             // Explicit manifest, extracted directory and archive selections stay within their own source.
             var looseStems = loose.Select(row => row.LevelStem).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -97,7 +97,7 @@ internal static class LevelMeshCommand
         }
     }
 
-    private static IReadOnlyList<ThugPs2ParkCatalog.Park> ReadUndergroundDisc(string path, string? manifest, bool hasLoose,
+    private static IReadOnlyList<ThugPs2ParkCatalog.Park> ReadPs2Disc(string path, string? manifest, bool hasLoose,
         CancellationToken token, out ArchiveAssetBackend? archive)
     {
         archive = null;
