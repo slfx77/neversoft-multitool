@@ -9,11 +9,13 @@ namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 /// <summary>Resolves the installed roster, selected CAS parts, deck replacement and a skater's own shop idle.</summary>
 internal static class Thps4PcSkaterRecipe
 {
-    internal sealed record Profile(uint Key, string Id, string DisplayName, uint Appearance);
+    internal sealed record Profile(uint Key, string Id, string DisplayName, uint Appearance, bool IsSecret, bool Flipped);
     internal sealed record Artwork(string ReplaceTexture, string ImageStem);
     internal sealed record MeshPart(string Slot, string Stem);
-    internal sealed record Outfit(IReadOnlyList<MeshPart> Parts, Artwork? Deck, Artwork? Griptape, uint? BodyShape);
-    internal sealed record Motion(string IdleName, string IdleStem, string DefaultStem, string Skeleton);
+    internal sealed record PartArtwork(string Slot, string ReplaceTexture, string ImageStem);
+    internal sealed record Outfit(IReadOnlyList<MeshPart> Parts, Artwork? Deck, Artwork? Griptape, uint? BodyShape,
+        IReadOnlyList<PartArtwork> PartArtwork);
+    internal sealed record Motion(string IdleName, string IdleStem, string DefaultStem, string Skeleton, bool Flipped);
 
     internal static IReadOnlyList<Profile> FindProfiles(Thps3ProQb source, CancellationToken token)
     {
@@ -23,11 +25,28 @@ internal static class Thps4PcSkaterRecipe
         foreach (var row in source.RequireGlobal("master_skater_list").Elements())
         {
             token.ThrowIfCancellationRequested();
-            if (row.Kind != QbTokenType.StartStruct || row.Field("name") is not { Kind: QbTokenType.Name } name) continue;
-            if (!seen.Add(name.Key)) ambiguous.Add(name.Key);
-            if (row.Flag("is_secret") && row.Field("default_appearance") is { Kind: QbTokenType.Name } appearance &&
-                row.Field("display_name") is { Kind: QbTokenType.String or QbTokenType.LocalString } display)
-                profiles.Add(new Profile(name.Key, name.Name.ToLowerInvariant(), display.Text, appearance.Key));
+            if (row.Kind != QbTokenType.StartStruct || row.Field("name") is not { Kind: QbTokenType.Name } name)
+            {
+                continue;
+            }
+
+            if (!seen.Add(name.Key))
+            {
+                ambiguous.Add(name.Key);
+            }
+
+            var secret = row.Flag("is_secret");
+            if ((secret || row.Flag("is_pro")) && row.Field("default_appearance") is { Kind: QbTokenType.Name } appearance &&
+                row.Field("display_name") is { Kind: QbTokenType.String or QbTokenType.LocalString } display &&
+                row.Field("stance") is { Kind: QbTokenType.Name } stance)
+            {
+                // Skate4.exe initializes the animation component's Flipped bit from !isGoofy when it loads the profile.
+                var flipped = stance.Key == QbChecksum.HashLower("regular");
+                if (flipped || stance.Key == QbChecksum.HashLower("goofy"))
+                {
+                    profiles.Add(new Profile(name.Key, name.Name.ToLowerInvariant(), display.Text, appearance.Key, secret, flipped));
+                }
+            }
         }
         return profiles.Where(profile => !ambiguous.Contains(profile.Key)).ToArray();
     }
@@ -35,30 +54,16 @@ internal static class Thps4PcSkaterRecipe
     internal static Outfit? ReadOutfit(Profile profile, Func<string, Thps3ProQb> readScript, CancellationToken token)
     {
         var parts = readScript("cas_skater_m.qb");
-        if (parts.Global(profile.Appearance) is not { } appearance) return null;
-        // A complete appearance can use these mesh slots, unmodified images and the stock body shape.
-        // Other profiles require features such as procedural dressing, color adjustments or tattoos.
-        foreach (var (slot, selection) in appearance.Fields())
+        if (parts.Global(profile.Appearance) is not { } appearance)
         {
-            if (slot.Key == QbChecksum.HashLower("body_shape") && selection is { Kind: QbTokenType.Name }) continue;
-            if (slot.Name.ToLowerInvariant() is not ("body" or "board" or "deck_graphic" or "griptape" or
-                "skater_f_torso" or "skater_f_legs" or "shoes")) return null;
-            if (selection is not { Kind: QbTokenType.StartStruct } value ||
-                value.Fields().Any(field => field.Key.Key != QbChecksum.HashLower("desc_id"))) return null;
+            return null;
         }
 
-        var selected = new List<MeshPart>();
-        var body = Option(parts, appearance, "body", token);
-        var board = Option(parts, appearance, "board", token);
-        if (!AddMesh("body", body)) return null;
-        foreach (var slot in new[] { "skater_f_torso", "skater_f_legs", "shoes" })
+        var dressed = Thps4PcStockParts.Read(profile, appearance, readScript, token);
+        if (dressed is null)
         {
-            if (appearance.Field(slot) is null) continue;
-            var source = readScript(slot == "shoes" ? "cas_skater_shared.qb" : "cas_skater_f.qb");
-            var option = Option(source, appearance, slot, token);
-            if (!AddMesh(slot, option)) return null;
+            return null;
         }
-        if (!AddMesh("board", board)) return null;
 
         Artwork? deckArt = null;
         if (appearance.Field("deck_graphic").HasValue)
@@ -66,34 +71,28 @@ internal static class Thps4PcSkaterRecipe
             var decks = readScript("decks.qb");
             var deck = Option(decks, appearance, "deck_graphic", token);
             if (deck.Require("skater").Key != profile.Key ||
-                (deckArt = ReadArtwork(decks, deck, "common_deck_graphic_params")) == null) return null;
+                (deckArt = ReadArtwork(decks, deck, "common_deck_graphic_params")) == null)
+            {
+                return null;
+            }
         }
         var hasGrip = appearance.Field("griptape").HasValue;
-        if (hasGrip && board.Flag("no_griptape")) return null;
+        if (hasGrip && dressed.Board.Flag("no_griptape"))
+        {
+            return null;
+        }
+
         Artwork? griptape = null;
         if (hasGrip)
         {
             var decks = readScript("decks.qb");
             griptape = ReadArtwork(decks, Option(decks, appearance, "griptape", token), "common_griptape_params");
-            if (griptape is null) return null;
-        }
-        return new Outfit(selected.AsReadOnly(), deckArt, griptape, appearance.Field("body_shape")?.Key);
-
-        bool AddMesh(string slot, QbValue option)
-        {
-            foreach (var (key, _) in option.Fields())
+            if (griptape is null)
             {
-                if (key.Name.ToLowerInvariant() is not ("desc_id" or "frontend_desc" or "mesh" or "only_with" or
-                    "no_scaling_allowed" or "no_griptape" or "supports_kneepads" or "wheel_color_string" or "use_jets"))
-                    return false;
+                return null;
             }
-            if (option.Field("only_with") is { } owners && !owners.Elements().Any(owner => owner.Key == profile.Key))
-                return false;
-            var stem = ResourceStem(option.Require("mesh").Text, "models/", ".skin");
-            if (stem == null) return false;
-            selected.Add(new MeshPart(slot, stem));
-            return true;
         }
+        return new Outfit(dressed.Parts, deckArt, griptape, appearance.Field("body_shape")?.Key, dressed.Artwork);
     }
 
     private static Artwork? ReadArtwork(Thps3ProQb decks, QbValue option, string parameterName)
@@ -106,15 +105,23 @@ internal static class Thps4PcSkaterRecipe
         return new Artwork(replacement.Require("replace").Text, image);
     }
 
-    private static QbValue Option(Thps3ProQb source, QbValue appearance, string slot, CancellationToken token)
+    internal static QbValue Option(Thps3ProQb source, QbValue appearance, string slot, CancellationToken token)
     {
         var id = appearance.Require(slot).Require("desc_id").Key;
         QbValue? found = null;
         foreach (var row in source.RequireGlobal(slot).Elements())
         {
             token.ThrowIfCancellationRequested();
-            if (row.Kind != QbTokenType.StartStruct || row.Field("desc_id") is not { } desc || desc.Key != id) continue;
-            if (found != null) throw source.Bad($"Ambiguous option for '{slot}'.");
+            if (row.Kind != QbTokenType.StartStruct || row.Field("desc_id") is not { } desc || desc.Key != id)
+            {
+                continue;
+            }
+
+            if (found != null)
+            {
+                throw source.Bad($"Ambiguous option for '{slot}'.");
+            }
+
             found = row;
         }
         return found ?? throw source.Bad($"Unresolved appearance option for '{slot}'.");
@@ -124,19 +131,23 @@ internal static class Thps4PcSkaterRecipe
         CancellationToken token, bool requiresShopShoes = false)
     {
         if (shop.Function(QbChecksum.HashLower("SkateshopAI")) is not { } ai ||
-            requiresShopShoes && !ShopEnablesShoes(ai.Span, profile.Key, token)) return null;
-        var clip = QbChecksum.HashLower("Idle_" + profile.Id);
-        if (!HasShopIdle(ai.Span, profile.Key, clip, false, token))
+            requiresShopShoes && !ShopEnablesShoes(ai.Span, profile.Key, token))
         {
-            // Daisy has no eponymous idle. Pose1 is a complete, equally weighted random choice in her own case.
-            clip = QbChecksum.HashLower("Idle_" + profile.Id + "Pose1");
-            if (!HasShopIdle(ai.Span, profile.Key, clip, true, token)) return null;
+            return null;
         }
 
-        var idle = RegisteredAnimation(animations, "animload_skateshop", clip, "anims/skateshop/", token);
+        if (Thps4PcShopIdle.Select(ai, profile, token) is not { } clip)
+        {
+            return null;
+        }
+
+        var idle = RegisteredAnimation(animations, "animload_skateshop", clip.Key, "anims/skateshop/", token);
         var bind = RegisteredAnimation(animations, "animload_human", QbChecksum.HashLower("default"), "anims/", token);
         if (idle is null || bind is null || skeletons.Function(QbChecksum.HashLower("skeletonload_all")) is not { } rigs)
+        {
             return null;
+        }
+
         string? skeleton = null;
         var commands = rigs.Span;
         for (var i = 0; i + 4 < commands.Length; i++)
@@ -144,12 +155,20 @@ internal static class Thps4PcSkaterRecipe
             token.ThrowIfCancellationRequested();
             if (!Thps3ProQb.Named(commands[i], "LoadSkeleton") ||
                 !Thps3ProQb.Assigns(commands, i + 1, "name", QbTokenType.String) ||
-                !Thps3ProQb.Named(commands[i + 4], "human")) continue;
+                !Thps3ProQb.Named(commands[i + 4], "human"))
+            {
+                continue;
+            }
+
             if (skeleton != null || commands[i + 3].StringValue is not { } path ||
-                ResourceStem(path, "skeletons/", ".ske") is null) return null;
+                ResourceStem(path, "skeletons/", ".ske") is null)
+            {
+                return null;
+            }
+
             skeleton = path;
         }
-        return skeleton is null ? null : new Motion(animations.ResolveName(clip), idle, bind, skeleton);
+        return skeleton is null ? null : new Motion(animations.ResolveName(clip.Key), idle, bind, skeleton, clip.Flipped);
     }
 
     private static string? RegisteredAnimation(Thps3ProQb animations, string function, uint clip, string root,
@@ -191,78 +210,29 @@ internal static class Thps4PcSkaterRecipe
         return false;
     }
 
-    private static bool HasShopIdle(ReadOnlySpan<QbToken> tokens, uint actor, uint clip, bool standalone,
-        CancellationToken token)
+    internal static bool InitDisablesShoes(Thps3ProQb tricks, uint actor, CancellationToken token)
     {
-        var nameSwitches = new Stack<int>();
-        var actorSwitches = new HashSet<int>();
-        var ownerDepth = 0;
-        QbToken? random = null;
-        var found = false;
-        var boardOn = false;
-        for (var i = 0; i < tokens.Length; i++)
+        if (tricks.Function(QbChecksum.HashLower("SkaterInit")) is not { } init)
+        {
+            throw tricks.Bad("Missing SkaterInit.");
+        }
+
+        var tokens = init.Span;
+        for (var i = 0; i + 5 < tokens.Length; i++)
         {
             token.ThrowIfCancellationRequested();
-            switch (tokens[i].Type)
+            if (tokens[i].Type == QbTokenType.KeywordIf && Thps3ProQb.Named(tokens[i + 1], "SkaterIsNamed") &&
+                tokens[i + 2].Type == QbTokenType.Name && tokens[i + 2].NameChecksum == actor &&
+                Thps3ProQb.Named(tokens[i + 3], "SwitchOffAtomic") && Thps3ProQb.Named(tokens[i + 4], "shoes") &&
+                tokens[i + 5].Type == QbTokenType.KeywordEndIf)
             {
-                case QbTokenType.KeywordSwitch:
-                    nameSwitches.Push(i + 2 < tokens.Length && tokens[i + 1].Type == QbTokenType.Arg &&
-                                      Thps3ProQb.Named(tokens[i + 2], "name") ? i : -1);
-                    break;
-                case QbTokenType.KeywordEndSwitch:
-                    if (nameSwitches.Count == ownerDepth) ownerDepth = 0;
-                    if (!nameSwitches.TryPop(out _)) return false;
-                    break;
-                case QbTokenType.KeywordCase:
-                case QbTokenType.KeywordDefault:
-                    if (nameSwitches.Count == ownerDepth) ownerDepth = 0;
-                    if (tokens[i].Type == QbTokenType.KeywordCase && nameSwitches.TryPeek(out var nameSwitch) &&
-                        nameSwitch >= 0 && i + 1 < tokens.Length && tokens[i + 1].Type == QbTokenType.Name &&
-                        tokens[i + 1].NameChecksum == actor)
-                    {
-                        if (!actorSwitches.Add(nameSwitch)) return false;
-                        ownerDepth = nameSwitches.Count;
-                        random = null;
-                    }
-                    break;
-                case QbTokenType.KeywordRandom:
-                    if (ownerDepth > 0 && nameSwitches.Count == ownerDepth) random = tokens[i];
-                    break;
-                case QbTokenType.Name:
-                    if (nameSwitches.Count == 0 && Thps3ProQb.Named(tokens[i], "SwitchOnBoard")) boardOn = true;
-                    if (Thps3ProQb.Named(tokens[i], "SwitchOffBoard")) return false;
-                    if (ownerDepth > 0 && nameSwitches.Count == ownerDepth && Thps3ProQb.Named(tokens[i], "PlayAnim") &&
-                        PlaysClip(tokens[(i + 1)..], clip) &&
-                        (!standalone || IsStandaloneChoice(tokens[i..], random))) found = true;
-                    break;
+                return true;
             }
         }
-        return boardOn && found && nameSwitches.Count == 0;
-    }
-
-    private static bool IsStandaloneChoice(ReadOnlySpan<QbToken> command, QbToken? random)
-    {
-        if (command.Length < 5 || command[4].Type != QbTokenType.Jump || random?.RandomItems is not { } choices)
-            return false;
-        // THPS4 Random stores unweighted relative jumps. Each offset is relative to the end of its own int32.
-        for (var i = 0; i < choices.Length; i++)
-            if (random.Offset + 5 + 4 * (i + 1) + choices[i].JumpOffset == command[0].Offset)
-                return true;
         return false;
     }
 
-    private static bool PlaysClip(ReadOnlySpan<QbToken> arguments, uint clip)
-    {
-        static bool AssignsClip(ReadOnlySpan<QbToken> tokens, uint clip) => tokens.Length >= 3 &&
-            Thps3ProQb.Assigns(tokens, 0, "Anim", QbTokenType.Name) && tokens[2].NameChecksum == clip;
-
-        if (AssignsClip(arguments, clip)) return true;
-        // Eddie's two permuted arguments both assign the same animation.
-        return arguments.Length >= 8 && arguments[0] is { Type: QbTokenType.KeywordRandomPermute, RandomItemCount: 2 } &&
-               AssignsClip(arguments[1..], clip) && arguments[4].Type == QbTokenType.Jump && AssignsClip(arguments[5..], clip);
-    }
-
-    private static string? ResourceStem(string path, string root, string suffix)
+    internal static string? ResourceStem(string path, string root, string suffix)
     {
         var normalized = path.Replace('\\', '/');
         return normalized.StartsWith(root, StringComparison.OrdinalIgnoreCase) &&

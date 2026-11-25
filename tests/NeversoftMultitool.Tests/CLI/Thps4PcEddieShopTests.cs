@@ -20,19 +20,20 @@ public sealed class Thps4PcEddieShopTests(TestPaths paths)
     private sealed record Sample(string Part, uint Material, Vector3 Bind, Vector3 AtStart, Vector3 AtHalfSecond);
 
     // Independently evaluated from human.ske, defaultska.dat and Idle_Eddieska.dat. For each original
-    // influence, go to bind-local space, apply the scaling.qb vector, then go to animated world space.
+    // influence, go to bind-local space, apply the scaling.qb vector, then go to animated world space
+    // using the opposite track from human.ske and reflecting its local transform across X.
     // Weight and sum those contributions, then apply the authored 1.2 object scale once.
     private static readonly Sample[] Samples =
     [
         // left_bicep + left_collar, with different local scales
         new("body", 0x4F75233F, new(9.4375f, 63.1875f, -2.0625f),
-            new(5.840703f, 75.02646f, -5.816787f), new(6.772557f, 75.48792f, -5.866214f)),
+            new(8.379757f, 65.366242f, 7.595766f), new(7.867492f, 66.385451f, 7.543674f)),
         // right_hip + right_knee
         new("body", 0x2EBE523F, new(-10.5f, 25.1875f, -2f),
-            new(-1.970641f, 28.717762f, 3.936621f), new(-2.023623f, 29.105293f, 3.199673f)),
+            new(-28.560616f, 44.521991f, -.525435f), new(-28.519070f, 46.932656f, -.589711f)),
         // board wheel, wholly on joint 48, a child of the animated board joint
         new("board", 0xB04A2810, new(3.4375f, 2.8125f, 10.375f),
-            new(-.349338f, 3.101545f, 5.174540f), new(-.503819f, 3.142142f, 5.174370f))
+            new(.295949f, 3.045620f, -3.789770f), new(.451397f, 3.085213f, -3.789938f))
     ];
 
     private static readonly (uint Material, string ImageFile)[] BoardArtwork =
@@ -50,6 +51,7 @@ public sealed class Thps4PcEddieShopTests(TestPaths paths)
         var catalog = Thps4PcSkaterCatalog.Find(install, token);
         Assert.NotNull(catalog);
         var eddie = Assert.Single(catalog.Entries, entry => entry.Id == "eddie");
+        Assert.True(eddie.Flipped);
         Assert.Equal("Eddie", eddie.DisplayName);
         Assert.Equal("board_defaultskin.dat", Path.GetFileName(eddie.BoardPath), ignoreCase: true);
         Assert.Equal(0x6A695B0Cu, eddie.DeckTextureChecksum);

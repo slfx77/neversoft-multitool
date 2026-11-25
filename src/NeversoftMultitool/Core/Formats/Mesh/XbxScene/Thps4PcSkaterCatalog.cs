@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Qb;
-using NeversoftMultitool.Core.Formats.Texture.XbxScene;
-using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
@@ -13,17 +11,22 @@ internal sealed class Thps4PcSkaterCatalog
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
 
     internal sealed record Part(string Slot, string SkinPath, string TexturePath, string CasPath);
+    internal sealed record Artwork(string Slot, string ReplaceTexture, string RelativeImagePath, string ImagePath, uint TextureChecksum);
 
     internal sealed record Entry(string Id, string DisplayName, IReadOnlyList<Part> Parts, Thps4PcCasOutfit CasOutfit,
         string SkeletonPath, string DefaultPosePath, string IdlePath,
-        string IdleName, string? DeckImagePath, uint? DeckTextureChecksum, string? GriptapeImagePath,
-        uint? GriptapeTextureChecksum, Thps4PcSkaterBodyShape? BodyShape, string RotationTablePath,
-        string TranslationTablePath)
+        string IdleName, IReadOnlyList<Artwork> Artwork, Artwork? Deck, Artwork? Griptape,
+        Thps4PcSkaterBodyShape? BodyShape, string RotationTablePath,
+        string TranslationTablePath, bool Flipped)
     {
         internal string BodyPath => Parts[0].SkinPath;
         internal string BodyTexturePath => Parts[0].TexturePath;
         internal string BoardPath => Parts[^1].SkinPath;
         internal string BoardTexturePath => Parts[^1].TexturePath;
+        internal string? DeckImagePath => Deck?.ImagePath;
+        internal uint? DeckTextureChecksum => Deck?.TextureChecksum;
+        internal string? GriptapeImagePath => Griptape?.ImagePath;
+        internal uint? GriptapeTextureChecksum => Griptape?.TextureChecksum;
         internal uint RemovalMask => CasOutfit.RemovalMask;
     }
 
@@ -81,18 +84,30 @@ internal sealed class Thps4PcSkaterCatalog
 
     private static List<Entry> ReadEntries(string data, string profile, CancellationToken token)
     {
+        var paths = new Dictionary<string, string>(Names);
         string RequireFile(string relative)
         {
             token.ThrowIfCancellationRequested();
-            return FileSystemAssetSource.FindRelativeFile(data, relative) ??
+            if (paths.TryGetValue(relative, out var path))
+            {
+                return path;
+            }
+
+            path = FileSystemAssetSource.FindRelativeFile(data, relative) ?? Thps4PcSkaterArtwork.FindDiscAlias(data, relative) ??
                    throw new InvalidDataException($"Missing or ambiguous THPS4 Windows skater source '{relative}'.");
+            paths.Add(relative, path);
+            return path;
         }
 
         var scripts = new Dictionary<string, Thps3ProQb>(Names);
         Thps3ProQb ReadScript(string name)
         {
             token.ThrowIfCancellationRequested();
-            if (scripts.TryGetValue(name, out var cached)) return cached;
+            if (scripts.TryGetValue(name, out var cached))
+            {
+                return cached;
+            }
+
             var path = name == Profile ? profile : RequireFile("scripts/" + name);
             using var stream = File.OpenRead(path);
             var script = new Thps3ProQb(QbFile.Parse(stream, name, token, QbDialect.Thps4), token);
@@ -101,11 +116,15 @@ internal sealed class Thps4PcSkaterCatalog
         }
 
         var entries = new List<Entry>();
+        var artwork = new Thps4PcSkaterArtwork(RequireFile);
         foreach (var roster in Thps4PcSkaterRecipe.FindProfiles(ReadScript(Profile), token))
         {
             try
             {
-                if (ReadEntry(roster, RequireFile, ReadScript, token) is { } entry) entries.Add(entry);
+                if (ReadEntry(roster, RequireFile, ReadScript, artwork, token) is { } entry)
+                {
+                    entries.Add(entry);
+                }
             }
             catch (Exception error) when (IsSourceError(error))
             {
@@ -116,59 +135,75 @@ internal sealed class Thps4PcSkaterCatalog
     }
 
     private static Entry? ReadEntry(Thps4PcSkaterRecipe.Profile roster, Func<string, string> requireFile,
-        Func<string, Thps3ProQb> readScript, CancellationToken token)
+        Func<string, Thps3ProQb> readScript, Thps4PcSkaterArtwork artwork, CancellationToken token)
     {
         var outfit = Thps4PcSkaterRecipe.ReadOutfit(roster, readScript, token);
-        if (outfit is null) return null;
+        if (outfit is null)
+        {
+            return null;
+        }
+
+        var needsShopShoes = outfit.Parts.Any(part => part.Slot == "shoes") &&
+                             Thps4PcSkaterRecipe.InitDisablesShoes(readScript("tricks.qb"), roster.Key, token);
         var motion = Thps4PcSkaterRecipe.ReadMotion(roster, readScript("skateshop.qb"),
-            readScript("allanims.qb"), readScript("skeleton.qb"), token, outfit.Parts.Any(part => part.Slot == "shoes"));
-        if (motion is null) return null;
+            readScript("allanims.qb"), readScript("skeleton.qb"), token, needsShopShoes);
+        if (motion is null)
+        {
+            return null;
+        }
+
         var parts = outfit.Parts.Select(part => new Part(part.Slot, requireFile(part.Stem + "skin.dat"),
             requireFile(part.Stem + "tex.dat"), requireFile(part.Stem + "cas.dat"))).ToArray();
         var cas = Thps4PcCasOutfit.Read(parts.Select(part => part.CasPath), token);
-        var targets = FindArtworkTargets(parts[^1], outfit, token);
-        if (targets is null) return null;
+        var partsBySlot = new Dictionary<string, Part>(Names);
+        foreach (var part in parts)
+        {
+            if (!partsBySlot.TryAdd(part.Slot, part))
+            {
+                return null;
+            }
+        }
+
+        var selected = new List<Artwork>();
+        foreach (var swap in outfit.PartArtwork)
+        {
+            if (!partsBySlot.TryGetValue(swap.Slot, out var part))
+            {
+                return null;
+            }
+
+            if (artwork.Resolve(part, swap.ReplaceTexture, swap.ImageStem, token) is { } replacement)
+            {
+                selected.Add(replacement);
+            }
+        }
+        Artwork? BoardArt(Thps4PcSkaterRecipe.Artwork? swap)
+        {
+            if (swap is null)
+            {
+                return null;
+            }
+
+            var resolved = artwork.Resolve(partsBySlot["board"], swap.ReplaceTexture, swap.ImageStem, token);
+            if (resolved != null)
+            {
+                selected.Add(resolved);
+            }
+
+            return resolved;
+        }
+        var deck = BoardArt(outfit.Deck);
+        var grip = BoardArt(outfit.Griptape);
+        if (deck != null && grip?.TextureChecksum == deck.TextureChecksum)
+        {
+            return null;
+        }
+
         var shape = outfit.BodyShape is { } key ? Thps4PcSkaterBodyShape.Read(readScript("scaling.qb"), key, token) : null;
         return new Entry(roster.Id, roster.DisplayName, Array.AsReadOnly(parts), cas,
             requireFile(motion.Skeleton), requireFile(motion.DefaultStem + "ska.dat"),
             requireFile(motion.IdleStem + "ska.dat"), motion.IdleName,
-            outfit.Deck is { } deck ? requireFile(deck.ImageStem + "img.dat") : null,
-            targets.Value.Deck, outfit.Griptape is { } grip ? requireFile(grip.ImageStem + "img.dat") : null,
-            targets.Value.Grip, shape, requireFile("anims/standardkeyQ.bin"), requireFile("anims/standardkeyT.bin"));
-    }
-
-    private static (uint? Deck, uint? Grip)? FindArtworkTargets(Part board,
-        Thps4PcSkaterRecipe.Outfit outfit, CancellationToken token)
-    {
-        token.ThrowIfCancellationRequested();
-        if (outfit.Deck is null && outfit.Griptape is null) return (null, null);
-        var scene = Thps4PcDatSceneFile.Parse(board.SkinPath);
-        var used = scene.Materials.SelectMany(material => material.Passes).Select(pass => pass.TextureChecksum).ToHashSet();
-        token.ThrowIfCancellationRequested();
-        var dictionary = Thps4PcDatTextureFile.Parse(board.TexturePath);
-        if (!dictionary.Success) return null;
-        var keys = dictionary.Textures.CountBy(texture => texture.Checksum).ToDictionary();
-        var deck = outfit.Deck is { } selected ? FindTexture(selected.ReplaceTexture, keys, used) : null;
-        var grip = outfit.Griptape is { } artwork ? FindTexture(artwork.ReplaceTexture, keys, used) : null;
-        return (outfit.Deck is null || deck.HasValue) && (outfit.Griptape is null || grip.HasValue && deck != grip)
-            ? (deck, grip) : null;
-    }
-
-    private static uint? FindTexture(string name, Dictionary<uint, int> keys, HashSet<uint> used)
-    {
-        if (!name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return null;
-        // CTexDict::get_source_texture tries each converted texture-key multiple, then the generated MIP name.
-        // Retain the first actual texture owner in that order. Multiple board materials may share it.
-        ReadOnlySpan<uint> multipliers = [2, 3, 4, 6, 12, 8, 24];
-        foreach (var spelling in new[] { name, name[..^4] + "_auto32m0.png" })
-        {
-            var hash = QbChecksum.HashLower(spelling);
-            foreach (var multiplier in multipliers)
-            {
-                var checksum = unchecked(hash * multiplier);
-                if (keys.TryGetValue(checksum, out var owners)) return owners == 1 && used.Contains(checksum) ? checksum : null;
-            }
-        }
-        return null;
+            selected.AsReadOnly(), deck, grip, shape, requireFile("anims/standardkeyQ.bin"), requireFile("anims/standardkeyT.bin"),
+            motion.Flipped);
     }
 }

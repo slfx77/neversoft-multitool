@@ -32,6 +32,12 @@ Open the folder containing `Skate4.exe` in Models and select **Jango Fett** to s
 
 From the CLI, `mesh skater "<game folder>"` lists supported shop appearances. Export Jango with `mesh skater "<game folder>" jango --format blend -o "<output>"` or select `--format glb`. On Windows, `generate-actor-thumbnails "<game folder>" -o "<portraits>"` writes the gallery portrait and `mesh-render "<game folder>" --skater jango -o "<renders>"` renders the full actor.
 
+Use `mesh skater "<game folder>" hawk --format both -o "<output>"` for Tony Hawk in his shop idle, wearing the pants selected by his retail profile. The GLB and Blender writers each read the assembled, weighted model. Pro appearances can select artwork for another part, as when Bam Margera's head option supplies the skin on his torso. Shirt logos and tattoos use the texture coordinates authored for each layer. Where two sides of a body share the base texture but have different artwork, the export assigns each side its own material.
+
+Named shop appearances apply the skater's stance and the selected shop animation's flip state. For the keys as stored in the animation file, use the `ska --skin` workflow below.
+
+The Windows retail roster currently supplies 17 named appearances. Steve Caballero is the remaining skater. His shop scene plays synchronized animations on the skater and a separate two-joint guitar rig.
+
 Select **Eddie** in Models or use the roster ID `eddie` in the same commands. Eddie uses the Default board with his own deck artwork and Generic 9 griptape. His skin follows the game's per-joint proportions, and the assembled actor and board use the shop's 1.2× scale.
 
 Select **Daisy** in Models or use her original roster ID, `jenna`. Her shop outfit includes the tube top, shorts, high heels and Banana board. The shorts hide the underlying body triangles specified by the game. The shop enables her shoes and uses several idle sequences. The gallery uses `Idle_JennaPose1`, one of the standalone poses in that sequence.

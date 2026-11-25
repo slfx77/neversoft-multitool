@@ -9,12 +9,19 @@ internal static class RigidUvLayout
         ModelPrimitive primitive, int index) where TMaterial : struct, IVertexMaterial
     {
         var vertex = primitive.Vertices[index];
+        return new(new VertexPositionNormal(vertex.Position, vertex.Normal), MakeMaterial<TMaterial>(primitive, index));
+    }
+
+    internal static TMaterial MakeMaterial<TMaterial>(ModelPrimitive primitive, int index)
+        where TMaterial : struct, IVertexMaterial
+    {
+        var vertex = primitive.Vertices[index];
         TMaterial material = default;
         material.SetColor(0, vertex.Color);
         material.SetTexCoord(0, vertex.TexCoord);
         if (material.MaxTextCoords > 1)
             material.SetTexCoord(1, primitive.SecondaryTexCoords![index]);
-        return new(new VertexPositionNormal(vertex.Position, vertex.Normal), material);
+        return material;
     }
 
     internal static IEnumerable<ModelMesh> GetRuns(ModelMesh mesh)

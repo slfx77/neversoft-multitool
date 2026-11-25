@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Numerics;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
@@ -22,7 +21,7 @@ public static class Thps4PcDatSceneFile
     public const string SceneSuffix = "scn.dat";
 
     private const uint Version = 1;
-    private const int MaxPasses = 4;
+    internal const int MaxPasses = 4;
     private const uint SectorHasTexCoords = 1u << 0;
     private const uint SectorHasColors = 1u << 1;
     private const uint SectorHasNormals = 1u << 2;
@@ -63,7 +62,7 @@ public static class Thps4PcDatSceneFile
     private static XbxScene Parse(byte[] data, Thps4PcCasBinding? removals, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(data);
-        var reader = new Reader(data);
+        var reader = new Thps4PcSceneReader(data);
 
         var materialVersion = reader.ReadUInt32("material version");
         var meshVersion = reader.ReadUInt32("mesh version");
@@ -81,7 +80,7 @@ public static class Thps4PcDatSceneFile
         var materialChecksums = new HashSet<uint>();
         for (var i = 0; i < materials.Length; i++)
         {
-            materials[i] = ReadMaterial(reader, i);
+            materials[i] = Thps4PcSceneMaterials.Read(reader, i);
             if (!materialChecksums.Add(materials[i].Checksum))
             {
                 throw new InvalidDataException(
@@ -141,143 +140,8 @@ public static class Thps4PcDatSceneFile
         }
     }
 
-    private static XbxMaterial ReadMaterial(Reader reader, int materialIndex)
-    {
-        var checksum = reader.ReadUInt32($"material {materialIndex} checksum");
-        var passCountRaw = reader.ReadUInt32($"material {materialIndex} pass count");
-        if (passCountRaw is 0 or > MaxPasses)
-        {
-            throw new InvalidDataException(
-                $"THPS4 PC scene material {materialIndex} has invalid pass count {passCountRaw}");
-        }
-
-        var alphaCutoffRaw = reader.ReadUInt32($"material {materialIndex} alpha cutoff");
-        if (alphaCutoffRaw > byte.MaxValue)
-        {
-            throw new InvalidDataException(
-                $"THPS4 PC scene material {materialIndex} has invalid alpha cutoff {alphaCutoffRaw}");
-        }
-
-        var sorted = reader.ReadBoolean($"material {materialIndex} sorted flag");
-        var drawOrder = reader.ReadFiniteSingle($"material {materialIndex} draw order");
-        var singleSided = reader.ReadBoolean($"material {materialIndex} single-sided flag");
-        var grassify = reader.ReadBoolean($"material {materialIndex} grass flag");
-
-        var grassHeight = 0f;
-        var grassLayers = 0;
-        if (grassify)
-        {
-            grassHeight = reader.ReadFiniteSingle($"material {materialIndex} grass height");
-            grassLayers = reader.ReadInt32($"material {materialIndex} grass layer count");
-            if (grassLayers <= 0)
-            {
-                throw new InvalidDataException(
-                    $"THPS4 PC scene material {materialIndex} has invalid grass layer count {grassLayers}");
-            }
-        }
-
-        var passCount = (int)passCountRaw;
-        var passes = new XbxPass[passCount];
-        for (var pass = 0; pass < passes.Length; pass++)
-        {
-            passes[pass] = ReadPass(reader, materialIndex, pass);
-        }
-
-        return new XbxMaterial
-        {
-            Checksum = checksum,
-            // THPS4 serializes one material identity rather than the later
-            // checksum/name-checksum pair.
-            NameChecksum = checksum,
-            NumPasses = passCount,
-            AlphaCutoff = (int)alphaCutoffRaw,
-            Sorted = sorted,
-            DrawOrder = drawOrder,
-            SingleSided = singleSided,
-            NoBfc = !singleSided,
-            ZBias = 0,
-            Grassify = grassify,
-            GrassHeight = grassHeight,
-            GrassLayers = grassLayers,
-            Passes = passes
-        };
-    }
-
-    private static XbxPass ReadPass(Reader reader, int materialIndex, int passIndex)
-    {
-        var label = $"material {materialIndex} pass {passIndex}";
-        var textureChecksum = reader.ReadUInt32($"{label} texture checksum");
-        var flags = reader.ReadUInt32($"{label} flags");
-        var hasColor = reader.ReadBoolean($"{label} color flag");
-        var color = reader.ReadVector3($"{label} color");
-        var blendMode = reader.ReadUInt32($"{label} blend mode");
-        var fixedAlpha = reader.ReadUInt32($"{label} fixed alpha");
-        var uAddressing = reader.ReadUInt32($"{label} U addressing");
-        var vAddressing = reader.ReadUInt32($"{label} V addressing");
-        var filteringMode = reader.ReadUInt32($"{label} filtering mode");
-
-        // THPS4 carries ambient, diffuse and specular RGB triples per pass.
-        // The portable scene material does not expose those lighting terms,
-        // but every component is still structurally validated.
-        for (var component = 0; component < 9; component++)
-        {
-            reader.ReadFiniteSingle($"{label} lighting component {component}");
-        }
-
-        if ((flags & XbxMaterialFlags.UvWibble) != 0)
-        {
-            for (var component = 0; component < 8; component++)
-            {
-                reader.ReadFiniteSingle($"{label} UV-wibble component {component}");
-            }
-        }
-
-        if (passIndex == 0 && (flags & XbxMaterialFlags.VcWibble) != 0)
-        {
-            var sequenceCount = reader.ReadCount(
-                $"{label} VC-wibble sequence count", 8);
-            for (var sequence = 0; sequence < sequenceCount; sequence++)
-            {
-                var keyCount = reader.ReadCount(
-                    $"{label} VC-wibble sequence {sequence} key count",
-                    8,
-                    4);
-                reader.ReadInt32($"{label} VC-wibble sequence {sequence} phase");
-                reader.Skip((long)keyCount * 8, $"{label} VC-wibble sequence {sequence} keys");
-            }
-        }
-
-        if ((flags & XbxMaterialFlags.PassTextureAnimates) != 0)
-        {
-            var keyCount = reader.ReadCount(
-                $"{label} animated-texture key count", 8, 12);
-            reader.ReadInt32($"{label} animated-texture period");
-            reader.ReadInt32($"{label} animated-texture iterations");
-            reader.ReadInt32($"{label} animated-texture phase");
-            reader.Skip((long)keyCount * 8, $"{label} animated-texture keys");
-        }
-
-        reader.ReadUInt32($"{label} mip MMAG");
-        reader.ReadUInt32($"{label} mip MMIN");
-        reader.ReadFiniteSingle($"{label} mip K");
-        reader.ReadFiniteSingle($"{label} mip L");
-
-        return new XbxPass
-        {
-            TextureChecksum = textureChecksum,
-            Flags = flags,
-            HasColor = hasColor,
-            Color = color,
-            BlendMode = blendMode,
-            FixedAlpha = fixedAlpha,
-            UAddressing = uAddressing,
-            VAddressing = vAddressing,
-            FilteringMode = filteringMode
-        };
-    }
-
     private static XbxSector ReadSector(
-        Reader reader,
+        Thps4PcSceneReader reader,
         int sectorIndex,
         HashSet<uint> materialChecksums,
         Thps4PcCasBinding? removals,
@@ -374,6 +238,7 @@ public static class Thps4PcDatSceneFile
         }
 
         var uvSetCount = 0;
+        Vector2[][] extraTexCoords = [];
         if ((flags & SectorHasTexCoords) != 0)
         {
             uvSetCount = reader.ReadNonZeroCount(
@@ -384,6 +249,11 @@ public static class Thps4PcDatSceneFile
                     $"THPS4 PC scene {label} has unsupported UV-set count {uvSetCount}");
             }
 
+            extraTexCoords = new Vector2[uvSetCount - 1][];
+            for (var set = 0; set < extraTexCoords.Length; set++)
+            {
+                extraTexCoords[set] = new Vector2[vertices.Length];
+            }
             for (var vertex = 0; vertex < vertices.Length; vertex++)
             {
                 for (var uvSet = 0; uvSet < uvSetCount; uvSet++)
@@ -396,6 +266,10 @@ public static class Thps4PcDatSceneFile
                     if (uvSet == 0)
                     {
                         vertices[vertex].TexCoord = uv;
+                    }
+                    else
+                    {
+                        extraTexCoords[uvSet - 1][vertex] = uv;
                     }
                 }
             }
@@ -451,7 +325,7 @@ public static class Thps4PcDatSceneFile
             }
 
             if (removals != null) sourceIndices = removals.Apply((uint)meshIndex, sourceIndices, token);
-            var (meshVertices, meshIndices) = CompactVertexPool(vertices, sourceIndices);
+            var (meshVertices, meshIndices, meshUvs) = Thps4PcMeshVertexPool.Compact(vertices, sourceIndices, extraTexCoords);
             meshes[meshIndex] = new XbxMesh
             {
                 BsphereCenter = sphereCenter,
@@ -461,6 +335,7 @@ public static class Thps4PcDatSceneFile
                 MeshFlags = meshFlags,
                 MaterialChecksum = materialChecksum,
                 Vertices = meshVertices,
+                ExtraTexCoords = meshUvs,
                 FaceIndices = meshIndices,
                 IsPreTriangulated = false
             };
@@ -482,7 +357,7 @@ public static class Thps4PcDatSceneFile
         };
     }
 
-    private static XbxLink[] ReadHierarchy(Reader reader, Dictionary<int, uint> sectorsByBone)
+    private static XbxLink[] ReadHierarchy(Thps4PcSceneReader reader, Dictionary<int, uint> sectorsByBone)
     {
         var countRaw = reader.ReadUInt32("hierarchy object count");
         if (countRaw > int.MaxValue)
@@ -570,204 +445,10 @@ public static class Thps4PcDatSceneFile
         return links;
     }
 
-    private static (XbxVertex[] Vertices, ushort[] Indices) CompactVertexPool(
-        XbxVertex[] sourceVertices,
-        ushort[] sourceIndices)
-    {
-        var remap = new Dictionary<ushort, ushort>();
-        var vertices = new List<XbxVertex>(Math.Min(sourceIndices.Length, sourceVertices.Length));
-        var indices = new ushort[sourceIndices.Length];
-        for (var i = 0; i < sourceIndices.Length; i++)
-        {
-            var sourceIndex = sourceIndices[i];
-            if (!remap.TryGetValue(sourceIndex, out var compactIndex))
-            {
-                compactIndex = checked((ushort)vertices.Count);
-                remap.Add(sourceIndex, compactIndex);
-                vertices.Add(sourceVertices[sourceIndex]);
-            }
-
-            indices[i] = compactIndex;
-        }
-
-        return (vertices.ToArray(), indices);
-    }
-
     private static bool IsDelimiterFreeSuffix(string name, string suffix)
     {
         return name.Length > suffix.Length
                && name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
                && name[name.Length - suffix.Length - 1] != '.';
-    }
-
-    private sealed class Reader(byte[] data)
-    {
-        private int Offset { get; set; }
-        public long Remaining => data.LongLength - Offset;
-
-        public byte ReadByte(string field)
-        {
-            Require(1, field);
-            return data[Offset++];
-        }
-
-        public sbyte ReadSByte(string field)
-        {
-            return unchecked((sbyte)ReadByte(field));
-        }
-
-        public bool ReadBoolean(string field)
-        {
-            var value = ReadByte(field);
-            if (value > 1)
-            {
-                throw new InvalidDataException($"THPS4 PC scene {field} is {value}, expected 0 or 1");
-            }
-
-            return value != 0;
-        }
-
-        public short ReadInt16(string field)
-        {
-            return unchecked((short)ReadUInt16(field));
-        }
-
-        public ushort ReadUInt16(string field)
-        {
-            Require(2, field);
-            var value = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(Offset, 2));
-            Offset += 2;
-            return value;
-        }
-
-        public int ReadInt32(string field)
-        {
-            return unchecked((int)ReadUInt32(field));
-        }
-
-        public uint ReadUInt32(string field)
-        {
-            Require(4, field);
-            var value = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(Offset, 4));
-            Offset += 4;
-            return value;
-        }
-
-        public float ReadFiniteSingle(string field)
-        {
-            var value = ReadSingle(field);
-            if (!float.IsFinite(value))
-            {
-                throw new InvalidDataException($"THPS4 PC scene {field} is not finite");
-            }
-
-            return value;
-        }
-
-        private float ReadSingle(string field)
-        {
-            return BitConverter.Int32BitsToSingle(ReadInt32(field));
-        }
-
-        public Vector2 ReadSanitizedVector2(string field)
-        {
-            var x = ReadSingle($"{field} X");
-            var y = ReadSingle($"{field} Y");
-            return new Vector2(
-                float.IsFinite(x) ? x : 0f,
-                float.IsFinite(y) ? y : 0f);
-        }
-
-        public Vector3 ReadVector3(string field)
-        {
-            return new Vector3(
-                ReadFiniteSingle($"{field} X"),
-                ReadFiniteSingle($"{field} Y"),
-                ReadFiniteSingle($"{field} Z"));
-        }
-
-        public Matrix4x4 ReadMatrix4X4(string field)
-        {
-            return new Matrix4x4(
-                ReadFiniteSingle($"{field} M11"), ReadFiniteSingle($"{field} M12"),
-                ReadFiniteSingle($"{field} M13"), ReadFiniteSingle($"{field} M14"),
-                ReadFiniteSingle($"{field} M21"), ReadFiniteSingle($"{field} M22"),
-                ReadFiniteSingle($"{field} M23"), ReadFiniteSingle($"{field} M24"),
-                ReadFiniteSingle($"{field} M31"), ReadFiniteSingle($"{field} M32"),
-                ReadFiniteSingle($"{field} M33"), ReadFiniteSingle($"{field} M34"),
-                ReadFiniteSingle($"{field} M41"), ReadFiniteSingle($"{field} M42"),
-                ReadFiniteSingle($"{field} M43"), ReadFiniteSingle($"{field} M44"));
-        }
-
-        public int ReadCount(
-            string field,
-            long minimumRecordBytes,
-            long reserveBytes = 0)
-        {
-            var raw = ReadUInt32(field);
-            return ValidateCount(raw, field, minimumRecordBytes, reserveBytes);
-        }
-
-        public int ReadNonZeroCount(
-            string field,
-            long minimumRecordBytes,
-            long reserveBytes = 0)
-        {
-            var raw = ReadUInt32(field);
-            if (raw == 0)
-            {
-                throw new InvalidDataException($"THPS4 PC scene {field} must be nonzero");
-            }
-
-            return ValidateCount(raw, field, minimumRecordBytes, reserveBytes);
-        }
-
-        public void Skip(long count, string field)
-        {
-            Require(count, field);
-            Offset = checked(Offset + (int)count);
-        }
-
-        public void RequireEnd(string field)
-        {
-            if (Remaining != 0)
-            {
-                throw new InvalidDataException(
-                    $"THPS4 PC scene has {Remaining} trailing bytes after {field}");
-            }
-        }
-
-        private int ValidateCount(
-            uint raw,
-            string field,
-            long minimumRecordBytes,
-            long reserveBytes)
-        {
-            if (raw > int.MaxValue)
-            {
-                throw new InvalidDataException($"THPS4 PC scene {field} {raw} is too large");
-            }
-
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(minimumRecordBytes);
-
-            var available = Remaining - reserveBytes;
-            if (available < 0 || raw * minimumRecordBytes > available)
-            {
-                throw new InvalidDataException(
-                    $"THPS4 PC scene {field} {raw} exceeds the remaining payload");
-            }
-
-            return (int)raw;
-        }
-
-        private void Require(long count, string field)
-        {
-            if (count < 0 || count > Remaining)
-            {
-                throw new InvalidDataException(
-                    $"THPS4 PC scene {field} overruns the payload at 0x{Offset:X} " +
-                    $"({count} bytes requested, {Remaining} remain)");
-            }
-        }
     }
 }

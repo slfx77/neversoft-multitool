@@ -20,6 +20,9 @@ public sealed class XbxMesh
     // Per-mesh vertex data (from LOD 0 vertex buffer)
     public required XbxVertex[] Vertices { get; init; }
 
+    /// <summary>Authored texture coordinates after UV0, in the same compact vertex order.</summary>
+    public Vector2[][] ExtraTexCoords { get; init; } = [];
+
     /// <summary>Face indices from LOD 0 (degenerate triangle strip or pre-triangulated).</summary>
     public required ushort[] FaceIndices { get; init; }
 

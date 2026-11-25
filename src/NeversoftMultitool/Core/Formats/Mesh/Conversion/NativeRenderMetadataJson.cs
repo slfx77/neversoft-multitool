@@ -29,6 +29,7 @@ internal static class NativeRenderMetadataJson
                 result["idleName"] = skater.IdleName;
                 result["idleSource"] = skater.IdleSourceName;
                 result["idleDurationSeconds"] = skater.IdleDurationSeconds;
+                result["flipped"] = skater.Flipped;
                 if (skater.DeckImageName is { } deck)
                 {
                     result["deckImage"] = deck;
@@ -39,6 +40,12 @@ internal static class NativeRenderMetadataJson
                     result["griptapeImage"] = griptape;
                     result["griptapeTextureChecksum"] = skater.GriptapeTextureChecksum;
                 }
+                if (skater.Artwork is { Count: > 0 } swaps)
+                    result["artwork"] = swaps.Select(swap => new Dictionary<string, object?>
+                    {
+                        ["slot"] = swap.Slot, ["replace"] = swap.ReplaceTexture,
+                        ["image"] = swap.Image, ["textureChecksum"] = swap.TextureChecksum
+                    }).ToList();
                 break;
             case GbaDhjCourseMaterialMetadata course:
                 result["courseIndex"] = course.Course;

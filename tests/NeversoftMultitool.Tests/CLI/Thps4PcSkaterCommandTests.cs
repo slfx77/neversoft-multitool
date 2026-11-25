@@ -93,6 +93,7 @@ public sealed class Thps4PcSkaterCommandTests(TestPaths paths)
         var catalog = Thps4PcSkaterCatalog.Find(install, token);
         Assert.NotNull(catalog);
         var entry = Assert.Single(catalog.Entries, entry => entry.Id == "jango");
+        Assert.True(entry.Flipped);
         Assert.Equal("board_hoverskin.dat", Path.GetFileName(entry.BoardPath), ignoreCase: true);
         Assert.Equal("jangoB01img.dat", Path.GetFileName(entry.DeckImagePath), ignoreCase: true);
         Assert.Equal(HoverDeck, entry.DeckTextureChecksum);
@@ -117,16 +118,16 @@ public sealed class Thps4PcSkaterCommandTests(TestPaths paths)
         AssertRepeatedJointVertex(pose);
 
         // Retail body vertex 2493 is the crown of the helmet, fully bound to joint 5.
-        // The posed point and yaw were computed independently from the stored default and idle DAT keys.
+        // Only the shop clip is mirrored. The retail helmet point stays in its original bind space.
         var crown = Vector3.Transform(new Vector3(-1.9375f, 76.375f, -0.1875f), pose.GetSkinMatrices(0).Span[5]);
-        Assert.InRange(Vector3.Distance(crown, new(-0.629405f, 72.475125f, 4.259880f)), 0f, .005f);
+        Assert.InRange(Vector3.Distance(crown, new(-3.233798f, 72.560486f, 4.549708f)), 0f, .005f);
         var azimuth = Thps4PcSkaterPortrait.FacingAzimuth(pose);
         Assert.NotNull(azimuth);
-        Assert.InRange(azimuth.Value, -94.1f, -94f);
+        Assert.InRange(azimuth.Value, -86f, -85.9f);
         var bounds = ScenePoseBounds.Measure(pose, token);
         Assert.NotNull(bounds);
         Assert.True(Thps4PcSkaterPortrait.TryFrame(pose, bounds, 1f, out var portrait, token));
-        var faceForward = new Vector3(-.069180f, -.192584f, .978839f);
+        var faceForward = new Vector3(.069180f, -.192584f, .978839f);
         Assert.True(Vector3.Dot(-portrait.Pose.Forward, faceForward) > .85f);
         var clip = Vector4.Transform(new Vector4(crown, 1), portrait.ViewProjection);
         var crownY = (1 - clip.Y / clip.W) * .5f;
@@ -138,14 +139,18 @@ public sealed class Thps4PcSkaterCommandTests(TestPaths paths)
     {
         // The retail skin splits vertex 1177 across two slots of joint 13. Both contributions must survive.
         var bind = new Vector3(32.25f, 59.75f, -.25f);
-        var expected = new Vector3(13.411816f, 37.069553f, 4.406291f);
+        var expected = new Vector3(10.695270f, 34.705140f, 2.229833f);
         for (var instanceIndex = 0; instanceIndex < pose.Instances.Count; instanceIndex++)
         {
             var instance = pose.Instances[instanceIndex];
             var primitive = pose.Document.Meshes[instance.MeshIndex].Primitives[instance.PrimitiveIndex];
             for (var vertex = 0; vertex < primitive.Vertices.Count; vertex++)
             {
-                if (primitive.Vertices[vertex].Position != bind) continue;
+                if (primitive.Vertices[vertex].Position != bind)
+                {
+                    continue;
+                }
+
                 var actual = pose.GetWorldPositions(instanceIndex).Span[vertex];
                 Assert.InRange(Vector3.Distance(actual, expected), 0f, .005f);
                 return;

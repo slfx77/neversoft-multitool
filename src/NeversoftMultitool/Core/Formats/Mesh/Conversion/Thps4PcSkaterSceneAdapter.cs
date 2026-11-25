@@ -59,6 +59,8 @@ internal static class Thps4PcSkaterSceneAdapter
                 }
                 draws.Add(new ScenePrimitive(primitive.Name, NeutralSceneCopy.Vertices(primitive, draws.Count, null, token),
                     primitive.Indices, primitive.MaterialIndex,
+                    additionalTextureCoordinates: primitive.SecondaryTexCoords is { } uv1
+                        ? [new SceneTextureCoordinates(uv1, token)] : null,
                     skinInfluences: DffSkinnedSceneAdapter.CopyInfluences(skin, token)));
             }
             meshes.Add(new SceneMesh(mesh.Name, draws));

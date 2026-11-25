@@ -13,6 +13,46 @@ public sealed class GltfSkinnedTopologyTests
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
+    public void SkinKeepsSecondUvSeamsWithoutInventingUv1OnAdjacentDraws(int layout)
+    {
+        var document = CreateDocument(layout);
+        var mesh = document.Meshes[0];
+        var original = mesh.Primitives[0];
+        var vertices = original.Vertices;
+        var uvs = new Vector2[] { new(-.25f, .125f), Vector2.UnitX, Vector2.UnitY, new(1.75f, .375f) };
+        mesh.Primitives.Add(new ModelPrimitive
+        {
+            Name = "overlaid", MaterialIndex = original.MaterialIndex,
+            Vertices = [vertices[3], vertices[4], vertices[5], vertices[3]], Indices = [0, 1, 2, 3, 2, 1],
+            SecondaryTexCoords = uvs,
+            Skin = new ModelSkinBinding
+            {
+                SkeletonIndex = 0,
+                Influences = Enumerable.Repeat(ModelBoneInfluences.Single(1), 4).ToArray()
+            }
+        });
+
+        var model = Export(document, 5);
+        var draws = model.LogicalMeshes.SelectMany(m => m.Primitives).ToArray();
+        Assert.Equal(2, draws.Length);
+        Assert.Null(draws[0].GetVertexAccessor("TEXCOORD_1"));
+        var overlay = draws[1];
+        var uv1 = overlay.GetVertexAccessor("TEXCOORD_1");
+        Assert.Equal(EncodingType.FLOAT, uv1.Encoding);
+        var indices = overlay.GetIndices().Select(i => (int)i).ToArray();
+        Assert.Equal(new[] { uvs[0], uvs[1], uvs[2], uvs[3], uvs[2], uvs[1] },
+            indices.Select(i => uv1.AsVector2Array()[i]).ToArray());
+        Assert.Equal(vertices[3].TexCoord, overlay.GetVertexAccessor("TEXCOORD_0").AsVector2Array()[indices[3]]);
+        Assert.All(overlay.GetVertexAccessor("JOINTS_0").AsVector4Array(), joints => Assert.Equal(1f, joints.X));
+        Assert.All(overlay.GetVertexAccessor("WEIGHTS_0").AsVector4Array(), weights => Assert.Equal(1f, weights.X));
+        if (layout == 1)
+            Assert.Equal(vertices[3].PsxPacketColor!.Value,
+                overlay.GetVertexAccessor("_PSX_COLOR_0").AsVector4Array()[indices[3]]);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
     [InlineData(2)]
     public void OutfitBindsExportAsDistinctSkinsOnTheSameJoints(int layout)
     {
