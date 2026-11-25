@@ -2635,6 +2635,11 @@ public sealed class MeshModelParser : IModelParser
             _ => XbxSceneFile.Parse(data)
         };
         var thps4PcAnimation = isThps4PcDat ? Thps4PcSkinAnimation.Select(request, scene) : null;
+        if (!isThps4PcDat && XbxSceneFile.IsXbxScene(data) && request.Source is ArchiveAssetSource
+            && Thug2XbxLevelComposer.TryCompose(request, scene, out var packedThug2))
+        {
+            return packedThug2;
+        }
         MeshChecksumTextureResolver? textureProvider = (pspLevel, pspMesh) switch
         {
             ({ } level, _) => level.ResolveTexture,
@@ -2673,17 +2678,8 @@ public sealed class MeshModelParser : IModelParser
 
         if (!isThps4PcDat
             && XbxSceneFile.IsXbxScene(data)
-            && request.Source.FileSystemPath is { } thug2ScenePath
-            && Thug2XbxLevelManifest.TryResolve(
-                thug2ScenePath,
-                out var thug2Composition,
-                request.CancellationToken)
-            && thug2Composition != null
-            && TryComposeThug2XbxLevel(
-                request,
-                scene,
-                thug2Composition,
-                out var thug2Composed))
+            && request.Source.FileSystemPath is not null
+            && Thug2XbxLevelComposer.TryCompose(request, scene, out var thug2Composed))
         {
             return thug2Composed;
         }
@@ -2826,118 +2822,6 @@ public sealed class MeshModelParser : IModelParser
         }
 
         return document;
-    }
-
-    private static bool TryComposeThug2XbxLevel(
-        MeshImportRequest request,
-        XbxScene.XbxScene levelScene,
-        Thug2XbxLevelManifest.Resolved composition,
-        out ModelDocument document)
-    {
-        document = null!;
-        try
-        {
-            request.CancellationToken.ThrowIfCancellationRequested();
-            var skyScene = XbxSceneFile.Parse(composition.SkyScenePath);
-            var skySource = new FileSystemAssetSource(composition.SkyScenePath);
-            var skyTextureProvider = MeshCompanionResolver.BuildXbxSceneTextureProvider(
-                skySource,
-                composition.ManifestEntry.SkyName,
-                composition.SkyTexturePath);
-            // A fingerprinted manifest owner must use its fingerprinted TEX.
-            // The request's generic/explicit texture path is valid for standalone
-            // conversion, but cannot override this authored level composition.
-            var effectiveLevelTextureProvider =
-                MeshCompanionResolver.BuildXbxSceneTextureProvider(
-                    new FileSystemAssetSource(composition.LevelScenePath),
-                    composition.ManifestEntry.LevelName
-                    + (composition.IsNetworkVariant ? "_net" : string.Empty),
-                    composition.LevelTexturePath);
-            if (effectiveLevelTextureProvider == null || skyTextureProvider == null)
-            {
-                return false;
-            }
-
-            var composed = ModelDocument.CreateNative(
-                request.OutputStem,
-                ModelSourceKind.XbxScene,
-                new XbxSceneNativeSource(levelScene, effectiveLevelTextureProvider));
-
-            // THUG2's load contract mounts the shared unsuffixed sky before the
-            // selected normal/_net main. Prefix materials, textures, and nodes
-            // independently so duplicate checksums retain both authored banks.
-            var skyMaterialStart = AppendXbxMaterials(composed, skyScene, "sky__");
-            XbxGeometryWriter.PopulateXbxScene(
-                composed,
-                skyScene,
-                skyTextureProvider,
-                request.WorldzoneScale,
-                materialStartIndex: skyMaterialStart,
-                namePrefix: "sky__",
-                primitiveMetadata: new PsxSkyRenderMetadata(LayerIndex: 0),
-                textureNamePrefix: "sky__");
-            if (composed.TriangleCount <= 0)
-            {
-                return false;
-            }
-
-            var skyTriangles = composed.TriangleCount;
-            var levelMaterialStart = AppendXbxMaterials(composed, levelScene, "level__");
-            var explicitSkeleton = ResolveExplicitXbxSkeleton(
-                request, XbxMeshSkeletonDomain.Legacy);
-            XbxGeometryWriter.PopulateXbxScene(
-                composed,
-                levelScene,
-                effectiveLevelTextureProvider,
-                request.WorldzoneScale,
-                explicitSkeleton,
-                levelMaterialStart,
-                "level__",
-                textureNamePrefix: "level__");
-            if (composed.TriangleCount <= skyTriangles)
-            {
-                return false;
-            }
-
-            composed.NativeMetadata.Add(new Thug2XbxLevelCompositionMetadata(
-                SourceLayoutName(composition.SourceLayout),
-                composition.BuildLabel,
-                composition.ManifestEntry.StructureName,
-                Path.GetFileName(composition.LevelScenePath),
-                Path.GetFileName(composition.SkyScenePath),
-                composition.IsNetworkVariant));
-            document = composed;
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex) when (ex is InvalidDataException
-                                       or IOException
-                                       or UnauthorizedAccessException
-                                       or OverflowException
-                                       or ArgumentException
-                                       or IndexOutOfRangeException
-                                       or KeyNotFoundException
-                                       or NotSupportedException)
-        {
-            // Composition is optional enrichment of an already valid main.
-            // Any damaged sky/TEX or conversion failure returns to the existing
-            // standalone path without publishing a partially composed document.
-            return false;
-        }
-
-        static string SourceLayoutName(Thug2XbxLevelManifest.Layout layout)
-        {
-            return layout switch
-            {
-                Thug2XbxLevelManifest.Layout.XboxExtractedPre => "xbox_pre",
-                Thug2XbxLevelManifest.Layout.WindowsExtractedPre => "windows_pre",
-                Thug2XbxLevelManifest.Layout.WindowsDirect => "windows_direct",
-                _ => throw new ArgumentOutOfRangeException(nameof(layout), layout, null)
-            };
-        }
     }
 
     private static bool TryComposeThps4PcLevel(
@@ -3228,7 +3112,7 @@ public sealed class MeshModelParser : IModelParser
         return firstIndex;
     }
 
-    private static Ps2Skeleton? ResolveExplicitXbxSkeleton(
+    internal static Ps2Skeleton? ResolveExplicitXbxSkeleton(
         MeshImportRequest request,
         XbxMeshSkeletonDomain domain)
     {

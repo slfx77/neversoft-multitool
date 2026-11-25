@@ -49,7 +49,7 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsThugPs2ParkComponent { get; set; }
 
     /// <summary>The authored THUG2 Xbox or Windows park whose actual scene remains this row's source.</summary>
-    internal Thug2XbxParkCatalog.Park? Thug2XbxPark { get; set; }
+    internal IThug2XbxPark? Thug2XbxPark { get; set; }
     internal bool IsThug2XbxParkComponent { get; set; }
 
     /// <summary>The source occurrence retained by an export even if another scan replaces this row during a picker.</summary>

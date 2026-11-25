@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: 0BSD
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
+/// <summary>Menu identity and original optional loading artwork shared by loose and packed THUG2 parks.</summary>
+internal interface IThug2XbxPark
+{
+    string Name { get; }
+    string LevelStem { get; }
+    string? ArtworkPath { get; }
+    bool IsNetworkVariant { get; }
+    int MenuIndex { get; }
+}
+
 /// <summary>Named THUG2 parks from direct Windows files or the Xbox and Windows extracted PRE layouts.</summary>
 internal static class Thug2XbxParkCatalog
 {
@@ -11,7 +21,7 @@ internal static class Thug2XbxParkCatalog
     private static readonly StringComparer Paths = OperatingSystem.IsWindows() ? Names : StringComparer.Ordinal;
 
     internal sealed record Park(string Name, string LevelStem, string ScenePath, string SkyScenePath,
-        string? ArtworkPath, bool IsNetworkVariant, int MenuIndex);
+        string? ArtworkPath, bool IsNetworkVariant, int MenuIndex) : IThug2XbxPark;
 
     /// <summary>Finds the preferred shipping manifest for a folder, or the exact generation for a selected file.</summary>
     internal static string? FindManifest(string input)

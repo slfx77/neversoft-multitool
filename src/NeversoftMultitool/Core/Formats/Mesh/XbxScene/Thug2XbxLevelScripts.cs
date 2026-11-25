@@ -59,6 +59,31 @@ internal sealed class Thug2XbxLevelScripts
         {
             return null;
         }
+        return Read(profile, levelsPath, menuPath, levels, menu, token);
+    }
+
+    /// <summary>Validates the two Xbox QB occurrences before decompressing either original member.</summary>
+    internal static Thug2XbxLevelScripts? ReadPacked(ArchiveAssetSource levelSource, ArchiveAssetSource menuSource,
+        CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!ReferenceEquals(levelSource.Backend.FileSystem, menuSource.Backend.FileSystem)
+            || MatchLengths(true, levelSource.Entry.Size, menuSource.Entry.Size) is not { Layout: Layout.XboxExtractedPre } profile)
+        {
+            return null;
+        }
+        using var levels = levelSource.OpenRead(token);
+        using var menu = menuSource.OpenRead(token);
+        return Read(profile, levelSource.EntryName, menuSource.EntryName, levels, menu, token);
+    }
+
+    private static Thug2XbxLevelScripts? Read(Profile profile, string levelsPath, string menuPath, Stream levels,
+        Stream menu, CancellationToken token)
+    {
+        if (levels.Length != profile.LevelsLength || menu.Length != profile.MenuLength)
+        {
+            return null;
+        }
         var levelsBytes = new byte[profile.LevelsLength];
         var menuBytes = new byte[profile.MenuLength];
         levels.ReadExactly(levelsBytes);

@@ -64,9 +64,9 @@ Open the US retail install folder or its `DATAP.WAD` in Levels to browse the 15 
 
 ## Underground 2 Windows and Xbox parks
 
-Use `mesh level "<Game>"` on the retail Windows game folder to list the 15 parks in menu order. Each has an ordinary and a network scene. The Levels gallery uses the park names and loading pictures from the game. On Xbox, the catalog reads the 15 ordinary parks when the scene packages have been extracted under `data/pre`.
+Use `mesh level "<Game>"` on the retail Windows game folder to list the 15 parks in menu order. Each has an ordinary and a network scene. The Levels gallery uses the park names and loading pictures from the game. Open the original Xbox game folder to browse the 15 ordinary parks directly from their PRX files in `data/pre`. Extracted park folders also work.
 
-Use `mesh level "<Game>" "The Triangle" --format glb -o "<output>"` to export the ordinary park and its sky. On Windows, choose `SE2_net` for the network version.
+Use `mesh level "<Game>" "The Triangle" --format glb -o "<output>"` to export the ordinary park and its sky. On Windows, choose `SE2_net` for the network version. On Xbox, `mesh level "<Game>/data/pre/DJscn.prx" DJ --format glb -o "<output>"` opens Downhill Jam from its scene package alongside the original `qb_scripts.prx`.
 
 ## Tony Hawk model previews on Windows
 
