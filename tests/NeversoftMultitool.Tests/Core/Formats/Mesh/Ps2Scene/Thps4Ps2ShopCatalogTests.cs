@@ -1,0 +1,285 @@
+// SPDX-License-Identifier: 0BSD
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
+
+namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Ps2Scene;
+
+public sealed class Thps4Ps2ShopCatalogTests(TestPaths paths)
+{
+    private const string Retail = "Tony Hawk's Pro Skater 4 (2002-9-30, PS2 - Final)";
+
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("profile")]
+    [InlineData("pre")]
+    [InlineData("wad")]
+    public void QualifiedRecipeResolvesEveryDeclaredComponentAndKeepsItsOwner(string layout)
+    {
+        using var fixture = new Thps4Ps2ShopFixture();
+        if (layout is "folder" or "profile")
+        {
+            fixture.WriteLoose();
+        }
+        else
+        {
+            fixture.WritePackages(layout == "wad");
+        }
+        var input = layout switch { "profile" => fixture.Profile, "pre" => fixture.Pre, "wad" => fixture.Wad, _ => fixture.Root };
+        var token = TestContext.Current.CancellationToken;
+        using var catalog = Thps4Ps2ShopCatalog.TryOpen(input, token);
+        Assert.NotNull(catalog);
+        var entry = Assert.Single(catalog.Entries);
+        Assert.Equal("jango", entry.Id);
+        Assert.Same(entry, catalog.Find("JANGO"));
+        Assert.Null(catalog.Find("hawk"));
+        Assert.Equal("Jango Fett", entry.DisplayName);
+        Assert.Equal("Idle_Jango", entry.IdleName);
+        Assert.True(entry.Flipped);
+        var first = catalog.ReadInputs(entry, token);
+        AssertComponents(fixture, first);
+        Assert.NotNull(first.Deck);
+        Assert.Equal("CS_NH_board_default.png", first.Deck.ReplaceTexture);
+        Assert.Null(first.Grip);
+        first.BodySkin.Bytes[0] = 99;
+        Assert.Equal(fixture.Files[first.BodySkin.Path], catalog.ReadInputs(entry, token).BodySkin.Bytes);
+        if (layout is "wad" or "pre")
+        {
+            var source = Assert.IsType<ArchiveAssetSource>(catalog.ProfileSource);
+            var reference = catalog.GetReference(source);
+            Assert.Equal(new Uri(Path.GetFullPath(input)).AbsoluteUri, reference.SourceId);
+            Assert.NotNull(reference.OccurrenceId);
+            Assert.EndsWith("scripts/skater_profile.qb", reference.Path);
+            if (layout == "wad")
+            {
+                Assert.Contains("pre/qb.pre", reference.Path);
+            }
+        }
+        Assert.Throws<ArgumentException>(() => catalog.ReadInputs(entry with { }, token));
+        Assert.Throws<OperationCanceledException>(() => catalog.ReadInputs(entry, new CancellationToken(true)));
+        catalog.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => catalog.ReadInputs(entry, token));
+        if (catalog.ProfileSource is ArchiveAssetSource archived)
+        {
+            Assert.Throws<ObjectDisposedException>(() => catalog.GetReference(archived));
+        }
+    }
+
+    [Theory]
+    [InlineData("models/skater_secret/skater_Jango.tex.ps2")]
+    [InlineData("models/skater_m/board_hover.cas.ps2")]
+    [InlineData("anims/standardkeyQ.bin")]
+    [InlineData("anims/skateshop/Idle_Jango.ska.ps2")]
+    public void MissingRequiredInputsDoNotAdvertiseACompleteActor(string missing)
+    {
+        using var fixture = new Thps4Ps2ShopFixture();
+        fixture.Files.Remove(missing);
+        fixture.WriteLoose();
+        using var catalog = Thps4Ps2ShopCatalog.TryOpen(fixture.Root, TestContext.Current.CancellationToken);
+        Assert.NotNull(catalog);
+        Assert.Empty(catalog.Entries);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FolderAloneMayReplaceAnIncompleteExtractionWithItsCompleteDisc(bool borrowed)
+    {
+        using var fixture = new Thps4Ps2ShopFixture();
+        fixture.WritePackages(wad: true);
+        fixture.Files.Remove("models/skater_secret/skater_Jango.tex.ps2");
+        fixture.WriteLoose();
+        var token = TestContext.Current.CancellationToken;
+        using var owners = new BorrowedOwners();
+        using var catalog = borrowed
+            ? Thps4Ps2ShopCatalog.ReadFolder(fixture.Root, owners.Open, owners.Nested, token)
+            : Thps4Ps2ShopCatalog.TryOpen(fixture.Root, token);
+        Assert.NotNull(catalog);
+        Assert.Single(catalog.Entries);
+        Assert.Equal(fixture.Wad, catalog.PhysicalSource);
+        Assert.IsType<ArchiveAssetSource>(catalog.ProfileSource);
+        using var explicitProfile = Thps4Ps2ShopCatalog.TryOpen(fixture.Profile, token);
+        Assert.NotNull(explicitProfile);
+        Assert.Empty(explicitProfile.Entries);
+        Assert.IsType<FileSystemAssetSource>(explicitProfile.ProfileSource);
+    }
+
+    [Theory]
+    [InlineData("scripts/skater_profile.qb")]
+    [InlineData("pre/qb/scripts/skater_profile.qb")]
+    [InlineData("pre/qb.pre")]
+    public void FolderUsesItsDiscWhenThePreferredProfileOrPackageIsEmpty(string relative)
+    {
+        using var fixture = new Thps4Ps2ShopFixture();
+        fixture.WritePackages(wad: true);
+        var empty = Path.GetFullPath(Path.Combine(fixture.Data, relative));
+        Thps4Ps2ShopFixture.Write(empty, []);
+        var token = TestContext.Current.CancellationToken;
+
+        using var installed = Thps4Ps2ShopCatalog.TryOpen(fixture.Root, token);
+        Assert.NotNull(installed);
+        Assert.Equal(fixture.Wad, installed.PhysicalSource);
+        Assert.Equal("jango", Assert.Single(installed.Entries).Id);
+        using var owners = new BorrowedOwners();
+        using var browsed = Thps4Ps2ShopCatalog.ReadFolder(fixture.Root, owners.Open, owners.Nested, token);
+        Assert.NotNull(browsed);
+        Assert.Equal(fixture.Wad, browsed.PhysicalSource);
+        Assert.Equal("jango", Assert.Single(browsed.Entries).Id);
+
+        Assert.Equal(empty, Thps4Ps2ShopCatalog.FindSourcePath(empty));
+        Assert.Throws<InvalidDataException>(() => Thps4Ps2ShopCatalog.TryOpen(empty, token));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ExplicitArchiveDoesNotSubstituteAnUnrelatedLooseRecipe(bool wad)
+    {
+        using var fixture = new Thps4Ps2ShopFixture();
+        fixture.WriteLoose();
+        fixture.Files.Remove("scripts/cas_skater_m.qb");
+        fixture.WritePackages(wad);
+        using var catalog = Thps4Ps2ShopCatalog.TryOpen(wad ? fixture.Wad : fixture.Pre, TestContext.Current.CancellationToken);
+        Assert.NotNull(catalog);
+        Assert.Empty(catalog.Entries);
+        Assert.IsType<ArchiveAssetSource>(catalog.ProfileSource);
+    }
+
+    [Fact]
+    public void DuplicateArchiveProfileIsNotChosenByTableOrder()
+    {
+        using var fixture = new Thps4Ps2ShopFixture();
+        fixture.WritePackages(wad: true, duplicateProfile: true);
+        Assert.Throws<InvalidDataException>(() => Thps4Ps2ShopCatalog.TryOpen(fixture.Wad, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BorrowedArchiveSurvivesCatalogRetirementAndForeignOccurrenceIsRefused(bool wad)
+    {
+        using var fixture = new Thps4Ps2ShopFixture();
+        fixture.WritePackages(wad);
+        using var owners = new BorrowedOwners();
+        var token = TestContext.Current.CancellationToken;
+        var root = owners.Open(wad ? fixture.Wad : fixture.Pre, token);
+        Assert.NotNull(root);
+        using var catalog = Thps4Ps2ShopCatalog.ReadArchive(root, owners.Nested, token);
+        Assert.NotNull(catalog);
+        var entry = Assert.Single(catalog.Entries);
+        AssertComponents(fixture, catalog.ReadInputs(entry, token));
+        var source = Assert.IsType<ArchiveAssetSource>(catalog.ProfileSource);
+        var other = source.Backend.Entries.First(member => !ReferenceEquals(member, source.Entry));
+        Assert.Throws<ArgumentException>(() => catalog.GetReference(new ArchiveAssetSource(source.Backend, other)));
+        catalog.Dispose();
+        Assert.NotEmpty(source.ReadBytes());
+        Assert.NotEmpty(root.ReadEntryBytes(root.Entries[0]));
+    }
+
+    [Theory]
+    [InlineData("SKATE3/scripts/skater_profile.qb")]
+    [InlineData("data/scripts/skater_profile.qb")]
+    [InlineData("SKATE4.exe")]
+    [InlineData("SLUS_014.85")]
+    public void OtherTitleAndPlatformPathsRemainUnclaimed(string path)
+    {
+        using var fixture = new Thps4Ps2ShopFixture();
+        var input = Path.Combine(fixture.Root, path);
+        Thps4Ps2ShopFixture.Write(input, [0]);
+        Assert.Null(Thps4Ps2ShopCatalog.FindSourcePath(input));
+        Assert.Null(Thps4Ps2ShopCatalog.TryOpen(input, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void PreCanceledAdmissionDoesNotOpenBorrowedResources()
+    {
+        using var fixture = new Thps4Ps2ShopFixture();
+        fixture.WritePackages(wad: true);
+        Assert.Throws<OperationCanceledException>(() => Thps4Ps2ShopCatalog.ReadFolder(fixture.Root,
+            (_, _) => throw new InvalidOperationException("Opened after cancellation."),
+            (_, _, _) => throw new InvalidOperationException("Opened after cancellation."), new CancellationToken(true)));
+    }
+
+    [CorpusTheory]
+    [InlineData("folder")]
+    [InlineData("pre")]
+    [InlineData("wad")]
+    public void OriginalJangoHasTheSameDeclaredNativeInputsAcrossOwners(string layout)
+    {
+        Assert.SkipWhen(paths.SampleBuildsDir is null, "THPS4 PS2 original inputs unavailable.");
+        var install = Path.Combine(paths.SampleBuildsDir!, paths.ResolveBuildName(Retail));
+        var data = Path.Combine(install, "SKATE4");
+        var input = layout switch { "pre" => Path.Combine(data, "pre", "qb.pre"), "wad" => Path.Combine(install, "SKATE4.WAD"), _ => install };
+        Assert.SkipWhen(layout == "folder" ? !Directory.Exists(input) : !File.Exists(input), "Selected retail owner unavailable.");
+        using var catalog = Thps4Ps2ShopCatalog.TryOpen(input, TestContext.Current.CancellationToken);
+        Assert.NotNull(catalog);
+        var entry = Assert.Single(catalog.Entries);
+        Assert.Equal("jango", entry.Id);
+        Assert.Equal("Jango Fett", entry.DisplayName);
+        Assert.Equal("Idle_Jango", entry.IdleName);
+        Assert.True(entry.Flipped);
+        var assets = catalog.ReadInputs(entry, TestContext.Current.CancellationToken);
+        Assert.Equal(293280, assets.BodySkin.Bytes.Length);
+        Assert.Equal(84384, assets.BodyTextures.Bytes.Length);
+        Assert.NotNull(assets.Deck);
+        Assert.Equal("CS_NH_board_default.png", assets.Deck.ReplaceTexture);
+        Assert.Null(assets.Grip);
+        AssertOriginal(assets.BodySkin, "Models/Skater_Secret/skater_jango.skin.ps2");
+        AssertOriginal(assets.BodyTextures, "Models/Skater_Secret/skater_jango.tex.ps2");
+        AssertOriginal(assets.BoardSkin, "Models/Skater_m/board_hover.skin.ps2");
+        AssertOriginal(assets.Skeleton, "Skeletons/human.ske");
+        AssertOriginal(assets.DefaultPose, "pre/anims/anims/skater_basics/Default.ska.ps2");
+        AssertOriginal(assets.Idle, "pre/skateshop/anims/skateshop/Idle_Jango.ska.ps2");
+        AssertOriginal(assets.Deck.Image, "Textures/Boards/jangoB01.img.ps2");
+        if (layout == "wad")
+        {
+            Assert.All(entry.Sources.Values, source => Assert.IsType<ArchiveAssetSource>(source));
+        }
+
+        void AssertOriginal(Thps4Ps2ShopCatalog.Asset asset, string relative)
+        {
+            var path = FileSystemAssetSource.FindRelativeFile(data, relative);
+            Assert.NotNull(path);
+            Assert.Equal(File.ReadAllBytes(path), asset.Bytes);
+        }
+    }
+
+    private static void AssertComponents(Thps4Ps2ShopFixture fixture, Thps4Ps2ShopCatalog.Inputs inputs)
+    {
+        Thps4Ps2ShopCatalog.Asset[] assets = [inputs.BodySkin, inputs.BodyTextures, inputs.BodyCas, inputs.BoardSkin,
+            inputs.BoardTextures, inputs.BoardCas, inputs.Skeleton, inputs.DefaultPose, inputs.Idle,
+            inputs.RotationTable, inputs.TranslationTable, inputs.Deck!.Image];
+        Assert.All(assets, asset => Assert.Equal(fixture.Files[asset.Path], asset.Bytes));
+    }
+
+    private sealed class BorrowedOwners : IDisposable
+    {
+        private readonly List<IDisposable> _owners = [];
+        internal ArchiveAssetBackend? Open(string path, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            var backend = ArchiveAssetBackend.TryOpen(path);
+            if (backend is not null)
+            {
+                _owners.Insert(0, backend.FileSystem);
+            }
+            return backend;
+        }
+        internal ArchiveAssetBackend? Nested(ArchiveAssetBackend parent, ArchiveEntry entry, CancellationToken token)
+        {
+            var backend = parent.TryOpenNested(entry, token);
+            if (backend is not null)
+            {
+                _owners.Insert(0, backend.FileSystem);
+            }
+            return backend;
+        }
+        public void Dispose()
+        {
+            foreach (var owner in _owners)
+            {
+                owner.Dispose();
+            }
+        }
+    }
+}

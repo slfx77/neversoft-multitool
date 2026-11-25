@@ -10,6 +10,18 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </summary>
 internal static class Ps2MaterialWriter
 {
+    internal static RenderMaterial CreateSceneMaterial(Ps2Material material, string prefix = "")
+    {
+        var result = new RenderMaterial
+        {
+            Name = prefix + (QbKey.QbKey.TryResolve(material.Checksum) ?? $"mat_{material.Checksum:X8}")
+        };
+        result.NativeMetadata.Add(new Ps2GsRenderMetadata(material.RegAlpha, null, null, null, null,
+            material.ClampUMode | ((ulong)material.ClampVMode << 2), material.TextureChecksum,
+            material.GroupChecksum, material.AlphaRef, "ps2_scene_material"));
+        return result;
+    }
+
     private static ModelTextureWrap Ps2ClampToWrap(uint mode)
     {
         return mode is 1 or 2 ? ModelTextureWrap.ClampToEdge : ModelTextureWrap.Repeat;

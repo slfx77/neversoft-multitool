@@ -396,7 +396,7 @@ public static class Ps2SceneFile
             }
         }
 
-        // Skin data — THPS4 only (meshVer <= 4): 2×f32 weights + pad(4B) + 2×u32 bones + pad(4B)
+        // THPS4's float stream carries three explicit weights followed by their three native joint indices.
         int bi0 = 0, bi1 = 0, bi2 = 0;
         float bw0 = 0, bw1 = 0, bw2 = 0;
         var hasSkin = false;
@@ -404,12 +404,10 @@ public static class Ps2SceneFile
         {
             bw0 = r.ReadSingle();
             bw1 = r.ReadSingle();
-            r.BaseStream.Seek(4, SeekOrigin.Current); // pad
+            bw2 = r.ReadSingle();
             bi0 = (int)r.ReadUInt32();
             bi1 = (int)r.ReadUInt32();
-            r.BaseStream.Seek(4, SeekOrigin.Current); // pad
-            bw2 = 0;
-            bi2 = 0; // THPS4 uses 2 bones max
+            bi2 = (int)r.ReadUInt32();
             hasSkin = true;
         }
         // THUG/THUG2 skinned uses packed path (ReadVertexPacked), not this function

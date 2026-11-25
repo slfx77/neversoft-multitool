@@ -10,7 +10,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 internal static class XbxShopSkaterPortrait
 {
     private const int NeckJoint = 4;
-    private const int HeadJoint = 5;
     private const int Thug2NeckJoint = 27;
 
     internal static bool TryFrame(ScenePoseWorkspace pose, Bounds3 fullActor, float aspect,
@@ -31,7 +30,7 @@ internal static class XbxShopSkaterPortrait
             }
             return TryNeckSupportedHead(pose, fullActor, aspect, out frame, token);
         }
-        if (SkinnedPortraitSurface.TryFrame(pose, fullActor, aspect, HeadJoint, Vector3.UnitZ,
+        if (SkinnedPortraitSurface.TryFrame(pose, fullActor, aspect, XbxShopSkaterSceneAdapter.Thps4HeadJoint, Vector3.UnitZ,
                 requireHeadMajority: false, out frame, token))
         {
             return true;
@@ -47,7 +46,7 @@ internal static class XbxShopSkaterPortrait
         {
             return null;
         }
-        var joint = HeadJoint;
+        var joint = XbxShopSkaterSceneAdapter.Thps4HeadJoint;
         if (IsUnderground2(pose))
         {
             joint = SkinnedPortraitSurface.HasHeadSurface(pose, XbxShopSkaterSceneAdapter.Thug2HeadJoint,

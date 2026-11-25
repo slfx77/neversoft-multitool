@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
-using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
@@ -66,7 +66,7 @@ internal sealed class Thps4PcSkaterArtwork(Func<string, string> requireFile)
 
         // The shop replaces an existing named texture. Campbell's hat already draws its own cap
         // artwork and has no generic cap to replace. Keep that original image in the model.
-        if (FindTexture(name, textures) is not { } checksum)
+        if (Thps4ShopTextureLookup.Find(name, textures.Owners, textures.Used) is not { } checksum)
         {
             return null;
         }
@@ -93,28 +93,5 @@ internal sealed class Thps4PcSkaterArtwork(Func<string, string> requireFile)
 
         token.ThrowIfCancellationRequested();
         return image;
-    }
-
-    private static uint? FindTexture(string name, PartTextures textures)
-    {
-        if (!name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-        // CTexDict::get_source_texture searches these converter key multiples in order, then its generated MIP name.
-        ReadOnlySpan<uint> multipliers = [2, 3, 4, 6, 12, 8, 24];
-        foreach (var spelling in new[] { name, name[..^4] + "_auto32m0.png" })
-        {
-            var hash = QbChecksum.HashLower(spelling);
-            foreach (var multiplier in multipliers)
-            {
-                var checksum = unchecked(hash * multiplier);
-                if (textures.Owners.TryGetValue(checksum, out var owners))
-                {
-                    return owners == 1 && textures.Used.Contains(checksum) ? checksum : null;
-                }
-            }
-        }
-        return null;
     }
 }

@@ -2,6 +2,7 @@ using System.CommandLine;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Script;
@@ -79,6 +80,10 @@ internal static class SkaterMeshCommand
                     throw new InvalidDataException(CliHelp.Format("CLI.MeshSkater.UnknownPsxId", id));
                 ExportPlayStation(executable, skater, id, Write, token);
             }
+            else if (TryExportThps4Ps2(profile, id, invocation.Output, Write, token))
+            {
+                return 0;
+            }
             else if (Thps4PcSkaterCatalog.Find(profile, token) is { } windows)
             {
                 if (windows.Entries.Count == 0)
@@ -134,12 +139,71 @@ internal static class SkaterMeshCommand
             return 1;
         }
 
-        void Write(MeshImportRequest request) =>
-            MeshExportCliOptions.ExportRequest(request, destination, selected, blender, token, exportStem: request.Thps4PcSkater?.Id ?? request.Thug2Skater?.Profile.Id, onPublished: result =>
+        void Write(MeshImportRequest request)
+        {
+            var stem = request.Thps4Ps2Skater?.Entry.Id ?? request.Thps4PcSkater?.Id ?? request.Thug2Skater?.Profile.Id;
+            MeshExportCliOptions.ExportRequest(request, destination, selected, blender, token, exportStem: stem,
+                onPublished: result =>
+                {
+                    foreach (var path in result.OutputPaths)
+                    {
+                        invocation.Output.WriteLine(path);
+                    }
+                    foreach (var warning in result.Warnings)
+                    {
+                        invocation.Error.WriteLine(warning);
+                    }
+                });
+        }
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000",
+        Justification = "The finally block disposes the catalog unless a pending writer has taken ownership.")]
+    private static bool TryExportThps4Ps2(string input, string? id, TextWriter output,
+        Action<MeshImportRequest> write, CancellationToken token)
+    {
+        var shop = MeshExportCliOptions.ExecuteWithInputRetirement(() => Thps4Ps2ShopCatalog.TryOpen(input, token));
+        if (shop is null)
+        {
+            return false;
+        }
+        try
+        {
+            if (shop.Entries.Count == 0)
             {
-                foreach (var path in result.OutputPaths) invocation.Output.WriteLine(path);
-                foreach (var warning in result.Warnings) invocation.Error.WriteLine(warning);
+                throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.MissingPs2Outfits"));
+            }
+            if (id is null)
+            {
+                foreach (var entry in shop.Entries)
+                {
+                    output.WriteLine($"{entry.Id}\t{entry.DisplayName}");
+                }
+                return true;
+            }
+            var selected = shop.Find(id)
+                ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", id));
+            write(new MeshImportRequest
+            {
+                Source = shop.ProfileSource,
+                FileName = shop.ProfileSource.EntryName,
+                OutputStem = selected.Id,
+                SourceKind = ModelSourceKind.Ps2Scene,
+                Thps4Ps2Skater = new(shop, selected),
+                CancellationToken = token
             });
+            return true;
+        }
+        catch (Exception failure) when (MeshExportCliOptions.HasPendingRetirement(failure))
+        {
+            MeshExportCliOptions.RetainSourceBehindPending(failure, shop);
+            shop = null;
+            throw;
+        }
+        finally
+        {
+            shop?.Dispose();
+        }
     }
 
     private static void ExportThps3Ps2(string input, string? id, TextWriter output,

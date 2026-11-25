@@ -39,6 +39,8 @@ public sealed class MeshModelParser : IModelParser
                 ? ParsePlacedDdm(request)
                 : ParseDdm(request),
             ModelSourceKind.Psx => ParsePsx(request),
+            ModelSourceKind.Ps2Scene when request.Thps4Ps2Skater is { } ps2Shop =>
+                Thps4Ps2ShopModel.Build(ps2Shop.Catalog, ps2Shop.Entry, request.CancellationToken),
             ModelSourceKind.Ps2Scene => ParsePs2Scene(request),
             ModelSourceKind.Ps2Geom => ParsePs2Geom(request),
             ModelSourceKind.Ps2Worldzone => ParsePs2Worldzone(request),
@@ -1570,22 +1572,7 @@ public sealed class MeshModelParser : IModelParser
 
         foreach (var material in scene.Materials)
         {
-            var renderMaterial = new RenderMaterial
-            {
-                Name = QbKey.QbKey.TryResolve(material.Checksum) ?? $"mat_{material.Checksum:X8}"
-            };
-            renderMaterial.NativeMetadata.Add(new Ps2GsRenderMetadata(
-                material.RegAlpha,
-                null,
-                null,
-                null,
-                null,
-                material.ClampUMode | ((ulong)material.ClampVMode << 2),
-                material.TextureChecksum,
-                material.GroupChecksum,
-                material.AlphaRef,
-                "ps2_scene_material"));
-            document.Materials.Add(renderMaterial);
+            document.Materials.Add(Ps2MaterialWriter.CreateSceneMaterial(material));
         }
 
         Ps2SceneGeometryWriter.PopulatePs2Scene(document, scene, textureProvider, skeleton);

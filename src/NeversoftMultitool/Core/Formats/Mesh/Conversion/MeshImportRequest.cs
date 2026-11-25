@@ -21,6 +21,7 @@ public sealed class MeshImportRequest
     public required ModelSourceKind SourceKind { get; init; }
     /// <summary>Selects an authored THPS3 PS2 outfit from the source profile script.</summary>
     public string? Thps3SkaterId { get; init; }
+    internal Thps4Ps2ShopSelection? Thps4Ps2Skater { get; init; }
     internal Thps4PcSkaterCatalog.Entry? Thps4PcSkater { get; init; }
     internal Thug2XbxSkaterSelection? Thug2Skater { get; init; }
     /// <summary>The selected PlayStation roster record, including the stock deck and opening animation.</summary>
