@@ -304,14 +304,10 @@ def _is_psx_additive_material(material_name):
     return _PSX_ADDITIVE_MATERIAL_SUFFIX.search(name) is not None
 
 
-def _set_if_present(target, name, value):
-    if hasattr(target, name):
-        try:
-            setattr(target, name, value)
-            return True
-        except Exception:
-            return False
-    return False
+_standard_material = runpy.run_path(os.path.join(os.path.dirname(__file__), "standard_material.py"))
+_set_if_present = _standard_material["set_if_present"]
+_clear_default_nodes = _standard_material["clear_default_nodes"]
+_build_standard_shader = _standard_material["build_standard_shader"]
 
 
 def _set_blend_method(material, method):
@@ -321,13 +317,6 @@ def _set_blend_method(material, method):
     # behavior.
     _set_if_present(material, "blend_method", method)
     _set_if_present(material, "surface_render_method", method)
-
-
-def _clear_default_nodes(material):
-    nt = material.node_tree
-    for node in list(nt.nodes):
-        nt.nodes.remove(node)
-    return nt
 
 
 _WRAP_MODE_MAP = {
@@ -1416,192 +1405,6 @@ def _joint_local_standard_material_indices(manifest):
     return result
 
 
-def _new_standard_unlit_image_node(node_tree, image, wrap_u, wrap_v, nearest):
-    """Portable sampling with independent axes; mixed linear uses base-level taps.
-
-    Folding UVs before a single linear lookup loses repeat seam taps. Address
-    each integer texel instead, then interpolate the decoded RGB and alpha.
-    Native LOD, quantized filtering and authored mip selection are separate.
-    """
-    modes = {"Repeat": "REPEAT", "ClampToEdge": "EXTEND", "MirroredRepeat": "MIRROR"}
-    wrap_u = "MirroredRepeat" if wrap_u == "MirrorRepeat" else wrap_u
-    wrap_v = "MirroredRepeat" if wrap_v == "MirrorRepeat" else wrap_v
-    if wrap_u not in modes or wrap_v not in modes:
-        raise ValueError("Unsupported standard texture wrap mode")
-    if wrap_u == wrap_v:
-        texture = node_tree.nodes.new("ShaderNodeTexImage")
-        texture.image = image
-        texture.name = texture.label = "STANDARD_UNLIT_TEXTURE"
-        texture.extension = modes[wrap_u]
-        texture.interpolation = "Closest" if nearest else "Linear"
-        return texture
-
-    width, height = image.size
-    if width < 1 or height < 1:
-        raise ValueError("Standard texture has no pixels to sample")
-    group = bpy.data.node_groups.new("Standard unlit sampler " + image.name, "ShaderNodeTree")
-    group.interface.new_socket(name="Vector", in_out="INPUT", socket_type="NodeSocketVector")
-    group.interface.new_socket(name="Color", in_out="OUTPUT", socket_type="NodeSocketColor")
-    group.interface.new_socket(name="Alpha", in_out="OUTPUT", socket_type="NodeSocketFloat")
-
-    def node(kind, name):
-        result = group.nodes.new(kind)
-        result.name = result.label = "STANDARD_UNLIT_" + name
-        return result
-
-    def math_node(operation, name, *values):
-        result = node("ShaderNodeMath", name)
-        result.operation = operation
-        for index, value in enumerate(values):
-            if isinstance(value, (int, float)):
-                result.inputs[index].default_value = value
-            else:
-                group.links.new(value, result.inputs[index])
-        return result.outputs[0]
-
-    inputs = node("NodeGroupInput", "INPUT")
-    split = node("ShaderNodeSeparateXYZ", "UV")
-    group.links.new(inputs.outputs["Vector"], split.inputs["Vector"])
-
-    def axis(component, size, wrap):
-        scaled = math_node("MULTIPLY", component + "_SCALED", split.outputs[component], size)
-        texel = scaled if nearest else math_node("SUBTRACT", component + "_TEXEL", scaled, 0.5)
-        lower = math_node("FLOOR", component + "_LOWER", texel)
-        fraction = math_node("SUBTRACT", component + "_FRACTION", texel, lower)
-        taps = (lower,) if nearest else (lower, math_node("ADD", component + "_UPPER", lower, 1.0))
-        centers = []
-        for index, tap in enumerate(taps):
-            name = component + "_" + str(index)
-            if wrap == "ClampToEdge":
-                positive = math_node("MAXIMUM", name + "_POSITIVE", tap, 0.0)
-                addressed = math_node("MINIMUM", name + "_CLAMPED", positive, size - 1)
-            else:
-                period_size = size * (2 if wrap == "MirroredRepeat" else 1)
-                quotient = math_node("DIVIDE", name + "_QUOTIENT", tap, period_size)
-                period = math_node("FLOOR", name + "_PERIOD", quotient)
-                cycles = math_node("MULTIPLY", name + "_CYCLES", period, period_size)
-                addressed = math_node("SUBTRACT", name + "_WRAPPED", tap, cycles)
-                if wrap == "MirroredRepeat":
-                    reflected = math_node("SUBTRACT", name + "_REFLECTED", 2 * size - 1, addressed)
-                    addressed = math_node("MINIMUM", name + "_MIRRORED", addressed, reflected)
-            center = math_node("ADD", name + "_CENTER", addressed, 0.5)
-            centers.append(math_node("DIVIDE", name + "_UV", center, size))
-        return centers, fraction
-
-    u, fu = axis("X", width, wrap_u)
-    v, fv = axis("Y", height, wrap_v)
-    samples = {}
-    for y, v_coord in enumerate(v):
-        for x, u_coord in enumerate(u):
-            suffix = str(x) + str(y)
-            coord = node("ShaderNodeCombineXYZ", "TAP_UV_" + suffix)
-            group.links.new(u_coord, coord.inputs["X"])
-            group.links.new(v_coord, coord.inputs["Y"])
-            tap = node("ShaderNodeTexImage", "TEXTURE_" + suffix)
-            tap.image = image
-            tap.interpolation = "Closest"
-            tap.extension = "EXTEND"
-            group.links.new(coord.outputs["Vector"], tap.inputs["Vector"])
-            samples[x, y] = (tap.outputs["Color"], tap.outputs["Alpha"])
-
-    def mix(name, factor, low, high):
-        color = node("ShaderNodeMixRGB", name + "_COLOR")
-        group.links.new(factor, color.inputs["Fac"])
-        group.links.new(low[0], color.inputs["Color1"])
-        group.links.new(high[0], color.inputs["Color2"])
-        delta = math_node("SUBTRACT", name + "_ALPHA_DELTA", high[1], low[1])
-        weighted = math_node("MULTIPLY", name + "_ALPHA_WEIGHT", delta, factor)
-        alpha = math_node("ADD", name + "_ALPHA", low[1], weighted)
-        return color.outputs["Color"], alpha
-
-    color, alpha = samples[0, 0] if nearest else mix(
-        "BILINEAR", fv, mix("ROW_0", fu, samples[0, 0], samples[1, 0]),
-        mix("ROW_1", fu, samples[0, 1], samples[1, 1]))
-    output = node("NodeGroupOutput", "OUTPUT")
-    group.links.new(color, output.inputs["Color"])
-    group.links.new(alpha, output.inputs["Alpha"])
-    texture = node_tree.nodes.new("ShaderNodeGroup")
-    texture.node_tree = group
-    texture.name = texture.label = "STANDARD_UNLIT_TEXTURE"
-    texture["neversoft_standard_unlit_sampler"] = "base_level_nearest" if nearest else "base_level_bilinear"
-    uv = node_tree.nodes.new("ShaderNodeUVMap")
-    uv.name = uv.label = "STANDARD_UNLIT_TEXTURE_UV"
-    uv.uv_map = "UVMap"
-    node_tree.links.new(uv.outputs["UV"], texture.inputs["Vector"])
-    return texture
-
-
-def _build_standard_unlit_shader(material, base_color, image, alpha_mode,
-                                 alpha_cutoff, wrap_u, wrap_v, nearest):
-    """Portable material×vertex×texture RGBA, without native blend heuristics."""
-    nt = _clear_default_nodes(material)
-
-    def node(kind, name):
-        result = nt.nodes.new(kind)
-        result.name = result.label = "STANDARD_UNLIT_" + name
-        return result
-
-    vertex = node("ShaderNodeVertexColor", "VERTEX_COLOR")
-    vertex.layer_name = _VERTEX_COLOR_LAYER
-    color = node("ShaderNodeMixRGB", "BASE_COLOR")
-    color.blend_type = "MULTIPLY"
-    color.inputs["Fac"].default_value = 1.0
-    color.inputs["Color2"].default_value = base_color
-    nt.links.new(vertex.outputs["Color"], color.inputs["Color1"])
-    color_value = color.outputs["Color"]
-    texture = None
-    if image is not None:
-        texture = _new_standard_unlit_image_node(nt, image, wrap_u, wrap_v, nearest)
-        modulate = node("ShaderNodeMixRGB", "MODULATE_COLOR")
-        modulate.blend_type = "MULTIPLY"
-        modulate.inputs["Fac"].default_value = 1.0
-        nt.links.new(color_value, modulate.inputs["Color1"])
-        nt.links.new(texture.outputs["Color"], modulate.inputs["Color2"])
-        color_value = modulate.outputs["Color"]
-
-    emission = node("ShaderNodeEmission", "EMISSION")
-    emission.inputs["Strength"].default_value = 1.0
-    nt.links.new(color_value, emission.inputs["Color"])
-    output = node("ShaderNodeOutputMaterial", "OUTPUT")
-    mode = alpha_mode if alpha_mode in ("mask", "blend") else "opaque"
-    material["neversoft_standard_unlit_material_projection"] = "portable_unlit"
-    material["neversoft_viewport_blend_hint"] = mode
-    _set_if_present(material, "surface_render_method", "BLENDED" if mode == "blend" else "DITHERED")
-    _set_if_present(material, "blend_method", "BLEND" if mode == "blend" else "HASHED" if mode == "mask" else "OPAQUE")
-    if mode == "opaque":
-        nt.links.new(emission.outputs["Emission"], output.inputs["Surface"])
-        return
-
-    alpha = node("ShaderNodeMath", "BASE_ALPHA")
-    alpha.operation = "MULTIPLY"
-    alpha.inputs[1].default_value = base_color[3]
-    nt.links.new(vertex.outputs["Alpha"], alpha.inputs[0])
-    alpha_value = alpha.outputs["Value"]
-    if texture is not None:
-        textured_alpha = node("ShaderNodeMath", "TEXTURE_ALPHA")
-        textured_alpha.operation = "MULTIPLY"
-        nt.links.new(alpha_value, textured_alpha.inputs[0])
-        nt.links.new(texture.outputs["Alpha"], textured_alpha.inputs[1])
-        alpha_value = textured_alpha.outputs["Value"]
-    if mode == "mask":
-        test = node("ShaderNodeMath", "ALPHA_TEST")
-        test.operation = "LESS_THAN"
-        test.inputs[1].default_value = float(alpha_cutoff)
-        nt.links.new(alpha_value, test.inputs[0])
-        coverage = node("ShaderNodeMath", "COVERAGE")
-        coverage.operation = "SUBTRACT"
-        coverage.inputs[0].default_value = 1.0
-        nt.links.new(test.outputs["Value"], coverage.inputs[1])
-        alpha_value = coverage.outputs["Value"]
-
-    transparent = node("ShaderNodeBsdfTransparent", "TRANSPARENT")
-    surface = node("ShaderNodeMixShader", "SURFACE")
-    nt.links.new(alpha_value, surface.inputs[0])
-    nt.links.new(transparent.outputs["BSDF"], surface.inputs[1])
-    nt.links.new(emission.outputs["Emission"], surface.inputs[2])
-    nt.links.new(surface.outputs["Shader"], output.inputs["Surface"])
-
-
 def _make_materials(manifest, package, package_dir):
     textures = manifest.get("Textures", [])
     joint_local_materials = _joint_local_standard_material_indices(manifest)
@@ -1615,6 +1418,7 @@ def _make_materials(manifest, package, package_dir):
     source_kind = str(manifest.get("SourceKind", ""))
     is_psx = source_kind == "Psx"
     is_xbx_scene = source_kind == "XbxScene"
+    is_dhj_course = any(item.get("kind") == "dhj_level_composition" for item in manifest.get("NativeMetadata", []))
     synthesize_texture_alpha = not is_xbx_scene
     materials = []
     for index, entry in enumerate(manifest.get("Materials", [])):
@@ -1627,7 +1431,10 @@ def _make_materials(manifest, package, package_dir):
         # PSX's pre-existing additive suffix is still a native recipe even
         # though those materials do not yet carry material metadata.
         has_native_recipe = any(item.get("kind") != "gba_dhj_course_material" for item in metadata)
-        is_standard_unlit = not has_native_recipe and bool(entry.get("Unlit", True)) and not psx_additive
+        unlit = bool(entry.get("Unlit", True))
+        # DHJ's lit masonry uses the same authored indexed atlas and nearest/clamp
+        # sampler as its unlit pieces. Its texture brightness does not encode opacity.
+        is_standard = not has_native_recipe and not psx_additive and (unlit or is_dhj_course)
         ge_state = next((item for item in metadata if item.get("kind") == "psp_ge_material"), None)
         is_psp_ge = ge_state is not None
 
@@ -1650,9 +1457,9 @@ def _make_materials(manifest, package, package_dir):
                 material["neversoft_psp_native_lod_applied"] = False
             else:
                 image = _load_image(package, package_dir, tex_entry,
-                                    synthesize_alpha=synthesize_texture_alpha and not is_psp_ge and not is_standard_unlit,
-                                    reuse_file_image=not is_psp_ge and not is_standard_unlit)
-            if (is_psp_ge or is_standard_unlit) and image is not None:
+                                    synthesize_alpha=synthesize_texture_alpha and not is_psp_ge and not is_standard,
+                                    reuse_file_image=not is_psp_ge and not is_standard)
+            if (is_psp_ge or is_standard) and image is not None:
                 # Like Blender's glTF importer, keep RGB and alpha independent.
                 # Straight images with an unused Alpha socket are implicitly
                 # premultiplied by Eevee, incorrectly darkening OPAQUE draws.
@@ -1710,11 +1517,10 @@ def _make_materials(manifest, package, package_dir):
         # PS2 game textures bake their own lighting; the IR flags this with Unlit=true.
         # Use Emission shader for unlit materials so Blender doesn't apply its own
         # specular/roughness that would wash everything out with a hazy overlay.
-        unlit = bool(entry.get("Unlit", True))
-        if is_standard_unlit:
-            _build_standard_unlit_shader(
+        if is_standard:
+            _build_standard_shader(
                 material, base_color, image, alpha_mode, entry.get("AlphaCutoff", 0.5),
-                wrap_u, wrap_v, nearest)
+                wrap_u, wrap_v, nearest, unlit, _VERTEX_COLOR_LAYER)
             if index in joint_local_materials:
                 material["neversoft_joint_local_material_projection"] = "portable_unlit"
             material.use_backface_culling = not bool(entry.get("DoubleSided", True))

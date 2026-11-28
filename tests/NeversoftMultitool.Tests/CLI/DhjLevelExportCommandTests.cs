@@ -14,7 +14,9 @@ public sealed class DhjLevelExportCommandTests(TestPaths paths)
     [InlineData(true)]
     public async Task ListsAndExportsAuthoredCourseAndSeparateSky(bool packed)
     {
-        var install = Path.Combine(paths.SampleBuildsDir, "Tony Hawk's Downhill Jam (J2ME - Final; 1.0.2)");
+        var builds = paths.SampleBuildsDir;
+        Assert.SkipWhen(builds is null, "Game builds unavailable.");
+        var install = Path.Combine(builds, "Tony Hawk's Downhill Jam (J2ME - Final; 1.0.2)");
         var contents = Path.Combine(install, "Contents");
         Assert.SkipWhen(!File.Exists(Path.Combine(contents, "data", "3d", "cn_01.track")), "Original DHJ handset data unavailable.");
         var temporary = Directory.CreateTempSubdirectory("nmt-dhj-level-");
@@ -24,7 +26,7 @@ public sealed class DhjLevelExportCommandTests(TestPaths paths)
             if (packed)
             {
                 input = Path.Combine(temporary.FullName, "downhill.jar");
-                ZipFile.CreateFromDirectory(contents, input);
+                await ZipFile.CreateFromDirectoryAsync(contents, input, TestContext.Current.CancellationToken);
             }
             var outputDir = Path.Combine(temporary.FullName, "models");
             var listing = await Invoke(input);
@@ -39,7 +41,7 @@ public sealed class DhjLevelExportCommandTests(TestPaths paths)
             Assert.True(written.Code == 0, written.Error);
             Assert.Equal(2, Directory.GetFiles(outputDir).Length);
             var course = ModelRoot.Load(Path.Combine(outputDir, "cn_01.glb"));
-            Assert.Equal(100, course.LogicalNodes.Count(node => node.Name?.StartsWith("placement_", StringComparison.Ordinal) == true));
+            Assert.Equal(100, course.LogicalMeshes.Count(mesh => mesh.Name?.StartsWith("placement_", StringComparison.Ordinal) == true));
             Assert.NotEmpty(course.LogicalImages);
             var sky = ModelRoot.Load(Path.Combine(outputDir, "cn_01_sky.glb"));
             Assert.NotEmpty(sky.LogicalMeshes);
@@ -59,7 +61,9 @@ public sealed class DhjLevelExportCommandTests(TestPaths paths)
         using var error = new StringWriter(CultureInfo.InvariantCulture);
         var result = await parsed.InvokeAsync(new InvocationConfiguration
         {
-            Output = output, Error = error, EnableDefaultExceptionHandler = false
+            Output = output,
+            Error = error,
+            EnableDefaultExceptionHandler = false
         }, TestContext.Current.CancellationToken);
         return (result, output.ToString(), error.ToString());
     }

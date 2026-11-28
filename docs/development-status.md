@@ -4,6 +4,12 @@
 
 Opening a Project 8 PS3 skin uses its matching geometry and texture files. For Tony, keep `pro_hawk.skin.ps3`, `pro_hawk.skiv.ps3`, `pro_hawk.tex.ps3` and `pro_hawk.tvx.ps3` together. Use `mesh pro_hawk.skin.ps3 --format blend -o out` for a static Blender model. The ordinary mesh and skinned-animation exports use the diffuse texture and color declared by each supported skin shader. The original normal maps, specular response and character customization layers still need shader support.
 
+The PS3 `models.qb` entry for `Pro_Hawk` names `PedM_Idle00_xx` as its default animation and `human` as its animation skeleton. From the extracted `PS3_GAME/USRDIR/DATA` folder, export Tony in that pose with the following command. Choose `--format glb` for a direct glTF export.
+
+```powershell
+NeversoftMultitool ska PAK/perm_anims.pak/PedM_Idle00_xx.ska.ps3 --skin MODELS/SKATER_PRO/pro_hawk.skin.ps3 --ske ZONES/global.pak/0059B561.ske.ps3 --animation-ske ZONES/global.pak/human.ske.ps3 --format blend -o out
+```
+
 American Wasteland on Xbox 360 selects `pro_Hawk` and `Pro_hawk_Head` for playable Tony. The skateshop script uses `Pro_Idle01` as one of its standing poses. The separate `skater_hawk` on the same disc carries the Underground 2 outfit. Its 3,463 triangle surfaces and all 20 texture IDs match the original Xbox Underground 2 model. A search of the shipped QB and SQB scripts found references to the playable body and head and none to `skater_hawk`. Its use outside those scripts is unconfirmed.
 
 On Windows, `mesh-render pro_hawk.skin.ps3 -o previews` renders the Project 8 skin with its original diffuse textures in bind pose. For American Wasteland on Xbox 360, `mesh skater "<install>"` lists the 13 playable pros in roster order. Use `mesh skater "<install>" hawk --format blend -o out` for Tony's playable body, head, selected board and shop idle. Choose `--format glb` for glTF, or use `mesh-render "<install>" --skater hawk -o previews` on Windows for a posed PNG.

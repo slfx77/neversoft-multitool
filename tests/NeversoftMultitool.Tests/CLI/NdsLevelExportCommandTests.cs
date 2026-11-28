@@ -47,8 +47,8 @@ public sealed class NdsLevelExportCommandTests(TestPaths paths)
             var destination = Path.Combine(directory.FullName, "chosen output");
             var input = terrainOnly ? Path.GetDirectoryName(cartridge)! : cartridge;
             string[] flags = terrainOnly ? ["--no-level-objects", "--collision-overlay"] : [];
-            var result = await Run(input, terrainOnly ? "Level_Alcatraz_Visual" : "Alcatraz",
-                "--format", "glb", "-o", destination, .. flags);
+            var result = await Run(input, [terrainOnly ? "Level_Alcatraz_Visual" : "Alcatraz",
+                "--format", "glb", "-o", destination, .. flags]);
             Assert.True(result.Code == 0, result.Error);
             var path = Assert.Single(Directory.GetFiles(destination, "*.glb"));
             Assert.Equal("Level_Alcatraz.glb", Path.GetFileName(path));
