@@ -1432,9 +1432,14 @@ def _make_materials(manifest, package, package_dir):
         # though those materials do not yet carry material metadata.
         has_native_recipe = any(item.get("kind") != "gba_dhj_course_material" for item in metadata)
         unlit = bool(entry.get("Unlit", True))
+        alpha_mode = str(entry.get("AlphaMode", "")).lower()
+        # The qualified THAW 360 park importer projects its base pass into ModelDocument.
+        # Its retained v3 shader inputs describe the original, not a Blender recipe.
+        xen_park_alpha = (is_xbx_scene and unlit and alpha_mode in ("mask", "blend")
+                          and len(metadata) == 1 and metadata[0].get("kind") == "thaw_xen_v3_material")
         # DHJ's lit masonry uses the same authored indexed atlas and nearest/clamp
         # sampler as its unlit pieces. Its texture brightness does not encode opacity.
-        is_standard = not has_native_recipe and not psx_additive and (unlit or is_dhj_course)
+        is_standard = xen_park_alpha or (not has_native_recipe and not psx_additive and (unlit or is_dhj_course))
         ge_state = next((item for item in metadata if item.get("kind") == "psp_ge_material"), None)
         is_psp_ge = ge_state is not None
 
@@ -1481,7 +1486,6 @@ def _make_materials(manifest, package, package_dir):
         if psx_additive:
             hint = "additive"
             alpha_ref = None
-        alpha_mode = str(entry.get("AlphaMode", "")).lower()
         ps2_alpha_fields = _ps2_material_alpha_fields(metadata)
         # ModelDocument has texture and vertex-alpha context that the raw GS
         # ALPHA register does not. If it downgraded a standard source-alpha
@@ -3541,7 +3545,7 @@ def main():
     _make_animations(manifest, armatures, package, package_dir, joint_local_bindings)
     park = next((m for m in manifest.get("NativeMetadata", []) if m.get("kind") == "thps3_ps2_level_composition"), None)
     is_dhj_course = any(m.get("kind") == "dhj_level_composition" for m in manifest.get("NativeMetadata", []))
-    if park or manifest.get("SourceKind") == "NdsLevel" or is_dhj_course:
+    if park or manifest.get("FrameParkOnOpen") or manifest.get("SourceKind") == "NdsLevel" or is_dhj_course:
         park_view = runpy.run_path(os.path.join(os.path.dirname(__file__), "park_view.py"))
         park_view["set_park_view"](
             objects,

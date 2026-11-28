@@ -24,7 +24,7 @@ From the game’s `Compressed/Worlds/worldZones/Z_SM` directory, this Windows CL
 NeversoftMultitool mesh-render z_sm.pak.xen --entry worlds/worldzones/z_sm/z_sm_sfx_01D7F000.scn.mdl.xen --size 800 -o previews
 ```
 
-For an editable Blender scene, run `NeversoftMultitool mesh z_sm.pak/worlds/worldzones/z_sm/z_sm_sfx_01D7F000.scn.mdl.xen --scale 0.01 --format blend -o out` from the same directory. The Santa Monica terrain export contains 48,083 triangles and 481 original base diffuse images. Additional material passes, gameplay objects, sky and Xbox lighting need separate support.
+For an editable Blender scene, run `NeversoftMultitool mesh z_sm.pak/worlds/worldzones/z_sm/z_sm_sfx_01D7F000.scn.mdl.xen --scale 0.01 --format blend -o out` from the same directory. Santa Monica has 48,083 exported triangles and 481 distinct base diffuse textures. The Ferris wheel eye uses the same texture in two materials. One cuts out the transparent background and the other blends it. For supported cutouts the preview uses the threshold matched to the PC version. Additional passes, additive effects, gameplay objects, sky and Xbox lighting still need support.
 
 ## THPS1 through THPS4 PlayStation parks
 

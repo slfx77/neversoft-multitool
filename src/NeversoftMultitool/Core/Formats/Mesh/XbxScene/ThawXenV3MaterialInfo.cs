@@ -22,8 +22,8 @@ public sealed record ThawXenV3MaterialInfo(
     public byte RawCutoffByte => (byte)(RawAlphaWord >> 24);
 
     /// <summary>
-    ///     Cross-platform agreement proves only whether this byte is zero. It
-    ///     is not a portable alpha-test threshold and does not drive rendering.
+    ///     Indicates a nonzero source byte. Park material projection interprets
+    ///     supported thresholds using the base blend mode and the original byte.
     /// </summary>
     public bool CutoffEnabled => RawCutoffByte != 0;
 }
