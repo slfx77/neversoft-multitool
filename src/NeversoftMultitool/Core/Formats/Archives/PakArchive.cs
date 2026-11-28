@@ -687,6 +687,7 @@ public static class PakArchive
             PakTypeHash = fileType,
             PakAssetChecksum = ReadU32(data, current + 0x0C, bigEndian),
             PakParentChecksum = ReadU32(data, current + 0x18, bigEndian),
+            PakFlags = flags,
             IsCompressed = hasPab,
             InCompanion = inCompanion
         };
@@ -1031,6 +1032,7 @@ public static class PakArchive
                 PakTypeHash = fileType,
                 PakAssetChecksum = ReadU32(data, current + 0x0C, bigEndian),
                 PakParentChecksum = ReadU32(data, current + 0x18, bigEndian),
+                PakFlags = flags,
                 InCompanion = inCompanion
             });
 

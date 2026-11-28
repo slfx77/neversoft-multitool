@@ -77,7 +77,7 @@ public sealed class Ps2SceneCommandTests(TestPaths paths, ITestOutputHelper test
         Assert.Empty(Directory.EnumerateFileSystemEntries(output));
     }
 
-    private static byte[] CreateEmptyRecognizedWorldzonePak()
+    internal static byte[] CreateEmptyRecognizedWorldzonePak()
     {
         var data = new byte[104];
         BinaryPrimitives.WriteUInt32LittleEndian(

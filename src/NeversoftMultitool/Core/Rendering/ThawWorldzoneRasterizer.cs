@@ -10,16 +10,34 @@ namespace NeversoftMultitool.Core.Rendering;
 internal static class ThawWorldzoneRasterizer
 {
     internal static ThawWorldzoneFrame Render(Ps2WorldzonePreparedScene scene, int size, float azimuth,
-        float elevation, CancellationToken token, ThawWorldzonePerspective? camera = null)
+        float elevation, CancellationToken token, ThawWorldzonePerspective? camera = null, bool skyBackground = false)
     {
         var view = camera?.CreateView(scene.CoordinateScale) ?? ThawWorldzoneView.Fit(scene, size, azimuth, elevation, token);
         var frame = new ThawWorldzoneFrame(view.Width, view.Height);
-        var scratch = camera == null ? ArrayPool<ThawRasterVertex>.Shared.Rent(scene.Draws.Max(draw => draw.Vertices.Length)) : null;
+        if (skyBackground)
+        {
+            if (camera is null || scene.Sky is not { } sky)
+            {
+                throw new InvalidDataException("The sky backdrop requires a perspective camera and the original level sky.");
+            }
+            var skyCamera = camera.ForSky();
+            Draw(frame, sky.Draws, skyCamera.CreateView(scene.CoordinateScale), skyCamera, sky.Colour, token);
+            // This inspection mode puts the sky behind the world irrespective of streaming completion order.
+            frame.ClearDepth();
+        }
+        Draw(frame, scene.Draws, view, camera, null, token);
+        return frame;
+    }
+
+    private static void Draw(ThawWorldzoneFrame frame, IReadOnlyList<Ps2WorldzonePreparedDraw> draws,
+        ThawWorldzoneView view, ThawWorldzonePerspective? camera, uint? skyColour, CancellationToken token)
+    {
+        var scratch = camera == null ? ArrayPool<ThawRasterVertex>.Shared.Rent(draws.Max(draw => draw.Vertices.Length)) : null;
         try
         {
             // Files contain the source traversal. The compatibility export's guessed blend-class
             // order would move mask writers past consumers and cannot reconstruct the runtime DMA list.
-            foreach (var draw in scene.Draws)
+            foreach (var draw in draws)
             {
                 token.ThrowIfCancellationRequested();
                 var state = draw.State;
@@ -45,11 +63,12 @@ internal static class ThawWorldzoneRasterizer
                     ((state.Zbuf ?? 0) & (1UL << 32)) == 0, texture);
                 var placement = view.GetPlacement(draw);
                 var vertices = draw.Vertices.Span;
-                var tint = (draw.NodeFlags & 16) == 0 ? Vector4.One :
-                    GetNodeTint(draw.NodeColour, draw.Billboard is { HasRetailDispatch: true });
+                // Setting the sky sector colour replaces the node colour in the retail traversal.
+                var colour = skyColour ?? ((draw.NodeFlags & 16) != 0 ? draw.NodeColour : 0x80808080u);
+                var tint = GetNodeTint(colour, draw.Billboard is { HasRetailDispatch: true });
                 if (camera != null)
                 {
-                    camera.Draw(frame, draw, placement, tint, scene.CoordinateScale, shader, texture, gouraud, token);
+                    camera.Draw(frame, draw, placement, tint, view.CoordinateScale, shader, texture, gouraud, token);
                     continue;
                 }
                 var projected = scratch!.AsSpan(0, vertices.Length);
@@ -66,7 +85,6 @@ internal static class ThawWorldzoneRasterizer
                 }
             }
             token.ThrowIfCancellationRequested();
-            return frame;
         }
         finally
         {
@@ -95,6 +113,8 @@ internal sealed class ThawWorldzoneFrame(int width, int height)
     internal int Width => width;
     internal int Height => height;
     internal int MissingTextureDraws { get; set; }
+
+    internal void ClearDepth() => Array.Clear(_depth);
 
     internal byte[] ReadDisplay()
     {
