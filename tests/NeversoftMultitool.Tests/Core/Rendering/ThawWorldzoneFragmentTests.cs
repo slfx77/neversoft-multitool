@@ -87,15 +87,33 @@ public sealed class ThawWorldzoneFragmentTests
         Assert.Equal(0x6064_3C2Cu, colour);
     }
 
+    [Theory]
+    [InlineData(0x0000_0F80_0000_0100UL, 0x8080_8080u)] // Retail point MMAG, linear MMIN.
+    [InlineData(32UL, 0x4040_4040u)] // Linear MMAG, point MMIN.
+    public void DeclaredMaxLevelZeroUsesMagnificationFilterAtEveryFootprint(ulong tex1, uint expected)
+    {
+        var texture = new GsTexture(2, 1, [0, 0, 0, 0, 128, 128, 128, 128])
+        {
+            Mipmaps = [new GsTexture(1, 1, [42, 42, 42, 42])]
+        };
+        var draw = Make(tex0: DecalRgba, tex1: tex1, clamp: 5, texture: texture);
+        uint colour = 0, z = 0;
+        draw.Shade(0.52f, 0, 0, 0, ref colour, ref z);
+        Assert.Equal(expected, colour);
+        draw.Shade(0.52f, 0, 0, 0, ref colour, ref z, minifying: true, textureQ: 1f / 1024);
+        Assert.Equal(expected, colour);
+    }
+
     [Fact]
-    public void MagnificationAndMinificationUseTheirOwnFilterAndFourBitSubtexel()
+    public void MissingDeclaredMipUsesBaseImageWithSelectedFilterAndFourBitSubtexel()
     {
         var texture = new GsTexture(2, 1, [0, 0, 0, 0, 128, 128, 128, 128]);
-        var draw = Make(tex0: DecalRgba, tex1: 32, clamp: 5, texture: texture);
+        const ulong tex1 = (1UL << 2) | (1UL << 5) | (2UL << 6); // MXL=1, linear MMAG, point MMIN.
+        var draw = Make(tex0: DecalRgba, tex1: tex1, clamp: 5, texture: texture);
         uint colour = 0, z = 0;
         draw.Shade(0.52f, 0, 0, 0, ref colour, ref z);
         Assert.Equal(0x4040_4040u, colour);
-        draw.Shade(0.52f, 0, 0, 0, ref colour, ref z, minifying: true);
+        draw.Shade(0.52f, 0, 0, 0, ref colour, ref z, minifying: true, textureQ: 0.25f);
         Assert.Equal(0x8080_8080u, colour);
     }
 
