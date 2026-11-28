@@ -25,6 +25,8 @@ internal sealed class ThawWorldzoneTextureSampler
         var maxLevel = Math.Min((int)filter.Mxl, texture.Mipmaps.Count);
         _minification = new GsDrawingContext[maxLevel + 1];
         var region = new GsClamp(clamp);
+        // The GS uses MMAG for every sample when TEX1 declares MXL=0 (PCSX2 GSVertexTrace::Update).
+        var linear = filter.Mxl == 0 ? filter.Mmag != 0 : _minFilter is 1 or 4 or 5;
         for (var level = 0; level <= maxLevel; level++)
         {
             var scaled = (clamp & 15)
@@ -32,7 +34,7 @@ internal sealed class ThawWorldzoneTextureSampler
                          | ((ulong)(region.MaxU >> level) << 14)
                          | ((ulong)(region.MinV >> level) << 24)
                          | ((ulong)(region.MaxV >> level) << 34);
-            _minification[level] = Context(tex0, scaled, _minFilter is 1 or 4 or 5);
+            _minification[level] = Context(tex0, scaled, linear);
         }
     }
 

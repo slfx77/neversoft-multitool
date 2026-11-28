@@ -36,6 +36,8 @@ The Windows PNG preview, Blender export and GLB export use the terrain’s origi
 
 The native WorldZone preview renders the pier deck selected by the original career startup flags. It now uses the PS2 single-sided triangle rule for supported static geometry in both perspective and fitted views. This fixes the dotted band across the solid wall at the pier. The WorldZone PNG command uses the CPU rasterizer on Windows and Linux. Its result is independent of the Direct3D feature level. The direct Blender export includes the deck and uses Blender materials.
 
+When a texture declares only its base level (`TEX1.MXL=0`), the WorldZone preview uses the original magnification filter at every distance. This makes the wood grain on the Santa Monica pier deck slightly sharper in the view below.
+
 To reproduce the pier view, run this command from the game’s `DATAP/worlds/worldzones/z_sm` directory.
 
 ```powershell
