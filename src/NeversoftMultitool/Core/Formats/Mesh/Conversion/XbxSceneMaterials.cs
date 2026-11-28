@@ -22,6 +22,28 @@ internal static class XbxSceneMaterials
             return;
         }
 
+        if (material.NextGenPs3 is not null)
+        {
+            // This is a portable diffuse projection, not the legacy Xbox
+            // material program. In particular, image alpha is not proof of
+            // the original PS3 alpha-test or framebuffer blend state.
+            var pass = material.Passes[0];
+            if (pass.HasColor)
+            {
+                renderMaterial.BaseColor = new System.Numerics.Vector4(pass.Color, pass.ColorW);
+            }
+
+            if (pass.TextureChecksum != 0 && textureProvider?.Invoke(pass.TextureChecksum) is { Length: > 0 } png)
+            {
+                renderMaterial.TextureIndex = ModelDocumentGeometryAdapter.AddTexture(document,
+                    (textureNamePrefix ?? string.Empty) + $"ps3_tex_{pass.TextureChecksum:X8}",
+                    png, pass.TextureChecksum, ModelTextureWrap.Repeat, ModelTextureWrap.Repeat, true,
+                    distinguishChecksumVariantsByName: textureNamePrefix != null);
+            }
+
+            return;
+        }
+
         if (material.ThawXenV3 != null)
         {
             // +0x0D is the only v3 header render flag independently matched

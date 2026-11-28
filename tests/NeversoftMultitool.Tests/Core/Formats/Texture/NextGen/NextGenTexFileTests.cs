@@ -141,7 +141,7 @@ public class NextGenTexFileTests(TestPaths paths)
         Assert.Equal((1, 1, 0x85u), (texture.Width, texture.Height, texture.Psm));
         Assert.Equal([10, 20, 30, 255], texture.Pixels);
         Assert.Equal(
-            ["sample.tvx.ps3", "sample.vtex.ps3"],
+            ["sample.tvx.ps3", "sample.vtex.ps3", "sample.1CD4C0A7.ps3"],
             source.CompanionRequests);
     }
 
@@ -158,12 +158,14 @@ public class NextGenTexFileTests(TestPaths paths)
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal([10, 20, 30, 255], Assert.Single(result.Textures).Pixels);
         Assert.Equal(
-            ["sample.tvx.ps3", "sample.vtex.ps3"],
+            ["sample.tvx.ps3", "sample.vtex.ps3", "sample.1CD4C0A7.ps3"],
             source.CompanionRequests);
     }
 
-    [Fact]
-    public void VramTwinLocator_ArchiveSourceDisagreeingExactNamesFailClosed()
+    [Theory]
+    [InlineData("sample.vtex.ps3")]
+    [InlineData("sample.1CD4C0A7.ps3")]
+    public void VramTwinLocator_ArchiveSourceDisagreeingExactNamesFailClosed(string otherName)
     {
         var dictionary = BuildSinglePs3ArgbDictionary();
         var source = new MemoryAssetSource(
@@ -171,14 +173,14 @@ public class NextGenTexFileTests(TestPaths paths)
             dictionary,
             "sample.tvx.ps3",
             [255, 10, 20, 30],
-            "sample.vtex.ps3",
+            otherName,
             [255, 40, 50, 60]);
 
         var payload = NextGenVramTwinLocator.TryLoad(source, dictionary);
 
         Assert.Null(payload);
         Assert.Equal(
-            ["sample.tvx.ps3", "sample.vtex.ps3"],
+            ["sample.tvx.ps3", "sample.vtex.ps3", "sample.1CD4C0A7.ps3"],
             source.CompanionRequests);
     }
 
