@@ -22,7 +22,7 @@ internal static class Ps2WorldzoneSkySource
         token.ThrowIfCancellationRequested();
         try
         {
-            var sky = Find(worldzone, token);
+            var sky = Ps2WorldzoneInstall.FromZone(worldzone, token, Zone)?.Find(Sky, token);
             if (sky is null)
             {
                 return null;
@@ -80,53 +80,4 @@ internal static class Ps2WorldzoneSkySource
             return null;
         }
     }
-
-    private static AssetSource? Find(AssetSource selected, CancellationToken token)
-    {
-        if (selected is FileSystemAssetSource file)
-        {
-            var data = Directory.GetParent(file.FileSystemPath)?.Parent?.Parent?.Parent;
-            if (data is null || !data.Name.Equals("DATAP", StringComparison.OrdinalIgnoreCase) ||
-                !Path.GetRelativePath(data.FullName, file.FileSystemPath).Replace('\\', '/').Equals(Zone,
-                    StringComparison.OrdinalIgnoreCase) || (data.Attributes & FileAttributes.ReparsePoint) != 0 ||
-                FileSystemAssetSource.FindRelativeFile(data.FullName, Zone) is null)
-            {
-                return null;
-            }
-            return FileSystemAssetSource.FindRelativeFile(data.FullName, Sky) is { } path ? new FileSystemAssetSource(path) : null;
-        }
-        if (selected is not ArchiveAssetSource archive || archive.Backend.Type != ArchiveAssetType.Wad ||
-            archive.Backend.FileSystem.Parent is not null ||
-            !Path.GetFileName(archive.Backend.ArchivePath).Equals("DATAP.WAD", StringComparison.OrdinalIgnoreCase) ||
-            !IsPath(archive.Entry, Zone))
-        {
-            return null;
-        }
-        ArchiveEntry? sky = null;
-        var matchedZone = false;
-        foreach (var entry in archive.Backend.Entries)
-        {
-            token.ThrowIfCancellationRequested();
-            if (IsPath(entry, Zone))
-            {
-                if (matchedZone || !ReferenceEquals(archive.Entry, entry) || entry.IsCompressed || entry.Size <= 0)
-                {
-                    return null;
-                }
-                matchedZone = true;
-            }
-            else if (IsPath(entry, Sky))
-            {
-                if (sky is not null || entry.IsCompressed || entry.Size <= 0)
-                {
-                    return null;
-                }
-                sky = entry;
-            }
-        }
-        return matchedZone && sky is not null ? new ArchiveAssetSource(archive.Backend, sky) : null;
-    }
-
-    private static bool IsPath(ArchiveEntry entry, string path) =>
-        entry.FullName.Replace('\\', '/').Equals(path, StringComparison.OrdinalIgnoreCase);
 }

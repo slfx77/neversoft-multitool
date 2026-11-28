@@ -57,7 +57,7 @@ public static class Ps2WorldzoneDetection
         }
     }
 
-    private static bool HasWorldzoneEntries(List<(uint TypeHash, ArchiveEntry Entry)> typed)
+    internal static bool HasWorldzoneEntries(List<(uint TypeHash, ArchiveEntry Entry)> typed)
     {
         var hasMdl = typed.Any(e =>
             e.TypeHash == WorldzoneMdlTypeHash || e.TypeHash == WorldzoneLevelMdlTypeHash);

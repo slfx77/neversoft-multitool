@@ -829,7 +829,7 @@ public static class PakArchive
     }
 
     /// <summary>Resolves explicit GC residency or the original whole-range-invalid PAB subtraction fallback.</summary>
-    private static bool TryResolveEntryData(
+    internal static bool TryResolveEntryData(
         ArchiveEntry entry, PakArchiveData pakData, PakArchiveData? pabData, out PakArchiveData sourceData,
         out long position)
     {

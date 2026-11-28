@@ -209,6 +209,16 @@ available GS state into a shared color and depth buffer. The game can also
 choose a runtime draw order and supply camera, lighting and framebuffer state.
 Validating those requires a matching in-game frame.
 
+For an offline park in its original install or `DATAP.WAD`, NMT starts
+story-dependent geometry in the fresh-career state. It reads the ordered
+flag values from `game_progress_set_initial_story_mode_nodeflags` in
+`scripts/game/menu/chapter_info.qb.ps2`. In Santa Monica this enables
+the intact courthouse roof and disables its broken replacement. Both the
+native preview and the exported model use the selected state. Explicit
+visibility choices override the startup values. For a standalone PAK
+without the game scripts, story-dependent pieces still require an
+explicit selection.
+
 Add `--sky-background` to that perspective command to draw Santa Monica’s
 original `default_sky.pak.ps2` behind the course. Keep the retail DATAP
 directory structure or select the WorldZone from its original WAD. The sky

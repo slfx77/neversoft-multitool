@@ -96,10 +96,9 @@ public sealed class Ps2WorldzoneTimeOfDayTests(TestPaths paths)
     ///     over both levelgeometry AND levelobject nodes): 264 night-gated leaf
     ///     instances leave the Day export (the two NightOn-NAMED spot glows
     ///     whose nodes author TOD_NightOff gates correctly STAY) and 89 leave
-    ///     the Night export; All keeps every TOD layer. Story-variant leaves
-    ///     (createdfromvariable — FERRISAFRAME_BEFORE/AFTER et al.) sit behind
-    ///     default-off visibility groups in EVERY time-of-day variant, matching
-    ///     the engine's load state (cfuncs.cpp:6276-6281).
+    ///     the Night export; All keeps every TOD layer. This fixture converts
+    ///     standalone park bytes. Its story flags stay off until explicitly selected
+    ///     because the original career startup script is unavailable.
     /// </summary>
     [CorpusFact]
     public void ZSm_DayAndNightExports_DropExactlyTheGatedLeafSets()
@@ -122,9 +121,8 @@ public sealed class Ps2WorldzoneTimeOfDayTests(TestPaths paths)
     /// <summary>
     ///     The E7 report ("multiple object setups loaded simultaneously"):
     ///     z_bh's City Hall ships PRE and POST wrecking-ball states that both
-    ///     rendered at once. Default export = the engine's load state (neither
-    ///     story state active); enabling one default-off visibility group
-    ///     restores exactly that state.
+    ///     rendered at once. The standalone park starts with both states
+    ///     disabled. Selecting one visibility group restores that state.
     /// </summary>
     [CorpusFact]
     public void ZBh_StoryVariantStates_AreExclusiveAndRestorable()

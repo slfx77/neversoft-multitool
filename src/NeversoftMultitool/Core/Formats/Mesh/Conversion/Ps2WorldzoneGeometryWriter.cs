@@ -27,7 +27,8 @@ internal static class Ps2WorldzoneGeometryWriter
         Ps2WorldzoneLighting? lighting = null,
         Ps2GeomDebugCollector? debugCollector = null,
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
-        Ps2WorldzoneNativePreparation? nativePreparation = null)
+        Ps2WorldzoneNativePreparation? nativePreparation = null,
+        CancellationToken cancellationToken = default)
     {
         if (!float.IsFinite(coordinateScale) || coordinateScale <= 0f)
         {
@@ -52,7 +53,8 @@ internal static class Ps2WorldzoneGeometryWriter
                 typedEntries,
                 isNetworkArchive);
             var nodeGates = Ps2WorldzoneQbObjectResolver.ResolveLevelGeometryGates(pakBytes, typedEntries);
-            var enabledVariants = RegisterVariantVisibilityGroups(document, nodeGates, visibilityOverrides);
+            var enabledVariants = RegisterVariantVisibilityGroups(document, nodeGates, visibilityOverrides,
+                isNetworkArchive, nativePreparation?.CancellationToken ?? cancellationToken);
 
             // Authored levellight nodes ship as document metadata → GLB scene
             // extras (positions rescaled into export space). Data-only: the
@@ -74,9 +76,8 @@ internal static class Ps2WorldzoneGeometryWriter
 
             // The engine's load-state rule (cfuncs.cpp:6276-6281): a sector
             // without CreatedAtStart is inactive until a script activates it.
-            // TOD groups map onto the Day/Night export selection; story-state
-            // (createdfromvariable) sectors export behind default-off
-            // visibility groups; net-absent sectors drop from _net archives.
+            // TOD groups follow the Day/Night selection. Story sectors follow the original
+            // startup state when available, with explicit visibility choices taking precedence.
             string? ExcludeReason(Ps2GeomLeaf leaf)
             {
                 var gate = GateFor(leaf);
@@ -336,16 +337,12 @@ internal static class Ps2WorldzoneGeometryWriter
     }
 
     /// <summary>
-    ///     Story-state (createdfromvariable) sectors are inactive at load and
-    ///     scripted on as the campaign progresses, so each NODEFLAG group
-    ///     exports behind a default-OFF visibility group — the PSX "What If?"
-    ///     precedent: geometry is never lost, one checkbox restores a state.
-    ///     Returns the set of variable checksums the caller enabled.
+    ///     Resolves story sectors for the selected state and exposes each switch to the viewer.
     /// </summary>
     private static HashSet<uint> RegisterVariantVisibilityGroups(
         ModelDocument document,
         IReadOnlyDictionary<uint, Ps2WorldzoneNodeGates> nodeGates,
-        IReadOnlyDictionary<string, bool>? visibilityOverrides)
+        IReadOnlyDictionary<string, bool>? visibilityOverrides, bool isNetworkArchive, CancellationToken token)
     {
         var enabled = new HashSet<uint>();
         var variants = nodeGates.Values
@@ -354,6 +351,9 @@ internal static class Ps2WorldzoneGeometryWriter
             .OrderBy(static group => group.Key)
             .ToList();
 
+        var defaults = variants.Count > 0 && !isNetworkArchive && document.NativeSource is Ps2WorldzoneNativeSource native
+            ? Ps2WorldzoneStoryDefaults.TryRead(native.Source, token)
+            : null;
         foreach (var variant in variants)
         {
             var resolved = QbKey.QbKey.TryResolve(variant.Key);
@@ -363,12 +363,13 @@ internal static class Ps2WorldzoneGeometryWriter
                 label = label["NODEFLAG_".Length..];
             }
             var id = $"thaw.variant.{(resolved ?? variant.Key.ToString("X8")).ToLowerInvariant()}";
-            var isEnabled = visibilityOverrides?.TryGetValue(id, out var selected) == true && selected;
+            var defaultEnabled = defaults?.Contains(variant.Key) == true;
+            var isEnabled = visibilityOverrides?.TryGetValue(id, out var selected) == true ? selected : defaultEnabled;
             document.VisibilityGroups.Add(new ModelVisibilityGroup
             {
                 Id = id,
                 Label = $"Story state: {label}",
-                DefaultEnabled = false,
+                DefaultEnabled = defaultEnabled,
                 IsEnabled = isEnabled,
                 Source = ModelVisibilityGroupSource.AlternateGeometry,
                 SourceReference =
