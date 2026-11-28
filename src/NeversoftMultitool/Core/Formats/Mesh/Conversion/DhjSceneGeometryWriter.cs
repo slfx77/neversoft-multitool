@@ -34,6 +34,7 @@ public static class DhjSceneGeometryWriter
         var actionKeyBudget = 0L;
         var sourceWorkBudget = 0L;
         var scene = new ModelDocument { Name = name, PreserveVertexNormals = true };
+        scene.NativeMetadata.Add(new DhjLevelCompositionMetadata());
         var textureSlots = new Dictionary<(string Member, string Mode), int>();
         var materialSlots = new Dictionary<(string Texture, string Flags), int>();
         var instances = new List<Instance>();

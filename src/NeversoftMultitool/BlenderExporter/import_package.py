@@ -3734,9 +3734,13 @@ def main():
         colour_pulse_channels=colour_pulse_channels)
     _make_animations(manifest, armatures, package, package_dir, joint_local_bindings)
     park = next((m for m in manifest.get("NativeMetadata", []) if m.get("kind") == "thps3_ps2_level_composition"), None)
-    if park:
+    is_dhj_course = any(m.get("kind") == "dhj_level_composition" for m in manifest.get("NativeMetadata", []))
+    if park or manifest.get("SourceKind") == "NdsLevel" or is_dhj_course:
         park_view = runpy.run_path(os.path.join(os.path.dirname(__file__), "park_view.py"))
-        park_view["set_park_view"](objects, interior_overview=park.get("loadScriptName", "").lower() == "load_foun")
+        park_view["set_park_view"](
+            objects,
+            unit_scale=0.0254 if park else None,  # Only THPS3 PS2 has the established inches contract.
+            interior_overview=bool(park and park.get("loadScriptName", "").lower() == "load_foun"))
 
     output_dir = os.path.dirname(blend_path)
     if output_dir:

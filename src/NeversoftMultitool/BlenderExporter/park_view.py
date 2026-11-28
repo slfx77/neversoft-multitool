@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: 0BSD
-"""Set up the opening editor view for a THPS3 PS2 park."""
+"""Fit the opening editor view to a composed park's visible geometry."""
 
 from itertools import product
 from math import isfinite
@@ -26,10 +26,11 @@ def _park_bounds(objects):
     return None
 
 
-def set_park_view(objects, *, interior_overview=False):
+def set_park_view(objects, *, unit_scale=None, interior_overview=False):
     scene = bpy.context.scene
-    scene.unit_settings.system = 'METRIC'
-    scene.unit_settings.scale_length = 0.0254  # One THPS3 world unit is one inch.
+    if unit_scale is not None:
+        scene.unit_settings.system = 'METRIC'
+        scene.unit_settings.scale_length = unit_scale
     bpy.context.view_layer.update()
     bounds = _park_bounds(objects)
     if bounds is None:
@@ -61,6 +62,7 @@ def set_park_view(objects, *, interior_overview=False):
             distance = max(p.z + 1.15 * max(abs(p.x) * focal_x, abs(p.y) * focal_y) for p in local)
             view.view_location = center
             view.view_distance = max(distance, radius)
+            view.view_perspective = 'PERSP'
             space.clip_start = min(1.0, radius / 10000)
             space.clip_end = max(space.clip_end, 4 * (view.view_distance + radius))
             if interior_overview:
