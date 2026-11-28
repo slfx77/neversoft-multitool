@@ -145,6 +145,7 @@ internal sealed class Ps2WorldzoneNativePreparation(
                     SourceBatchStarts = batchStarts,
                     DrawDispatch = leaf.SourceGsContext.DrawDispatch,
                     IsStaticLevel = isStaticLevel,
+                    Reflection = isStaticLevel ? leaf.Reflection : null,
                     SubmissionGroup = group,
                     SectorColour = activeColour
                 });

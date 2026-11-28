@@ -104,13 +104,15 @@ public static class Ps2GeomFile
         uint recordFlags = 0,
         uint recordClassHash = 0,
         int[]? sourceBatchStarts = null,
-        Ps2GeomSectorColour.Leaf? levelNode = null)
+        Ps2GeomSectorColour.Leaf? levelNode = null,
+        Ps2WorldzoneReflectionInput? reflection = null)
     {
         var (min, max) = ComputeBbox(vertices);
         return new Ps2GeomLeaf
         {
             SourceGsContext = gsCtx,
             LevelNode = levelNode,
+            Reflection = reflection,
             SourceBatchStarts = sourceBatchStarts ?? [],
             Checksum = levelNode?.Checksum ?? recordClassHash,
             TextureChecksum = 0,

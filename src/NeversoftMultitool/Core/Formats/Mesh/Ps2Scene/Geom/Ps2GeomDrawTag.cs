@@ -8,7 +8,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 /// preserve the original PRE word; an ordinary template is source evidence, not effective GS state.</remarks>
 internal static class Ps2GeomDrawTag
 {
-    internal static void Apply(ref Ps2GeomGsContext context, byte[] data, int start, int end)
+    internal static Ps2GeomReflectionLane? Apply(ref Ps2GeomGsContext context, byte[] data, int start, int end)
     {
         context.DrawPrimTemplate = null;
         context.DrawDispatch = null;
@@ -16,7 +16,7 @@ internal static class Ps2GeomDrawTag
         context.InvalidatesPrim = false;
         if (start < 0 || end < start || end > data.Length)
         {
-            return;
+            return null;
         }
 
         Candidate? candidate = null;
@@ -29,19 +29,26 @@ internal static class Ps2GeomDrawTag
         var preserved = true;
         var uncertain = false;
         var unknownDispatch = false;
+        var usesOriginalContext = true;
         bool? singleSided = null;
+        Ps2GeomReflectionLane? reflectionLane = null;
         for (var offset = start; offset <= end - 4;)
         {
             var next = Ps2GeomVifVertexDecoder.VifNextCode(data, offset, end);
             if (next <= offset || next > end)
             {
                 // A partial range must not publish state borrowed from the next packet.
-                return;
+                return null;
             }
             var command = data[offset + 3] & 0x7F;
             var count = data[offset + 2];
             var immediate = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset));
-            if (command == 0x01)
+            if (command is 0x04 or 0x30)
+            {
+                // An in-packet ITOP or STROW replaces the runtime dispatch context or position row.
+                usesOriginalContext = false;
+            }
+            else if (command == 0x01)
             {
                 cycle = immediate;
             }
@@ -60,6 +67,10 @@ internal static class Ps2GeomDrawTag
                         template = draw.Prim;
                         dispatch = draw.Dispatch;
                         singleSided = draw.Dispatch == 60 ? draw.SingleSided : null;
+                        if (draw.ReflectionOffset is { } offsetOfNormals && !draw.RepeatedLane && draw.SignedPositions16)
+                        {
+                            reflectionLane = new Ps2GeomReflectionLane(offsetOfNormals, draw.Count);
+                        }
                     }
                     else
                     {
@@ -100,7 +111,18 @@ internal static class Ps2GeomDrawTag
                 if (cycle == (0x100 | pending.Registers) && (immediate & 0x8000) != 0 &&
                     count == pending.Count && IsLane(command, lane, mode, pending))
                 {
-                    pending.Lanes |= 1 << (lane - 1);
+                    var bit = 1 << (lane - 1);
+                    pending.RepeatedLane |= (pending.Lanes & bit) != 0;
+                    pending.Lanes |= bit;
+                    // Slot 62 consumes a signed, unmasked V3_16 normal in its ST lane (ITOF15).
+                    if (pending.Dispatch == 62 && lane == 1 && command == 0x69 && (immediate & 0x4000) == 0)
+                    {
+                        pending.ReflectionOffset = offset + 4;
+                    }
+                    if (lane == pending.Registers)
+                    {
+                        pending.SignedPositions16 = command == 0x6D && (immediate & 0x4000) == 0;
+                    }
                     candidate = pending;
                 }
                 else
@@ -113,7 +135,7 @@ internal static class Ps2GeomDrawTag
         }
         if (draws == 0)
         {
-            return;
+            return null;
         }
 
         // An ordinary draw overwrites the previous effective value through runtime-dependent VU code.
@@ -129,6 +151,7 @@ internal static class Ps2GeomDrawTag
         {
             Ps2GeomGsSource.Apply(ref context, 0, prim);
         }
+        return draws == 1 && context.DrawDispatch == 62 && usesOriginalContext ? reflectionLane : null;
     }
 
     private static bool TryRead(ReadOnlySpan<byte> tag, ushort immediate, int cycle, out Candidate candidate,
@@ -212,6 +235,9 @@ internal static class Ps2GeomDrawTag
         internal int Count;
         internal int Dispatch;
         internal int Lanes;
+        internal int? ReflectionOffset;
+        internal bool RepeatedLane;
+        internal bool SignedPositions16;
         internal ulong Prim;
         internal bool SingleSided;
     }

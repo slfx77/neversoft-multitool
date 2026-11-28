@@ -2,6 +2,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 
 internal readonly record struct Ps2GeomGsContextScan(Ps2GeomGsContext Context, GsRegisterMask Present)
 {
+    internal Ps2GeomReflectionLane? ReflectionLane { get; init; }
+
     public bool HasRegisters => Present != GsRegisterMask.None || Context.InvalidatesPrim;
 
     public Ps2GeomGsContext MergeWith(Ps2GeomGsContext inherited)

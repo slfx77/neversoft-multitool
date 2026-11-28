@@ -87,6 +87,7 @@ internal sealed class ThawWorldzonePerspective
         var vertices = draw.Vertices.Span;
         // SetupAsSky applies this basis scale after decoding the VU's fixed-point coordinates.
         var basisScale = _skyProjection ? RetailSkyBasisScale : 1f;
+        var reflection = ThawWorldzoneReflection.For(draw, _eye, _right, _up, -_forward);
         var scratch = ArrayPool<ClipVertex>.Shared.Rent(vertices.Length);
         try
         {
@@ -97,7 +98,7 @@ internal sealed class ThawWorldzonePerspective
                 var offset = (placement.Position(source, i) / coordinateScale - _eye) * basisScale;
                 scratch[i] = new ClipVertex(new Vector3(Vector3.Dot(offset, _right) / _tanX,
                     Vector3.Dot(offset, _up) / _tanY, Vector3.Dot(offset, _forward)),
-                    new Vector2(source.U, source.V), tint.Apply(color));
+                    reflection?.Coordinates(source.Position, i) ?? new Vector2(source.U, source.V), tint.Apply(color));
             }
             var indices = draw.Indices.Span;
             var singleSided = !_skyProjection && ThawWorldzoneKickCulling.IsEligible(draw);
