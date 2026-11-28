@@ -60,7 +60,7 @@ internal static class QbTokenizer
     ///     (inline struct) with the file's byte order and info encoding.
     /// </summary>
     internal static List<QbToken> Tokenize(
-        byte[] data, bool bigEndian, (bool BigEndian, bool NewEncoding)? inlineStructs,
+        byte[] data, bool bigEndian, (bool BigEndian, bool NewEncoding, bool Ps3WideStrings)? inlineStructs,
         QbDialect dialect = QbDialect.Standard)
     {
         var input = new QbTokenInput(data);
@@ -74,7 +74,7 @@ internal static class QbTokenizer
     /// <param name="dialect">The asset owner's classic QB dialect. Sectioned scripts always use the standard layout.</param>
     /// <returns>The original token sequence, including its truncation and resynchronization behavior.</returns>
     internal static List<QbToken> Tokenize(
-        ref QbTokenInput data, bool bigEndian, (bool BigEndian, bool NewEncoding)? inlineStructs, QbDialect dialect)
+        ref QbTokenInput data, bool bigEndian, (bool BigEndian, bool NewEncoding, bool Ps3WideStrings)? inlineStructs, QbDialect dialect)
     {
         var tokens = new List<QbToken>();
         var pos = 0;
@@ -92,7 +92,7 @@ internal static class QbTokenizer
                 }
 
                 pos = QbSectionParser.EmitInlineStruct(
-                    data.OriginalBytes, pos + 1, structContext.BigEndian, structContext.NewEncoding, tokens);
+                    data.OriginalBytes, pos + 1, structContext.BigEndian, structContext.NewEncoding, tokens, structContext.Ps3WideStrings);
                 continue;
             }
 

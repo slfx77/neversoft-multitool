@@ -66,7 +66,7 @@ public sealed class QbFile
     internal static QbFile Parse(byte[] data, string fileName, QbDialect dialect)
     {
         if (QbSectionParser.IsSectionedQb(data))
-            return FromTokens(QbSectionParser.ParseToTokens(data), fileName);
+            return FromTokens(QbSectionParser.ParseToTokens(new BorrowedBinaryReader(data), fileName), fileName);
         return FromTokens(QbTokenizer.Tokenize(data, false, null, dialect), fileName, dialect);
     }
 
@@ -151,7 +151,7 @@ public sealed class QbFile
         reader.CheckCancellation();
         try
         {
-            var tokens = QbSectionParser.ParseToTokens(reader);
+            var tokens = QbSectionParser.ParseToTokens(reader, fileName);
             reader.CheckCancellation();
             var parsed = FromTokens(tokens, fileName);
             reader.CheckCancellation();
@@ -193,7 +193,7 @@ public sealed class QbFile
             throw new InvalidDataException("Legacy fast-branch parsing does not accept sectioned QB files");
         }
 
-        return FromTokens(QbTokenizer.Tokenize(data, false, (false, false)), fileName);
+        return FromTokens(QbTokenizer.Tokenize(data, false, (false, false, false)), fileName);
     }
 
     private static QbFile FromTokens(List<QbToken> tokens, string fileName, QbDialect dialect = QbDialect.Standard)
@@ -217,9 +217,9 @@ public sealed class QbFile
     ///     bytecode), but token 0x4A embeds sectioned structs in the FILE's byte order
     ///     and info encoding, so that context is threaded through separately.
     /// </summary>
-    internal static List<QbToken> TokenizeScriptBody(byte[] body, bool structsBigEndian, bool newEncoding)
+    internal static List<QbToken> TokenizeScriptBody(byte[] body, bool structsBigEndian, bool newEncoding, bool ps3WideStrings = false)
     {
-        return QbTokenizer.Tokenize(body, false, (structsBigEndian, newEncoding));
+        return QbTokenizer.Tokenize(body, false, (structsBigEndian, newEncoding, ps3WideStrings));
     }
 
     /// <summary>
