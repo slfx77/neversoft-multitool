@@ -35,8 +35,7 @@ internal sealed record PspRemixLevelObjectsSource(string LevelName, bool IsNetwo
                 System.Diagnostics.Debug.WriteLine($"Unable to load PSP startup objects from {source.NodeQb.EntryName}: {ex.Message}");
             }
         }
-        var project8 = PspProject8LevelObjectsSource.ReadPlacements(level, composition, token);
-        return PspLevelSceneSources.ParseWithStartupObjects(data, project8);
+        return PspLevelFile.Parse(data);
     }
 
     /// <summary>Requires the original Remix load script to select this unique park in its own levels.qb.</summary>

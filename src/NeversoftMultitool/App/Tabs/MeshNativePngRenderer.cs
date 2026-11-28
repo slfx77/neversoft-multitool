@@ -115,6 +115,13 @@ internal static class MeshNativePngRenderer
         MeshNativePngCaptureSource source, int size, float? azimuth, float elevation, bool objectReview,
         CancellationToken cancellationToken)
     {
+        // The PSP display is 480 by 272. Only the automatic inspection view uses the selected indoor restart.
+        var height = Math.Max(1, (int)Math.Round(size * (272d / 480d)));
+        if (!objectReview && azimuth is null && source.Project8Park?.OpeningCamera((float)size / height, elevation) is { } inside)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return [(new RenderView("", 0, elevation), new MeshNativePngCapturePlanResult(size, height, inside))];
+        }
         const long workspaceBudget = 256L * 1024 * 1024;
         var evaluator = CreatePoseEvaluator(source, cancellationToken);
         var pose = evaluator.CreateWorkspace(source.SceneIndex, workspaceBudget, cancellationToken);
@@ -137,7 +144,8 @@ internal static class MeshNativePngRenderer
         {
             var view = views[index];
             plans[index] = (view, MeshNativePngCapturePlan.Create(pose, presentation, size,
-                view.Azimuth, view.Elevation, cancellationToken, bodyFocus: bodyFocus, parkFocus: source.ParkFocus));
+                view.Azimuth, view.Elevation, cancellationToken, bodyFocus: bodyFocus, parkFocus: source.ParkFocus,
+                clipBeforePark: source.Document.SourceFormat == PspProject8ParkFocus.SourceFormat));
         }
         return plans;
     }

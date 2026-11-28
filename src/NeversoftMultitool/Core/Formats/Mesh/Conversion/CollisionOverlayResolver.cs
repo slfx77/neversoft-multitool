@@ -1433,8 +1433,15 @@ internal static partial class CollisionOverlayResolver
         XbxScene.XbxScene levelScene,
         CancellationToken cancellationToken,
         out string? companionName,
-        out ColScene? collision)
+        out ColScene? collision) =>
+        TrySelectProject8PspPackageCollision(packageData, packageName, levelScene, cancellationToken,
+            out companionName, out collision, out _);
+
+    internal static bool TrySelectProject8PspPackageCollision(byte[] packageData, string packageName,
+        XbxScene.XbxScene levelScene, CancellationToken cancellationToken, out string? companionName,
+        out ColScene? collision, out Slfx77.Multitool.Core.Presentation.Bounds3? bounds)
     {
+        bounds = null;
         companionName = null;
         collision = null;
         ArgumentNullException.ThrowIfNull(packageData);
@@ -1520,6 +1527,7 @@ internal static partial class CollisionOverlayResolver
             cancellationToken.ThrowIfCancellationRequested();
             companionName = $"{packageName}::{match.Entry.Name}";
             collision = match.Scene;
+            bounds = new(collisionMin, collisionMax);
             return true;
         }
         catch (OperationCanceledException)

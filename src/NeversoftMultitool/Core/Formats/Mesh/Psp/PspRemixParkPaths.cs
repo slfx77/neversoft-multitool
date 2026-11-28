@@ -8,6 +8,9 @@ internal static class PspRemixParkPaths
     internal const string Menu = "scripts/game/menu/gamemenu_levelselect.qb";
     internal const string Sprites = "scripts/game/menu/sprites.qb";
     internal const string Disc = "datap.wad";
+    internal const string Project8Package = "pak/qb.pak.psp";
+    internal const string Project8Manifest = "pak/qb.pak/scripts/game/levels.qb.psp";
+    private const string Project8Menu = "pak/qb.pak/scripts/game/menu/gamemenu_levelselect.qb.psp";
 
     internal static string? FindLooseSource(string input)
     {
@@ -20,9 +23,9 @@ internal static class PspRemixParkPaths
         {
             if (Same(Path.GetFileName(path), "datap"))
             {
-                return FileSystemAssetSource.FindRelativeFile(path, Manifest);
+                return LooseOwner(path);
             }
-            return FindUnderInstall(path, "datap/" + Manifest);
+            return FindInstalledOwner(path);
         }
         if (!File.Exists(path))
         {
@@ -30,41 +33,79 @@ internal static class PspRemixParkPaths
         }
         if (UmdForBoot(path) is { } umd)
         {
-            return FindUnderInstall(umd, "datap/" + Manifest);
+            return FindInstalledOwner(umd);
         }
-        var nearest = new FileInfo(path).Directory;
-        string relative;
-        if (Same(Path.GetFileName(path), "levels.qb"))
+        if (DataForLevel(path) is { } sceneRoot)
         {
-            relative = Manifest;
+            return LooseOwner(sceneRoot);
         }
-        else if (Same(Path.GetFileName(path), "gamemenu_levelselect.qb"))
+        var relative = Path.GetFileName(path).ToLowerInvariant() switch
         {
-            relative = Menu;
-        }
-        else if (path.EndsWith(PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase) && nearest is not null)
-        {
-            relative = $"levels/{nearest.Name}/{Path.GetFileName(path)}";
-        }
-        else
+            "levels.qb" => Manifest,
+            "gamemenu_levelselect.qb" => Menu,
+            "levels.qb.psp" => Project8Manifest,
+            "gamemenu_levelselect.qb.psp" => Project8Menu,
+            "qb.pak.psp" => Project8Package,
+            _ => null
+        };
+        return relative is not null && DataForMember(path, relative) is { } root ? LooseOwner(root) : null;
+    }
+
+    private static string? FindInstalledOwner(string input)
+    {
+        var owner = FindUnderInstall(input, "datap/" + Manifest)
+            ?? FindUnderInstall(input, "datap/" + Project8Package)
+            ?? FindUnderInstall(input, "datap/" + Project8Manifest);
+        return owner is null ? null : LooseOwner(DataForManifest(owner));
+    }
+
+    private static string? LooseOwner(string root)
+    {
+        var remix = FileSystemAssetSource.FindRelativeFile(root, Manifest);
+        var project8 = FileSystemAssetSource.FindRelativeFile(root, Project8Package)
+            ?? FileSystemAssetSource.FindRelativeFile(root, Project8Manifest);
+        if (remix is not null && project8 is not null)
         {
             return null;
         }
-        var data = nearest;
-        foreach (var c in relative)
+        return remix ?? project8;
+    }
+
+    internal static string? DataForLevel(string path)
+    {
+        if (!path.EndsWith(PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase))
         {
-            if (c == '/')
+            return null;
+        }
+        var full = Path.GetFullPath(path);
+        var zone = new FileInfo(full).Directory;
+        if (zone?.Parent is not { } parent)
+        {
+            return null;
+        }
+        var directory = parent.Name.ToLowerInvariant() switch
+        {
+            "levels" or "skies" => parent.Name,
+            "worldzones" => "worlds/worldzones",
+            _ => null
+        };
+        return directory is null ? null : DataForMember(full, $"{directory}/{zone.Name}/{Path.GetFileName(full)}");
+    }
+
+    private static string? DataForMember(string full, string relative)
+    {
+        var parent = new FileInfo(full).Directory;
+        foreach (var character in relative)
+        {
+            if (character == '/')
             {
-                data = data?.Parent;
+                parent = parent?.Parent;
             }
         }
-        if (data is null || !Same(data.Name, "datap") ||
-            !string.Equals(FileSystemAssetSource.FindRelativeFile(data.FullName, relative), path,
-                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-        {
-            return null;
-        }
-        return FileSystemAssetSource.FindRelativeFile(data.FullName, Manifest);
+        return parent is not null && Same(parent.Name, "datap") &&
+            full.Equals(FileSystemAssetSource.FindRelativeFile(parent.FullName, relative),
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
+            ? parent.FullName : null;
     }
 
     internal static string? FindDisc(string input)
@@ -99,7 +140,15 @@ internal static class PspRemixParkPaths
             ? wad : null;
     }
 
-    internal static string DataForManifest(string path) => new FileInfo(path).Directory!.Parent!.Parent!.FullName;
+    internal static string DataForManifest(string path)
+    {
+        var directory = new FileInfo(path).Directory;
+        while (directory is not null && !Same(directory.Name, "datap"))
+        {
+            directory = directory.Parent;
+        }
+        return directory?.FullName ?? throw new InvalidDataException("The PSP manifest has no datap owner.");
+    }
 
     private static string? FindUnderInstall(string path, string member)
     {

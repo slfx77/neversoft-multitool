@@ -6,7 +6,7 @@ using NeversoftMultitool.Core.Formats.Qb;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Psp;
 
-/// <summary>Exact paths from one extracted datap tree or one caller-retained Remix WAD generation.</summary>
+/// <summary>Exact paths from one extracted PSP datap tree or one caller-retained WAD.</summary>
 internal sealed class PspRemixParkSources
 {
     private readonly string? _root;
@@ -16,6 +16,7 @@ internal sealed class PspRemixParkSources
     internal PspRemixParkSources(string root) => _root = root;
     internal PspRemixParkSources(ArchiveAssetBackend wad) => _wad = wad;
 
+    internal bool IsLoose => _root is not null;
     internal sealed record Scene(AssetSource Source, IReadOnlyList<ArchiveEntry> Occurrences);
 
     internal static bool IsDisc(ArchiveAssetBackend wad) => wad.Type == ArchiveAssetType.Wad &&
@@ -32,13 +33,20 @@ internal sealed class PspRemixParkSources
         {
             [] => null,
             [{ IsCompressed: false, Size: > 0 } member] => new ArchiveAssetSource(_wad, member),
-            _ => throw new InvalidDataException($"Ambiguous or unavailable Remix WAD member {relative}.")
+            _ => throw new InvalidDataException($"Ambiguous or unavailable PSP WAD member {relative}.")
         };
     }
 
-    internal Scene? FindScene(string name, bool network, CancellationToken token)
+    internal Scene? FindScene(string name, bool network, CancellationToken token,
+        PspLevelCompositionManifest.Game game = PspLevelCompositionManifest.Game.Thug2Remix, bool sky = false)
     {
-        var relative = ScenePath(name, network);
+        var directory = (game, sky) switch
+        {
+            (PspLevelCompositionManifest.Game.Thug2Remix, _) => "levels",
+            (_, true) => "skies",
+            _ => "worlds/worldzones"
+        };
+        var relative = $"{directory}/{name}/{name}{(network ? "_net" : string.Empty)}{PspLevelFile.Suffix}";
         if (_scenes.TryGetValue(relative, out var known))
         {
             return known;
@@ -96,9 +104,6 @@ internal sealed class PspRemixParkSources
         return _wad!.FileSystem.FindAllByName(basename)
             .Where(entry => entry.FullName.Replace('\\', '/').Equals(path, StringComparison.OrdinalIgnoreCase)).ToArray();
     }
-
-    internal static string ScenePath(string name, bool network) =>
-        $"levels/{name}/{name}{(network ? "_net" : string.Empty)}{PspLevelFile.Suffix}";
 
     // Retail QBs are below 100 KiB and the sprite PRE is below 90 KiB. Avoid reading an
     // arbitrary substituted WAD entry as a script or an image package.

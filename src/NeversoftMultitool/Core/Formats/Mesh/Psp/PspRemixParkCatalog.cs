@@ -4,15 +4,17 @@ using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Qb;
 using Level = NeversoftMultitool.Core.Formats.Mesh.Psp.PspLevelCompositionManifest.Entry;
 using Scene = NeversoftMultitool.Core.Formats.Mesh.Psp.PspRemixParkSources.Scene;
+using Game = NeversoftMultitool.Core.Formats.Mesh.Psp.PspLevelCompositionManifest.Game;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Psp;
 
-/// <summary>The Remix frontend's playable locations, with scene ownership from the same generation of levels.qb.</summary>
+/// <summary>The PSP frontends' playable locations, with scene ownership from the same game's level scripts.</summary>
 internal static class PspRemixParkCatalog
 {
     internal sealed record Park(int MenuIndex, string Name, string LevelStem, string StructureName, AssetSource Main,
         AssetSource? Sky, AssetSource? OuterShell, AssetSource? Artwork)
     {
+        internal Game Game { get; init; } = PspLevelCompositionManifest.Game.Thug2Remix;
         internal IReadOnlyList<ArchiveEntry> MainOccurrences { get; init; } = [];
         internal IReadOnlyList<ArchiveEntry> SkyOccurrences { get; init; } = [];
         internal IReadOnlyList<ArchiveEntry> OuterShellOccurrences { get; init; } = [];
@@ -24,14 +26,14 @@ internal static class PspRemixParkCatalog
     internal static string? FindDisc(string input) => PspRemixParkPaths.FindDisc(input);
 
     /// <summary>Opens a named selection only when each multiply placed WAD scene has one distinct content.</summary>
-    /// <remarks>Catalog listing uses only HED metadata. An explicitly opened raw occurrence remains independent.</remarks>
+    /// <remarks>Listing uses HED metadata for scene occurrences. An explicitly opened raw occurrence remains independent.</remarks>
     internal static AssetSource ResolveMain(Park park, CancellationToken token = default)
     {
         if (!PspRemixParkSources.HasIdenticalCopies(park.Main, park.MainOccurrences, token) ||
             !PspRemixParkSources.HasIdenticalCopies(park.Sky, park.SkyOccurrences, token) ||
             !PspRemixParkSources.HasIdenticalCopies(park.OuterShell, park.OuterShellOccurrences, token))
         {
-            throw new InvalidDataException($"The Remix park {park.LevelStem} has conflicting WAD scene occurrences.");
+            throw new InvalidDataException($"The PSP park {park.LevelStem} has conflicting WAD scene occurrences.");
         }
         return park.Main;
     }
@@ -72,18 +74,36 @@ internal static class PspRemixParkCatalog
 
     private static Park[] Read(PspRemixParkSources sources, bool includeNetworkComponents, CancellationToken token)
     {
-        if (sources.ReadQb(PspRemixParkPaths.Manifest, token) is not { } qb ||
-            !PspLevelCompositionManifest.TryParse(qb, PspLevelCompositionManifest.Game.Thug2Remix, out var levels, token) ||
-            sources.ReadQb(PspRemixParkPaths.Menu, token) is not { } menu)
+        var game = Identify(sources);
+        if (game is null)
+        {
+            return [];
+        }
+        QbFile? qb;
+        QbFile? menu;
+        if (game == Game.Project8)
+        {
+            (qb, menu) = PspProject8ParkPackage.ReadScripts(sources, token).GetValueOrDefault();
+        }
+        else
+        {
+            qb = sources.ReadQb(PspRemixParkPaths.Manifest, token);
+            menu = sources.ReadQb(PspRemixParkPaths.Menu, token);
+        }
+        if (qb is null || menu is null ||
+            !PspLevelCompositionManifest.TryParse(qb, game.Value, out var levels, token))
         {
             return [];
         }
         var definitions = levels.ToLookup(level => level.LoadScriptChecksum);
         var names = levels.ToLookup(level => level.LevelName, StringComparer.OrdinalIgnoreCase);
-        var signs = PspRemixParkSigns.Read(sources, token);
+        var signs = game == Game.Thug2Remix ? PspRemixParkSigns.Read(sources, token) : null;
+        var posters = game == Game.Project8 ? PspProject8ParkPackage.ReadArtwork(sources, token) : null;
         var result = new Dictionary<uint, Park>();
         var seen = new HashSet<uint>();
-        var rows = new Thps3ProQb(menu, token).RequireGlobal("level_select_menu_level_info").Elements();
+        var menuData = new Thps3ProQb(menu, token);
+        var rows = game == Game.Project8 ? PspProject8ParkMenu.Rows(menuData) :
+            menuData.RequireGlobal("level_select_menu_level_info").Elements();
         var index = 0;
         foreach (var row in rows)
         {
@@ -91,6 +111,10 @@ internal static class PspRemixParkCatalog
             var menuIndex = index++;
             try
             {
+                if (game == Game.Project8 && row.Flag("DEVKIT_ONLY"))
+                {
+                    continue;
+                }
                 var loader = row.Require("level").Key;
                 if (!seen.Add(loader))
                 {
@@ -100,19 +124,21 @@ internal static class PspRemixParkCatalog
                 var title = row.Require("text").Text;
                 if (string.IsNullOrWhiteSpace(title) || definitions[loader].Take(2).ToArray() is not [var owner] ||
                     owner.LevelName is not { } stem || names[stem].Count() != 1 ||
-                    !PspLevelCompositionManifest.TryValidateEntryLoader(qb, owner))
+                    !OwnsScene(qb, owner, game.Value))
                 {
                     continue;
                 }
-                if (sources.FindScene(stem, false, token) is not { } main ||
-                    !TryLayers(sources, owner, token, out var sky, out var shell))
+                if (sources.FindScene(stem, false, token, game.Value) is not { } main ||
+                    !TryLayers(sources, game.Value, owner, token, out var sky, out var shell))
                 {
                     continue;
                 }
-                var art = ReadSign(signs, row, token);
-                var network = includeNetworkComponents ? ReadNetwork(sources, stem, token) : null;
+                var art = game == Game.Project8 ? PspProject8ParkMenu.ReadPoster(posters, row, owner, token) :
+                    ReadSign(signs, row, token);
+                var network = includeNetworkComponents ? ReadNetwork(sources, game.Value, stem, token) : null;
                 result.Add(loader, new Park(menuIndex, title, stem, owner.StructureName, main.Source, sky?.Source, shell?.Source, art)
                 {
+                    Game = game.Value,
                     MainOccurrences = main.Occurrences,
                     SkyOccurrences = sky?.Occurrences ?? [],
                     OuterShellOccurrences = shell?.Occurrences ?? [],
@@ -142,16 +168,28 @@ internal static class PspRemixParkCatalog
         }
     }
 
-    private static Scene? ReadNetwork(PspRemixParkSources sources, string stem, CancellationToken token)
+    private static Scene? ReadNetwork(PspRemixParkSources sources, Game game, string stem, CancellationToken token)
     {
         try
         {
-            return sources.FindScene(stem, true, token);
+            return sources.FindScene(stem, true, token, game);
         }
         catch (Exception error) when (PspRemixParkSources.OptionalFailure(error))
         {
             return null;
         }
+    }
+
+    private static Game? Identify(PspRemixParkSources sources)
+    {
+        var remix = sources.FindFile(PspRemixParkPaths.Manifest) is not null;
+        var project8 = sources.FindFile(PspRemixParkPaths.Project8Package) is not null ||
+            sources.IsLoose && sources.FindFile(PspRemixParkPaths.Project8Manifest) is not null;
+        if (remix == project8)
+        {
+            return null;
+        }
+        return remix ? Game.Thug2Remix : Game.Project8;
     }
 
     /// <summary>
@@ -166,32 +204,69 @@ internal static class PspRemixParkCatalog
             return null;
         }
         var path = AssetSource.NormalizeRelativeCompanionPath(selected.Entry.FullName);
-        if (path?.Split('/') is not [var directory, var stem, var file] ||
-            !directory.Equals("levels", StringComparison.OrdinalIgnoreCase) ||
-            !selected.Backend.FileSystem.FindAllByName(file).Any(entry => ReferenceEquals(selected.Entry, entry)))
+        if (path is null || !selected.Backend.FileSystem.FindAllByName(selected.EntryName)
+                .Any(entry => ReferenceEquals(selected.Entry, entry)))
         {
             return null;
         }
-        var network = file.Equals(stem + "_net" + PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase);
-        if (!network && !file.Equals(stem + PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase))
+        return ResolveScene(new PspRemixParkSources(selected.Backend), selected, path, token);
+    }
+
+    /// <summary>Uses the original Project 8 QB package when its loose members have not been expanded.</summary>
+    internal static PspLevelSceneSources? TryResolveScene(FileSystemAssetSource selected, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var path = selected.FileSystemPath;
+        if (PspRemixParkPaths.DataForLevel(path) is not { } root)
+        {
+            return null;
+        }
+        var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
+        return ResolveScene(new PspRemixParkSources(root), selected, relative, token);
+    }
+
+    private static PspLevelSceneSources? ResolveScene(PspRemixParkSources sources, AssetSource selected,
+        string relative, CancellationToken token)
+    {
+        var parts = relative.Split('/');
+        var game = parts switch
+        {
+            [var levels, _, _] when Same(levels, "levels") => Game.Thug2Remix,
+            [var worlds, var zones, _, _] when Same(worlds, "worlds") && Same(zones, "worldzones") => Game.Project8,
+            _ => (Game?)null
+        };
+        if (game is null)
+        {
+            return null;
+        }
+        var stem = parts[^2];
+        var file = parts[^1];
+        var network = Same(file, stem + "_net" + PspLevelFile.Suffix);
+        if (!network && !Same(file, stem + PspLevelFile.Suffix))
         {
             return null;
         }
         try
         {
-            var sources = new PspRemixParkSources(selected.Backend);
-            if (sources.ReadQb(PspRemixParkPaths.Manifest, token) is not { } qb ||
-                !PspLevelCompositionManifest.TryParse(qb, PspLevelCompositionManifest.Game.Thug2Remix, out var levels, token) ||
-                levels.Where(level => string.Equals(level.LevelName, stem, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray() is not [var owner] ||
-                !PspLevelCompositionManifest.TryValidateEntryLoader(qb, owner) ||
-                !TryLayers(sources, owner, token, out var sky, out var shell) ||
+            if (Identify(sources) != game)
+            {
+                return null;
+            }
+            var qb = game == Game.Project8 ? PspProject8ParkPackage.ReadManifest(sources, token) :
+                sources.ReadQb(PspRemixParkPaths.Manifest, token);
+            if (qb is null || !PspLevelCompositionManifest.TryParse(qb, game.Value, out var levels, token) ||
+                levels.Where(level => Same(level.LevelName, stem)).Take(2).ToArray() is not [var owner] ||
+                !OwnsScene(qb, owner, game.Value) ||
+                !TryLayers(sources, game.Value, owner, token, out var sky, out var shell) ||
                 (sky is not null && !PspRemixParkSources.HasIdenticalCopies(sky.Source, sky.Occurrences, token)) ||
                 (shell is not null && !PspRemixParkSources.HasIdenticalCopies(shell.Source, shell.Occurrences, token)))
             {
                 return null;
             }
-            return new(PspLevelCompositionManifest.Game.Thug2Remix, owner.StructureName, selected,
-                sky?.Source, shell?.Source, network);
+            return new(game.Value, owner.StructureName, selected, sky?.Source, shell?.Source, network)
+            {
+                ManifestEntry = owner
+            };
         }
         catch (Exception error) when (PspRemixParkSources.OptionalFailure(error))
         {
@@ -199,11 +274,16 @@ internal static class PspRemixParkCatalog
         }
     }
 
-    private static bool TryLayers(PspRemixParkSources sources, Level owner, CancellationToken token,
+    private static bool Same(string? left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+
+    private static bool OwnsScene(QbFile qb, Level owner, Game game) =>
+        (game != Game.Project8 || owner.IsStreamingLevel == true) && PspLevelCompositionManifest.TryValidateEntryLoader(qb, owner);
+
+    private static bool TryLayers(PspRemixParkSources sources, Game game, Level owner, CancellationToken token,
         out Scene? sky, out Scene? shell)
     {
-        sky = owner.SkyName is { } skyName ? sources.FindScene(skyName, false, token) : null;
-        shell = owner.OuterShellName is { } shellName ? sources.FindScene(shellName, false, token) : null;
+        sky = owner.SkyName is { } skyName ? sources.FindScene(skyName, false, token, game, sky: true) : null;
+        shell = owner.OuterShellName is { } shellName ? sources.FindScene(shellName, false, token, game) : null;
         return (owner.SkyName is null || sky is not null) && (owner.OuterShellName is null || shell is not null);
     }
 }

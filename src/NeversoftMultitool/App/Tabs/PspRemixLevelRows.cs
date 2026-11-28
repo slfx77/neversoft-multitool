@@ -7,7 +7,7 @@ using Park = NeversoftMultitool.Core.Formats.Mesh.Psp.PspRemixParkCatalog.Park;
 
 namespace NeversoftMultitool;
 
-/// <summary>Projects Remix menu records onto their original scene occurrences before mesh decoding.</summary>
+/// <summary>Projects PSP menu records onto their original scene occurrences before mesh decoding.</summary>
 internal static class PspRemixLevelRows
 {
     private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
@@ -49,7 +49,7 @@ internal static class PspRemixLevelRows
 
     internal static ILookup<string, MeshFileEntry> LooseByData(IEnumerable<MeshFileEntry> rows) =>
         rows.Where(row => row.PspRemixPark is not null && row.Source.FileSystemPath is not null)
-            .ToLookup(row => DataForLevel(row.Source.FileSystemPath!)!, Paths);
+            .ToLookup(row => PspRemixParkPaths.DataForLevel(row.Source.FileSystemPath!)!, Paths);
 
     /// <summary>The PSP and PS2 discs share the DATAP.WAD spelling and the folder scan's single open owner.</summary>
     internal static bool AddFolderArchive(ArchiveAssetBackend backend, IEnumerable<MeshFileEntry> local,
@@ -60,7 +60,8 @@ internal static class PspRemixLevelRows
         {
             return false;
         }
-        var named = local.ToDictionary(row => row.PspRemixPark!.LevelStem, Paths);
+        var named = local.Where(row => row.PspRemixPark?.Game == parks[0].Game)
+            .ToDictionary(row => row.PspRemixPark!.LevelStem, Paths);
         var archived = new Dictionary<ArchiveEntry, MeshFileEntry>();
         foreach (var park in parks)
         {
@@ -132,18 +133,11 @@ internal static class PspRemixLevelRows
         }
     }
 
-    private static string? DataForLevel(string path)
-    {
-        var levels = new FileInfo(path).Directory?.Parent;
-        return levels?.Parent is { } data && Paths.Equals(levels.Name, "levels") && Paths.Equals(data.Name, "datap")
-            ? data.FullName : null;
-    }
-
     private static Dictionary<string, Park?> FindLoose(IEnumerable<string> files, CancellationToken token)
     {
         var found = new Dictionary<string, Park?>(Paths);
         var groups = files.Where(path => path.EndsWith(PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase))
-            .GroupBy(DataForLevel, Paths);
+            .GroupBy(PspRemixParkPaths.DataForLevel, Paths);
         foreach (var group in groups)
         {
             token.ThrowIfCancellationRequested();

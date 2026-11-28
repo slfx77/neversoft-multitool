@@ -20,10 +20,10 @@ internal static class LevelMeshCommand
         public AssetSource? Scene { get; }
         public Thug2XbxPackedParkCatalog.Park? Package { get; }
         public Thps3Ps2ParkCatalog.Asset? RenderWareScene { get; }
-        public PspRemixParkCatalog.Park? Remix { get; }
+        public PspRemixParkCatalog.Park? Psp { get; }
 
         public Park(PspRemixParkCatalog.Park park)
-            : this(park.Name, park.LevelStem, park.Main.EntryName, false) => Remix = park;
+            : this(park.Name, park.LevelStem, park.Main.EntryName, false) => Psp = park;
 
         public Park(string name, string stem, AssetSource scene, bool network = false)
             : this(name, stem, scene.EntryName, network) => Scene = scene;
@@ -75,7 +75,7 @@ internal static class LevelMeshCommand
         try
         {
             var path = Path.GetFullPath(input);
-            if (TryRunRemix(path, name, options, invocation, token))
+            if (TryRunPsp(path, name, options, invocation, token))
             {
                 return 0;
             }
@@ -129,13 +129,13 @@ internal static class LevelMeshCommand
             .OrderBy(item => item.MenuIndex).ThenBy(item => item.Park.Network).Select(item => item.Park).ToArray();
     }
 
-    private static bool TryRunRemix(string path, string? name, ExportOptions options,
+    private static bool TryRunPsp(string path, string? name, ExportOptions options,
         InvocationConfiguration invocation, CancellationToken token)
     {
         ArchiveAssetBackend? archive = null;
         try
         {
-            var parks = FindRemixParks(path, token, out archive);
+            var parks = FindPspParks(path, token, out archive);
             if (parks.Length == 0)
             {
                 return false;
@@ -156,10 +156,21 @@ internal static class LevelMeshCommand
     }
 
     /// <summary>Returns the common export/render menu. The caller owns the original WAD, including on failed discovery.</summary>
-    internal static Park[] FindRemixParks(string path, CancellationToken token, out ArchiveAssetBackend? archive)
+    internal static Park[] FindPspParks(string path, CancellationToken token, out ArchiveAssetBackend? archive)
     {
         archive = null;
         var loose = PspRemixParkCatalog.ReadLoose(path, token);
+        if (loose.Count > 0 && File.Exists(path) && path.EndsWith(PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase))
+        {
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var selected = Path.GetFullPath(path);
+            var matches = loose.Where(row => selected.Equals(row.Main.FileSystemPath, comparison)).ToArray();
+            if (matches.Length == 0)
+            {
+                throw new InvalidDataException(CliHelp.Get("CLI.MeshLevel.SceneRequiresMain"));
+            }
+            return matches.Select(row => new Park(row)).ToArray();
+        }
         IReadOnlyList<PspRemixParkCatalog.Park> packed = [];
         if (PspRemixParkCatalog.FindDisc(path) is { } disc)
         {
@@ -177,7 +188,8 @@ internal static class LevelMeshCommand
                 token.ThrowIfCancellationRequested();
             }
         }
-        return loose.Concat(packed).DistinctBy(row => row.LevelStem, StringComparer.OrdinalIgnoreCase)
+        return loose.Concat(packed).GroupBy(row => row.Game)
+            .SelectMany(game => game.DistinctBy(row => row.LevelStem, StringComparer.OrdinalIgnoreCase))
             .OrderBy(row => row.MenuIndex).Select(row => new Park(row)).ToArray();
     }
 
@@ -301,7 +313,7 @@ internal static class LevelMeshCommand
         ArchiveAssetBackend? nested = null;
         try
         {
-            var scene = park.Remix is { } remix ? PspRemixParkCatalog.ResolveMain(remix, token) : park.Scene;
+            var scene = park.Psp is { } psp ? PspRemixParkCatalog.ResolveMain(psp, token) : park.Scene;
             if (park.Package is { } package)
             {
                 backend = ArchiveAssetBackend.TryOpen(package.ScenePackagePath);

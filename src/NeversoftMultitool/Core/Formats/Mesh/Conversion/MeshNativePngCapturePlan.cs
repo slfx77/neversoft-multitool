@@ -19,7 +19,8 @@ internal static class MeshNativePngCapturePlan
     /// <param name="frameCount">The number of sampled poses sharing this camera. The opening pose is already current.</param>
     /// <param name="sampleFrame">Updates both workspaces in place for each subsequent frame of an animation.</param>
     /// <param name="bodyFocus">Optional single-pose subject for the automatic skater view. All geometry still contributes depth.</param>
-    /// <param name="parkFocus">Optional world-space course bounds for fitting the requested view. All non-sky geometry contributes depth.</param>
+    /// <param name="parkFocus">Optional course bounds for fitting the view.</param>
+    /// <param name="clipBeforePark">Starts the orthographic view just before the course, inside enclosing world geometry.</param>
     /// <returns>A tight camera/canvas, or null when no referenced geometry exists or both spans are below 0.001.</returns>
     /// <exception cref="ArgumentException">An argument is null or an angle/size is invalid.</exception>
     /// <exception cref="InvalidOperationException">The pose or presentation is unmatched, unpublished, stale or changes during measurement.</exception>
@@ -32,7 +33,7 @@ internal static class MeshNativePngCapturePlan
     internal static MeshNativePngCapturePlanResult? Create(ScenePoseWorkspace pose,
         ScenePresentationWorkspace presentation, int longEdge, float azimuthDegrees, float elevationDegrees,
         CancellationToken cancellationToken = default, int frameCount = 1, Action<int>? sampleFrame = null,
-        PsxSkaterBodyFocus? bodyFocus = null, Bounds3? parkFocus = null)
+        PsxSkaterBodyFocus? bodyFocus = null, Bounds3? parkFocus = null, bool clipBeforePark = false)
     {
         ArgumentNullException.ThrowIfNull(pose);
         ArgumentNullException.ThrowIfNull(presentation);
@@ -129,10 +130,25 @@ internal static class MeshNativePngCapturePlan
             throw new ArithmeticException("The native PNG camera cannot place all indexed geometry in front of its eye.");
         }
         var far = Math.Max(1d, -(double)viewed.Minimum.Z) * 1.01;
+        var near = 0d;
+        if (clipBeforePark && parkFocus != null)
+        {
+            // Some GE main scenes enclose the entire playable park in a world-space backdrop.
+            // Start this orthographic view just before the nearest corner of the collision bounds.
+            // Geometry behind the course and the separately projected camera-relative sky stay visible.
+            var front = new Vector3(outward.X >= 0 ? parkFocus.Maximum.X : parkFocus.Minimum.X,
+                outward.Y >= 0 ? parkFocus.Maximum.Y : parkFocus.Minimum.Y,
+                outward.Z >= 0 ? parkFocus.Maximum.Z : parkFocus.Minimum.Z);
+            var distance = -Vector3.Transform(front, provisional.View).Z - 1d;
+            if (distance > 0 && distance < far)
+            {
+                near = distance;
+            }
+        }
         var camera = new CameraFrame(cameraPose,
-            CameraLens.AuthoredOrthographic(horizontalHalfExtent, verticalHalfExtent, 0, far), (float)width / height);
+            CameraLens.AuthoredOrthographic(horizontalHalfExtent, verticalHalfExtent, near, far), (float)width / height);
         var clipped = InCameraSpace(camera.ViewProjection);
-        if (clipped.Minimum.Z < 0 || clipped.Maximum.Z > 1)
+        if ((near == 0 && clipped.Minimum.Z < 0) || clipped.Maximum.Z > 1)
         {
             throw new ArithmeticException("The native PNG clipping interval cannot retain all indexed geometry.");
         }

@@ -18,6 +18,7 @@ internal static class PspLevelCompositionManifest
     private static readonly uint SkyKey = QbChecksum.HashLower("sky");
     private static readonly uint OuterShellKey = QbChecksum.HashLower("outer_shell");
     private static readonly uint IsStreamingLevelKey = QbChecksum.HashLower("is_streaming_level");
+    private static readonly uint LoadingScreenKey = QbChecksum.HashLower("loading_screen_default");
     private static readonly uint LoadLevelKey = QbChecksum.HashLower("load_level");
     private static readonly uint LoadSceneKey = QbChecksum.HashLower("loadscene");
     private static readonly uint SceneKey = QbChecksum.HashLower("scene");
@@ -302,6 +303,8 @@ internal static class PspLevelCompositionManifest
         string? level = null;
         string? sky = null;
         string? shell = null;
+        string? loadingScreen = null;
+        var hasLoadingScreen = false;
         bool? isStreamingLevel = null;
         var stack = new Stack<QbTokenType>();
         stack.Push(QbTokenType.EndStruct);
@@ -352,6 +355,7 @@ internal static class PspLevelCompositionManifest
                 var key when key == SkyKey => 4,
                 var key when key == OuterShellKey => 5,
                 var key when key == IsStreamingLevelKey => 6,
+                var key when key == LoadingScreenKey && game == Game.Project8 => 7,
                 _ => 0
             };
             if (target == 0 || index + 2 >= end || qb.Tokens[index + 1].Type != QbTokenType.Equals)
@@ -408,6 +412,11 @@ internal static class PspLevelCompositionManifest
 
                     isStreamingLevel = value.IntValue == 1;
                     break;
+                case 7:
+                    // Missing or ambiguous artwork does not invalidate the level's scene ownership.
+                    loadingScreen = !hasLoadingScreen && TryReadAssetName(qb, value, out var image) ? image : null;
+                    hasLoadingScreen = true;
+                    break;
             }
         }
 
@@ -444,7 +453,10 @@ internal static class PspLevelCompositionManifest
             sky,
             shell,
             isStreamingLevel,
-            isEditorAlternative);
+            isEditorAlternative)
+        {
+            LoadingScreen = loadingScreen
+        };
         return EntryReadResult.Valid;
     }
 
@@ -932,7 +944,10 @@ internal static class PspLevelCompositionManifest
         string? SkyName,
         string? OuterShellName,
         bool? IsStreamingLevel,
-        bool IsEditorAlternative);
+        bool IsEditorAlternative)
+    {
+        internal string? LoadingScreen { get; init; }
+    }
 
     internal sealed record Resolved(
         Game Game,

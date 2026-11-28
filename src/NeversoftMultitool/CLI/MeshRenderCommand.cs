@@ -192,8 +192,8 @@ public static class MeshRenderCommand
         var isNds = extension.Equals(".nds", StringComparison.OrdinalIgnoreCase);
         var selectsPark = options.LevelName is not null && !IsLevelCartridge(options.Input);
         var existingPark = selectsPark && NamedParkRenderInput.IsCandidate(options.Input);
-        var remixPark = selectsPark && !existingPark && NamedParkRenderInput.IsRemixCandidate(options.Input);
-        var isNamedPark = existingPark || remixPark;
+        var pspPark = selectsPark && !existingPark && NamedParkRenderInput.IsPspCandidate(options.Input);
+        var isNamedPark = existingPark || pspPark;
         if (options.LevelName is null && options.EntryPath is null && options.SkaterId is null)
         {
             if (NamedParkRenderInput.IsScenePackage(options.Input) || NamedParkRenderInput.IsThps4Scene(options.Input))
@@ -211,7 +211,7 @@ public static class MeshRenderCommand
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.SelectPark"), nameof(options));
             }
         }
-        if (!options.IncludeLevelObjects && (options.LevelName is null || !isNds && !remixPark))
+        if (!options.IncludeLevelObjects && (options.LevelName is null || !isNds && !pspPark))
         {
             throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.LevelObjectsNeedLevel"), nameof(options));
         }

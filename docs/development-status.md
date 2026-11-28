@@ -156,6 +156,10 @@ This covers ordinary Remix props that the level script creates at startup. Scrip
 
 ## Project 8 PSP parks
 
+Open the game folder or `PSP_GAME/USRDIR/datap.wad` in **Levels** to browse the eight career parks and seven classic parks from the retail level selector. The gallery uses the game's level-select poster when present and the park's own loading picture when its poster is unavailable. Both PSP retail revisions use these menus.
+
+`mesh level "<game folder>"` lists the parks in menu order. Use `mesh level "<datap.wad>" Chicago --format glb -o "<output>"` to export Chicago with its sky, or `mesh-render "<datap.wad>" --level Chicago -o "<output>"` for a Windows PNG. Chicago's default inspection view looks across the warehouse from the original player-one restart at NMT's walk eye height. An explicit azimuth selects an orbit view. Training has no authored sky. The game marks Marseilles as a developer-only menu entry. Its scene file remains available directly.
+
 In **Levels**, open Marseilles (`z_ms.psp_level`) and toggle **Include Level Objects** to show or hide its original startup object. The park's node script places the object at its initial position. Its 106 triangles use two materials from the park. The network variant (`z_ms_net.psp_level`) uses the same starting placement. The terrain and sky come from the original `datap.wad` or its extracted files. The later rotation triggered during play remains open.
 
 ## Game Boy Advance maps
