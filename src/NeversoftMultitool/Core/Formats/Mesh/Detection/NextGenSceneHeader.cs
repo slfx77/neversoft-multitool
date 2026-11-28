@@ -41,7 +41,7 @@ internal static class NextGenSceneHeader
         return TryReadMarker(record, marker, length, out _);
     }
 
-    private static bool TryFindMarker(ReadOnlySpan<byte> header, long length, out long marker)
+    internal static bool TryFindMarker(ReadOnlySpan<byte> header, long length, out long marker)
     {
         marker = 0;
         if (length < 0x40 || header.Length < HeaderSize)

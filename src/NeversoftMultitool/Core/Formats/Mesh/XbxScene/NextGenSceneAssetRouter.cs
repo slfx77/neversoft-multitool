@@ -10,6 +10,18 @@ namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 /// </summary>
 internal static class NextGenSceneAssetRouter
 {
+    internal static NextGenSceneAssetRoute? TryParse(
+        string fileName, byte[] data, AssetSource source, bool loadParkTextures = false,
+        CancellationToken cancellationToken = default)
+    {
+        if (NextGenSceneFile.IsNextGenScene(data))
+        {
+            return Parse(fileName, data, source, loadParkTextures, cancellationToken);
+        }
+        var skin = P8XenDeflatedSkin.TryParse(fileName, data, cancellationToken);
+        return skin is null ? null : new NextGenSceneAssetRoute(skin, "Xbox 360 (Project 8)", false, true, false);
+    }
+
     /// <summary>
     ///     Production AssetSource route. PS3 VRAM is an authored sibling, so an
     ///     archive source must resolve it in the selected entry's exact directory

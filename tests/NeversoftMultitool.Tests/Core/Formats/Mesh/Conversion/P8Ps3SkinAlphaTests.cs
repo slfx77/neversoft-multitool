@@ -77,7 +77,7 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
         Assert.Empty(Assert.Single(document.Materials).NativeMetadata.OfType<P8Ps3SkinAlphaMetadata>());
         Assert.All(Assert.Single(Assert.Single(document.Meshes).Primitives).Vertices,
             vertex => Assert.Equal(.375f, vertex.Color.W));
-        Assert.False(P8Ps3SkinSceneAdapter.TryAdapt(document, "missing.skin.ps3", out _, out _,
+        Assert.False(P8SkinSceneAdapter.TryAdapt(document, "missing.skin.ps3", out _, out _,
             TestContext.Current.CancellationToken));
     }
 
@@ -213,7 +213,7 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
 
     private static SharedDocument Adapt(SourceDocument source)
     {
-        Assert.True(P8Ps3SkinSceneAdapter.TryAdapt(source, "original.skin.ps3", out var scene, out var reason,
+        Assert.True(P8SkinSceneAdapter.TryAdapt(source, "original.skin.ps3", out var scene, out var reason,
             TestContext.Current.CancellationToken), reason);
         Assert.NotNull(scene);
         return scene;

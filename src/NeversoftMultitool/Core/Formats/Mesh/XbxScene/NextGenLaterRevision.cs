@@ -73,7 +73,9 @@ internal static class NextGenLaterRevision
             throw new InvalidDataException("Later native skin has no exact stated sMesh table");
         }
 
-        var sourceMaterials = profile == XbxNativeSkinProfile.LaterPs3 ? NextGenPs3Materials.ReadOptional(data) : null;
+        var sourceMaterials = profile == XbxNativeSkinProfile.LaterPs3
+            ? NextGenPs3Materials.ReadOptional(data)
+            : NextGenXenMaterials.ReadOptional(data);
         var materials = new Dictionary<uint, XbxMaterial>();
         var meshes = new XbxMesh[meshCount];
         for (var i = 0; i < meshCount; i++)

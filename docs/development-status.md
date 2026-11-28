@@ -1,6 +1,6 @@
 # Development status (unreleased)
 
-## Project 8 PS3 and American Wasteland Xbox 360 skaters
+## Project 8 skaters and the American Wasteland Xbox 360 roster
 
 Opening a Project 8 PS3 skin uses its matching geometry and texture files. For Tony, keep `pro_hawk.skin.ps3`, `pro_hawk.skiv.ps3`, `pro_hawk.tex.ps3` and `pro_hawk.tvx.ps3` together. Use `mesh pro_hawk.skin.ps3 --format blend -o out` for a static Blender model. The ordinary mesh and skinned-animation exports use the diffuse texture and color declared by each supported skin shader. The original normal maps, specular response and character customization layers still need shader support. The default PS3 SkinShader takes alpha from the diffuse texture. Nyjah’s hair discards samples below 20/255 and Bob Burnquist’s glasses use straight-alpha blending. The editable Blender shader also handles the ten `pro_adams` draws that test alpha before blending. The stock native preview and standard glTF viewers blend those ten draws without the additional cutoff. NMT preserves their original cutoff in the exported material metadata.
 
@@ -15,6 +15,12 @@ NeversoftMultitool generate-actor-thumbnails "<PS3 install>" -o portraits
 ```
 
 The last two commands render PNGs on Windows. The portrait command produced all 17 portraits from the retail install. Both model exports read the original skater through NMT’s internal model document. Blender reopened Tony with 101 bones, his standing action and six distinct packed source textures connected to materials. The Ubuntu GLB export retained the same rig, action, six images and 7,828 triangles.
+
+On Project 8 Xbox 360, open `DATA/COMPRESSED/MODELS/SKATER_PRO/pro_hawk.skin.xen` beside `pro_hawk.tex.xen`. The mesh and SKA commands read the compressed original directly. The same model in `cas_shared.pak.xen` uses its sibling `Pro_Hawk.stex.xen`. NMT reads the original Xbox 360 character shader's diffuse sampler and color. Tony has six distinct diffuse images across thirteen draws. Xbox 360 alpha, normal maps and specular response still need their original shader behavior. The following command exports Tony in a standing pose when run from `DATA/COMPRESSED` with the expanded packages present.
+
+```powershell
+NeversoftMultitool ska PAK/perm_anims.pak/PedM_Idle00_xx.ska.xen --skin MODELS/SKATER_PRO/pro_hawk.skin.xen --ske ZONES/global.pak/0059B561.ske.xen --animation-ske ZONES/global.pak/human.ske.xen --format blend -o out
+```
 
 American Wasteland on Xbox 360 selects `pro_Hawk` and `Pro_hawk_Head` for playable Tony. The skateshop script uses `Pro_Idle01` as one of its standing poses. The separate `skater_hawk` on the same disc carries the Underground 2 outfit. Its 3,463 triangle surfaces and all 20 texture IDs match the original Xbox Underground 2 model. A search of the shipped QB and SQB scripts found references to the playable body and head and none to `skater_hawk`. Its use outside those scripts is unconfirmed.
 

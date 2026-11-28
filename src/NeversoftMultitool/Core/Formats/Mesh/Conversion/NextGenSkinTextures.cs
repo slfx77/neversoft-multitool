@@ -28,13 +28,7 @@ internal static class NextGenSkinTextures
         var dictionaryName = name[..^suffix.Length] + (inPackage ? ".tex.stex.ps3" : ".tex.ps3");
         try
         {
-            AssetSource? dictionary = source switch
-            {
-                FileSystemAssetSource file when file.TryResolveCompanionPath(dictionaryName) is { } path =>
-                    new FileSystemAssetSource(path),
-                ArchiveAssetSource archive => archive.OpenSameDirectoryCompanionSource(dictionaryName),
-                _ => null
-            };
+            var dictionary = FindSibling(source, dictionaryName);
             if (dictionary is null)
             {
                 return null;
@@ -56,6 +50,51 @@ internal static class NextGenSkinTextures
             return null;
         }
     }
+
+    internal static MeshChecksumTextureResolver? FromXenSkin(AssetSource source, string skinFileName)
+    {
+        var name = MeshCompanionResolver.ArchiveEntryBasename(skinFileName);
+        if (!name.Equals(MeshCompanionResolver.ArchiveEntryBasename(source.EntryName), StringComparison.OrdinalIgnoreCase)
+            || !MeshCompanionResolver.TryGetThawXenSkinTextureCompanionName(name, out var dictionaryName))
+        {
+            return null;
+        }
+
+        try
+        {
+            // Retail loose files use .tex.xen. A PAK can expose the same skater as
+            // either name.skin.skin.xen/name.tex.stex.xen or name.skin.xen/name.stex.xen.
+            var dictionary = FindSibling(source, dictionaryName);
+            if (!name.EndsWith(".skin.skin.xen", StringComparison.OrdinalIgnoreCase))
+            {
+                var archiveDictionary = FindSibling(source, name[..^".skin.xen".Length] + ".stex.xen");
+                if (archiveDictionary is not null && dictionary is not null)
+                {
+                    return null;
+                }
+                dictionary ??= archiveDictionary;
+            }
+            if (dictionary is null)
+            {
+                return null;
+            }
+            var bytes = dictionary.ReadBytes();
+            return NextGenTexFile.TryProbe(bytes, out var isPs3, out _) && !isPs3
+                ? FromDecoded(NextGenTexFile.Parse(bytes)) : null;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+                                       or ArgumentException or NotSupportedException or OverflowException)
+        {
+            return null;
+        }
+    }
+
+    private static AssetSource? FindSibling(AssetSource source, string name) => source switch
+    {
+        FileSystemAssetSource file when file.TryResolveCompanionPath(name) is { } path => new FileSystemAssetSource(path),
+        ArchiveAssetSource archive => archive.OpenSameDirectoryCompanionSource(name),
+        _ => null
+    };
 
     internal static MeshChecksumTextureResolver FromPark(P8Ps3ParkSource park, CancellationToken token)
     {

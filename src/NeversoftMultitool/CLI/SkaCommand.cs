@@ -183,13 +183,10 @@ public static class SkaCommand
         if (!isSelectedXbxSkin && skinPath != null && skeleton != null)
         {
             var skinData = File.ReadAllBytes(skinPath);
-            NextGenSceneAssetRoute? nextGenRoute = null;
-            if (NextGenSceneFile.IsNextGenScene(skinData))
+            var nextGenRoute = NextGenSceneAssetRouter.TryParse(Path.GetFileName(skinPath), skinData,
+                new FileSystemAssetSource(skinPath), cancellationToken: cancellationToken);
+            if (nextGenRoute != null)
             {
-                nextGenRoute = NextGenSceneAssetRouter.Parse(
-                    Path.GetFileName(skinPath),
-                    skinData,
-                    new FileSystemAssetSource(skinPath));
                 isThawXenSkin = nextGenRoute.IsExactThawXenSkin;
                 isLaterXenSkin = nextGenRoute.IsExactLaterXenSkin;
                 isLaterPs3Skin = nextGenRoute.IsExactLaterPs3Skin;
