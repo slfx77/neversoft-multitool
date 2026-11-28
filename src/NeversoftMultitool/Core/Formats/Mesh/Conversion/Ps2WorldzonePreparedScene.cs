@@ -3,6 +3,7 @@ using NeversoftMultitool.Core.Formats.GsDump;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
+using NeversoftMultitool.Core.Formats.Texture.Ps2Scene;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -17,7 +18,7 @@ internal readonly record struct Ps2WorldzoneDrawId(string MdlName, int LeafIndex
 
 /// <summary>One retained original strip and its placement, with no normalized or synthetic material.</summary>
 /// <param name="Id">Original PAK offset name, leaf and placement ordinals.</param>
-/// <param name="DrawOrdinal">Deterministic contiguous emission ordinal within this preparation.</param>
+/// <param name="DrawOrdinal">Original contiguous emission ordinal, retained after qualified group scheduling.</param>
 /// <param name="RenderOrder">Existing compatibility ordering hint, not proof of runtime submission order.</param>
 /// <param name="Vertices">Decoded source positions, byte RGBA, normals and UVs. The existing decoder
 /// marks an independent batch's first vertex as ADC; indices preserve those boundaries separately.</param>
@@ -35,4 +36,8 @@ internal sealed record Ps2WorldzonePreparedDraw(
     Ps2WorldzoneDrawId Id, int DrawOrdinal, uint RenderOrder,
     ReadOnlyMemory<Ps2Vertex> Vertices, ReadOnlyMemory<int> Indices, Matrix4x4 Transform,
     Ps2GsRenderMetadata State, Ps2GeomTextureResolution TextureResolution, GsTexture? Texture,
-    uint NodeColour, uint NodeFlags, Vector4 BoundingSphere, Ps2BillboardDescriptor? Billboard);
+    uint NodeColour, uint NodeFlags, Vector4 BoundingSphere, Ps2BillboardDescriptor? Billboard)
+{
+    /// <summary>Proven passed owner and primary slot; null keeps this draw as a source-order barrier.</summary>
+    internal ZoneTextureGroup? SubmissionGroup { get; init; }
+}

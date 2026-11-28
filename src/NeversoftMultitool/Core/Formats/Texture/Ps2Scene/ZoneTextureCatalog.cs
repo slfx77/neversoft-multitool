@@ -332,6 +332,12 @@ public sealed class ZoneTextureCatalog
         return _nativeTextures?.Resolve(resolution, texa ?? UnsetTexaDeterministicDefault);
     }
 
+    /// <summary>Uses only the selected PAK's exact resource owner, never an external texture fallback.</summary>
+    internal ZoneTextureGroup? ResolveNativeGroup(long ownerOffset, uint slot)
+    {
+        return _mainSource.IsMain ? _nativeTextures?.ResolveGroup(_mainSource.Index, ownerOffset, slot) : null;
+    }
+
     /// <summary>
     ///     TEXA-aware variant. PSMCT16/PSMCT24/paletted-with-PSMCT16-CLUT
     ///     textures get their alpha channel re-expanded based on the TEXA
@@ -712,7 +718,7 @@ public sealed class ZoneTextureCatalog
         zoneTexCount++;
         var textures = ThawZoneTexFile.DecodeAllFromFile(data);
         var headerEntries = ThawZoneTexFile.ParseHeaderEntries(data);
-        nativeTextures?.Add(data, headerEntries, source.Index, source.Label, label);
+        nativeTextures?.Add(data, headerEntries, source.Index, source.Label, label, entryOffset);
         var primaryGroupIndices = ParsePrimaryGroupIndices(data);
 
         foreach (var texture in textures)

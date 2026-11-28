@@ -44,6 +44,7 @@ internal static class Ps2WorldzoneGeometryWriter
         try
         {
             var typedEntries = PakArchive.GetTypedEntries(pakBytes);
+            nativePreparation?.SetGroupSources(typedEntries, pakBytes.LongLength);
             var isNetworkArchive =
                 Path.GetFileName(sourceName).Contains("_net.", StringComparison.OrdinalIgnoreCase);
             var qbObjectResources = Ps2WorldzoneQbObjectResolver.Resolve(
@@ -119,7 +120,7 @@ internal static class Ps2WorldzoneGeometryWriter
             var materialCache = new Dictionary<Ps2WorldzoneMaterialWriter.Ps2WorldzoneMaterialKey, int>();
             // QB-placed props are emitted AFTER every level MDL so the level
             // floor exists in the document for the spawn-seating query below.
-            var qbWork = new List<(string MdlName, Ps2GeomScene Scene,
+            var qbWork = new List<(string MdlName, long MdlOffset, Ps2GeomScene Scene,
                 Ps2Tex0ChecksumResolver? Tex0Resolver,
                 Func<ulong, uint, Ps2GeomTextureResolution>? DebugTex0Resolver,
                 List<(Vector3 Position, Quaternion Rotation)> Placements)>();
@@ -174,7 +175,8 @@ internal static class Ps2WorldzoneGeometryWriter
                         var qbPlacements = qbResource.Instances
                             .Select(static instance => (instance.Position, instance.Rotation))
                             .ToList();
-                        qbWork.Add((mdlName, geomScene, mdlTex0Resolver, mdlDebugTex0Resolver, qbPlacements));
+                        qbWork.Add((mdlName, mdlEntry.Offset, geomScene, mdlTex0Resolver, mdlDebugTex0Resolver,
+                            qbPlacements));
                     }
                     else
                     {
@@ -216,7 +218,7 @@ internal static class Ps2WorldzoneGeometryWriter
                     "world",
                     debugCollector,
                     mdlDebugTex0Resolver,
-                    GateFor, nativePreparation);
+                    GateFor, nativePreparation, mdlEntry.Offset);
 
                 if (bonePlacements.Count > 0)
                 {
@@ -234,7 +236,7 @@ internal static class Ps2WorldzoneGeometryWriter
                         "local",
                         debugCollector,
                         mdlDebugTex0Resolver,
-                        GateFor, nativePreparation);
+                        GateFor, nativePreparation, mdlEntry.Offset);
                 }
                 else if (debugCollector != null)
                 {
@@ -278,7 +280,7 @@ internal static class Ps2WorldzoneGeometryWriter
                         "qb",
                         debugCollector,
                         work.DebugTex0Resolver,
-                        GateFor, nativePreparation);
+                        GateFor, nativePreparation, work.MdlOffset);
                 }
             }
 
@@ -301,11 +303,12 @@ internal static class Ps2WorldzoneGeometryWriter
         Ps2GeomDebugCollector? debugCollector = null,
         Func<ulong, uint, Ps2GeomTextureResolution>? debugTex0Resolver = null,
         Func<Ps2GeomLeaf, Ps2WorldzoneNodeGates?>? gateResolver = null,
-        Ps2WorldzoneNativePreparation? nativePreparation = null)
+        Ps2WorldzoneNativePreparation? nativePreparation = null, long? physicalMdlOffset = null)
     {
         if (nativePreparation is not null)
         {
-            nativePreparation.Append(scene, mdlName, placements, leafExclusion, debugTex0Resolver, space);
+            nativePreparation.Append(scene, mdlName, placements, leafExclusion, debugTex0Resolver, space,
+                physicalMdlOffset);
             return;
         }
         Ps2WorldzoneCompatibility.PopulatePs2WorldzoneLeaves(document, scene, mdlName, placements,

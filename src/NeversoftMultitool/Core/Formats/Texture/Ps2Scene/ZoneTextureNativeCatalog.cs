@@ -13,15 +13,41 @@ internal sealed class ZoneTextureNativeCatalog
     private readonly Lock _cacheLock = new();
 
     internal void Add(byte[] data, IReadOnlyList<ThawZoneTexFile.ZoneTexHeaderEntry> entries,
-        int sourceIndex, string source, string member)
+        int sourceIndex, string source, string member, long entryOffset = 0)
     {
-        if (!ThawZoneTexOwnerBlobDecoder.TryFindOwnerBlobHeader(data, out var header, out _, out _,
+        if (!ThawZoneTexOwnerBlobDecoder.TryFindOwnerBlobHeader(data, out var header, out var primaryCount,
+                out var secondaryCount,
                 out var baseA, out var baseB, out var dmaStart))
         {
             return;
         }
 
-        _members.Add((sourceIndex, member), new Owner(data, header, baseA, baseB, dmaStart, source, entries));
+        _members.Add((sourceIndex, member), new Owner(data, header, baseA, baseB, dmaStart, source, entries,
+            entryOffset, primaryCount, secondaryCount));
+    }
+
+    /// <summary>Resolves a passed owner and slot without consulting texture-checksum fallback rules.</summary>
+    internal ZoneTextureGroup? ResolveGroup(int source, long entryOffset, uint slot)
+    {
+        Owner? selected = null;
+        string? member = null;
+        foreach (var pair in _members)
+        {
+            if (pair.Key.Source != source || pair.Value.EntryOffset != entryOffset)
+            {
+                continue;
+            }
+            if (selected is not null)
+            {
+                return null;
+            }
+            selected = pair.Value;
+            member = pair.Key.Member;
+        }
+        return selected is not null && member is not null
+            ? ZoneTextureGroup.Read(selected.Data, selected.Header, selected.PrimaryCount,
+                selected.SecondaryCount, source, member, slot)
+            : null;
     }
 
     internal GsTexture? Resolve(Ps2GeomTextureResolution resolution, ulong texa)
@@ -114,6 +140,7 @@ internal sealed class ZoneTextureNativeCatalog
     }
 
     private sealed record Owner(byte[] Data, int Header, int BaseA, int BaseB, int DmaStart, string Source,
-        IReadOnlyList<ThawZoneTexFile.ZoneTexHeaderEntry> Entries);
+        IReadOnlyList<ThawZoneTexFile.ZoneTexHeaderEntry> Entries, long EntryOffset, int PrimaryCount,
+        int SecondaryCount);
     private sealed record NativeRecord(Owner Owner, ThawZoneTexFile.ZoneTexHeaderEntry Entry);
 }

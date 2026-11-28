@@ -1,4 +1,5 @@
 using System.Numerics;
+using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
@@ -12,8 +13,15 @@ internal sealed class Ps2WorldzoneNativePreparation(
     float coordinateScale, ZoneTextureCatalog? textures, CancellationToken cancellationToken)
 {
     private readonly List<Ps2WorldzonePreparedDraw> _draws = [];
+    private Dictionary<long, long> _groupOwners = [];
 
     internal CancellationToken CancellationToken { get; } = cancellationToken;
+
+    /// <summary>Captures resource links from the same PAK list already used by the geometry traversal.</summary>
+    internal void SetGroupSources(IReadOnlyList<(uint TypeHash, ArchiveEntry Entry)> entries, long sourceLength)
+    {
+        _groupOwners = Ps2WorldzoneGroupSources.Read(entries, sourceLength, CancellationToken);
+    }
 
     /// <summary>Prepares the selected original PAK, retaining borrowed sources only for this synchronous call.</summary>
     /// <exception cref="OperationCanceledException">Cancellation occurs before publication.</exception>
@@ -78,18 +86,21 @@ internal sealed class Ps2WorldzoneNativePreparation(
     internal Ps2WorldzonePreparedScene Complete(string sourceName, WorldzoneTimeOfDay timeOfDay)
     {
         CancellationToken.ThrowIfCancellationRequested();
-        return new Ps2WorldzonePreparedScene(sourceName, timeOfDay, coordinateScale, Array.AsReadOnly(_draws.ToArray()));
+        return new Ps2WorldzonePreparedScene(sourceName, timeOfDay, coordinateScale,
+            Array.AsReadOnly(Ps2WorldzoneGroupSchedule.Order(_draws, CancellationToken)));
     }
 
     /// <summary>Preserves every selected decoded leaf and instance, including overlapping and alpha-only passes.</summary>
     /// <remarks>No texture histogram, synthetic mask, geometry quarantine or export seating rule is applied.</remarks>
     internal void Append(Ps2GeomScene scene, string mdlName,
         List<(Vector3 Position, Quaternion Rotation)> placements, Func<Ps2GeomLeaf, string?> exclusion,
-        Func<ulong, uint, Ps2GeomTextureResolution>? resolveTexture, string space)
+        Func<ulong, uint, Ps2GeomTextureResolution>? resolveTexture, string space, long? physicalMdlOffset = null)
     {
         CancellationToken.ThrowIfCancellationRequested();
         List<(Vector3 Position, Quaternion Rotation)> instances = placements.Count == 0
             ? [(Vector3.Zero, Quaternion.Identity)] : placements;
+        long? owner = physicalMdlOffset is { } mdlOffset &&
+                      _groupOwners.TryGetValue(mdlOffset, out var ownerOffset) ? ownerOffset : null;
         for (var leafIndex = 0; leafIndex < scene.Leaves.Count; leafIndex++)
         {
             CancellationToken.ThrowIfCancellationRequested();
@@ -108,6 +119,7 @@ internal sealed class Ps2WorldzoneNativePreparation(
                              new Ps2GeomTextureResolution(leaf.TextureChecksum, "unresolved", "", "");
             var state = SourceState(leaf, resolution.Checksum);
             var texture = textures?.ResolveNativeTexture(resolution, state.Texa);
+            var group = owner is { } offset ? textures?.ResolveNativeGroup(offset, leaf.GroupChecksum) : null;
             for (var placement = 0; placement < instances.Count; placement++)
             {
                 CancellationToken.ThrowIfCancellationRequested();
@@ -118,7 +130,7 @@ internal sealed class Ps2WorldzoneNativePreparation(
                     new Ps2WorldzoneDrawId(mdlName, leafIndex, space, placement), _draws.Count,
                     Ps2GeomRenderSemantics.GetWorldzoneRenderOrderKey(leaf), vertices, indices, transform,
                     state, resolution, texture, leaf.Colour, leaf.Flags, leaf.BoundingSphere,
-                    leaf.BillboardDescriptor));
+                    leaf.BillboardDescriptor) { SubmissionGroup = group });
             }
         }
     }
