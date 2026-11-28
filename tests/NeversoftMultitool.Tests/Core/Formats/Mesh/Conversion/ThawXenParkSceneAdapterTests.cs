@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using ParsedScene = NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene;
+using SceneAlphaMode = Slfx77.Multitool.Core.Models.SceneAlphaMode;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -19,6 +20,7 @@ public sealed class ThawXenParkSceneAdapterTests
     public void AdmitsSourceBaseAndImplicitTerrainScene(uint checksum)
     {
         var source = Create(checksum);
+        Assert.True(BlendPackageManifest.FromDocument(source, "park.blend").FrameParkOnOpen);
         Assert.True(ThawXenParkSceneAdapter.TryAdapt(source, Identity, out var scene, out var reason,
             TestContext.Current.CancellationToken), reason);
         Assert.Equal(ThawXenParkSceneAdapter.SourceFormat, scene.SourceFormat);
@@ -32,6 +34,26 @@ public sealed class ThawXenParkSceneAdapterTests
     }
 
     [Theory]
+    [InlineData(ModelAlphaMode.Mask, SceneAlphaMode.Mask)]
+    [InlineData(ModelAlphaMode.Blend, SceneAlphaMode.Blend)]
+    public void PreviewAndDirectBlendRetainProjectedAlpha(ModelAlphaMode mode, SceneAlphaMode expected)
+    {
+        var source = Create(Texture);
+        var material = Assert.Single(source.Materials);
+        material.AlphaMode = mode;
+        material.AlphaCutoff = 96f / 255f;
+        Assert.True(ThawXenParkSceneAdapter.TryAdapt(source, Identity, out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
+        var preview = Assert.Single(scene.Materials);
+        Assert.Equal(expected, preview.AlphaMode);
+        Assert.Equal(material.AlphaCutoff, preview.AlphaCutoff);
+        var saved = Assert.Single(BlendPackageManifest.FromDocument(source, "park.blend").Materials);
+        Assert.Equal(mode.ToString(), saved.AlphaMode);
+        Assert.Equal(material.AlphaCutoff, saved.AlphaCutoff);
+        Assert.Equal("thaw_xen_v3_material", Assert.Single(saved.NativeMetadata)["kind"]);
+    }
+
+    [Theory]
     [InlineData(false, Texture, "owner")]
     [InlineData(true, Texture, "missing")]
     [InlineData(true, Texture, "foreign")]
@@ -39,6 +61,7 @@ public sealed class ThawXenParkSceneAdapterTests
     public void DeclinesUnqualifiedSourcesAndIncorrectBaseImages(bool qualified, uint checksum, string defect)
     {
         var source = Create(checksum, qualified);
+        Assert.Equal(qualified, BlendPackageManifest.FromDocument(source, "park.blend").FrameParkOnOpen);
         if (defect == "missing")
         {
             source.Materials[0].TextureIndex = null;

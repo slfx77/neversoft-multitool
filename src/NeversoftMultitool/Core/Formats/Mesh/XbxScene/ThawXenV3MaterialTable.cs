@@ -164,8 +164,8 @@ internal static class ThawXenV3MaterialTable
                     new XbxPass
                     {
                         TextureChecksum = basePass.TextureChecksum,
-                        // Raw flags/blend are metadata-only: the established
-                        // compositor interprets the legacy PC/Xbox bit layout.
+                        // Keep packed v3 words out of the legacy PC/Xbox compositor.
+                        // The park projection reads the original slot from sourceInfo.
                         Flags = 0,
                         HasColor = true,
                         Color = new Vector3(baseColor.X, baseColor.Y, baseColor.Z),

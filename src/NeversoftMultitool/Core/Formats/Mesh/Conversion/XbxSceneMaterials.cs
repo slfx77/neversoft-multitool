@@ -44,11 +44,8 @@ internal static class XbxSceneMaterials
             return;
         }
 
-        if (material.ThawXenV3 != null)
+        if (material.ThawXenV3 is { } xen)
         {
-            // +0x0D is the only v3 header render flag independently matched
-            // against the Windows twin. Keep the legacy material defaults out
-            // of this exact profile.
             renderMaterial.DoubleSided = !material.SingleSided;
             RegisterPass0Texture(
                 document,
@@ -56,6 +53,11 @@ internal static class XbxSceneMaterials
                 material,
                 textureProvider,
                 textureNamePrefix);
+            if (document.NativeSource is XbxSceneNativeSource { IsThawXenPark: true } &&
+                renderMaterial.TextureIndex.HasValue)
+            {
+                ApplyThawXenParkBaseAlpha(renderMaterial, xen);
+            }
             return;
         }
 
@@ -85,6 +87,29 @@ internal static class XbxSceneMaterials
             renderMaterial.AlphaCutoff = material.AlphaCutoff >= 1
                 ? material.AlphaCutoff / 255f
                 : 0.5f;
+        }
+    }
+
+    private static void ApplyThawXenParkBaseAlpha(RenderMaterial material, ThawXenV3MaterialInfo source)
+    {
+        if (source.SourcePasses is not [{ SourceIndex: 0, IsColorPass: true } first, ..])
+        {
+            return;
+        }
+        // The low 16 bits match the Windows base blend mode for all 2,330 paired
+        // Santa Monica/Beverly Hills materials. Later passes retain their own state.
+        var blend = first.RawBlendWord & 0xFFFF;
+        var cutoff = source.RawCutoffByte;
+        if (blend == 5)
+        {
+            material.AlphaMode = ModelAlphaMode.Blend;
+        }
+        else if (blend == 0 && cutoff > 8 && (cutoff & 1) == 0)
+        {
+            // Portable Windows-equivalent cutoff. Above 8, all 356 paired values
+            // equal twice the Windows byte. Xbox byte 8 maps to several thresholds.
+            material.AlphaMode = ModelAlphaMode.Mask;
+            material.AlphaCutoff = (cutoff / 2) / 255f;
         }
     }
 

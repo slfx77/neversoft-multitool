@@ -31,6 +31,8 @@ internal sealed class BlendPackageManifest
     public int PackageVersion { get; init; } = 1;
     public required string Name { get; init; }
     public required string SourceKind { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FrameParkOnOpen { get; init; }
     public required string BlendPath { get; init; }
     public required List<BlendTextureManifest> Textures { get; init; }
     public required List<BlendMaterialManifest> Materials { get; init; }
@@ -56,6 +58,7 @@ internal sealed class BlendPackageManifest
         {
             Name = document.Name,
             SourceKind = document.SourceKind.ToString(),
+            FrameParkOnOpen = document.NativeSource is XbxSceneNativeSource { IsThawXenPark: true },
             BlendPath = blendPath,
             Textures = textures ?? document.Textures.Select(static texture => new BlendTextureManifest
             {
