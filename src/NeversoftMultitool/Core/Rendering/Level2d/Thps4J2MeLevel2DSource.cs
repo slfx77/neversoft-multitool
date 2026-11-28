@@ -76,7 +76,7 @@ internal sealed class Thps4J2MeLevel2DSource : ILevel2DSource
             .Select(entry => new ArchiveAssetSource(archive, entry)), [archive.ArchivePath], token);
     }
 
-    private static IReadOnlyList<Thps4J2MeLevel2DSource> Read(IEnumerable<AssetSource> members,
+    private static Thps4J2MeLevel2DSource[] Read(IEnumerable<AssetSource> members,
         IReadOnlyList<string> protectedPaths, CancellationToken token)
     {
         var resources = new Dictionary<string, AssetSource>(StringComparer.OrdinalIgnoreCase);
