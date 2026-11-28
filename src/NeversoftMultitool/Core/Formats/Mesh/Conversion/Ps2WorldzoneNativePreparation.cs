@@ -108,6 +108,7 @@ internal sealed class Ps2WorldzoneNativePreparation(
         List<(Vector3 Position, Quaternion Rotation)> instances = placements.Count == 0
             ? [(Vector3.Zero, Quaternion.Identity)] : placements;
         var owner = physicalMdlOffset is { } mdlOffset ? GroupOwner(mdlOffset) : null;
+        var isStaticLevel = space == "world" && Ps2LevelMdlParser.IsLevelMdl(scene.MdlPreamble);
         for (var leafIndex = 0; leafIndex < scene.Leaves.Count; leafIndex++)
         {
             CancellationToken.ThrowIfCancellationRequested();
@@ -122,6 +123,7 @@ internal sealed class Ps2WorldzoneNativePreparation(
                 continue;
             }
             var vertices = (Ps2Vertex[])leaf.Vertices.Clone();
+            var batchStarts = (int[])leaf.SourceBatchStarts.Clone();
             var resolution = resolveTexture?.Invoke(leaf.DmaTex0, leaf.GroupChecksum) ??
                              new Ps2GeomTextureResolution(leaf.TextureChecksum, "unresolved", "", "");
             var state = SourceState(leaf, resolution.Checksum);
@@ -139,7 +141,13 @@ internal sealed class Ps2WorldzoneNativePreparation(
                     Ps2GeomRenderSemantics.GetWorldzoneRenderOrderKey(leaf), vertices, indices, transform,
                     state, resolution, texture, leaf.Colour, leaf.Flags, leaf.BoundingSphere,
                     leaf.BillboardDescriptor)
-                { SubmissionGroup = group, SectorColour = activeColour });
+                {
+                    SourceBatchStarts = batchStarts,
+                    DrawDispatch = leaf.SourceGsContext.DrawDispatch,
+                    IsStaticLevel = isStaticLevel,
+                    SubmissionGroup = group,
+                    SectorColour = activeColour
+                });
             }
         }
     }

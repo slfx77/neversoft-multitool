@@ -287,7 +287,8 @@ internal static class Ps2GeomVifVertexDecoder
                 break;
             }
 
-            var (px, py, pz, isStripRestart) = position.Value;
+            var (px, py, pz, sourceW) = position.Value;
+            var isStripRestart = (sourceW & 0x8000) != 0;
             var (u, v, hasUv) = ReadUv(data, batch, i);
             var (cr, cg, cb, ca, hasColor) = ReadColor(data, batch, i);
             var (normal, hasNormal) = ReadNormal(data, batch, i);
@@ -300,7 +301,8 @@ internal static class Ps2GeomVifVertexDecoder
             verts.Add(new Ps2Vertex(
                 new Vector3(px, py, pz), normal,
                 cr, cg, cb, ca, u, v,
-                hasNormal, hasColor, hasUv, isStripRestart));
+                hasNormal, hasColor, hasUv, isStripRestart)
+            { SourcePositionW = sourceW });
         }
 
         return verts.ToArray();
@@ -430,7 +432,7 @@ internal static class Ps2GeomVifVertexDecoder
         return ctx;
     }
 
-    private static (float X, float Y, float Z, bool IsStripRestart)? ReadPosition(
+    private static (float X, float Y, float Z, uint SourceW)? ReadPosition(
         byte[] data,
         VifBatch batch,
         int index,
@@ -449,7 +451,7 @@ internal static class Ps2GeomVifVertexDecoder
             var sz = BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(off + 4));
             var sw = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(off + 6));
             return (sx * PositionScale + center.X, sy * PositionScale + center.Y, sz * PositionScale + center.Z,
-                (sw & 0x8000) != 0);
+                sw);
         }
 
         var off32 = batch.PositionOffset + index * 16;
@@ -463,7 +465,7 @@ internal static class Ps2GeomVifVertexDecoder
         var z = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(off32 + 8));
         var w = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(off32 + 12));
         return (x * PositionScale + center.X, y * PositionScale + center.Y, z * PositionScale + center.Z,
-            (w & 0x8000) != 0);
+            w);
     }
 
     private static (float U, float V, bool HasUv) ReadUv(byte[] data, VifBatch batch, int index)

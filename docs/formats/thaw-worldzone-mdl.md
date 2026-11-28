@@ -325,11 +325,34 @@ triple product, compare its VU MAC flags with the kick vertex's original W
 field, and set the ADC bit on a rejected kick. In Santa Monica, live kicks
 use both `0x0000` and `0x0020` at either strip parity.
 
-Reproducing the test in a camera capture requires the retail transform in
-VF10–VF15. The older engine's `render.cpp` loads an inverse viewport scale
-and offset into VF10 and VF11. Its recovered clip Z contains a depth offset,
-so substituting a 2D signed-area test can reverse a decision near a silhouette.
-Retail camera register values for this path still need verification.
+The retail EE computes the main camera projection at `0x001E373C–0x001E37F0`.
+For positive near and far distances `n` and `f`, forward depth `d` gives
+`clipZ = -(f+n)/(f-n) * d + 2*n*f/(f-n)`. The initialized distances at
+`0x0049AD0C` and `0x0049AD10` are stored as −1 and −100000. Camera Y is
+negated at `0x001E3520`. The EE constructs the viewport scale and offset
+at `0x001E3A48–0x001E3B04` and their inverses at `0x001E41BC–0x001E42DC`.
+The packet writer at `0x001CA5A0–0x001CA5C0` submits both inverse vectors
+and the world-to-viewport matrix. VU instructions 900–907 cancel the viewport
+transform before testing the triangle.
+
+In NMT's perspective camera coordinates let `P = (x/tanX, y/tanY, d-δ)`,
+where positive Y points up and `δ = 2*n*f/(n+f)`. The sign tested by VU
+913–931 is that of `dot(cross(P[k-1], P[k-2]), P[k])` in original upload
+order. For an ordinary nonzero result, the MAC comparison admits a positive
+value for kick W = 0 and a negative value for W = 0x20. The determinant is
+linear in δ. A sign that stays clear of zero at δ = 0 and δ = 2n holds for
+every conventional far plane beyond n. This gives the inspection camera a
+conservative test before triangle clipping. In the fitted orthographic view
+this becomes the triangle’s signed screen area in original strip order. NMT
+keeps triangles whose projected winding is ambiguous at 1/16-pixel precision.
+
+The Santa Monica pier walls in main MDL `003A11E0` use the same texture
+`29C17706`. At the D4 inspection camera (45° vertical FOV, 1686×1105),
+the two triangles covering pixel (950, 150) use kick W = 0. The dark wall's
+kick 22 on leaf 155 gives a positive value and the bright wall's kick 18 on
+leaf 250 gives a negative value across the full δ interval. The original
+position uploads at PAK offsets `0x3C8788` and `0x3D97C8` give 22 admitted
+and 20 rejected kicks respectively.
 
 ### 5.3 Fields cleared or overwritten at load (RAM-vs-disk diff)
 

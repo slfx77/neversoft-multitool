@@ -80,9 +80,21 @@ internal static class ThawWorldzoneRasterizer
                     projected[i] = vertex with { Color = tint.Apply(vertex.Color) };
                 }
                 var indices = draw.Indices.Span;
+                var singleSided = ThawWorldzoneKickCulling.IsEligible(draw);
                 for (var i = 0; i < indices.Length; i += 3)
                 {
-                    frame.DrawTriangle(projected[indices[i]], projected[indices[i + 1]], projected[indices[i + 2]],
+                    if ((i & 1023) == 0)
+                    {
+                        token.ThrowIfCancellationRequested();
+                    }
+                    var kick = indices[i + 2];
+                    if (singleSided && kick >= 2 &&
+                        ThawWorldzoneKickCulling.RejectOrthographic(projected[kick - 2], projected[kick - 1],
+                            projected[kick], vertices[kick].SourcePositionW))
+                    {
+                        continue;
+                    }
+                    frame.DrawTriangle(projected[indices[i]], projected[indices[i + 1]], projected[kick],
                         shader, texture, gouraud, token);
                 }
             }
