@@ -19,6 +19,9 @@ public sealed class DhjSceneGeometryWriterTests
         Assert.Equal(2, result.Scene.Meshes.Count);
         Assert.Equal(6, result.Scene.TriangleCount);
         Assert.Equal(3, result.Sky.TriangleCount);
+        var composition = Assert.Single(result.Scene.NativeMetadata.OfType<DhjLevelCompositionMetadata>());
+        Assert.Empty(result.Sky.NativeMetadata.OfType<DhjLevelCompositionMetadata>());
+        Assert.Equal("dhj_level_composition", NativeRenderMetadataJson.ToDictionary(composition)["kind"]);
         Assert.True(result.Scene.PreserveVertexNormals);
         Assert.Equal(new Vector3(13, 5, 7), result.Scene.Meshes[0].Primitives[0].Vertices[0].Position);
         Assert.Equal(new Vector3(11, 31, 7), result.Scene.Meshes[0].Primitives[1].Vertices[3].Position);
