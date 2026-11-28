@@ -32,13 +32,7 @@ internal static class NdsLevelExportCommand
             foreach (var cartridge in cartridges)
             {
                 token.ThrowIfCancellationRequested();
-                var container = Open(cartridge, Directory.Exists(path), token);
-                if (container is null)
-                {
-                    continue;
-                }
-                inputs.Add(new ExploreArchiveOwner(container));
-                if (ArchiveAssetBackend.TryBorrowLegacy(container) is not { Type: ArchiveAssetType.Gob } gob)
+                if (OpenRetained(cartridge, Directory.Exists(path), inputs, token) is not { Type: ArchiveAssetType.Gob } gob)
                 {
                     continue;
                 }
@@ -75,6 +69,29 @@ internal static class NdsLevelExportCommand
         finally
         {
             Retire(inputs, failure);
+        }
+    }
+
+    /// <summary>Transfers the cartridge into the ordered retirement list before exposing a borrowed backend.</summary>
+    private static ArchiveAssetBackend? OpenRetained(string path, bool optional, List<IAsyncDisposable> inputs,
+        CancellationToken token)
+    {
+        IArchiveFileSystem? unowned = null;
+        try
+        {
+            unowned = Open(path, optional, token);
+            if (unowned is null)
+            {
+                return null;
+            }
+            var retained = unowned;
+            inputs.Add(new ExploreArchiveOwner(retained));
+            unowned = null;
+            return ArchiveAssetBackend.TryBorrowLegacy(retained);
+        }
+        finally
+        {
+            unowned?.Dispose();
         }
     }
 
