@@ -106,13 +106,14 @@ public static class QbSectionParser
 
     /// <summary>Parses one captured sectioned-QB input through bounded reads without a complete encoded-input copy.</summary>
     /// <param name="reader">The borrowed payload-relative reader; the caller owns its stream and complete-read boundary.</param>
+    /// <param name="fileName">Original entry name identifying the PS3 wide-string dialect when available.</param>
     /// <returns>The same token sequence, value offsets and script-body interpretation as the byte entry point.</returns>
     /// <exception cref="InvalidDataException">The original header, pointers, nesting, strings or script grammar is invalid.</exception>
     /// <exception cref="IOException">A required original input range cannot be read.</exception>
     /// <exception cref="OperationCanceledException">The reader's original request token is canceled.</exception>
     /// <remarks>Declared fileSize remains the exclusive parsing limit. Only script blobs, decompressed bodies and
     /// recognized token/string content are materialized; scalar and string scanning buffers are fixed-size.</remarks>
-    internal static List<QbToken> ParseToTokens(BorrowedBinaryReader reader)
+    internal static List<QbToken> ParseToTokens(BorrowedBinaryReader reader, string fileName = "")
     {
         reader.CheckCancellation();
         Span<byte> header = stackalloc byte[28];
@@ -172,7 +173,10 @@ public static class QbSectionParser
             throw new InvalidDataException($"Unknown first section value 0x{first:X8}");
         }
 
-        var ctx = new Context(reader, bigEndian, newEncoding, 0, fileSize);
+        var ps3WideStrings = bigEndian && newEncoding &&
+            (fileName.EndsWith(".qb.ps3", StringComparison.OrdinalIgnoreCase) ||
+             fileName.EndsWith(".sqb.ps3", StringComparison.OrdinalIgnoreCase));
+        var ctx = new Context(reader, bigEndian, newEncoding, 0, fileSize, ps3WideStrings);
         long pos = 28;
         while (pos + 20 <= fileSize)
         {
@@ -307,10 +311,11 @@ public static class QbSectionParser
                 return EmitArray(ctx, pos, tokens);
 
             case ItemKind.SectionString:
-            case ItemKind.SectionStringW:
             case ItemKind.StructItemString:
-            case ItemKind.StructItemStringW:
                 return EmitString(ctx, pos, tokens);
+            case ItemKind.SectionStringW:
+            case ItemKind.StructItemStringW:
+                return EmitString(ctx, pos, tokens, ctx.Ps3WideStrings);
 
             case ItemKind.SectionFloatsX2:
             case ItemKind.StructItemFloatsX2:
@@ -325,14 +330,21 @@ public static class QbSectionParser
         }
     }
 
-    /// <summary>Emits the original byte-terminated Latin-1 string and its four-byte-aligned end.</summary>
+    /// <summary>Emits a source string and advances past its terminator to the next four-byte boundary.</summary>
     /// <param name="ctx">The borrowed input with its declared parse limit.</param>
     /// <param name="pos">The original string start, shared by narrow and StringW grammar cases.</param>
     /// <param name="tokens">The existing synthesized token list receiving the recognized string.</param>
-    /// <returns>The same aligned position after the first zero byte.</returns>
+    /// <param name="wide">Whether this StringW value uses the PS3 UTF-16BE encoding.</param>
+    /// <returns>The aligned position after the terminating byte or code unit.</returns>
     /// <exception cref="InvalidDataException">No terminator occurs before the declared parse limit.</exception>
-    private static long EmitString(Context ctx, long pos, List<QbToken> tokens)
+    private static long EmitString(Context ctx, long pos, List<QbToken> tokens, bool wide = false)
     {
+        if (wide)
+        {
+            var (text, end) = ctx.ReadWideString(pos);
+            tokens.Add(new QbToken { Type = QbTokenType.String, Offset = pos, StringValue = text });
+            return Align4(end);
+        }
         ctx.RequireRange(pos, 1);
         var nul = ctx.FindNull(pos);
         if (nul < 0)
@@ -435,7 +447,7 @@ public static class QbSectionParser
 
                 tokens.Add(new QbToken { Type = QbTokenType.KeywordScript, Offset = scriptData });
                 var body = ctx.ReadBlob(scriptData, scriptSize);
-                tokens.AddRange(QbFile.TokenizeScriptBody(body, ctx.BigEndian, ctx.NewEncoding));
+                tokens.AddRange(QbFile.TokenizeScriptBody(body, ctx.BigEndian, ctx.NewEncoding, ctx.Ps3WideStrings));
                 if (tokens[^1].Type != QbTokenType.KeywordEndScript)
                 {
                     tokens.Add(new QbToken { Type = QbTokenType.KeywordEndScript, Offset = scriptData + scriptSize });
@@ -608,7 +620,8 @@ public static class QbSectionParser
                     {
                         ItemKind.ArrayStruct => EmitStruct(ctx, p, true, tokens),
                         ItemKind.ArrayArray => EmitArray(ctx, p, tokens),
-                        ItemKind.ArrayString or ItemKind.ArrayStringW => EmitString(ctx, p, tokens),
+                        ItemKind.ArrayString => EmitString(ctx, p, tokens),
+                        ItemKind.ArrayStringW => EmitString(ctx, p, tokens, ctx.Ps3WideStrings),
                         ItemKind.ArrayFloatsX2 => EmitFloats(ctx, p, 2, tokens),
                         ItemKind.ArrayFloatsX3 => EmitFloats(ctx, p, 3, tokens),
                         _ => throw new InvalidDataException($"Unhandled array element kind {elemKind} at 0x{p:X}")
@@ -640,7 +653,7 @@ public static class QbSectionParser
             ? LzssDecoder.Decode(blob, (int)decompressedSize)
             : blob;
 
-        var bodyTokens = QbFile.TokenizeScriptBody(body, ctx.BigEndian, ctx.NewEncoding);
+        var bodyTokens = QbFile.TokenizeScriptBody(body, ctx.BigEndian, ctx.NewEncoding, ctx.Ps3WideStrings);
         tokens.AddRange(bodyTokens);
 
         if (bodyTokens.Count == 0 || bodyTokens[^1].Type != QbTokenType.KeywordEndScript)
@@ -662,10 +675,11 @@ public static class QbSectionParser
     /// <param name="bigEndian">The authored structure byte order.</param>
     /// <param name="newEncoding">The original structure type-value map selection.</param>
     /// <param name="tokens">The existing classic-token output list.</param>
+    /// <param name="ps3WideStrings">Whether embedded StringW values use the parent PS3 script's code units.</param>
     /// <returns>The unchanged walked end, constrained by the declared struct length and complete body.</returns>
     /// <exception cref="InvalidDataException">The original inline structure or its relative pointers are invalid.</exception>
     internal static int EmitInlineStruct(
-        byte[] body, int pos, bool bigEndian, bool newEncoding, List<QbToken> tokens)
+        byte[] body, int pos, bool bigEndian, bool newEncoding, List<QbToken> tokens, bool ps3WideStrings = false)
     {
         // pos points at the u16 length that follows the 0x4A token byte. The length
         // belongs to the (always little-endian) token stream; only the struct binary
@@ -679,7 +693,7 @@ public static class QbSectionParser
             throw new InvalidDataException($"Inline struct at 0x{pos:X} overruns the script body");
         }
 
-        var ctx = new Context(new BorrowedBinaryReader(body), bigEndian, newEncoding, structStart, body.LongLength);
+        var ctx = new Context(new BorrowedBinaryReader(body), bigEndian, newEncoding, structStart, body.LongLength, ps3WideStrings);
         var end = EmitStruct(ctx, structStart, true, tokens);
 
         // The stored length is the serialized struct size; trust the walked end but
@@ -787,21 +801,26 @@ public static class QbSectionParser
     /// <param name="newEncoding">The existing type-value map selection.</param>
     /// <param name="pointerBase">The original absolute or inline-structure-relative pointer base.</param>
     /// <param name="limit">The unchanged exclusive declared or script-body parse limit.</param>
+    /// <param name="ps3WideStrings">Whether StringW fields in this owner use UTF-16BE.</param>
     private readonly ref struct Context(
         BorrowedBinaryReader reader,
         bool bigEndian,
         bool newEncoding,
         long pointerBase,
-        long limit)
+        long limit,
+        bool ps3WideStrings = false)
     {
         /// <summary>The original captured input, borrowed without acquiring or releasing its owner.</summary>
         private BorrowedBinaryReader Reader { get; } = reader;
         public bool BigEndian { get; } = bigEndian;
         public bool NewEncoding { get; } = newEncoding;
+        public bool Ps3WideStrings { get; } = ps3WideStrings;
         public TraversalState Traversal { get; } = new();
 
         /// <summary>Exclusive upper bound owned by this parse context.</summary>
         public long Limit { get; } = limit;
+
+        public (string Text, long End) ReadWideString(long pos) => QbPs3WideString.Read(Reader, pos, Limit);
 
         /// <summary>Added to stored pointers (inline script structs use relative pointers).</summary>
         private long PointerBase { get; } = pointerBase;
