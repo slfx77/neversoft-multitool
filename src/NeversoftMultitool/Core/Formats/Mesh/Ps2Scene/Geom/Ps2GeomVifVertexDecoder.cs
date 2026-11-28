@@ -10,7 +10,12 @@ internal static class Ps2GeomVifVertexDecoder
     private const float UvScale = 1f / 4096f;
 
     internal static Ps2Vertex[] ExtractVerticesFromDma(byte[] data, int dmaOffset, Vector3 center)
+        => ExtractVerticesFromDma(data, dmaOffset, center, out _);
+
+    internal static Ps2Vertex[] ExtractVerticesFromDma(byte[] data, int dmaOffset, Vector3 center,
+        out int[] batchStarts)
     {
+        batchStarts = [];
         var qwc = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(dmaOffset));
         var pStart = dmaOffset + 8;
         var pEnd = dmaOffset + 16 + (qwc << 4);
@@ -20,7 +25,7 @@ internal static class Ps2GeomVifVertexDecoder
             return [];
         }
 
-        return ExtractVerticesFromVif(data, pStart, pEnd, center);
+        return ExtractVerticesFromVif(data, pStart, pEnd, center, out batchStarts);
     }
 
     /// <summary>
@@ -50,146 +55,14 @@ internal static class Ps2GeomVifVertexDecoder
         return decoded;
     }
 
-    /// <summary>
-    ///     Detect and decode a level-MDL billboard leaf (Format B). These leaves carry 4 V4_32
-    ///     float quadwords without STMOD; they're not real vertices but parametric billboard
-    ///     descriptors consumed by a VU1 microprogram (vu1code.dsm: ScreenAlignedBillboards,
-    ///     LongAxisBillboards, ShortAxisBillboards). Layout:
-    ///     <c>[0] = pvw (anchor)</c>, <c>[1] = (width, height, _, _)</c>,
-    ///     <c>[2] = pvl (pivot-local offset)</c>, <c>[3] = axis (zero for screen-aligned)</c>.
-    ///     We approximate each as a 4-vertex quad (axis-rotated for axis-aligned, XY-plane
-    ///     for screen-aligned) centred at <c>anchor</c>; the Blender importer applies a
-    ///     Track-To constraint to make screen/axis billboards actually face the camera.
-    ///     Returns null if the leaf doesn't match the Format B signature.
-    /// </summary>
-    internal static (Ps2Vertex[] Vertices, int VifStart, int VifEnd, Ps2BillboardDescriptor Descriptor)?
-        ExtractBillboardFromVif(
-            byte[] data, int pStart, int pEnd)
-    {
-        // Walk the stream looking for: a V4_32 UNPACK with num==4 (positions), NOT gated by
-        // STMOD(1), followed by MSCAL. Capture the address of the position UNPACK data.
-        var pCode = pStart;
-        var stmodOn = false;
-        var positionDataOffset = -1;
-        var mscalSeen = false;
-        while (pCode < pEnd && pCode + 4 <= data.Length)
-        {
-            var cmd = data[pCode + 3];
-            var cmd7 = cmd & 0x7F;
-
-            if (cmd7 == 0x05)
-            {
-                var imm = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(pCode));
-                stmodOn = (imm & 3) == 1;
-                pCode = VifNextCode(data, pCode, pEnd);
-                continue;
-            }
-
-            if (cmd7 == 0x14)
-            {
-                mscalSeen = true;
-                break;
-            }
-
-            if ((cmd & 0x60) == 0x60)
-            {
-                var num = data[pCode + 2];
-                // V4_32 (cmd byte 0x6C) with num == 4, no STMOD gating = Format B positions.
-                if (cmd == 0x6C && num == 4 && !stmodOn)
-                {
-                    positionDataOffset = pCode + 4;
-                }
-            }
-
-            pCode = VifNextCode(data, pCode, pEnd);
-        }
-
-        if (!mscalSeen || positionDataOffset < 0 || positionDataOffset + 64 > data.Length)
-        {
-            return null;
-        }
-
-        // Read all four V4_32 quadwords: anchor, size, pvl, axis.
-        var anchorX = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(positionDataOffset));
-        var anchorY = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(positionDataOffset + 4));
-        var anchorZ = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(positionDataOffset + 8));
-        var width = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(positionDataOffset + 16));
-        var height = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(positionDataOffset + 20));
-        var pvlX = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(positionDataOffset + 32));
-        var pvlY = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(positionDataOffset + 36));
-        var pvlZ = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(positionDataOffset + 40));
-        var axisX = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(positionDataOffset + 48));
-        var axisY = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(positionDataOffset + 52));
-        var axisZ = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(positionDataOffset + 56));
-
-        if (!float.IsFinite(anchorX) || !float.IsFinite(anchorY) || !float.IsFinite(anchorZ)
-            || !float.IsFinite(width) || !float.IsFinite(height)
-            || !float.IsFinite(pvlX) || !float.IsFinite(pvlY) || !float.IsFinite(pvlZ)
-            || !float.IsFinite(axisX) || !float.IsFinite(axisY) || !float.IsFinite(axisZ)
-            || width <= 0f || height <= 0f || width > 10000f || height > 10000f)
-        {
-            return null;
-        }
-
-        var anchor = new Vector3(anchorX, anchorY, anchorZ);
-        var size = new Vector2(width, height);
-        var pvl = new Vector3(pvlX, pvlY, pvlZ);
-        var axis = new Vector3(axisX, axisY, axisZ);
-
-        // The z_sm corpus audit found 145/145 Format-B leaves
-        // axis-aligned with axis = (0, 1, 0) — every Format-B leaf in the corpus rotates around
-        // world Y. The screen-aligned case isn't observed but the kind is preserved so a future
-        // dataset that uses it can be handled without a decoder change.
-        var axisLen2 = axis.LengthSquared();
-        var kind = axisLen2 < 1e-6f
-            ? Ps2BillboardKind.ScreenAligned
-            : Ps2BillboardKind.LongAxis;
-        var descriptor = new Ps2BillboardDescriptor(anchor, size, pvl, axis, kind);
-
-        // pvl ("pivot-local") is the offset from the world anchor to the rendered quad
-        // centre, expressed in the (udir, vdir, wdir) basis built per-frame by the VU1
-        // billboard microprogram. For axis-aligned variants wdir = axis, so the
-        // axis-aligned component (pvl.z) is the only one we can statically bake; udir
-        // and vdir are camera-dependent and only resolved at render time. Observed on
-        // z_sm: lamp-post light flares have anchor at the lamp head and positive pvl.z
-        // along axis = +Y up, so the quad must sit ABOVE the anchor to land inside the
-        // glass housing rather than below it.
-        var pivotCenter = anchor;
-        if (kind == Ps2BillboardKind.LongAxis && axisLen2 > 1e-6f)
-        {
-            var axisNorm = Vector3.Normalize(axis);
-            pivotCenter += axisNorm * pvl.Z;
-        }
-
-        var hw = size.X * 0.5f;
-        var hh = size.Y * 0.5f;
-        // Axis-aligned XY quad centred on the pivot. The Blender importer rotates this around
-        // the leaf's axis vector via a Track-To constraint at scene load; the static .glb keeps
-        // this orientation (acceptable for street-level cameras since every observed billboard
-        // has axis = world Y so the quad's local up is already correct).
-        var verts = new[]
-        {
-            MakeBillboardVertex(pivotCenter + new Vector3(-hw, -hh, 0), 0f, 0f, true),
-            MakeBillboardVertex(pivotCenter + new Vector3(hw, -hh, 0), 1f, 0f, true),
-            MakeBillboardVertex(pivotCenter + new Vector3(-hw, hh, 0), 0f, 1f, false),
-            MakeBillboardVertex(pivotCenter + new Vector3(hw, hh, 0), 1f, 1f, false)
-        };
-        return (verts, pStart, pEnd, descriptor);
-    }
-
-    private static Ps2Vertex MakeBillboardVertex(Vector3 position, float u, float v, bool isStripRestart)
-    {
-        return new Ps2Vertex(
-            position,
-            Vector3.UnitZ,
-            128, 128, 128, 128,
-            u, v,
-            false, false, true,
-            isStripRestart);
-    }
-
     internal static Ps2Vertex[] ExtractVerticesFromVif(byte[] data, int pStart, int pEnd, Vector3 center)
+        => ExtractVerticesFromVif(data, pStart, pEnd, center, out _);
+
+    /// <summary>Also retains independent VIF batch boundaries without changing the compatibility vertex array.</summary>
+    internal static Ps2Vertex[] ExtractVerticesFromVif(byte[] data, int pStart, int pEnd, Vector3 center,
+        out int[] batchStarts)
     {
+        batchStarts = [];
         var batches = ParseBatches(data, pStart, pEnd);
         if (batches.Count == 0)
         {
@@ -197,6 +70,7 @@ internal static class Ps2GeomVifVertexDecoder
         }
 
         var allVertices = new List<Ps2Vertex>();
+        var starts = new List<int>();
         var firstBatchEmitted = false;
         foreach (var (batch, _, _) in batches)
         {
@@ -213,10 +87,12 @@ internal static class Ps2GeomVifVertexDecoder
                 continue;
             }
 
+            starts.Add(allVertices.Count);
             allVertices.AddRange(verts);
             firstBatchEmitted = true;
         }
 
+        batchStarts = starts.ToArray();
         return allVertices.ToArray();
     }
 
@@ -481,6 +357,13 @@ internal static class Ps2GeomVifVertexDecoder
 
     internal static Ps2GeomGsContext ExtractGsContextFromVif(byte[] data, int pStart, int pEnd)
     {
+        var context = ExtractSetupContextFromVif(data, pStart, pEnd);
+        Ps2GeomDrawTag.Apply(ref context, data, pStart, pEnd);
+        return context;
+    }
+
+    private static Ps2GeomGsContext ExtractSetupContextFromVif(byte[] data, int pStart, int pEnd)
+    {
         var ctx = new Ps2GeomGsContext();
 
         var pCode = pStart;
@@ -505,6 +388,12 @@ internal static class Ps2GeomVifVertexDecoder
                     continue;
                 }
 
+                var sourceStateIsBounded = nextP + 4 + nextNum * 12 <= pEnd &&
+                                           nextP + 4 + nextNum * 12 <= data.Length;
+                if (sourceStateIsBounded && Ps2GeomGsSource.TryReadGifPrim(data.AsSpan(pCode + 4, 16), nextNum, out var prim))
+                {
+                    Ps2GeomGsSource.Apply(ref ctx, 0x00, prim);
+                }
                 var regDataStart = nextP + 4;
                 for (var i = 0; i < nextNum; i++)
                 {
@@ -519,18 +408,17 @@ internal static class Ps2GeomVifVertexDecoder
                     var reg = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(off + 8));
                     var value = ((ulong)hi32 << 32) | lo32;
 
-                    switch (reg)
-                    {
-                        case 0x06: ctx.Tex0 = value; break;
-                        case 0x14: ctx.Tex1 = value; break;
-                        case 0x34: ctx.MipTbp1 = value; break;
-                        case 0x36: ctx.MipTbp2 = value; break;
-                        case 0x08: ctx.Clamp1 = value; break;
-                        case 0x42: ctx.Alpha1 = value; break;
-                        case 0x47: ctx.Test1 = value; break;
-                        case 0x3B: ctx.Texa = value; break;
-                        case 0x4C: ctx.Frame1 = value; break;
-                    }
+                    Ps2GeomGsSource.Apply(ref ctx, reg, value);
+                }
+                if (!Ps2GeomGsSource.IsPackedAdTag(data.AsSpan(pCode + 4, 16), nextNum))
+                {
+                    ctx.Present &= Ps2GeomGsSource.LegacyRegisters;
+                }
+                if (!sourceStateIsBounded)
+                {
+                    // Keep historical compatibility fields, but do not claim borrowed
+                    // next-batch bytes as observed state in native preparation.
+                    ctx.Present = GsRegisterMask.None;
                 }
 
                 return ctx;

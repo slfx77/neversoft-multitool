@@ -2,6 +2,14 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 
 internal struct Ps2GeomGsContext
 {
+    public GsRegisterMask Present { get; set; }
+    public ulong Prim { get; set; }
+    public ulong? DrawPrimTemplate { get; set; }
+    public bool? DrawSingleSided { get; set; }
+    public bool InvalidatesPrim { get; set; }
+    public ulong Prmodecont { get; set; }
+    public ulong Prmode { get; set; }
+    public ulong Zbuf1 { get; set; }
     public ulong Tex0 { get; set; }
     public ulong Tex1 { get; set; }
     public ulong MipTbp1 { get; set; }

@@ -102,11 +102,14 @@ public static class Ps2GeomFile
         bool isBillboard = false,
         Ps2BillboardDescriptor? billboardDescriptor = null,
         uint recordFlags = 0,
-        uint recordClassHash = 0)
+        uint recordClassHash = 0,
+        int[]? sourceBatchStarts = null)
     {
         var (min, max) = ComputeBbox(vertices);
         return new Ps2GeomLeaf
         {
+            SourceGsContext = gsCtx,
+            SourceBatchStarts = sourceBatchStarts ?? [],
             Checksum = recordClassHash,
             TextureChecksum = 0,
             GroupChecksum = groupChecksum,

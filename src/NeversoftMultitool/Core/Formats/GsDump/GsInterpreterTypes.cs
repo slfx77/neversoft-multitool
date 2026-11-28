@@ -38,7 +38,11 @@ internal readonly record struct GsVertex(
 /// <param name="Width">Texels in a row.</param>
 /// <param name="Height">Rows.</param>
 /// <param name="Rgba">The texels.</param>
-internal sealed record GsTexture(int Width, int Height, byte[] Rgba);
+internal sealed record GsTexture(int Width, int Height, byte[] Rgba)
+{
+    /// <summary>Original successive levels, beginning with level one, when supplied by the texture owner.</summary>
+    internal IReadOnlyList<GsTexture> Mipmaps { get; init; } = [];
+}
 
 /// <summary>The frame buffer a draw writes.</summary>
 /// <param name="Fbp">Its first block.</param>

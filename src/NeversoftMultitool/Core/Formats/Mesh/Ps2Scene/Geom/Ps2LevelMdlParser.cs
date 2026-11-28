@@ -126,7 +126,7 @@ internal static class Ps2LevelMdlParser
                 // Fallback: Format B billboard leaves (~5% of BH's leaves) encode V4_32 float
                 // billboard parameters without STMOD. Approximate each as an axis-aligned XY
                 // quad at the anchor with the recorded size so the feature is at least visible.
-                var billboard = Ps2GeomVifVertexDecoder.ExtractBillboardFromVif(
+                var billboard = Ps2GeomBillboardDecoder.Decode(
                     data, vifStreamStart, vifStreamEnd);
                 if (billboard is not null)
                 {
@@ -204,6 +204,9 @@ internal static class Ps2LevelMdlParser
         if (scanned is not { HasRegisters: true } scan)
         {
             updatesGsState = false;
+            inherited.DrawPrimTemplate = null;
+            inherited.DrawSingleSided = null;
+            inherited.InvalidatesPrim = false;
             return inherited;
         }
 

@@ -81,14 +81,13 @@ public sealed class Ps2GeomVifVertexDecoderTests
     [Fact]
     public void ExtractBillboardFromVif_AxisAligned_ReturnsLongAxisDescriptor()
     {
-        // Mirrors all 145 axis-Y-aligned Format-B leaves found in the z_sm corpus audit.
         var data = BuildBillboardStream(
             new Vector3(10f, 20f, 30f),
             new Vector2(4f, 6f),
             Vector3.Zero,
             new Vector3(0f, 1f, 0f));
 
-        var result = Ps2GeomVifVertexDecoder.ExtractBillboardFromVif(data, 0, data.Length);
+        var result = Ps2GeomBillboardDecoder.Decode(data, 0, data.Length);
 
         Assert.NotNull(result);
         var descriptor = result.Value.Descriptor;
@@ -108,7 +107,7 @@ public sealed class Ps2GeomVifVertexDecoderTests
             Vector3.Zero,
             Vector3.Zero);
 
-        var result = Ps2GeomVifVertexDecoder.ExtractBillboardFromVif(data, 0, data.Length);
+        var result = Ps2GeomBillboardDecoder.Decode(data, 0, data.Length);
 
         Assert.NotNull(result);
         Assert.Equal(Ps2BillboardKind.ScreenAligned, result.Value.Descriptor.Kind);
@@ -127,7 +126,7 @@ public sealed class Ps2GeomVifVertexDecoderTests
             new Vector3(0f, 0f, 5f),
             new Vector3(0f, 1f, 0f));
 
-        var result = Ps2GeomVifVertexDecoder.ExtractBillboardFromVif(data, 0, data.Length);
+        var result = Ps2GeomBillboardDecoder.Decode(data, 0, data.Length);
 
         Assert.NotNull(result);
         Assert.Equal(new Vector3(0f, 0f, 5f), result.Value.Descriptor.PivotLocal);
@@ -153,7 +152,7 @@ public sealed class Ps2GeomVifVertexDecoderTests
 
         AddVifCode(data, 0, 0, 0x14); // MSCAL
 
-        var result = Ps2GeomVifVertexDecoder.ExtractBillboardFromVif(data.ToArray(), 0, data.Count);
+        var result = Ps2GeomBillboardDecoder.Decode(data.ToArray(), 0, data.Count);
 
         Assert.Null(result);
     }
@@ -167,15 +166,57 @@ public sealed class Ps2GeomVifVertexDecoderTests
             Vector3.Zero,
             Vector3.Zero);
 
-        var result = Ps2GeomVifVertexDecoder.ExtractBillboardFromVif(data, 0, data.Length);
+        var result = Ps2GeomBillboardDecoder.Decode(data, 0, data.Length);
 
         Assert.Null(result);
     }
 
-    private static byte[] BuildBillboardStream(Vector3 anchor, Vector2 size, Vector3 pvl, Vector3 axis)
+    [Theory]
+    [InlineData(80, Ps2BillboardKind.ScreenAligned)]
+    [InlineData(82, Ps2BillboardKind.LongAxis)]
+    [InlineData(84, Ps2BillboardKind.ShortAxis)]
+    public void DecodeRetailBillboardUsesPrimitiveTagAndAuthoredCornerData(int slot, Ps2BillboardKind kind)
     {
         var data = new List<byte>();
-        AddVifCode(data, 0x8000, 4, 0x6C); // V4_32 UNPACK num=4, NOT STMOD-gated
+        AddVifCode(data, 0xC006, 1, 0x6C);
+        data.AddRange(BitConverter.GetBytes(0x35C08004u));
+        data.AddRange(BitConverter.GetBytes(0x303E4000u | (uint)slot));
+        data.AddRange(BitConverter.GetBytes(0x512u));
+        data.AddRange(BitConverter.GetBytes(12u));
+        AddVifCode(data, 0x8007, 4, 0x74);
+        for (var i = 0; i < 4; i++)
+        {
+            AddFloat(data, i - 1.25f);
+            AddFloat(data, i + 0.25f);
+        }
+        AddVifCode(data, 0xC008, 4, 0x6E);
+        for (var i = 0; i < 4; i++)
+        {
+            data.AddRange([(byte)(40 + i), 121, 103, 128]);
+        }
+        var axis = slot == 80 ? new Vector3(float.NaN, 4.84e30f, -7.1e28f) : Vector3.UnitY;
+        data.AddRange(BuildBillboardStream(Vector3.One, new Vector2(5, 7), Vector3.Zero, axis, 0x8009, 8));
+
+        var result = Ps2GeomBillboardDecoder.Decode(data.ToArray(), 0, data.Count);
+
+        Assert.NotNull(result);
+        Assert.Equal(kind, result.Value.Descriptor.Kind);
+        Assert.Equal(slot == 80 ? Vector3.Zero : Vector3.UnitY, result.Value.Descriptor.Axis);
+        for (var i = 0; i < 4; i++)
+        {
+            var vertex = result.Value.Vertices[i];
+            Assert.True(vertex.HasColor);
+            Assert.Equal((byte)(40 + i), vertex.R);
+            Assert.Equal(i - 1.25f, vertex.U);
+            Assert.Equal(i + 0.25f, vertex.V);
+        }
+    }
+
+    private static byte[] BuildBillboardStream(Vector3 anchor, Vector2 size, Vector3 pvl, Vector3 axis,
+        ushort address = 0x8000, ushort program = 0)
+    {
+        var data = new List<byte>();
+        AddVifCode(data, address, 4, 0x6C); // V4_32 UNPACK num=4, NOT STMOD-gated
         AddFloat(data, anchor.X);
         AddFloat(data, anchor.Y);
         AddFloat(data, anchor.Z);
@@ -192,7 +233,7 @@ public sealed class Ps2GeomVifVertexDecoderTests
         AddFloat(data, axis.Y);
         AddFloat(data, axis.Z);
         AddFloat(data, 0f);
-        AddVifCode(data, 0, 0, 0x14); // MSCAL
+        AddVifCode(data, program, 0, 0x14); // MSCAL
         return data.ToArray();
     }
 

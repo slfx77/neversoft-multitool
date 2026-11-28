@@ -4,4 +4,7 @@ public readonly record struct Ps2GeomTextureResolution(
     uint Checksum,
     string ResolveMode,
     string SourceLabel,
-    string EntryLabel);
+    string EntryLabel)
+{
+    internal (int Source, int Header)? NativeRecord { get; init; }
+}

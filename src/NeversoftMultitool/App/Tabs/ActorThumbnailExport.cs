@@ -22,10 +22,11 @@ internal static class ActorThumbnailExport
     {
         // A selected disc or package is the sole roster source, even if a loose copy is beside it.
         var selectedFile = File.Exists(install);
+        var wasteland = ThawXenSkaterCatalog.Find(install, token);
         var underground = Thug2XbxSkaterCatalog.Read(install, token);
         var ps2Shop = Thps4Ps2ShopCatalog.FindSourcePath(install);
         var selectedProfile = selectedFile
-            ? underground?.PhysicalSource ?? ps2Shop ?? Thps3SkaterInstall.FindRosterPath(install)
+            ? wasteland?.ProfilePath ?? underground?.PhysicalSource ?? ps2Shop ?? Thps3SkaterInstall.FindRosterPath(install)
             : null;
         if (selectedFile && selectedProfile is null)
         {
@@ -44,7 +45,11 @@ internal static class ActorThumbnailExport
         await using var owner = new ExploreSourceLifetime(session.Current!);
         owner.ValidateScanSource(folderPath, directory: true);
         List<MeshFileEntry> rows;
-        if (underground is not null)
+        if (wasteland is not null)
+        {
+            rows = wasteland.Entries.Select(actor => ThawXenSkaterRows.Create(wasteland, actor, folderPath)).ToList();
+        }
+        else if (underground is not null)
         {
             rows = underground.FixedSkaters.Select(actor => Thug2XbxSkaterRows.Create(underground, actor, folderPath)).ToList();
         }
@@ -110,6 +115,7 @@ internal static class ActorThumbnailExport
         var rows = new List<MeshFileEntry>();
         var profiles = new List<Thps3SkaterRows.Candidate>();
         var undergroundSources = new List<string>();
+        var wastelandSources = new List<string>();
         var cartridges = new List<string>();
         var playstation = new Dictionary<string, AssetSource>(folder.PathComparer);
         var discs = new List<string>();
@@ -118,6 +124,10 @@ internal static class ActorThumbnailExport
         {
             var path = Path.Combine(install, file.Reference.Path);
             var name = Path.GetFileName(path);
+            if (name.Equals("qb.pak.xen", StringComparison.OrdinalIgnoreCase))
+            {
+                wastelandSources.Add(path);
+            }
             if (Thug2XbxSkaterRows.IsPackage(path) || Thug2XbxSkaterRows.IsLooseProfile(path, name))
             {
                 undergroundSources.Add(path);
@@ -179,6 +189,7 @@ internal static class ActorThumbnailExport
             ThpsPsxSkaterRows.ApplyDisc(discRows.Key, discRows, token);
         rows.AddRange(GbaMeshRows.ScanFolderCartridges(cartridges, install, owner, static () => { }, token, namedSkatersOnly: true));
         rows.AddRange(Thug2XbxSkaterRows.Scan(undergroundSources, install, token));
+        rows.AddRange(ThawXenSkaterRows.Scan(wastelandSources, install, token));
         rows.AddRange(Thps3SkaterRows.ScanFolder(profiles, install, owner, token));
         if (rosterRoots.Count > 0)
             ThpsPsxSkaterRows.AddFolder(install, laterPsxExecutables, new ThpsPsxInstallDiscs(owner, token), rows, token);

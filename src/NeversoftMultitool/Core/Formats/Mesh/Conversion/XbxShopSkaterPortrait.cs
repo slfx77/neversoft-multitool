@@ -21,6 +21,11 @@ internal static class XbxShopSkaterPortrait
         {
             return false;
         }
+        if (pose.Document.SourceFormat == XbxShopSkaterSceneAdapter.ThawXenFormat)
+        {
+            return SkinnedPortraitSurface.TryFrame(pose, fullActor, aspect, ThawXenSkaterModel.HeadJoint, Vector3.UnitZ,
+                requireHeadMajority: false, out frame, token, meshNamePrefix: "head__");
+        }
         if (IsUnderground2(pose))
         {
             if (SkinnedPortraitSurface.TryFrame(pose, fullActor, aspect, XbxShopSkaterSceneAdapter.Thug2HeadJoint, Vector3.UnitZ,
@@ -45,6 +50,10 @@ internal static class XbxShopSkaterPortrait
         if (!HasSkaterHead(pose))
         {
             return null;
+        }
+        if (pose.Document.SourceFormat == XbxShopSkaterSceneAdapter.ThawXenFormat)
+        {
+            return SkinnedPortraitSurface.FacingAzimuth(pose, ThawXenSkaterModel.HeadJoint, Vector3.UnitZ);
         }
         var joint = XbxShopSkaterSceneAdapter.Thps4HeadJoint;
         if (IsUnderground2(pose))

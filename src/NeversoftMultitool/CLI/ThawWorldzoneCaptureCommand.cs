@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: 0BSD
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Rendering;
+
+namespace NeversoftMultitool.CLI;
+
+internal static class ThawWorldzoneCaptureCommand
+{
+    internal static ThawWorldzonePerspective? GetCamera(MeshRenderOptions options)
+    {
+        if (!options.HasCamera)
+        {
+            return null;
+        }
+        if (options.Azimuth.HasValue || options.ExplicitElevation || options.ObjectReview)
+        {
+            throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneCameraOrbit"));
+        }
+        if (options.CameraEye == null || options.CameraTarget == null)
+        {
+            throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneCameraPair"));
+        }
+        if (!ViewPose.TryParseEye(options.CameraEye, out var eye, out var error))
+        {
+            throw new ArgumentException(error);
+        }
+        if (!ViewPose.TryParseEye(options.CameraTarget, out var target, out _))
+        {
+            throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneCameraTarget"));
+        }
+        if (!ViewPose.TryParseSize(options.CameraSize, options.Size, out var width, out var height, out error))
+        {
+            throw new ArgumentException(error);
+        }
+        return new ThawWorldzonePerspective(eye, target, options.CameraFov ?? ViewPose.DefaultFovDegrees,
+            width, height);
+    }
+
+    /// <summary>Captures the original PAK or one exact nested occurrence with its owner-relative texture dictionaries.</summary>
+    internal static async Task RenderAsync(MeshRenderOptions options, Action<string> publish, TextWriter output,
+        CancellationToken token)
+    {
+        if (options.TexturePath != null || options.DdxPath != null || options.DdmTexturePath != null ||
+            options.AnimationPath != null || options.AnimationTimeSeconds != null)
+        {
+            throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneOwnsInputs"));
+        }
+        if (!MeshCommand.TryParseWorldzoneTimeOfDay(options.WorldzoneTime ?? "day", out var timeOfDay))
+        {
+            throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneTime"));
+        }
+        var camera = GetCamera(options);
+        var input = Path.GetFullPath(options.Input);
+        AssetSource source = new FileSystemAssetSource(input);
+        MeshRenderArchiveInput? archive = null;
+        if (options.EntryPath is { } entry)
+        {
+            archive = MeshRenderArchiveInput.Open(input, entry, CliHelp.Catalog, token);
+            source = archive.Source;
+        }
+        Ps2WorldzonePreparedScene scene;
+        try
+        {
+            scene = new Ps2WorldzoneNativeSource(source).Prepare(timeOfDay, 1, null, token);
+        }
+        catch (Exception failure)
+        {
+            if (archive != null)
+            {
+                try
+                {
+                    await archive.DisposeAsync().ConfigureAwait(false);
+                }
+                catch (Exception cleanup)
+                {
+                    failure.Data[MeshExportCliOptions.PendingRetirementDataKey] = archive;
+                    failure.Data["WorldzoneCapture.CleanupFailure"] = cleanup;
+                }
+            }
+            throw;
+        }
+        if (archive != null)
+        {
+            try
+            {
+                await archive.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception cleanup)
+            {
+                cleanup.Data[MeshExportCliOptions.PendingRetirementDataKey] = archive;
+                throw;
+            }
+        }
+        var directory = options.Output is { } destination ? Path.GetFullPath(destination) : Path.GetDirectoryName(input)!;
+        var missing = ThawWorldzonePngCapture.Write(scene, directory, options.GetOutputStem(scene.SourceName),
+            [input], options.Size, options.Azimuth, options.Elevation, options.ObjectReview, publish, token, camera);
+        await output.WriteLineAsync(CliHelp.Format(CliHelp.Catalog, "CLI.Console.MeshRender.WorldzoneDraws",
+            scene.Draws.Count, missing)).ConfigureAwait(false);
+    }
+}

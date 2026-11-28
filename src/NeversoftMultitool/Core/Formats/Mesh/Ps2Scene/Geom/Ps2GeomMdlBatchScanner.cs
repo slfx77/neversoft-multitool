@@ -238,6 +238,15 @@ internal static class Ps2GeomMdlBatchScanner
 
     internal static Ps2GeomGsContextScan? ScanBatchForGsContext(byte[] data, int batchStart, int batchEnd)
     {
+        var setup = ScanBatchForSetupContext(data, batchStart, batchEnd);
+        var context = setup?.Context ?? default;
+        Ps2GeomDrawTag.Apply(ref context, data, batchStart, batchEnd);
+        return setup.HasValue || context.InvalidatesPrim
+            ? new Ps2GeomGsContextScan(context, context.Present) : null;
+    }
+
+    private static Ps2GeomGsContextScan? ScanBatchForSetupContext(byte[] data, int batchStart, int batchEnd)
+    {
         // Primary pattern: V4_32 num=1 (GIF tag) followed by V3_32 num>=1 (register writes).
         // This is the standard GEOM/MDL GS context setup block. The register list count
         // is normally 5 (TEX0/TEX1/CLAMP/ALPHA/TEST), but THAW worldzone leaves can
@@ -255,7 +264,11 @@ internal static class Ps2GeomMdlBatchScanner
                 if (nextP + 4 <= batchEnd && nextP + 4 <= data.Length &&
                     (data[nextP + 3] & 0x7F) == 0x68 && data[nextP + 2] >= 1)
                 {
-                    return TryExtractRegistersFromV332(data, nextP, data[nextP + 2], batchEnd);
+                    var count = data[nextP + 2];
+                    ulong? prim = Ps2GeomGsSource.TryReadGifPrim(data.AsSpan(pCode + 4, 16), count,
+                        out var tagPrim) ? tagPrim : null;
+                    return TryExtractRegistersFromV332(data, nextP, count, batchEnd, prim,
+                        Ps2GeomGsSource.IsPackedAdTag(data.AsSpan(pCode + 4, 16), count));
                 }
             }
 
@@ -307,11 +320,16 @@ internal static class Ps2GeomMdlBatchScanner
         byte[] data,
         int vifOffset,
         int num,
-        int batchEnd)
+        int batchEnd,
+        ulong? gifPrim = null,
+        bool hasAdTag = false)
     {
         var regDataStart = vifOffset + 4;
         var ctx = new Ps2GeomGsContext();
-        var present = GsRegisterMask.None;
+        if (gifPrim is { } prim)
+        {
+            Ps2GeomGsSource.Apply(ref ctx, 0x00, prim);
+        }
 
         for (var i = 0; i < num; i++)
         {
@@ -326,48 +344,17 @@ internal static class Ps2GeomMdlBatchScanner
             var reg = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(off + 8));
             var value = ((ulong)hi32 << 32) | lo32;
 
-            switch (reg)
-            {
-                case 0x06:
-                    ctx.Tex0 = value;
-                    present |= GsRegisterMask.Tex0;
-                    break;
-                case 0x14:
-                    ctx.Tex1 = value;
-                    present |= GsRegisterMask.Tex1;
-                    break;
-                case 0x34:
-                    ctx.MipTbp1 = value;
-                    present |= GsRegisterMask.MipTbp1;
-                    break;
-                case 0x36:
-                    ctx.MipTbp2 = value;
-                    present |= GsRegisterMask.MipTbp2;
-                    break;
-                case 0x08:
-                    ctx.Clamp1 = value;
-                    present |= GsRegisterMask.Clamp1;
-                    break;
-                case 0x42:
-                    ctx.Alpha1 = value;
-                    present |= GsRegisterMask.Alpha1;
-                    break;
-                case 0x47:
-                    ctx.Test1 = value;
-                    present |= GsRegisterMask.Test1;
-                    break;
-                case 0x3B:
-                    ctx.Texa = value;
-                    present |= GsRegisterMask.Texa;
-                    break;
-                case 0x4C:
-                    ctx.Frame1 = value;
-                    present |= GsRegisterMask.Frame1;
-                    break;
-            }
+            Ps2GeomGsSource.Apply(ref ctx, reg, value);
         }
 
-        return new Ps2GeomGsContextScan(ctx, present);
+        // Bare position triples can resemble PRIM/ZBUF addresses even beside a
+        // legacy-looking word. New source-only registers require the complete A+D tag.
+        if (!hasAdTag)
+        {
+            ctx.Present &= Ps2GeomGsSource.LegacyRegisters;
+        }
+
+        return new Ps2GeomGsContextScan(ctx, ctx.Present);
     }
 
     internal static Vector3? ScanBatchForCenter(byte[] data, int batchStart, int batchEnd)

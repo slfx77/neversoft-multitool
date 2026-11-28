@@ -46,6 +46,8 @@ public sealed class MeshModelParser : IModelParser
             ModelSourceKind.Ps2Worldzone => ParsePs2Worldzone(request),
             ModelSourceKind.XbxScene when request.Thps4PcSkater is { } shopSkater =>
                 Thps4PcSkaterModel.Load(shopSkater, request.CancellationToken),
+            ModelSourceKind.XbxScene when request.ThawXenSkater is { } wasteland =>
+                ThawXenSkaterModel.Build(wasteland, request.CancellationToken),
             ModelSourceKind.XbxScene when request.Thug2Skater is { } underground =>
                 Thug2XbxSkaterModel.Build(underground.Catalog, underground.Profile, request.CancellationToken),
             ModelSourceKind.XbxScene => ParseXbxScene(request),

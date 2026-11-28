@@ -1,5 +1,6 @@
 using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.Ps2;
+using NeversoftMultitool.Core.Formats.Texture.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.ZoneTex;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Texture.Ps2Scene.ZoneTex;
@@ -65,6 +66,86 @@ public class ThawZoneTexFileTests
         ReadOnlySpan<byte> pixel = [10, 20, 30, 128];
         pixel.CopyTo(data.AsSpan(pixelStart));
         return data;
+    }
+
+    [Fact]
+    public void NativeTextureUsesResolvedMemberAndRetainsFullGsAlpha()
+    {
+        var main = BuildSingleOwnerTexture();
+        var other = (byte[])main.Clone();
+        main[^1] = 0;
+        other[^1] = 211;
+        Array.Resize(ref main, 512);
+        Array.Resize(ref other, 512);
+        ZoneTextureCatalog.ZoneTexSource[] sources =
+        [
+            new("first.stex", main, true),
+            new("second.stex", other, false)
+        ];
+        Assert.True(ZoneTextureCatalog.TryBuild(sources, out var catalog, retainNativeTextures: true));
+        Assert.NotNull(catalog);
+        var first = catalog.ResolveNativeTexture(catalog.ResolveTex0(0, "first.stex"), null);
+        var secondResolution = catalog.ResolveTex0(0, "second.stex");
+        var second = catalog.ResolveNativeTexture(secondResolution, null);
+        Assert.NotNull(first);
+        Assert.NotNull(second);
+        Assert.Equal([10, 20, 30, 0], first.Rgba);
+        Assert.Equal([10, 20, 30, 211], second.Rgba);
+        Assert.Same(second, catalog.ResolveNativeTexture(secondResolution, 0x6464));
+        Assert.Null(catalog.ResolveNativeTexture(secondResolution with { SourceLabel = "first.stex" }, null));
+    }
+
+    [Fact]
+    public void NativeTextureReadsAuthoredMipPixelsAndEndsAtRecordBoundary()
+    {
+        var data = BuildSingleOwnerTexture();
+        Array.Resize(ref data, 512);
+        const ulong tex0 = 2UL << 26; // CT32, 4x1.
+        BitConverter.TryWriteBytes(data.AsSpan(0x18), 2u);
+        BitConverter.TryWriteBytes(data.AsSpan(0x20), tex0);
+        BitConverter.TryWriteBytes(data.AsSpan(0x3C), 28u);
+        BitConverter.TryWriteBytes(data.AsSpan(0x4C), 16u << 12);
+        data.AsSpan(0x70, 16).Fill(12);
+        data.AsSpan(0x80, 8).Fill(96);
+        data.AsSpan(0x88, 4).Fill(192);
+        ZoneTextureCatalog.ZoneTexSource[] sources = [new("scene.stex", data, true)];
+        Assert.True(ZoneTextureCatalog.TryBuild(sources, out var catalog, retainNativeTextures: true));
+        Assert.NotNull(catalog);
+        var image = catalog.ResolveNativeTexture(catalog.ResolveTex0(tex0), null);
+        Assert.NotNull(image);
+        Assert.Equal(12, image.Rgba[0]);
+        Assert.Equal([96, 192], image.Mipmaps.Select(static mip => (int)mip.Rgba[0]));
+
+        BitConverter.TryWriteBytes(data.AsSpan(0x3C), 25u);
+        Assert.True(ZoneTextureCatalog.TryBuild(sources, out var truncated, retainNativeTextures: true));
+        Assert.NotNull(truncated);
+        var incomplete = truncated.ResolveNativeTexture(truncated.ResolveTex0(tex0), null);
+        Assert.NotNull(incomplete);
+        Assert.Single(incomplete.Mipmaps);
+    }
+
+    [Fact]
+    public void IdenticalChecksumsInsideOneMemberReadTheChosenTex0Header()
+    {
+        var single = BuildSingleOwnerTexture();
+        var data = new byte[512];
+        single.AsSpan(0, 0x50).CopyTo(data);
+        single.AsSpan(0x10, 0x40).CopyTo(data.AsSpan(0x50));
+        single.AsSpan(0x50).CopyTo(data.AsSpan(0x90));
+        BitConverter.TryWriteBytes(data.AsSpan(4), 2);
+        BitConverter.TryWriteBytes(data.AsSpan(8), 0x90);
+        BitConverter.TryWriteBytes(data.AsSpan(12), 0xB0);
+        BitConverter.TryWriteBytes(data.AsSpan(0x60), 1UL);
+        BitConverter.TryWriteBytes(data.AsSpan(0x78), 4u);
+        data.AsSpan(0xB4, 4).Fill(211);
+        ZoneTextureCatalog.ZoneTexSource[] sources = [new("scene.stex", data, true)];
+        Assert.True(ZoneTextureCatalog.TryBuild(sources, out var catalog, retainNativeTextures: true));
+        Assert.NotNull(catalog);
+        var first = catalog.ResolveTex0(0);
+        var second = catalog.ResolveTex0(1);
+        Assert.Equal(first.Checksum, second.Checksum);
+        Assert.Equal([10, 20, 30, 128], catalog.ResolveNativeTexture(first, null)?.Rgba);
+        Assert.Equal([211, 211, 211, 211], catalog.ResolveNativeTexture(second, null)?.Rgba);
     }
 
     private sealed class UnexpectedUploads : IReadOnlyList<ThawZoneTexFile.VramUpload>

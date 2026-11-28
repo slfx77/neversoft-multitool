@@ -485,7 +485,7 @@ public static class MeshCommand
         return dir != null && File.Exists(Path.Combine(dir, stem + extension));
     }
 
-    private static bool TryParseWorldzoneTimeOfDay(
+    internal static bool TryParseWorldzoneTimeOfDay(
         string? value,
         out WorldzoneTimeOfDay timeOfDay)
     {

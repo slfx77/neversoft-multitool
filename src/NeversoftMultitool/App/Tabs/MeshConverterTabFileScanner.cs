@@ -169,6 +169,10 @@ internal static class MeshConverterTabFileScanner
         {
             results.Add(row);
         }
+        foreach (var row in ThawXenSkaterRows.Scan(buckets.ThawXenProfiles, inputDir, ct))
+        {
+            results.Add(row);
+        }
 
         foreach (var path in buckets.ZodiacArchives)
         {
@@ -466,6 +470,14 @@ internal static class MeshConverterTabFileScanner
         ThpsPsxLevelRows.ApplyDisc(backend, list, ct);
         ThpsPsxSkaterRows.ApplyDisc(backend, list, ct);
         list.AddRange(parkRows);
+        if (Path.GetFileName(archivePath).Equals("qb.pak.xen", StringComparison.OrdinalIgnoreCase)
+            && ThawXenSkaterCatalog.ReadArchive(backend, ct) is { } wasteland
+            && backend.FindByPath("scripts/game/skater/skater_profile.qb.xen") is { } profileEntry)
+        {
+            var member = new ArchiveAssetSource(backend, profileEntry);
+            list.AddRange(wasteland.Entries.Select(actor => ThawXenSkaterRows.Create(wasteland, actor,
+                Path.GetDirectoryName(wasteland.ProfilePath)!, member)));
+        }
         if (Thug2XbxSkaterRows.IsPackage(archivePath) &&
             Thug2XbxSkaterCatalog.ReadArchive(backend, ct, out var packedProfile) is { } underground && packedProfile is not null)
         {
@@ -729,6 +741,10 @@ internal static class MeshConverterTabFileScanner
         foreach (var file in EnumerateFiles(inputDir, ct))
         {
             var fileName = Path.GetFileName(file);
+            if (fileName.Equals("qb.pak.xen", StringComparison.OrdinalIgnoreCase))
+            {
+                buckets.ThawXenProfiles.Add(file);
+            }
             if (Thps3Ps2LevelRows.IsCatalogCandidate(fileName))
             {
                 buckets.Thps3Ps2ParkSources.Add(file);
@@ -1529,6 +1545,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> ThugPs2Wads { get; } = [];
         public List<string> Thug2Profiles { get; } = [];
         public List<string> Thug2ScriptPackages { get; } = [];
+        public List<string> ThawXenProfiles { get; } = [];
         public List<string> Thps3Ps2ParkSources { get; } = [];
         public List<string> NdsGeometryFiles { get; } = [];
         public List<string> NdsCartridges { get; } = [];

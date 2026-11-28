@@ -171,7 +171,8 @@ internal static class MeshNativeRenderService
         var kind = MeshTypeDetector.DetectByName(source.EntryName).Kind;
         var parkCandidate = kind == MeshFileKind.XbxScene &&
             (source.EntryName.EndsWith(".scn.xbx", StringComparison.OrdinalIgnoreCase) || NamedParkRenderInput.IsThps4Scene(source.EntryName));
-        if (options.SkaterId is null && !parkCandidate
+        var ps3SkinCandidate = kind == MeshFileKind.XbxScene && NextGenSceneFile.IsLaterPs3SkinFileName(source.EntryName);
+        if (options.SkaterId is null && !parkCandidate && !ps3SkinCandidate
             && kind is not (MeshFileKind.Ddm or MeshFileKind.RenderWareDff or MeshFileKind.Psx or MeshFileKind.GbaModel or MeshFileKind.GbaLevel))
         {
             throw new NotSupportedException("Native PNG rendering supports selected DDM, DFF, PlayStation PSX and Game Boy Advance models and levels.");
@@ -204,6 +205,12 @@ internal static class MeshNativeRenderService
     /// <exception cref="InvalidDataException">The original roster does not provide the requested skater.</exception>
     private static MeshFileEntry? FindShopSkater(string path, string id, CancellationToken token)
     {
+        if (ThawXenSkaterCatalog.Find(path, token) is { } wasteland)
+        {
+            var actor = wasteland.FindEntry(id)
+                ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", id));
+            return ThawXenSkaterRows.Create(wasteland, actor, Path.GetDirectoryName(wasteland.ProfilePath)!);
+        }
         if (Thps4PcSkaterCatalog.Find(path, token) is { } windows)
         {
             var actor = windows.Entries.FirstOrDefault(entry => entry.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
@@ -232,7 +239,7 @@ internal static class MeshNativeRenderService
         cancellationToken.ThrowIfCancellationRequested();
         var placedDdm = entry.HasPlacedPsxCompanion && MeshTypeDetector.DetectByName(entry.Source.EntryName).Kind == MeshFileKind.Ddm;
         if (!entry.IsNdsLevel && entry.PspRemixPark is null && entry.Thug2XbxPark is null && entry.Thps4PcPark is null && ((entry.IsLevelContent && !placedDdm && !entry.IsGbaLevel) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
-                entry.HasSupportedLevelObjectCompanion, entry.SupportsExplicitXbxSkeleton,
+                entry.HasSupportedLevelObjectCompanion, entry.SupportsExplicitXbxSkeleton && !entry.IsLaterPs3Skin,
                 entry.HasSupportedCollisionOverlayCompanion)))
         {
             throw new NotSupportedException(CliHelp.Get("CLI.Console.MeshRender.NativeLevelSources"));

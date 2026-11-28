@@ -9,6 +9,11 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 /// </summary>
 public sealed class Ps2GeomLeaf
 {
+    /// <summary>Observed/inherited GS source state; absent values are not fabricated runtime defaults.</summary>
+    internal Ps2GeomGsContext SourceGsContext { get; init; }
+
+    /// <summary>Independent VIF strip starts when a compatibility leaf combines multiple batches.</summary>
+    internal int[] SourceBatchStarts { get; init; } = [];
     public uint Checksum { get; init; }
     public uint TextureChecksum { get; init; }
     public uint GroupChecksum { get; init; }
