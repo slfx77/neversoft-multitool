@@ -113,14 +113,7 @@ internal static class P8Ps3SkinSceneAdapter
                 {
                     return "A PS3 draw has no prepared diffuse material.";
                 }
-                var material = document.Materials[primitive.MaterialIndex];
-                var native = source.Scene.Materials[primitive.MaterialIndex];
-                if (native.NextGenPs3?.DiffuseTextureIndex is null || native.Passes is not [var pass] ||
-                    pass.TextureChecksum == 0 || material.NativeMetadata.Count != 0 ||
-                    material.TextureIndex is not { } image || (uint)image >= (uint)document.Textures.Count ||
-                    document.Textures[image].NativeChecksum != pass.TextureChecksum ||
-                    document.Textures[image].PngBytes is not { Length: > 0 } ||
-                    document.Textures[image].NativePspMipLevels is not null)
+                if (!HasOriginalDiffuse(document, source, primitive.MaterialIndex))
                 {
                     return "A PS3 draw requires its resolved original diffuse image.";
                 }
@@ -137,5 +130,22 @@ internal static class P8Ps3SkinSceneAdapter
             }
         }
         return null;
+    }
+
+    internal static bool HasOriginalDiffuse(ModelDocument document, XbxSceneNativeSource source, int materialIndex)
+    {
+        if ((uint)materialIndex >= (uint)source.Scene.Materials.Length ||
+            (uint)materialIndex >= (uint)document.Materials.Count)
+        {
+            return false;
+        }
+        var material = document.Materials[materialIndex];
+        var native = source.Scene.Materials[materialIndex];
+        return native.NextGenPs3?.DiffuseTextureIndex is not null && native.Passes is [var pass] &&
+               pass.TextureChecksum != 0 && material.NativeMetadata.Count == 0 &&
+               material.TextureIndex is { } image && (uint)image < (uint)document.Textures.Count &&
+               document.Textures[image].NativeChecksum == pass.TextureChecksum &&
+               document.Textures[image].PngBytes is { Length: > 0 } &&
+               document.Textures[image].NativePspMipLevels is null;
     }
 }

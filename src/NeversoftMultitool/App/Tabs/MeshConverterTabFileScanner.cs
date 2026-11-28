@@ -181,6 +181,10 @@ internal static class MeshConverterTabFileScanner
         {
             results.Add(row);
         }
+        foreach (var row in P8Ps3SkaterRows.Scan(buckets.P8Ps3Profiles, inputDir, ct))
+        {
+            results.Add(row);
+        }
 
         foreach (var path in buckets.ZodiacArchives)
         {
@@ -480,6 +484,12 @@ internal static class MeshConverterTabFileScanner
         ThpsPsxSkaterRows.ApplyDisc(backend, list, ct);
         list.AddRange(parkRows);
         list.AddRange(PspRemixSkaterPortraits.ReadArchive(backend, ct).Select(PspRemixSkaterRows.Create));
+        if (Path.GetFileName(archivePath).Equals("qb.pak.ps3", StringComparison.OrdinalIgnoreCase) &&
+            P8Ps3SkaterCatalog.ReadArchive(backend, ct) is { ProfileSource: { } ps3Profile } project8)
+        {
+            list.AddRange(project8.Entries.Select(actor => P8Ps3SkaterRows.Create(project8, actor,
+                Path.GetDirectoryName(project8.ProfilePath)!, ps3Profile)));
+        }
         if (Path.GetFileName(archivePath).Equals("qb.pak.xen", StringComparison.OrdinalIgnoreCase)
             && ThawXenSkaterCatalog.ReadArchive(backend, ct) is { } wasteland
             && backend.FindByPath("scripts/game/skater/skater_profile.qb.xen") is { } profileEntry)
@@ -781,6 +791,10 @@ internal static class MeshConverterTabFileScanner
             if (fileName.Equals("qb.pak.xen", StringComparison.OrdinalIgnoreCase))
             {
                 buckets.ThawXenProfiles.Add(file);
+            }
+            if (fileName.Equals("qb.pak.ps3", StringComparison.OrdinalIgnoreCase))
+            {
+                buckets.P8Ps3Profiles.Add(file);
             }
             if (Thps3Ps2LevelRows.IsCatalogCandidate(fileName))
             {
@@ -1594,6 +1608,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> Thug2Profiles { get; } = [];
         public List<string> Thug2ScriptPackages { get; } = [];
         public List<string> ThawXenProfiles { get; } = [];
+        public List<string> P8Ps3Profiles { get; } = [];
         public List<string> Thps3Ps2ParkSources { get; } = [];
         public List<string> NdsGeometryFiles { get; } = [];
         public List<string> NdsCartridges { get; } = [];

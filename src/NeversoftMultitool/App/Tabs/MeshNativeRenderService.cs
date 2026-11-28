@@ -198,14 +198,14 @@ internal static class MeshNativeRenderService
         return await PrepareEntryAsync(entry, acquireSourceLease, options, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Selects the same authored roster row from an explicitly retained profile or archive occurrence.</summary>
-    /// <param name="source">The profile whose original file or archive remains owned through capture.</param>
-    /// <param name="id">The exact authored skater ID requested by the command.</param>
-    /// <param name="cancellationToken">Cancels roster reading before native preparation.</param>
-    /// <returns>The matching gallery row borrowing the retained profile.</returns>
-    /// <exception cref="InvalidDataException">The original roster does not provide the requested skater.</exception>
+    /// <summary>Resolves a skater ID to the gallery row for the selected install or roster package.</summary>
     private static MeshFileEntry? FindShopSkater(string path, string id, CancellationToken token)
     {
+        if (P8Ps3SkaterCatalog.Find(path, token) is { } project8)
+        {
+            var actor = SkaterMeshCommand.SelectProject8Skater(project8, id);
+            return P8Ps3SkaterRows.Create(project8, actor, Path.GetDirectoryName(project8.ProfilePath)!);
+        }
         if (ThawXenSkaterCatalog.Find(path, token) is { } wasteland)
         {
             var actor = wasteland.FindEntry(id)
