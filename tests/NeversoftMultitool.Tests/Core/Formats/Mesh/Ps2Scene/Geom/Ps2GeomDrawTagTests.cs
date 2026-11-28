@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Ps2Scene.Geom;
@@ -170,7 +171,73 @@ public sealed class Ps2GeomDrawTagTests
         throw new InvalidOperationException("Fixture command not found.");
     }
 
-    private static byte[] Draw(int dispatch, bool singleSided = false)
+    [Theory]
+    [InlineData(62, 0x4002u, false, true)]
+    [InlineData(62, 0x08004002u, false, false)]
+    [InlineData(62, 0x0002u, false, false)]
+    [InlineData(60, 0x4002u, false, false)]
+    [InlineData(62, 0x4002u, true, false)]
+    public void OrdinaryEnvironmentDrawReadsOnlyItsSignedNormalLaneAndSignedNodeScales(
+        int dispatch, uint flags, bool unsigned, bool qualifies)
+    {
+        var draw = Draw(dispatch, reflectionNormals: true);
+        var command = FindCommand(draw, 0x69, 4);
+        if (unsigned)
+        {
+            draw[command + 1] |= 0x40;
+        }
+        BinaryPrimitives.WriteInt16LittleEndian(draw.AsSpan(command + 4), -16384);
+        BinaryPrimitives.WriteInt16LittleEndian(draw.AsSpan(command + 6), 8192);
+        BinaryPrimitives.WriteInt16LittleEndian(draw.AsSpan(command + 8), 2048);
+        var data = new byte[0x50 + draw.Length];
+        draw.CopyTo(data, 0x50);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x1C), flags);
+        BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(0x34), 768);
+        BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(0x36), -384);
+
+        var scan = Ps2GeomMdlBatchScanner.ScanBatchForGsContext(data, 0x50, data.Length);
+        var input = Ps2WorldzoneReflectionInput.Read(data, 0, scan?.ReflectionLane, 4);
+        if (!qualifies)
+        {
+            Assert.Null(input);
+            return;
+        }
+        Assert.NotNull(input);
+        Assert.Equal((short)768, input.UScale);
+        Assert.Equal((short)-384, input.VScale);
+        Assert.Equal(new Vector3(-0.5f, 0.25f, 0.0625f), input.Normals.Span[0]);
+        Assert.Null(Ps2WorldzoneReflectionInput.Read(data, 0, scan?.ReflectionLane, 3));
+        Assert.Null(Ps2WorldzoneReflectionInput.Read(data, data.Length - 0x4F, scan?.ReflectionLane, 4));
+    }
+
+    [Fact]
+    public void MissingOrRepeatedNormalLaneCannotSupplyOneDrawsReflectionInputs()
+    {
+        var ordinaryUv = Draw(62);
+        var signed = Draw(62, reflectionNormals: true);
+        var command = FindCommand(signed, 0x69, 4);
+        var end = Ps2GeomVifVertexDecoder.VifNextCode(signed, command, signed.Length);
+        byte[] repeated = [.. signed[..end], .. signed[command..]];
+        byte[] customOrigin = [0, 0, 0, 0x30, .. new byte[16], .. signed];
+        byte[] customItop = [0x40, 0, 0, 4, .. signed];
+        var unsignedPosition = (byte[])signed.Clone();
+        unsignedPosition[FindCommand(signed, 0x6D, 4) + 1] |= 0x40;
+        var position = FindCommand(signed, 0x6D, 4);
+        byte[] position32 = [.. signed[..(position + 4)], .. new byte[64], .. signed[(position + 36)..]];
+        position32[position + 3] = 0x6C;
+        var maskedNormal = (byte[])signed.Clone();
+        maskedNormal[command + 3] |= 0x10;
+        foreach (var packet in new[] { ordinaryUv, repeated, signed[..^4], customOrigin, customItop, unsignedPosition, maskedNormal })
+        {
+            var context = default(Ps2GeomGsContext);
+            Assert.Null(Ps2GeomDrawTag.Apply(ref context, packet, 0, packet.Length));
+        }
+        var general = default(Ps2GeomGsContext);
+        Assert.Null(Ps2GeomDrawTag.Apply(ref general, position32, 0, position32.Length));
+        Assert.Equal(62, general.DrawDispatch);
+    }
+
+    private static byte[] Draw(int dispatch, bool singleSided = false, bool reflectionNormals = false)
     {
         var registers = dispatch switch { 58 => 2, 70 => 4, _ => 3 };
         var billboard = dispatch is 80 or 82 or 84;
@@ -196,8 +263,8 @@ public sealed class Ps2GeomDrawTagTests
             }
             else if (registers >= 3 && lane == 1)
             {
-                command = 0x64;
-                size = 32;
+                command = reflectionNormals ? (byte)0x69 : (byte)0x64;
+                size = reflectionNormals ? 24 : 32;
             }
             else if (registers == 4 && lane == 2)
             {

@@ -57,6 +57,7 @@ internal sealed record Ps2WorldzonePreparedDraw(
 
     /// <summary>Original bone-free level tree in world space, excluding placed object and sky resources.</summary>
     internal bool IsStaticLevel { get; init; }
+    internal Ps2WorldzoneReflectionInput? Reflection { get; init; }
 
     /// <summary>Proven passed owner and primary slot; null keeps this draw as a source-order barrier.</summary>
     internal ZoneTextureGroup? SubmissionGroup { get; init; }

@@ -77,6 +77,16 @@ internal readonly record struct ThawWorldzoneView(
             new Vector2(source.U, source.V), color, (float)((EyeDepth - view.Z) / CoordinateScale));
     }
 
+    internal ThawWorldzoneReflection? GetReflection(Ps2WorldzonePreparedDraw draw)
+    {
+        if (draw.Reflection is null)
+        {
+            return null;
+        }
+        var eye = (Right * Center.X + Up * Center.Y + Outward * (float)EyeDepth) / CoordinateScale;
+        return ThawWorldzoneReflection.For(draw, eye, Right, Up, Outward);
+    }
+
     internal ThawWorldzonePlacement GetPlacement(Ps2WorldzonePreparedDraw draw)
     {
         if (draw.Billboard is not { } b)

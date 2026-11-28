@@ -240,9 +240,9 @@ internal static class Ps2GeomMdlBatchScanner
     {
         var setup = ScanBatchForSetupContext(data, batchStart, batchEnd);
         var context = setup?.Context ?? default;
-        Ps2GeomDrawTag.Apply(ref context, data, batchStart, batchEnd);
+        var lane = Ps2GeomDrawTag.Apply(ref context, data, batchStart, batchEnd);
         return setup.HasValue || context.InvalidatesPrim
-            ? new Ps2GeomGsContextScan(context, context.Present) : null;
+            ? new Ps2GeomGsContextScan(context, context.Present) { ReflectionLane = lane } : null;
     }
 
     private static Ps2GeomGsContextScan? ScanBatchForSetupContext(byte[] data, int batchStart, int batchEnd)

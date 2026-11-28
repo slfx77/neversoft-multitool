@@ -78,7 +78,8 @@ internal static class Ps2LevelMdlParser
         {
             var leaf = sortedLeaves[i];
             // The existing signature-anchored record locates the node's bounding sphere at +0x20.
-            var node = nodes.GetValueOrDefault(leaf.Offset + 0x20);
+            var nodeOffset = leaf.Offset + 0x20;
+            var node = nodes.GetValueOrDefault(nodeOffset);
             var absStart = k + (int)leaf.Field40;
             if (absStart < 0 || absStart + 16 > data.Length)
             {
@@ -192,7 +193,9 @@ internal static class Ps2LevelMdlParser
 
                 outLeaves.Add(Ps2GeomFile.MakeLeafFromMdlMesh(
                     batch.Vertices, gsCtx, leaf.MaterialGroup,
-                    recordFlags: leaf.Flags, levelNode: node));
+                    recordFlags: leaf.Flags, levelNode: node,
+                    reflection: node.SectorColour.HasValue ? Ps2WorldzoneReflectionInput.Read(data, nodeOffset, scanned?.ReflectionLane,
+                        batch.Vertices.Length) : null));
             }
         }
 

@@ -74,10 +74,15 @@ internal static class ThawWorldzoneRasterizer
                     continue;
                 }
                 var projected = scratch!.AsSpan(0, vertices.Length);
+                var reflection = view.GetReflection(draw);
                 for (var i = 0; i < vertices.Length; i++)
                 {
                     var vertex = view.Project(placement.Position(vertices[i], i), vertices[i]);
-                    projected[i] = vertex with { Color = tint.Apply(vertex.Color) };
+                    projected[i] = vertex with
+                    {
+                        UV = reflection?.Coordinates(vertices[i].Position, i) ?? vertex.UV,
+                        Color = tint.Apply(vertex.Color)
+                    };
                 }
                 var indices = draw.Indices.Span;
                 var singleSided = ThawWorldzoneKickCulling.IsEligible(draw);
