@@ -40,7 +40,10 @@ public sealed class P8Ps3SkinSceneAdapterTests(TestPaths paths)
         Assert.True(material.DoubleSided);
         Assert.Null(material.RenderState);
         Assert.Equal(0, material.Texture!.Value.ImageIndex);
-        Assert.Equal(SceneTextureFilter.Nearest, Assert.Single(scene.Samplers).MinFilter);
+        Assert.False(source.Textures[0].NearestFilter);
+        var sampler = Assert.Single(scene.Samplers);
+        Assert.Equal(SceneTextureFilter.Automatic, sampler.MinFilter);
+        Assert.Equal(SceneTextureFilter.Automatic, sampler.MagFilter);
         Assert.Equal(source.Textures[0].PngBytes, Assert.Single(scene.Images).CopyContent());
         Assert.Empty(scene.Skins);
         Assert.Empty(scene.Animations);

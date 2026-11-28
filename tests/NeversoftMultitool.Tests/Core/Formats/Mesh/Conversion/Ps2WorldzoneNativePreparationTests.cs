@@ -10,6 +10,13 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 public sealed class Ps2WorldzoneNativePreparationTests(TestPaths paths)
 {
+    private static readonly ulong?[] ExpectedAlphaRegisters = [0x44, 0x0A, 0x54];
+    private static readonly int[] ExpectedDrawOrder = [0, 1, 2];
+    private static readonly int[] ExpectedQuadIndices = [0, 1, 2, 2, 1, 3];
+    private static readonly int[] ExpectedAdcStripIndices = [0, 1, 2, 2, 3, 4, 4, 3, 5];
+    private static readonly int[] ExpectedBatchStarts = [0, 3];
+    private static readonly int[] ExpectedIndependentTriangles = [0, 1, 2, 3, 4, 5];
+
     [Fact]
     public void OverlappingOriginalPassesSurviveCompatibilitySuppressionAndKeepSourceOrder()
     {
@@ -27,15 +34,15 @@ public sealed class Ps2WorldzoneNativePreparationTests(TestPaths paths)
         var native = Prepare(leaves);
 
         Assert.Equal(3, native.Draws.Count);
-        Assert.Equal(new ulong?[] { 0x44, 0x0A, 0x54 }, native.Draws.Select(static draw => draw.State.Alpha));
-        Assert.Equal(new[] { 0, 1, 2 }, native.Draws.Select(static draw => draw.Id.LeafIndex));
-        Assert.Equal(new[] { 0, 1, 2 }, native.Draws.Select(static draw => draw.DrawOrdinal));
+        Assert.Equal(ExpectedAlphaRegisters, native.Draws.Select(static draw => draw.State.Alpha));
+        Assert.Equal(ExpectedDrawOrder, native.Draws.Select(static draw => draw.Id.LeafIndex));
+        Assert.Equal(ExpectedDrawOrder, native.Draws.Select(static draw => draw.DrawOrdinal));
         Assert.All(native.Draws, static draw =>
         {
             Assert.Equal(0x1234u, draw.TextureResolution.Checksum);
             Assert.Equal(0x1234u, draw.State.TextureChecksum);
             Assert.Equal(Matrix4x4.Identity, draw.Transform);
-            Assert.Equal(new[] { 0, 1, 2, 2, 1, 3 }, draw.Indices.ToArray());
+            Assert.Equal(ExpectedQuadIndices, draw.Indices.ToArray());
         });
     }
 
@@ -73,7 +80,7 @@ public sealed class Ps2WorldzoneNativePreparationTests(TestPaths paths)
         };
         var scene = Prepare([new Ps2GeomLeaf { Vertices = vertices }]);
 
-        Assert.Equal(new[] { 0, 1, 2, 2, 3, 4, 4, 3, 5 }, Assert.Single(scene.Draws).Indices.ToArray());
+        Assert.Equal(ExpectedAdcStripIndices, Assert.Single(scene.Draws).Indices.ToArray());
     }
 
     [Fact]
@@ -97,13 +104,13 @@ public sealed class Ps2WorldzoneNativePreparationTests(TestPaths paths)
         }
         var vertices = Ps2GeomVifVertexDecoder.ExtractVerticesFromVif(bytes, 0, bytes.Length,
             Vector3.Zero, out var starts);
-        Assert.Equal(new[] { 0, 3 }, starts);
+        Assert.Equal(ExpectedBatchStarts, starts);
         Assert.Equal(6, vertices.Length);
         Assert.True(vertices[3].IsStripRestart); // Preserve historical compatibility array.
         Assert.False(vertices[4].IsStripRestart);
         var native = Prepare([new Ps2GeomLeaf { Vertices = vertices, SourceBatchStarts = starts }]);
 
-        Assert.Equal(new[] { 0, 1, 2, 3, 4, 5 }, Assert.Single(native.Draws).Indices.ToArray());
+        Assert.Equal(ExpectedIndependentTriangles, Assert.Single(native.Draws).Indices.ToArray());
     }
 
     [Fact]
