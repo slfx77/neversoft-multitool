@@ -29,7 +29,7 @@ internal static class MeshNativeRenderService
         MediaInputOwner inputs;
         MeshRenderArchiveInput? archiveInput = null;
         MeshFileEntry? selected = null;
-        PspRemixParkCatalog.Park? remixPark = null;
+        PspRemixParkCatalog.Park? pspPark = null;
         string? retainedSkaterId = null;
         Thps3SkaterInstall? retainedInstallation = null;
         if (options.LevelName is { } levelName && MeshRenderCommand.IsLevelCartridge(path))
@@ -40,7 +40,7 @@ internal static class MeshNativeRenderService
         else if (options.LevelName is not null || (options.EntryPath is null && options.SkaterId is null
             && NamedParkRenderInput.IsScenePackage(path)))
         {
-            (source, archiveInput, inputs, remixPark) = NamedParkRenderInput.Open(path, options.LevelName, cancellationToken);
+            (source, archiveInput, inputs, pspPark) = NamedParkRenderInput.Open(path, options.LevelName, cancellationToken);
         }
         else if (options.SkaterId is { } id && SkaterMeshCommand.FindPlayStationRoster(path) is { } executable)
         {
@@ -85,9 +85,9 @@ internal static class MeshNativeRenderService
         Exception? failure = null;
         try
         {
-            if (remixPark is not null)
+            if (pspPark is not null)
             {
-                selected = PspRemixLevelRows.Create(source, remixPark, source.DisplayName);
+                selected = PspRemixLevelRows.Create(source, pspPark, source.DisplayName);
                 selected.NativeArchiveInput = archiveInput;
             }
             if (retainedInstallation is { } roster && retainedSkaterId is { } profileSkaterId)

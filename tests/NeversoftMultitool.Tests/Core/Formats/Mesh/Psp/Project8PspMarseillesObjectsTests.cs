@@ -90,7 +90,10 @@ public sealed class Project8PspMarseillesObjectsTests(TestPaths paths)
             Assert.Same(backend, package.Backend);
             if (stem == "z_ms")
             {
-                var placements = PspProject8LevelObjectsSource.ReadPlacements(source, null, TestContext.Current.CancellationToken);
+                var token = TestContext.Current.CancellationToken;
+                var composition = PspRemixParkCatalog.TryResolveScene(source, token);
+                Assert.NotNull(composition);
+                var placements = PspProject8LevelObjectsSource.ReadPlacements(composition, token);
                 Assert.NotNull(placements);
                 Assert.True(placements.TryGetValue(ObjectId, out var placement));
                 Assert.NotNull(placement);

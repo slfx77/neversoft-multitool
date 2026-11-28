@@ -30,9 +30,9 @@ internal static class MeshNativePreviewPreparation
             var underground = entry.Thug2XbxPark;
             SharedDocument? park;
             bool admitted;
-            if (entry.PspRemixPark is { } remix)
+            if (entry.PspRemixPark is { } pspPark)
             {
-                admitted = PspRemixParkSceneAdapter.TryAdapt(document, parkIdentity, remix, out park, out unsupportedReason, cancellationToken);
+                admitted = PspRemixParkSceneAdapter.TryAdapt(document, parkIdentity, pspPark, out park, out unsupportedReason, cancellationToken);
             }
             else if (underground is not null)
             {
@@ -44,13 +44,15 @@ internal static class MeshNativePreviewPreparation
             }
             if (admitted && park is not null)
             {
+                var project8 = entry.PspRemixPark is { } psp ? PspProject8ParkFocus.Measure(psp, document, cancellationToken) : null;
                 return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.FormatDisplay)
                 {
                     SourceDocument = document,
                     SharedScene = park,
                     DisplayBlends = GetParkBlends(park, cancellationToken),
-                    ParkFocus = underground is null ? null :
-                        Thug2XbxParkFocusSource.Measure(underground, entry.Source, document, cancellationToken)
+                    Project8Park = project8,
+                    ParkFocus = entry.Thug2XbxPark is { } xbox
+                        ? Thug2XbxParkFocusSource.Measure(xbox, entry.Source, document, cancellationToken) : project8?.Bounds
                 };
             }
         }

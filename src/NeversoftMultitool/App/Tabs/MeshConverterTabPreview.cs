@@ -961,6 +961,12 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         var maximumDistance = Math.Max(distance * 20d, Math.Max(bounds.Radius, radius) * 40d);
         var lens = CameraLens.Perspective(frame.Lens.VerticalExtent, (float)(radius * 0.001),
             (float)(maximumDistance + radius * 2));
+        if (result.Project8Park?.OpeningCamera(aspect, 10) is { } inside)
+        {
+            var pivot = inside.Pose.Position + inside.Pose.Forward * (float)radius;
+            return new CameraNavigationState(inside.Pose.Position, pivot, Vector3.UnitY, inside.Lens,
+                new CameraNavigationLimits(radius * 0.01, maximumDistance, (float)(radius * 0.01), (float)(radius * 40)));
+        }
         return new CameraNavigationState(frame.Pose.Position, focus.Center, Vector3.UnitY, lens,
             new CameraNavigationLimits(radius * 0.01, maximumDistance,
                 (float)(radius * 0.01), (float)(radius * 40)));

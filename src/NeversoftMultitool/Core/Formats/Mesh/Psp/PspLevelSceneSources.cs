@@ -7,40 +7,44 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psp;
 internal sealed record PspLevelSceneSources(PspLevelCompositionManifest.Game Game, string StructureName,
     AssetSource Main, AssetSource? Sky, AssetSource? OuterShell, bool IsNetworkVariant)
 {
+    internal PspLevelCompositionManifest.Entry? ManifestEntry { get; init; }
+
     internal static PspLevelFile ParseMain(byte[] data, AssetSource source, bool includeObjects,
         CancellationToken token, out PspLevelSceneSources? composition)
     {
         token.ThrowIfCancellationRequested();
         composition = null;
-        if (source is ArchiveAssetSource && PspProject8LevelObjectsSource.LocateScene(source) is { } archiveOwner)
-        {
-            // Resolve the loader once for both the persistent sky and optional zone objects.
-            var entry = archiveOwner.ReadManifestEntry(token);
-            if (entry == null) return PspLevelFile.Parse(data);
-
-            composition = new(PspLevelCompositionManifest.Game.Project8, entry.StructureName,
-                source, archiveOwner.SkyScene, null, archiveOwner.Network);
-            var placements = includeObjects && PspLevelFile.HasObjectRecords(data)
-                ? archiveOwner.ReadStartupPlacements(token) : null;
-            return ParseWithStartupObjects(data, placements);
-        }
-
+        PspLevelCompositionManifest.Resolved? loose = null;
         if (source is ArchiveAssetSource member)
         {
             composition = PspRemixParkCatalog.TryResolveScene(member, token);
         }
-        PspLevelCompositionManifest.Resolved? loose = null;
-        if (source.FileSystemPath is { } path && PspLevelCompositionManifest.TryResolve(path, out loose, token) &&
+        else if (source.FileSystemPath is { } zonePath &&
+                 PspLevelCompositionManifest.IsProject8WorldzoneScenePath(zonePath))
+        {
+            // Use the same manifest generation as the named catalog. The physical QB.PAK owns its members
+            // when present; the exact expanded manifest also works on an extracted-only installation.
+            var file = source as FileSystemAssetSource ?? new FileSystemAssetSource(zonePath);
+            composition = PspRemixParkCatalog.TryResolveScene(file, token);
+        }
+        else if (source.FileSystemPath is { } path && PspLevelCompositionManifest.TryResolve(path, out loose, token) &&
             loose != null)
         {
             composition = new(loose.Game, loose.ManifestEntry.StructureName, source,
                 loose.SkyScenePath is { } sky ? new FileSystemAssetSource(sky) : null,
-                loose.OuterShellScenePath is { } shell ? new FileSystemAssetSource(shell) : null, loose.IsNetworkVariant);
+                loose.OuterShellScenePath is { } shell ? new FileSystemAssetSource(shell) : null, loose.IsNetworkVariant)
+            { ManifestEntry = loose.ManifestEntry };
+        }
+        if (composition is { Game: PspLevelCompositionManifest.Game.Project8 })
+        {
+            var placements = includeObjects && PspLevelFile.HasObjectRecords(data)
+                ? PspProject8LevelObjectsSource.ReadPlacements(composition, token) : null;
+            return ParseWithStartupObjects(data, placements);
         }
         return PspRemixLevelObjectsSource.ParseLevel(data, source, includeObjects, loose, token);
     }
 
-    internal static PspLevelFile ParseWithStartupObjects(byte[] data,
+    private static PspLevelFile ParseWithStartupObjects(byte[] data,
         IReadOnlyDictionary<uint, PspRemixLevelNodes.Placement>? placements)
     {
         if (placements is { Count: > 0 })

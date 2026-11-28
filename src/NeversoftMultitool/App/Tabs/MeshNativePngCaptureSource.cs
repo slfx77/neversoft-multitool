@@ -72,6 +72,7 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         ApplicationTextures = applicationTextures;
         DisplayBlends = preparedPreview?.DisplayBlends;
         ParkFocus = preparedPreview?.ParkFocus;
+        Project8Park = preparedPreview?.Project8Park;
         HasPsxCharacterSelectPose = preparedPreview is { HasPsxCharacterSelectPose: true } && preparedPreview.CanCaptureRosterPose(document, state);
         _inputs = new MediaInputOwner(acquireSourceLease() ??
             throw new InvalidOperationException("The original PNG capture source supplied no lease."));
@@ -97,6 +98,7 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
     internal NativeSceneDisplayBlends? DisplayBlends { get; }
     /// <summary>Gets the original park subject used to frame each requested capture angle.</summary>
     internal Bounds3? ParkFocus { get; }
+    internal PspProject8ParkFocus? Project8Park { get; }
     internal bool HasPsxCharacterSelectPose { get; }
     /// <summary>Original cartridge face points measured on the captured full-body pose.</summary>
     internal GbaSkaterPortrait? GbaPortrait { get; init; }

@@ -5,7 +5,7 @@ using SharedDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Projects a named Remix level, including its static placements and authored texture levels.</summary>
+/// <summary>Projects a named PSP park with its prepared GE terrain, sky, placements and texture levels.</summary>
 internal static class PspRemixParkSceneAdapter
 {
     internal static bool TryAdapt(ModelDocument document, string sourceIdentity, PspRemixParkCatalog.Park park,
@@ -13,16 +13,22 @@ internal static class PspRemixParkSceneAdapter
     {
         token.ThrowIfCancellationRequested();
         var composition = document.NativeMetadata.OfType<PspLevelCompositionMetadata>().ToArray();
+        var (game, format) = park.Game switch
+        {
+            PspLevelCompositionManifest.Game.Thug2Remix => ("thug2_remix", "THUG2 Remix PSP park"),
+            PspLevelCompositionManifest.Game.Project8 => ("project_8", PspProject8ParkFocus.SourceFormat),
+            _ => (null, null)
+        };
         if (document.SourceKind != ModelSourceKind.XbxScene || document.NativeSource is not XbxSceneNativeSource ||
-            composition is not [{ Game: "thug2_remix", IsNetworkVariant: false } layers] ||
+            format is null || composition is not [{ IsNetworkVariant: false } layers] || layers.Game != game ||
             !Same(layers.StructureName, park.StructureName) || !Same(layers.LevelSceneName, park.Main.EntryName) ||
             !Same(layers.SkySceneName, park.Sky?.EntryName) || !Same(layers.OuterShellSceneName, park.OuterShell?.EntryName))
         {
             scene = null;
-            reason = "The composed level does not match the selected Remix park and its layers.";
+            reason = "The composed level does not match the selected PSP park and its layers.";
             return false;
         }
-        return PreparedXbxParkSceneAdapter.TryAdapt(document, sourceIdentity, "THUG2 Remix PSP park", layers,
+        return PreparedXbxParkSceneAdapter.TryAdapt(document, sourceIdentity, format, layers,
             used => CheckLayers(document, used, layers, token), out scene, out reason, token);
     }
 
@@ -50,7 +56,7 @@ internal static class PspRemixParkSceneAdapter
                 }
                 if (sky != primitive.NativeMetadata.OfType<PsxSkyRenderMetadata>().Any())
                 {
-                    return "The selected Remix sky has inconsistent camera-relative geometry.";
+                    return "The selected PSP sky has inconsistent camera-relative geometry.";
                 }
                 if (mesh.Name.StartsWith("level__", StringComparison.Ordinal))
                 {
@@ -62,11 +68,11 @@ internal static class PspRemixParkSceneAdapter
                 }
                 else if (!sky)
                 {
-                    return "The selected Remix park contains an unidentified layer.";
+                    return "The selected PSP park contains an unidentified layer.";
                 }
             }
         }
         return terrain && shell == (layers.OuterShellSceneName is not null)
-            ? null : "The selected Remix terrain or outer shell is incomplete.";
+            ? null : "The selected PSP terrain or outer shell is incomplete.";
     }
 }
