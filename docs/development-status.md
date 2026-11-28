@@ -4,7 +4,7 @@
 
 Opening a Project 8 PS3 skin uses its matching geometry and texture files. For Tony, keep `pro_hawk.skin.ps3`, `pro_hawk.skiv.ps3`, `pro_hawk.tex.ps3` and `pro_hawk.tvx.ps3` together. Use `mesh pro_hawk.skin.ps3 --format blend -o out` for a static Blender model. The ordinary mesh and skinned-animation exports use the diffuse texture and color declared by each supported skin shader. The original normal maps, specular response and character customization layers still need shader support.
 
-American Wasteland on Xbox 360 selects `pro_Hawk` and `Pro_hawk_Head` for playable Tony. The separate `skater_hawk` on the same disc carries the Underground 2 outfit. Its 3,463 triangle surfaces and all 20 texture IDs match the original Xbox Underground 2 model. Its use elsewhere in American Wasteland is unconfirmed.
+American Wasteland on Xbox 360 selects `pro_Hawk` and `Pro_hawk_Head` for playable Tony. The skateshop script uses `Pro_Idle01` as one of its standing poses. The separate `skater_hawk` on the same disc carries the Underground 2 outfit. Its 3,463 triangle surfaces and all 20 texture IDs match the original Xbox Underground 2 model. A search of the shipped QB and SQB scripts found references to the playable body and head and none to `skater_hawk`. Its use outside those scripts is unconfirmed.
 
 ## THPS1 through THPS4 PlayStation parks
 
