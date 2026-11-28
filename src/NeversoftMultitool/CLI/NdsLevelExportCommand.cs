@@ -124,11 +124,11 @@ internal static class NdsLevelExportCommand
         }
         var result = new List<string>();
         foreach (var file in Directory.EnumerateFiles(path, "*", new EnumerationOptions
-                 {
-                     RecurseSubdirectories = true,
-                     AttributesToSkip = FileAttributes.ReparsePoint,
-                     IgnoreInaccessible = false
-                 }))
+        {
+            RecurseSubdirectories = true,
+            AttributesToSkip = FileAttributes.ReparsePoint,
+            IgnoreInaccessible = false
+        }))
         {
             token.ThrowIfCancellationRequested();
             if (Path.GetExtension(file).Equals(".nds", StringComparison.OrdinalIgnoreCase))

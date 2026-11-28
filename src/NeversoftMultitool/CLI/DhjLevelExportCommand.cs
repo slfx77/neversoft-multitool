@@ -109,8 +109,11 @@ internal static class DhjLevelExportCommand
         {
             var request = new MeshExportRequest
             {
-                OutputDirectory = options.Directory, OutputStem = stem, Format = format,
-                BlenderHelperPath = options.BlenderHelper, CancellationToken = token
+                OutputDirectory = options.Directory,
+                OutputStem = stem,
+                Format = format,
+                BlenderHelperPath = options.BlenderHelper,
+                CancellationToken = token
             };
             MeshExportCliOptions.ExecuteWithInputRetirement(() => ModelExportOperations.Execute(document, request,
                 result =>

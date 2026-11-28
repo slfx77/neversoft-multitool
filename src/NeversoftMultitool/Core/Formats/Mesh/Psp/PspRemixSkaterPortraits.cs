@@ -39,7 +39,7 @@ internal static class PspRemixSkaterPortraits
         PspRemixParkSources.IsDisc(backend)
             ? Read(new PspRemixParkSources(backend), Path.ChangeExtension(backend.ArchivePath, null), token) : [];
 
-    private static IReadOnlyList<Actor> Read(PspRemixParkSources sources, string root, CancellationToken token)
+    private static List<Actor> Read(PspRemixParkSources sources, string root, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         try

@@ -107,6 +107,7 @@
     <Content Include="BlenderExporter\import_package.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\outfit_bindings.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\park_view.py" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="BlenderExporter\standard_material.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\thug2_body_scale.py" CopyToOutputDirectory="PreserveNewest" />
 
     <Content Include="BlenderExporter\LICENSE_NOTICE.txt" CopyToOutputDirectory="PreserveNewest" />
