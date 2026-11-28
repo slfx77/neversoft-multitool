@@ -111,6 +111,10 @@ public static class MeshRenderCommand
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.worldzoneTime.Help")
         };
+        var skyBackground = new Option<bool>("--sky-background")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.skyBackground.Help")
+        };
         var command = new Command("mesh-render",
             CliHelp.Get("CLI.Help.MeshRenderCommand.Create.command.Help"));
         command.Arguments.Add(input);
@@ -133,6 +137,7 @@ public static class MeshRenderCommand
         command.Options.Add(skater);
         command.Options.Add(time);
         command.Options.Add(worldzoneTime);
+        command.Options.Add(skyBackground);
         command.SetAction(async (parsed, token) =>
         {
             using var localization = CliHelp.Use(catalog);
@@ -147,6 +152,7 @@ public static class MeshRenderCommand
                 SkaterId = parsed.GetValue(skater),
                 AnimationPath = parsed.GetValue(animation),
                 WorldzoneTime = parsed.GetValue(worldzoneTime),
+                SkyBackground = parsed.GetValue(skyBackground),
                 CameraEye = parsed.GetValue(eye),
                 CameraTarget = parsed.GetValue(target),
                 CameraFov = parsed.GetValue(fov),
@@ -166,6 +172,11 @@ public static class MeshRenderCommand
         cancellationToken.ThrowIfCancellationRequested();
         var isWorldzone = options.LevelName == null && options.SkaterId == null &&
             MeshTypeDetector.IsWorldzoneCandidate(options.EntryPath ?? options.Input);
+        if (options.SkyBackground && !isWorldzone)
+        {
+            await output.WriteLineAsync(CliHelp.Get("CLI.Console.MeshRender.WorldzoneSkyOnly")).ConfigureAwait(false);
+            return 1;
+        }
         if (render is null && !isWorldzone)
         {
             await output.WriteLineAsync(CliHelp.Format(CliHelp.Catalog,
@@ -349,6 +360,7 @@ internal sealed record MeshRenderOptions(string Input, string? Output, int Size,
     internal string? AnimationPath { get; init; }
     internal float? AnimationTimeSeconds { get; init; }
     internal string? WorldzoneTime { get; init; }
+    internal bool SkyBackground { get; init; }
     internal string? CameraEye { get; init; }
     internal string? CameraTarget { get; init; }
     internal float? CameraFov { get; init; }

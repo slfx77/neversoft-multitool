@@ -9,13 +9,14 @@ internal static class ThawWorldzonePngCapture
 {
     internal static int Write(Ps2WorldzonePreparedScene scene, string directory, string stem,
         IReadOnlyList<string?> protectedInputs, int size, float? azimuth, float elevation, bool objectReview,
-        Action<string> onPublished, CancellationToken token, ThawWorldzonePerspective? camera = null)
+        Action<string> onPublished, CancellationToken token, ThawWorldzonePerspective? camera = null,
+        bool skyBackground = false)
     {
         var views = objectReview ? GlbRenderPresets.ObjectReview : [new RenderView("", azimuth ?? -90, elevation)];
         var missing = 0;
         foreach (var view in views)
         {
-            var frame = ThawWorldzoneRasterizer.Render(scene, size, view.Azimuth, view.Elevation, token, camera);
+            var frame = ThawWorldzoneRasterizer.Render(scene, size, view.Azimuth, view.Elevation, token, camera, skyBackground);
             missing = frame.MissingTextureDraws;
             if (missing == scene.Draws.Count)
             {

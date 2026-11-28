@@ -10,6 +10,8 @@ public sealed class ThawWorldzoneCaptureCommandTests(TestPaths paths)
     [InlineData("--camera-target=1,2,3", "both --camera-eye and --camera-target")]
     [InlineData("--camera-eye=0,0,0 --camera-target=1,X,0", "--camera-target requires three finite")]
     [InlineData("--camera-eye=0,0,0 --camera-target=0,0,1 --elevation=10", "orbit")]
+    [InlineData("--sky-background", "--sky-background requires an explicit perspective")]
+    [InlineData("--sky-background --camera-target=0,0,1", "both --camera-eye and --camera-target")]
     public async Task CameraErrorsPrecedeOpeningAWorldzone(string arguments, string expected)
     {
         ArgumentNullException.ThrowIfNull(arguments);
@@ -23,6 +25,32 @@ public sealed class ThawWorldzoneCaptureCommandTests(TestPaths paths)
                 .InvokeAsync(new InvocationConfiguration(), TestContext.Current.CancellationToken);
             Assert.Equal(1, result);
             Assert.Contains(expected, output.ToString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            temp.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("z_sm.pak.ps2", "--sky-background requires the original sky package")]
+    [InlineData("actor.skin.xen", "--sky-background requires a direct THAW PS2 WorldZone")]
+    public async Task RequestedBackdropErrorsWithoutAnOwnedSkyOrADirectWorldzone(string name, string expected)
+    {
+        var temp = Directory.CreateTempSubdirectory("nmt-worldzone-sky-");
+        try
+        {
+            var token = TestContext.Current.CancellationToken;
+            var input = Path.Combine(temp.FullName, name);
+            await File.WriteAllBytesAsync(input, Ps2SceneCommandTests.CreateEmptyRecognizedWorldzonePak(), token);
+            using var output = new StringWriter(CultureInfo.InvariantCulture);
+            var command = MeshRenderCommand.Create(null, output);
+            var parsed = command.Parse([input, "--sky-background", "--camera-eye=0,0,0", "--camera-target=0,0,1",
+                "-o", temp.FullName]);
+            Assert.Empty(parsed.Errors);
+            Assert.Equal(1, await parsed.InvokeAsync(new InvocationConfiguration(), token));
+            Assert.Contains(expected, output.ToString(), StringComparison.Ordinal);
+            Assert.Empty(temp.EnumerateFiles("*.png"));
         }
         finally
         {

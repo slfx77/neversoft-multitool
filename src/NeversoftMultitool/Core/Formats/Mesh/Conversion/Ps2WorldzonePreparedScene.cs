@@ -11,7 +11,13 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <remarks>Consumers own their rendering policy; missing registers and textures are not inferred.</remarks>
 internal sealed record Ps2WorldzonePreparedScene(
     string SourceName, WorldzoneTimeOfDay TimeOfDay, float CoordinateScale,
-    IReadOnlyList<Ps2WorldzonePreparedDraw> Draws);
+    IReadOnlyList<Ps2WorldzonePreparedDraw> Draws)
+{
+    /// <summary>The separately owned authored sky geometry, outside course bounds and world submission.</summary>
+    internal Ps2WorldzonePreparedSky? Sky { get; init; }
+}
+
+internal sealed record Ps2WorldzonePreparedSky(string SourceName, uint Colour, IReadOnlyList<Ps2WorldzonePreparedDraw> Draws);
 
 /// <summary>Identifies a decoded leaf occurrence independently of visibility and material sorting.</summary>
 internal readonly record struct Ps2WorldzoneDrawId(string MdlName, int LeafIndex, string Space, int PlacementIndex);

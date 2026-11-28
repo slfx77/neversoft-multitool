@@ -42,6 +42,9 @@ public sealed class ArchiveEntry
     /// </summary>
     public uint PakParentChecksum { get; init; }
 
+    /// <summary>Original PAK entry flags at header +0x1C, including the THAW PS2 sky-loading bit.</summary>
+    public uint PakFlags { get; init; }
+
     /// <summary>
     ///     True when the entry's data lives in a companion data file
     ///     (GC PAK entries without the 0x80000000 in-pak flag).

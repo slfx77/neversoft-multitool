@@ -11,6 +11,10 @@ internal static class ThawWorldzoneCaptureCommand
     {
         if (!options.HasCamera)
         {
+            if (options.SkyBackground)
+            {
+                throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneSkyPerspective"));
+            }
             return null;
         }
         if (options.Azimuth.HasValue || options.ExplicitElevation || options.ObjectReview)
@@ -62,7 +66,12 @@ internal static class ThawWorldzoneCaptureCommand
         Ps2WorldzonePreparedScene scene;
         try
         {
-            scene = new Ps2WorldzoneNativeSource(source).Prepare(timeOfDay, 1, null, token);
+            scene = new Ps2WorldzoneNativeSource(source).Prepare(timeOfDay, 1, includeSkyBackground: options.SkyBackground,
+                token: token);
+            if (options.SkyBackground && scene.Sky is null)
+            {
+                throw new InvalidDataException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneSkyUnavailable"));
+            }
         }
         catch (Exception failure)
         {
@@ -94,7 +103,8 @@ internal static class ThawWorldzoneCaptureCommand
         }
         var directory = options.Output is { } destination ? Path.GetFullPath(destination) : Path.GetDirectoryName(input)!;
         var missing = ThawWorldzonePngCapture.Write(scene, directory, options.GetOutputStem(scene.SourceName),
-            [input], options.Size, options.Azimuth, options.Elevation, options.ObjectReview, publish, token, camera);
+            [input, source is FileSystemAssetSource ? scene.Sky?.SourceName : null],
+            options.Size, options.Azimuth, options.Elevation, options.ObjectReview, publish, token, camera, options.SkyBackground);
         await output.WriteLineAsync(CliHelp.Format(CliHelp.Catalog, "CLI.Console.MeshRender.WorldzoneDraws",
             scene.Draws.Count, missing)).ConfigureAwait(false);
     }

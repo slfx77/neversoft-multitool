@@ -209,6 +209,19 @@ available GS state into a shared color and depth buffer. The game can also
 choose a runtime draw order and supply camera, lighting and framebuffer state.
 Validating those requires a matching in-game frame.
 
+Add `--sky-background` to that perspective command to draw Santa Monica’s
+original `default_sky.pak.ps2` behind the course. Keep the retail DATAP
+directory structure or select the WorldZone from its original WAD. The sky
+uses four cloud textures and the sector colour from the zone’s own script.
+The day view uses the afternoon colour. Select `--worldzone-time-of-day night` for
+the night colour. Moving the camera translates the course while the sky
+follows only camera rotation.
+
+This comparison draws the sky first so translucent world geometry blends
+with it. The retail `Change_Sky` script loads the sky asynchronously. Its
+submission order relative to the world, along with runtime fog and lighting,
+still requires a matching game capture.
+
 ## 4. Scene-graph skeleton `[K .. first_preamble)`
 
 This region starts at `K` with a u32 offset-to-root:

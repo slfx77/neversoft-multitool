@@ -28,13 +28,13 @@ internal sealed class Ps2WorldzoneNativePreparation(
     /// <exception cref="InvalidDataException">The selected source cannot be decoded as a WorldZone PAK.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Scale is nonfinite or nonpositive.</exception>
     internal static Ps2WorldzonePreparedScene Read(Ps2WorldzoneNativeSource source, WorldzoneTimeOfDay timeOfDay,
-        float coordinateScale, IReadOnlyDictionary<string, bool>? visibilityOverrides, CancellationToken token)
+        float coordinateScale, IReadOnlyDictionary<string, bool>? visibilityOverrides, bool includeSkyBackground, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         ValidateScale(coordinateScale);
         using var input = source.Source.OpenRead(token);
         var bytes = SourceFileRead.ReadToEndBytes(input, Array.MaxLength, token);
-        return Read(source, bytes, timeOfDay, coordinateScale, visibilityOverrides, token);
+        return Read(source, bytes, timeOfDay, coordinateScale, visibilityOverrides, includeSkyBackground, token);
     }
 
     /// <summary>Consumes already-read source bytes without retaining the caller's buffer.</summary>
@@ -44,7 +44,7 @@ internal sealed class Ps2WorldzoneNativePreparation(
     /// <exception cref="ArgumentOutOfRangeException">Scale is nonfinite or nonpositive.</exception>
     internal static Ps2WorldzonePreparedScene Read(Ps2WorldzoneNativeSource source, byte[] bytes,
         WorldzoneTimeOfDay timeOfDay, float coordinateScale,
-        IReadOnlyDictionary<string, bool>? visibilityOverrides, CancellationToken token)
+        IReadOnlyDictionary<string, bool>? visibilityOverrides, bool includeSkyBackground, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(bytes);
         token.ThrowIfCancellationRequested();
@@ -79,16 +79,23 @@ internal sealed class Ps2WorldzoneNativePreparation(
         Ps2WorldzoneGeometryWriter.PopulatePs2Worldzone(scratch, bytes, source.Source.EntryName,
             null, null, catalog?.CreateTex0ChecksumResolver(textureHint), catalog, textureHint,
             timeOfDay, coordinateScale, visibilityOverrides: visibilityOverrides, nativePreparation: preparation);
-        return preparation.Complete(source.Source.EntryName, timeOfDay);
+        var world = preparation.Complete(source.Source.EntryName, timeOfDay);
+        return includeSkyBackground
+            ? world with { Sky = Ps2WorldzoneSkySource.TryPrepare(source.Source, bytes, timeOfDay, coordinateScale, token) }
+            : world;
     }
 
     /// <summary>Publishes only a complete snapshot; cancellation cannot return a partial scene.</summary>
     internal Ps2WorldzonePreparedScene Complete(string sourceName, WorldzoneTimeOfDay timeOfDay)
     {
         CancellationToken.ThrowIfCancellationRequested();
-        return new Ps2WorldzonePreparedScene(sourceName, timeOfDay, coordinateScale,
-            Array.AsReadOnly(Ps2WorldzoneGroupSchedule.Order(_draws, CancellationToken)));
+        return new Ps2WorldzonePreparedScene(sourceName, timeOfDay, coordinateScale, CompleteDraws());
     }
+
+    internal IReadOnlyList<Ps2WorldzonePreparedDraw> CompleteDraws() =>
+        Array.AsReadOnly(Ps2WorldzoneGroupSchedule.Order(_draws, CancellationToken));
+
+    internal long? GroupOwner(long mdlOffset) => _groupOwners.TryGetValue(mdlOffset, out var owner) ? owner : null;
 
     /// <summary>Preserves every selected decoded leaf and instance, including overlapping and alpha-only passes.</summary>
     /// <remarks>No texture histogram, synthetic mask, geometry quarantine or export seating rule is applied.</remarks>
@@ -99,8 +106,7 @@ internal sealed class Ps2WorldzoneNativePreparation(
         CancellationToken.ThrowIfCancellationRequested();
         List<(Vector3 Position, Quaternion Rotation)> instances = placements.Count == 0
             ? [(Vector3.Zero, Quaternion.Identity)] : placements;
-        long? owner = physicalMdlOffset is { } mdlOffset &&
-                      _groupOwners.TryGetValue(mdlOffset, out var ownerOffset) ? ownerOffset : null;
+        var owner = physicalMdlOffset is { } mdlOffset ? GroupOwner(mdlOffset) : null;
         for (var leafIndex = 0; leafIndex < scene.Leaves.Count; leafIndex++)
         {
             CancellationToken.ThrowIfCancellationRequested();

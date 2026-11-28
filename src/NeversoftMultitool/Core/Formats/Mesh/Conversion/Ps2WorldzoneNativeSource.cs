@@ -11,8 +11,9 @@ public sealed record Ps2WorldzoneNativeSource(AssetSource Source)
     /// <exception cref="InvalidDataException">The selected source is not a decodable WorldZone PAK.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Coordinate scale is nonfinite or nonpositive.</exception>
     internal Ps2WorldzonePreparedScene Prepare(WorldzoneTimeOfDay timeOfDay, float coordinateScale,
-        IReadOnlyDictionary<string, bool>? visibilityOverrides = null, CancellationToken token = default)
-        => Ps2WorldzoneNativePreparation.Read(this, timeOfDay, coordinateScale, visibilityOverrides, token);
+        IReadOnlyDictionary<string, bool>? visibilityOverrides = null, bool includeSkyBackground = false,
+        CancellationToken token = default)
+        => Ps2WorldzoneNativePreparation.Read(this, timeOfDay, coordinateScale, visibilityOverrides, includeSkyBackground, token);
 
     /// <summary>Prepares already-read PAK bytes while resolving textures from the same owned source.</summary>
     /// <remarks>The bytes and Source are borrowed only for this synchronous call.</remarks>
@@ -22,5 +23,5 @@ public sealed record Ps2WorldzoneNativeSource(AssetSource Source)
     /// <exception cref="ArgumentOutOfRangeException">Coordinate scale is nonfinite or nonpositive.</exception>
     internal Ps2WorldzonePreparedScene Prepare(byte[] pakBytes, WorldzoneTimeOfDay timeOfDay, float coordinateScale,
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null, CancellationToken token = default)
-        => Ps2WorldzoneNativePreparation.Read(this, pakBytes, timeOfDay, coordinateScale, visibilityOverrides, token);
+        => Ps2WorldzoneNativePreparation.Read(this, pakBytes, timeOfDay, coordinateScale, visibilityOverrides, false, token);
 }

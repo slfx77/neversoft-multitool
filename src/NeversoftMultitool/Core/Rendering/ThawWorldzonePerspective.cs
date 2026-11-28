@@ -9,7 +9,10 @@ namespace NeversoftMultitool.Core.Rendering;
 /// <summary>A Y-up inspection camera in the original WorldZone coordinates.</summary>
 internal sealed class ThawWorldzonePerspective
 {
-    private const int PlaneCount = 5;
+    private const int WorldPlaneCount = 5;
+    private const int SkyPlaneCount = 6;
+    private const float RetailSkyFar = 100000f;
+    private const float RetailSkyBasisScale = 1f / 16;
     private readonly Vector3 _eye;
     private readonly Vector3 _right;
     private readonly Vector3 _up;
@@ -17,6 +20,7 @@ internal sealed class ThawWorldzonePerspective
     private readonly float _tanX;
     private readonly float _tanY;
     private readonly float _near;
+    private readonly bool _skyProjection;
 
     internal ThawWorldzonePerspective(Vector3 eye, Vector3 target, float verticalFov, int width, int height,
         float near = 1)
@@ -53,6 +57,25 @@ internal sealed class ThawWorldzonePerspective
     internal int Width { get; }
     internal int Height { get; }
 
+    private ThawWorldzonePerspective(ThawWorldzonePerspective world)
+    {
+        // The retail sky context copies the view basis and removes camera translation.
+        _eye = Vector3.Zero;
+        _right = world._right;
+        _up = world._up;
+        _forward = world._forward;
+        _tanX = world._tanX;
+        _tanY = world._tanY;
+        _near = 1;
+        _skyProjection = true;
+        Width = world.Width;
+        Height = world.Height;
+    }
+
+    internal ThawWorldzonePerspective ForSky() => new(this);
+
+    private int PlaneCount => _skyProjection ? SkyPlaneCount : WorldPlaneCount;
+
     internal ThawWorldzoneView CreateView(float coordinateScale) =>
         new(_right, _up, -_forward, default, 1, 0, 1, Width, Height, 0, coordinateScale, _eye * coordinateScale);
 
@@ -61,6 +84,8 @@ internal sealed class ThawWorldzonePerspective
         CancellationToken token)
     {
         var vertices = draw.Vertices.Span;
+        // SetupAsSky applies this basis scale after decoding the VU's fixed-point coordinates.
+        var basisScale = _skyProjection ? RetailSkyBasisScale : 1f;
         var scratch = ArrayPool<ClipVertex>.Shared.Rent(vertices.Length);
         try
         {
@@ -68,10 +93,18 @@ internal sealed class ThawWorldzonePerspective
             {
                 ref readonly var source = ref vertices[i];
                 var color = source.HasColor ? new Vector4(source.R, source.G, source.B, source.A) : new Vector4(128);
-                var offset = placement.Position(source, i) / coordinateScale - _eye;
+                var tinted = Vector4.Min(color * tint, new Vector4(255));
+                if (_skyProjection)
+                {
+                    // The sky VU program writes integer RGB back to each vertex before interpolation.
+                    // Its SQ.xyz mask leaves the incoming alpha intact.
+                    tinted = new Vector4(MathF.Truncate(tinted.X), MathF.Truncate(tinted.Y),
+                        MathF.Truncate(tinted.Z), color.W);
+                }
+                var offset = (placement.Position(source, i) / coordinateScale - _eye) * basisScale;
                 scratch[i] = new ClipVertex(new Vector3(Vector3.Dot(offset, _right) / _tanX,
                     Vector3.Dot(offset, _up) / _tanY, Vector3.Dot(offset, _forward)),
-                    new Vector2(source.U, source.V), Vector4.Min(color * tint, new Vector4(255)));
+                    new Vector2(source.U, source.V), tinted);
             }
             var indices = draw.Indices.Span;
             for (var i = 0; i < indices.Length; i += 3)
@@ -113,7 +146,7 @@ internal sealed class ThawWorldzonePerspective
             frame.DrawTriangle(Project(a), Project(b), Project(c), shader, texture, gouraud, token);
             return;
         }
-        const int capacity = 3 + PlaneCount;
+        const int capacity = 3 + SkyPlaneCount;
         Span<ClipVertex> vertices = stackalloc ClipVertex[2 * capacity];
         vertices[0] = a;
         vertices[1] = b;
@@ -196,7 +229,8 @@ internal sealed class ThawWorldzonePerspective
         1 => p.Z + p.X,
         2 => p.Z - p.X,
         3 => p.Z + p.Y,
-        _ => p.Z - p.Y
+        4 => p.Z - p.Y,
+        _ => RetailSkyFar - p.Z
     };
 
     private ThawRasterVertex Project(ClipVertex vertex)
@@ -206,6 +240,13 @@ internal sealed class ThawWorldzonePerspective
         var y = (1 - vertex.Position.Y * q) * Height * 8;
         // Normalized reciprocal depth gives linear window Z and a larger value at nearer fragments.
         var z = 1 + 0xFFFFFE * Math.Clamp((double)_near / vertex.Position.Z, 0, 1);
+        if (_skyProjection)
+        {
+            // The retail view maps near/far to +1/-1. The sky viewport scales clip Z/W
+            // by .01, adds 1, then VU FTOI4 converts it to the GS integer depth.
+            var ndcZ = (2d * _near * RetailSkyFar / vertex.Position.Z - RetailSkyFar - _near) / (RetailSkyFar - _near);
+            z = Math.Truncate(16 * (1 + .01 * ndcZ));
+        }
         return new ThawRasterVertex((int)MathF.Round(x), (int)MathF.Round(y), z, vertex.UV, vertex.Color, Q: q);
     }
 
