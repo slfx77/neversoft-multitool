@@ -17,6 +17,8 @@ namespace NeversoftMultitool.Tests.CLI;
 public sealed class ThawXenSkaterCommandTests(TestPaths paths)
 {
     private const string Build = "Tony Hawk's American Wasteland (2005-10-29, X360 - Final)";
+    private static readonly string[] TonySkinFiles = ["pro_hawk.skin.xen", "pro_hawk_head.skin.xen", "board_default.skin.xen"];
+    private static readonly string[] TonyBoardArt = ["tape_generic_01.img.xen", "bh_falcon03.img.xen"];
 
     [CorpusFact]
     public async Task RetailInstallListsTheFixedProAppearancesInOriginalOrder()
@@ -54,10 +56,8 @@ public sealed class ThawXenSkaterCommandTests(TestPaths paths)
         var tony = shop.FindEntry("Tony Hawk");
         Assert.NotNull(tony);
         Assert.Same(tony, shop.FindEntry("HAWK"));
-        Assert.Equal(new[] { "pro_hawk.skin.xen", "pro_hawk_head.skin.xen", "board_default.skin.xen" },
-            tony.Parts.Select(part => Path.GetFileName(part.SkinPath).ToLowerInvariant()));
-        Assert.Equal(new[] { "tape_generic_01.img.xen", "bh_falcon03.img.xen" },
-            tony.Parts[2].Artwork.Select(art => Path.GetFileName(art.ImagePath).ToLowerInvariant()));
+        Assert.Equal(TonySkinFiles, tony.Parts.Select(part => Path.GetFileName(part.SkinPath).ToLowerInvariant()));
+        Assert.Equal(TonyBoardArt, tony.Parts[2].Artwork.Select(art => Path.GetFileName(art.ImagePath).ToLowerInvariant()));
         Assert.Contains("global.pak.xen::", tony.Skeleton.DisplayName, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("z_mainmenu.pak.xen::", tony.Idle.DisplayName, StringComparison.OrdinalIgnoreCase);
         var thorne = shop.FindEntry("Thorne");
@@ -133,6 +133,7 @@ public sealed class ThawXenSkaterCommandTests(TestPaths paths)
     public void ForeignPackagesAndUnownedAssetPathsDoNotSupplyAnAppearance()
     {
         const string prefix = "nmt-thaw-xen-owner-";
+        var token = TestContext.Current.CancellationToken;
         var temp = Directory.CreateTempSubdirectory(prefix);
         try
         {
@@ -142,15 +143,16 @@ public sealed class ThawXenSkaterCommandTests(TestPaths paths)
             Write(ThawXenSkaterSources.CasPackage);
             var foreign = Write("other/Pak/qb.pak.xen");
             Write("outside/pro_hawk.skin.xen");
-            Assert.Equal(expected, ThawXenSkaterCatalog.FindProfilePath(root));
+            Assert.Equal(expected, ThawXenSkaterCatalog.FindProfilePath(root, token));
             if (OperatingSystem.IsWindows())
             {
-                Assert.Equal(expected, ThawXenSkaterCatalog.FindProfilePath(Path.Combine(root, "Compressed", "Pak", "QB.PAK.XEN")));
+                var caseVariant = Path.Combine(root, "Compressed", "Pak", "QB.PAK.XEN");
+                Assert.Equal(expected, ThawXenSkaterCatalog.FindProfilePath(caseVariant, token));
             }
-            Assert.Null(ThawXenSkaterCatalog.FindProfilePath(foreign));
+            Assert.Null(ThawXenSkaterCatalog.FindProfilePath(foreign, token));
             Assert.Null(ThawXenSkaterSources.DataAsset(root, "models/pro_hawk.skin", ".skin", ".skin.xen"));
             Assert.Null(ThawXenSkaterSources.DataAsset(root, "../outside/pro_hawk.skin", ".skin", ".skin.xen"));
-            using var canceled = new CancellationTokenSource();
+            using var canceled = CancellationTokenSource.CreateLinkedTokenSource(token);
             canceled.Cancel();
             Assert.Throws<OperationCanceledException>(() => ThawXenSkaterCatalog.Find(root, canceled.Token));
 

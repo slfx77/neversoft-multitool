@@ -1,3 +1,4 @@
+using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.Ps2;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene;
@@ -7,11 +8,10 @@ namespace NeversoftMultitool.Tests.Core.Formats.Texture.Ps2Scene.ZoneTex;
 
 /// <summary>
 ///     Conditional integration tests for the THAW PS2 zone .tex decoder.
-///     When a Hollywood diagnostic sample already exists under the repo's output area,
-///     these tests verify that the public decode path matches the decompilation-driven
-///     prepared-source decode, with upload snapshots used only as fallback.
+///     Reads Hollywood's original texture member from the retail PAK or a previously
+///     extracted diagnostic sample.
 /// </summary>
-public class ThawZoneTexFileTests
+public class ThawZoneTexFileTests(TestPaths paths)
 {
     [Fact]
     public void DecodeFromHeaderEntries_RepeatedOwnerChecksumDoesNotReadUploads()
@@ -190,10 +190,6 @@ public class ThawZoneTexFileTests
         }
     }
 
-    private static string? ZoneTexPath => FindZoneTexFile();
-
-    private static bool HasZoneTexData => ZoneTexPath != null;
-
     private static string? FindZoneTexFile()
     {
         var dir = AppContext.BaseDirectory;
@@ -225,10 +221,21 @@ public class ThawZoneTexFileTests
         return null;
     }
 
-    private static byte[] LoadZoneTexData()
+    private byte[] LoadZoneTexData()
     {
-        Assert.SkipWhen(!HasZoneTexData, "Hollywood zone TEX diagnostic sample not available");
-        return File.ReadAllBytes(ZoneTexPath!);
+        var pak = paths.FindSampleFile("Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)", "z_ho.pak.ps2");
+        if (pak is not null)
+        {
+            using var archive = ArchiveFileSystem.TryOpen(pak);
+            Assert.NotNull(archive);
+            var member = archive.FindByPath("0009CFF0.tex");
+            Assert.NotNull(member);
+            return archive.ReadEntry(member);
+        }
+
+        var diagnostic = FindZoneTexFile();
+        Assert.SkipWhen(diagnostic is null, "THAW PS2 Hollywood PAK and extracted diagnostic sample are unavailable.");
+        return File.ReadAllBytes(diagnostic);
     }
 
     private static List<ThawZoneTexFile.ZoneTexHeaderEntry> GetRepresentativeEntries(

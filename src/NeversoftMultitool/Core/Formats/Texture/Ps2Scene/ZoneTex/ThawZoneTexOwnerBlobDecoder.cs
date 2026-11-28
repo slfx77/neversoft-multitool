@@ -219,7 +219,8 @@ internal static class ThawZoneTexOwnerBlobDecoder
     ///     Decode a single record using the FUN_001e9ac0 relocation formula.
     /// </summary>
     /// <remarks>
-    ///     If every output pixel is alpha-zero but the buffer has visible RGB
+    ///     Supplying TEXA preserves the GS upload row order and native alpha for rendering.
+    ///     For image export, if every output pixel is alpha-zero but the buffer has visible RGB
     ///     content, force alpha to 255. This matches the
     ///     <see cref="Ps2TexPixelDecoder.DecodePixels" /> post-pass and recovers
     ///     PSMT8 records whose CLUT/index combination decodes every base-level
@@ -347,7 +348,7 @@ internal static class ThawZoneTexOwnerBlobDecoder
         };
 
         ReadOnlySpan<byte> sourceBytes = indexBytes ?? pixelBytes.ToArray();
-        var rgba = RenderPalettedLinear(sourceBytes, palette, tw, th, psm);
+        var rgba = RenderPalettedLinear(sourceBytes, palette, tw, th, psm, gsRows: nativeTexa.HasValue);
 
         if (nativeTexa.HasValue)
         {
@@ -504,18 +505,18 @@ internal static class ThawZoneTexOwnerBlobDecoder
     }
 
     /// <summary>
-    ///     Linear bottom-up walk of a paletted index buffer into RGBA32. Out-of-range
+    ///     Reads GS rows in upload order for sampling and in bottom-up order for export. Out-of-range
     ///     reads fall back to palette entry 0 — the previous swizzle path zero-padded
     ///     to the full mapping size, so records whose stored pixel run is shorter
     ///     than tw*th retain the same trailing pixel value.
     /// </summary>
     private static byte[] RenderPalettedLinear(
-        ReadOnlySpan<byte> pixelBytes, byte[] palette, int tw, int th, uint psm)
+        ReadOnlySpan<byte> pixelBytes, byte[] palette, int tw, int th, uint psm, bool gsRows = false)
     {
         var rgba = new byte[tw * th * 4];
         for (var y = 0; y < th; y++)
         {
-            var srcY = th - 1 - y;
+            var srcY = gsRows ? y : th - 1 - y;
             for (var x = 0; x < tw; x++)
             {
                 var idx = psm == Ps2TexPixelDecoder.PSMT4
@@ -574,7 +575,7 @@ internal static class ThawZoneTexOwnerBlobDecoder
         long pixelAbs,
         int tw,
         int th,
-        bool rawAlpha)
+        bool native)
     {
         var pixelSize = (long)tw * th * 4;
 
@@ -590,12 +591,12 @@ internal static class ThawZoneTexOwnerBlobDecoder
 
         var srcBytes = fileData.Slice((int)pixelAbs, (int)pixelSize);
 
-        // PSMCT32: 4 bytes per pixel (R, G, B, A), bottom-up
+        // The GS uses transfer row zero as T=0. Export inverts the corresponding vertex V.
         var rgba = new byte[tw * th * 4];
         var srcPixels = (int)(pixelSize / 4);
         for (var y = 0; y < th; y++)
         {
-            var srcY = th - 1 - y;
+            var srcY = native ? y : th - 1 - y;
             for (var x = 0; x < tw; x++)
             {
                 var srcIdx = srcY * tw + x;
@@ -610,7 +611,7 @@ internal static class ThawZoneTexOwnerBlobDecoder
                 rgba[outOff + 1] = srcBytes[srcOff + 1];
                 rgba[outOff + 2] = srcBytes[srcOff + 2];
                 var alpha = srcBytes[srcOff + 3];
-                rgba[outOff + 3] = rawAlpha ? alpha : (byte)Math.Min(alpha * 2, 255);
+                rgba[outOff + 3] = native ? alpha : (byte)Math.Min(alpha * 2, 255);
             }
         }
 
@@ -640,12 +641,12 @@ internal static class ThawZoneTexOwnerBlobDecoder
 
         var srcBytes = fileData.Slice((int)pixelAbs, (int)pixelSize);
 
-        // PSMCT16: 2 bytes per pixel (RGBA5551), bottom-up
+        // PSMCT16 uses the same GS/export row convention as PSMCT32.
         var rgba = new byte[tw * th * 4];
         var srcPixels = (int)(pixelSize / 2);
         for (var y = 0; y < th; y++)
         {
-            var srcY = th - 1 - y;
+            var srcY = nativeTexa.HasValue ? y : th - 1 - y;
             for (var x = 0; x < tw; x++)
             {
                 var srcIdx = srcY * tw + x;
