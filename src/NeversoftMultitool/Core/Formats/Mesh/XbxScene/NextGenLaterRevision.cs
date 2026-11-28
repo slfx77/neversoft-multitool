@@ -73,6 +73,7 @@ internal static class NextGenLaterRevision
             throw new InvalidDataException("Later native skin has no exact stated sMesh table");
         }
 
+        var sourceMaterials = profile == XbxNativeSkinProfile.LaterPs3 ? NextGenPs3Materials.ReadOptional(data) : null;
         var materials = new Dictionary<uint, XbxMaterial>();
         var meshes = new XbxMesh[meshCount];
         for (var i = 0; i < meshCount; i++)
@@ -81,7 +82,7 @@ internal static class NextGenLaterRevision
             meshes[i] = ReadExactSkinMesh(data, scene, descriptors, record, vram);
             if (!materials.ContainsKey(meshes[i].MaterialChecksum))
             {
-                materials[meshes[i].MaterialChecksum] = BuildMaterial(meshes[i].MaterialChecksum);
+                materials[meshes[i].MaterialChecksum] = ResolveMaterial(sourceMaterials, meshes[i].MaterialChecksum);
             }
         }
 
@@ -465,6 +466,16 @@ internal static class NextGenLaterRevision
             triangles.Add(i1);
             triangles.Add(i2);
         }
+    }
+
+    private static XbxMaterial ResolveMaterial(Dictionary<uint, XbxMaterial>? source, uint checksum)
+    {
+        if (source is null)
+        {
+            return BuildMaterial(checksum);
+        }
+
+        return source.TryGetValue(checksum, out var material) ? material : BuildMaterial(checksum);
     }
 
     private static XbxMaterial BuildMaterial(uint checksum)

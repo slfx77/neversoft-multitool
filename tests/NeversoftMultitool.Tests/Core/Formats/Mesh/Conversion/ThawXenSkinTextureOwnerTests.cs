@@ -476,7 +476,7 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
         return data;
     }
 
-    private static byte[] BuildSinglePs3ArgbDictionary()
+    internal static byte[] BuildSinglePs3ArgbDictionary()
     {
         const int tableOffset = 0x28;
         const int recordSize = 48;

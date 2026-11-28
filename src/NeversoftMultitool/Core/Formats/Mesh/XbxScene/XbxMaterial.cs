@@ -29,6 +29,9 @@ public sealed class XbxMaterial
     /// </summary>
     public ThawXenV3MaterialInfo? ThawXenV3 { get; init; }
 
+    /// <summary>Original PS3 shader inputs behind the portable diffuse projection.</summary>
+    public NextGenPs3MaterialInfo? NextGenPs3 { get; init; }
+
     /// <summary>Native PSP GE registers; never interpret these as Xbox pass blend modes.</summary>
     public PspGeMaterialInfo? PspGe { get; init; }
 }

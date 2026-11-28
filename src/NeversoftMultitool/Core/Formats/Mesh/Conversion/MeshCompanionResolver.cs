@@ -528,7 +528,7 @@ internal static class MeshCompanionResolver
         return separator < 0 ? string.Empty : normalized[..separator].Trim('/');
     }
 
-    private static string ArchiveEntryBasename(string name)
+    internal static string ArchiveEntryBasename(string name)
     {
         var separator = name.LastIndexOfAny(['/', '\\']);
         return separator < 0 ? name : name[(separator + 1)..];
@@ -1111,42 +1111,7 @@ internal static class MeshCompanionResolver
                 return null;
             }
 
-            var result = NextGenTexFile.Parse(bytes);
-            if (!result.Success)
-            {
-                return null;
-            }
-
-            var textures = new Dictionary<uint, Ps2Texture>();
-            foreach (var texture in result.Textures)
-            {
-                // A Xenon dictionary is not usable unless every record decoded
-                // pixels. Duplicate checksums have no deterministic owner; the
-                // audited 2,350-dictionary population contains none.
-                if (texture.Pixels == null
-                    || !textures.TryAdd(texture.Checksum, texture))
-                {
-                    return null;
-                }
-            }
-
-            var pngCache =
-                new ConcurrentDictionary<uint, byte[]>();
-            return checksum =>
-            {
-                if (!textures.TryGetValue(checksum, out var texture)
-                    || texture.Pixels == null)
-                {
-                    return null;
-                }
-
-                return pngCache.GetOrAdd(
-                    checksum,
-                    _ => ImageWriter.WritePngToMemory(
-                        texture.Width,
-                        texture.Height,
-                        texture.Pixels));
-            };
+            return NextGenSkinTextures.FromDecoded(NextGenTexFile.Parse(bytes));
         }
         catch (Exception ex) when (ex is IOException
                                        or InvalidDataException

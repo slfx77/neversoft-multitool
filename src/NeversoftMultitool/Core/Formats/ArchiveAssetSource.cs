@@ -126,6 +126,12 @@ public sealed class ArchiveAssetSource(ArchiveAssetBackend backend, ArchiveEntry
         return companionEntry == null ? null : Backend.ReadEntryBytes(companionEntry);
     }
 
+    internal ArchiveAssetSource? OpenSameDirectoryCompanionSource(string name)
+    {
+        var candidate = FindSameDirectoryCompanionEntry(GetEntryBasename(name), out _);
+        return candidate is null ? null : new ArchiveAssetSource(Backend, candidate);
+    }
+
     private ArchiveEntry? FindCompanionEntry(string nameWithExtension)
     {
         var basename = GetEntryBasename(nameWithExtension);

@@ -165,7 +165,8 @@ internal static class XbxGeometryWriter
                     .Any(static metadata => metadata.State is { CullEnable: 1, CullMode: 1 });
                 var secondaryUvs = shop is not null && xbxMesh.ExtraTexCoords.Length > 0
                     ? new List<Vector2>() : null;
-                AddXbxTriangles(vertices, indices, influences, xbxMesh, coordinateScale, reverseWinding, secondaryUvs);
+                AddXbxTriangles(vertices, indices, influences, xbxMesh, coordinateScale, reverseWinding,
+                    scene.NativeSkinProfile == XbxNativeSkinProfile.LaterPs3, secondaryUvs);
 
                 var skin = influences is { Count: > 0 }
                     ? new ModelSkinBinding
@@ -254,7 +255,7 @@ internal static class XbxGeometryWriter
         List<ModelBoneInfluences>? influences,
         XbxMesh mesh,
         float coordinateScale,
-        bool reverseWinding, List<Vector2>? secondaryUvs)
+        bool reverseWinding, bool sourceBottomUpUv, List<Vector2>? secondaryUvs)
     {
         foreach (var (i0, i1, i2) in EnumerateTriangleIndices(mesh))
         {
@@ -282,9 +283,9 @@ internal static class XbxGeometryWriter
                 secondaryUvs.Add(uv1[second]);
                 secondaryUvs.Add(uv1[third]);
             }
-            var v0 = MakeXbxVertex(source0, coordinateScale);
-            var v1 = MakeXbxVertex(source1, coordinateScale);
-            var v2 = MakeXbxVertex(source2, coordinateScale);
+            var v0 = MakeXbxVertex(source0, coordinateScale, sourceBottomUpUv);
+            var v1 = MakeXbxVertex(source1, coordinateScale, sourceBottomUpUv);
+            var v2 = MakeXbxVertex(source2, coordinateScale, sourceBottomUpUv);
             if (influences == null)
             {
                 ModelDocumentGeometryAdapter.AddTriangle(vertices, indices, v0, v1, v2);
@@ -492,7 +493,7 @@ internal static class XbxGeometryWriter
             (float)(weights[2] / totalWeight), (float)(weights[3] / totalWeight));
     }
 
-    private static ModelVertex MakeXbxVertex(XbxVertex vertex, float coordinateScale)
+    private static ModelVertex MakeXbxVertex(XbxVertex vertex, float coordinateScale, bool sourceBottomUpUv)
     {
         // Legacy Xbox/THAW vertex colours use 128 as neutral 1.0 and can reach
         // roughly 2.0 overbright under the D3D MODULATE2X-family convention.
@@ -507,11 +508,18 @@ internal static class XbxGeometryWriter
         // spec-valid while the true modulation survives.
         var color = vertex.HasColor ? vertex.Color : Vector4.One;
 
+        // The strict P8 PS3 reader retains original half-float UVs. Its TEX/TVX
+        // decoder turns bottom-up storage into top-down PNG rows, so normalize
+        // here to the model/glTF convention. Direct Blender independently turns
+        // that model convention back into Blender UV space. Keep the source
+        // vertices untouched; THAW's older decoder already performs this flip.
+        var uv = sourceBottomUpUv ? new Vector2(vertex.TexCoord.X, 1f - vertex.TexCoord.Y) : vertex.TexCoord;
+
         return new ModelVertex(
             vertex.Position * coordinateScale,
             vertex.HasNormal ? ModelDocumentGeometryAdapter.NormalizeOrDefault(vertex.Normal) : Vector3.UnitY,
             color,
-            vertex.TexCoord);
+            uv);
     }
 
     private sealed class EmptyHierarchyTransforms : IReadOnlyDictionary<int, Matrix4x4>

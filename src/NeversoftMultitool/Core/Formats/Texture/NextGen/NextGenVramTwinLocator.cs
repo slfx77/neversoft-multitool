@@ -45,6 +45,9 @@ public static class NextGenVramTwinLocator
     ///     directly from its main PAK.
     /// </summary>
     public static byte[]? TryLoad(AssetSource source, byte[] dictionaryData)
+        => TryLoad(source, dictionaryData, sameDirectoryOnly: false);
+
+    internal static byte[]? TryLoad(AssetSource source, byte[] dictionaryData, bool sameDirectoryOnly)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(dictionaryData);
@@ -60,12 +63,14 @@ public static class NextGenVramTwinLocator
         }
 
         var exactPayloads = new List<byte[]>();
-        foreach (var candidateName in NextGenTexFile.GetVramTwinCandidateFileNames(source.EntryName))
+        foreach (var candidateName in GetExactTwinNames(source.EntryName))
         {
             byte[]? bytes;
             try
             {
-                bytes = source.TryReadCompanion(candidateName);
+                bytes = sameDirectoryOnly && source is ArchiveAssetSource archive
+                    ? archive.TryReadSameDirectoryCompanion(candidateName)
+                    : source.TryReadCompanion(candidateName);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException
                                            or UnauthorizedAccessException or ArgumentException
@@ -246,15 +251,8 @@ public static class NextGenVramTwinLocator
             }
         }
 
-        var names = NextGenTexFile.GetVramTwinCandidateFileNames(dictionaryPath).ToList();
-        var hashedName = GetHashNamedTwinFileName(Path.GetFileName(dictionaryPath));
-        if (hashedName != null && !names.Contains(hashedName, StringComparer.OrdinalIgnoreCase))
-        {
-            names.Add(hashedName);
-        }
-
         var candidates = new List<PayloadReference>();
-        foreach (var name in names)
+        foreach (var name in GetExactTwinNames(dictionaryPath))
         {
             var path = Path.Combine(candidateDirectory, name);
             try
@@ -274,6 +272,20 @@ public static class NextGenVramTwinLocator
         }
 
         return candidates;
+    }
+
+    private static IEnumerable<string> GetExactTwinNames(string dictionaryName)
+    {
+        var name = Path.GetFileName(dictionaryName.Replace('\\', '/'));
+        foreach (var candidate in NextGenTexFile.GetVramTwinCandidateFileNames(name))
+        {
+            yield return candidate;
+        }
+
+        if (GetHashNamedTwinFileName(name) is { } hashNamed)
+        {
+            yield return hashNamed;
+        }
     }
 
     private static string? GetHashNamedTwinFileName(string dictionaryName)

@@ -2644,11 +2644,12 @@ public sealed class MeshModelParser : IModelParser
             var textureStem = isThps4PcDat
                 ? MeshTypeDetector.GetStem(request.FileName)
                 : request.OutputStem;
-            textureProvider = (isThawXenSkin, isNgc) switch
+            textureProvider = nextGenRoute switch
             {
-                (true, _) => MeshCompanionResolver.BuildThawXenSkinTextureProvider(
+                { IsExactThawXenSkin: true } => MeshCompanionResolver.BuildThawXenSkinTextureProvider(
                     request.Source, request.FileName),
-                (_, true) => MeshCompanionResolver.BuildNgcSceneTextureProvider(
+                { IsExactLaterPs3Skin: true } => NextGenSkinTextures.FromPs3Skin(request.Source, request.FileName),
+                _ when isNgc => MeshCompanionResolver.BuildNgcSceneTextureProvider(
                     request.Source, request.OutputStem, request.TexturePath),
                 _ => MeshCompanionResolver.BuildXbxSceneTextureProvider(
                     request.Source, textureStem, request.TexturePath)
@@ -3084,7 +3085,7 @@ public sealed class MeshModelParser : IModelParser
                 renderMaterial.NativeMetadata.Add(
                     ThawXenV3MaterialRenderMetadata.From(material.Checksum, thawXenV3));
             }
-            else
+            else if (material.NextGenPs3 is null)
             {
                 renderMaterial.NativeMetadata.Add(new XbxMaterialRenderMetadata(
                     material.Checksum,

@@ -160,7 +160,7 @@ public static class NextGenTexFile
     public static string GetVramTwinFileName(string dictionaryFileName)
     {
         var name = Path.GetFileName(dictionaryFileName);
-        foreach (var (from, to) in new[] { (".tex.", ".tvx."), (".stex.", ".vstex.") })
+        foreach (var (from, to) in new[] { (".stex.", ".vstex."), (".tex.", ".tvx.") })
         {
             var index = name.LastIndexOf(from, StringComparison.OrdinalIgnoreCase);
             if (index >= 0)
@@ -183,6 +183,11 @@ public static class NextGenTexFile
     {
         var primary = GetVramTwinFileName(dictionaryFileName);
         var name = Path.GetFileName(dictionaryFileName);
+        if (name.EndsWith(".stex.ps3", StringComparison.OrdinalIgnoreCase))
+        {
+            return [primary];
+        }
+
         var texIndex = name.LastIndexOf(".tex.", StringComparison.OrdinalIgnoreCase);
         if (texIndex < 0)
         {
