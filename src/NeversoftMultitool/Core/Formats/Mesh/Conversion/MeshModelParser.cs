@@ -2576,7 +2576,8 @@ public sealed class MeshModelParser : IModelParser
             request.WorldzoneTimeOfDay,
             request.WorldzoneScale,
             debugCollector: debugCollector,
-            visibilityOverrides: request.VisibilityOverrides);
+            visibilityOverrides: request.VisibilityOverrides,
+            cancellationToken: request.CancellationToken);
 
         if (debugCollector != null && request.WorldzoneDebugDirectory != null)
         {
