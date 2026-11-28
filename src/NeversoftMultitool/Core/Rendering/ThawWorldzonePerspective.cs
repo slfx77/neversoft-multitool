@@ -100,13 +100,23 @@ internal sealed class ThawWorldzonePerspective
                     new Vector2(source.U, source.V), tint.Apply(color));
             }
             var indices = draw.Indices.Span;
+            var singleSided = !_skyProjection && ThawWorldzoneKickCulling.IsEligible(draw);
             for (var i = 0; i < indices.Length; i += 3)
             {
                 if ((i & 1023) == 0)
                 {
                     token.ThrowIfCancellationRequested();
                 }
-                DrawTriangle(frame, scratch[indices[i]], scratch[indices[i + 1]], scratch[indices[i + 2]],
+                var kick = indices[i + 2];
+                // Prepared strip indices retain the emitting vertex last. The VU reads
+                // the two preceding uploaded vertices in their original order at either parity.
+                if (singleSided && kick >= 2 &&
+                    ThawWorldzoneKickCulling.Reject(scratch[kick - 2].Position, scratch[kick - 1].Position,
+                        scratch[kick].Position, _near, vertices[kick].SourcePositionW))
+                {
+                    continue;
+                }
+                DrawTriangle(frame, scratch[indices[i]], scratch[indices[i + 1]], scratch[kick],
                     shader, texture, gouraud, token);
             }
         }

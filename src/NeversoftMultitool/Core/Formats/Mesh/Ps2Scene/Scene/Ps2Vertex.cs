@@ -45,6 +45,15 @@ public readonly struct Ps2Vertex(
     /// </summary>
     public bool IsStripRestart { get; } = isStripRestart;
 
+    /// <summary>
+    /// Original VIF position W lane, before compatibility batch-start ADC synthesis.
+    /// V4_16 is zero-extended and V4_32 keeps all bits. In the audited THAW static
+    /// single-sided path, bit 0x20 participates in the VU MAC comparison and 0x8000
+    /// suppresses a kick. Null means this vertex has no retained source W lane.
+    /// This is source state, not an evaluated facing or visibility decision.
+    /// </summary>
+    internal uint? SourcePositionW { get; init; }
+
     /// <summary>Bone indices for skinned vertices (up to 3 influences).</summary>
     public int BoneIndex0 { get; } = boneIndex0;
 

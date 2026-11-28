@@ -139,7 +139,8 @@ internal static class Ps2MdlPlacementResolver
                 vertex.BoneWeight0,
                 vertex.BoneWeight1,
                 vertex.BoneWeight2,
-                vertex.HasSkinData);
+                vertex.HasSkinData)
+            { SourcePositionW = vertex.SourcePositionW };
         }
 
         return transformed;

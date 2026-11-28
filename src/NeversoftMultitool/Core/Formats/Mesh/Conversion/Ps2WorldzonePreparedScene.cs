@@ -27,9 +27,11 @@ internal readonly record struct Ps2WorldzoneDrawId(string MdlName, int LeafIndex
 /// <param name="DrawOrdinal">Original contiguous emission ordinal, retained after qualified group scheduling.</param>
 /// <param name="RenderOrder">Existing compatibility ordering hint, not proof of runtime submission order.</param>
 /// <param name="Vertices">Decoded source positions, byte RGBA, normals and UVs. The existing decoder
-/// marks an independent batch's first vertex as ADC; indices preserve those boundaries separately.</param>
+/// marks an independent batch's first vertex as ADC; SourcePositionW retains the unmodified W lane.
+/// Vertex order remains the original strip upload order, before triangle parity adjustment.</param>
 /// <param name="Indices">Triangle indices into Vertices; the last index is the original provoking vertex.
-/// ADC suppresses a kick without resetting parity.</param>
+/// ADC suppresses a kick without resetting parity. For a kick at k, the source-order triangle is
+/// (k-2,k-1,k), within SourceBatchStarts, independently of the first two parity-adjusted indices.</param>
 /// <param name="Transform">Row-vector source-to-world transform, including the requested coordinate scale.</param>
 /// <param name="State">Known source GS state; null fields remain unresolved.</param>
 /// <param name="TextureResolution">Original catalog occurrence, without synthetic checksum substitution.</param>
@@ -44,6 +46,18 @@ internal sealed record Ps2WorldzonePreparedDraw(
     Ps2GsRenderMetadata State, Ps2GeomTextureResolution TextureResolution, GsTexture? Texture,
     uint NodeColour, uint NodeFlags, Vector4 BoundingSphere, Ps2BillboardDescriptor? Billboard)
 {
+    /// <summary>
+    /// Detached independent strip starts in Vertices. Zero is implicit if absent. Each batch
+    /// primes two source vertices; no kick reads across a boundary. ADC does not start a batch.
+    /// </summary>
+    internal ReadOnlyMemory<int> SourceBatchStarts { get; init; }
+
+    /// <summary>Validated source VU dispatch, null when any contributing dispatch is unresolved.</summary>
+    internal int? DrawDispatch { get; init; }
+
+    /// <summary>Original bone-free level tree in world space, excluding placed object and sky resources.</summary>
+    internal bool IsStaticLevel { get; init; }
+
     /// <summary>Proven passed owner and primary slot; null keeps this draw as a source-order barrier.</summary>
     internal ZoneTextureGroup? SubmissionGroup { get; init; }
 

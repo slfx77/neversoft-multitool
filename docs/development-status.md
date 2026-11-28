@@ -26,6 +26,16 @@ NeversoftMultitool mesh-render "<PS3 install>" --level "Skate Park" --azimuth 35
 
 The Windows PNG preview, Blender export and GLB export use the terrain’s original geometry, vertex colors and primary diffuse textures. The park has 30,143 exported triangles and 108 distinct diffuse images. The `.blend` opens with the neighborhood and concrete park framed together. Terrain layer blending, foliage transparency, console lighting, sky and gameplay objects remain open. The material metadata preserves the other source samplers.
 
+## American Wasteland PS2 Santa Monica pier
+
+The native WorldZone preview renders the pier deck selected by the original career startup flags. It now uses the PS2 single-sided triangle rule for supported static geometry in both perspective and fitted views. This fixes the dotted band across the solid wall at the pier. The direct Blender export includes the deck and uses Blender materials.
+
+To reproduce the pier view, run this command from the game’s `DATAP/worlds/worldzones/z_sm` directory.
+
+```powershell
+NeversoftMultitool mesh-render z_sm.pak.ps2 --camera-eye=-10749.33,124.401,19323.5 --camera-target=-10111.73565,-407.58885,19880.68959 --camera-fov 45 --camera-size 1686x1105 --worldzone-time-of-day day --sky-background -o previews
+```
+
 ## American Wasteland Xbox 360 parks
 
 Santa Monica’s offline Xbox 360 package contains both the main park and a separate effects scene. Their extracted filenames can both contain `sfx`. NMT reads the resource identifiers inside the original package to select the main scene and its texture bank. Keep the original `.pak.xen` beside its expanded `.pak` directory when opening an extracted scene.
