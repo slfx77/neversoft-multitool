@@ -488,6 +488,33 @@ was loaded.
 For static conversion this chain doesn't matter — the heuristic K
 derivation in §2 is sufficient. But it's now end-to-end traced.
 
+### 6.6 Texture owners and native draw order
+
+In the retail PS2 executable, the MDL's PAK word at `+0x18` selects the
+texture resource by its key at `+0x0C`. `FUN_00197EB0` passes the owner
+to the node walker through `FUN_001D4248`. At `001CFC04–001CFC1C` the
+walker resolves the node's one-based group at `+0x2C` (leaf preamble
+`+0x4C`) into the owner's primary table at `+0x10`. Each primary is
+`0x50` bytes.
+
+`FUN_001E9AC0` visits primaries in table order. `FUN_001C4840` inserts
+them by ascending float priority (primary `+4`) and appends equal
+priorities in insertion order. The upload and render cursors start at
+the same list head and advance through the group's next pointer
+(`001E28A8–001E28CC`, `001C377C–001C3790`, `001C39EC–001C39FC`).
+
+In Santa Monica, MDL `003A11E0` selects texture owner `0009F3B0`.
+Three passes on the same facade have equal priority and execute in slot
+order **6, 8, 9**, corresponding to decoded leaves **2860, 2299, 2373**.
+
+`FUN_001C49A0` can regroup equal priorities by flag `0x8`, which scene
+construction applies across an owner at `001E5418–001E5440`. NMT schedules
+a contiguous run when it resolves a single owner with finite priorities,
+zero serialized flags and valid texture ranges. Within each slot it
+retains the original draw sequence. Unknown groups and changes of owner
+end the run. Cross-owner ordering and other flag-dependent behavior
+still need runtime comparison.
+
 ## 7. Object MDLs vs. level MDLs
 
 THAW PS2 uses the same 0x50-byte preamble record for the car MDLs

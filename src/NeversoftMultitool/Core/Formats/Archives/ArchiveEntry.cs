@@ -36,6 +36,13 @@ public sealed class ArchiveEntry
     public uint PakAssetChecksum { get; init; }
 
     /// <summary>
+    ///     Raw PAK header word at +0x18, decoded in the source byte order. THAW PS2
+    ///     resource loading uses it as a parent resource checksum; other platforms
+    ///     require their own interpretation. Zero for other archives or an unset field.
+    /// </summary>
+    public uint PakParentChecksum { get; init; }
+
+    /// <summary>
     ///     True when the entry's data lives in a companion data file
     ///     (GC PAK entries without the 0x80000000 in-pak flag).
     /// </summary>
