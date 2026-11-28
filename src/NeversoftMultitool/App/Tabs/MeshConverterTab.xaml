@@ -9,6 +9,7 @@
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
   xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls"
   xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
+  xmlns:images="using:Slfx77.Multitool.WinUI.Images"
   xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes"
   xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
 
@@ -206,6 +207,8 @@
                           VerticalContentAlignment="Stretch"
                           Visibility="Collapsed"
                           AutomationProperties.AutomationId="Models.NativePlacedPreview" />
+          <images:ImagePreviewControl x:Name="SkaterSelectPortrait" Visibility="Collapsed"
+                                      AutomationProperties.AutomationId="Models.SkaterSelectPortrait" />
         </Grid>
       </layout:BrowserWorkspace.PreviewContent>
       <layout:BrowserWorkspace.InspectorHeader>

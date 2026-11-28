@@ -7,6 +7,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Rendering;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool;
 
@@ -423,6 +424,15 @@ internal sealed class MeshConverterTabBatchRunner(
         IReadOnlyDictionary<string, bool>? visibility, bool includeLevelObjects, XbxSkeletonSelection? skeleton,
         bool includeCollision, MeshPendingNativeCapture? selectedActor, Action<string> onPublished, CancellationToken token)
     {
+        if (entry.PspRemixPortrait is not null)
+        {
+            var image = PspRemixSkaterRows.Read(entry, null, token);
+            Directory.CreateDirectory(directory);
+            var path = Path.Combine(directory, stem + ".png");
+            await PngExporter.SavePngAsync(image, path, cancellationToken: token).ConfigureAwait(false);
+            onPublished(path);
+            return true;
+        }
         MeshNativePngCaptureSource native;
         if (selectedActor is not null)
         {

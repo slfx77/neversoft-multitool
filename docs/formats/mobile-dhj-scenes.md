@@ -7,6 +7,11 @@ poses. `--track data/3d/cn_01.track` selects one track. Each track produces
 This builds on [the MBAC/MTRA model exporters](mobile-mascot-models.md) and
 [the independent Mascot Capsule audit](mobile-mascot-capsule.md).
 
+For ordinary model export, `mesh level "<install or JAR>"` lists the track stems.
+`mesh level "<install or JAR>" cn_01 --format blend -o "<directory>"` writes the
+course and its camera-centered sky as separate editable Blender scenes. Use
+`--format glb` or `both` for the corresponding GLBs.
+
 ## Source bindings and coordinates
 
 The original reference package SHA-256 is

@@ -62,7 +62,10 @@ public class MeshFileEntry : BaseFileEntry
     /// <summary>The original Remix menu record naming this main scene; mesh counts are deferred until opening.</summary>
     internal PspRemixParkCatalog.Park? PspRemixPark { get; set; }
     internal bool IsPspRemixParkComponent { get; init; }
-    private bool HasDeferredMeshCounts => PspRemixPark is not null || IsPspRemixParkComponent;
+    private bool HasDeferredMeshCounts => PspRemixPark is not null || IsPspRemixParkComponent || PspRemixPortrait is not null;
+
+    /// <summary>An original 2D frontend select image, independent of skinned model and rig admission.</summary>
+    internal PspRemixSkaterPortraits.Actor? PspRemixPortrait { get; init; }
 
     /// <summary>The source occurrence retained by an export even if another scan replaces this row during a picker.</summary>
     internal string? ScannedSkaterIdentity { get; set; }
@@ -210,6 +213,7 @@ public class MeshFileEntry : BaseFileEntry
         PsxIsKnownItemsBank)
     {
         IsZodiacLevel = IsZodiacLevel,
+        IsThps4J2MeLevel = Thps4J2MeLevel is not null,
         IsDownhillJamCourse = IsDownhillJamCourse,
         IsThpsPsxPark = ThpsPsxLevel is not null,
         IsThps3Ps2ParkComponent = IsThps3Ps2ParkComponent,
@@ -228,7 +232,8 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsDownhillJamCourse { get; init; }
     internal string? BrowserName { get => ThpsPsxLevel?.Name ?? Thps3Ps2Park?.Name ?? Thps4PcPark?.Name ?? ThugPs2Park?.Name ?? Thug2XbxPark?.Name ?? PspRemixPark?.Name ?? field; init; }
     internal bool IsZodiacLevel => Format == ZodiacLevelRows.Format;
-    internal bool IsImageOnlyLevel => IsGbcLevel || IsZodiacLevel;
+    internal bool IsImageOnlyLevel => IsGbcLevel || IsZodiacLevel || Thps4J2MeLevel is not null;
+    internal Thps4J2MeLevel2DSource? Thps4J2MeLevel { get; init; }
     internal bool IsGbcLevel => GbcLevelSource != null;
     internal GbcLevel2DSource? GbcLevelSource { get; init; }
     internal bool IsGbaModel => Format == "GBA Character";

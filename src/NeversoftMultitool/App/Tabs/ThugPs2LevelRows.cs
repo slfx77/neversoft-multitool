@@ -2,6 +2,7 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using Park = NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom.ThugPs2ParkCatalog.Park;
 
 namespace NeversoftMultitool;
@@ -46,6 +47,7 @@ internal static class ThugPs2LevelRows
 
         var remix = PspRemixLevelRows.LooseByData(rows);
         var shopInstallations = rows.Select(row => row.Thps4Ps2Skater?.Catalog.DataDirectory).OfType<string>().ToHashSet(Paths);
+        var portraitInstallations = rows.Select(row => row.PspRemixPortrait?.DataDirectory).OfType<string>().ToHashSet(Paths);
         foreach (var wad in wadPaths)
         {
             token.ThrowIfCancellationRequested();
@@ -63,6 +65,10 @@ internal static class ThugPs2LevelRows
                 continue;
             }
             if (backend is null) continue;
+            if (!portraitInstallations.Contains(data))
+            {
+                rows.AddRange(PspRemixSkaterPortraits.ReadArchive(backend, token).Select(PspRemixSkaterRows.Create));
+            }
             if (!shopInstallations.Contains(data) && Paths.Equals(Path.GetFileName(wad), "SKATE4.WAD") &&
                 Thps4Ps2SkaterRows.ReadArchive(backend, owner, folder, owner.OpenNested, token) is { } shopRows)
             {

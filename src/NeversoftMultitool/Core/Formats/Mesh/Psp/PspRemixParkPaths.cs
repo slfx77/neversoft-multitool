@@ -92,7 +92,7 @@ internal static class PspRemixParkPaths
         return directory is null ? null : DataForMember(full, $"{directory}/{zone.Name}/{Path.GetFileName(full)}");
     }
 
-    private static string? DataForMember(string full, string relative)
+    internal static string? DataForMember(string full, string relative)
     {
         var parent = new FileInfo(full).Directory;
         foreach (var character in relative)
@@ -150,7 +150,7 @@ internal static class PspRemixParkPaths
         return directory?.FullName ?? throw new InvalidDataException("The PSP manifest has no datap owner.");
     }
 
-    private static string? FindUnderInstall(string path, string member)
+    internal static string? FindUnderInstall(string path, string member)
     {
         if (Same(Path.GetFileName(path), "PSP_GAME"))
         {
