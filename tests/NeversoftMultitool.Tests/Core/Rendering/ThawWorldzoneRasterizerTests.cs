@@ -1,5 +1,6 @@
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.GsDump;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Rendering;
 
@@ -127,8 +128,8 @@ public sealed class ThawWorldzoneRasterizerTests
     [InlineData(false, 40)]
     public void RetailBillboardNodeTintPreservesSourceAlpha(bool retailBillboard, int expectedAlpha)
     {
-        var tint = ThawWorldzoneRasterizer.GetNodeTint(0x20_80_40_10u, retailBillboard);
-        var rgba = new Vector4(80, 60, 140, 160) * tint;
+        var tint = Ps2WorldzoneVertexColour.FromNode(0x20_80_40_10u, retailBillboard);
+        var rgba = tint.Apply(new Vector4(80, 60, 140, 160));
         Assert.Equal(new Vector4(10, 30, 140, expectedAlpha), rgba);
     }
 }

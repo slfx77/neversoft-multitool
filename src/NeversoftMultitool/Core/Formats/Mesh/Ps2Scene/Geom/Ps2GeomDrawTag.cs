@@ -11,6 +11,7 @@ internal static class Ps2GeomDrawTag
     internal static void Apply(ref Ps2GeomGsContext context, byte[] data, int start, int end)
     {
         context.DrawPrimTemplate = null;
+        context.DrawDispatch = null;
         context.DrawSingleSided = null;
         context.InvalidatesPrim = false;
         if (start < 0 || end < start || end > data.Length)
@@ -24,8 +25,10 @@ internal static class Ps2GeomDrawTag
         var draws = 0;
         ulong? template = null;
         var sameTemplate = true;
+        int? dispatch = null;
         var preserved = true;
         var uncertain = false;
+        var unknownDispatch = false;
         bool? singleSided = null;
         for (var offset = start; offset <= end - 4;)
         {
@@ -55,18 +58,24 @@ internal static class Ps2GeomDrawTag
                     if (draws == 1)
                     {
                         template = draw.Prim;
+                        dispatch = draw.Dispatch;
                         singleSided = draw.Dispatch == 60 ? draw.SingleSided : null;
                     }
                     else
                     {
                         sameTemplate &= template == draw.Prim;
+                        if (dispatch != draw.Dispatch)
+                        {
+                            dispatch = null;
+                        }
                         singleSided = null;
                     }
                     preserved &= draw.Dispatch is 80 or 82 or 84;
                 }
-                else if (candidate.HasValue)
+                else
                 {
-                    uncertain = true;
+                    uncertain |= candidate.HasValue;
+                    unknownDispatch = true;
                 }
                 // Never assemble a template using attributes from a following MSCAL.
                 candidate = null;
@@ -114,6 +123,7 @@ internal static class Ps2GeomDrawTag
         context.Prim = 0;
         uncertain |= candidate.HasValue;
         context.DrawPrimTemplate = sameTemplate && !uncertain ? template : null;
+        context.DrawDispatch = uncertain || unknownDispatch ? null : dispatch;
         context.DrawSingleSided = uncertain ? null : singleSided;
         if (sameTemplate && preserved && !uncertain && template is { } prim)
         {

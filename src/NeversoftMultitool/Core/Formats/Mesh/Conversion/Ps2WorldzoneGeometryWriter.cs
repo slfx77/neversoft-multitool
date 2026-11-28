@@ -52,9 +52,23 @@ internal static class Ps2WorldzoneGeometryWriter
                 pakBytes,
                 typedEntries,
                 isNetworkArchive);
-            var nodeGates = Ps2WorldzoneQbObjectResolver.ResolveLevelGeometryGates(pakBytes, typedEntries);
+            var token = nativePreparation?.CancellationToken ?? cancellationToken;
+            var levelTint = !isNetworkArchive && document.NativeSource is Ps2WorldzoneNativeSource native
+                ? Ps2WorldzoneLevelTint.TryRead(native.Source, pakBytes, timeOfDay, token)
+                : null;
+            IReadOnlyDictionary<uint, Ps2WorldzoneNodeGates> nodeGates;
+            Func<Ps2GeomLeaf, uint?>? sectorColour = null;
+            if (levelTint is null)
+            {
+                nodeGates = Ps2WorldzoneQbObjectResolver.ResolveLevelGeometryGates(pakBytes, typedEntries, token);
+            }
+            else
+            {
+                nodeGates = Ps2WorldzoneQbObjectResolver.ResolveLevelGeometryGates(pakBytes, typedEntries, out var lightGroups, token);
+                sectorColour = leaf => Ps2WorldzoneSectorTint.Resolve(leaf, levelTint, lightGroups);
+            }
             var enabledVariants = RegisterVariantVisibilityGroups(document, nodeGates, visibilityOverrides,
-                isNetworkArchive, nativePreparation?.CancellationToken ?? cancellationToken);
+                isNetworkArchive, token);
 
             // Authored levellight nodes ship as document metadata → GLB scene
             // extras (positions rescaled into export space). Data-only: the
@@ -71,7 +85,8 @@ internal static class Ps2WorldzoneGeometryWriter
 
             Ps2WorldzoneNodeGates? GateFor(Ps2GeomLeaf leaf)
             {
-                return leaf.Checksum != 0 && nodeGates.TryGetValue(leaf.Checksum, out var gate) ? gate : null;
+                var owner = leaf.ActivationChecksum;
+                return owner != 0 && nodeGates.TryGetValue(owner, out var gate) ? gate : null;
             }
 
             // The engine's load-state rule (cfuncs.cpp:6276-6281): a sector
@@ -219,7 +234,7 @@ internal static class Ps2WorldzoneGeometryWriter
                     "world",
                     debugCollector,
                     mdlDebugTex0Resolver,
-                    GateFor, nativePreparation, mdlEntry.Offset);
+                    GateFor, nativePreparation, mdlEntry.Offset, sectorColour);
 
                 if (bonePlacements.Count > 0)
                 {
@@ -237,7 +252,7 @@ internal static class Ps2WorldzoneGeometryWriter
                         "local",
                         debugCollector,
                         mdlDebugTex0Resolver,
-                        GateFor, nativePreparation, mdlEntry.Offset);
+                        GateFor, nativePreparation, mdlEntry.Offset, sectorColour);
                 }
                 else if (debugCollector != null)
                 {
@@ -304,17 +319,18 @@ internal static class Ps2WorldzoneGeometryWriter
         Ps2GeomDebugCollector? debugCollector = null,
         Func<ulong, uint, Ps2GeomTextureResolution>? debugTex0Resolver = null,
         Func<Ps2GeomLeaf, Ps2WorldzoneNodeGates?>? gateResolver = null,
-        Ps2WorldzoneNativePreparation? nativePreparation = null, long? physicalMdlOffset = null)
+        Ps2WorldzoneNativePreparation? nativePreparation = null, long? physicalMdlOffset = null,
+        Func<Ps2GeomLeaf, uint?>? sectorColour = null)
     {
         if (nativePreparation is not null)
         {
             nativePreparation.Append(scene, mdlName, placements, leafExclusion, debugTex0Resolver, space,
-                physicalMdlOffset);
+                physicalMdlOffset, sectorColour);
             return;
         }
         Ps2WorldzoneCompatibility.PopulatePs2WorldzoneLeaves(document, scene, mdlName, placements,
             leafExclusion, materialCache, textureProvider, texaTextureProvider, tex0Resolver,
-            coordinateScale, space, debugCollector, debugTex0Resolver, gateResolver);
+            coordinateScale, space, debugCollector, debugTex0Resolver, gateResolver, sectorColour);
     }
 
     internal static (Vector3 Min, Vector3 Max) ComputeBbox(Ps2Vertex[] vertices)

@@ -5,6 +5,7 @@ internal struct Ps2GeomGsContext
     public GsRegisterMask Present { get; set; }
     public ulong Prim { get; set; }
     public ulong? DrawPrimTemplate { get; set; }
+    public int? DrawDispatch { get; set; }
     public bool? DrawSingleSided { get; set; }
     public bool InvalidatesPrim { get; set; }
     public ulong Prmodecont { get; set; }

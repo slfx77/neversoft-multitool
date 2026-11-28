@@ -1,4 +1,5 @@
 using System.Numerics;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 
@@ -21,7 +22,8 @@ internal static class Ps2WorldzoneCompatibility
         string space,
         Ps2GeomDebugCollector? debugCollector = null,
         Func<ulong, uint, Ps2GeomTextureResolution>? debugTex0Resolver = null,
-        Func<Ps2GeomLeaf, Ps2WorldzoneNodeGates?>? gateResolver = null)
+        Func<Ps2GeomLeaf, Ps2WorldzoneNodeGates?>? gateResolver = null,
+        Func<Ps2GeomLeaf, uint?>? sectorColour = null)
     {
         var instances = placements.Count > 0
             ? placements
@@ -147,7 +149,7 @@ internal static class Ps2WorldzoneCompatibility
             var sourceVertices = leaf.Vertices;
             var (min, max) = ComputeBbox(sourceVertices);
             var localOrigin = (min + max) * 0.5f;
-            var localizedVertices = LocalizePs2Vertices(sourceVertices, localOrigin, coordinateScale);
+            var localizedVertices = LocalizePs2Vertices(sourceVertices, localOrigin, coordinateScale, sectorColour?.Invoke(leaf));
 
             var materialIndex = Ps2WorldzoneMaterialWriter.GetOrCreatePs2WorldzoneMaterial(
                 document,
@@ -191,7 +193,7 @@ internal static class Ps2WorldzoneCompatibility
                     mdlName,
                     leafIndex,
                     space,
-                    Ps2GeomRenderSemantics.ClassifyWorldzoneRenderLayer(leaf).ToString(),
+                    Ps2GeomRenderSemantics.ClassifyWorldzoneRenderLayer(leaf, leafGates).ToString(),
                     Ps2GeomRenderSemantics.GetWorldzoneRenderOrderKey(leaf),
                     leaf.IsBillboard,
                     leaf.IsLocalSpace,
@@ -308,7 +310,7 @@ internal static class Ps2WorldzoneCompatibility
         return restartCount >= Math.Max(2, leaf.Vertices.Length / 5);
     }
 
-    private static Ps2Vertex[] LocalizePs2Vertices(Ps2Vertex[] vertices, Vector3 origin, float scale)
+    private static Ps2Vertex[] LocalizePs2Vertices(Ps2Vertex[] vertices, Vector3 origin, float scale, uint? sectorColour)
     {
         if (vertices.Length == 0)
         {
@@ -316,23 +318,26 @@ internal static class Ps2WorldzoneCompatibility
         }
 
         var result = new Ps2Vertex[vertices.Length];
+        Ps2WorldzoneVertexColour? tint = sectorColour is { } rgb ? Ps2WorldzoneVertexColour.FromSector(rgb) : null;
         for (var i = 0; i < vertices.Length; i++)
         {
             var vertex = vertices[i];
-            result[i] = CopyPs2Vertex(vertex, (vertex.Position - origin) * scale);
+            result[i] = CopyPs2Vertex(vertex, (vertex.Position - origin) * scale, tint);
         }
 
         return result;
     }
 
-    private static Ps2Vertex CopyPs2Vertex(Ps2Vertex vertex, Vector3 position)
+    private static Ps2Vertex CopyPs2Vertex(Ps2Vertex vertex, Vector3 position, Ps2WorldzoneVertexColour? tint)
     {
+        var rgba = new Vector4(vertex.R, vertex.G, vertex.B, vertex.A);
+        var colour = tint?.Apply(rgba) ?? rgba;
         return new Ps2Vertex(
             position,
             vertex.Normal,
-            vertex.R,
-            vertex.G,
-            vertex.B,
+            (byte)colour.X,
+            (byte)colour.Y,
+            (byte)colour.Z,
             vertex.A,
             vertex.U,
             vertex.V,

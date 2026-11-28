@@ -38,7 +38,20 @@ public sealed class Ps2WorldzoneStoryGeometryTests(TestPaths paths)
         Assert.False(broken.DefaultEnabled);
         Assert.Equal(!changeState, intact.IsEnabled);
         Assert.Equal(changeState, broken.IsEnabled);
-        Assert.Equal(!changeState, scene.Meshes.Exists(mesh => mesh.Name == "003A11E0_world_leaf_01589"));
-        Assert.Equal(!changeState, scene.Meshes.Exists(mesh => mesh.Name == "003A11E0_world_leaf_03035"));
+        var meshes = scene.Meshes.Select(static mesh => mesh.Name).ToHashSet(StringComparer.Ordinal);
+        // Original main-MDL child links: B15D3AD3 is CourthouseTheater_NotBroken_a,
+        // 9B6A18C1 is CourthouseTheater_Broken, and 826AC12C is the startup PierSectionQP.
+        foreach (var intactLeaf in (ReadOnlySpan<int>)[1586, 1587, 1588, 3032, 3033, 3034])
+        {
+            Assert.Equal(!changeState, meshes.Contains($"003A11E0_world_leaf_{intactLeaf:D5}"));
+        }
+        foreach (var brokenLeaf in (ReadOnlySpan<int>)[1984, 2426])
+        {
+            Assert.Equal(changeState, meshes.Contains($"003A11E0_world_leaf_{brokenLeaf:D5}"));
+        }
+        foreach (var pierLeaf in (ReadOnlySpan<int>)[1589, 2366, 3035])
+        {
+            Assert.Contains($"003A11E0_world_leaf_{pierLeaf:D5}", meshes);
+        }
     }
 }

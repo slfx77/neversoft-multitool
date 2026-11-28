@@ -219,6 +219,22 @@ visibility choices override the startup values. For a standalone PAK
 without the game scripts, story-dependent pieces still require an
 explicit selection.
 
+The owning sector comes from the MDL's child and sibling links. Level scripts
+name the sector's OBJECT node. Each node's own name is at offset `+0x30`.
+In Santa Monica, `Z_SM_PierSectionQP` owns the paving around the pier bowl
+and starts active in both courthouse states. The intact and broken courthouse
+meshes belong to other sectors.
+
+For the installed Santa Monica park, the day view selects the afternoon
+level-colour preset and the night view selects the night preset. The main
+time-of-day system applies RGB (145, 130, 125) outdoors in the afternoon
+and (60, 65, 70) at night. It resets the indoor group to neutral. On
+supported ordinary draws the VU scales the prelit vertex RGB by these
+channels divided by 128, clamps and truncates before interpolation, and keeps
+vertex alpha. Child colours can override the inherited colour. The native
+preview and direct model exports use this selection. Ambient and directional
+lighting are separate game inputs.
+
 Add `--sky-background` to that perspective command to draw Santa Monica’s
 original `default_sky.pak.ps2` behind the course. Keep the retail DATAP
 directory structure or select the WorldZone from its original WAD. The sky
@@ -529,6 +545,18 @@ the same list head and advance through the group's next pointer
 In Santa Monica, MDL `003A11E0` selects texture owner `0009F3B0`.
 Three passes on the same facade have equal priority and execute in slot
 order **6, 8, 9**, corresponding to decoded leaves **2860, 2299, 2373**.
+
+The gold and blue-gray bands on the upright wall of `Z_SM_PierRampBuilding02`
+come from an earlier draw. Leaf 187 uses the repeating 128 × 64 texture
+`2A02720C`. In the 640 × 400 pier overview, adjacent rows at (460, 169)
+and (460, 170) on that wall span about 18 source texels vertically. The
+decoded TEX1 selects the base mip level. Sampling it reproduces both pixel
+colours. The three later passes change only framebuffer alpha at those
+samples. Santa Monica's Windows model `007865A0`, sector `C23C7C7D`,
+uses the same texture on mesh 3. All 16 vertices match the PS2 mesh within
+0.03125 game units. Both versions repeat the texture approximately 30 times
+horizontally and 18.5 times vertically on this wall. An original-game frame
+from this camera would establish how the retail renderer samples the distant wall.
 
 `FUN_001C49A0` can regroup equal priorities by flag `0x8`, which scene
 construction applies across an owner at `001E5418–001E5440`. NMT schedules

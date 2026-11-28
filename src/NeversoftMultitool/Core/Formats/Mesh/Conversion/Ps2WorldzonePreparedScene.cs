@@ -46,4 +46,7 @@ internal sealed record Ps2WorldzonePreparedDraw(
 {
     /// <summary>Proven passed owner and primary slot; null keeps this draw as a source-order barrier.</summary>
     internal ZoneTextureGroup? SubmissionGroup { get; init; }
+
+    /// <summary>RGB selected by the level script and the geometry hierarchy for a supported VU draw.</summary>
+    internal uint? SectorColour { get; init; }
 }

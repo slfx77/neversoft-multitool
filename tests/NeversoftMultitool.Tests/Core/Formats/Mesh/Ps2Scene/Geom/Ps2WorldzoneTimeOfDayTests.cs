@@ -92,28 +92,35 @@ public sealed class Ps2WorldzoneTimeOfDayTests(TestPaths paths)
     }
 
     /// <summary>
-    ///     z_sm's authored gate census (2026-08-19, createdfromtod authoritative
-    ///     over both levelgeometry AND levelobject nodes): 264 night-gated leaf
-    ///     instances leave the Day export (the two NightOn-NAMED spot glows
-    ///     whose nodes author TOD_NightOff gates correctly STAY) and 89 leave
-    ///     the Night export; All keeps every TOD layer. This fixture converts
-    ///     standalone park bytes. Its story flags stay off until explicitly selected
-    ///     because the original career startup script is unavailable.
+    ///     Original Santa Monica OBJECT-to-leaf links identify the lamps independently
+    ///     of their flattened MDL ordering. Their NodeArray entries author opposite TOD groups.
     /// </summary>
     [CorpusFact]
-    public void ZSm_DayAndNightExports_DropExactlyTheGatedLeafSets()
+    public void ZSm_DayAndNightExports_SelectThePhysicalLampsOwnedByTheirTodSectors()
     {
         var pakPath = paths.FindSampleFile(ThawPs2Build, "z_sm.pak.ps2");
         Assert.SkipWhen(pakPath == null, "THAW PS2 z_sm.pak.ps2 sample not available");
 
         var pakBytes = File.ReadAllBytes(pakPath);
-        var (all, allGroups) = Convert(pakBytes, WorldzoneTimeOfDay.All);
-        var (day, _) = Convert(pakBytes, WorldzoneTimeOfDay.Day);
-        var (night, _) = Convert(pakBytes, WorldzoneTimeOfDay.Night);
-
-        Assert.Equal(264, all - day);
-        // 89 leaf instances; one NightOff leaf places twice → 90 meshes.
-        Assert.Equal(90, all - night);
+        var (all, allGroups) = ConvertDocument(pakBytes, "z_sm.pak.ps2", WorldzoneTimeOfDay.All);
+        var (day, _) = ConvertDocument(pakBytes, "z_sm.pak.ps2", WorldzoneTimeOfDay.Day);
+        var (night, _) = ConvertDocument(pakBytes, "z_sm.pak.ps2", WorldzoneTimeOfDay.Night);
+        Assert.Subset(all, day);
+        Assert.Subset(all, night);
+        // 0FD57EF7 BeachPassageLampPost_Lamp01 and 14D27D2E PierRampLampPost_Lamp: TOD_NightOff_07.
+        foreach (var lamp in (ReadOnlySpan<int>)[735, 736])
+        {
+            var mesh = $"003A11E0_world_leaf_{lamp:D5}";
+            Assert.Contains(mesh, day);
+            Assert.DoesNotContain(mesh, night);
+        }
+        // 8ACBB62F PierThreeLampPost02_GroundGlo: its name says NightOn_07 but the original gate is TOD_NightOn_01.
+        const string glow = "003A11E0_world_leaf_03062";
+        Assert.Contains(glow, night);
+        Assert.DoesNotContain(glow, day);
+        const string pier = "003A11E0_world_leaf_01589";
+        Assert.Contains(pier, day);
+        Assert.Contains(pier, night);
         Assert.Contains(allGroups, static group =>
             group is { Id: "thaw.variant.nodeflag_z_sm_ferrisaframe_before", IsEnabled: false });
     }
@@ -130,52 +137,41 @@ public sealed class Ps2WorldzoneTimeOfDayTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(ThawPs2Build, "z_bh.pak.ps2");
         Assert.SkipWhen(pakPath == null, "THAW PS2 z_bh.pak.ps2 sample not available");
 
-        var preBallBase = QbKey.HashLower("Z_BH_g_cityhall_pre_ball_base");
-        var postBallBase = QbKey.HashLower("Z_BH_g_cityhall_post_ball_base");
-
         var pakBytes = File.ReadAllBytes(pakPath);
-        var (_, defaultGroups, defaultLeaves) = ConvertDocument(pakBytes, "z_bh.pak.ps2",
-            WorldzoneTimeOfDay.Day, null);
-        Assert.DoesNotContain(defaultLeaves, checksum => checksum == preBallBase || checksum == postBallBase);
+        var (defaultMeshes, defaultGroups) = ConvertDocument(pakBytes, "z_bh.pak.ps2", WorldzoneTimeOfDay.Day);
+        const string preBase = "003B2920_world_leaf_00112";  // F662A2EB, pre_ball_base: CITYHALLPRE.
+        const string postBase = "003B2920_world_leaf_00129"; // 4A100E21, post_ball_base: CITYHALLPOST.
+        const string pool = "003B2920_world_leaf_00205";     // 14FAF73E, pool_Post_06c: CITYHALLDURING.
+        Assert.DoesNotContain(preBase, defaultMeshes);
+        Assert.DoesNotContain(postBase, defaultMeshes);
         Assert.Contains(defaultGroups, static group =>
             group is { Id: "thaw.variant.nodeflag_z_bh_cityhallpost", IsEnabled: false });
 
-        var (_, postGroups, postLeaves) = ConvertDocument(pakBytes, "z_bh.pak.ps2",
+        var (postMeshes, postGroups) = ConvertDocument(pakBytes, "z_bh.pak.ps2",
             WorldzoneTimeOfDay.Day,
             new Dictionary<string, bool> { ["thaw.variant.nodeflag_z_bh_cityhallpost"] = true });
-        Assert.Contains(postLeaves, checksum => checksum == postBallBase);
-        Assert.DoesNotContain(postLeaves, checksum => checksum == preBallBase);
+        Assert.Contains(postBase, postMeshes);
+        Assert.Contains("003B2920_world_leaf_02246", postMeshes); // 7C63CE77, gassign_broke_02: CITYHALLPOST.
+        Assert.DoesNotContain(preBase, postMeshes);
+        Assert.DoesNotContain(pool, postMeshes);
         Assert.Contains(postGroups, static group =>
             group is { Id: "thaw.variant.nodeflag_z_bh_cityhallpost", IsEnabled: true });
     }
 
-    private static (int MeshCount, IReadOnlyList<ModelVisibilityGroup> Groups) Convert(
-        byte[] pakBytes, WorldzoneTimeOfDay timeOfDay)
-    {
-        var (meshCount, groups, _) = ConvertDocument(pakBytes, "z_sm.pak.ps2", timeOfDay, null);
-        return (meshCount, groups);
-    }
-
-    private static (int MeshCount, IReadOnlyList<ModelVisibilityGroup> Groups, IReadOnlyList<uint> EmittedLeafChecksums)
+    private static (HashSet<string> MeshNames, IReadOnlyList<ModelVisibilityGroup> Groups)
         ConvertDocument(
             byte[] pakBytes,
             string sourceName,
             WorldzoneTimeOfDay timeOfDay,
-            Dictionary<string, bool>? visibilityOverrides)
+            Dictionary<string, bool>? visibilityOverrides = null)
     {
         var document = new ModelDocument { Name = $"{sourceName}_{timeOfDay}" };
-        var collector = new Ps2GeomDebugCollector();
         Ps2WorldzoneGeometryWriter.PopulatePs2Worldzone(
             document, pakBytes, sourceName,
             null, null, null, null, null,
             timeOfDay, 1f,
-            debugCollector: collector,
             visibilityOverrides: visibilityOverrides);
-        var emitted = collector.Materials
-            .Select(static record => record.LeafChecksum)
-            .Where(static checksum => checksum != 0)
-            .ToList();
-        return (document.Meshes.Count, document.VisibilityGroups, emitted);
+        return (document.Meshes.Select(static mesh => mesh.Name).ToHashSet(StringComparer.Ordinal), document.VisibilityGroups);
     }
 
     private static Ps2GeomLeaf MakeLeaf(uint checksum)

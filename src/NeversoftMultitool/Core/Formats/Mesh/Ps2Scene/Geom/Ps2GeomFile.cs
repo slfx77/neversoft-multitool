@@ -103,17 +103,19 @@ public static class Ps2GeomFile
         Ps2BillboardDescriptor? billboardDescriptor = null,
         uint recordFlags = 0,
         uint recordClassHash = 0,
-        int[]? sourceBatchStarts = null)
+        int[]? sourceBatchStarts = null,
+        Ps2GeomSectorColour.Leaf? levelNode = null)
     {
         var (min, max) = ComputeBbox(vertices);
         return new Ps2GeomLeaf
         {
             SourceGsContext = gsCtx,
+            LevelNode = levelNode,
             SourceBatchStarts = sourceBatchStarts ?? [],
-            Checksum = recordClassHash,
+            Checksum = levelNode?.Checksum ?? recordClassHash,
             TextureChecksum = 0,
             GroupChecksum = groupChecksum,
-            Colour = 0,
+            Colour = levelNode?.Colour ?? 0,
             Flags = recordFlags,
             BoundingSphere = Vector4.Zero,
             Vertices = vertices.ToArray(),

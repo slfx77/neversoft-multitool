@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.GsDump;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 
 namespace NeversoftMultitool.Core.Rendering;
 
@@ -80,7 +81,7 @@ internal sealed class ThawWorldzonePerspective
         new(_right, _up, -_forward, default, 1, 0, 1, Width, Height, 0, coordinateScale, _eye * coordinateScale);
 
     internal void Draw(ThawWorldzoneFrame frame, Ps2WorldzonePreparedDraw draw, ThawWorldzonePlacement placement,
-        Vector4 tint, float coordinateScale, ThawWorldzoneFragment shader, GsTexture? texture, bool gouraud,
+        Ps2WorldzoneVertexColour tint, float coordinateScale, ThawWorldzoneFragment shader, GsTexture? texture, bool gouraud,
         CancellationToken token)
     {
         var vertices = draw.Vertices.Span;
@@ -93,18 +94,10 @@ internal sealed class ThawWorldzonePerspective
             {
                 ref readonly var source = ref vertices[i];
                 var color = source.HasColor ? new Vector4(source.R, source.G, source.B, source.A) : new Vector4(128);
-                var tinted = Vector4.Min(color * tint, new Vector4(255));
-                if (_skyProjection)
-                {
-                    // The sky VU program writes integer RGB back to each vertex before interpolation.
-                    // Its SQ.xyz mask leaves the incoming alpha intact.
-                    tinted = new Vector4(MathF.Truncate(tinted.X), MathF.Truncate(tinted.Y),
-                        MathF.Truncate(tinted.Z), color.W);
-                }
                 var offset = (placement.Position(source, i) / coordinateScale - _eye) * basisScale;
                 scratch[i] = new ClipVertex(new Vector3(Vector3.Dot(offset, _right) / _tanX,
                     Vector3.Dot(offset, _up) / _tanY, Vector3.Dot(offset, _forward)),
-                    new Vector2(source.U, source.V), tinted);
+                    new Vector2(source.U, source.V), tint.Apply(color));
             }
             var indices = draw.Indices.Span;
             for (var i = 0; i < indices.Length; i += 3)

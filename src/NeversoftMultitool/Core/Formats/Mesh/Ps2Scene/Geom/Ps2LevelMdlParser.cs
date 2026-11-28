@@ -64,6 +64,7 @@ internal static class Ps2LevelMdlParser
         }
 
         var outLeaves = new List<Ps2GeomLeaf>(sortedLeaves.Count);
+        var nodes = Ps2GeomSectorColour.ReadTree(data, k);
 
         // GS state machine. THAW worldzone leaves emit register writes only when state
         // CHANGES from the previous draw (engine optimization). Leaves that share TEX0
@@ -76,6 +77,8 @@ internal static class Ps2LevelMdlParser
         for (var i = 0; i < sortedLeaves.Count; i++)
         {
             var leaf = sortedLeaves[i];
+            // The existing signature-anchored record locates the node's bounding sphere at +0x20.
+            var node = nodes.GetValueOrDefault(leaf.Offset + 0x20);
             var absStart = k + (int)leaf.Field40;
             if (absStart < 0 || absStart + 16 > data.Length)
             {
@@ -145,7 +148,7 @@ internal static class Ps2LevelMdlParser
                         true,
                         billboard.Value.Descriptor,
                         leaf.Flags,
-                        leaf.ClassHash));
+                        levelNode: node));
                 }
                 else
                 {
@@ -189,7 +192,7 @@ internal static class Ps2LevelMdlParser
 
                 outLeaves.Add(Ps2GeomFile.MakeLeafFromMdlMesh(
                     batch.Vertices, gsCtx, leaf.MaterialGroup,
-                    recordFlags: leaf.Flags, recordClassHash: leaf.ClassHash));
+                    recordFlags: leaf.Flags, levelNode: node));
             }
         }
 
@@ -205,6 +208,7 @@ internal static class Ps2LevelMdlParser
         {
             updatesGsState = false;
             inherited.DrawPrimTemplate = null;
+            inherited.DrawDispatch = null;
             inherited.DrawSingleSided = null;
             inherited.InvalidatesPrim = false;
             return inherited;

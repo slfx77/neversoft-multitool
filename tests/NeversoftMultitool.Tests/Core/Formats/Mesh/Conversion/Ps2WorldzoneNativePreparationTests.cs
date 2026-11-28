@@ -71,6 +71,28 @@ public sealed class Ps2WorldzoneNativePreparationTests(TestPaths paths)
     }
 
     [Fact]
+    public void ResolvedSectorRgbReachesPortableColoursAndKeepsTheNativeSnapshotUnmodified()
+    {
+        const uint packed = 0x07818121;
+        var scene = new Ps2GeomScene { Leaves = [Leaf(0x0A)] };
+        var document = new ModelDocument { Name = "portable" };
+        Ps2WorldzoneGeometryWriter.PopulatePs2WorldzoneLeaves(document, scene, "mdl", [], static _ => null, [],
+            null, null, null, 1, "world", sectorColour: static _ => packed);
+        var primitive = Assert.Single(Assert.Single(document.Meshes).Primitives);
+        // Raw RGB (240,64,128) times (33,129,129)/128 becomes (61,64,129).
+        // Portable vertex colour uses 128 as white. The packed high byte does not scale alpha.
+        Assert.All(primitive.Vertices, vertex => Assert.Equal(new Vector4(61 / 128f, 0.5f, 1, 1), vertex.Color));
+
+        var preparation = new Ps2WorldzoneNativePreparation(1, null, TestContext.Current.CancellationToken);
+        Ps2WorldzoneGeometryWriter.PopulatePs2WorldzoneLeaves(new ModelDocument { Name = "native" }, scene, "mdl",
+            [], static _ => null, [], null, null, null, 1, "world", nativePreparation: preparation,
+            sectorColour: static _ => packed);
+        var draw = Assert.Single(preparation.Complete("zone", WorldzoneTimeOfDay.Day).Draws);
+        Assert.Equal(packed, draw.SectorColour);
+        Assert.Equal(scene.Leaves[0].Vertices[0], draw.Vertices.Span[0]);
+    }
+
+    [Fact]
     public void StripAdcSkipsOnlyItsKickAndRetainsDegenerateAndProvokingIndices()
     {
         var vertices = new[]
