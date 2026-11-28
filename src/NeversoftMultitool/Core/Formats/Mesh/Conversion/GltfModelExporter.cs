@@ -1284,6 +1284,12 @@ public sealed class GltfModelExporter : IModelExporter
 
         foreach (var metadata in material.NativeMetadata)
         {
+            if (metadata is P8Ps3SkinAlphaMetadata skinAlpha)
+            {
+                SetMaterialExtra(builder, "neversoftP8Ps3SkinAlpha", JsonSerializer.SerializeToNode(
+                    skinAlpha.ToDictionary(), NativeRenderMetadataJsonContext.Default.NativeMetadata));
+                continue;
+            }
             if (metadata is P8Ps3ParkMaterialRenderMetadata park)
             {
                 SetMaterialExtra(builder, "neversoftP8Ps3ParkMaterial", JsonSerializer.SerializeToNode(

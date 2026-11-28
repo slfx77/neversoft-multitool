@@ -39,6 +39,7 @@ internal static class XbxSceneMaterials
                     (textureNamePrefix ?? string.Empty) + $"ps3_tex_{pass.TextureChecksum:X8}",
                     png, pass.TextureChecksum, ModelTextureWrap.Repeat, ModelTextureWrap.Repeat, true,
                     distinguishChecksumVariantsByName: textureNamePrefix != null);
+                P8Ps3SkinAlphaMetadata.Apply(document, renderMaterial, material);
             }
 
             return;

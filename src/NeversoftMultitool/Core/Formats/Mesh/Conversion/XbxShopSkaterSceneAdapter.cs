@@ -124,11 +124,10 @@ internal static class XbxShopSkaterSceneAdapter
             SceneTextureBinding? texture = material.TextureIndex is { } index ? new SceneTextureBinding(index, index) : null;
             // The gallery lights the original textures and vertex normals from the camera side.
             // Prepared texture layers and alpha are shared with the other model-document consumers.
-            materials.Add(new SceneMaterial(material.Name, material.BaseColor, texture, NeutralSceneCopy.Alpha(material.AlphaMode),
-                material.AlphaCutoff, material.DoubleSided, unlit: project8 is not null && material.Unlit)
-            {
-                LightingModel = project8 is null ? SceneLightingModel.Lambert : SceneLightingModel.MetallicRoughness
-            });
+            materials.Add(project8 is not null
+                ? P8Ps3SkinSceneAdapter.CreateMaterial(material, texture)
+                : new SceneMaterial(material.Name, material.BaseColor, texture, NeutralSceneCopy.Alpha(material.AlphaMode),
+                    material.AlphaCutoff, material.DoubleSided, unlit: false));
         }
 
         var meshNodes = new SceneNode[document.Nodes.Count];

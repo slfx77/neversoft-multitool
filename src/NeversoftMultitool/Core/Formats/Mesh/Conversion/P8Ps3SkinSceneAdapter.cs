@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
+using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using Slfx77.Multitool.Core.Models;
 using SharedDocument = Slfx77.Multitool.Core.Models.ModelDocument;
@@ -45,9 +46,7 @@ internal static class P8Ps3SkinSceneAdapter
         {
             token.ThrowIfCancellationRequested();
             SceneTextureBinding? binding = material.TextureIndex is { } image ? new SceneTextureBinding(image, image) : null;
-            materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding,
-                NeutralSceneCopy.Alpha(material.AlphaMode), material.AlphaCutoff, material.DoubleSided, material.Unlit)
-            { LightingModel = SceneLightingModel.MetallicRoughness });
+            materials.Add(CreateMaterial(material, binding));
         }
         var meshes = new List<SceneMesh>(document.Meshes.Count);
         foreach (var mesh in document.Meshes)
@@ -71,6 +70,17 @@ internal static class P8Ps3SkinSceneAdapter
         SceneValidation.Validate(result, token);
         scene = result;
         return true;
+    }
+
+    /// <summary>Shares the source coverage settings between a loose skin and its posed roster entry.</summary>
+    internal static SceneMaterial CreateMaterial(RenderMaterial material, SceneTextureBinding? binding)
+    {
+        var extras = material.NativeMetadata is [P8Ps3SkinAlphaMetadata alpha]
+            ? JsonSerializer.Serialize(alpha.ToDictionary(), NativeRenderMetadataJsonContext.Default.NativeMetadata)
+            : null;
+        return new SceneMaterial(material.Name, material.BaseColor, binding, NeutralSceneCopy.Alpha(material.AlphaMode),
+            material.AlphaCutoff, material.DoubleSided, material.Unlit, extras)
+        { LightingModel = SceneLightingModel.MetallicRoughness };
     }
 
     private static string? Admit(ModelDocument document, CancellationToken token)
@@ -142,7 +152,8 @@ internal static class P8Ps3SkinSceneAdapter
         var material = document.Materials[materialIndex];
         var native = source.Scene.Materials[materialIndex];
         return native.NextGenPs3?.DiffuseTextureIndex is not null && native.Passes is [var pass] &&
-               pass.TextureChecksum != 0 && material.NativeMetadata.Count == 0 &&
+               pass.TextureChecksum != 0 && (material.NativeMetadata.Count == 0 ||
+               material.NativeMetadata is [P8Ps3SkinAlphaMetadata alpha] && alpha.Checksum == native.Checksum) &&
                material.TextureIndex is { } image && (uint)image < (uint)document.Textures.Count &&
                document.Textures[image].NativeChecksum == pass.TextureChecksum &&
                document.Textures[image].PngBytes is { Length: > 0 } &&
