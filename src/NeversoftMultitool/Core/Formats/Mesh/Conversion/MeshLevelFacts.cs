@@ -54,6 +54,9 @@ public readonly record struct MeshLevelFacts(
     /// <summary>A sky, shell, network scene or extra WAD occurrence represented by a Remix menu park.</summary>
     public bool IsPspRemixParkComponent { get; init; }
 
+    /// <summary>The original THAW Xbox 360 worldzone package identifies this member as its main terrain.</summary>
+    public bool IsThawXenPark { get; init; }
+
     /// <summary>A Visual Impact polygon course with its original coordinate scale.</summary>
     public bool IsDownhillJamCourse { get; init; }
 

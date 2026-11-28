@@ -2604,7 +2604,8 @@ public sealed class MeshModelParser : IModelParser
             ? NextGenSceneAssetRouter.Parse(
                 request.FileName,
                 data,
-                request.Source)
+                request.Source,
+                request.CancellationToken)
             : null;
         var isThawXenSkin = nextGenRoute?.IsExactThawXenSkin == true;
         PspLevelFile? pspLevel = null;
@@ -2649,6 +2650,9 @@ public sealed class MeshModelParser : IModelParser
                 : request.OutputStem;
             textureProvider = nextGenRoute switch
             {
+                { ThawXenParkTextureBank: { } parkBank } => ThawXenParkSource.BuildTextureProvider(
+                    request.TexturePath is { Length: > 0 } overridePath ? new FileSystemAssetSource(overridePath) : parkBank,
+                    request.CancellationToken),
                 { IsExactThawXenSkin: true } => MeshCompanionResolver.BuildThawXenSkinTextureProvider(
                     request.Source, request.FileName),
                 { IsExactLaterPs3Skin: true } => NextGenSkinTextures.FromPs3Skin(request.Source, request.FileName),
@@ -2691,7 +2695,10 @@ public sealed class MeshModelParser : IModelParser
         var document = ModelDocument.CreateNative(
             request.OutputStem,
             ModelSourceKind.XbxScene,
-            new XbxSceneNativeSource(scene, textureProvider));
+            new XbxSceneNativeSource(scene, textureProvider)
+            {
+                IsThawXenPark = nextGenRoute?.ThawXenParkTextureBank is not null
+            });
 
         AppendXbxMaterials(document, scene);
 

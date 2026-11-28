@@ -240,7 +240,7 @@ internal static class MeshConverterTabFileScanner
 
         Parallel.ForEach(buckets.XbxSceneFiles, parallelOptions, file =>
         {
-            AddIfNotNull(results, ScanXbxSceneFile(new FileSystemAssetSource(file), file, inputDir));
+            AddIfNotNull(results, ScanXbxSceneFile(new FileSystemAssetSource(file), file, inputDir, cancellationToken: ct));
             Report();
         });
 
@@ -748,7 +748,7 @@ internal static class MeshConverterTabFileScanner
             MeshFileKind.Ps2Scene => ScanPs2SceneFile(source, displayPath, rootDir, iskinStems, preparedData),
             MeshFileKind.Ps2Geom => ScanPs2GeomFile(source, displayPath, rootDir),
             MeshFileKind.XbxScene => ScanXbxSceneFile(
-                source, displayPath, rootDir, pspCutRigMap, pspPakRigMap, preparedData),
+                source, displayPath, rootDir, pspCutRigMap, pspPakRigMap, preparedData, ct),
             MeshFileKind.Collision => ScanColFile(source, displayPath, rootDir),
             MeshFileKind.RenderWareDff => ScanRwDffFile(source, displayPath, rootDir),
             MeshFileKind.RenderWareBsp => ScanRwBspFile(source, displayPath, rootDir),
@@ -1361,6 +1361,7 @@ internal static class MeshConverterTabFileScanner
     /// <param name="pspCutRigMap">The existing CUT-local PSP skeleton bindings, when available.</param>
     /// <param name="pspPakRigMap">The existing PAK-local PSP skeleton bindings, when available.</param>
     /// <param name="preparedData">The complete ambiguous-routing payload, or null to read the source normally.</param>
+    /// <param name="cancellationToken">Cancels original scene and companion resolution.</param>
     /// <returns>The existing scene row projection, or null when reading or parsing fails.</returns>
     internal static MeshFileEntry? ScanXbxSceneFile(
         AssetSource source,
@@ -1368,7 +1369,7 @@ internal static class MeshConverterTabFileScanner
         string rootDir,
         PspCutSkinRigResolver.Map? pspCutRigMap = null,
         PspPakSkinRigResolver.Map? pspPakRigMap = null,
-        byte[]? preparedData = null)
+        byte[]? preparedData = null, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -1382,9 +1383,10 @@ internal static class MeshConverterTabFileScanner
             var isThps4PcDat = Thps4PcDatSceneFile.IsCandidateFileName(fileName);
             var nextGenRoute = NextGenSceneFile.IsNextGenScene(data)
                 ? NextGenSceneAssetRouter.Parse(
-                    fileName, data, source)
+                    fileName, data, source, cancellationToken)
                 : null;
             var isThawXenSkin = nextGenRoute?.IsExactThawXenSkin == true;
+            var isThawXenPark = nextGenRoute?.ThawXenParkTextureBank is not null;
             var isLaterXenSkin = nextGenRoute?.IsExactLaterXenSkin == true;
             var isLaterPs3Skin = nextGenRoute?.IsExactLaterPs3Skin == true;
             if (fileName.EndsWith(PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase))
@@ -1475,7 +1477,7 @@ internal static class MeshConverterTabFileScanner
                 ObjectCount = scene.Sectors.Length,
                 MeshCount = pspLevel?.Summary.PrimitiveCount
                             ?? pspMesh?.Summary.PrimitiveCount
-                            ?? (isThps4PcDat || isThawXenSkin || isLaterXenSkin || isLaterPs3Skin
+                            ?? (isThps4PcDat || isThawXenSkin || isThawXenPark || isLaterXenSkin || isLaterPs3Skin
                                 ? scene.Sectors.Sum(static sector => sector.Meshes.Length)
                                 : scene.Materials.Length),
                 Source = source,
@@ -1483,10 +1485,15 @@ internal static class MeshConverterTabFileScanner
                                                      && PspRemixLevelObjectsSource.IsCandidate(source),
                 XbxHasSkinnedSectors = scene.Sectors.Any(static sector => sector.IsSkinned),
                 IsThawXenSkin = isThawXenSkin,
+                IsThawXenPark = isThawXenPark,
                 IsLaterXenSkin = isLaterXenSkin,
                 IsLaterPs3Skin = isLaterPs3Skin,
                 XbxSkeletonSelection = pspSkeletonSelection
             };
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch
         {

@@ -104,7 +104,7 @@ internal static class MeshContentProbe
 
         if (NextGenSceneFile.IsNextGenScene(data))
         {
-            return route with { RequiresContentProbe = false, DisplayFormat = "Next-Gen Scene" };
+            return NextGenSceneRoute(route);
         }
 
         if (NgcSceneFile.IsNgcScene(data))
@@ -135,6 +135,9 @@ internal static class MeshContentProbe
             "Xbox Scene",
             $"Unsupported version ({v0},{v1},{v2}), expected (1,1,1) or THAW");
     }
+
+    internal static MeshFileRoute NextGenSceneRoute(MeshFileRoute route) =>
+        route with { RequiresContentProbe = false, DisplayFormat = "Next-Gen Scene" };
 
     private static MeshFileRoute ResolveSuffixedPs2Scene(MeshFileRoute route, byte[] data, long fileSize)
     {

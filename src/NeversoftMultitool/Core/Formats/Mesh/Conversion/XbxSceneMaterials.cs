@@ -187,7 +187,11 @@ internal static class XbxSceneMaterials
             return (OpaqueAlphaMode, false);
         }
 
-        var textureAlphaMode = Ps2GeomDestinationAlphaSynthesis.ClassifyTextureAlphaMode(pngBytes);
+        // The v3 reader gets its material state from the original record. Its
+        // base image can be shared by many park materials without decoding it again to inspect alpha.
+        var textureAlphaMode = material.ThawXenV3 is null
+            ? Ps2GeomDestinationAlphaSynthesis.ClassifyTextureAlphaMode(pngBytes)
+            : OpaqueAlphaMode;
 
         // Bake what glTF cannot express: composite pass-k overlays (in-shader
         // ADD/SUB/LERP layers — tattoos, detail maps) onto the pass-0 image,
