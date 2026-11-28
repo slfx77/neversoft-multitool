@@ -3724,7 +3724,7 @@ def main():
     materials = _make_materials(manifest, package, package_dir)
     armatures = _make_armatures(manifest, root, joint_local_bindings, static_parent_scales)
     _make_cameras(manifest, armatures)
-    _make_objects(
+    objects = _make_objects(
         manifest,
         package,
         package_dir,
@@ -3733,6 +3733,10 @@ def main():
         armatures,
         colour_pulse_channels=colour_pulse_channels)
     _make_animations(manifest, armatures, package, package_dir, joint_local_bindings)
+    park = next((m for m in manifest.get("NativeMetadata", []) if m.get("kind") == "thps3_ps2_level_composition"), None)
+    if park:
+        park_view = runpy.run_path(os.path.join(os.path.dirname(__file__), "park_view.py"))
+        park_view["set_park_view"](objects, interior_overview=park.get("loadScriptName", "").lower() == "load_foun")
 
     output_dir = os.path.dirname(blend_path)
     if output_dir:

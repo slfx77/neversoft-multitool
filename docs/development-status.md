@@ -180,6 +180,8 @@ The level's GLB scene extras and Blender scene metadata include the selected loa
 
 Foundry exports its five cooling-vat barrels and one crate as individually named, textured objects at their original single-player starting positions. Both the Blender scene and the GLB include them by default. For the terrain alone, add `--no-level-objects` to `mesh level "<install>/SKATE3.WAD" Foundry`. In Levels, use **Include level objects**.
 
+Named THPS3 PS2 parks open in Blender with the view centered on the playable geometry. The orbit distance and clipping range scale with the park. Blender displays metric dimensions using one inch per source unit.
+
 Foundry's terrain contains 39,778 triangles from the game's sector and material batches. The second UV set is present on the 37,242 terrain triangles where it contains finite coordinates. The six startup objects add 192 triangles. Their placement describes the start of play, before collisions move them.
 
 Single-player Foundry opens with fog disabled. Its load script sets a black background and near and far clipping distances of 12 and 20,000. The engine clears the world fog flag on unload, and neither Foundry's load script nor its startup script enables it. Native display and PNG capture still need the original sector draw order, framebuffer blending and depth behavior.
