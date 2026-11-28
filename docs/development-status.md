@@ -14,6 +14,18 @@ American Wasteland on Xbox 360 selects `pro_Hawk` and `Pro_hawk_Head` for playab
 
 On Windows, `mesh-render pro_hawk.skin.ps3 -o previews` renders the Project 8 skin with its original diffuse textures in bind pose. For American Wasteland on Xbox 360, `mesh skater "<install>"` lists the 13 playable pros in roster order. Use `mesh skater "<install>" hawk --format blend -o out` for Tony's playable body, head, selected board and shop idle. Choose `--format glb` for glTF, or use `mesh-render "<install>" --skater hawk -o previews` on Windows for a posed PNG.
 
+## American Wasteland Xbox 360 parks
+
+Santa Monica’s offline Xbox 360 package contains both the main park and a separate effects scene. Their extracted filenames can both contain `sfx`. NMT reads the resource identifiers inside the original package to select the main scene and its texture bank. Keep the original `.pak.xen` beside its expanded `.pak` directory when opening an extracted scene.
+
+From the game’s `Compressed/Worlds/worldZones/Z_SM` directory, this Windows CLI command renders the main terrain directly from the original package.
+
+```powershell
+NeversoftMultitool mesh-render z_sm.pak.xen --entry worlds/worldzones/z_sm/z_sm_sfx_01D7F000.scn.mdl.xen --size 800 -o previews
+```
+
+For an editable Blender scene, run `NeversoftMultitool mesh z_sm.pak/worlds/worldzones/z_sm/z_sm_sfx_01D7F000.scn.mdl.xen --scale 0.01 --format blend -o out` from the same directory. The Santa Monica terrain export contains 48,083 triangles and 481 original base diffuse images. Additional material passes, gameplay objects, sky and Xbox lighting need separate support.
+
 ## THPS1 through THPS4 PlayStation parks
 
 Open the US game folder containing `SLUS_008.60` (THPS1), `SLUS_010.66` (THPS2), `SLUS_014.19` (THPS3) or `SLUS_014.85` (THPS4). Levels shows each fixed park's original menu photograph and location. The CLI lists the parks in the game's menu order. THPS1 has nine parks. THPS2 has ten, including Chopper Drop and Skate Heaven. Skate Heaven has no location caption in the original menu. THPS3 has nine parks from Foundry through Downhill. Airport, Canada and Downhill have empty location captions. Downhill shares Suburbia’s menu photograph. THPS4 has eight fixed parks from California College through Little Big World. Its level selector skips image slot 4. The gallery reads the original 156 × 150 photographs from the disc or an extraction, including older copies that retain their hexadecimal `.dat` filenames. Select a park to open its 3D geometry. The scanner reads extracted assets under `CD` or the paired `CD.WAD` and `CD.HED` alongside the executable.

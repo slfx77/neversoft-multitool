@@ -154,6 +154,9 @@ public class MeshFileEntry : BaseFileEntry
     /// </summary>
     internal bool IsThawXenSkin { get; init; }
 
+    /// <summary>An original THAW Xbox 360 primary park scene with its own texture bank.</summary>
+    internal bool IsThawXenPark { get; init; }
+
     /// <summary>
     ///     Immutable scan-time proof for the descriptor-bearing Project 8 /
     ///     Proving Ground Xbox 360 native skin profile. This enables only manual
@@ -220,7 +223,8 @@ public class MeshFileEntry : BaseFileEntry
         IsThps4PcParkComponent = IsThps4PcParkComponent,
         IsThugPs2ParkComponent = IsThugPs2ParkComponent,
         IsThug2XbxParkComponent = IsThug2XbxParkComponent,
-        IsPspRemixParkComponent = IsPspRemixParkComponent
+        IsPspRemixParkComponent = IsPspRemixParkComponent,
+        IsThawXenPark = IsThawXenPark
     };
 
     /// <summary>True when this row is level-scale content (see <see cref="MeshLevelPolicy" />).</summary>

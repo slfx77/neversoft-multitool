@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Numerics;
+using NeversoftMultitool.Core.Formats.Mesh.Detection;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
@@ -51,18 +52,12 @@ namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 /// </summary>
 public static class NextGenSceneFile
 {
-    private const uint Sentinel = 0xFAAABACA;
-    private const uint BabefaceMagic = 0xBABEFACE;
-
     /// <summary>Size of the GPU descriptor that precedes each buffer.</summary>
     private const int BufferDescriptorSize = 20;
 
     private const int SMeshRecordSize = 128;
     private const int SectorRecordSize = 64;
     private const int GeomRecordSize = 112;
-    private const int ThawV3MaterialHeaderSize = 0x10;
-    private const int ThawV3MaterialRecordSize = 0x1DC;
-    private const int ThawV3MaterialSlotCount = 6;
     private const int StripRestart = 0x7FFF;
     private const uint ThawSkinBufferMagic = 0xCAFEBAB4;
 
@@ -87,68 +82,8 @@ public static class NextGenSceneFile
     ///         is not where the big-endian walk expects it.
     ///     </para>
     /// </summary>
-    public static bool IsNextGenScene(ReadOnlySpan<byte> data)
-    {
-        if (data.Length < 0x40)
-        {
-            return false;
-        }
-
-        for (var o = 4; o < 32; o += 4)
-        {
-            if (BinaryPrimitives.ReadUInt32BigEndian(data[o..]) != Sentinel)
-            {
-                return false;
-            }
-        }
-
-        return TryFindSceneOffset(data, out _);
-    }
-
-    /// <summary>
-    ///     Walks past the material list to the CScene, big-endian. Returns false
-    ///     rather than throwing so it can double as the detection predicate.
-    /// </summary>
-    private static bool TryFindSceneOffset(ReadOnlySpan<byte> data, out int scene)
-    {
-        scene = 0;
-        if (data.Length < 0x28)
-        {
-            return false;
-        }
-
-        var materialListSize = BinaryPrimitives.ReadInt32BigEndian(data[0x24..]);
-        if (materialListSize <= 0 || materialListSize > data.Length)
-        {
-            return false;
-        }
-
-        var afterMaterials = 0x20 + materialListSize;
-        if (afterMaterials < 0 || afterMaterials + 8 > data.Length)
-        {
-            return false;
-        }
-
-        if (BinaryPrimitives.ReadUInt32BigEndian(data[afterMaterials..]) != BabefaceMagic)
-        {
-            return false;
-        }
-
-        var pad = BinaryPrimitives.ReadInt32BigEndian(data[(afterMaterials + 4)..]);
-        if (pad < 0 || pad > data.Length)
-        {
-            return false;
-        }
-
-        var candidate = afterMaterials + 8 + pad;
-        if (candidate < 0 || candidate >= data.Length)
-        {
-            return false;
-        }
-
-        scene = candidate;
-        return true;
-    }
+    public static bool IsNextGenScene(ReadOnlySpan<byte> data) =>
+        NextGenSceneHeader.TryFindSceneOffset(data, out _);
 
     /// <summary>
     ///     The sibling file a PlayStation 3 scene keeps its attribute and index
@@ -196,8 +131,7 @@ public static class NextGenSceneFile
     /// </summary>
     public static bool UsesThawSceneLayout(byte[] data)
     {
-        return IsNextGenScene(data)
-               && TryFindSceneOffset(data, out var scene)
+        return NextGenSceneHeader.TryFindSceneOffset(data, out var scene)
                && SceneLayout.TryResolve(data, scene, out _);
     }
 
@@ -309,7 +243,7 @@ public static class NextGenSceneFile
                 throw new InvalidDataException("The file does not use the exact THAW Xbox 360 scene layout");
             }
 
-            var materials = ReadExactThawXenV3Materials(data);
+            var materials = ThawXenV3MaterialTable.Read(data);
             return ParseThawLayout(
                 data,
                 scene,
@@ -416,6 +350,29 @@ public static class NextGenSceneFile
             null);
     }
 
+    // Only the owner-qualified rigid reader supplies original materials here.
+    // Generic recovery and the exact skin route keep their existing entry points.
+    internal static XbxScene ParseThawXenRigid(byte[] data, XbxMaterial[] materials)
+    {
+        if (!IsNextGenScene(data))
+        {
+            throw new InvalidDataException("Not a next-gen Neversoft scene (missing FAAABACA sentinel)");
+        }
+
+        var scene = FindSceneOffset(data);
+        if (!SceneLayout.TryResolve(data, scene, out var layout))
+        {
+            throw new InvalidDataException("The file does not use the exact THAW Xbox 360 scene layout");
+        }
+
+        if (HasSkinnedSector(data, layout))
+        {
+            throw new InvalidDataException("THAW Xbox 360 rigid scene contains a weighted sector");
+        }
+
+        return ParseThawLayout(data, scene, layout, false, materials, bigEndianColors: true);
+    }
+
     private static bool HasSkinnedSector(byte[] data, SceneLayout layout)
     {
         for (var i = 0; i < layout.SectorCount; i++)
@@ -436,7 +393,8 @@ public static class NextGenSceneFile
         int scene,
         SceneLayout layout,
         bool requireThawSkin,
-        XbxMaterial[]? exactMaterials)
+        XbxMaterial[]? exactMaterials,
+        bool bigEndianColors = false)
     {
         var sectors = new XbxSector[layout.SectorCount];
         var materials = new Dictionary<uint, XbxMaterial>();
@@ -482,7 +440,8 @@ public static class NextGenSceneFile
                     checked((int)meshRecord),
                     materials,
                     requireThawSkin,
-                    exactMaterials != null);
+                    exactMaterials != null,
+                    bigEndianColors);
                 parsedMeshCount++;
             }
 
@@ -518,183 +477,6 @@ public static class NextGenSceneFile
         };
     }
 
-    /// <summary>
-    ///     Reads the fixed THAW Xbox 360 v3 material table. This is intentionally
-    ///     called only by <see cref="ParseThawXenSkin" />: later games share the
-    ///     outer container, while generic/renamed THAW scenes have not been admitted
-    ///     to the exact skin-and-texture ownership corpus.
-    /// </summary>
-    private static XbxMaterial[] ReadExactThawXenV3Materials(byte[] data)
-    {
-        const int listOffset = 0x20;
-        RequireRange(data.Length, listOffset, ThawV3MaterialHeaderSize,
-            "THAW Xbox 360 v3 material header");
-
-        var version = data[listOffset];
-        var headerSize = data[listOffset + 1];
-        if (version != 3 || headerSize != ThawV3MaterialHeaderSize)
-        {
-            throw new InvalidDataException(
-                $"THAW Xbox 360 skin material header is v{version}/0x{headerSize:X2}, " +
-                "expected v3/0x10");
-        }
-
-        var materialCount = ReadUInt16(data, listOffset + 2);
-        if (materialCount == 0)
-        {
-            throw new InvalidDataException("THAW Xbox 360 skin contains no v3 materials");
-        }
-
-        var listSize = ReadUInt32(data, listOffset + 4);
-        var expectedListSize = checked(
-            ThawV3MaterialHeaderSize + (long)materialCount * ThawV3MaterialRecordSize);
-        if (listSize != expectedListSize)
-        {
-            throw new InvalidDataException(
-                $"THAW Xbox 360 v3 material list size {listSize} does not equal " +
-                $"0x10 + {materialCount} * 0x1DC");
-        }
-
-        RequireRange(data.Length, listOffset, expectedListSize,
-            "THAW Xbox 360 v3 material list");
-
-        var materials = new XbxMaterial[materialCount];
-        var checksums = new HashSet<uint>();
-        for (var index = 0; index < materialCount; index++)
-        {
-            var record = checked(
-                listOffset + ThawV3MaterialHeaderSize + index * ThawV3MaterialRecordSize);
-            RequireRange(data.Length, record, ThawV3MaterialRecordSize,
-                "THAW Xbox 360 v3 material record");
-
-            var checksum = ReadUInt32(data, record);
-            if (!checksums.Add(checksum))
-            {
-                throw new InvalidDataException(
-                    $"THAW Xbox 360 v3 material checksum 0x{checksum:X8} is duplicated");
-            }
-
-            var authoredPassCount = checked((int)ReadUInt32(data, record + 0x08));
-            if (authoredPassCount is 0 or > ThawV3MaterialSlotCount)
-            {
-                throw new InvalidDataException(
-                    $"THAW Xbox 360 v3 material 0x{checksum:X8} has invalid pass count " +
-                    authoredPassCount);
-            }
-
-            var sourcePasses = new ThawXenV3PassInfo[authoredPassCount];
-            for (var passIndex = 0; passIndex < sourcePasses.Length; passIndex++)
-            {
-                var rawFlags = ReadUInt32(data, record + 0x40 + passIndex * 4);
-                var role = (rawFlags & 0x00030000u) >> 16;
-                if (role == 3)
-                {
-                    throw new InvalidDataException(
-                        $"THAW Xbox 360 v3 material 0x{checksum:X8} pass {passIndex} " +
-                        "uses unsupported GPU role 3");
-                }
-
-                var passRawAddressing = ReadUInt32(data, record + 0xE8 + passIndex * 4);
-                var addressU = passRawAddressing & 0xFFFF;
-                var addressV = passRawAddressing >> 16;
-                if (addressU > 1 || addressV > 1)
-                {
-                    throw new InvalidDataException(
-                        $"THAW Xbox 360 v3 material 0x{checksum:X8} pass {passIndex} " +
-                        $"has unsupported addressing word 0x{passRawAddressing:X8}");
-                }
-
-                var colorOffset = record + 0x70 + passIndex * 16;
-                sourcePasses[passIndex] = new ThawXenV3PassInfo(
-                    passIndex,
-                    rawFlags,
-                    ReadUInt32(data, record + 0x58 + passIndex * 4),
-                    ReadUInt32(data, colorOffset),
-                    ReadUInt32(data, colorOffset + 4),
-                    ReadUInt32(data, colorOffset + 8),
-                    ReadUInt32(data, colorOffset + 12),
-                    ReadUInt32(data, record + 0xD0 + passIndex * 4),
-                    passRawAddressing);
-            }
-
-            if (!sourcePasses[0].IsColorPass)
-            {
-                throw new InvalidDataException(
-                    $"THAW Xbox 360 v3 material 0x{checksum:X8} has no role-zero base pass");
-            }
-
-            // All role-zero values are a proven cross-platform projection, but
-            // only source slot zero has safe portable render semantics today.
-            // Later color passes stay beside the auxiliary roles in native
-            // metadata until their packed blend words are derived.
-            var invalidPassIndex = Array.FindIndex(sourcePasses,
-                static pass => pass.IsColorPass && !IsFinite(pass.Color));
-            if (invalidPassIndex >= 0)
-            {
-                throw new InvalidDataException(
-                    $"THAW Xbox 360 v3 material 0x{checksum:X8} pass " +
-                    $"{sourcePasses[invalidPassIndex].SourceIndex} has a non-finite color");
-            }
-
-            var basePass = sourcePasses[0];
-            var baseColor = basePass.Color;
-            var rawAddressing = basePass.RawAddressingWord;
-            var sourceInfo = new ThawXenV3MaterialInfo(
-                version,
-                headerSize,
-                ReadUInt32(data, record + 0x04),
-                ReadUInt32(data, record + 0x0C),
-                ReadUInt32(data, record + 0x10),
-                ReadUInt32(data, record + 0x2C),
-                sourcePasses);
-            if (sourceInfo.DoubleSidedByte > 1)
-            {
-                throw new InvalidDataException(
-                    $"THAW Xbox 360 v3 material 0x{checksum:X8} has invalid " +
-                    $"double-sided byte {sourceInfo.DoubleSidedByte}");
-            }
-
-            materials[index] = new XbxMaterial
-            {
-                Checksum = checksum,
-                // +0x04 is only a name-like raw word. Do not publish it through
-                // the legacy resolved-name field until its meaning is proved.
-                NameChecksum = checksum,
-                NumPasses = 1,
-                // +0x10 proves that a cutoff is enabled, not its D3D threshold.
-                AlphaCutoff = 0,
-                Sorted = false,
-                DrawOrder = 0,
-                SingleSided = sourceInfo.DoubleSidedByte == 0,
-                NoBfc = false,
-                ZBias = 0,
-                Grassify = false,
-                Passes =
-                [
-                    new XbxPass
-                    {
-                        TextureChecksum = basePass.TextureChecksum,
-                        // Raw flags/blend are metadata-only: the established
-                        // compositor interprets the legacy PC/Xbox bit layout.
-                        Flags = 0,
-                        HasColor = true,
-                        Color = new Vector3(baseColor.X, baseColor.Y, baseColor.Z),
-                        ColorW = baseColor.W,
-                        BlendMode = 0,
-                        FixedAlpha = 0,
-                        UAddressing = ThawSceneMeshSupport.ConvertThawAddressMode(
-                            rawAddressing & 0xFFFF),
-                        VAddressing = ThawSceneMeshSupport.ConvertThawAddressMode(
-                            rawAddressing >> 16)
-                    }
-                ],
-                ThawXenV3 = sourceInfo
-            };
-        }
-
-        return materials;
-    }
-
     /// <summary>Container walk: material list, then the 0xBABEFACE sentinel and its pad.</summary>
     private static int FindSceneOffset(byte[] data)
     {
@@ -706,7 +488,7 @@ public static class NextGenSceneFile
 
         var afterMaterials = 0x20 + materialListSize;
         RequireRange(data.Length, afterMaterials, 8, "next-gen BABEFACE sentinel");
-        if (ReadUInt32(data, afterMaterials) != BabefaceMagic)
+        if (ReadUInt32(data, afterMaterials) != NextGenSceneHeader.MaterialEnd)
         {
             throw new InvalidDataException("Next-gen scene is missing its 0xBABEFACE sentinel");
         }
@@ -732,7 +514,8 @@ public static class NextGenSceneFile
         int record,
         Dictionary<uint, XbxMaterial> materials,
         bool requireThawSkin,
-        bool requireKnownMaterial)
+        bool requireKnownMaterial,
+        bool bigEndianColors)
     {
         RequireRange(data.Length, record, SMeshRecordSize, "next-gen sMesh");
 
@@ -766,7 +549,7 @@ public static class NextGenSceneFile
                 vertexCount,
                 declaration,
                 out sourceBatchCount)
-            : ReadVertices(data, scene, vertexBuffer, vertexBytes, vertexCount, declaration);
+            : ReadVertices(data, scene, vertexBuffer, vertexBytes, vertexCount, declaration, bigEndianColors);
         var indices = ReadIndices(
             data,
             scene,
@@ -995,7 +778,8 @@ public static class NextGenSceneFile
     }
 
     private static XbxVertex[] ReadVertices(
-        byte[] data, int scene, uint pointer, uint byteSize, int count, VertexDeclaration declaration)
+        byte[] data, int scene, uint pointer, uint byteSize, int count, VertexDeclaration declaration,
+        bool bigEndianColors)
     {
         if (count <= 0 || pointer == 0 || pointer == uint.MaxValue || byteSize == 0)
         {
@@ -1040,13 +824,17 @@ public static class NextGenSceneFile
 
             if (declaration.Color >= 0 && declaration.Color + 4 <= stride)
             {
-                // BGRA with 128 = 1.0, the Neversoft convention shared with the
-                // little-endian THAW reader.
-                var b = data[o + declaration.Color];
-                var g = data[o + declaration.Color + 1];
-                var r = data[o + declaration.Color + 2];
-                var a = data[o + declaration.Color + 3];
-                vertex.Color = new Vector4(r / 128f, g / 128f, b / 128f, a / 128f);
+                // Qualified THAW Xen parks store the same ARGB word as their PC
+                // twins, in big-endian order. Keep generic recovery's previous
+                // byte interpretation; the separate exact skin reader is unchanged.
+                var packed = bigEndianColors
+                    ? ReadUInt32(data, o + declaration.Color)
+                    : BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(o + declaration.Color));
+                vertex.Color = new Vector4(
+                    ((packed >> 16) & 0xFF) / 128f,
+                    ((packed >> 8) & 0xFF) / 128f,
+                    (packed & 0xFF) / 128f,
+                    (packed >> 24) / 128f);
                 vertex.HasColor = true;
             }
 
@@ -1207,12 +995,6 @@ public static class NextGenSceneFile
     private static bool IsFinite(Vector3 value)
     {
         return float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
-    }
-
-    private static bool IsFinite(Vector4 value)
-    {
-        return float.IsFinite(value.X) && float.IsFinite(value.Y)
-                                       && float.IsFinite(value.Z) && float.IsFinite(value.W);
     }
 
     private static uint ReadUInt32(byte[] d, int o)

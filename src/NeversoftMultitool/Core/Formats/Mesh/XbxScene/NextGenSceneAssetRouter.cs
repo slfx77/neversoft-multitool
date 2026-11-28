@@ -1,3 +1,5 @@
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 /// <summary>
@@ -16,9 +18,19 @@ internal static class NextGenSceneAssetRouter
     internal static NextGenSceneAssetRoute Parse(
         string fileName,
         byte[] data,
-        AssetSource source)
+        AssetSource source,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (ThawXenParkSource.TryResolve(source, cancellationToken) is { } parkBank)
+        {
+            return new NextGenSceneAssetRoute(
+                ThawXenRigidSceneFile.Parse(fileName, data), "Xbox 360 (THAW)", false, false, false)
+            {
+                ThawXenParkTextureBank = parkBank
+            };
+        }
         return Parse(
             GetEntryBasename(fileName),
             data,

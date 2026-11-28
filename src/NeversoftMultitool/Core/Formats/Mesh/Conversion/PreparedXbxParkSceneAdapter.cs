@@ -19,7 +19,7 @@ internal static class PreparedXbxParkSceneAdapter
     /// <param name="document">The stable prepared composition; the caller owns its source lifetime.</param>
     /// <param name="sourceIdentity">The exact retained source occurrence, independent of its display name.</param>
     /// <param name="sourceFormat">The independently admitted game profile.</param>
-    /// <param name="composition">The unique profile declaration, retained only for synchronous validation.</param>
+    /// <param name="composition">The composition declaration, or null for the source-qualified THAW main scene.</param>
     /// <param name="validateLayers">Optional internal game-specific validation of reachable mesh roles.</param>
     /// <param name="scene">The complete owned snapshot, or null after capability refusal.</param>
     /// <param name="reason">The unrepresented prepared behavior requiring the compatibility viewer.</param>
@@ -31,14 +31,15 @@ internal static class PreparedXbxParkSceneAdapter
     /// <exception cref="OperationCanceledException">Preparation is canceled.</exception>
     /// <remarks>Time and owned space are linear in graph, geometry and encoded image bytes; no provider work occurs.</remarks>
     internal static bool TryAdapt(ModelDocument document, string sourceIdentity, string sourceFormat,
-        NativeRenderMetadata composition, Func<IReadOnlyList<bool>, string?>? validateLayers,
+        NativeRenderMetadata? composition, Func<IReadOnlyList<bool>, string?>? validateLayers,
         [NotNullWhen(true)] out SharedDocument? scene, out string? reason, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceIdentity);
         token.ThrowIfCancellationRequested();
         scene = null;
-        reason = Admit(document, composition, validateLayers, out var skyMeshes, token);
+        var scenes = NeutralSceneCopy.Scenes(document);
+        reason = Admit(document, scenes, composition, validateLayers, out var skyMeshes, token);
         if (reason is not null)
         {
             return false;
@@ -86,7 +87,7 @@ internal static class PreparedXbxParkSceneAdapter
                 presentation: node.MeshIndex is { } mesh && skyMeshes[mesh]
                     ? new SceneNodePresentation(isSky: true) : null));
         }
-        var result = new SharedDocument(sourceFormat, document.Name, NeutralSceneCopy.Scenes(document), nodes,
+        var result = new SharedDocument(sourceFormat, document.Name, scenes, nodes,
             meshes, materials, images, samplers, sourceIdentity: sourceIdentity);
         SceneValidation.Validate(result, token);
         token.ThrowIfCancellationRequested();
@@ -96,16 +97,22 @@ internal static class PreparedXbxParkSceneAdapter
 
     /// <summary>Checks only reachable nonempty draws for material effects; graph and source-wide behavior remain explicit.</summary>
     /// <param name="document">The borrowed prepared composition.</param>
+    /// <param name="scenes">The prepared scene roots, including a rigid model's implicit scene.</param>
     /// <param name="composition">The profile declaration permitted by the game-specific gate.</param>
     /// <param name="validateLayers">The internal layer check, run only after ordinary draw admission.</param>
     /// <param name="skyMeshes">Mesh-indexed sky declarations, without changing node or primitive identities.</param>
     /// <param name="token">Cancels between graph edges, draws and bounded vertex batches.</param>
     /// <returns>A concise refusal, or null for a complete supported composition.</returns>
-    private static string? Admit(ModelDocument document, NativeRenderMetadata composition,
+    private static string? Admit(ModelDocument document, SceneDefinition[] scenes, NativeRenderMetadata? composition,
         Func<IReadOnlyList<bool>, string?>? validateLayers, out bool[] skyMeshes, CancellationToken token)
     {
         skyMeshes = new bool[document.Meshes.Count];
-        if (document.Scenes.Count != 1 || document.Skeletons.Count != 0 || document.Animations.Count != 0
+        if (composition is null && document.NativeSource is not XbxSceneNativeSource { IsThawXenPark: true })
+        {
+            return "An original THAW Xbox 360 main park scene is required.";
+        }
+        if (scenes.Length != 1 || composition is not null && document.Scenes.Count == 0 ||
+            document.Skeletons.Count != 0 || document.Animations.Count != 0
             || document.PerspectiveCameras.Count != 0 || document.VisibilityGroups.Count != 0
             || document.NativeMetadata.Any(value => !ReferenceEquals(value, composition) && value is not CollisionOverlayRenderMetadata))
         {
@@ -135,7 +142,7 @@ internal static class PreparedXbxParkSceneAdapter
                 children[child] = true;
             }
         }
-        var pending = new Stack<int>(document.Scenes[0].RootNodeIndices);
+        var pending = new Stack<int>(scenes[0].RootNodeIndices);
         while (pending.TryPop(out var index))
         {
             token.ThrowIfCancellationRequested();
@@ -184,7 +191,7 @@ internal static class PreparedXbxParkSceneAdapter
                 {
                     continue;
                 }
-                var refusal = PrimitiveReason(document, primitive, composition is PspLevelCompositionMetadata, token);
+                var refusal = PrimitiveReason(document, primitive, composition, token);
                 if (refusal is not null)
                 {
                     return refusal;
@@ -211,7 +218,7 @@ internal static class PreparedXbxParkSceneAdapter
                 return "Nested sky nodes require an explicit shared-anchor policy.";
             }
         }
-        if (composition is PspLevelCompositionMetadata { SkySceneName: null })
+        if (composition is null or PspLevelCompositionMetadata { SkySceneName: null })
         {
             return main && !sky ? validateLayers?.Invoke(usedMeshes) : "The selected park requires terrain without a sky.";
         }
@@ -221,10 +228,10 @@ internal static class PreparedXbxParkSceneAdapter
     /// <summary>Validates one drawn primitive against the existing portable viewer projection.</summary>
     /// <param name="document">The material/image domains.</param>
     /// <param name="primitive">A reachable nonempty draw.</param>
-    /// <param name="allowPspLevelMips">The level adapter copies every authored image level.</param>
+    /// <param name="composition">The owning park composition, or null for a standalone THAW main scene.</param>
     /// <param name="token">Cancels bounded corner checks.</param>
     /// <returns>A refusal for effects that the native copy would otherwise discard.</returns>
-    private static string? PrimitiveReason(ModelDocument document, ModelPrimitive primitive, bool allowPspLevelMips, CancellationToken token)
+    private static string? PrimitiveReason(ModelDocument document, ModelPrimitive primitive, NativeRenderMetadata? composition, CancellationToken token)
     {
         if (primitive.Topology != ModelPrimitiveTopology.Triangles || primitive.Skin is not null
             || primitive.MorphTargets is { Count: > 0 })
@@ -255,13 +262,17 @@ internal static class PreparedXbxParkSceneAdapter
             return "A drawn park primitive has no prepared material.";
         }
         var material = document.Materials[primitive.MaterialIndex];
+        if (composition is null)
+        {
+            return ThawXenParkSceneAdapter.CheckBaseMaterial(document, primitive.MaterialIndex);
+        }
         if (!material.Unlit || material.NativeMetadata.Any(static value => value is not XbxMaterialRenderMetadata))
         {
             return "The prepared park contains unsupported lighting or material behavior.";
         }
         if (material.TextureIndex is { } image && ((uint)image >= (uint)document.Textures.Count
             || document.Textures[image].PngBytes is not { Length: > 0 }
-            || (!allowPspLevelMips && document.Textures[image].NativePspMipLevels is not null)))
+            || (composition is not PspLevelCompositionMetadata && document.Textures[image].NativePspMipLevels is not null)))
         {
             return "A drawn park material requires a prepared level-zero PNG.";
         }

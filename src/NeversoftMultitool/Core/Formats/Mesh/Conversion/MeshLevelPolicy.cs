@@ -58,7 +58,7 @@ public static class MeshLevelPolicy
     /// </summary>
     public static bool IsLevelContent(in MeshLevelFacts facts)
     {
-        if (facts.IsGbcLevel || facts.IsZodiacLevel || facts.IsThps4J2MeLevel)
+        if (facts.IsGbcLevel || facts.IsZodiacLevel || facts.IsThps4J2MeLevel || facts.IsThawXenPark)
         {
             return true;
         }

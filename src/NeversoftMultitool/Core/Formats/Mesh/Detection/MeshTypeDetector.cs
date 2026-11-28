@@ -263,8 +263,8 @@ public static class MeshTypeDetector
     }
 
     /// <summary>
-    ///     How many header bytes <see cref="DetectFromBytes" /> needs to reach the
-    ///     same verdict it would on the whole file. Pinned by
+    ///     Byte budget for the contiguous prefix probe. For .xen and .ps3 scenes
+    ///     <see cref="Detect" /> also seeks to the material end, which may lie past that prefix. Pinned by
     ///     <c>MeshProbeByteBudgetTests</c> — a shorter buffer can only downgrade a
     ///     route to <see cref="MeshFileKind.None" />, never yield a wrong kind.
     ///     <para>
@@ -354,7 +354,7 @@ public static class MeshTypeDetector
             : route;
     }
 
-    /// <summary>Reads exactly <see cref="GetProbeByteBudget" /> bytes and classifies.</summary>
+    /// <summary>Classifies a file with its format-specific header, range or complete-payload probe.</summary>
     public static MeshFileRoute Detect(string filePath)
     {
         var fileName = Path.GetFileName(filePath);
@@ -377,13 +377,20 @@ public static class MeshTypeDetector
         try
         {
             var budget = GetProbeByteBudget(fileName);
-            var info = new FileInfo(filePath);
-            var toRead = (int)Math.Min(budget, info.Length);
-            var buffer = new byte[toRead];
-            using (var stream = File.OpenRead(filePath))
+            using var stream = File.OpenRead(filePath);
+            var length = stream.Length;
+            if (route.Kind == MeshFileKind.XbxScene && (route.Suffix.EndsWith(".xen", StringComparison.Ordinal) ||
+                route.Suffix.EndsWith(".ps3", StringComparison.Ordinal)))
             {
-                stream.ReadExactly(buffer, 0, toRead);
+                if (NextGenSceneHeader.IsNextGenScene(stream))
+                {
+                    return MeshContentProbe.NextGenSceneRoute(route);
+                }
+                stream.Position = 0;
             }
+            var toRead = (int)Math.Min(budget, length);
+            var buffer = new byte[toRead];
+            stream.ReadExactly(buffer);
 
             // Bare .skin/.mdl names use a bounded probe because most of them are
             // PC/Xbox/PS2 files. GameCube/Wii scenes are the exception: the
@@ -392,7 +399,7 @@ public static class MeshTypeDetector
             // the complete payload. Re-read only that positively identified
             // family so large bare NGC scenes are not rejected merely because
             // TryParse saw the 64/256 KiB prefix.
-            if (info.Length > buffer.Length
+            if (length > buffer.Length
                 && route.Suffix is ".skin" or ".mdl"
                 && (NgcSceneFile.IsNgcScene(buffer)
                     || PspGeMeshFile.ContainsMagic(buffer)))
@@ -400,7 +407,7 @@ public static class MeshTypeDetector
                 buffer = File.ReadAllBytes(filePath);
             }
 
-            return MeshContentProbe.Resolve(route, buffer, info.Length);
+            return MeshContentProbe.Resolve(route, buffer, length);
         }
         catch (IOException)
         {

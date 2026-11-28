@@ -5,4 +5,7 @@ internal sealed record NextGenSceneAssetRoute(
     string DisplayFormat,
     bool IsExactThawXenSkin,
     bool IsExactLaterXenSkin,
-    bool IsExactLaterPs3Skin);
+    bool IsExactLaterPs3Skin)
+{
+    internal AssetSource? ThawXenParkTextureBank { get; init; }
+}
