@@ -136,8 +136,9 @@ def _new_standard_image_node(node_tree, image, wrap_u, wrap_v, nearest, lighting
     return texture
 
 
-def build_standard_shader(material, base_color, image, alpha_mode, alpha_cutoff, wrap_u, wrap_v, nearest, unlit, color_layer):
-    """Portable material×vertex×texture RGBA, without native blend heuristics."""
+def build_standard_shader(material, base_color, image, alpha_mode, alpha_cutoff, wrap_u, wrap_v, nearest, unlit,
+                          color_layer, *, texture_alpha_only=False, blend_cutoff=None):
+    """Build the projected RGB and coverage graph from the declared material inputs."""
     nt = clear_default_nodes(material)
     lighting = "unlit" if unlit else "lit"
 
@@ -183,27 +184,41 @@ def build_standard_shader(material, base_color, image, alpha_mode, alpha_cutoff,
         nt.links.new(surface_shader, output.inputs["Surface"])
         return
 
-    alpha = node("ShaderNodeMath", "BASE_ALPHA")
-    alpha.operation = "MULTIPLY"
-    alpha.inputs[1].default_value = base_color[3]
-    nt.links.new(vertex.outputs["Alpha"], alpha.inputs[0])
-    alpha_value = alpha.outputs["Value"]
-    if texture is not None:
-        textured_alpha = node("ShaderNodeMath", "TEXTURE_ALPHA")
-        textured_alpha.operation = "MULTIPLY"
-        nt.links.new(alpha_value, textured_alpha.inputs[0])
-        nt.links.new(texture.outputs["Alpha"], textured_alpha.inputs[1])
-        alpha_value = textured_alpha.outputs["Value"]
-    if mode == "mask":
+    if texture_alpha_only:
+        if texture is None:
+            raise ValueError("A texture-alpha material requires its diffuse image")
+        alpha_value = texture.outputs["Alpha"]
+    else:
+        alpha = node("ShaderNodeMath", "BASE_ALPHA")
+        alpha.operation = "MULTIPLY"
+        alpha.inputs[1].default_value = base_color[3]
+        nt.links.new(vertex.outputs["Alpha"], alpha.inputs[0])
+        alpha_value = alpha.outputs["Value"]
+        if texture is not None:
+            textured_alpha = node("ShaderNodeMath", "TEXTURE_ALPHA")
+            textured_alpha.operation = "MULTIPLY"
+            nt.links.new(alpha_value, textured_alpha.inputs[0])
+            nt.links.new(texture.outputs["Alpha"], textured_alpha.inputs[1])
+            alpha_value = textured_alpha.outputs["Value"]
+    cutoff = alpha_cutoff if mode == "mask" else blend_cutoff
+    if cutoff is not None:
         test = node("ShaderNodeMath", "ALPHA_TEST")
         test.operation = "LESS_THAN"
-        test.inputs[1].default_value = float(alpha_cutoff)
+        test.inputs[1].default_value = float(cutoff)
         nt.links.new(alpha_value, test.inputs[0])
         coverage = node("ShaderNodeMath", "COVERAGE")
         coverage.operation = "SUBTRACT"
         coverage.inputs[0].default_value = 1.0
         nt.links.new(test.outputs["Value"], coverage.inputs[1])
-        alpha_value = coverage.outputs["Value"]
+        if mode == "blend":
+            # Test the filtered sample. Surviving fragments retain its fractional alpha.
+            tested = node("ShaderNodeMath", "TESTED_ALPHA")
+            tested.operation = "MULTIPLY"
+            nt.links.new(alpha_value, tested.inputs[0])
+            nt.links.new(coverage.outputs["Value"], tested.inputs[1])
+            alpha_value = tested.outputs["Value"]
+        else:
+            alpha_value = coverage.outputs["Value"]
 
     transparent = node("ShaderNodeBsdfTransparent", "TRANSPARENT")
     surface = node("ShaderNodeMixShader", "SURFACE")

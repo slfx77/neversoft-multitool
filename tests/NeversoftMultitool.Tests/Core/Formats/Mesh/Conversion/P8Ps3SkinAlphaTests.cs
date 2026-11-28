@@ -1,0 +1,286 @@
+// SPDX-License-Identifier: 0BSD
+using System.Numerics;
+using System.Text.Json;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Models;
+using ParsedScene = NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene;
+using SourceDocument = NeversoftMultitool.Core.Formats.Mesh.Conversion.ModelDocument;
+using SharedDocument = Slfx77.Multitool.Core.Models.ModelDocument;
+
+namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
+
+public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
+{
+    [Theory]
+    [InlineData(0x0Du, 0u, 20, ModelAlphaMode.Mask, true)]
+    [InlineData(0x0Du, 3u, 0, ModelAlphaMode.Blend, true)]
+    [InlineData(0x0Bu, 3u, 16, ModelAlphaMode.Blend, true)]
+    [InlineData(0x0Bu, 3u, 32, ModelAlphaMode.Blend, true)]
+    [InlineData(0x45u, 0u, 20, ModelAlphaMode.Opaque, false)]
+    [InlineData(0x4Du, 3u, 20, ModelAlphaMode.Blend, false)]
+    [InlineData(0x0Du, 0u, 0, ModelAlphaMode.Opaque, true)]
+    public void SourceStateControlsCoverageWithoutMultiplyingUnrelatedAlpha(uint flags, uint blend, byte cutoff,
+        ModelAlphaMode expectedMode, bool testEnabled)
+    {
+        var document = Create(flags, blend, cutoff);
+        var material = Assert.Single(document.Materials);
+        var metadata = Assert.Single(material.NativeMetadata.OfType<P8Ps3SkinAlphaMetadata>());
+        Assert.Equal(flags, metadata.Flags);
+        Assert.Equal(blend, metadata.BlendMode);
+        Assert.Equal(cutoff, metadata.CutoffByte);
+        Assert.Equal(testEnabled, metadata.AlphaTestEnabled);
+        Assert.Equal(expectedMode, material.AlphaMode);
+        Assert.Equal(new Vector4(.75f, .5f, .25f, 1), material.BaseColor);
+        if (testEnabled)
+        {
+            Assert.Equal(cutoff / 255f, material.AlphaCutoff);
+        }
+        var primitive = Assert.Single(Assert.Single(document.Meshes).Primitives);
+        Assert.All(primitive.Vertices, vertex => Assert.Equal(new Vector4(.2f, .4f, .6f, 1), vertex.Color));
+        var raw = Assert.IsType<XbxSceneNativeSource>(document.NativeSource).Scene;
+        Assert.Equal(.25f, raw.Materials[0].Passes[0].ColorW);
+        Assert.All(raw.Sectors[0].Meshes[0].Vertices, vertex => Assert.Equal(.375f, vertex.Color.W));
+
+        var scene = Adapt(document);
+        var prepared = Assert.Single(scene.Materials);
+        Assert.Equal((SceneAlphaMode)expectedMode, prepared.AlphaMode);
+        Assert.Equal(1f, prepared.BaseColor.W);
+        Assert.All(Assert.Single(Assert.Single(scene.Meshes).Primitives).Vertices,
+            vertex => Assert.Equal(1f, vertex.Color.W));
+        Assert.Equal(document.Textures[0].PngBytes, Assert.Single(scene.Images).CopyContent());
+        AssertAlphaMetadata(material, prepared);
+    }
+
+    [Fact]
+    public void OriginalHairReferenceKeepsTheEqualAlphaTexelAndPartialCoverage()
+    {
+        var document = Create(0x0D, 0, 20);
+        var material = Assert.Single(Adapt(document).Materials);
+        Assert.Equal(SceneAlphaMode.Mask, material.AlphaMode);
+        using var image = Image.Load<Rgba32>(document.Textures[0].PngBytes!);
+        // MASK discards values below its threshold. Equality must not be rounded
+        // up to the next byte, and the original image must retain fractional alpha.
+        Assert.True(image[0, 0].A / 255f < material.AlphaCutoff);
+        Assert.Equal(image[1, 0].A / 255f, material.AlphaCutoff);
+        Assert.Equal((byte)96, image[2, 0].A);
+        Assert.Equal((byte)255, image[3, 0].A);
+    }
+
+    [Fact]
+    public void MissingOriginalImageDoesNotClaimTextureAlphaOrAlterVertexAlpha()
+    {
+        var document = Create(0x0D, 0, 20, includePixels: false);
+        Assert.Empty(document.Textures);
+        Assert.Empty(Assert.Single(document.Materials).NativeMetadata.OfType<P8Ps3SkinAlphaMetadata>());
+        Assert.All(Assert.Single(Assert.Single(document.Meshes).Primitives).Vertices,
+            vertex => Assert.Equal(.375f, vertex.Color.W));
+        Assert.False(P8Ps3SkinSceneAdapter.TryAdapt(document, "missing.skin.ps3", out _, out _,
+            TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(XbxNativeSkinProfile.ThawXen, 0x852105C8u, 1u, 0u)]
+    [InlineData(XbxNativeSkinProfile.LaterPs3, 0xCC90770Au, 1u, 0u)]
+    [InlineData(XbxNativeSkinProfile.LaterPs3, 0x852105C8u, 2u, 0u)]
+    [InlineData(XbxNativeSkinProfile.LaterPs3, 0x852105C8u, 1u, 7u)]
+    public void UnverifiedProgramRetainsItsExistingAlphaProjection(XbxNativeSkinProfile profile,
+        uint shader, uint technique, uint blend)
+    {
+        var document = Create(0x0D, blend, 20, profile, shader, technique);
+        var material = Assert.Single(document.Materials);
+        Assert.Empty(material.NativeMetadata.OfType<P8Ps3SkinAlphaMetadata>());
+        Assert.Equal(ModelAlphaMode.Opaque, material.AlphaMode);
+        Assert.Equal(.25f, material.BaseColor.W);
+        var primitive = Assert.Single(Assert.Single(document.Meshes).Primitives);
+        Assert.All(primitive.Vertices, vertex => Assert.Equal(.375f, vertex.Color.W));
+    }
+
+    [CorpusTheory]
+    [InlineData("Nyjah Huston", 0x454861C7u, 0u, 20)]
+    [InlineData("Nyjah Huston", 0x89F8BC6Cu, 0u, 20)]
+    [InlineData("Nyjah Huston", 0xFEFF8CFAu, 0u, 20)]
+    [InlineData("Bob Burnquist", 0x2971F3F7u, 3u, 0)]
+    [InlineData("Bob Burnquist", 0xFED0D26Cu, 3u, 0)]
+    public void OriginalHairAndLensesReachBothStaticAndPosedNativeMaterials(string actorName, uint checksum,
+        uint blend, byte cutoff)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var actor = Entry(actorName, token);
+        var source = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = actor.Skin,
+            FileName = actor.Skin.EntryName,
+            OutputStem = actor.DisplayName,
+            SourceKind = ModelSourceKind.XbxScene,
+            CancellationToken = token
+        });
+        var native = Assert.IsType<XbxSceneNativeSource>(source.NativeSource).Scene;
+        var materialIndex = Array.FindIndex(native.Materials, material => material.Checksum == checksum);
+        Assert.True(materialIndex >= 0);
+        var original = Assert.IsType<NextGenPs3MaterialInfo>(native.Materials[materialIndex].NextGenPs3);
+        Assert.Equal(0x852105C8u, original.ShaderChecksum);
+        Assert.Equal(1u, original.RenderState[0]);
+        Assert.Equal(0x0Du, original.RenderState[1]);
+        Assert.Equal(blend, original.RenderState[4]);
+        Assert.Equal((uint)cutoff, original.RenderState[5] >> 24);
+        AssertOriginalMaterial(source, materialIndex, blend, cutoff);
+        var still = Adapt(source);
+        AssertNativeMaterial(source, still, materialIndex);
+        if (checksum == 0x2971F3F7)
+        {
+            var bodyIndex = Array.FindIndex(native.Materials, material => material.Checksum == 0x39071D7D);
+            Assert.True(bodyIndex >= 0);
+            Assert.InRange(native.Materials[bodyIndex].Passes[0].ColorW, .96f, .97f);
+            Assert.Equal(ModelAlphaMode.Opaque, source.Materials[bodyIndex].AlphaMode);
+            Assert.Equal(1f, source.Materials[bodyIndex].BaseColor.W);
+            Assert.False(Assert.Single(source.Materials[bodyIndex].NativeMetadata
+                .OfType<P8Ps3SkinAlphaMetadata>()).AlphaTestEnabled);
+            AssertNativeMaterial(source, still, bodyIndex);
+        }
+
+        var posed = P8Ps3SkaterModel.Build(actor, token);
+        AssertOriginalMaterial(posed, materialIndex, blend, cutoff);
+        Assert.Equal(source.TriangleCount, posed.TriangleCount);
+        Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(posed, actor.Skin.DisplayName,
+            out var scene, out var reason, token), reason);
+        AssertNativeMaterial(posed, scene!, materialIndex);
+    }
+
+    private static void AssertOriginalMaterial(SourceDocument source, int index, uint blend, byte cutoff)
+    {
+        var material = source.Materials[index];
+        Assert.Equal(blend == 3 ? ModelAlphaMode.Blend : ModelAlphaMode.Mask, material.AlphaMode);
+        Assert.Equal(cutoff / 255f, material.AlphaCutoff);
+        Assert.Equal(1f, material.BaseColor.W);
+        var metadata = Assert.Single(material.NativeMetadata.OfType<P8Ps3SkinAlphaMetadata>());
+        Assert.True(metadata.AlphaTestEnabled);
+        Assert.Equal(cutoff, metadata.CutoffByte);
+        var texture = source.Textures[Assert.IsType<int>(material.TextureIndex)];
+        using var image = Image.Load<Rgba32>(texture.PngBytes!);
+        var pixels = new Rgba32[image.Width * image.Height];
+        image.CopyPixelDataTo(pixels);
+        Assert.Contains(pixels, pixel => pixel.A < 255);
+        Assert.Contains(pixels, pixel => pixel.A > 0);
+        var draws = source.Meshes.SelectMany(mesh => mesh.Primitives).Where(p => p.MaterialIndex == index).ToArray();
+        Assert.NotEmpty(draws);
+        Assert.All(draws, primitive => Assert.All(primitive.Vertices, vertex => Assert.Equal(1f, vertex.Color.W)));
+    }
+
+    private static void AssertNativeMaterial(SourceDocument source, SharedDocument scene, int index)
+    {
+        var expected = source.Materials[index];
+        var actual = scene.Materials[index];
+        Assert.Equal((SceneAlphaMode)expected.AlphaMode, actual.AlphaMode);
+        Assert.Equal(expected.AlphaCutoff, actual.AlphaCutoff);
+        Assert.Equal(1f, actual.BaseColor.W);
+        Assert.Equal(source.Textures[expected.TextureIndex!.Value].PngBytes,
+            scene.Images[actual.Texture!.Value.ImageIndex].CopyContent());
+        AssertAlphaMetadata(expected, actual);
+    }
+
+    private static void AssertAlphaMetadata(RenderMaterial source, SceneMaterial actual)
+    {
+        var original = Assert.Single(source.NativeMetadata.OfType<P8Ps3SkinAlphaMetadata>());
+        var exported = NativeRenderMetadataJson.ToDictionary(original);
+        using var json = JsonDocument.Parse(actual.ExtrasJson!);
+        var extras = json.RootElement;
+        Assert.Equal("p8_ps3_skin_alpha", extras.GetProperty("kind").GetString());
+        Assert.Equal(original.AlphaTestEnabled, extras.GetProperty("alphaTestEnabled").GetBoolean());
+        Assert.Equal(original.Flags, extras.GetProperty("flags").GetUInt32());
+        Assert.Equal(original.BlendMode, extras.GetProperty("blendMode").GetUInt32());
+        Assert.Equal(original.CutoffByte, extras.GetProperty("cutoffByte").GetByte());
+        Assert.Equal(original.OriginalDiffuseAlpha, extras.GetProperty("originalDiffuseAlpha").GetSingle());
+        Assert.Equal(original.AlphaTestEnabled, Assert.IsType<bool>(exported["alphaTestEnabled"]));
+        Assert.Equal(original.CutoffByte, Assert.IsType<byte>(exported["cutoffByte"]));
+        // Mixed state is retained for the native consumer. This is not a claim
+        // that the pinned stock shader already executes a separate test during blending.
+    }
+
+    private P8Ps3SkaterCatalog.Entry Entry(string name, CancellationToken token)
+    {
+        Assert.SkipWhen(paths.SampleBuildsDir is null, "Retail builds unavailable.");
+        var install = Path.Combine(paths.SampleBuildsDir!, "Tony Hawk's Project 8 (2006-10-6, PS3 - Final)");
+        Assert.SkipWhen(P8Ps3SkaterCatalog.FindProfilePath(install, token) is null, "Project 8 PS3 install unavailable.");
+        var catalog = P8Ps3SkaterCatalog.Find(install, token);
+        Assert.NotNull(catalog);
+        var actor = catalog.FindEntry(name);
+        Assert.NotNull(actor);
+        return actor;
+    }
+
+    private static SharedDocument Adapt(SourceDocument source)
+    {
+        Assert.True(P8Ps3SkinSceneAdapter.TryAdapt(source, "original.skin.ps3", out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
+        Assert.NotNull(scene);
+        return scene;
+    }
+
+    private static SourceDocument Create(uint flags, uint blend, byte cutoff,
+        XbxNativeSkinProfile profile = XbxNativeSkinProfile.LaterPs3, uint shader = 0x852105C8, uint technique = 1,
+        bool includePixels = true)
+    {
+        const uint checksum = 0xABCDEF01;
+        const uint texture = 0x12345678;
+        var state = new uint[12];
+        state[0] = technique;
+        state[1] = flags;
+        state[4] = blend;
+        state[5] = (uint)cutoff << 24;
+        var native = new ParsedScene
+        {
+            NativeSkinProfile = profile,
+            Links = [],
+            Materials =
+            [
+                new XbxMaterial
+                {
+                    Checksum = checksum,
+                    NumPasses = 1,
+                    Passes = [new XbxPass { TextureChecksum = texture, HasColor = true, Color = new(.75f, .5f, .25f), ColorW = .25f }],
+                    NextGenPs3 = new(shader, [0x87654321, texture], [], [], state, 1)
+                }
+            ],
+            Sectors =
+            [
+                new XbxSector
+                {
+                    Meshes =
+                    [
+                        new XbxMesh
+                        {
+                            MaterialChecksum = checksum,
+                            IsPreTriangulated = true,
+                            FaceIndices = [0, 1, 2],
+                            Vertices = [Vertex(Vector3.Zero), Vertex(Vector3.UnitX), Vertex(Vector3.UnitY)]
+                        }
+                    ]
+                }
+            ]
+        };
+        using var image = new Image<Rgba32>(4, 1);
+        image[0, 0] = new(150, 110, 70, 19);
+        image[1, 0] = new(150, 110, 70, 20);
+        image[2, 0] = new(150, 110, 70, 96);
+        image[3, 0] = new(150, 110, 70, 255);
+        using var stream = new MemoryStream();
+        image.SaveAsPng(stream);
+        var png = stream.ToArray();
+        var document = SourceDocument.CreateNative("source alpha", ModelSourceKind.XbxScene,
+            new XbxSceneNativeSource(native, _ => includePixels ? png : null));
+        MeshModelParser.AppendXbxMaterials(document, native);
+        XbxGeometryWriter.PopulateXbxScene(document, native, _ => includePixels ? png : null);
+        return document;
+    }
+
+    private static XbxVertex Vertex(Vector3 position) => new()
+    {
+        Position = position,
+        HasColor = true,
+        Color = new(.2f, .4f, .6f, .375f),
+        TexCoord = new(.125f, .25f)
+    };
+}

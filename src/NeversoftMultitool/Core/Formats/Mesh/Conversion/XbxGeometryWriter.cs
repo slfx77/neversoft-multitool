@@ -163,6 +163,8 @@ internal static class XbxGeometryWriter
                 var reverseWinding = document.Materials[materialIndex].NativeMetadata
                     .OfType<PspGeMaterialRenderMetadata>()
                     .Any(static metadata => metadata.State is { CullEnable: 1, CullMode: 1 });
+                var textureAlphaOnly = document.Materials[materialIndex].NativeMetadata
+                    .Exists(static metadata => metadata is P8Ps3SkinAlphaMetadata);
                 Vector2[]? diffuseUvs = null;
                 var sourceSecondary = shop is not null && xbxMesh.ExtraTexCoords.Length > 0 ? xbxMesh.ExtraTexCoords[0] : null;
                 var ps3Park = xbxMesh.P8Ps3UvDeclarations.HasValue;
@@ -172,7 +174,7 @@ internal static class XbxGeometryWriter
                 }
                 var secondaryUvs = sourceSecondary is null ? null : new List<Vector2>();
                 AddXbxTriangles(vertices, indices, influences, xbxMesh, coordinateScale, reverseWinding,
-                    ps3Park || scene.NativeSkinProfile == XbxNativeSkinProfile.LaterPs3, diffuseUvs, sourceSecondary, secondaryUvs);
+                    ps3Park || scene.NativeSkinProfile == XbxNativeSkinProfile.LaterPs3, textureAlphaOnly, diffuseUvs, sourceSecondary, secondaryUvs);
 
                 var skin = influences is { Count: > 0 }
                     ? new ModelSkinBinding
@@ -261,7 +263,7 @@ internal static class XbxGeometryWriter
         List<ModelBoneInfluences>? influences,
         XbxMesh mesh,
         float coordinateScale,
-        bool reverseWinding, bool sourceBottomUpUv, Vector2[]? diffuseUvs, Vector2[]? sourceSecondary, List<Vector2>? secondaryUvs)
+        bool reverseWinding, bool sourceBottomUpUv, bool textureAlphaOnly, Vector2[]? diffuseUvs, Vector2[]? sourceSecondary, List<Vector2>? secondaryUvs)
     {
         foreach (var (i0, i1, i2) in EnumerateTriangleIndices(mesh))
         {
@@ -288,9 +290,9 @@ internal static class XbxGeometryWriter
                 secondaryUvs.Add(ToModelUv(sourceSecondary[second], sourceBottomUpUv));
                 secondaryUvs.Add(ToModelUv(sourceSecondary[third], sourceBottomUpUv));
             }
-            var v0 = MakeXbxVertex(source0, coordinateScale, ToModelUv(diffuseUvs?[i0] ?? source0.TexCoord, sourceBottomUpUv));
-            var v1 = MakeXbxVertex(source1, coordinateScale, ToModelUv(diffuseUvs?[second] ?? source1.TexCoord, sourceBottomUpUv));
-            var v2 = MakeXbxVertex(source2, coordinateScale, ToModelUv(diffuseUvs?[third] ?? source2.TexCoord, sourceBottomUpUv));
+            var v0 = MakeXbxVertex(source0, coordinateScale, ToModelUv(diffuseUvs?[i0] ?? source0.TexCoord, sourceBottomUpUv), textureAlphaOnly);
+            var v1 = MakeXbxVertex(source1, coordinateScale, ToModelUv(diffuseUvs?[second] ?? source1.TexCoord, sourceBottomUpUv), textureAlphaOnly);
+            var v2 = MakeXbxVertex(source2, coordinateScale, ToModelUv(diffuseUvs?[third] ?? source2.TexCoord, sourceBottomUpUv), textureAlphaOnly);
             if (influences == null)
             {
                 ModelDocumentGeometryAdapter.AddTriangle(vertices, indices, v0, v1, v2);
@@ -501,7 +503,7 @@ internal static class XbxGeometryWriter
     // PS3 TEX/TVX decoding normalizes bottom-up pixels into top-down PNG rows.
     private static Vector2 ToModelUv(Vector2 uv, bool sourceBottomUp) => sourceBottomUp ? new Vector2(uv.X, 1f - uv.Y) : uv;
 
-    private static ModelVertex MakeXbxVertex(XbxVertex vertex, float coordinateScale, Vector2 uv)
+    private static ModelVertex MakeXbxVertex(XbxVertex vertex, float coordinateScale, Vector2 uv, bool textureAlphaOnly)
     {
         // Legacy Xbox/THAW vertex colours use 128 as neutral 1.0 and can reach
         // roughly 2.0 overbright under the D3D MODULATE2X-family convention.
@@ -515,6 +517,11 @@ internal static class XbxGeometryWriter
         // floats in Blender's FLOAT_COLOR layer, so every consumer stays
         // spec-valid while the true modulation survives.
         var color = vertex.HasColor ? vertex.Color : Vector4.One;
+        if (textureAlphaOnly)
+        {
+            // glTF multiplies COLOR_0.a with texture alpha. The verified PS3 shader uses only the texture.
+            color.W = 1f;
+        }
 
         return new ModelVertex(
             vertex.Position * coordinateScale,
