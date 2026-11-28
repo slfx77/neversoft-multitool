@@ -39,7 +39,7 @@ internal static class PreparedXbxParkSceneAdapter
         token.ThrowIfCancellationRequested();
         scene = null;
         var scenes = NeutralSceneCopy.Scenes(document);
-        reason = Admit(document, scenes, composition, validateLayers, out var skyMeshes, token);
+        reason = Admit(document, scenes, sourceFormat, composition, validateLayers, out var skyMeshes, token);
         if (reason is not null)
         {
             return false;
@@ -98,18 +98,21 @@ internal static class PreparedXbxParkSceneAdapter
     /// <summary>Checks only reachable nonempty draws for material effects; graph and source-wide behavior remain explicit.</summary>
     /// <param name="document">The borrowed prepared composition.</param>
     /// <param name="scenes">The prepared scene roots, including a rigid model's implicit scene.</param>
+    /// <param name="sourceFormat">The game and projection requested by the caller.</param>
     /// <param name="composition">The profile declaration permitted by the game-specific gate.</param>
     /// <param name="validateLayers">The internal layer check, run only after ordinary draw admission.</param>
     /// <param name="skyMeshes">Mesh-indexed sky declarations, without changing node or primitive identities.</param>
     /// <param name="token">Cancels between graph edges, draws and bounded vertex batches.</param>
     /// <returns>A concise refusal, or null for a complete supported composition.</returns>
-    private static string? Admit(ModelDocument document, SceneDefinition[] scenes, NativeRenderMetadata? composition,
+    private static string? Admit(ModelDocument document, SceneDefinition[] scenes, string sourceFormat, NativeRenderMetadata? composition,
         Func<IReadOnlyList<bool>, string?>? validateLayers, out bool[] skyMeshes, CancellationToken token)
     {
         skyMeshes = new bool[document.Meshes.Count];
-        if (composition is null && document.NativeSource is not XbxSceneNativeSource { IsThawXenPark: true })
+        if (composition is null && (document.NativeSource, sourceFormat) is not
+            ((XbxSceneNativeSource { IsThawXenPark: true }, ThawXenParkSceneAdapter.SourceFormat) or
+             (XbxSceneNativeSource { IsP8Ps3Park: true }, P8Ps3ParkSceneAdapter.SourceFormat)))
         {
-            return "An original THAW Xbox 360 main park scene is required.";
+            return "An original main park scene is required.";
         }
         if (scenes.Length != 1 || composition is not null && document.Scenes.Count == 0 ||
             document.Skeletons.Count != 0 || document.Animations.Count != 0
@@ -264,7 +267,9 @@ internal static class PreparedXbxParkSceneAdapter
         var material = document.Materials[primitive.MaterialIndex];
         if (composition is null)
         {
-            return ThawXenParkSceneAdapter.CheckBaseMaterial(document, primitive.MaterialIndex);
+            return document.NativeSource is XbxSceneNativeSource { IsP8Ps3Park: true }
+                ? P8Ps3ParkSceneAdapter.CheckBaseMaterial(document, primitive.MaterialIndex)
+                : ThawXenParkSceneAdapter.CheckBaseMaterial(document, primitive.MaterialIndex);
         }
         if (!material.Unlit || material.NativeMetadata.Any(static value => value is not XbxMaterialRenderMetadata))
         {

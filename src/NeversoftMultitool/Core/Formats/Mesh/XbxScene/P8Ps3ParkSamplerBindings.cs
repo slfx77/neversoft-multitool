@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: 0BSD
+using System.Collections.Frozen;
+using System.Collections.ObjectModel;
+
+namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+
+/// <summary>
+/// Source-slot to Cg parameter bindings for the retail techniques selected by Skate Park.
+/// A technique number belongs to its shader. The original property block selects it in its first state word.
+/// </summary>
+internal static class P8Ps3ParkSamplerBindings
+{
+    private const uint Decal = 0x2BE4DCB2;
+    private const uint DiffuseSpecTerrain3 = 0xB4593E1B;
+    private const uint DiffuseTerrain3 = 0x961C0A84;
+    private const uint NormalMapEnvMap3 = 0xDAC6AFD3;
+    private const uint NormalMapTerrain3 = 0x52F1394B;
+    private const uint NormalMapTerrain4 = 0xE0D1E55B;
+    private const uint NormalMapSeparateChannels = 0x43A2DD72;
+    private const uint VertexColorOnly = 0xA61354DB;
+
+    private const string NormalSampler = "m_NormalSampler";
+    private const string SpecularSampler = "m_SpecularSampler";
+    private const string TopSampler = "m_TopSampler";
+    private const string AmbientMap = "m_sampAmbientMap";
+    private const string Pass0Cube = "m_sampPass0Cube";
+    private const string Pass0Diffuse = "m_sampPass0Diffuse";
+    private const string Pass0Mask = "m_sampPass0Mask";
+    private const string Pass0Normal = "m_sampPass0Normal";
+    private const string Pass0Spec = "m_sampPass0Spec";
+    private const string Pass1Diffuse = "m_sampPass1Diffuse";
+    private const string Pass1Mask = "m_sampPass1Mask";
+    private const string Pass1Normal = "m_sampPass1Normal";
+    private const string Pass1Spec = "m_sampPass1Spec";
+    private const string Pass2Diffuse = "m_sampPass2Diffuse";
+    private const string Pass2Mask = "m_sampPass2Mask";
+    private const string Pass3Diffuse = "m_sampPass3Diffuse";
+    private const string Pass3Mask = "m_sampPass3Mask";
+    private const string ShadowMap = "m_sampShadowMap";
+
+    // The source index at +0 of each MATL technique sampler binding indexes the material's texture array.
+    // Ordered by that index, including ambient, shadow, normal and specular roles retained for authoring.
+    private static readonly FrozenDictionary<(uint Shader, uint Technique), IReadOnlyList<string>> Techniques =
+        new Dictionary<(uint, uint), IReadOnlyList<string>>
+        {
+            [(Decal, 1)] = Slots(Pass0Diffuse),
+            [(DiffuseSpecTerrain3, 2)] =
+                Slots(Pass0Diffuse, Pass0Spec, Pass1Diffuse, Pass1Spec, Pass1Mask, AmbientMap, ShadowMap),
+            [(DiffuseSpecTerrain3, 7)] = Slots(Pass0Diffuse, Pass0Spec, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
+            [(DiffuseSpecTerrain3, 8)] = Slots(Pass0Diffuse, Pass0Spec, AmbientMap, ShadowMap),
+            [(DiffuseSpecTerrain3, 11)] =
+                Slots(Pass0Diffuse, Pass0Spec, Pass1Diffuse, Pass1Spec, Pass1Mask, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
+            [(DiffuseTerrain3, 2)] = Slots(Pass0Diffuse, Pass1Diffuse, Pass1Mask, AmbientMap, ShadowMap),
+            [(DiffuseTerrain3, 4)] = Slots(Pass1Diffuse, Pass1Mask, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
+            [(DiffuseTerrain3, 8)] = Slots(Pass0Diffuse, AmbientMap, ShadowMap),
+            [(DiffuseTerrain3, 11)] =
+                Slots(Pass0Diffuse, Pass1Diffuse, Pass1Mask, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
+            [(DiffuseTerrain3, 12)] = Slots(Pass1Diffuse, Pass1Mask, AmbientMap, ShadowMap),
+            [(NormalMapEnvMap3, 2)] =
+                Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass0Mask, AmbientMap, ShadowMap, Pass0Cube),
+            [(NormalMapTerrain3, 2)] =
+                Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass1Diffuse, Pass1Normal, Pass1Spec, Pass1Mask, AmbientMap, ShadowMap),
+            [(NormalMapTerrain3, 4)] =
+                Slots(Pass1Diffuse, Pass1Normal, Pass1Spec, Pass1Mask, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
+            [(NormalMapTerrain3, 7)] =
+                Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
+            [(NormalMapTerrain3, 8)] = Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, AmbientMap, ShadowMap),
+            [(NormalMapTerrain3, 11)] =
+                Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass1Diffuse, Pass1Normal, Pass1Spec, Pass1Mask, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
+            [(NormalMapTerrain3, 12)] = Slots(Pass1Diffuse, Pass1Normal, Pass1Spec, Pass1Mask, AmbientMap, ShadowMap),
+            [(NormalMapTerrain4, 1)] =
+                Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass3Diffuse, Pass3Mask, AmbientMap, ShadowMap),
+            [(NormalMapTerrain4, 4)] =
+                Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass1Diffuse, Pass1Mask, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
+            [(NormalMapTerrain4, 6)] =
+                Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass1Diffuse, Pass1Mask, Pass2Diffuse, Pass2Mask, Pass3Diffuse, Pass3Mask, AmbientMap, ShadowMap),
+            [(NormalMapTerrain4, 7)] =
+                Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass1Diffuse, Pass1Mask, Pass3Diffuse, Pass3Mask, AmbientMap, ShadowMap),
+            [(NormalMapTerrain4, 8)] = Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, AmbientMap, ShadowMap),
+            [(NormalMapTerrain4, 12)] =
+                Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
+            [(NormalMapTerrain4, 15)] =
+                Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass1Diffuse, Pass1Mask, AmbientMap, ShadowMap),
+            [(NormalMapSeparateChannels, 3)] = Slots(TopSampler, NormalSampler, AmbientMap, ShadowMap),
+            [(NormalMapSeparateChannels, 4)] = Slots(TopSampler, NormalSampler, SpecularSampler, AmbientMap, ShadowMap),
+            [(NormalMapSeparateChannels, 8)] = Slots(TopSampler, SpecularSampler, AmbientMap, ShadowMap),
+            [(NormalMapSeparateChannels, 10)] = Slots(TopSampler, AmbientMap, ShadowMap),
+            [(VertexColorOnly, 1)] = Slots(Pass0Diffuse),
+        }.ToFrozenDictionary();
+
+    internal static IReadOnlyList<string> Find(uint shader, uint technique, int textureCount)
+        => Techniques.TryGetValue((shader, technique), out var roles) && roles.Count == textureCount ? roles : [];
+
+    internal static int? PrimaryDiffuse(IReadOnlyList<string> roles)
+    {
+        for (var index = 0; index < roles.Count; index++)
+        {
+            if (roles[index] is TopSampler or Pass0Diffuse or Pass1Diffuse or Pass2Diffuse or Pass3Diffuse)
+            {
+                return index;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Original vertex input and pixel constant consumed by the selected Cg diffuse sampler.</summary>
+    internal static (int? Set, float Scale) DiffuseCoordinates(NextGenPs3MaterialInfo inputs, string role)
+    {
+        // The vertex program packs ATTR8.xy and ATTR9.xy into TEX0.xy and TEX0.zw.
+        // Pass 1 and the separate-channel m_TopSampler sample the latter pair.
+        var set = role is Pass1Diffuse or TopSampler ? 1 : 0;
+        if (inputs.ShaderChecksum is NormalMapTerrain3 or NormalMapTerrain4 or NormalMapEnvMap3 or DiffuseSpecTerrain3)
+        {
+            // Their selected fragment program multiplies both components by m_psPass{0,1}Tiling.x.
+            // Both techniques bind that parameter from original pixel-property vector 2.
+            if (inputs.PixelProperties.Count <= 2 || !float.IsFinite(inputs.PixelProperties[2].X))
+            {
+                return (null, 1f);
+            }
+            return (set, inputs.PixelProperties[2].X);
+        }
+        return (set, 1f);
+    }
+
+    private static ReadOnlyCollection<string> Slots(params string[] roles) => Array.AsReadOnly(roles);
+}

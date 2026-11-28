@@ -559,8 +559,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             if (_disposed) { return null; }
             var path = await status.PickFileAsync(
-                [".ps2", ".psp", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".nds", ".gob", ".dz"]);
-            return _disposed || path is null ? null : new ExploreSourceRequest(path, true);
+                [".ps2", ".ps3", ".psp", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".nds", ".gob", ".dz"]);
+            return _disposed || path is null || P8Ps3ParkRows.IsOtherPs3File(path) ? null : new ExploreSourceRequest(path, true);
         });
     }
 

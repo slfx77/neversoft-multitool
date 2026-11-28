@@ -136,8 +136,14 @@ internal sealed class MeshRenderArchiveInput : IAsyncDisposable
     internal static MeshRenderArchiveInput Adopt(ArchiveAssetSource source, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(source);
+        return Adopt(source, source.Backend.FileSystem, token);
+    }
+
+    /// <summary>Takes the selected occurrence and the owner of all packages needed to read it.</summary>
+    internal static MeshRenderArchiveInput Adopt(ArchiveAssetSource source, IDisposable owner, CancellationToken token)
+    {
         var fileSystem = source.Backend.FileSystem;
-        var inputs = new MediaInputOwner(new ExploreArchiveOwner(fileSystem));
+        var inputs = new MediaInputOwner(new ExploreArchiveOwner(owner));
         try
         {
             token.ThrowIfCancellationRequested();

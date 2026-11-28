@@ -258,6 +258,7 @@ internal static class MeshConverterTabFileScanner
 
         var list = results.ToList();
         list.AddRange(remixRows);
+        P8Ps3ParkRows.AddFolder(list, buckets.P8Ps3ParkPackages, inputDir, sourceOwner, ct);
         Thps3Ps2LevelRows.ApplyFolder(inputDir, list, buckets.Thps3Ps2ParkSources, sourceOwner, ct);
         Thps4PcLevelRows.Apply(list, ct);
         Thug2XbxLevelRows.Apply(list, ct);
@@ -772,6 +773,11 @@ internal static class MeshConverterTabFileScanner
         foreach (var file in EnumerateFiles(inputDir, ct))
         {
             var fileName = Path.GetFileName(file);
+            if (fileName.Equals(P8Ps3ParkSource.PrimaryName, StringComparison.OrdinalIgnoreCase))
+            {
+                buckets.P8Ps3ParkPackages.Add(file);
+                continue;
+            }
             if (fileName.Equals("qb.pak.xen", StringComparison.OrdinalIgnoreCase))
             {
                 buckets.ThawXenProfiles.Add(file);
@@ -1383,9 +1389,10 @@ internal static class MeshConverterTabFileScanner
             var isThps4PcDat = Thps4PcDatSceneFile.IsCandidateFileName(fileName);
             var nextGenRoute = NextGenSceneFile.IsNextGenScene(data)
                 ? NextGenSceneAssetRouter.Parse(
-                    fileName, data, source, cancellationToken)
+                    fileName, data, source, cancellationToken: cancellationToken)
                 : null;
             var isThawXenSkin = nextGenRoute?.IsExactThawXenSkin == true;
+            var isP8Ps3Park = nextGenRoute?.IsP8Ps3Park == true;
             var isThawXenPark = nextGenRoute?.ThawXenParkTextureBank is not null;
             var isLaterXenSkin = nextGenRoute?.IsExactLaterXenSkin == true;
             var isLaterPs3Skin = nextGenRoute?.IsExactLaterPs3Skin == true;
@@ -1477,7 +1484,7 @@ internal static class MeshConverterTabFileScanner
                 ObjectCount = scene.Sectors.Length,
                 MeshCount = pspLevel?.Summary.PrimitiveCount
                             ?? pspMesh?.Summary.PrimitiveCount
-                            ?? (isThps4PcDat || isThawXenSkin || isThawXenPark || isLaterXenSkin || isLaterPs3Skin
+                            ?? (isThps4PcDat || isThawXenSkin || isThawXenPark || isP8Ps3Park || isLaterXenSkin || isLaterPs3Skin
                                 ? scene.Sectors.Sum(static sector => sector.Meshes.Length)
                                 : scene.Materials.Length),
                 Source = source,
@@ -1486,6 +1493,8 @@ internal static class MeshConverterTabFileScanner
                 XbxHasSkinnedSectors = scene.Sectors.Any(static sector => sector.IsSkinned),
                 IsThawXenSkin = isThawXenSkin,
                 IsThawXenPark = isThawXenPark,
+                IsP8Ps3Park = isP8Ps3Park,
+                BrowserName = isP8Ps3Park ? P8Ps3ParkSource.Name : null,
                 IsLaterXenSkin = isLaterXenSkin,
                 IsLaterPs3Skin = isLaterPs3Skin,
                 XbxSkeletonSelection = pspSkeletonSelection
@@ -1575,6 +1584,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> N64ModelFiles { get; } = [];
         public List<string> GbaLevelFiles { get; } = [];
         public List<string> ZodiacArchives { get; } = [];
+        public List<string> P8Ps3ParkPackages { get; } = [];
         public List<string> GbcFiles { get; } = [];
         public List<string> GbaModelFiles { get; } = [];
         public List<string> GbaCartridges { get; } = [];

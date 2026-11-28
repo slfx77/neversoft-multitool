@@ -36,6 +36,13 @@ public sealed class ArchiveEntry
     public uint PakAssetChecksum { get; init; }
 
     /// <summary>
+    ///     Raw PAK header word at +0x10. Project 8 PS3 stores the full resource key
+    ///     here; paired VRAM entries reference it through +0x18. Other platforms
+    ///     retain their existing naming interpretation and <see cref="Crc" />.
+    /// </summary>
+    public uint PakFullNameChecksum { get; init; }
+
+    /// <summary>
     ///     Raw PAK header word at +0x18, decoded in the source byte order. THAW PS2
     ///     resource loading uses it as a parent resource checksum; other platforms
     ///     require their own interpretation. Zero for other archives or an unset field.

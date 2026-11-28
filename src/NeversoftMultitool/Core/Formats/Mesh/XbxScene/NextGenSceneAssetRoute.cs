@@ -7,5 +7,7 @@ internal sealed record NextGenSceneAssetRoute(
     bool IsExactLaterXenSkin,
     bool IsExactLaterPs3Skin)
 {
+    internal bool IsP8Ps3Park { get; init; }
+    internal MeshChecksumTextureResolver? P8Ps3ParkTextures { get; init; }
     internal AssetSource? ThawXenParkTextureBank { get; init; }
 }

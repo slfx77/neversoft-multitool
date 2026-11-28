@@ -19,6 +19,7 @@ internal static class NextGenSceneAssetRouter
         string fileName,
         byte[] data,
         AssetSource source,
+        bool loadParkTextures = false,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -29,6 +30,16 @@ internal static class NextGenSceneAssetRouter
                 ThawXenRigidSceneFile.Parse(fileName, data), "Xbox 360 (THAW)", false, false, false)
             {
                 ThawXenParkTextureBank = parkBank
+            };
+        }
+        using var park = P8Ps3ParkSource.TryOpen(source, cancellationToken);
+        if (park is not null)
+        {
+            var scene = Project8Ps3ParkSceneFile.Parse(data, park.GeometryVram.ReadBytes(), cancellationToken);
+            return new NextGenSceneAssetRoute(scene, "PS3 (Project 8 park)", false, false, false)
+            {
+                IsP8Ps3Park = true,
+                P8Ps3ParkTextures = loadParkTextures ? NextGenSkinTextures.FromPark(park, cancellationToken) : null
             };
         }
         return Parse(

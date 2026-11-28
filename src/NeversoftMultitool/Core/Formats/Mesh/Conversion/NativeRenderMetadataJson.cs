@@ -148,6 +148,8 @@ internal static class NativeRenderMetadataJson
                 result["blendFixA"] = psp.State.BlendFixA;
                 result["blendFixB"] = psp.State.BlendFixB;
                 break;
+            case P8Ps3ParkMaterialRenderMetadata park:
+                return park.ToDictionary();
             case ThawXenV3MaterialRenderMetadata thawXen:
                 result["checksum"] = thawXen.Checksum;
                 result["version"] = thawXen.Version;
@@ -352,6 +354,7 @@ internal static class NativeRenderMetadataJson
 [JsonSerializable(typeof(Dictionary<string, object?>[]), TypeInfoPropertyName = "NativeMetadataArray")]
 [JsonSerializable(typeof(List<Dictionary<string, object?>>))]
 [JsonSerializable(typeof(string))]
+[JsonSerializable(typeof(string[]))]
 [JsonSerializable(typeof(bool))]
 [JsonSerializable(typeof(byte))]
 [JsonSerializable(typeof(ushort))]
