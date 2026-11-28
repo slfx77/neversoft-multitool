@@ -130,7 +130,8 @@ internal sealed class Ps2WorldzoneNativePreparation(
                     new Ps2WorldzoneDrawId(mdlName, leafIndex, space, placement), _draws.Count,
                     Ps2GeomRenderSemantics.GetWorldzoneRenderOrderKey(leaf), vertices, indices, transform,
                     state, resolution, texture, leaf.Colour, leaf.Flags, leaf.BoundingSphere,
-                    leaf.BillboardDescriptor) { SubmissionGroup = group });
+                    leaf.BillboardDescriptor)
+                { SubmissionGroup = group });
             }
         }
     }

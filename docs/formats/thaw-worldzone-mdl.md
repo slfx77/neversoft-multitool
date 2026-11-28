@@ -509,8 +509,11 @@ order **6, 8, 9**, corresponding to decoded leaves **2860, 2299, 2373**.
 
 `FUN_001C49A0` can regroup equal priorities by flag `0x8`, which scene
 construction applies across an owner at `001E5418–001E5440`. NMT schedules
-a contiguous run when it resolves a single owner with finite priorities,
-zero serialized flags and valid texture ranges. Within each slot it
+a contiguous run when it resolves a single owner with finite priorities
+and valid texture ranges, and the selected primary's equal-priority cohort
+has zero serialized flags. Santa Monica's slot 17 has flags `4` at priority
+`1500`; it remains a barrier but does not disqualify slots 6/8/9 at priority
+zero. Within each slot NMT
 retains the original draw sequence. Unknown groups and changes of owner
 end the run. Cross-owner ordering and other flag-dependent behavior
 still need runtime comparison.

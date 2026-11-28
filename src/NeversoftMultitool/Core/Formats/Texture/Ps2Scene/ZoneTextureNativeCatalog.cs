@@ -119,7 +119,7 @@ internal sealed class ZoneTextureNativeCatalog
                 DataSize = (uint)byteCount,
                 MipLevelCount = 0
             };
-            var mip = Decode(owner, mipEntry, texa);
+            var mip = Decode(owner, mipEntry, texa, level);
             if (mip == null)
             {
                 break;
@@ -132,10 +132,11 @@ internal sealed class ZoneTextureNativeCatalog
         return levelZero with { Mipmaps = levels };
     }
 
-    private static GsTexture? Decode(Owner owner, ThawZoneTexFile.ZoneTexHeaderEntry entry, ulong texa)
+    private static GsTexture? Decode(Owner owner, ThawZoneTexFile.ZoneTexHeaderEntry entry, ulong texa,
+        int mipLevel = 0)
     {
         var texture = ThawZoneTexOwnerBlobDecoder.DecodeRecord(owner.Data, entry, owner.Header, owner.BaseA,
-            owner.BaseB, owner.DmaStart, texa);
+            owner.BaseB, owner.DmaStart, texa, mipLevel);
         return texture?.Pixels is { } rgba ? new GsTexture(texture.Width, texture.Height, rgba) : null;
     }
 
