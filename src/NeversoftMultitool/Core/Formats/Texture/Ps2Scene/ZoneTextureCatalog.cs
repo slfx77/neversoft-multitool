@@ -4,6 +4,7 @@ using System.Net;
 using System.Text;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.GsDump;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.ZoneTex;
@@ -39,13 +40,16 @@ public sealed class ZoneTextureCatalog
     // requests for that checksum share one PNG.
     private readonly Dictionary<(uint Checksum, ulong Texa), byte[]?> _texaPngCache = [];
     private readonly Dictionary<uint, Ps2Texture> _textureCache;
+    private readonly ZoneTextureNativeCatalog? _nativeTextures;
 
     private ZoneTextureCatalog(
         Dictionary<uint, Ps2Texture> textureCache,
         List<SourceInfo> sources,
-        List<EntryRecord> entries)
+        List<EntryRecord> entries,
+        ZoneTextureNativeCatalog? nativeTextures = null)
     {
         _textureCache = textureCache;
+        _nativeTextures = nativeTextures;
         _sources = sources;
         _entries = entries;
         var mainSourceIndex = sources.FindIndex(static source => source.IsMain);
@@ -82,6 +86,12 @@ public sealed class ZoneTextureCatalog
         out ZoneTextureCatalog? catalog,
         Action<string>? log = null)
     {
+        return TryBuild(texPath, out catalog, false, log);
+    }
+
+    internal static bool TryBuild(string? texPath, out ZoneTextureCatalog? catalog, bool retainNativeTextures,
+        Action<string>? log = null)
+    {
         catalog = null;
         if (texPath == null)
         {
@@ -112,7 +122,7 @@ public sealed class ZoneTextureCatalog
             }
         }
 
-        return TryBuild(byteSources, out catalog, log);
+        return TryBuild(byteSources, out catalog, retainNativeTextures, log);
     }
 
     /// <summary>
@@ -126,6 +136,13 @@ public sealed class ZoneTextureCatalog
         out ZoneTextureCatalog? catalog,
         Action<string>? log = null)
     {
+        ArgumentNullException.ThrowIfNull(texSources);
+        return TryBuild(texSources, out catalog, false, log);
+    }
+
+    internal static bool TryBuild(IReadOnlyList<ZoneTexSource> texSources, out ZoneTextureCatalog? catalog,
+        bool retainNativeTextures, Action<string>? log = null)
+    {
         catalog = null;
         if (texSources.Count == 0)
         {
@@ -136,6 +153,7 @@ public sealed class ZoneTextureCatalog
         var sources = new List<SourceInfo>();
         var entries = new List<EntryRecord>();
         var zoneTexCount = 0;
+        var nativeTextures = retainNativeTextures ? new ZoneTextureNativeCatalog() : null;
 
         for (var sourceIndex = 0; sourceIndex < texSources.Count; sourceIndex++)
         {
@@ -178,6 +196,7 @@ public sealed class ZoneTextureCatalog
                             textureCache,
                             entries,
                             ref zoneTexCount,
+                            nativeTextures,
                             log);
                     }
 
@@ -194,6 +213,7 @@ public sealed class ZoneTextureCatalog
                         textureCache,
                         entries,
                         ref zoneTexCount,
+                        nativeTextures,
                         log);
                 }
             }
@@ -209,7 +229,7 @@ public sealed class ZoneTextureCatalog
         }
 
         log?.Invoke($"Decoded {textureCache.Count} textures from {zoneTexCount} zone TEX file(s)");
-        catalog = new ZoneTextureCatalog(textureCache, sources, entries);
+        catalog = new ZoneTextureCatalog(textureCache, sources, entries, nativeTextures);
         return true;
     }
 
@@ -305,6 +325,11 @@ public sealed class ZoneTextureCatalog
     public MeshChecksumTextureResolver CreateTextureResolver()
     {
         return GetPng;
+    }
+
+    internal GsTexture? ResolveNativeTexture(Ps2GeomTextureResolution resolution, ulong? texa)
+    {
+        return _nativeTextures?.Resolve(resolution, texa ?? UnsetTexaDeterministicDefault);
     }
 
     /// <summary>
@@ -676,6 +701,7 @@ public sealed class ZoneTextureCatalog
         Dictionary<uint, Ps2Texture> textureCache,
         List<EntryRecord> entries,
         ref int zoneTexCount,
+        ZoneTextureNativeCatalog? nativeTextures,
         Action<string>? log)
     {
         if (!ThawZoneTexFile.IsThawZoneTex(data))
@@ -686,6 +712,7 @@ public sealed class ZoneTextureCatalog
         zoneTexCount++;
         var textures = ThawZoneTexFile.DecodeAllFromFile(data);
         var headerEntries = ThawZoneTexFile.ParseHeaderEntries(data);
+        nativeTextures?.Add(data, headerEntries, source.Index, source.Label, label);
         var primaryGroupIndices = ParsePrimaryGroupIndices(data);
 
         foreach (var texture in textures)
@@ -693,10 +720,11 @@ public sealed class ZoneTextureCatalog
             textureCache.TryAdd(texture.Checksum, texture);
         }
 
-        foreach (var entry in headerEntries)
+        for (var index = 0; index < headerEntries.Count; index++)
         {
+            var entry = headerEntries[index];
             primaryGroupIndices.TryGetValue(entry.GroupChecksum, out var primaryGroupIndex);
-            entries.Add(new EntryRecord(entry, source, label, entryOffset, primaryGroupIndex));
+            entries.Add(new EntryRecord(entry, source, label, entryOffset, primaryGroupIndex, index));
         }
 
         log?.Invoke($"Detected zone TEX: {label} ({headerEntries.Count} records, {textures.Count} textures)");
@@ -887,7 +915,10 @@ public sealed class ZoneTextureCatalog
 
     private static Ps2GeomTextureResolution MakeResolution(EntryRecord entry, string mode)
     {
-        return new Ps2GeomTextureResolution(entry.Entry.Checksum, mode, entry.Source.Label, entry.EntryLabel);
+        return new Ps2GeomTextureResolution(entry.Entry.Checksum, mode, entry.Source.Label, entry.EntryLabel)
+        {
+            NativeRecord = (entry.Source.Index, entry.HeaderIndex)
+        };
     }
 
     private static uint GetTbp(ulong tex0)
@@ -926,5 +957,6 @@ public sealed class ZoneTextureCatalog
         SourceInfo Source,
         string EntryLabel,
         long EntryOffset,
-        uint PrimaryGroupIndex);
+        uint PrimaryGroupIndex,
+        int HeaderIndex = -1);
 }

@@ -187,10 +187,27 @@ per-batch GS contexts (TEX0, ALPHA) are preserved. See
 
 ### 3.3 Billboard leaves (Format B)
 
-A further ~5% of leaves encode axis-aligned billboard parameters via
-`V4_32 float` without STMOD. For these we synthesise an XY quad at the
-anchor at the recorded `Size`. See
-[`Ps2GeomVifVertexDecoder.ExtractBillboardFromVif`](../../src/NeversoftMultitool/Core/Formats/Mesh/Ps2Scene/Geom/Ps2GeomVifVertexDecoder.cs).
+Billboard leaves encode an anchor, half-width, half-height and local pivot in
+a four-element `V4_32` UNPACK without STMOD. The primitive's packed ST/RGBAQ/XYZ2
+tag selects a VU1 routine. In the US retail `SLUS_212.95` microprogram, slots
+80, 82 and 84 branch to screen-aligned, long-axis and short-axis routines.
+The screen routine loads quadwords 2, 5 and 8. Both axial routines also load
+quadword 11. On Santa Monica, one screen billboard contains text in this
+unused axis field. Its original per-corner ST and RGBA arrive in separate
+UNPACK commands. [Billboard decoder](../../src/NeversoftMultitool/Core/Formats/Mesh/Ps2Scene/Geom/Ps2GeomBillboardDecoder.cs)
+
+To inspect Santa Monica directly from its retail WorldZone, run the CLI from
+the park directory. This example uses a perspective camera in source units
+and writes a 640 × 400 PNG.
+
+```powershell
+NeversoftMultitool mesh-render z_sm.pak.ps2 --camera-eye=-6000,3300,24500 --camera-target=-11300,-200,17700 --camera-fov=36.61694 --camera-size=640x400 -o previews
+```
+
+The CPU renderer reads the PAK’s draw packets, texture dictionaries and
+available GS state into a shared color and depth buffer. The game can also
+choose a runtime draw order and supply camera, lighting and framebuffer state.
+Validating those requires a matching in-game frame.
 
 ## 4. Scene-graph skeleton `[K .. first_preamble)`
 
@@ -259,6 +276,21 @@ implements a "shadow" or "decal" flag: the ALPHA byte that the artist
 authored flows straight through to the GS. This rules out the worldzone
 parser as the source of the opaque-shadow rendering bug; that issue lives
 downstream in per-texture alpha extraction.
+
+#### Single-sided triangle strips
+
+In the US retail `SLUS_212.95`, VU1 dispatch `0x3C` at instruction 307
+tests bit `0x0800` in the draw template and branches to instruction 900.
+Instructions 900–936 transform the three source positions, compute a signed
+triple product, compare its VU MAC flags with the kick vertex's original W
+field, and set the ADC bit on a rejected kick. In Santa Monica, live kicks
+use both `0x0000` and `0x0020` at either strip parity.
+
+Reproducing the test in a camera capture requires the retail transform in
+VF10–VF15. The older engine's `render.cpp` loads an inverse viewport scale
+and offset into VF10 and VF11. Its recovered clip Z contains a depth offset,
+so substituting a 2D signed-area test can reverse a decision near a silhouette.
+Retail camera register values for this path still need verification.
 
 ### 5.3 Fields cleared or overwritten at load (RAM-vs-disk diff)
 

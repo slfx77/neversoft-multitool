@@ -44,6 +44,9 @@ internal static class Ps2ObjectMdlParser
         for (var batchIndex = 0; batchIndex < batchRanges.Count; batchIndex++)
         {
             var (batchStart, batchEnd) = batchRanges[batchIndex];
+            currentGsCtx.DrawPrimTemplate = null;
+            currentGsCtx.DrawSingleSided = null;
+            currentGsCtx.InvalidatesPrim = false;
             var gsCtx = Ps2GeomMdlBatchScanner.ScanBatchForGsContext(data, batchStart, batchEnd);
             var center = Ps2GeomMdlBatchScanner.ScanBatchForCenter(data, batchStart, batchEnd);
 
@@ -51,14 +54,23 @@ internal static class Ps2ObjectMdlParser
             {
                 currentGsCtx = scan.MergeWith(currentGsCtx);
                 hasGsContext = true;
-                currentCenter = center ?? Vector3.Zero;
+                // New source-only observations must not change the legacy center-reset rule.
+                if ((scan.Present & Ps2GeomGsSource.LegacyRegisters) != 0)
+                {
+                    currentCenter = center ?? Vector3.Zero;
+                }
+                else if (center.HasValue)
+                {
+                    currentCenter = center.Value;
+                }
             }
             else if (center.HasValue)
             {
                 currentCenter = center.Value;
             }
 
-            var batchVerts = Ps2GeomVifVertexDecoder.ExtractVerticesFromVif(data, batchStart, batchEnd, currentCenter);
+            var batchVerts = Ps2GeomVifVertexDecoder.ExtractVerticesFromVif(data, batchStart, batchEnd,
+                currentCenter, out var batchStarts);
             if (placements.TryGetValue(batchIndex, out var placement))
             {
                 batchVerts = Ps2MdlPlacementResolver.ApplyPlacement(batchVerts, placement);
@@ -79,7 +91,8 @@ internal static class Ps2ObjectMdlParser
             }
 
             leaves.Add(
-                Ps2GeomFile.MakeLeafFromMdlMesh(batchVerts, hasGsContext ? currentGsCtx : new Ps2GeomGsContext()));
+                Ps2GeomFile.MakeLeafFromMdlMesh(batchVerts, hasGsContext ? currentGsCtx : new Ps2GeomGsContext(),
+                    sourceBatchStarts: batchStarts));
         }
 
         return new Ps2GeomScene { Leaves = leaves, MdlPreamble = preamble, Bones = bones };
@@ -129,7 +142,8 @@ internal static class Ps2ObjectMdlParser
                 {
                     var dmaAbs = (int)dmaAbs64;
                     var center = new Vector3(sphereX, sphereY, sphereZ);
-                    var vertices = Ps2GeomVifVertexDecoder.ExtractVerticesFromDma(data, dmaAbs, center);
+                    var vertices = Ps2GeomVifVertexDecoder.ExtractVerticesFromDma(data, dmaAbs, center,
+                        out var batchStarts);
                     var gsCtx = Ps2GeomVifVertexDecoder.ExtractGsContextFromDma(data, dmaAbs);
 
                     if (vertices.Length > 0)
@@ -143,6 +157,7 @@ internal static class Ps2ObjectMdlParser
                             Flags = flags,
                             BoundingSphere = new Vector4(sphereX, sphereY, sphereZ, sphereR),
                             Vertices = vertices,
+                            SourceBatchStarts = batchStarts,
                             DmaTex0 = gsCtx.Tex0,
                             DmaTex1 = gsCtx.Tex1,
                             DmaMipTbp1 = gsCtx.MipTbp1,
@@ -151,7 +166,8 @@ internal static class Ps2ObjectMdlParser
                             DmaAlpha1 = gsCtx.Alpha1,
                             DmaTest1 = gsCtx.Test1,
                             DmaFrame1 = gsCtx.Frame1,
-                            DmaTexa = gsCtx.Texa
+                            DmaTexa = gsCtx.Texa,
+                            SourceGsContext = gsCtx
                         });
                     }
                 }

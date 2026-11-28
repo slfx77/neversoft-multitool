@@ -2,11 +2,36 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 
 internal readonly record struct Ps2GeomGsContextScan(Ps2GeomGsContext Context, GsRegisterMask Present)
 {
-    public bool HasRegisters => Present != GsRegisterMask.None;
+    public bool HasRegisters => Present != GsRegisterMask.None || Context.InvalidatesPrim;
 
     public Ps2GeomGsContext MergeWith(Ps2GeomGsContext inherited)
     {
         var merged = inherited;
+        merged.DrawPrimTemplate = Context.DrawPrimTemplate;
+        merged.DrawSingleSided = Context.DrawSingleSided;
+        merged.InvalidatesPrim = Context.InvalidatesPrim;
+        if (Context.InvalidatesPrim)
+        {
+            merged.Present &= ~GsRegisterMask.Prim;
+            merged.Prim = 0;
+        }
+        merged.Present |= Present;
+        if ((Present & GsRegisterMask.Prim) != 0)
+        {
+            merged.Prim = Context.Prim;
+        }
+        if ((Present & GsRegisterMask.Prmodecont) != 0)
+        {
+            merged.Prmodecont = Context.Prmodecont;
+        }
+        if ((Present & GsRegisterMask.Prmode) != 0)
+        {
+            merged.Prmode = Context.Prmode;
+        }
+        if ((Present & GsRegisterMask.Zbuf1) != 0)
+        {
+            merged.Zbuf1 = Context.Zbuf1;
+        }
 
         if ((Present & GsRegisterMask.Tex0) != 0)
         {

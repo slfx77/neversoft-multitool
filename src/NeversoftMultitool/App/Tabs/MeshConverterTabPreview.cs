@@ -198,7 +198,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             request.Result is not { SharedScene: { } document, NativeWorldCandidate: false } result ||
             expectedEntry.SourceLifetime is null || expectedEntry.IsLevelContent ||
             MeshGuiRenderPolicy.RequiresEntryRebuild(expectedEntry.IsPakWorldzone,
-                expectedEntry.HasSupportedLevelObjectCompanion, expectedEntry.SupportsExplicitXbxSkeleton,
+                expectedEntry.HasSupportedLevelObjectCompanion, expectedEntry.SupportsExplicitXbxSkeleton &&
+                    document.SourceFormat != P8Ps3SkinSceneAdapter.SourceFormat,
                 expectedEntry.HasSupportedCollisionOverlayCompanion))
         {
             return false;

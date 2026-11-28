@@ -12,5 +12,9 @@ internal enum GsRegisterMask
     Alpha1 = 1 << 5,
     Test1 = 1 << 6,
     Texa = 1 << 7,
-    Frame1 = 1 << 8
+    Frame1 = 1 << 8,
+    Prim = 1 << 9,
+    Prmodecont = 1 << 10,
+    Prmode = 1 << 11,
+    Zbuf1 = 1 << 12
 }

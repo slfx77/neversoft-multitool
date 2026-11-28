@@ -233,7 +233,8 @@ internal static class ThawZoneTexOwnerBlobDecoder
         int headerBase,
         int baseA,
         int baseB,
-        int dmaChainStart)
+        int dmaChainStart,
+        ulong? nativeTexa = null)
     {
         var tex0 = entry.Tex0;
         var psm = (uint)((tex0 >> 20) & 0x3F);
@@ -255,12 +256,14 @@ internal static class ThawZoneTexOwnerBlobDecoder
         // Direct-color formats (no palette)
         if (psm == Ps2TexPixelDecoder.PSMCT32)
         {
-            return DecodePsmct32Record(fileData, entry, headerBase + entry.CumulativeOffset + baseB, tw, th);
+            return DecodePsmct32Record(fileData, entry, headerBase + entry.CumulativeOffset + baseB,
+                tw, th, nativeTexa.HasValue);
         }
 
         if (psm == Ps2TexPixelDecoder.PSMCT16)
         {
-            return DecodePsmct16Record(fileData, entry, headerBase + entry.CumulativeOffset + baseB, tw, th);
+            return DecodePsmct16Record(fileData, entry, headerBase + entry.CumulativeOffset + baseB,
+                tw, th, nativeTexa);
         }
 
         if (entry.PaletteBytes == 0)
@@ -281,6 +284,11 @@ internal static class ThawZoneTexOwnerBlobDecoder
 
         if (pixelAbs + pixelSize > fileData.Length)
         {
+            if (nativeTexa.HasValue)
+            {
+                return null;
+            }
+
             pixelSize = fileData.Length - pixelAbs;
         }
 
@@ -301,11 +309,11 @@ internal static class ThawZoneTexOwnerBlobDecoder
         var psmct32Bytes = paletteEntries * 4;
         if (entry.PaletteBytes == psmct16Bytes)
         {
-            palette = ExpandPsmct16Palette(clutBytes, paletteEntries);
+            palette = ExpandPsmct16Palette(clutBytes, paletteEntries, nativeTexa);
         }
         else if (entry.PaletteBytes == psmct32Bytes)
         {
-            palette = ExpandPsmct32Palette(clutBytes, paletteEntries);
+            palette = nativeTexa.HasValue ? clutBytes.ToArray() : ExpandPsmct32Palette(clutBytes, paletteEntries);
         }
         else
         {
@@ -340,6 +348,12 @@ internal static class ThawZoneTexOwnerBlobDecoder
 
         ReadOnlySpan<byte> sourceBytes = indexBytes ?? pixelBytes.ToArray();
         var rgba = RenderPalettedLinear(sourceBytes, palette, tw, th, psm);
+
+        if (nativeTexa.HasValue)
+        {
+            // An all-zero alpha plane is valid for a GS draw. Export may make it visible or choose another mip.
+            return new Ps2Texture(entry.Checksum, tw, th, psm, cpsm, rgba);
+        }
 
         if (psm == Ps2TexPixelDecoder.PSMT8
             && IsAllAlphaZeroWithVisibleRgb(rgba)
@@ -559,7 +573,8 @@ internal static class ThawZoneTexOwnerBlobDecoder
         ThawZoneTexFile.ZoneTexHeaderEntry entry,
         long pixelAbs,
         int tw,
-        int th)
+        int th,
+        bool rawAlpha)
     {
         var pixelSize = (long)tw * th * 4;
 
@@ -594,7 +609,8 @@ internal static class ThawZoneTexOwnerBlobDecoder
                 rgba[outOff] = srcBytes[srcOff];
                 rgba[outOff + 1] = srcBytes[srcOff + 1];
                 rgba[outOff + 2] = srcBytes[srcOff + 2];
-                rgba[outOff + 3] = (byte)Math.Min(srcBytes[srcOff + 3] * 2, 255);
+                var alpha = srcBytes[srcOff + 3];
+                rgba[outOff + 3] = rawAlpha ? alpha : (byte)Math.Min(alpha * 2, 255);
             }
         }
 
@@ -607,7 +623,8 @@ internal static class ThawZoneTexOwnerBlobDecoder
         ThawZoneTexFile.ZoneTexHeaderEntry entry,
         long pixelAbs,
         int tw,
-        int th)
+        int th,
+        ulong? nativeTexa)
     {
         var pixelSize = (long)tw * th * 2;
 
@@ -645,7 +662,7 @@ internal static class ThawZoneTexOwnerBlobDecoder
                 rgba[outOff] = (byte)(r << 3);
                 rgba[outOff + 1] = (byte)(g << 3);
                 rgba[outOff + 2] = (byte)(b << 3);
-                rgba[outOff + 3] = pixel == 0 ? (byte)0 : (byte)0xFF;
+                rgba[outOff + 3] = Alpha16(pixel, nativeTexa);
             }
         }
 
@@ -653,7 +670,7 @@ internal static class ThawZoneTexOwnerBlobDecoder
             Ps2TexPixelDecoder.PSMCT16, 0, rgba);
     }
 
-    private static byte[] ExpandPsmct16Palette(ReadOnlySpan<byte> clutBytes, int count)
+    private static byte[] ExpandPsmct16Palette(ReadOnlySpan<byte> clutBytes, int count, ulong? nativeTexa)
     {
         var result = new byte[count * 4];
         for (var i = 0; i < count; i++)
@@ -671,10 +688,20 @@ internal static class ThawZoneTexOwnerBlobDecoder
             // is: pixel==0 → fully transparent, otherwise → use TEXA.TA0/TA1)
             // For extraction, treat bit15=1 as opaque and bit15=0 as opaque too
             // UNLESS the entire pixel is 0x0000 (black + transparent).
-            result[i * 4 + 3] = pixel == 0 ? (byte)0 : (byte)0xFF;
+            result[i * 4 + 3] = Alpha16(pixel, nativeTexa);
         }
 
         return result;
+    }
+
+    private static byte Alpha16(ushort pixel, ulong? nativeTexa)
+    {
+        if (nativeTexa.HasValue)
+        {
+            return Ps2TexPixelDecoder.ExpandTexaAlpha(pixel, nativeTexa.Value);
+        }
+
+        return pixel == 0 ? (byte)0 : (byte)0xFF;
     }
 
     private static byte[] ExpandPsmct32Palette(ReadOnlySpan<byte> clutBytes, int count)

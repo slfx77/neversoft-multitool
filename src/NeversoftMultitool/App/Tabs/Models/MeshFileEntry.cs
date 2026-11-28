@@ -68,10 +68,13 @@ public class MeshFileEntry : BaseFileEntry
     internal string? ScannedSkaterIdentity { get; set; }
 
     internal Thps4PcSkaterCatalog.Entry? Thps4PcSkater { get; init; }
+    internal ThawXenSkaterCatalog.Entry? ThawXenSkater { get; init; }
     internal Thps4Ps2ShopSelection? Thps4Ps2Skater { get; init; }
     internal Thug2XbxSkaterSelection? Thug2Skater { get; init; }
-    internal bool IsShopSkater => Thps4PcSkater is not null || Thps4Ps2Skater is not null || Thug2Skater is not null;
-    internal string? NamedSkaterId => Thps3SkaterId ?? Thps4PcSkater?.Id ?? Thps4Ps2Skater?.Entry.Id ?? Thug2Skater?.Profile.Id;
+    internal bool IsShopSkater => Thps4PcSkater is not null || Thps4Ps2Skater is not null ||
+        Thug2Skater is not null || ThawXenSkater is not null;
+    internal string? NamedSkaterId => Thps3SkaterId ?? Thps4PcSkater?.Id ?? Thps4Ps2Skater?.Entry.Id ??
+        Thug2Skater?.Profile.Id ?? ThawXenSkater?.Id;
     internal bool IsThps3Skater => Thps3SkaterId is not null;
 
     /// <summary>The completed Explore catalog retaining original source and nested archive identities.</summary>

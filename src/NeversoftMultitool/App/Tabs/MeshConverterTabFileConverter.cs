@@ -253,6 +253,7 @@ internal static class MeshConverterTabFileConverter
             Source = entry.IsThps3Skater ? entry.Source : preparationSource ?? source,
             Thps3SkaterId = entry.Thps3SkaterId,
             Thps4PcSkater = entry.Thps4PcSkater,
+            ThawXenSkater = entry.ThawXenSkater,
             Thps4Ps2Skater = entry.Thps4Ps2Skater,
             Thug2Skater = entry.Thug2Skater,
             PsxSkater = entry.PsxSkater,

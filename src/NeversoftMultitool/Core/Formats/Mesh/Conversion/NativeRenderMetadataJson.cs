@@ -15,6 +15,11 @@ internal static class NativeRenderMetadataJson
 
         switch (metadata)
         {
+            case ThawXenSkaterMetadata thaw:
+                result["id"] = thaw.Id;
+                result["idleName"] = thaw.IdleName;
+                result["idleDurationSeconds"] = thaw.IdleDurationSeconds;
+                break;
             case Thug2XbxSkaterMetadata thug2:
                 result["id"] = thug2.Id;
                 result["idleName"] = thug2.IdleName;

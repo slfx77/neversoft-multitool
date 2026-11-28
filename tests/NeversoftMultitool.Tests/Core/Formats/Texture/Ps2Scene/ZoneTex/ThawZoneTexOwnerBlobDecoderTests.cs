@@ -116,4 +116,29 @@ public sealed class ThawZoneTexOwnerBlobDecoderTests
             0,
             0);
     }
+
+    [Theory]
+    [InlineData(0x0000, 0)]
+    [InlineData(0x001F, 37)]
+    [InlineData(0x801F, 203)]
+    [InlineData(0x8000, 203)]
+    public void NativeRgba5551HonoursAlphaBitAndAemForDirectAndPalette(int pixel, int alpha)
+    {
+        const ulong texa = 37UL | (1UL << 15) | (203UL << 32);
+        var data = new byte[2];
+        BinaryPrimitives.WriteUInt16LittleEndian(data, (ushort)pixel);
+        var directEntry = CreateDirectColorEntry(Ps2TexPixelDecoder.PSMCT16, 2);
+        var direct = ThawZoneTexOwnerBlobDecoder.DecodeRecord(data, directEntry, 0, 0, 0, 0, texa);
+        var indexed = new byte[33];
+        data.CopyTo(indexed, 1);
+        var paletteEntry = new ThawZoneTexFile.ZoneTexHeaderEntry(1,
+            ((ulong)Ps2TexPixelDecoder.PSMT4 << 20) | ((ulong)Ps2TexPixelDecoder.PSMCT16 << 51),
+            1, 1, 32, 0);
+        var palette = ThawZoneTexOwnerBlobDecoder.DecodeRecord(indexed, paletteEntry, 0, 0, 0, 0, texa);
+
+        Assert.NotNull(direct?.Pixels);
+        Assert.NotNull(palette?.Pixels);
+        Assert.Equal((byte)alpha, direct.Pixels[3]);
+        Assert.Equal(direct.Pixels, palette.Pixels);
+    }
 }

@@ -24,6 +24,16 @@ internal static class MeshNativePreviewPreparation
         out string? unsupportedReason, CancellationToken cancellationToken)
     {
         unsupportedReason = null;
+        if (!skaterPngOnly && entry.IsLaterPs3Skin && !entry.IsLevelContent &&
+            MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } ps3Identity &&
+            P8Ps3SkinSceneAdapter.TryAdapt(document, ps3Identity, out var ps3Scene, out unsupportedReason, cancellationToken))
+        {
+            return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.FormatDisplay)
+            {
+                SourceDocument = document,
+                SharedScene = ps3Scene
+            };
+        }
         if ((entry.Thug2XbxPark is not null || entry.Thps4PcPark is not null || entry.PspRemixPark is not null) &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } parkIdentity)
         {

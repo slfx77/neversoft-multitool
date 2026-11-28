@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Video;
+using NeversoftMultitool.Core.Rendering;
 
 namespace NeversoftMultitool.CLI;
 
@@ -58,10 +59,25 @@ public static class MeshRenderCommand
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.azimuth.Help")
         };
-        var elevation = new Option<float>("--elevation")
+        var elevation = new Option<float?>("--elevation")
         {
-            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.elevation.Help"),
-            DefaultValueFactory = _ => 10
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.elevation.Help")
+        };
+        var eye = new Option<string?>(ViewPose.EyeOptionName)
+        {
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.eye.Help")
+        };
+        var target = new Option<string?>("--camera-target")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.target.Help")
+        };
+        var fov = new Option<float?>(ViewPose.FovOptionName)
+        {
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.fov.Help")
+        };
+        var cameraSize = new Option<string?>(ViewPose.SizeOptionName)
+        {
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.cameraSize.Help")
         };
         var preset = new Option<string?>("--preset")
         {
@@ -91,6 +107,10 @@ public static class MeshRenderCommand
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.time.Help")
         };
+        var worldzoneTime = new Option<string?>("--worldzone-time-of-day")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.worldzoneTime.Help")
+        };
         var command = new Command("mesh-render",
             CliHelp.Get("CLI.Help.MeshRenderCommand.Create.command.Help"));
         command.Arguments.Add(input);
@@ -101,6 +121,10 @@ public static class MeshRenderCommand
         command.Options.Add(size);
         command.Options.Add(azimuth);
         command.Options.Add(elevation);
+        command.Options.Add(eye);
+        command.Options.Add(target);
+        command.Options.Add(fov);
+        command.Options.Add(cameraSize);
         command.Options.Add(preset);
         command.Options.Add(texture);
         command.Options.Add(ddx);
@@ -108,12 +132,13 @@ public static class MeshRenderCommand
         command.Options.Add(animation);
         command.Options.Add(skater);
         command.Options.Add(time);
+        command.Options.Add(worldzoneTime);
         command.SetAction(async (parsed, token) =>
         {
             using var localization = CliHelp.Use(catalog);
             return await ExecuteAsync(new MeshRenderOptions(
                 parsed.GetValue(input)!, parsed.GetValue(destination), parsed.GetValue(size),
-                parsed.GetValue(azimuth), parsed.GetValue(elevation), parsed.GetValue(preset),
+                parsed.GetValue(azimuth), parsed.GetValue(elevation) ?? 10, parsed.GetValue(preset),
                 parsed.GetValue(texture), parsed.GetValue(ddx), parsed.GetValue(textures))
             {
                 EntryPath = parsed.GetValue(entry),
@@ -121,6 +146,12 @@ public static class MeshRenderCommand
                 IncludeLevelObjects = !parsed.GetValue(noLevelObjects),
                 SkaterId = parsed.GetValue(skater),
                 AnimationPath = parsed.GetValue(animation),
+                WorldzoneTime = parsed.GetValue(worldzoneTime),
+                CameraEye = parsed.GetValue(eye),
+                CameraTarget = parsed.GetValue(target),
+                CameraFov = parsed.GetValue(fov),
+                CameraSize = parsed.GetValue(cameraSize),
+                ExplicitElevation = parsed.GetValue(elevation).HasValue,
                 AnimationTimeSeconds = parsed.GetValue(time)
             }, render, output, token)
                 .ConfigureAwait(false);
@@ -133,7 +164,9 @@ public static class MeshRenderCommand
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (render is null)
+        var isWorldzone = options.LevelName == null && options.SkaterId == null &&
+            MeshTypeDetector.IsWorldzoneCandidate(options.EntryPath ?? options.Input);
+        if (render is null && !isWorldzone)
         {
             await output.WriteLineAsync(CliHelp.Format(CliHelp.Catalog,
                 "CLI.Console.MeshRender.NativeMeshRenderingRequiresTheWindows")).ConfigureAwait(false);
@@ -143,11 +176,22 @@ public static class MeshRenderCommand
         try
         {
             Validate(options);
-            await render(options, path =>
+            if (isWorldzone)
             {
-                published++;
-                output.WriteLine(CliHelp.Format(CliHelp.Catalog, "CLI.Console.MeshRender.Rendered", path));
-            }, cancellationToken).ConfigureAwait(false);
+                await ThawWorldzoneCaptureCommand.RenderAsync(options, Published, output, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                if (options.WorldzoneTime != null)
+                {
+                    throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneTimeOnly"));
+                }
+                if (options.HasCamera)
+                {
+                    throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneCameraOnly"));
+                }
+                await render!(options, Published, cancellationToken).ConfigureAwait(false);
+            }
             await output.WriteLineAsync(CliHelp.Format(CliHelp.Catalog,
                 "CLI.Console.MeshRender.DonePNGImageSRendered",
                 published)).ConfigureAwait(false);
@@ -183,6 +227,12 @@ public static class MeshRenderCommand
                 failure.Message))
                 .ConfigureAwait(false);
             return 1;
+        }
+
+        void Published(string path)
+        {
+            published++;
+            output.WriteLine(CliHelp.Format(CliHelp.Catalog, "CLI.Console.MeshRender.Rendered", path));
         }
     }
 
@@ -230,6 +280,7 @@ public static class MeshRenderCommand
             hasInstallRoster = SkaterMeshCommand.FindPlayStationRoster(options.Input) is not null ||
                 Thps4Ps2ShopCatalog.FindSourcePath(options.Input) is not null ||
                 Thps4PcSkaterCatalog.FindProfilePath(options.Input) is not null ||
+                ThawXenSkaterCatalog.FindProfilePath(options.Input) is not null ||
                 Thug2XbxSkaterCatalog.Read(options.Input) is not null;
             if (hasInstallRoster && (options.EntryPath is not null || options.AnimationPath is not null))
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.PsxSkaterOwnsPose"), nameof(options));
@@ -297,6 +348,13 @@ internal sealed record MeshRenderOptions(string Input, string? Output, int Size,
     internal string? SkaterId { get; init; }
     internal string? AnimationPath { get; init; }
     internal float? AnimationTimeSeconds { get; init; }
+    internal string? WorldzoneTime { get; init; }
+    internal string? CameraEye { get; init; }
+    internal string? CameraTarget { get; init; }
+    internal float? CameraFov { get; init; }
+    internal string? CameraSize { get; init; }
+    internal bool ExplicitElevation { get; init; }
+    internal bool HasCamera => CameraEye != null || CameraTarget != null || CameraFov.HasValue || CameraSize != null;
     internal bool ObjectReview => string.Equals(Preset, "object-review", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Scopes a GBA park's table-index filename to the selected cartridge.</summary>

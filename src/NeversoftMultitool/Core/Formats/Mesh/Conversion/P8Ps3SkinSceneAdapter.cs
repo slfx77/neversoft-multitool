@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: 0BSD
+using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using Slfx77.Multitool.Core.Models;
+using SharedDocument = Slfx77.Multitool.Core.Models.ModelDocument;
+
+namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
+
+/// <summary>Snapshots the existing Project 8 PS3 diffuse projection for static model inspection.</summary>
+/// <remarks>This copies the prepared geometry and original diffuse images, not the original console shader.
+/// Normal/specular programs remain in the retained source document. Explicit rigs and actions keep their existing
+/// preparation route; this adapter never replaces a requested pose with unbound geometry.</remarks>
+internal static class P8Ps3SkinSceneAdapter
+{
+    internal const string SourceFormat = "Project 8 PS3 diffuse preview";
+
+    /// <summary>Copies an exact parsed PS3 skin's prepared static scene without any source/provider reads.</summary>
+    /// <param name="document">The source-qualified model, already populated by the normal model parser.</param>
+    /// <param name="sourceIdentity">The retained loose path or exact archive occurrence identity.</param>
+    /// <param name="scene">An independent complete snapshot, or null on capability refusal.</param>
+    /// <param name="reason">The concise capability refusal.</param>
+    /// <param name="token">Cancels before publication and during bounded geometry copying.</param>
+    /// <returns>Whether the entire static diffuse projection is represented.</returns>
+    /// <exception cref="ArgumentNullException">The document is null.</exception>
+    /// <exception cref="ArgumentException">The source identity is empty.</exception>
+    /// <exception cref="InvalidDataException">The prepared graph or attribute domains are invalid.</exception>
+    /// <exception cref="OperationCanceledException">Preparation is canceled.</exception>
+    internal static bool TryAdapt(ModelDocument document, string sourceIdentity,
+        [NotNullWhen(true)] out SharedDocument? scene, out string? reason, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceIdentity);
+        token.ThrowIfCancellationRequested();
+        scene = null;
+        reason = Admit(document, token);
+        if (reason is not null)
+        {
+            return false;
+        }
+
+        var (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, true, token);
+        var materials = new List<SceneMaterial>(document.Materials.Count);
+        foreach (var material in document.Materials)
+        {
+            token.ThrowIfCancellationRequested();
+            SceneTextureBinding? binding = material.TextureIndex is { } image ? new SceneTextureBinding(image, image) : null;
+            materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding,
+                NeutralSceneCopy.Alpha(material.AlphaMode), material.AlphaCutoff, material.DoubleSided, material.Unlit)
+            { LightingModel = SceneLightingModel.MetallicRoughness });
+        }
+        var meshes = new List<SceneMesh>(document.Meshes.Count);
+        foreach (var mesh in document.Meshes)
+        {
+            token.ThrowIfCancellationRequested();
+            var primitives = new List<ScenePrimitive>(mesh.Primitives.Count);
+            foreach (var primitive in mesh.Primitives)
+            {
+                token.ThrowIfCancellationRequested();
+                primitives.Add(new ScenePrimitive(primitive.Name,
+                    NeutralSceneCopy.Vertices(primitive, primitives.Count, null, token), primitive.Indices,
+                    primitive.MaterialIndex, additionalTextureCoordinates: primitive.SecondaryTexCoords is { } uv
+                        ? [new SceneTextureCoordinates(uv, token)] : null));
+            }
+            meshes.Add(new SceneMesh(mesh.Name, primitives));
+        }
+        var nodes = document.Nodes.Select(static node =>
+            new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex)).ToArray();
+        var result = new SharedDocument(SourceFormat, document.Name, NeutralSceneCopy.Scenes(document),
+            nodes, meshes, materials, images, samplers, sourceIdentity: sourceIdentity);
+        SceneValidation.Validate(result, token);
+        scene = result;
+        return true;
+    }
+
+    private static string? Admit(ModelDocument document, CancellationToken token)
+    {
+        if (document.SourceKind != ModelSourceKind.XbxScene || document.NativeSource is not
+            XbxSceneNativeSource { Scene.NativeSkinProfile: XbxNativeSkinProfile.LaterPs3 } source)
+        {
+            return "An exact Project 8 PS3 skin source is required.";
+        }
+        if (document.Skeletons.Count != 0 || document.Animations.Count != 0)
+        {
+            return "Explicit PS3 rigs and animation retain the existing model preview.";
+        }
+        if (document.Meshes.Count == 0 || document.Nodes.Count == 0 || document.NativeMetadata.Count != 0 ||
+            document.PerspectiveCameras.Count != 0 || document.VisibilityGroups.Count != 0 ||
+            document.Materials.Count != source.Scene.Materials.Length)
+        {
+            return "A complete static PS3 diffuse model is required.";
+        }
+        if (document.Nodes.Any(static node => node.NativeMetadata.Count != 0))
+        {
+            return "Additional model-node behavior retains the existing preview.";
+        }
+        foreach (var mesh in document.Meshes)
+        {
+            token.ThrowIfCancellationRequested();
+            if (mesh.NativeMetadata.Count != 0 || mesh.Primitives.Count == 0)
+            {
+                return "Additional mesh behavior retains the existing preview.";
+            }
+            foreach (var primitive in mesh.Primitives)
+            {
+                token.ThrowIfCancellationRequested();
+                if (primitive.Topology != ModelPrimitiveTopology.Triangles || primitive.Indices.Length == 0 ||
+                    primitive.Skin is not null || primitive.MorphTargets is { Count: > 0 } || primitive.NativeMetadata.Count != 0)
+                {
+                    return "Rigged or animated PS3 draws retain the existing model preview.";
+                }
+                if ((uint)primitive.MaterialIndex >= (uint)document.Materials.Count)
+                {
+                    return "A PS3 draw has no prepared diffuse material.";
+                }
+                var material = document.Materials[primitive.MaterialIndex];
+                var native = source.Scene.Materials[primitive.MaterialIndex];
+                if (native.NextGenPs3?.DiffuseTextureIndex is null || native.Passes is not [var pass] ||
+                    pass.TextureChecksum == 0 || material.NativeMetadata.Count != 0 ||
+                    material.TextureIndex is not { } image || (uint)image >= (uint)document.Textures.Count ||
+                    document.Textures[image].NativeChecksum != pass.TextureChecksum ||
+                    document.Textures[image].PngBytes is not { Length: > 0 } ||
+                    document.Textures[image].NativePspMipLevels is not null)
+                {
+                    return "A PS3 draw requires its resolved original diffuse image.";
+                }
+                foreach (var vertex in primitive.Vertices)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (vertex.PsxPacketColor is not null || vertex.PsxDynamicLighting is not null ||
+                        vertex.PsxUntexturedBlendRate is not null || vertex.PsxPrimitiveFlags != Vector3.Zero ||
+                        vertex.TextureWibble is not null || vertex.ColourPulseChannel != 0)
+                    {
+                        return "Additional per-corner behavior retains the existing model preview.";
+                    }
+                }
+            }
+        }
+        return null;
+    }
+}

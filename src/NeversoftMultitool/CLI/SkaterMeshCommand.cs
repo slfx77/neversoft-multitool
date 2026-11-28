@@ -84,6 +84,29 @@ internal static class SkaterMeshCommand
             {
                 return 0;
             }
+            else if (ThawXenSkaterCatalog.Find(profile, token) is { } wasteland)
+            {
+                if (id is null)
+                {
+                    foreach (var entry in wasteland.Entries)
+                    {
+                        invocation.Output.WriteLine($"{entry.Id}\t{entry.DisplayName}");
+                    }
+                    return 0;
+                }
+                var actor = wasteland.FindEntry(id)
+                    ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", id));
+                var source = new FileSystemAssetSource(wasteland.ProfilePath);
+                Write(new MeshImportRequest
+                {
+                    Source = source,
+                    FileName = source.EntryName,
+                    OutputStem = actor.Id,
+                    SourceKind = ModelSourceKind.XbxScene,
+                    ThawXenSkater = actor,
+                    CancellationToken = token
+                });
+            }
             else if (Thps4PcSkaterCatalog.Find(profile, token) is { } windows)
             {
                 if (windows.Entries.Count == 0)
@@ -141,7 +164,8 @@ internal static class SkaterMeshCommand
 
         void Write(MeshImportRequest request)
         {
-            var stem = request.Thps4Ps2Skater?.Entry.Id ?? request.Thps4PcSkater?.Id ?? request.Thug2Skater?.Profile.Id;
+            var stem = request.Thps4Ps2Skater?.Entry.Id ?? request.Thps4PcSkater?.Id
+                ?? request.Thug2Skater?.Profile.Id ?? request.ThawXenSkater?.Id;
             MeshExportCliOptions.ExportRequest(request, destination, selected, blender, token, exportStem: stem,
                 onPublished: result =>
                 {
