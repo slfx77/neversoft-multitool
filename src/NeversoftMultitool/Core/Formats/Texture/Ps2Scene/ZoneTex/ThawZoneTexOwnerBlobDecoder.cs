@@ -235,7 +235,8 @@ internal static class ThawZoneTexOwnerBlobDecoder
         int baseA,
         int baseB,
         int dmaChainStart,
-        ulong? nativeTexa = null)
+        ulong? nativeTexa = null,
+        int nativeMipLevel = 0)
     {
         var tex0 = entry.Tex0;
         var psm = (uint)((tex0 >> 20) & 0x3F);
@@ -336,9 +337,12 @@ internal static class ThawZoneTexOwnerBlobDecoder
         // of which path produced the index buffer.
         const int psmt8PageWidth = 128;
         const int psmt8PageHeight = 64;
-        var psmt8NeedsLinear = psm == Ps2TexPixelDecoder.PSMT8
-                               && tw < psmt8PageWidth
-                               && th > psmt8PageHeight;
+        var psmt8NeedsLinear = tw < psmt8PageWidth && th > psmt8PageHeight;
+        if (psm == Ps2TexPixelDecoder.PSMT8 && nativeTexa.HasValue)
+        {
+            psmt8NeedsLinear = ThawZoneTexPsmt8Transfer.ReadDirect(fileData, headerBase, baseA, entry,
+                nativeMipLevel, tw, th) ?? (psmt8NeedsLinear || !Ps2TexSwizzle.CanConv8To32(tw, th));
+        }
         var indexBytes = psm switch
         {
             Ps2TexPixelDecoder.PSMT4 => Ps2TexSwizzle.UnswizzlePsmt4(pixelBytes, tw, th),

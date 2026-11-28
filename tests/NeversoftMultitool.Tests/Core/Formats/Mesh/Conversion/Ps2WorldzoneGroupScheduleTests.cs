@@ -74,10 +74,17 @@ public sealed class Ps2WorldzoneGroupScheduleTests(TestPaths paths)
         Assert.Null(Read(0));
         Assert.Null(Read(3));
         Assert.Null(ZoneTextureGroup.Read(data[..^1], header, 2, 2, 3, "owner", 1));
-        // A bad sibling primary disqualifies even a valid requested slot.
-        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(second + 12), 1);
+        // Retail slot 17 is flagged at a different priority from the facade's plain cohort.
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(second + 12), 4);
+        Assert.Equal(new ZoneTextureGroup(3, "owner", 1, 25), Read(1));
+        Assert.Null(Read(2));
+        // A flagged equal-priority sibling can regroup the requested primary, so refuse both.
+        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(second + 4), 25);
         Assert.Null(Read(1));
+        Assert.Null(Read(2));
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(second + 12), 0);
+        Assert.Equal(new ZoneTextureGroup(3, "owner", 1, 25), Read(1));
+        // Invalid priorities and ranges remain owner-wide structural failures.
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(second + 4), float.NaN);
         Assert.Null(Read(1));
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(second + 4), 0);
@@ -187,17 +194,18 @@ public sealed class Ps2WorldzoneGroupScheduleTests(TestPaths paths)
 
     private static (uint TypeHash, ArchiveEntry Entry) Entry(uint type, long offset, uint key, uint parent = 0,
         bool companion = false) => (type, new ArchiveEntry
-    {
-        Offset = offset,
-        Size = 16,
-        PakTypeHash = type,
-        PakAssetChecksum = key,
-        PakParentChecksum = parent,
-        InCompanion = companion
-    });
+        {
+            Offset = offset,
+            Size = 16,
+            PakTypeHash = type,
+            PakAssetChecksum = key,
+            PakParentChecksum = parent,
+            InCompanion = companion
+        });
 
     private static Ps2WorldzonePreparedDraw Draw(int ordinal, ZoneTextureGroup? group) =>
         new(new Ps2WorldzoneDrawId("mdl", ordinal, "world", 0), ordinal, 0, default, default, Matrix4x4.Identity,
             new Ps2GsRenderMetadata(null, null, null, null, null, null, null, null, null, null),
-            default, null, 0, 0, default, null) { SubmissionGroup = group };
+            default, null, 0, 0, default, null)
+        { SubmissionGroup = group };
 }
