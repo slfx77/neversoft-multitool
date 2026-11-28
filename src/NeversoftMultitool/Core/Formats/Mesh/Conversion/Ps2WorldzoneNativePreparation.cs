@@ -101,7 +101,8 @@ internal sealed class Ps2WorldzoneNativePreparation(
     /// <remarks>No texture histogram, synthetic mask, geometry quarantine or export seating rule is applied.</remarks>
     internal void Append(Ps2GeomScene scene, string mdlName,
         List<(Vector3 Position, Quaternion Rotation)> placements, Func<Ps2GeomLeaf, string?> exclusion,
-        Func<ulong, uint, Ps2GeomTextureResolution>? resolveTexture, string space, long? physicalMdlOffset = null)
+        Func<ulong, uint, Ps2GeomTextureResolution>? resolveTexture, string space, long? physicalMdlOffset = null,
+        Func<Ps2GeomLeaf, uint?>? sectorColour = null)
     {
         CancellationToken.ThrowIfCancellationRequested();
         List<(Vector3 Position, Quaternion Rotation)> instances = placements.Count == 0
@@ -126,6 +127,7 @@ internal sealed class Ps2WorldzoneNativePreparation(
             var state = SourceState(leaf, resolution.Checksum);
             var texture = textures?.ResolveNativeTexture(resolution, state.Texa);
             var group = owner is { } offset ? textures?.ResolveNativeGroup(offset, leaf.GroupChecksum) : null;
+            var activeColour = sectorColour?.Invoke(leaf);
             for (var placement = 0; placement < instances.Count; placement++)
             {
                 CancellationToken.ThrowIfCancellationRequested();
@@ -137,7 +139,7 @@ internal sealed class Ps2WorldzoneNativePreparation(
                     Ps2GeomRenderSemantics.GetWorldzoneRenderOrderKey(leaf), vertices, indices, transform,
                     state, resolution, texture, leaf.Colour, leaf.Flags, leaf.BoundingSphere,
                     leaf.BillboardDescriptor)
-                { SubmissionGroup = group });
+                { SubmissionGroup = group, SectorColour = activeColour });
             }
         }
     }

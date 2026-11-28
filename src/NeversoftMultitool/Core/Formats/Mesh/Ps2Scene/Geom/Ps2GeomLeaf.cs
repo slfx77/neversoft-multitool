@@ -12,6 +12,13 @@ public sealed class Ps2GeomLeaf
     /// <summary>Observed/inherited GS source state; absent values are not fabricated runtime defaults.</summary>
     internal Ps2GeomGsContext SourceGsContext { get; init; }
 
+    // Set even when the level tree could not establish a sector. Other model formats retain their own name rules.
+    internal Ps2GeomSectorColour.Leaf? LevelNode { get; init; }
+
+    /// <summary>Checksum of the reachable scene OBJECT that owns this static level leaf, independent of its VU program.</summary>
+    internal uint? SectorChecksum => LevelNode?.SectorColour?.Sector;
+    internal uint ActivationChecksum => LevelNode.HasValue ? SectorChecksum.GetValueOrDefault() : Checksum;
+
     /// <summary>Independent VIF strip starts when a compatibility leaf combines multiple batches.</summary>
     internal int[] SourceBatchStarts { get; init; } = [];
     public uint Checksum { get; init; }

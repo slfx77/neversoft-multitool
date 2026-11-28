@@ -84,7 +84,8 @@ public sealed class ThawWorldzoneSkyBackdropTests
         var view = camera.CreateView(1);
         var shader = new ThawWorldzoneFragment(0, 0, 0, 0, 0x50000, 0, false, true, null);
         var token = TestContext.Current.CancellationToken;
-        camera.Draw(frame, draw, view.GetPlacement(draw), Vector4.One, 1, shader, null, true, token);
+        camera.Draw(frame, draw, view.GetPlacement(draw), Ps2WorldzoneVertexColour.FromSector(NeutralTint),
+            1, shader, null, true, token);
         Assert.Equal(new byte[] { 80, 120, 160, 255 }, Center(frame));
 
         // A literal framebuffer Z probe independently discriminates 15 from 16;
@@ -141,6 +142,27 @@ public sealed class ThawWorldzoneSkyBackdropTests
         var scene = Scene([sky with { Vertices = vertices }], 0x80808040);
         // The endpoints 1.5 and 2.5 become 1 and 2 before the centre sample.
         Assert.Equal(new byte[] { 1, 128, 128, 255 }, Center(Render(scene, Camera(Vector3.Zero))));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WorldSectorReplacesNodeTintAndTruncatesBeforeInterpolation(bool perspective)
+    {
+        var quad = Quad(64, Vector4.Zero);
+        var vertices = quad.Vertices.ToArray();
+        for (var i = 0; i < vertices.Length; i++)
+        {
+            var p = vertices[i].Position;
+            vertices[i] = Vertex(p, Vector2.Zero, new Vector4(p.X < 0 ? 3 : 5, 250, 60, 88));
+        }
+        var world = quad with { Vertices = vertices, NodeFlags = 16, NodeColour = 0, SectorColour = 0x0010FF40 };
+        var scene = new Ps2WorldzonePreparedScene("zone", WorldzoneTimeOfDay.Day, 1, [world]);
+        var camera = perspective ? Camera(Vector3.Zero) : null;
+        var frame = ThawWorldzoneRasterizer.Render(scene, Size, -90, 0, TestContext.Current.CancellationToken, camera);
+        // The red endpoints 1.5 and 2.5 truncate before interpolation. Green saturates; blue truncates to 7.
+        Assert.Equal(new byte[] { 1, 255, 7, 255 }, Center(frame));
+        Assert.Equal(88f, Ps2WorldzoneVertexColour.FromSector(0x0010FF40).Apply(new Vector4(3, 250, 60, 88)).W);
     }
 
     private static ThawWorldzonePerspective Camera(Vector3 eye, float near = 1) =>

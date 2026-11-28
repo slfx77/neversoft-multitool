@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.GsDump;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 
 namespace NeversoftMultitool.Core.Rendering;
 
@@ -63,9 +64,10 @@ internal static class ThawWorldzoneRasterizer
                     ((state.Zbuf ?? 0) & (1UL << 32)) == 0, texture);
                 var placement = view.GetPlacement(draw);
                 var vertices = draw.Vertices.Span;
-                // Setting the sky sector colour replaces the node colour in the retail traversal.
-                var colour = skyColour ?? ((draw.NodeFlags & 16) != 0 ? draw.NodeColour : 0x80808080u);
-                var tint = GetNodeTint(colour, draw.Billboard is { HasRetailDispatch: true });
+                var tint = (skyColour ?? draw.SectorColour) is { } rgb
+                    ? Ps2WorldzoneVertexColour.FromSector(rgb)
+                    : Ps2WorldzoneVertexColour.FromNode((draw.NodeFlags & 16) != 0 ? draw.NodeColour : 0x80808080u,
+                        draw.Billboard is { HasRetailDispatch: true });
                 if (camera != null)
                 {
                     camera.Draw(frame, draw, placement, tint, view.CoordinateScale, shader, texture, gouraud, token);
@@ -75,7 +77,7 @@ internal static class ThawWorldzoneRasterizer
                 for (var i = 0; i < vertices.Length; i++)
                 {
                     var vertex = view.Project(placement.Position(vertices[i], i), vertices[i]);
-                    projected[i] = vertex with { Color = Vector4.Min(vertex.Color * tint, new Vector4(255)) };
+                    projected[i] = vertex with { Color = tint.Apply(vertex.Color) };
                 }
                 var indices = draw.Indices.Span;
                 for (var i = 0; i < indices.Length; i += 3)
@@ -93,13 +95,6 @@ internal static class ThawWorldzoneRasterizer
                 ArrayPool<ThawRasterVertex>.Shared.Return(scratch);
             }
         }
-    }
-
-    internal static Vector4 GetNodeTint(uint colour, bool retailBillboard)
-    {
-        // The retail billboard colour program stores SQ.xyz into RGBAQ, preserving the vertex alpha.
-        return new Vector4((byte)colour, (byte)(colour >> 8), (byte)(colour >> 16),
-            retailBillboard ? 128 : (byte)(colour >> 24)) / 128f;
     }
 }
 

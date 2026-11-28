@@ -9,7 +9,7 @@ using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Reads one named original script from the selected WorldZone's split THAW PS2 game package.</summary>
+/// <summary>Reads named original scripts from the selected WorldZone's split THAW PS2 game package.</summary>
 internal static class Ps2WorldzoneGameScripts
 {
     private const string Package = "pak/qb.pak.ps2";
@@ -17,10 +17,24 @@ internal static class Ps2WorldzoneGameScripts
     private static readonly uint ScriptType = QbChecksum.HashLower(".qb");
 
     internal static QbFile? TryRead(AssetSource worldzone, string memberPath, CancellationToken token)
+        => Read(worldzone, null, memberPath, null, token)?.First;
+
+    /// <summary>Shares one package listing and retained PAB across both reads. Zone bytes belong to the selected source.</summary>
+    internal static (QbFile First, QbFile Second)? TryReadPair(AssetSource worldzone, byte[] zoneBytes,
+        string firstPath, string secondPath, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(zoneBytes);
+        var pair = Read(worldzone, zoneBytes, firstPath, secondPath, token);
+        return pair is { } found && found.Second is { } second ? (found.First, second) : null;
+    }
+
+    private static (QbFile First, QbFile? Second)? Read(AssetSource worldzone, byte[]? zoneBytes, string memberPath,
+        string? otherPath, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var path = AssetSource.NormalizeRelativeCompanionPath(memberPath);
-        if (path is null || !path.EndsWith(".qb.ps2", StringComparison.OrdinalIgnoreCase))
+        var path = Normalize(memberPath);
+        var other = otherPath is null ? null : Normalize(otherPath);
+        if (path is null || otherPath is not null && other is null)
         {
             return null;
         }
@@ -28,7 +42,7 @@ internal static class Ps2WorldzoneGameScripts
         {
             var install = Ps2WorldzoneInstall.FromZone(worldzone, token);
             if (install?.Find(Package, token) is not { } package || install.Find(Companion, token) is not { } companion ||
-                !IsWorldzone(worldzone, token))
+                !(zoneBytes is null ? IsWorldzone(worldzone, token) : Ps2WorldzoneDetection.IsWorldzonePak(zoneBytes)))
             {
                 return null;
             }
@@ -36,25 +50,18 @@ internal static class Ps2WorldzoneGameScripts
             using var secondary = companion.OpenRead(token);
             using var prepared = new PakArchivePreparation(primary, package.EntryName);
             prepared.Initialize(token);
-            if (!prepared.IsArchive || Find(prepared, path, token) is not { } script)
+            if (!prepared.IsArchive)
             {
                 return null;
             }
+            var entries = PakArchive.GetTypedEntries(prepared, hasPab: true);
             var pab = prepared.GetCompanion(secondary, token);
-            if (!PakArchive.TryResolveEntryData(script, prepared.Data, pab, out var data, out var position))
+            var first = ReadMember(prepared.Data, pab, entries, path, token);
+            if (first is null)
             {
                 return null;
             }
-            using var payload = new BorrowedReadOnlyRangeStream(data.GetPayloadStream(), position, script.Size, token);
-            var header = new byte[28];
-            payload.ReadExactly(header);
-            if (!QbSectionParser.IsSectionedQb(header) ||
-                BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4)) != payload.Length)
-            {
-                return null;
-            }
-            payload.Position = 0;
-            return QbFile.Parse(payload, script.FullName, token);
+            return (first, other is null ? null : ReadMember(prepared.Data, pab, entries, other, token));
         }
         catch (Exception error) when (error is (IOException or InvalidDataException or UnauthorizedAccessException
                    or ArgumentException or OverflowException or NotSupportedException or IndexOutOfRangeException) &&
@@ -65,6 +72,10 @@ internal static class Ps2WorldzoneGameScripts
         }
     }
 
+    private static string? Normalize(string path) =>
+        AssetSource.NormalizeRelativeCompanionPath(path) is { } relative &&
+        relative.EndsWith(".qb.ps2", StringComparison.OrdinalIgnoreCase) ? relative : null;
+
     private static bool IsWorldzone(AssetSource source, CancellationToken token)
     {
         using var input = source.OpenRead(token);
@@ -74,11 +85,30 @@ internal static class Ps2WorldzoneGameScripts
         return prepared.IsArchive && Ps2WorldzoneDetection.HasWorldzoneEntries(PakArchive.GetTypedEntries(prepared));
     }
 
-    private static ArchiveEntry? Find(PakArchivePreparation package, string path, CancellationToken token)
+    private static QbFile? ReadMember(PakArchiveData pak, PakArchiveData? pab,
+        List<(uint TypeHash, ArchiveEntry Entry)> entries, string path, CancellationToken token)
+    {
+        if (Find(entries, path, token) is not { } script ||
+            !PakArchive.TryResolveEntryData(script, pak, pab, out var data, out var position))
+        {
+            return null;
+        }
+        using var payload = new BorrowedReadOnlyRangeStream(data.GetPayloadStream(), position, script.Size, token);
+        var header = new byte[28];
+        payload.ReadExactly(header);
+        if (!QbSectionParser.IsSectionedQb(header) || BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4)) != payload.Length)
+        {
+            return null;
+        }
+        payload.Position = 0;
+        return QbFile.Parse(payload, script.FullName, token);
+    }
+
+    private static ArchiveEntry? Find(List<(uint TypeHash, ArchiveEntry Entry)> entries, string path, CancellationToken token)
     {
         var key = QbChecksum.HashLower(path.Replace('/', '\\'));
         ArchiveEntry? found = null;
-        foreach (var (type, entry) in PakArchive.GetTypedEntries(package, hasPab: true))
+        foreach (var (type, entry) in entries)
         {
             token.ThrowIfCancellationRequested();
             var samePath = entry.FullName.Equals(path, StringComparison.OrdinalIgnoreCase);
