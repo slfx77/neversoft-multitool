@@ -59,12 +59,14 @@ public sealed class QbPs3WideStringTests(TestPaths paths)
     public void InlineStructCannotUseFollowingOpcodesAsItsStringTerminator()
     {
         var body = InlineString();
-        var tokens = QbFile.TokenizeScriptBody(body, true, true, ps3WideStrings: true);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var tokens = QbFile.TokenizeScriptBody(body, true, true, ps3WideStrings: true, cancellationToken);
         Assert.Equal("X", Assert.Single(tokens, token => token.Type == QbTokenType.String).StringValue);
         Assert.Equal(QbTokenType.KeywordEndScript, tokens[^1].Type);
 
         BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(1), 26);
-        Assert.Throws<InvalidDataException>(() => QbFile.TokenizeScriptBody(body, true, true, ps3WideStrings: true));
+        Assert.Throws<InvalidDataException>(() =>
+            QbFile.TokenizeScriptBody(body, true, true, ps3WideStrings: true, cancellationToken));
     }
 
     [Fact]
