@@ -24,12 +24,13 @@ internal static class ActorThumbnailExport
         // A selected disc or package is the sole roster source, even if a loose copy is beside it.
         var selectedFile = File.Exists(install);
         var wasteland = ThawXenSkaterCatalog.Find(install, token);
+        var project8 = P8Ps3SkaterCatalog.Find(install, token);
         var underground = Thug2XbxSkaterCatalog.Read(install, token);
         var ps2Shop = Thps4Ps2ShopCatalog.FindSourcePath(install);
         var remixData = PspRemixSkaterPortraits.FindData(install);
         var remixDisc = PspRemixParkPaths.FindDisc(install);
         var selectedProfile = selectedFile
-            ? wasteland?.ProfilePath ?? underground?.PhysicalSource ?? ps2Shop ?? Thps3SkaterInstall.FindRosterPath(install)
+            ? project8?.ProfilePath ?? wasteland?.ProfilePath ?? underground?.PhysicalSource ?? ps2Shop ?? Thps3SkaterInstall.FindRosterPath(install)
                 ?? remixDisc ?? (remixData is null ? null : install)
             : null;
         if (selectedFile && selectedProfile is null)
@@ -53,6 +54,10 @@ internal static class ActorThumbnailExport
             RemixPortraits(remixData, remixDisc, owner, token) is { Count: > 0 } portraits)
         {
             rows = portraits;
+        }
+        else if (project8 is not null)
+        {
+            rows = project8.Entries.Select(actor => P8Ps3SkaterRows.Create(project8, actor, folderPath)).ToList();
         }
         else if (wasteland is not null)
         {
@@ -141,6 +146,7 @@ internal static class ActorThumbnailExport
         var profiles = new List<Thps3SkaterRows.Candidate>();
         var undergroundSources = new List<string>();
         var wastelandSources = new List<string>();
+        var project8Sources = new List<string>();
         var cartridges = new List<string>();
         var playstation = new Dictionary<string, AssetSource>(folder.PathComparer);
         var discs = new List<string>();
@@ -152,6 +158,10 @@ internal static class ActorThumbnailExport
             if (name.Equals("qb.pak.xen", StringComparison.OrdinalIgnoreCase))
             {
                 wastelandSources.Add(path);
+            }
+            if (name.Equals("qb.pak.ps3", StringComparison.OrdinalIgnoreCase))
+            {
+                project8Sources.Add(path);
             }
             if (Thug2XbxSkaterRows.IsPackage(path) || Thug2XbxSkaterRows.IsLooseProfile(path, name))
             {
@@ -216,6 +226,7 @@ internal static class ActorThumbnailExport
         rows.AddRange(Thug2XbxSkaterRows.Scan(undergroundSources, install, token));
         rows.AddRange(PspRemixSkaterRows.Scan(undergroundSources, token));
         rows.AddRange(ThawXenSkaterRows.Scan(wastelandSources, install, token));
+        rows.AddRange(P8Ps3SkaterRows.Scan(project8Sources, install, token));
         rows.AddRange(Thps3SkaterRows.ScanFolder(profiles, install, owner, token));
         if (rosterRoots.Count > 0)
             ThpsPsxSkaterRows.AddFolder(install, laterPsxExecutables, new ThpsPsxInstallDiscs(owner, token), rows, token);

@@ -4,11 +4,17 @@
 
 Opening a Project 8 PS3 skin uses its matching geometry and texture files. For Tony, keep `pro_hawk.skin.ps3`, `pro_hawk.skiv.ps3`, `pro_hawk.tex.ps3` and `pro_hawk.tvx.ps3` together. Use `mesh pro_hawk.skin.ps3 --format blend -o out` for a static Blender model. The ordinary mesh and skinned-animation exports use the diffuse texture and color declared by each supported skin shader. The original normal maps, specular response and character customization layers still need shader support.
 
-The PS3 `models.qb` entry for `Pro_Hawk` names `PedM_Idle00_xx` as its default animation and `human` as its animation skeleton. From the extracted `PS3_GAME/USRDIR/DATA` folder, export Tony in that pose with the following command. Choose `--format glb` for a direct glTF export.
+Use the PS3 install folder or its `DATA/PAK/qb.pak.ps3` to list 17 supported fixed outfits from the 32 original profile records. These include the twelve standard pros, Travis Barker, Christian Hosoi, Kevin Staab, Officer Dick and Jason Lee. For Tony, his profile selects the outfit and the `Pro_Hawk` model record supplies the `PedM_Idle00_xx` standing action. These are character models. Project 8 defines boards separately.
 
 ```powershell
-NeversoftMultitool ska PAK/perm_anims.pak/PedM_Idle00_xx.ska.ps3 --skin MODELS/SKATER_PRO/pro_hawk.skin.ps3 --ske ZONES/global.pak/0059B561.ske.ps3 --animation-ske ZONES/global.pak/human.ske.ps3 --format blend -o out
+NeversoftMultitool mesh skater "<PS3 install>"
+NeversoftMultitool mesh skater "<PS3 install>" hawk --format blend -o out
+NeversoftMultitool mesh skater "<PS3 install>" hawk --format glb -o out
+NeversoftMultitool mesh-render "<PS3 install>" --skater hawk -o previews
+NeversoftMultitool generate-actor-thumbnails "<PS3 install>" -o portraits
 ```
+
+The last two commands render PNGs on Windows. The portrait command produced all 17 portraits from the retail install. Both model exports read the original skater through NMT’s internal model document. Blender reopened Tony with 101 bones, his standing action and six distinct packed source textures connected to materials. The Ubuntu GLB export retained the same rig, action, six images and 7,828 triangles.
 
 American Wasteland on Xbox 360 selects `pro_Hawk` and `Pro_hawk_Head` for playable Tony. The skateshop script uses `Pro_Idle01` as one of its standing poses. The separate `skater_hawk` on the same disc carries the Underground 2 outfit. Its 3,463 triangle surfaces and all 20 texture IDs match the original Xbox Underground 2 model. A search of the shipped QB and SQB scripts found references to the playable body and head and none to `skater_hawk`. Its use outside those scripts is unconfirmed.
 
@@ -28,7 +34,7 @@ The Windows PNG preview, Blender export and GLB export use the terrain’s origi
 
 ## American Wasteland PS2 Santa Monica pier
 
-The native WorldZone preview renders the pier deck selected by the original career startup flags. It now uses the PS2 single-sided triangle rule for supported static geometry in both perspective and fitted views. This fixes the dotted band across the solid wall at the pier. The direct Blender export includes the deck and uses Blender materials.
+The native WorldZone preview renders the pier deck selected by the original career startup flags. It now uses the PS2 single-sided triangle rule for supported static geometry in both perspective and fitted views. This fixes the dotted band across the solid wall at the pier. The WorldZone PNG command uses the CPU rasterizer on Windows and Linux. Its result is independent of the Direct3D feature level. The direct Blender export includes the deck and uses Blender materials.
 
 To reproduce the pier view, run this command from the game’s `DATAP/worlds/worldzones/z_sm` directory.
 
@@ -268,7 +274,7 @@ On Windows, use `mesh-render "<install>/SKATE3.WAD" --skater hawk -o "<output>"`
 
 ## Generating skater portraits
 
-The Windows CLI writes the Models gallery's skater portraits as individual PNGs. Pass an install folder and an output directory. On PlayStation, the verified retail rosters include THPS1 (12 portraits), US THPS2 (16), US THPS3 (15) and US THPS4 (15). All four can render the roster from the original executable, WAD and HED. The THPS3 PlayStation 2 roster has 21 skaters. On Game Boy Advance, the rosters include THPS2 (15), THPS3 (16), THPS4 (18), Underground (17), Underground 2 (10), American Sk8land (8) and Downhill Jam (24).
+The Windows CLI writes the Models gallery's skater portraits as individual PNGs. Pass an install folder and an output directory. On PlayStation, the verified retail rosters include THPS1 (12 portraits), US THPS2 (16), US THPS3 (15) and US THPS4 (15). All four can render the roster from the original executable, WAD and HED. The THPS3 PlayStation 2 roster has 21 skaters. On Project 8 for PlayStation 3, the command resolves 17 skaters from the install or its original `DATA/PAK/qb.pak.ps3`. On Game Boy Advance, the rosters include THPS2 (15), THPS3 (16), THPS4 (18), Underground (17), Underground 2 (10), American Sk8land (8) and Downhill Jam (24).
 
 ```
 NeversoftMultitool generate-actor-thumbnails "C:\Games\THPS3" -o "C:\Portraits\THPS3"

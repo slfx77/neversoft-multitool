@@ -21,6 +21,12 @@ internal static class XbxShopSkaterPortrait
         {
             return false;
         }
+        if (pose.Document.SourceFormat == XbxShopSkaterSceneAdapter.P8Ps3Format)
+        {
+            var headNode = pose.Document.Skins[0].JointNodeIndices[P8Ps3SkaterModel.HeadJoint];
+            return SkinnedPortraitSurface.TryFrame(pose, fullActor, aspect, P8Ps3SkaterModel.HeadJoint, Vector3.UnitZ,
+                requireHeadMajority: false, out frame, token, participatingJointNodes: HeadSubtree(pose, headNode, token));
+        }
         if (pose.Document.SourceFormat == XbxShopSkaterSceneAdapter.ThawXenFormat)
         {
             return SkinnedPortraitSurface.TryFrame(pose, fullActor, aspect, ThawXenSkaterModel.HeadJoint, Vector3.UnitZ,
@@ -51,6 +57,10 @@ internal static class XbxShopSkaterPortrait
         {
             return null;
         }
+        if (pose.Document.SourceFormat == XbxShopSkaterSceneAdapter.P8Ps3Format)
+        {
+            return SkinnedPortraitSurface.FacingAzimuth(pose, P8Ps3SkaterModel.HeadJoint, Vector3.UnitZ);
+        }
         if (pose.Document.SourceFormat == XbxShopSkaterSceneAdapter.ThawXenFormat)
         {
             return SkinnedPortraitSurface.FacingAzimuth(pose, ThawXenSkaterModel.HeadJoint, Vector3.UnitZ);
@@ -80,7 +90,16 @@ internal static class XbxShopSkaterPortrait
             return false;
         }
         up = Vector3.Normalize(up);
-        var nodes = new HashSet<int> { neckNode };
+        var nodes = HeadSubtree(pose, headNode, token);
+        nodes.Add(neckNode);
+        return SkinnedPortraitSurface.TryFrame(pose, fullActor, aspect, Thug2NeckJoint, Vector3.UnitZ,
+            requireHeadMajority: false, out frame, token, meshNamePrefix: Thug2XbxSkaterModel.BodyPrefix,
+            participatingJointNodes: nodes, minimumPlane: new Plane(up, -Vector3.Dot(up, neck)));
+    }
+
+    private static HashSet<int> HeadSubtree(ScenePoseWorkspace pose, int headNode, CancellationToken token)
+    {
+        var nodes = new HashSet<int>();
         var pending = new Stack<int>();
         pending.Push(headNode);
         while (pending.TryPop(out var node))
@@ -94,9 +113,7 @@ internal static class XbxShopSkaterPortrait
                 }
             }
         }
-        return SkinnedPortraitSurface.TryFrame(pose, fullActor, aspect, Thug2NeckJoint, Vector3.UnitZ,
-            requireHeadMajority: false, out frame, token, meshNamePrefix: Thug2XbxSkaterModel.BodyPrefix,
-            participatingJointNodes: nodes, minimumPlane: new Plane(up, -Vector3.Dot(up, neck)));
+        return nodes;
     }
 
     private static bool IsUnderground2(ScenePoseWorkspace pose) =>
@@ -104,5 +121,7 @@ internal static class XbxShopSkaterPortrait
 
     private static bool HasSkaterHead(ScenePoseWorkspace pose) =>
         pose.HasPose && XbxShopSkaterSceneAdapter.UsesNativeRoute(pose.Document) &&
-        pose.Document.Skins is [{ JointNodeIndices.Count: >= XbxShopSkaterSceneAdapter.JointCount }, ..];
+        pose.Document.Skins is [{ JointNodeIndices.Count: >= XbxShopSkaterSceneAdapter.JointCount } first, ..] &&
+        (pose.Document.SourceFormat != XbxShopSkaterSceneAdapter.P8Ps3Format ||
+         first.JointNodeIndices.Count > P8Ps3SkaterModel.HeadJoint);
 }

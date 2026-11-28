@@ -47,6 +47,14 @@ internal static class SkaterMeshCommand
         return ThpsPsxRoster.IsExecutable(Path.GetFileName(input)) ? input : null;
     }
 
+    internal static P8Ps3SkaterCatalog.Entry SelectProject8Skater(P8Ps3SkaterCatalog catalog, string id)
+    {
+        if (catalog.FindEntry(id) is { } entry) return entry;
+        throw new InvalidDataException(catalog.FindProfile(id) is { } profile
+            ? CliHelp.Format("CLI.MeshSkater.UnavailableProject8Outfit", profile.DisplayName)
+            : CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", id));
+    }
+
     private static int Export(string profile, string? id, string destination, string? format, string? blender,
         InvocationConfiguration invocation, CancellationToken token)
     {
@@ -83,6 +91,31 @@ internal static class SkaterMeshCommand
             else if (TryExportThps4Ps2(profile, id, invocation.Output, Write, token))
             {
                 return 0;
+            }
+            else if (P8Ps3SkaterCatalog.Find(profile, token) is { } project8)
+            {
+                if (id is null)
+                {
+                    if (project8.Entries.Count == 0)
+                    {
+                        throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.MissingProject8Outfits"));
+                    }
+                    foreach (var entry in project8.Entries)
+                    {
+                        invocation.Output.WriteLine($"{entry.Id}\t{entry.DisplayName}");
+                    }
+                    return 0;
+                }
+                var actor = SelectProject8Skater(project8, id);
+                Write(new MeshImportRequest
+                {
+                    Source = actor.Skin,
+                    FileName = actor.Skin.EntryName,
+                    OutputStem = actor.Id,
+                    SourceKind = ModelSourceKind.XbxScene,
+                    P8Ps3Skater = actor,
+                    CancellationToken = token
+                });
             }
             else if (ThawXenSkaterCatalog.Find(profile, token) is { } wasteland)
             {
@@ -165,7 +198,7 @@ internal static class SkaterMeshCommand
         void Write(MeshImportRequest request)
         {
             var stem = request.Thps4Ps2Skater?.Entry.Id ?? request.Thps4PcSkater?.Id
-                ?? request.Thug2Skater?.Profile.Id ?? request.ThawXenSkater?.Id;
+                ?? request.Thug2Skater?.Profile.Id ?? request.ThawXenSkater?.Id ?? request.P8Ps3Skater?.Id;
             MeshExportCliOptions.ExportRequest(request, destination, selected, blender, token, exportStem: stem,
                 onPublished: result =>
                 {
