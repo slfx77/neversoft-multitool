@@ -125,7 +125,7 @@ internal static class XbxShopSkaterSceneAdapter
             // The gallery lights the original textures and vertex normals from the camera side.
             // Prepared texture layers and alpha are shared with the other model-document consumers.
             materials.Add(project8 is not null
-                ? P8Ps3SkinSceneAdapter.CreateMaterial(material, texture)
+                ? P8SkinSceneAdapter.CreateMaterial(material, texture)
                 : new SceneMaterial(material.Name, material.BaseColor, texture, NeutralSceneCopy.Alpha(material.AlphaMode),
                     material.AlphaCutoff, material.DoubleSided, unlit: false));
         }

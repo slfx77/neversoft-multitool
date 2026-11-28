@@ -22,11 +22,9 @@ internal static class XbxSceneMaterials
             return;
         }
 
-        if (material.NextGenPs3 is not null || material.P8Ps3Park is not null)
+        if (material.NextGenPs3 is not null || material.NextGenXen is not null || material.P8Ps3Park is not null)
         {
-            // This is a portable diffuse projection, not the legacy Xbox
-            // material program. In particular, image alpha is not proof of
-            // the original PS3 alpha-test or framebuffer blend state.
+            // Use the original shader's diffuse inputs. Coverage is applied only for a decoded shader state.
             var pass = material.Passes[0];
             if (pass.HasColor)
             {
@@ -35,8 +33,9 @@ internal static class XbxSceneMaterials
 
             if (pass.TextureChecksum != 0 && textureProvider?.Invoke(pass.TextureChecksum) is { Length: > 0 } png)
             {
+                var platform = material.NextGenXen is null ? "ps3" : "xen";
                 renderMaterial.TextureIndex = ModelDocumentGeometryAdapter.AddTexture(document,
-                    (textureNamePrefix ?? string.Empty) + $"ps3_tex_{pass.TextureChecksum:X8}",
+                    (textureNamePrefix ?? string.Empty) + $"{platform}_tex_{pass.TextureChecksum:X8}",
                     png, pass.TextureChecksum, ModelTextureWrap.Repeat, ModelTextureWrap.Repeat, true,
                     distinguishChecksumVariantsByName: textureNamePrefix != null);
                 P8Ps3SkinAlphaMetadata.Apply(document, renderMaterial, material);

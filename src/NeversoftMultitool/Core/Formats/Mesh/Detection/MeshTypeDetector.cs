@@ -387,6 +387,14 @@ public static class MeshTypeDetector
                     return MeshContentProbe.NextGenSceneRoute(route);
                 }
                 stream.Position = 0;
+                if (length > budget && route.Suffix == ".skin.xen")
+                {
+                    if (P8XenDeflatedSkin.TryParse(fileName, stream) is not null)
+                    {
+                        return MeshContentProbe.NextGenSceneRoute(route);
+                    }
+                    stream.Position = 0;
+                }
             }
             var toRead = (int)Math.Min(budget, length);
             var buffer = new byte[toRead];

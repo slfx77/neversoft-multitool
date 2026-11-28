@@ -57,7 +57,7 @@ internal static class P8Ps3SkaterModel
         {
             token.ThrowIfCancellationRequested();
             if (mesh.Primitives.Count == 0 || mesh.Primitives.Any(primitive => primitive.Skin?.SkeletonIndex != 0 ||
-                !P8Ps3SkinSceneAdapter.HasOriginalDiffuse(document, native, primitive.MaterialIndex)))
+                !P8SkinSceneAdapter.HasOriginalDiffuse(document, native, primitive.MaterialIndex)))
             {
                 throw new InvalidDataException("A selected PS3 character draw lacks its source skin or diffuse texture.");
             }

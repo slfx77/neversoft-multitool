@@ -1401,10 +1401,8 @@ internal static class MeshConverterTabFileScanner
             PspLevelFile? pspLevel = null;
             PspGeMeshFile? pspMesh = null;
             var isThps4PcDat = Thps4PcDatSceneFile.IsCandidateFileName(fileName);
-            var nextGenRoute = NextGenSceneFile.IsNextGenScene(data)
-                ? NextGenSceneAssetRouter.Parse(
-                    fileName, data, source, cancellationToken: cancellationToken)
-                : null;
+            var nextGenRoute = NextGenSceneAssetRouter.TryParse(fileName, data, source,
+                cancellationToken: cancellationToken);
             var isThawXenSkin = nextGenRoute?.IsExactThawXenSkin == true;
             var isP8Ps3Park = nextGenRoute?.IsP8Ps3Park == true;
             var isThawXenPark = nextGenRoute?.ThawXenParkTextureBank is not null;

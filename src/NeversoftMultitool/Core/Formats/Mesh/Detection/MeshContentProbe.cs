@@ -102,7 +102,8 @@ internal static class MeshContentProbe
             return TooSmall(route);
         }
 
-        if (NextGenSceneFile.IsNextGenScene(data))
+        if (NextGenSceneFile.IsNextGenScene(data) ||
+            (data.Length == fileSize && P8XenDeflatedSkin.TryParse(route.Suffix, data) is not null))
         {
             return NextGenSceneRoute(route);
         }

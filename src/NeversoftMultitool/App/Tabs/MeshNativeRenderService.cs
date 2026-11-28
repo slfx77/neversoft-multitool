@@ -172,8 +172,9 @@ internal static class MeshNativeRenderService
         var parkCandidate = kind == MeshFileKind.XbxScene &&
             (source.EntryName.EndsWith(".scn.xbx", StringComparison.OrdinalIgnoreCase) || NamedParkRenderInput.IsThps4Scene(source.EntryName) ||
              ThawXenRigidSceneFile.IsSceneName(source.EntryName) || source.EntryName.EndsWith(".mdl.ps3", StringComparison.OrdinalIgnoreCase));
-        var ps3SkinCandidate = kind == MeshFileKind.XbxScene && NextGenSceneFile.IsLaterPs3SkinFileName(source.EntryName);
-        if (options.SkaterId is null && !parkCandidate && !ps3SkinCandidate
+        var skinCandidate = kind == MeshFileKind.XbxScene && (NextGenSceneFile.IsLaterPs3SkinFileName(source.EntryName)
+            || NextGenSceneFile.IsThawXenSkinFileName(source.EntryName));
+        if (options.SkaterId is null && !parkCandidate && !skinCandidate
             && kind is not (MeshFileKind.Ddm or MeshFileKind.RenderWareDff or MeshFileKind.Psx or MeshFileKind.GbaModel or MeshFileKind.GbaLevel))
         {
             throw new NotSupportedException("Native PNG rendering supports selected DDM, DFF, PlayStation PSX and Game Boy Advance models and levels.");
@@ -240,7 +241,7 @@ internal static class MeshNativeRenderService
         cancellationToken.ThrowIfCancellationRequested();
         var placedDdm = entry.HasPlacedPsxCompanion && MeshTypeDetector.DetectByName(entry.Source.EntryName).Kind == MeshFileKind.Ddm;
         if (!entry.IsNdsLevel && !entry.IsThawXenPark && !entry.IsP8Ps3Park && entry.PspRemixPark is null && entry.Thug2XbxPark is null && entry.Thps4PcPark is null && ((entry.IsLevelContent && !placedDdm && !entry.IsGbaLevel) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
-                entry.HasSupportedLevelObjectCompanion, entry.SupportsExplicitXbxSkeleton && !entry.IsLaterPs3Skin,
+                entry.HasSupportedLevelObjectCompanion, entry.SupportsExplicitXbxSkeleton && !entry.IsLaterPs3Skin && !entry.IsLaterXenSkin,
                 entry.HasSupportedCollisionOverlayCompanion)))
         {
             throw new NotSupportedException(CliHelp.Get("CLI.Console.MeshRender.NativeLevelSources"));

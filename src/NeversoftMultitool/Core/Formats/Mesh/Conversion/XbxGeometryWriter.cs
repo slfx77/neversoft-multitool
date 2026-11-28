@@ -172,9 +172,13 @@ internal static class XbxGeometryWriter
                 {
                     (diffuseUvs, sourceSecondary) = P8Ps3ParkUvs.Select(xbxMesh, scene.Materials[materialIndex - materialStartIndex]);
                 }
+                var localMaterial = materialIndex - materialStartIndex;
+                var xenDiffuse = scene.NativeSkinProfile == XbxNativeSkinProfile.LaterXen &&
+                    (uint)localMaterial < (uint)scene.Materials.Length && scene.Materials[localMaterial].NextGenXen?.DiffuseTextureIndex is not null;
+                var sourceBottomUp = ps3Park || scene.NativeSkinProfile == XbxNativeSkinProfile.LaterPs3 || xenDiffuse;
                 var secondaryUvs = sourceSecondary is null ? null : new List<Vector2>();
                 AddXbxTriangles(vertices, indices, influences, xbxMesh, coordinateScale, reverseWinding,
-                    ps3Park || scene.NativeSkinProfile == XbxNativeSkinProfile.LaterPs3, textureAlphaOnly, diffuseUvs, sourceSecondary, secondaryUvs);
+                    sourceBottomUp, textureAlphaOnly, diffuseUvs, sourceSecondary, secondaryUvs);
 
                 var skin = influences is { Count: > 0 }
                     ? new ModelSkinBinding
@@ -500,7 +504,7 @@ internal static class XbxGeometryWriter
             (float)(weights[2] / totalWeight), (float)(weights[3] / totalWeight));
     }
 
-    // PS3 TEX/TVX decoding normalizes bottom-up pixels into top-down PNG rows.
+    // The prepared diffuse image is top-down. Project 8 stores these authored UVs bottom-up on both consoles.
     private static Vector2 ToModelUv(Vector2 uv, bool sourceBottomUp) => sourceBottomUp ? new Vector2(uv.X, 1f - uv.Y) : uv;
 
     private static ModelVertex MakeXbxVertex(XbxVertex vertex, float coordinateScale, Vector2 uv, bool textureAlphaOnly)

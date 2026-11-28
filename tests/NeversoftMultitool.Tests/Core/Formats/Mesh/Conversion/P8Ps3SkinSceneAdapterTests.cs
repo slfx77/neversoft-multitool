@@ -22,7 +22,7 @@ public sealed class P8Ps3SkinSceneAdapterTests(TestPaths paths)
         var scene = Adapt(source);
         var original = Assert.Single(Assert.Single(source.Meshes).Primitives);
         var actual = Assert.Single(Assert.Single(scene.Meshes).Primitives);
-        Assert.Equal(P8Ps3SkinSceneAdapter.SourceFormat, scene.SourceFormat);
+        Assert.Equal(P8SkinSceneAdapter.Ps3Format, scene.SourceFormat);
         Assert.Equal("selected.pak::models/hero.skin.ps3@3", scene.SourceIdentity);
         Assert.Equal(original.Indices, actual.Indices);
         Assert.Equal(original.Vertices.Select(static vertex => vertex.Position), actual.Vertices.Select(static vertex => vertex.Position));
@@ -64,11 +64,16 @@ public sealed class P8Ps3SkinSceneAdapterTests(TestPaths paths)
     [Theory]
     [InlineData(XbxNativeSkinProfile.None)]
     [InlineData(XbxNativeSkinProfile.ThawXen)]
-    [InlineData(XbxNativeSkinProfile.LaterXen)]
     [InlineData(XbxNativeSkinProfile.Psp)]
-    public void OtherNativeFamiliesCannotUseThePs3DiffuseGate(XbxNativeSkinProfile profile)
+    public void OtherNativeFamiliesCannotUseTheProject8DiffuseGate(XbxNativeSkinProfile profile)
     {
-        Refused(Create(profile), "exact Project 8 PS3");
+        Refused(Create(profile), "exact Project 8");
+    }
+
+    [Fact]
+    public void Xbox360SkinCannotBindPs3MaterialState()
+    {
+        Refused(Create(XbxNativeSkinProfile.LaterXen), "original diffuse image");
     }
 
     [Theory]
@@ -156,7 +161,7 @@ public sealed class P8Ps3SkinSceneAdapterTests(TestPaths paths)
         var source = Create();
         SharedDocument? result = null;
         Assert.Throws<OperationCanceledException>(() =>
-            P8Ps3SkinSceneAdapter.TryAdapt(source, "canceled", out result, out _, new CancellationToken(true)));
+            P8SkinSceneAdapter.TryAdapt(source, "canceled", out result, out _, new CancellationToken(true)));
         Assert.Null(result);
         Assert.Equal(1, source.TriangleCount);
     }
@@ -234,7 +239,7 @@ public sealed class P8Ps3SkinSceneAdapterTests(TestPaths paths)
 
     private static SharedDocument Adapt(SourceDocument document)
     {
-        Assert.True(P8Ps3SkinSceneAdapter.TryAdapt(document, "selected.pak::models/hero.skin.ps3@3",
+        Assert.True(P8SkinSceneAdapter.TryAdapt(document, "selected.pak::models/hero.skin.ps3@3",
             out var scene, out var reason, TestContext.Current.CancellationToken), reason);
         Assert.NotNull(scene);
         Assert.Null(reason);
@@ -243,7 +248,7 @@ public sealed class P8Ps3SkinSceneAdapterTests(TestPaths paths)
 
     private static void Refused(SourceDocument document, string message)
     {
-        Assert.False(P8Ps3SkinSceneAdapter.TryAdapt(document, "source", out var scene, out var reason,
+        Assert.False(P8SkinSceneAdapter.TryAdapt(document, "source", out var scene, out var reason,
             TestContext.Current.CancellationToken));
         Assert.Null(scene);
         Assert.Contains(message, reason, StringComparison.OrdinalIgnoreCase);

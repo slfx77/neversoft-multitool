@@ -2602,13 +2602,8 @@ public sealed class MeshModelParser : IModelParser
         }
         var isThps4PcDat = Thps4PcDatSceneFile.IsCandidateFileName(request.FileName);
         var isNgc = NgcSceneFile.IsNgcScene(data);
-        var nextGenRoute = NextGenSceneFile.IsNextGenScene(data)
-            ? NextGenSceneAssetRouter.Parse(
-                request.FileName,
-                data,
-                request.Source,
-                loadParkTextures: true, cancellationToken: request.CancellationToken)
-            : null;
+        var nextGenRoute = NextGenSceneAssetRouter.TryParse(request.FileName, data, request.Source,
+            loadParkTextures: true, cancellationToken: request.CancellationToken);
         var isThawXenSkin = nextGenRoute?.IsExactThawXenSkin == true;
         PspLevelFile? pspLevel = null;
         PspLevelSceneSources? pspComposition = null;
@@ -2658,6 +2653,7 @@ public sealed class MeshModelParser : IModelParser
                 { IsExactThawXenSkin: true } => MeshCompanionResolver.BuildThawXenSkinTextureProvider(
                     request.Source, request.FileName),
                 { IsP8Ps3Park: true } => nextGenRoute.P8Ps3ParkTextures,
+                { IsExactLaterXenSkin: true } => NextGenSkinTextures.FromXenSkin(request.Source, request.FileName),
                 { IsExactLaterPs3Skin: true } => NextGenSkinTextures.FromPs3Skin(request.Source, request.FileName),
                 _ when isNgc => MeshCompanionResolver.BuildNgcSceneTextureProvider(
                     request.Source, request.OutputStem, request.TexturePath),
@@ -3107,7 +3103,7 @@ public sealed class MeshModelParser : IModelParser
                 renderMaterial.NativeMetadata.Add(
                     ThawXenV3MaterialRenderMetadata.From(material.Checksum, thawXenV3));
             }
-            else if (material.NextGenPs3 is null)
+            else if (material.NextGenPs3 is null && material.NextGenXen is null)
             {
                 renderMaterial.NativeMetadata.Add(new XbxMaterialRenderMetadata(
                     material.Checksum,

@@ -32,6 +32,9 @@ public sealed class XbxMaterial
     /// <summary>Original PS3 shader inputs behind the portable diffuse projection.</summary>
     public NextGenPs3MaterialInfo? NextGenPs3 { get; init; }
 
+    /// <summary>Original Xbox 360 later-skin shader inputs, distinct from PS3 render state.</summary>
+    public NextGenXenMaterialInfo? NextGenXen { get; init; }
+
     /// <summary>Original record, property bytes and technique sampler roles of a qualified Project 8 PS3 park.</summary>
     public P8Ps3ParkMaterialInfo? P8Ps3Park { get; init; }
 

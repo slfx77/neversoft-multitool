@@ -8,15 +8,18 @@ using SharedDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Snapshots the existing Project 8 PS3 diffuse projection for static model inspection.</summary>
+/// <summary>Snapshots the Project 8 PS3 or Xbox 360 diffuse projection for static model inspection.</summary>
 /// <remarks>This copies the prepared geometry and original diffuse images, not the original console shader.
 /// Normal/specular programs remain in the retained source document. Explicit rigs and actions keep their existing
 /// preparation route; this adapter never replaces a requested pose with unbound geometry.</remarks>
-internal static class P8Ps3SkinSceneAdapter
+internal static class P8SkinSceneAdapter
 {
-    internal const string SourceFormat = "Project 8 PS3 diffuse preview";
+    internal const string Ps3Format = "Project 8 PS3 diffuse preview";
+    internal const string XenFormat = "Project 8 Xbox 360 diffuse preview";
 
-    /// <summary>Copies an exact parsed PS3 skin's prepared static scene without any source/provider reads.</summary>
+    internal static bool IsDiffusePreview(string format) => format is Ps3Format or XenFormat;
+
+    /// <summary>Copies an exact parsed skin's prepared static scene without any source/provider reads.</summary>
     /// <param name="document">The source-qualified model, already populated by the normal model parser.</param>
     /// <param name="sourceIdentity">The retained loose path or exact archive occurrence identity.</param>
     /// <param name="scene">An independent complete snapshot, or null on capability refusal.</param>
@@ -65,7 +68,9 @@ internal static class P8Ps3SkinSceneAdapter
         }
         var nodes = document.Nodes.Select(static node =>
             new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex)).ToArray();
-        var result = new SharedDocument(SourceFormat, document.Name, NeutralSceneCopy.Scenes(document),
+        var source = (XbxSceneNativeSource)document.NativeSource!;
+        var format = source.Scene.NativeSkinProfile == XbxNativeSkinProfile.LaterXen ? XenFormat : Ps3Format;
+        var result = new SharedDocument(format, document.Name, NeutralSceneCopy.Scenes(document),
             nodes, meshes, materials, images, samplers, sourceIdentity: sourceIdentity);
         SceneValidation.Validate(result, token);
         scene = result;
@@ -86,19 +91,19 @@ internal static class P8Ps3SkinSceneAdapter
     private static string? Admit(ModelDocument document, CancellationToken token)
     {
         if (document.SourceKind != ModelSourceKind.XbxScene || document.NativeSource is not
-            XbxSceneNativeSource { Scene.NativeSkinProfile: XbxNativeSkinProfile.LaterPs3 } source)
+            XbxSceneNativeSource { Scene.NativeSkinProfile: XbxNativeSkinProfile.LaterPs3 or XbxNativeSkinProfile.LaterXen } source)
         {
-            return "An exact Project 8 PS3 skin source is required.";
+            return "An exact Project 8 character skin is required.";
         }
         if (document.Skeletons.Count != 0 || document.Animations.Count != 0)
         {
-            return "Explicit PS3 rigs and animation retain the existing model preview.";
+            return "Explicit rigs and animation retain the existing model preview.";
         }
         if (document.Meshes.Count == 0 || document.Nodes.Count == 0 || document.NativeMetadata.Count != 0 ||
             document.PerspectiveCameras.Count != 0 || document.VisibilityGroups.Count != 0 ||
             document.Materials.Count != source.Scene.Materials.Length)
         {
-            return "A complete static PS3 diffuse model is required.";
+            return "A complete static diffuse model is required.";
         }
         if (document.Nodes.Any(static node => node.NativeMetadata.Count != 0))
         {
@@ -117,15 +122,15 @@ internal static class P8Ps3SkinSceneAdapter
                 if (primitive.Topology != ModelPrimitiveTopology.Triangles || primitive.Indices.Length == 0 ||
                     primitive.Skin is not null || primitive.MorphTargets is { Count: > 0 } || primitive.NativeMetadata.Count != 0)
                 {
-                    return "Rigged or animated PS3 draws retain the existing model preview.";
+                    return "Rigged or animated draws retain the existing model preview.";
                 }
                 if ((uint)primitive.MaterialIndex >= (uint)document.Materials.Count)
                 {
-                    return "A PS3 draw has no prepared diffuse material.";
+                    return "A character draw has no prepared diffuse material.";
                 }
                 if (!HasOriginalDiffuse(document, source, primitive.MaterialIndex))
                 {
-                    return "A PS3 draw requires its resolved original diffuse image.";
+                    return "A character draw requires its resolved original diffuse image.";
                 }
                 foreach (var vertex in primitive.Vertices)
                 {
@@ -151,8 +156,15 @@ internal static class P8Ps3SkinSceneAdapter
         }
         var material = document.Materials[materialIndex];
         var native = source.Scene.Materials[materialIndex];
-        return native.NextGenPs3?.DiffuseTextureIndex is not null && native.Passes is [var pass] &&
-               pass.TextureChecksum != 0 && (material.NativeMetadata.Count == 0 ||
+        (int? slot, IReadOnlyList<uint>? textures) = source.Scene.NativeSkinProfile switch
+        {
+            XbxNativeSkinProfile.LaterPs3 when native.NextGenPs3 is { } ps3 => (ps3.DiffuseTextureIndex, ps3.TextureChecksums),
+            XbxNativeSkinProfile.LaterXen when native.NextGenXen is { } xen => (xen.DiffuseTextureIndex, xen.TextureChecksums),
+            _ => (null, null)
+        };
+        return slot is { } index && textures is not null && (uint)index < (uint)textures.Count &&
+               native.Passes is [var pass] && pass.TextureChecksum != 0 && textures[index] == pass.TextureChecksum &&
+               (material.NativeMetadata.Count == 0 || source.Scene.NativeSkinProfile == XbxNativeSkinProfile.LaterPs3 &&
                material.NativeMetadata is [P8Ps3SkinAlphaMetadata alpha] && alpha.Checksum == native.Checksum) &&
                material.TextureIndex is { } image && (uint)image < (uint)document.Textures.Count &&
                document.Textures[image].NativeChecksum == pass.TextureChecksum &&

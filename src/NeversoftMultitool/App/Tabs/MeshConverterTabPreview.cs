@@ -199,7 +199,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             expectedEntry.SourceLifetime is null || expectedEntry.IsLevelContent ||
             MeshGuiRenderPolicy.RequiresEntryRebuild(expectedEntry.IsPakWorldzone,
                 expectedEntry.HasSupportedLevelObjectCompanion, expectedEntry.SupportsExplicitXbxSkeleton &&
-                    document.SourceFormat != P8Ps3SkinSceneAdapter.SourceFormat,
+                    !P8SkinSceneAdapter.IsDiffusePreview(document.SourceFormat),
                 expectedEntry.HasSupportedCollisionOverlayCompanion))
         {
             return false;
