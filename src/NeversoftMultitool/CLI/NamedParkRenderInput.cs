@@ -12,7 +12,7 @@ namespace NeversoftMultitool.CLI;
 internal static class NamedParkRenderInput
 {
     internal static bool IsCandidate(string path) => FindThps4Manifest(path) != null || Thug2XbxParkCatalog.FindManifest(path) != null
-        || Thug2XbxPackedParkCatalog.FindScriptPackage(path) != null;
+        || Thug2XbxPackedParkCatalog.FindScriptPackage(path) != null || P8Ps3ParkSource.FindPrimaryPackage(path) is not null;
 
     internal static bool IsPspCandidate(string path) => PspRemixParkCatalog.FindLooseSource(path) is not null ||
         PspRemixParkCatalog.FindDisc(path) is not null;
@@ -41,6 +41,10 @@ internal static class NamedParkRenderInput
         string path, string? name, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (P8Ps3ParkSource.TryOpen(path, token) is { } ps3)
+        {
+            return P8Ps3ParkCommand.OpenRender(ps3, name, token);
+        }
         var parks = LevelMeshCommand.FindXbxParks(FindThps4Manifest(path) ?? path, token) ?? [];
         if (parks.Length == 0 && IsPspCandidate(path))
         {

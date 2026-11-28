@@ -57,6 +57,9 @@ public readonly record struct MeshLevelFacts(
     /// <summary>The original THAW Xbox 360 worldzone package identifies this member as its main terrain.</summary>
     public bool IsThawXenPark { get; init; }
 
+    /// <summary>The original Project 8 PS3 package identifies this member as its main terrain.</summary>
+    public bool IsP8Ps3Park { get; init; }
+
     /// <summary>A Visual Impact polygon course with its original coordinate scale.</summary>
     public bool IsDownhillJamCourse { get; init; }
 

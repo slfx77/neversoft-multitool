@@ -14,6 +14,18 @@ American Wasteland on Xbox 360 selects `pro_Hawk` and `Pro_hawk_Head` for playab
 
 On Windows, `mesh-render pro_hawk.skin.ps3 -o previews` renders the Project 8 skin with its original diffuse textures in bind pose. For American Wasteland on Xbox 360, `mesh skater "<install>"` lists the 13 playable pros in roster order. Use `mesh skater "<install>" hawk --format blend -o out` for Tony's playable body, head, selected board and shop idle. Choose `--format glb` for glTF, or use `mesh-render "<install>" --skater hawk -o previews` on Windows for a posed PNG.
 
+## Project 8 PlayStation 3 Skate Park
+
+The PS3 level script names `Z_Cretepark` “Skate Park”. Run `mesh level "<PS3 install>"` to list the supported park. NMT reads the main scene, geometry and texture banks from `DATA/ZONES/z_cretepark.pak.ps3` and its sibling `z_cretepark_vram.pak.ps3`. It also accepts the primary package as the input.
+
+```powershell
+NeversoftMultitool mesh level "<PS3 install>" "Skate Park" --format blend -o out
+NeversoftMultitool mesh level "<PS3 install>" "Skate Park" --format glb -o out
+NeversoftMultitool mesh-render "<PS3 install>" --level "Skate Park" --azimuth 35 --elevation 35 --size 960 -o previews
+```
+
+The Windows PNG preview, Blender export and GLB export use the terrain’s original geometry, vertex colors and primary diffuse textures. The park has 30,143 exported triangles and 108 distinct diffuse images. The `.blend` opens with the neighborhood and concrete park framed together. Terrain layer blending, foliage transparency, console lighting, sky and gameplay objects remain open. The material metadata preserves the other source samplers.
+
 ## American Wasteland Xbox 360 parks
 
 Santa Monica’s offline Xbox 360 package contains both the main park and a separate effects scene. Their extracted filenames can both contain `sfx`. NMT reads the resource identifiers inside the original package to select the main scene and its texture bank. Keep the original `.pak.xen` beside its expanded `.pak` directory when opening an extracted scene.

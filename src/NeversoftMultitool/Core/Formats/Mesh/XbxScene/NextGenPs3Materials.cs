@@ -13,7 +13,7 @@ internal static class NextGenPs3Materials
 {
     private const int ListStart = 0x20;
     private const int RecordStart = ListStart + 0x10;
-    private const int RecordSize = 0x414;
+    internal const int RecordSize = 0x414;
     private const int PropertyHeaderSize = 0x50;
 
     /// <summary>
@@ -39,9 +39,12 @@ internal static class NextGenPs3Materials
     /// </summary>
     /// <exception cref="ArgumentNullException">The source is null.</exception>
     /// <exception cref="InvalidDataException">A recognized list is malformed.</exception>
-    internal static Dictionary<uint, XbxMaterial>? Read(byte[] data)
+    internal static Dictionary<uint, XbxMaterial>? Read(byte[] data) => ReadList(data, false, default);
+
+    internal static Dictionary<uint, XbxMaterial>? ReadList(byte[] data, bool park, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(data);
+        token.ThrowIfCancellationRequested();
         if (data.Length < RecordStart || data[ListStart] != 3 || data[ListStart + 1] != 0x10)
         {
             return null;
@@ -69,23 +72,30 @@ internal static class NextGenPs3Materials
         for (var i = 0; i < count; i++)
         {
             var end = i + 1 == count ? listEnd : sortedOffsets[i + 1];
-            Require(end - sortedOffsets[i] >= PropertyHeaderSize, "property blocks overlap");
+            Require(end > sortedOffsets[i], "property blocks overlap");
             ends.Add(sortedOffsets[i], end);
         }
 
         var result = new Dictionary<uint, XbxMaterial>(count);
         for (var i = 0; i < count; i++)
         {
-            var checksum = U32(data, RecordStart + i * RecordSize);
-            var material = ReadMaterial(data, checksum, propertyOffsets[i], ends[propertyOffsets[i]]);
+            token.ThrowIfCancellationRequested();
+            var record = RecordStart + i * RecordSize;
+            var checksum = U32(data, record);
+            var start = propertyOffsets[i];
+            var end = ends[start];
+            var material = park
+                ? P8Ps3ParkMaterials.ReadRecord(data, checksum, record, start, end, i == count - 1 && end == listEnd)
+                : ReadSkinMaterial(checksum, ReadInputs(data, start, end));
             Require(result.TryAdd(checksum, material), "material checksum is duplicated");
         }
 
         return result;
     }
 
-    private static XbxMaterial ReadMaterial(byte[] data, uint checksum, int start, int end)
+    internal static NextGenPs3MaterialInfo ReadInputs(byte[] data, int start, int end)
     {
+        Require(end - start >= PropertyHeaderSize, "property block is too short");
         Require(U32(data, start) == 0xBEEF0B0E, "property block signature is invalid");
         var shader = U32(data, start + 4);
         var textureRange = Range(data, start, end, 8, 4);
@@ -107,20 +117,26 @@ internal static class NextGenPs3Materials
             state[i] = U32(data, start + 0x20 + i * 4);
         }
 
+        return new NextGenPs3MaterialInfo(shader, Array.AsReadOnly(textures), Array.AsReadOnly(vertex),
+            Array.AsReadOnly(pixel), Array.AsReadOnly(state), null);
+    }
+
+    private static XbxMaterial ReadSkinMaterial(uint checksum, NextGenPs3MaterialInfo inputs)
+    {
         // Original PS3 materiallibrary.bin.ps3 names both templates and maps
         // source samples to m_TopSampler. SkinShader: sample 1 / m_d vector 5;
         // NormalMapCharacter_SeperateChannels: sample 0 / m_d vector 1.
         // Their normal/diffuse order differs; texture appearance is not a key.
-        var (diffuse, colorIndex) = shader switch
+        var (diffuse, colorIndex) = inputs.ShaderChecksum switch
         {
             0x852105C8 => (1, 5),
             0xCC90770A => (0, 1),
             _ => (-1, -1)
         };
         var known = diffuse >= 0;
-        Require(!known || (diffuse < textures.Length && colorIndex < pixel.Length),
+        Require(!known || (diffuse < inputs.TextureChecksums.Count && colorIndex < inputs.PixelProperties.Count),
             "known shader lacks its declared diffuse inputs");
-        var color = known ? pixel[colorIndex] : Vector4.One;
+        var color = known ? inputs.PixelProperties[colorIndex] : Vector4.One;
         Require(!known || (float.IsFinite(color.X) && float.IsFinite(color.Y)
             && float.IsFinite(color.Z) && float.IsFinite(color.W)), "diffuse color is non-finite");
         return new XbxMaterial
@@ -133,15 +149,13 @@ internal static class NextGenPs3Materials
             [
                 new XbxPass
                 {
-                    TextureChecksum = known ? textures[diffuse] : 0,
+                    TextureChecksum = known ? inputs.TextureChecksums[diffuse] : 0,
                     HasColor = known,
                     Color = new Vector3(color.X, color.Y, color.Z),
                     ColorW = color.W
                 }
             ],
-            NextGenPs3 = new NextGenPs3MaterialInfo(shader, Array.AsReadOnly(textures),
-                Array.AsReadOnly(vertex), Array.AsReadOnly(pixel), Array.AsReadOnly(state),
-                known ? diffuse : null)
+            NextGenPs3 = inputs with { DiffuseTextureIndex = known ? diffuse : null }
         };
     }
 

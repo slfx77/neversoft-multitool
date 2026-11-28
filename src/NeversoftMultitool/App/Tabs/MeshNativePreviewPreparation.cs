@@ -34,13 +34,17 @@ internal static class MeshNativePreviewPreparation
                 SharedScene = ps3Scene
             };
         }
-        if ((entry.Thug2XbxPark is not null || entry.Thps4PcPark is not null || entry.PspRemixPark is not null || entry.IsThawXenPark) &&
+        if ((entry.Thug2XbxPark is not null || entry.Thps4PcPark is not null || entry.PspRemixPark is not null || entry.IsThawXenPark || entry.IsP8Ps3Park) &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } parkIdentity)
         {
             var underground = entry.Thug2XbxPark;
             SharedDocument? park;
             bool admitted;
-            if (entry.IsThawXenPark)
+            if (entry.IsP8Ps3Park)
+            {
+                admitted = P8Ps3ParkSceneAdapter.TryAdapt(document, parkIdentity, out park, out unsupportedReason, cancellationToken);
+            }
+            else if (entry.IsThawXenPark)
             {
                 admitted = ThawXenParkSceneAdapter.TryAdapt(document, parkIdentity, out park, out unsupportedReason, cancellationToken);
             }
@@ -59,7 +63,7 @@ internal static class MeshNativePreviewPreparation
             if (admitted && park is not null)
             {
                 var project8 = entry.PspRemixPark is { } psp ? PspProject8ParkFocus.Measure(psp, document, cancellationToken) : null;
-                return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.IsThawXenPark ? park.SourceFormat : entry.FormatDisplay)
+                return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.IsThawXenPark || entry.IsP8Ps3Park ? park.SourceFormat : entry.FormatDisplay)
                 {
                     SourceDocument = document,
                     SharedScene = park,

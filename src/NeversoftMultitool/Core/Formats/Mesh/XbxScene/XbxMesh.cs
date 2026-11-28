@@ -23,6 +23,9 @@ public sealed class XbxMesh
     /// <summary>Authored texture coordinates after UV0, in the same compact vertex order.</summary>
     public Vector2[][] ExtraTexCoords { get; init; } = [];
 
+    /// <summary>Original PS3 rigid vertex declaration: two bits per UV slot, including holes.</summary>
+    public ushort? P8Ps3UvDeclarations { get; init; }
+
     /// <summary>Face indices from LOD 0 (degenerate triangle strip or pre-triangulated).</summary>
     public required ushort[] FaceIndices { get; init; }
 

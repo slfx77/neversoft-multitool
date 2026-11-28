@@ -22,7 +22,7 @@ internal static class XbxSceneMaterials
             return;
         }
 
-        if (material.NextGenPs3 is not null)
+        if (material.NextGenPs3 is not null || material.P8Ps3Park is not null)
         {
             // This is a portable diffuse projection, not the legacy Xbox
             // material program. In particular, image alpha is not proof of

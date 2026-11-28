@@ -2605,7 +2605,7 @@ public sealed class MeshModelParser : IModelParser
                 request.FileName,
                 data,
                 request.Source,
-                request.CancellationToken)
+                loadParkTextures: true, cancellationToken: request.CancellationToken)
             : null;
         var isThawXenSkin = nextGenRoute?.IsExactThawXenSkin == true;
         PspLevelFile? pspLevel = null;
@@ -2655,6 +2655,7 @@ public sealed class MeshModelParser : IModelParser
                     request.CancellationToken),
                 { IsExactThawXenSkin: true } => MeshCompanionResolver.BuildThawXenSkinTextureProvider(
                     request.Source, request.FileName),
+                { IsP8Ps3Park: true } => nextGenRoute.P8Ps3ParkTextures,
                 { IsExactLaterPs3Skin: true } => NextGenSkinTextures.FromPs3Skin(request.Source, request.FileName),
                 _ when isNgc => MeshCompanionResolver.BuildNgcSceneTextureProvider(
                     request.Source, request.OutputStem, request.TexturePath),
@@ -2692,13 +2693,17 @@ public sealed class MeshModelParser : IModelParser
             return pspComposed;
         }
 
-        var document = ModelDocument.CreateNative(
-            request.OutputStem,
-            ModelSourceKind.XbxScene,
-            new XbxSceneNativeSource(scene, textureProvider)
+        var document = new ModelDocument
+        {
+            Name = request.OutputStem,
+            SourceKind = ModelSourceKind.XbxScene,
+            PreserveVertexNormals = nextGenRoute?.IsP8Ps3Park == true,
+            NativeSource = new XbxSceneNativeSource(scene, textureProvider)
             {
-                IsThawXenPark = nextGenRoute?.ThawXenParkTextureBank is not null
-            });
+                IsThawXenPark = nextGenRoute?.ThawXenParkTextureBank is not null,
+                IsP8Ps3Park = nextGenRoute?.IsP8Ps3Park == true
+            }
+        };
 
         AppendXbxMaterials(document, scene);
 
@@ -3089,6 +3094,11 @@ public sealed class MeshModelParser : IModelParser
             {
                 renderMaterial.NativeMetadata.Add(
                     new PspGeMaterialRenderMetadata(material.Checksum, firstTexture, pspGe));
+            }
+            else if (material.P8Ps3Park is { } park)
+            {
+                renderMaterial.NativeMetadata.Add(new P8Ps3ParkMaterialRenderMetadata(
+                    material.Checksum, park, material.NextGenPs3));
             }
             else if (material.ThawXenV3 is { } thawXenV3)
             {

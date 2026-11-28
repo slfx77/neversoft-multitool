@@ -358,7 +358,7 @@ internal static class NextGenLaterRevision
     ///         therefore kept.
     ///     </para>
     /// </summary>
-    private static bool IsBoundingSphereCredible(XbxVertex[] vertices, Vector3 centre, float radius)
+    internal static bool IsBoundingSphereCredible(XbxVertex[] vertices, Vector3 centre, float radius)
     {
         const float absurdRatio = 100f;
 
@@ -397,7 +397,7 @@ internal static class NextGenLaterRevision
     ///     misidentified, so the mesh yields no topology rather than nonsense
     ///     triangles.
     /// </summary>
-    private static ushort[] ReadIndices(
+    internal static ushort[] ReadIndices(
         byte[] data, int scene, int record, int indexCount, int vertexCount, byte[]? vram)
     {
         var pointer = ReadUInt32(data, record + 0x5C);

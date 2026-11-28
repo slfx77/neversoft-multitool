@@ -655,7 +655,7 @@ public static class PakArchive
         }
 
         var flags = ReadU32(data, current + 0x1C, bigEndian);
-        if (!IsValidPakFlags(flags))
+        if (!IsValidPakFlags(flags, context.BeSourceSuffix == ".ps3"))
         {
             return null;
         }
@@ -686,6 +686,7 @@ public static class PakArchive
             Crc = nameOnlyCrc,
             PakTypeHash = fileType,
             PakAssetChecksum = ReadU32(data, current + 0x0C, bigEndian),
+            PakFullNameChecksum = ReadU32(data, current + 0x10, bigEndian),
             PakParentChecksum = ReadU32(data, current + 0x18, bigEndian),
             PakFlags = flags,
             IsCompressed = hasPab,
@@ -942,8 +943,8 @@ public static class PakArchive
 
         while (pos > 0)
         {
-            if (TryStepBack(data, pos, FullEntrySize, true, context.BigEndian, out var newPos) ||
-                TryStepBack(data, pos, CompactEntrySize, false, context.BigEndian, out newPos))
+            if (TryStepBack(data, pos, FullEntrySize, true, context, out var newPos) ||
+                TryStepBack(data, pos, CompactEntrySize, false, context, out newPos))
             {
                 pos = newPos;
                 continue;
@@ -957,7 +958,7 @@ public static class PakArchive
 
     /// <summary>Tests one predecessor without reading beyond the captured coordinate space.</summary>
     private static bool TryStepBack(
-        PakArchiveData data, long pos, int entrySize, bool hasFilename, bool bigEndian, out long newPos)
+        PakArchiveData data, long pos, int entrySize, bool hasFilename, PakContext context, out long newPos)
     {
         newPos = pos;
         if (pos < entrySize)
@@ -966,7 +967,8 @@ public static class PakArchive
         }
 
         var candidatePos = pos - entrySize;
-        if (!LooksLikeEntryAt(data, candidatePos, hasFilename, pos, bigEndian))
+        if (!LooksLikeEntryAt(data, candidatePos, hasFilename, pos, context.BigEndian,
+                context.BeSourceSuffix == ".ps3"))
         {
             return false;
         }
@@ -991,7 +993,7 @@ public static class PakArchive
             }
 
             var flags = ReadU32(data, current + 0x1C, bigEndian);
-            if (!IsValidPakFlags(flags))
+            if (!IsValidPakFlags(flags, context.BeSourceSuffix == ".ps3"))
             {
                 break;
             }
@@ -1031,6 +1033,7 @@ public static class PakArchive
                 Crc = nameOnlyCrc,
                 PakTypeHash = fileType,
                 PakAssetChecksum = ReadU32(data, current + 0x0C, bigEndian),
+                PakFullNameChecksum = ReadU32(data, current + 0x10, bigEndian),
                 PakParentChecksum = ReadU32(data, current + 0x18, bigEndian),
                 PakFlags = flags,
                 InCompanion = inCompanion
@@ -1043,7 +1046,8 @@ public static class PakArchive
     }
 
     /// <summary>Applies the existing conservative flags, name and lenient big-endian offset probe.</summary>
-    private static bool LooksLikeEntryAt(PakArchiveData data, long pos, bool hasFilename, long nextPos, bool bigEndian)
+    private static bool LooksLikeEntryAt(PakArchiveData data, long pos, bool hasFilename, long nextPos, bool bigEndian,
+        bool ps3Subzones = false)
     {
         if (pos < 0 || pos > data.Length - CompactEntrySize)
         {
@@ -1054,7 +1058,7 @@ public static class PakArchive
         var candidateFlags = ReadU32(data, pos + 0x1C, bigEndian);
         if (candidateType == 0 ||
             IsSentinel(candidateType) ||
-            !IsValidPakFlags(candidateFlags) ||
+            !IsValidPakFlags(candidateFlags, ps3Subzones) ||
             HasEmbeddedFilename(candidateFlags) != hasFilename)
         {
             return false;
@@ -1082,9 +1086,13 @@ public static class PakArchive
         return true;
     }
 
-    private static bool IsValidPakFlags(uint flags)
+    private static bool IsValidPakFlags(uint flags, bool ps3Subzones = false)
     {
-        return (flags & ~(SupportedVariantFlags | HasFilenameFlag | DataInPakFlag)) == 0;
+        // Project 8 PS3's flag-4 subzone records retain the ordinary compact/full
+        // layout and header-relative offsets. They are not a table boundary.
+        // Keep the previous admission mask for every other platform.
+        var familyFlags = SupportedVariantFlags | (ps3Subzones ? 4u : 0u);
+        return (flags & ~(familyFlags | HasFilenameFlag | DataInPakFlag)) == 0;
     }
 
     private static bool HasEmbeddedFilename(uint flags)
