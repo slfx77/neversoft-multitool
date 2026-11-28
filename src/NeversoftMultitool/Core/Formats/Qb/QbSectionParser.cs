@@ -447,7 +447,7 @@ public static class QbSectionParser
 
                 tokens.Add(new QbToken { Type = QbTokenType.KeywordScript, Offset = scriptData });
                 var body = ctx.ReadBlob(scriptData, scriptSize);
-                tokens.AddRange(QbFile.TokenizeScriptBody(body, ctx.BigEndian, ctx.NewEncoding, ctx.Ps3WideStrings));
+                tokens.AddRange(QbFile.TokenizeScriptBody(body, ctx.BigEndian, ctx.NewEncoding, ctx.Ps3WideStrings, ctx.CancellationToken));
                 if (tokens[^1].Type != QbTokenType.KeywordEndScript)
                 {
                     tokens.Add(new QbToken { Type = QbTokenType.KeywordEndScript, Offset = scriptData + scriptSize });
@@ -653,7 +653,7 @@ public static class QbSectionParser
             ? LzssDecoder.Decode(blob, (int)decompressedSize)
             : blob;
 
-        var bodyTokens = QbFile.TokenizeScriptBody(body, ctx.BigEndian, ctx.NewEncoding, ctx.Ps3WideStrings);
+        var bodyTokens = QbFile.TokenizeScriptBody(body, ctx.BigEndian, ctx.NewEncoding, ctx.Ps3WideStrings, ctx.CancellationToken);
         tokens.AddRange(bodyTokens);
 
         if (bodyTokens.Count == 0 || bodyTokens[^1].Type != QbTokenType.KeywordEndScript)
@@ -676,15 +676,18 @@ public static class QbSectionParser
     /// <param name="newEncoding">The original structure type-value map selection.</param>
     /// <param name="tokens">The existing classic-token output list.</param>
     /// <param name="ps3WideStrings">Whether embedded StringW values use the parent PS3 script's code units.</param>
+    /// <param name="cancellationToken">The original parse request, retained through nested reads.</param>
     /// <returns>The unchanged walked end, constrained by the declared struct length and complete body.</returns>
     /// <exception cref="InvalidDataException">The original inline structure or its relative pointers are invalid.</exception>
     internal static int EmitInlineStruct(
-        byte[] body, int pos, bool bigEndian, bool newEncoding, List<QbToken> tokens, bool ps3WideStrings = false)
+        byte[] body, int pos, bool bigEndian, bool newEncoding, List<QbToken> tokens, bool ps3WideStrings = false,
+        CancellationToken cancellationToken = default)
     {
         // pos points at the u16 length that follows the 0x4A token byte. The length
         // belongs to the (always little-endian) token stream; only the struct binary
         // itself follows the file's byte order.
-        var bodyContext = new Context(new BorrowedBinaryReader(body), bigEndian, newEncoding, 0, body.LongLength);
+        var reader = new BorrowedBinaryReader(body, cancellationToken);
+        var bodyContext = new Context(reader, bigEndian, newEncoding, 0, body.LongLength);
         bodyContext.RequireRange(pos, sizeof(ushort));
         var length = bodyContext.U16LittleEndian(pos);
         var structStart = (int)Align4(pos + 2);
@@ -693,13 +696,18 @@ public static class QbSectionParser
             throw new InvalidDataException($"Inline struct at 0x{pos:X} overruns the script body");
         }
 
-        var ctx = new Context(new BorrowedBinaryReader(body), bigEndian, newEncoding, structStart, body.LongLength, ps3WideStrings);
+        var declaredEnd = (long)structStart + length;
+        if (ps3WideStrings)
+        {
+            bodyContext.RequireRange(structStart, length);
+        }
+        var ctx = new Context(reader, bigEndian, newEncoding, structStart,
+            ps3WideStrings ? declaredEnd : body.LongLength, ps3WideStrings);
         var end = EmitStruct(ctx, structStart, true, tokens);
 
         // The stored length is the serialized struct size; trust the walked end but
         // never step backwards past the declared extent.
-        var declaredEnd = structStart + length;
-        return (int)Math.Max(end, Math.Min(declaredEnd, body.Length));
+        return ps3WideStrings ? (int)declaredEnd : (int)Math.Max(end, Math.Min(declaredEnd, body.Length));
     }
 
     private static void VerifyPointer(long pointer, long expected, long at)
@@ -815,6 +823,7 @@ public static class QbSectionParser
         public bool BigEndian { get; } = bigEndian;
         public bool NewEncoding { get; } = newEncoding;
         public bool Ps3WideStrings { get; } = ps3WideStrings;
+        public CancellationToken CancellationToken => Reader.CancellationToken;
         public TraversalState Traversal { get; } = new();
 
         /// <summary>Exclusive upper bound owned by this parse context.</summary>

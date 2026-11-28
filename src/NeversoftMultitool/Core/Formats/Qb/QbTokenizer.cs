@@ -61,9 +61,9 @@ internal static class QbTokenizer
     /// </summary>
     internal static List<QbToken> Tokenize(
         byte[] data, bool bigEndian, (bool BigEndian, bool NewEncoding, bool Ps3WideStrings)? inlineStructs,
-        QbDialect dialect = QbDialect.Standard)
+        QbDialect dialect = QbDialect.Standard, CancellationToken cancellationToken = default)
     {
-        var input = new QbTokenInput(data);
+        var input = new QbTokenInput(data, cancellationToken);
         return Tokenize(ref input, bigEndian, inlineStructs, dialect);
     }
 
@@ -92,7 +92,8 @@ internal static class QbTokenizer
                 }
 
                 pos = QbSectionParser.EmitInlineStruct(
-                    data.OriginalBytes, pos + 1, structContext.BigEndian, structContext.NewEncoding, tokens, structContext.Ps3WideStrings);
+                    data.OriginalBytes, pos + 1, structContext.BigEndian, structContext.NewEncoding, tokens,
+                    structContext.Ps3WideStrings, data.CancellationToken);
                 continue;
             }
 

@@ -18,10 +18,11 @@ internal ref struct QbTokenInput
 
     /// <summary>Borrows the original array without allocating a window or changing its inline-struct identity.</summary>
     /// <param name="bytes">The existing parser's complete encoded payload.</param>
-    internal QbTokenInput(byte[] bytes)
+    /// <param name="cancellationToken">The original parse request when these bytes belong to a nested script body.</param>
+    internal QbTokenInput(byte[] bytes, CancellationToken cancellationToken = default)
     {
         _bytes = bytes;
-        _reader = new BorrowedBinaryReader(bytes);
+        _reader = new BorrowedBinaryReader(bytes, cancellationToken);
         _window = null;
         _windowStart = 0;
         _windowLength = 0;
@@ -42,6 +43,7 @@ internal ref struct QbTokenInput
 
     /// <summary>Gets the encoded extent relative to the parser's captured origin.</summary>
     internal int Length { get; }
+    internal CancellationToken CancellationToken => _reader.CancellationToken;
 
     /// <summary>Gets the unchanged array required only by the original sectioned inline-struct path.</summary>
     /// <exception cref="InvalidOperationException">An inline-struct request is made against the classic stream path.</exception>
