@@ -1161,6 +1161,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private static ILevel2DSource? TryCreateLevel2DSource(MeshFileEntry? entry, CancellationToken token)
     {
+        if (entry?.Thps4J2MeLevel is { } handset)
+        {
+            return handset;
+        }
         if (entry?.IsZodiacLevel == true)
         {
             return ZodiacLevel2DSource.Load(entry.Source, token);

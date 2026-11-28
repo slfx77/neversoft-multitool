@@ -12,7 +12,7 @@ namespace NeversoftMultitool.CLI;
 
 internal static class LevelMeshCommand
 {
-    private sealed record ExportOptions(string Directory, string? Format, string? BlenderHelper,
+    internal sealed record ExportOptions(string Directory, string? Format, string? BlenderHelper,
         bool IncludeLevelObjects, bool IncludeCollisionOverlay);
 
     internal sealed record Park(string Name, string Stem, string FileName, bool Network)
@@ -76,6 +76,14 @@ internal static class LevelMeshCommand
         {
             var path = Path.GetFullPath(input);
             if (TryRunPsp(path, name, options, invocation, token))
+            {
+                return 0;
+            }
+            if (NdsLevelExportCommand.TryRun(path, name, options, invocation, token))
+            {
+                return 0;
+            }
+            if (DhjLevelExportCommand.TryRun(path, name, options, invocation, token))
             {
                 return 0;
             }
@@ -292,7 +300,7 @@ internal static class LevelMeshCommand
         }
     }
 
-    private static void RunNamed(Park[] levels, ModelSourceKind kind, string? name,
+    internal static void RunNamed(Park[] levels, ModelSourceKind kind, string? name,
         ExportOptions options, InvocationConfiguration invocation, CancellationToken token)
     {
         if (levels.Length == 0)

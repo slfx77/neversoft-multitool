@@ -325,6 +325,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     internal async Task ResetExploreAsync()
     {
         _previewSnapshot = null;
+        ClearSkaterSelectPortrait();
         _animationAdmission.Clear();
         _resettingBrowser = true;
         _browserGeneration++;
@@ -617,7 +618,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private void UpdateUiState()
     {
         var hasFiles = _items.Count > 0;
-        var checkedCount = _items.Count(i => i.IsChecked);
+        var checkedCount = _items.Count(i => i.IsChecked && i.PspRemixPortrait is null);
         var hasFormat = ExportGlbCheckbox.IsChecked == true || ExportBlendCheckbox.IsChecked == true;
 
         EmptyStatePanel.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
@@ -627,7 +628,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         // letting the narrowed view misrepresent the batch.
         var hiddenChecked = _browser.Query.Length == 0
             ? 0
-            : _items.Count(i => i.IsChecked && !_browser.MatchesFilter(i));
+            : _items.Count(i => i.IsChecked && i.PspRemixPortrait is null && !_browser.MatchesFilter(i));
         var convertKey = (checkedCount, hiddenChecked > 0) switch
         {
             (0, true) => "Models.Convert.NoneHidden",
@@ -1582,6 +1583,16 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private bool IsPreviewCurrent(MeshFileEntry? entry, long generation) => !_disposed && !_resettingBrowser &&
         generation == _previewGeneration && ReferenceEquals(_browser.SelectedEntry, entry);
 
+    private void ClearSkaterSelectPortrait()
+    {
+        if (SkaterSelectPortrait.Visibility == Visibility.Visible)
+        {
+            SkaterSelectPortrait.Clear();
+            SkaterSelectPortrait.Visibility = Visibility.Collapsed;
+            ModelViewer.Visibility = Visibility.Visible;
+        }
+    }
+
     /// <summary>Updates the retained central preview for the current source-qualified browser selection.</summary>
     private async Task PreviewSelectionAsync(MeshFileEntry? selected, long generation)
     {
@@ -1593,6 +1604,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         // Source-qualified row changes withdraw old capture authority before any await.
         _animationAdmission.Clear();
         var previousPreviewDrain = _preview?.ClearAsync() ?? Task.CompletedTask;
+        ClearSkaterSelectPortrait();
         RosterIdleButton.Visibility = Visibility.Collapsed;
         AnimDiscoveryStatusText.Visibility = Visibility.Visible;
         InvalidateXbxSkeletonOperation();
@@ -1624,6 +1636,22 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var xbxSkeletonSelection = entry.XbxSkeletonSelection;
         ApplyXbxSkeletonControlState();
         ResetVisibilityGroups(entry);
+        if (entry.PspRemixPortrait is not null && entry.SourceLifetime is { } portraitOwner)
+        {
+            _animPanel.Reset(DocumentText.Resource("Models.Animation.NoSkeleton"));
+            var token = portraitOwner.Snapshot.CancellationToken;
+            await using var lease = portraitOwner.AcquireLease();
+            var image = await Task.Run(() => PspRemixSkaterRows.Read(entry, null, token), token);
+            if (IsPreviewCurrent(entry, generation))
+            {
+                ModelViewer.Visibility = Visibility.Collapsed;
+                SkaterSelectPortrait.SetSource(image);
+                SkaterSelectPortrait.Visibility = Visibility.Visible;
+                UpdateRenderButtons();
+                UpdateSurfaceAnimationToggleAvailability();
+            }
+            return;
+        }
         if (_preview is null)
         {
             _preview = new MeshConverterTabPreview(ModelViewer);
@@ -2318,7 +2346,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     /// <summary>Retains the checked rows and their export options throughout destination selection and conversion.</summary>
     private async Task ExportCheckedModelsAsync()
     {
-        var checkedEntries = _items.Where(i => i.IsChecked).ToList();
+        var checkedEntries = _items.Where(i => i.IsChecked && i.PspRemixPortrait is null).ToList();
         if (checkedEntries.Count == 0)
         {
             ExportStatus.SetStatusResource("Status.MeshConversionNoChecked");
@@ -2523,7 +2551,13 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
         var hasGlb = _preview?.HasPreview == true || ModelViewer.LastGlbBytes != null;
         var checkedCount = _items.Count(i => i.IsChecked);
-        RenderPngButton.IsEnabled = hasGlb || checkedCount > 0;
+        RenderPngButton.IsEnabled = hasGlb || checkedCount > 0 || selectedEntry?.PspRemixPortrait is not null;
+        if (selectedEntry?.PspRemixPortrait is not null)
+        {
+            RenderGifButton.IsEnabled = false;
+            return;
+        }
+        checkedCount = _items.Count(i => i.IsChecked && i.PspRemixPortrait is null);
         RenderGifButton.IsEnabled = MeshGuiRenderPolicy.CanRenderGif(selectedEntry?.NamedSkaterId is not null,
             selectedEntry is not null && _preview?.GetGameplayIdleDuration(selectedEntry) is > 0,
             hasGlb && ModelViewer.HasAnimations, checkedCount,
@@ -2539,6 +2573,19 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var checkedEntries = _items.Where(i => i.IsChecked).ToList();
         var selectedEntry = _browser.SelectedEntry;
         var selectedStem = GetSelectedStem();
+        if (selectedEntry?.PspRemixPortrait is { } portrait &&
+            (checkedEntries.Count == 0 || checkedEntries.Count == 1 && ReferenceEquals(checkedEntries[0], selectedEntry)))
+        {
+            // All named cards own their admitted original IMG bytes, including extracted sources.
+            var path = await status.PickSaveFileAsync(portrait.Id, "PNG image", [".png"], CancellationToken.None);
+            if (!_disposed && path is not null)
+            {
+                await _batchRunner.RenderPngEntryAsync(selectedEntry, Path.GetDirectoryName(path)!,
+                    Path.GetFileNameWithoutExtension(path), (int)RenderSizeBox.Value, null, 0, false,
+                    WorldzoneTimeOfDay.Day, 1f, null, includeLevelObjects: false);
+            }
+            return;
+        }
         var visibilityOverrides = selectedEntry == null
             ? null
             : GetVisibilityOverridesSnapshot(selectedEntry);
@@ -2736,7 +2783,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private async Task RenderGifAsync()
     {
         var status = ExportStatus;
-        var checkedEntries = _items.Where(i => i.IsChecked).ToList();
+        var checkedEntries = _items.Where(i => i.IsChecked && i.PspRemixPortrait is null).ToList();
         var previewGlb = ModelViewer.LastGlbBytes;
         var hasAnimatedPreview = previewGlb != null && ModelViewer.HasAnimations;
         var selectedEntry = _browser.SelectedEntry;

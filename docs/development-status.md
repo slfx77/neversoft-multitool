@@ -156,6 +156,8 @@ GLB keeps each prop on one named node. Blender splits a prop by material, with e
 
 This covers ordinary Remix props that the level script creates at startup. Scripted movement and later spawns remain open.
 
+The Remix **Models** gallery also reads the 21 fixed skaters' original 32×64 player-select portraits. Select a portrait to inspect the artwork or export it as a PNG. On Windows, `generate-actor-thumbnails "<install or datap.wad>" -o "<directory>" --size 96` exports the portrait set.
+
 ## Project 8 PSP parks
 
 Open the game folder or `PSP_GAME/USRDIR/datap.wad` in **Levels** to browse the eight career parks and seven classic parks from the retail level selector. The gallery uses the game's level-select poster when present and the park's own loading picture when its poster is unavailable. Both PSP retail revisions use these menus.
@@ -176,7 +178,15 @@ For an offscreen Windows capture of Hangar, use `mesh-render "<game>.gba" --leve
 
 Opening a retail DS install folder exposes the same named levels as opening its cartridge. The Windows Levels scanner lists eight entries for *American Sk8land*, seven for *Downhill Jam* and eight for *Proving Ground*. Each count includes the frontend scene. Level previews and exports resolve geometry, textures and sky from the selected cartridge, including when a folder contains multiple games.
 
+`mesh level "<game>.nds"` lists parks. For example, `mesh level "<American Sk8land>.nds" Alcatraz --format blend -o "<directory>"` writes the editable park. The same command accepts the install folder and supports `--format glb` or `both`.
+
 The native Windows renderer draws Alcatraz's terrain, sky and placed objects from the retail *American Sk8land* cartridge. Use `mesh-render "<game>.nds" --level Alcatraz -o "<directory>"`. Add `--no-level-objects` for terrain and sky alone, or clear **Include level objects** in Levels. Static NPCs and pickups use the game's ground query, rotation and level lights. The gallery and opening camera frame the park's solid collision surfaces. Overlapping translucent surfaces can blend twice where the DS would suppress a second blend with the same polygon ID.
+
+## J2ME levels
+
+The THPS4 handset release has two 176×208 scenes. Open its JAR or extracted install folder in **Levels** to view the original rider at the reset position and export the composite as a PNG. The rows use the source names `alc` and `cal`.
+
+Downhill Jam uses textured 3D models. Run `mesh level "<install or JAR>"` to list its ten tracks, then `mesh level "<install or JAR>" cn_01 --format blend -o "<directory>"` to export the selected course. The companion `cn_01_sky.blend` contains the sky that follows the game camera. Both Blender and GLB exports read the model documents directly.
 
 ## THPS3 PlayStation 2 parks
 

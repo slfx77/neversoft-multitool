@@ -124,6 +124,19 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
+            if (entry.PspRemixPortrait is not null)
+            {
+                if (entry.SourceLifetime is not { } portraitOwner)
+                {
+                    return Diagnostic(DocumentText.Resource("Models.Thumbnail.SourceUnavailable"));
+                }
+                await using var portraitLease = portraitOwner.AcquireLease();
+                return new ThumbnailContent(PspRemixSkaterRows.Read(entry, pixels, token));
+            }
+            if (entry.Thps4J2MeLevel is { } handset)
+            {
+                return new ThumbnailContent(handset.MakeThumbnail(pixels, token));
+            }
             if (entry.IsZodiacLevel || entry.ThpsPsxLevel is not null || entry.Thps3Ps2Park is not null || entry.Thps4PcPark is not null ||
                 entry.ThugPs2Park is not null || entry.Thug2XbxPark is not null || entry.PspRemixPark is not null)
             {

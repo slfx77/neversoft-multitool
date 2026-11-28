@@ -67,19 +67,7 @@ public static class DhjSceneCommand
                 throw new InvalidDataException("DHJ source inventory exceeds 16,384 files or 256 MiB");
             }
 
-            var sourceClasses = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var profile in SourceProfile)
-            {
-                var bytes = Read(profile.Key) ??
-                            throw new FileNotFoundException("Missing source-profile class", profile.Key);
-                var hash = Hash(bytes);
-                if (hash != profile.Value)
-                {
-                    throw new InvalidDataException($"Unsupported DHJ source revision: {profile.Key}");
-                }
-
-                sourceClasses.Add(profile.Key, hash);
-            }
+            var sourceClasses = ValidateSourceProfile(Read);
 
             var tracks = selectedTrack == null
                 ? inventory.Where(path => Path.GetExtension(path).Equals(".track", StringComparison.OrdinalIgnoreCase))
@@ -203,6 +191,22 @@ public static class DhjSceneCommand
         }
 
         return (bytes, new DhjSceneOutputManifest(name, Hash(bytes), bytes.Length, submitted, saved));
+    }
+
+    internal static Dictionary<string, string> ValidateSourceProfile(Func<string, byte[]?> read)
+    {
+        var classes = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var profile in SourceProfile)
+        {
+            var bytes = read(profile.Key) ?? throw new FileNotFoundException("Missing source-profile class", profile.Key);
+            var hash = Hash(bytes);
+            if (hash != profile.Value)
+            {
+                throw new InvalidDataException($"Unsupported DHJ source revision: {profile.Key}");
+            }
+            classes.Add(profile.Key, hash);
+        }
+        return classes;
     }
 
     private static string Hash(byte[] bytes)

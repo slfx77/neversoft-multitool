@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats.Texture;
+using Slfx77.Multitool.Media.IO;
 
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
@@ -72,28 +73,36 @@ public sealed class Thps4J2MeSceneFile
             throw new DirectoryNotFoundException("Expected the THPS4 J2ME Contents directory.");
         }
 
-        var paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (Directory.GetFiles(directory).Any(path => !paths.TryAdd(Path.GetFileName(path), path)))
+        var resources = new Dictionary<string, AssetSource>(StringComparer.OrdinalIgnoreCase);
+        if (Directory.EnumerateFiles(directory).Any(path =>
+                !resources.TryAdd(Path.GetFileName(path), new FileSystemAssetSource(path))))
         {
             throw new InvalidDataException("Ambiguous case-insensitive THPS4 resource filename.");
         }
 
+        return Read(resources, token);
+    }
+
+    internal static Thps4J2MeSceneFile Read(IReadOnlyDictionary<string, AssetSource> resources, CancellationToken token)
+    {
+        const int maxResourceBytes = 4 * 1024 * 1024;
         var sources = new List<Thps4J2MeSceneSource>();
 
         byte[] ReadResource(string name)
         {
             token.ThrowIfCancellationRequested();
-            if (!paths.TryGetValue(name, out var path))
+            if (!resources.TryGetValue(name, out var source))
             {
                 throw new FileNotFoundException($"THPS4 scene source {name} is missing.");
             }
 
-            if (new FileInfo(path).Length > 4 * 1024 * 1024)
+            if (source is ArchiveAssetSource { Entry.Size: > maxResourceBytes })
             {
                 throw new InvalidDataException("THPS4 scene source exceeds 4 MiB.");
             }
 
-            var data = File.ReadAllBytes(path);
+            using var stream = source.OpenRead(token);
+            var data = SourceFileRead.ReadRemainingBytes(stream, name, maxResourceBytes, cancellationToken: token);
             sources.Add(new Thps4J2MeSceneSource(name, data.Length, Hash(data)));
             return data;
         }

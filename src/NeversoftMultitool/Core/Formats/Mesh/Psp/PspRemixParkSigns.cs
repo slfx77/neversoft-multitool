@@ -26,12 +26,19 @@ internal sealed class PspRemixParkSigns
         _entries = entries;
     }
 
-    internal static PspRemixParkSigns? Read(PspRemixParkSources sources, CancellationToken token)
+    internal static PspRemixParkSigns? Read(PspRemixParkSources sources, CancellationToken token) =>
+        Read(sources, "load_level_select_textures_to_main_memory", "Levelselect.pre", "LevelSelectSprites", token);
+
+    internal static PspRemixParkSigns? ReadSkaterIcons(PspRemixParkSources sources, CancellationToken token) =>
+        Read(sources, "load_select_skater_textures_to_main_memory", "MainmenuSprites.pre", "MainMenuSprites", token);
+
+    private static PspRemixParkSigns? Read(PspRemixParkSources sources, string loader, string packageName,
+        string spriteDirectory, CancellationToken token)
     {
         try
         {
             if (sources.ReadQb(PspRemixParkPaths.Sprites, token) is not { } qb ||
-                new Thps3ProQb(qb, token).Function(QbChecksum.HashLower("load_level_select_textures_to_main_memory")) is not { } body)
+                new Thps3ProQb(qb, token).Function(QbChecksum.HashLower(loader)) is not { } body)
             {
                 return null;
             }
@@ -46,7 +53,7 @@ internal sealed class PspRemixParkSigns
                 if (Thps3ProQb.Named(commands[i], "pre_file"))
                 {
                     if (sawPackage || i + 2 >= commands.Length || !Thps3ProQb.Assigns(commands, i, "pre_file", QbTokenType.String) ||
-                        !string.Equals(commands[i + 2].StringValue, "Levelselect.pre", StringComparison.OrdinalIgnoreCase))
+                        !string.Equals(commands[i + 2].StringValue, packageName, StringComparison.OrdinalIgnoreCase))
                     {
                         return null;
                     }
@@ -68,7 +75,7 @@ internal sealed class PspRemixParkSigns
                     {
                         var path = commands[i].StringValue?.Replace('\\', '/');
                         var components = path?.Split('/');
-                        if (components is not [var directory, var sign] || !directory.Equals("LevelSelectSprites", StringComparison.OrdinalIgnoreCase)
+                        if (components is not [var directory, var sign] || !directory.Equals(spriteDirectory, StringComparison.OrdinalIgnoreCase)
                             || sign.Length == 0 || !sign.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')
                             || !paths.TryAdd(QbChecksum.HashLower(sign), $"images/{path}.img.psp"))
                         {
@@ -86,7 +93,7 @@ internal sealed class PspRemixParkSigns
                 return null;
             }
 
-            var package = sources.FindFile("pre/levelselect.pre");
+            var package = sources.FindFile("pre/" + packageName);
             if (package is null)
             {
                 // A fully extracted data tree may retain just its logical image paths.

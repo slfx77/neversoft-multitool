@@ -93,6 +93,10 @@ internal static class MeshConverterTabFileScanner
             buckets.PsxFiles);
 
         var results = new ConcurrentBag<MeshFileEntry>();
+        foreach (var level in Thps4J2MeLevel2DSource.ReadFolder(inputDir, ct))
+        {
+            results.Add(J2MeLevelRow(level, inputDir));
+        }
         var processed = 0;
 
         void Report()
@@ -166,6 +170,10 @@ internal static class MeshConverterTabFileScanner
             results.Add(row);
 
         foreach (var row in Thug2XbxSkaterRows.Scan(buckets.Thug2Profiles.Concat(buckets.Thug2ScriptPackages), inputDir, ct))
+        {
+            results.Add(row);
+        }
+        foreach (var row in PspRemixSkaterRows.Scan(buckets.Thug2Profiles, ct))
         {
             results.Add(row);
         }
@@ -470,6 +478,7 @@ internal static class MeshConverterTabFileScanner
         ThpsPsxLevelRows.ApplyDisc(backend, list, ct);
         ThpsPsxSkaterRows.ApplyDisc(backend, list, ct);
         list.AddRange(parkRows);
+        list.AddRange(PspRemixSkaterPortraits.ReadArchive(backend, ct).Select(PspRemixSkaterRows.Create));
         if (Path.GetFileName(archivePath).Equals("qb.pak.xen", StringComparison.OrdinalIgnoreCase)
             && ThawXenSkaterCatalog.ReadArchive(backend, ct) is { } wasteland
             && backend.FindByPath("scripts/game/skater/skater_profile.qb.xen") is { } profileEntry)
@@ -534,6 +543,23 @@ internal static class MeshConverterTabFileScanner
         };
     }
 
+    private static MeshFileEntry J2MeLevelRow(Thps4J2MeLevel2DSource level, string? folder)
+    {
+        var source = level.Background;
+        var path = source.DisplayName;
+        return new MeshFileEntry
+        {
+            FileName = level.DisplayName,
+            FilePath = path,
+            RelativePath = folder is null ? path : Path.GetRelativePath(folder, path),
+            Format = "THPS4 J2ME Level",
+            Source = source,
+            Thps4J2MeLevel = level,
+            ObjectCount = 0,
+            MeshCount = 0
+        };
+    }
+
     /// <summary>
     ///     Breadth-first walk over an archive and its nested archives, returning
     ///     scan candidates plus the .iskin.ps2 stem set across ALL levels. Only
@@ -562,6 +588,11 @@ internal static class MeshConverterTabFileScanner
         {
             ct.ThrowIfCancellationRequested();
             var backend = pending.Dequeue();
+            if (backend.Type == ArchiveAssetType.Jar)
+            {
+                parkRows.AddRange(Thps4J2MeLevel2DSource.ReadArchive(backend, ct)
+                    .Select(level => J2MeLevelRow(level, null)));
+            }
             if (backend.Type == ArchiveAssetType.Zodiac)
             {
                 parkRows.AddRange(ZodiacLevelCatalog.ReadArchive(backend, ct)

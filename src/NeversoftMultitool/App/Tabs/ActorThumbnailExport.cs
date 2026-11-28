@@ -6,6 +6,7 @@ using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using Slfx77.Multitool.Core.Assets;
@@ -25,8 +26,11 @@ internal static class ActorThumbnailExport
         var wasteland = ThawXenSkaterCatalog.Find(install, token);
         var underground = Thug2XbxSkaterCatalog.Read(install, token);
         var ps2Shop = Thps4Ps2ShopCatalog.FindSourcePath(install);
+        var remixData = PspRemixSkaterPortraits.FindData(install);
+        var remixDisc = PspRemixParkPaths.FindDisc(install);
         var selectedProfile = selectedFile
             ? wasteland?.ProfilePath ?? underground?.PhysicalSource ?? ps2Shop ?? Thps3SkaterInstall.FindRosterPath(install)
+                ?? remixDisc ?? (remixData is null ? null : install)
             : null;
         if (selectedFile && selectedProfile is null)
         {
@@ -45,7 +49,12 @@ internal static class ActorThumbnailExport
         await using var owner = new ExploreSourceLifetime(session.Current!);
         owner.ValidateScanSource(folderPath, directory: true);
         List<MeshFileEntry> rows;
-        if (wasteland is not null)
+        if ((remixData is not null || remixDisc is not null) &&
+            RemixPortraits(remixData, remixDisc, owner, token) is { Count: > 0 } portraits)
+        {
+            rows = portraits;
+        }
+        else if (wasteland is not null)
         {
             rows = wasteland.Entries.Select(actor => ThawXenSkaterRows.Create(wasteland, actor, folderPath)).ToList();
         }
@@ -105,8 +114,24 @@ internal static class ActorThumbnailExport
 
     private static string PreferredStem(MeshFileEntry row)
     {
+        if (row.PspRemixPortrait is { } portrait)
+        {
+            return portrait.Id;
+        }
         var fileName = row.PsxSkater?.GameplayFile ?? PsxSkaterSelectPose.GetGameplayFileName(row.FileName) ?? row.FileName;
         return row.NamedSkaterId ?? MeshTypeDetector.GetStem(fileName);
+    }
+
+    private static List<MeshFileEntry> RemixPortraits(string? data, string? disc,
+        ExploreSourceLifetime owner, CancellationToken token)
+    {
+        var actors = data is null ? [] : PspRemixSkaterPortraits.ReadFolder(data, token);
+        if (actors.Count == 0 && disc is not null &&
+            owner.OpenFolderArchive(disc, token, ".wad", ArchiveAssetType.Wad) is { } wad)
+        {
+            actors = PspRemixSkaterPortraits.ReadArchive(wad, token);
+        }
+        return actors.Select(PspRemixSkaterRows.Create).ToList();
     }
 
     private static async Task<List<MeshFileEntry>> FindSkatersAsync(FolderAssetSource folder, string install,
@@ -189,6 +214,7 @@ internal static class ActorThumbnailExport
             ThpsPsxSkaterRows.ApplyDisc(discRows.Key, discRows, token);
         rows.AddRange(GbaMeshRows.ScanFolderCartridges(cartridges, install, owner, static () => { }, token, namedSkatersOnly: true));
         rows.AddRange(Thug2XbxSkaterRows.Scan(undergroundSources, install, token));
+        rows.AddRange(PspRemixSkaterRows.Scan(undergroundSources, token));
         rows.AddRange(ThawXenSkaterRows.Scan(wastelandSources, install, token));
         rows.AddRange(Thps3SkaterRows.ScanFolder(profiles, install, owner, token));
         if (rosterRoots.Count > 0)

@@ -58,8 +58,7 @@ public static class MeshLevelPolicy
     /// </summary>
     public static bool IsLevelContent(in MeshLevelFacts facts)
     {
-        // Both formats carry authored park artwork in image coordinates.
-        if (facts.IsGbcLevel || facts.IsZodiacLevel)
+        if (facts.IsGbcLevel || facts.IsZodiacLevel || facts.IsThps4J2MeLevel)
         {
             return true;
         }

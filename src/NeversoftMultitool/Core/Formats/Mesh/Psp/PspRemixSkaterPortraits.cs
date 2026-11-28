@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: 0BSD
+using System.Buffers.Binary;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using NeversoftMultitool.Core.Formats.Texture.Psp;
+using Slfx77.Multitool.Core.Media;
+
+namespace NeversoftMultitool.Core.Formats.Mesh.Psp;
+
+/// <summary>Fixed Remix skaters from the original frontend with their loaded 2D select portraits.</summary>
+internal static class PspRemixSkaterPortraits
+{
+    private const string Profile = "scripts/game/skater/skater_profile.qb";
+    private const string Shop = "scripts/game/menu/skateshop.qb";
+
+    internal sealed record Actor(string Id, string Name, AssetSource Artwork, string DataDirectory);
+
+    internal static string? FindData(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (Directory.Exists(full))
+        {
+            var profile = Path.GetFileName(full).Equals("datap", StringComparison.OrdinalIgnoreCase)
+                ? FileSystemAssetSource.FindRelativeFile(full, Profile)
+                : PspRemixParkPaths.FindUnderInstall(full, "datap/" + Profile);
+            return profile is null ? null : PspRemixParkPaths.DataForMember(profile, Profile);
+        }
+        return File.Exists(full) && Path.GetFileName(full).Equals("skater_profile.qb", StringComparison.OrdinalIgnoreCase)
+            ? PspRemixParkPaths.DataForMember(full, Profile) : null;
+    }
+
+    internal static IReadOnlyList<Actor> ReadFolder(string input, CancellationToken token) =>
+        FindData(input) is { } root ? Read(new PspRemixParkSources(root), root, token) : [];
+
+    internal static IReadOnlyList<Actor> ReadArchive(ArchiveAssetBackend backend, CancellationToken token) =>
+        PspRemixParkSources.IsDisc(backend)
+            ? Read(new PspRemixParkSources(backend), Path.ChangeExtension(backend.ArchivePath, null), token) : [];
+
+    private static IReadOnlyList<Actor> Read(PspRemixParkSources sources, string root, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        try
+        {
+            if (sources.FindFile(Profile) is not { } profile || sources.FindFile(Shop) is not { } shop ||
+                PspRemixParkSigns.ReadSkaterIcons(sources, token) is not { } icons)
+            {
+                return [];
+            }
+            var rows = new List<Actor>();
+            foreach (var actor in Thug2XbxSkaterRoster.Read(Buffered(profile), Buffered(shop), token))
+            {
+                token.ThrowIfCancellationRequested();
+                if (actor.Hidden || actor.OpensPedMenu || !(actor.IsPro || actor.IsSecret) || actor.SelectIcon is not { } icon)
+                {
+                    continue;
+                }
+                try
+                {
+                    if (icons.Find(icon.Key, token) is { } image)
+                    {
+                        var original = image is BufferedAssetSource ? image : Buffered(image);
+                        _ = ReadImage(original, token);
+                        rows.Add(new Actor(actor.Id, actor.DisplayName, original, root));
+                    }
+                }
+                catch (Exception error) when (PspRemixParkSources.OptionalFailure(error))
+                {
+                    // A missing or malformed original image disqualifies only its named card.
+                }
+            }
+            return rows;
+
+            BufferedAssetSource Buffered(AssetSource source) =>
+                new(source.DisplayName, source.EntryName, PspRemixParkSources.ReadSmall(source, token));
+        }
+        catch (Exception error) when (PspRemixParkSources.OptionalFailure(error))
+        {
+            return [];
+        }
+    }
+
+    internal static DecodedImage ReadImage(AssetSource source, CancellationToken token)
+    {
+        var bytes = PspRemixParkSources.ReadSmall(source, token);
+        if (bytes.Length < 32 || BinaryPrimitives.ReadUInt32LittleEndian(bytes) != 2 || !PspImgFile.IsPspImg(bytes) ||
+            BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(8)) != 5 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(12)) != 6)
+        {
+            throw new InvalidDataException($"Invalid Remix skater portrait '{source.DisplayName}'.");
+        }
+        var result = PspImgFile.Parse(bytes);
+        token.ThrowIfCancellationRequested();
+        if (!result.Success || result.Textures is not [{ Width: 32, Height: 64, Pixels: { Length: 8192 } rgba }])
+        {
+            throw new InvalidDataException(result.ErrorMessage ?? $"Invalid Remix skater portrait '{source.DisplayName}'.");
+        }
+        return new DecodedImage(32, 64, rgba);
+    }
+}

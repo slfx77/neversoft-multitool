@@ -33,6 +33,9 @@ public readonly record struct MeshLevelFacts(
     /// <summary>A park surface from the original Zodiac scene archive.</summary>
     public bool IsZodiacLevel { get; init; }
 
+    /// <summary>A verified handset scene from the THPS4 J2ME resource set.</summary>
+    public bool IsThps4J2MeLevel { get; init; }
+
     /// <summary>The original THPS1 or THPS2 PlayStation menu identifies this terrain, including loose geometry alone.</summary>
     public bool IsThpsPsxPark { get; init; }
 
