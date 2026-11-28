@@ -2,7 +2,7 @@
 
 ## Project 8 PS3 and American Wasteland Xbox 360 skaters
 
-Opening a Project 8 PS3 skin uses its matching geometry and texture files. For Tony, keep `pro_hawk.skin.ps3`, `pro_hawk.skiv.ps3`, `pro_hawk.tex.ps3` and `pro_hawk.tvx.ps3` together. Use `mesh pro_hawk.skin.ps3 --format blend -o out` for a static Blender model. The ordinary mesh and skinned-animation exports use the diffuse texture and color declared by each supported skin shader. The original normal maps, specular response and character customization layers still need shader support.
+Opening a Project 8 PS3 skin uses its matching geometry and texture files. For Tony, keep `pro_hawk.skin.ps3`, `pro_hawk.skiv.ps3`, `pro_hawk.tex.ps3` and `pro_hawk.tvx.ps3` together. Use `mesh pro_hawk.skin.ps3 --format blend -o out` for a static Blender model. The ordinary mesh and skinned-animation exports use the diffuse texture and color declared by each supported skin shader. The original normal maps, specular response and character customization layers still need shader support. Nyjah’s hair and Bob Burnquist’s glasses show a separate transparency issue. Their diffuse images contain alpha, but the character material currently draws them as opaque. The source alpha-test threshold and blending still need verification.
 
 Use the PS3 install folder or its `DATA/PAK/qb.pak.ps3` to list 17 supported fixed outfits from the 32 original profile records. These include the twelve standard pros, Travis Barker, Christian Hosoi, Kevin Staab, Officer Dick and Jason Lee. For Tony, his profile selects the outfit and the `Pro_Hawk` model record supplies the `PedM_Idle00_xx` standing action. These are character models. Project 8 defines boards separately.
 
