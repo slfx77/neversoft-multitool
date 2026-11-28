@@ -482,12 +482,12 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
 
             var glbPath = Path.Combine(output, SkaCommand.GetOutputStem(clipPath) + ".glb");
             Assert.True(File.Exists(glbPath));
-            Assert.Equal(31_704, new FileInfo(glbPath).Length);
 
             var model = ModelRoot.Load(glbPath);
             Assert.Empty(model.LogicalMeshes);
             Assert.Empty(model.LogicalSkins);
-            Assert.Equal(42, Assert.Single(model.LogicalAnimations).Channels.Count);
+            ThawXenSkeletonExportAssertions.MatchesFemaleWalkCycle(
+                model, rig, animation, SkaCommand.GetOutputStem(clipPath));
         }
         finally
         {
