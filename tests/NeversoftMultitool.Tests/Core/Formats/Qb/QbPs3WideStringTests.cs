@@ -55,6 +55,27 @@ public sealed class QbPs3WideStringTests(TestPaths paths)
         Assert.Throws<InvalidDataException>(() => QbFile.Parse(bytes, "truncated.qb.ps3"));
     }
 
+    [Fact]
+    public void InlineStructCannotUseFollowingOpcodesAsItsStringTerminator()
+    {
+        var body = InlineString();
+        var tokens = QbFile.TokenizeScriptBody(body, true, true, ps3WideStrings: true);
+        Assert.Equal("X", Assert.Single(tokens, token => token.Type == QbTokenType.String).StringValue);
+        Assert.Equal(QbTokenType.KeywordEndScript, tokens[^1].Type);
+
+        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(1), 26);
+        Assert.Throws<InvalidDataException>(() => QbFile.TokenizeScriptBody(body, true, true, ps3WideStrings: true));
+    }
+
+    [Fact]
+    public void NestedScriptUsesTheOriginalCancellationToken()
+    {
+        var canceled = new CancellationToken(canceled: true);
+        var failure = Assert.Throws<OperationCanceledException>(() =>
+            QbFile.TokenizeScriptBody(InlineString(), true, true, ps3WideStrings: true, cancellationToken: canceled));
+        Assert.Equal(canceled, failure.CancellationToken);
+    }
+
     [CorpusFact]
     public void OriginalProject8RosterRetainsNamesAndTonysAppearance()
     {
@@ -83,6 +104,21 @@ public sealed class QbPs3WideStringTests(TestPaths paths)
         Word(bytes, 28, 0x00200400);
         Word(bytes, 32, 1);
         Word(bytes, 40, 48);
+        return bytes;
+    }
+
+    private static byte[] InlineString()
+    {
+        var bytes = new byte[33];
+        bytes[0] = 0x4A;
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(1), 28);
+        Word(bytes, 4, 0x00000100);
+        Word(bytes, 8, 8);
+        Word(bytes, 12, 0x00840000);
+        Word(bytes, 16, 1);
+        Word(bytes, 20, 24);
+        bytes[29] = (byte)'X';
+        bytes[32] = (byte)QbTokenType.KeywordEndScript;
         return bytes;
     }
 

@@ -217,9 +217,10 @@ public sealed class QbFile
     ///     bytecode), but token 0x4A embeds sectioned structs in the FILE's byte order
     ///     and info encoding, so that context is threaded through separately.
     /// </summary>
-    internal static List<QbToken> TokenizeScriptBody(byte[] body, bool structsBigEndian, bool newEncoding, bool ps3WideStrings = false)
+    internal static List<QbToken> TokenizeScriptBody(byte[] body, bool structsBigEndian, bool newEncoding,
+        bool ps3WideStrings = false, CancellationToken cancellationToken = default)
     {
-        return QbTokenizer.Tokenize(body, false, (structsBigEndian, newEncoding, ps3WideStrings));
+        return QbTokenizer.Tokenize(body, false, (structsBigEndian, newEncoding, ps3WideStrings), cancellationToken: cancellationToken);
     }
 
     /// <summary>
