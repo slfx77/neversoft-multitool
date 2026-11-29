@@ -55,6 +55,9 @@ internal sealed record Ps2WorldzonePreparedDraw(
     /// <summary>Validated source VU dispatch, null when any contributing dispatch is unresolved.</summary>
     internal int? DrawDispatch { get; init; }
 
+    /// <summary>Raw VU clip-depth input from one validated static level draw template.</summary>
+    internal float? DepthTag { get; init; }
+
     /// <summary>Original bone-free level tree in world space, excluding placed object and sky resources.</summary>
     internal bool IsStaticLevel { get; init; }
     internal Ps2WorldzoneReflectionInput? Reflection { get; init; }

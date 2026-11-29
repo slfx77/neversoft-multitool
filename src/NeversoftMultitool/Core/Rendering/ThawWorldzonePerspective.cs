@@ -12,7 +12,10 @@ internal sealed class ThawWorldzonePerspective
 {
     private const int WorldPlaneCount = 5;
     private const int SkyPlaneCount = 6;
-    private const float RetailSkyFar = 100000f;
+    private const float RetailFar = 100000f;
+    private const double RetailDepthScale = 0.999f * (1 << 22);
+    private const double RetailDepthOffset = 1.5 * (1 << 23);
+    private const double RetailTagScale = 6144;
     private const float RetailSkyBasisScale = 1f / 16;
     private readonly Vector3 _eye;
     private readonly Vector3 _right;
@@ -22,6 +25,8 @@ internal sealed class ThawWorldzonePerspective
     private readonly float _tanY;
     private readonly float _near;
     private readonly bool _skyProjection;
+    private readonly double _worldDepthOffset;
+    private readonly double _worldDepthNumerator;
 
     internal ThawWorldzonePerspective(Vector3 eye, Vector3 target, float verticalFov, int width, int height,
         float near = 1)
@@ -51,6 +56,11 @@ internal sealed class ThawWorldzonePerspective
         _tanY = MathF.Tan(float.DegreesToRadians(verticalFov) / 2);
         _tanX = _tanY * width / height;
         _near = near;
+        // Retail EE 001E373C/001E3A48: project camera Z, then apply the GS viewport scale and offset.
+        // For inspection near planes beyond the game's far distance, use the infinite-far limit.
+        var nearOverRange = near < RetailFar ? near / ((double)RetailFar - near) : 0;
+        _worldDepthOffset = RetailDepthOffset - RetailDepthScale * (1 + 2 * nearOverRange);
+        _worldDepthNumerator = 2 * RetailDepthScale * near * (1 + nearOverRange);
         Width = width;
         Height = height;
     }
@@ -102,6 +112,8 @@ internal sealed class ThawWorldzonePerspective
             }
             var indices = draw.Indices.Span;
             var singleSided = !_skyProjection && ThawWorldzoneKickCulling.IsEligible(draw);
+            var depthTag = draw.DepthTag.GetValueOrDefault();
+            var clipDepthShift = depthTag * RetailTagScale / RetailDepthScale;
             for (var i = 0; i < indices.Length; i += 3)
             {
                 if ((i & 1023) == 0)
@@ -113,12 +125,12 @@ internal sealed class ThawWorldzonePerspective
                 // the two preceding uploaded vertices in their original order at either parity.
                 if (singleSided && kick >= 2 &&
                     ThawWorldzoneKickCulling.Reject(scratch[kick - 2].Position, scratch[kick - 1].Position,
-                        scratch[kick].Position, _near, vertices[kick].SourcePositionW))
+                        scratch[kick].Position, _near, vertices[kick].SourcePositionW, clipDepthShift))
                 {
                     continue;
                 }
                 DrawTriangle(frame, scratch[indices[i]], scratch[indices[i + 1]], scratch[kick],
-                    shader, texture, gouraud, token);
+                    shader, texture, gouraud, depthTag, token);
             }
         }
         finally
@@ -129,7 +141,7 @@ internal sealed class ThawWorldzonePerspective
 
     // Clipping in camera space also bounds the rasterizer's fixed-point edge arithmetic at the viewport.
     internal void DrawTriangle(ThawWorldzoneFrame frame, ClipVertex a, ClipVertex b, ClipVertex c,
-        ThawWorldzoneFragment shader, GsTexture? texture, bool gouraud, CancellationToken token)
+        ThawWorldzoneFragment shader, GsTexture? texture, bool gouraud, float depthTag, CancellationToken token)
     {
         var flagsA = Flags(a);
         var flagsB = Flags(b);
@@ -145,9 +157,13 @@ internal sealed class ThawWorldzonePerspective
             b = b with { Color = c.Color };
         }
         var planes = flagsA | flagsB | flagsC;
+        // VU 103 loads 6144 and VU 104 adds tag.z * I to the translation's clip-Z component.
+        // The resulting depth increment varies with reciprocal eye distance across the triangle.
+        var depthNumerator = _worldDepthNumerator + depthTag * RetailTagScale;
         if (planes == 0)
         {
-            frame.DrawTriangle(Project(a), Project(b), Project(c), shader, texture, gouraud, token);
+            frame.DrawTriangle(Project(a, depthNumerator), Project(b, depthNumerator), Project(c, depthNumerator),
+                shader, texture, gouraud, token);
             return;
         }
         const int capacity = 3 + SkyPlaneCount;
@@ -171,11 +187,11 @@ internal sealed class ThawWorldzonePerspective
             }
             start = next;
         }
-        var first = Project(vertices[start]);
-        var previous = Project(vertices[start + 1]);
+        var first = Project(vertices[start], depthNumerator);
+        var previous = Project(vertices[start + 1], depthNumerator);
         for (var i = 2; i < count; i++)
         {
-            var current = Project(vertices[start + i]);
+            var current = Project(vertices[start + i], depthNumerator);
             frame.DrawTriangle(first, previous, gouraud ? current : current with { Color = c.Color },
                 shader, texture, gouraud, token);
             previous = current;
@@ -234,21 +250,20 @@ internal sealed class ThawWorldzonePerspective
         2 => p.Z - p.X,
         3 => p.Z + p.Y,
         4 => p.Z - p.Y,
-        _ => RetailSkyFar - p.Z
+        _ => RetailFar - p.Z
     };
 
-    private ThawRasterVertex Project(ClipVertex vertex)
+    private ThawRasterVertex Project(ClipVertex vertex, double depthNumerator)
     {
         var q = 1f / vertex.Position.Z;
         var x = (1 + vertex.Position.X * q) * Width * 8;
         var y = (1 - vertex.Position.Y * q) * Height * 8;
-        // Normalized reciprocal depth gives linear window Z and a larger value at nearer fragments.
-        var z = 1 + 0xFFFFFE * Math.Clamp((double)_near / vertex.Position.Z, 0, 1);
+        var z = Math.Clamp(_worldDepthOffset + depthNumerator / vertex.Position.Z, 0, 0xFFFFFF);
         if (_skyProjection)
         {
             // The retail view maps near/far to +1/-1. The sky viewport scales clip Z/W
             // by .01, adds 1, then VU FTOI4 converts it to the GS integer depth.
-            var ndcZ = (2d * _near * RetailSkyFar / vertex.Position.Z - RetailSkyFar - _near) / (RetailSkyFar - _near);
+            var ndcZ = (2d * _near * RetailFar / vertex.Position.Z - RetailFar - _near) / (RetailFar - _near);
             z = Math.Truncate(16 * (1 + .01 * ndcZ));
         }
         return new ThawRasterVertex((int)MathF.Round(x), (int)MathF.Round(y), z, vertex.UV, vertex.Color, Q: q);

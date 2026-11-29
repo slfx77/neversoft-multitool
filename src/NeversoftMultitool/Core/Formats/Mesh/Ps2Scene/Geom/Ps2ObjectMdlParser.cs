@@ -45,6 +45,7 @@ internal static class Ps2ObjectMdlParser
         {
             var (batchStart, batchEnd) = batchRanges[batchIndex];
             currentGsCtx.DrawPrimTemplate = null;
+            currentGsCtx.DepthTag = null;
             currentGsCtx.DrawSingleSided = null;
             currentGsCtx.InvalidatesPrim = false;
             var gsCtx = Ps2GeomMdlBatchScanner.ScanBatchForGsContext(data, batchStart, batchEnd);

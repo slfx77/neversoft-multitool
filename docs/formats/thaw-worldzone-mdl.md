@@ -316,6 +316,32 @@ authored flows straight through to the GS. This rules out the worldzone
 parser as the source of the opaque-shadow rendering bug; that issue lives
 downstream in per-texture alpha extraction.
 
+#### Perspective depth
+
+The main perspective projection also uses the third 32-bit word of the uploaded
+draw tag. The GS reads its low register nibbles. VU1 instructions 103–104
+read the entire word as a float and add `6144 * tag.z` to the clip-space Z
+translation before division by eye depth. VU arithmetic treats a subnormal
+register-only word as zero. With near 1 and far 100000 the retail EE viewport
+constants at `0x001E3A48–0x001E3B04` give the following world depth:
+
+```text
+Z = 8392718.45 + (8380303.30 + 6144 * tag.z) / eyeDepth
+```
+
+Santa Monica’s planter layers use original tag words `00000412`, `3F800412`,
+`40000412`, `40400412`, and `40800412`. In the captured night view at GS
+pixel (102, 282) the underlying layers and the final shadow have Z values
+8427340, 8427365, 8427390, 8427416 and 8427441. The shadow uses texture
+`D46820AE` on leaf 484. This is source evidence for per-draw depth bias,
+including over separately authored underlying geometry.
+
+At the B13 network concrete-shadow camera, the last shadow is leaf 1566 of
+`0031D570.mdl`, texture `4A7F5C17`, with GS ALPHA `0x44`. Omitting its
+authored depth allowed a pavement layer to show through along horizontal
+lines. With the perspective depth correction the shadow covers all three
+scanlines at x=879, y=1086–1088 with RGB (37, 38, 37).
+
 #### Single-sided triangle strips
 
 In the US retail `SLUS_212.95`, VU1 dispatch `0x3C` at instruction 307
@@ -589,6 +615,18 @@ compute `ST = 0.5 + normal.xy - position.xy / position.z` in this scaled
 camera basis. The position upload adds the separately truncated sixteenth-unit
 leaf center and camera translation. Both pier scale halves are 768.
 The CPU WorldZone renderer evaluates this path for identified static draws.
+
+Santa Monica shadow draws 484 and 485 use texture `D46820AE` and share node
+`D0187E7B` in `003A11E0.mdl`. Its `+0x34` pointer resolves to the animation
+parameters at MDL offset `0xD78`. With game-clock time `t` in seconds, EE
+routine `001D6B50` evaluates `ΔU = 0.01 sin(t + 0.5)` and
+`ΔV = 0.01 sin(0.5t + 0.005)` using an interpolated sine table. It uploads
+the signed offsets in units of 1/4096 to `VF27.xy`, which VU1 slot 72 adds
+to the original UVs. The five May 7 GS captures show `(40,-23)`, `(-26,-40)`,
+`(11,-37)`, `(-38,31)` and `(19,0)` in time order. The calculated offset at
+game-clock zero is also `(19,0)` because EE `CVT.W.S` truncates toward zero.
+The final capture's absolute game-clock time remains unknown.
+[EE Core User’s Manual, §8.7](https://docs.alexrp.com/mips/ee.pdf)
 
 `FUN_001C49A0` can regroup equal priorities by flag `0x8`, which scene
 construction applies across an owner at `001E5418–001E5440`. The equal-priority

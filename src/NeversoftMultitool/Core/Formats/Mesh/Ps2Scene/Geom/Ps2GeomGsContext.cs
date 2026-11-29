@@ -6,6 +6,7 @@ internal struct Ps2GeomGsContext
     public ulong Prim { get; set; }
     public ulong? DrawPrimTemplate { get; set; }
     public int? DrawDispatch { get; set; }
+    public float? DepthTag { get; set; }
     public bool? DrawSingleSided { get; set; }
     public bool InvalidatesPrim { get; set; }
     public ulong Prmodecont { get; set; }

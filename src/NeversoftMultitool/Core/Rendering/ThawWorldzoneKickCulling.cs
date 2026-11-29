@@ -34,7 +34,7 @@ internal static class ThawWorldzoneKickCulling
         return Math.Abs(area) > error && (area < 0) != (flags == 0x20);
     }
 
-    internal static bool Reject(Vector3 a, Vector3 b, Vector3 kick, float near, uint? sourceW)
+    internal static bool Reject(Vector3 a, Vector3 b, Vector3 kick, float near, uint? sourceW, double clipDepthShift = 0)
     {
         // ILW.W reads the low 16 bits of the original kick. Other flag combinations and
         // triangles crossing the near plane keep their usual clipping and drawing path.
@@ -48,8 +48,11 @@ internal static class ThawWorldzoneKickCulling
         // view depth by 2*n*f/(n+f). For any f >= n this lies between n and 2*n.
         // The determinant is affine in this shift. Include the unshifted eye to keep
         // uncertain near-silhouette triangles on the existing drawing path.
-        var sign = Sign(a, b, kick, 0);
-        return sign != 0 && sign == Sign(a, b, kick, 2d * near) && (sign < 0) != (flags == 0x20);
+        // Undoing the viewport divides the tag's clip-Z addition by the viewport scale.
+        // Its contribution to the origin is bounded by that shift since (f-n)/(f+n) <= 1.
+        var sign = Sign(a, b, kick, Math.Min(0, clipDepthShift));
+        return sign != 0 && sign == Sign(a, b, kick, 2d * near + Math.Max(0, clipDepthShift))
+            && (sign < 0) != (flags == 0x20);
     }
 
     private static int Sign(Vector3 a, Vector3 b, Vector3 kick, double offset)

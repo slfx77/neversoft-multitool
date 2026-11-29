@@ -37,6 +37,10 @@ public sealed class ThawWorldzoneKickCullingTests
         Assert.False(ThawWorldzoneKickCulling.Reject(a, b, kick, 1, 0x20));
         Assert.False(ThawWorldzoneKickCulling.Reject(a, b, b, 1, 0x20));
         Assert.False(ThawWorldzoneKickCulling.Reject(a with { Z = .5f }, b, kick, 1, 0));
+        // This silhouette crosses at 2.005 once a positive layer shifts the clip origin.
+        var offsetKick = kick with { Z = 2.801f };
+        Assert.True(ThawWorldzoneKickCulling.Reject(a, b, offsetKick, 1, 0));
+        Assert.False(ThawWorldzoneKickCulling.Reject(a, b, offsetKick, 1, 0, 0.006));
     }
 
     [Theory]

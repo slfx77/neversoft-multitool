@@ -62,7 +62,7 @@ public sealed class ThawWorldzoneRasterizerTests
         var a = new ThawWorldzonePerspective.ClipVertex(new Vector3(-1, 1, 1), Vector2.Zero, new Vector4(128, 0, 0, 128));
         var b = new ThawWorldzonePerspective.ClipVertex(new Vector3(4, 4, 4), Vector2.UnitX, new Vector4(128));
         var c = a with { Position = new Vector3(-1, -1, 1) };
-        camera.DrawTriangle(frame, a, b, c, shader, texture, true, TestContext.Current.CancellationToken);
+        camera.DrawTriangle(frame, a, b, c, shader, texture, true, 0, TestContext.Current.CancellationToken);
 
         // At (8.5,1.5), screen weight for b is 8.5/16. Reciprocal correction gives U=0.221.
         var rgba = frame.ReadDisplay();
@@ -81,11 +81,36 @@ public sealed class ThawWorldzoneRasterizerTests
         var a = new ThawWorldzonePerspective.ClipVertex(new Vector3(-1, 1, 2), default, new Vector4(40));
         var b = a with { Position = new Vector3(1, 1, 2) };
         var c = a with { Position = new Vector3(0, -1, 0.5f), Color = new Vector4(170) };
-        camera.DrawTriangle(frame, a, b, c, shader, null, false, TestContext.Current.CancellationToken);
+        camera.DrawTriangle(frame, a, b, c, shader, null, false, 0, TestContext.Current.CancellationToken);
         var rgba = frame.ReadDisplay();
         Assert.Equal(170, rgba[(16 * 8 + 8) * 4]);
         Assert.Equal(255, rgba[(16 * 8 + 8) * 4 + 3]);
         Assert.Equal(0, rgba[(16 * 15 + 8) * 4 + 3]);
+    }
+
+    [Theory]
+    [InlineData(240.1f, 0, 50)]
+    [InlineData(240.1f, 1, 180)]
+    [InlineData(240.22f, 1, 50)]
+    [InlineData(1000.55f, 1, 180)]
+    [InlineData(1000.85f, 1, 50)]
+    public void AuthoredProjectionBiasCanLiftOnlyANearbySeparateSurface(float overlayDistance, float tag, byte red)
+    {
+        var camera = new ThawWorldzonePerspective(Vector3.Zero, -Vector3.UnitZ, 90, 16, 16);
+        var frame = new ThawWorldzoneFrame(16, 16);
+        var shader = new ThawWorldzoneFragment(0, 0, 0, 0, 0x50000, 0, false, true, null);
+        var token = TestContext.Current.CancellationToken;
+        Draw(overlayDistance < 500 ? 240 : 1000, 0, 50);
+        Draw(overlayDistance, tag, 180);
+        Assert.Equal(red, frame.ReadDisplay()[(8 * 16 + 8) * 4]);
+
+        void Draw(float d, float depthTag, byte colour)
+        {
+            var a = new ThawWorldzonePerspective.ClipVertex(new Vector3(-d, d, d), default, new Vector4(colour));
+            var b = a with { Position = new Vector3(d, d, d) };
+            var c = a with { Position = new Vector3(0, -d, d) };
+            camera.DrawTriangle(frame, a, b, c, shader, null, false, depthTag, token);
+        }
     }
 
     [Theory]
