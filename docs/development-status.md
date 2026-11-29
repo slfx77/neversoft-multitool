@@ -16,11 +16,15 @@ NeversoftMultitool generate-actor-thumbnails "<PS3 install>" -o portraits
 
 The last two commands render PNGs on Windows. The portrait command produced all 17 portraits from the retail install. Both model exports read the original skater through NMT’s internal model document. Blender reopened Tony with 101 bones, his standing action and six distinct packed source textures connected to materials. The Ubuntu GLB export retained the same rig, action, six images and 7,828 triangles.
 
-On Project 8 Xbox 360, open `DATA/COMPRESSED/MODELS/SKATER_PRO/pro_hawk.skin.xen` beside `pro_hawk.tex.xen`. The mesh and SKA commands read the compressed original directly. The same model in `cas_shared.pak.xen` uses its sibling `Pro_Hawk.stex.xen`. NMT reads the original Xbox 360 character shader's diffuse sampler and color. Tony has six distinct diffuse images across thirteen draws. Xbox 360 alpha, normal maps and specular response still need their original shader behavior. The following command exports Tony in a standing pose when run from `DATA/COMPRESSED` with the expanded packages present.
+On Project 8 Xbox 360, `mesh skater` accepts the retail install folder or its `DATA/COMPRESSED/PAK/qb.pak.xen`. Both inputs list the same 17 named outfits. Select `hawk` to export Tony Hawk with one 101-bone rig, the original `PedM_Idle00_xx` standing action and six diffuse images across thirteen draws. The named selector reads the packaged skeleton and idle directly.
 
 ```powershell
-NeversoftMultitool ska PAK/perm_anims.pak/PedM_Idle00_xx.ska.xen --skin MODELS/SKATER_PRO/pro_hawk.skin.xen --ske ZONES/global.pak/0059B561.ske.xen --animation-ske ZONES/global.pak/human.ske.xen --format blend -o out
+NeversoftMultitool mesh skater "<Xbox 360 install>"
+NeversoftMultitool mesh skater "<Xbox 360 install>" hawk --format blend -o out
+NeversoftMultitool mesh skater "<Xbox 360 install>" hawk --format glb -o out
 ```
+
+For a static Xbox 360 model, open `DATA/COMPRESSED/MODELS/SKATER_PRO/pro_hawk.skin.xen` beside `pro_hawk.tex.xen`. The copy in `cas_shared.pak.xen` uses its sibling `Pro_Hawk.stex.xen`. NMT reads the original shader's diffuse sampler and color. Xbox 360 alpha, normal maps and specular response still need shader support.
 
 American Wasteland on Xbox 360 selects `pro_Hawk` and `Pro_hawk_Head` for playable Tony. The skateshop script uses `Pro_Idle01` as one of its standing poses. The separate `skater_hawk` on the same disc carries the Underground 2 outfit. Its 3,463 triangle surfaces and all 20 texture IDs match the original Xbox Underground 2 model. A search of the shipped QB and SQB scripts found references to the playable body and head and none to `skater_hawk`. Its use outside those scripts is unconfirmed.
 

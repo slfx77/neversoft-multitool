@@ -24,7 +24,7 @@ public sealed class MeshImportRequest
     internal Thps4Ps2ShopSelection? Thps4Ps2Skater { get; init; }
     internal Thps4PcSkaterCatalog.Entry? Thps4PcSkater { get; init; }
     internal ThawXenSkaterCatalog.Entry? ThawXenSkater { get; init; }
-    internal P8Ps3SkaterCatalog.Entry? P8Ps3Skater { get; init; }
+    internal P8SkaterCatalog.Entry? P8Skater { get; init; }
     internal Thug2XbxSkaterSelection? Thug2Skater { get; init; }
     /// <summary>The selected PlayStation roster record, including the stock deck and opening animation.</summary>
     internal ThpsPsxRoster.Entry? PsxSkater { get; init; }

@@ -141,7 +141,7 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
             AssertNativeMaterial(source, still, bodyIndex);
         }
 
-        var posed = P8Ps3SkaterModel.Build(actor, token);
+        var posed = P8SkaterModel.Build(actor, token);
         AssertOriginalMaterial(posed, materialIndex, blend, cutoff);
         Assert.Equal(source.TriangleCount, posed.TriangleCount);
         Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(posed, actor.Skin.DisplayName,
@@ -199,12 +199,12 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
         // that the pinned stock shader already executes a separate test during blending.
     }
 
-    private P8Ps3SkaterCatalog.Entry Entry(string name, CancellationToken token)
+    private P8SkaterCatalog.Entry Entry(string name, CancellationToken token)
     {
         Assert.SkipWhen(paths.SampleBuildsDir is null, "Retail builds unavailable.");
         var install = Path.Combine(paths.SampleBuildsDir!, "Tony Hawk's Project 8 (2006-10-6, PS3 - Final)");
-        Assert.SkipWhen(P8Ps3SkaterCatalog.FindProfilePath(install, token) is null, "Project 8 PS3 install unavailable.");
-        var catalog = P8Ps3SkaterCatalog.Find(install, token);
+        Assert.SkipWhen(P8SkaterCatalog.FindProfilePath(install, token) is null, "Project 8 PS3 install unavailable.");
+        var catalog = P8SkaterCatalog.Find(install, token);
         Assert.NotNull(catalog);
         var actor = catalog.FindEntry(name);
         Assert.NotNull(actor);

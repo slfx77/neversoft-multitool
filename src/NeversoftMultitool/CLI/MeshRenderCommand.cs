@@ -292,7 +292,7 @@ public static class MeshRenderCommand
                 Thps4Ps2ShopCatalog.FindSourcePath(options.Input) is not null ||
                 Thps4PcSkaterCatalog.FindProfilePath(options.Input) is not null ||
                 ThawXenSkaterCatalog.FindProfilePath(options.Input) is not null ||
-                P8Ps3SkaterCatalog.FindProfilePath(options.Input) is not null ||
+                P8SkaterCatalog.FindProfilePath(options.Input) is not null ||
                 Thug2XbxSkaterCatalog.Read(options.Input) is not null;
             if (hasInstallRoster && (options.EntryPath is not null || options.AnimationPath is not null))
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.PsxSkaterOwnsPose"), nameof(options));

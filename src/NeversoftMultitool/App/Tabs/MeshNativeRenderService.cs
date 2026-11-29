@@ -202,10 +202,10 @@ internal static class MeshNativeRenderService
     /// <summary>Resolves a skater ID to the gallery row for the selected install or roster package.</summary>
     private static MeshFileEntry? FindShopSkater(string path, string id, CancellationToken token)
     {
-        if (P8Ps3SkaterCatalog.Find(path, token) is { } project8)
+        if (P8SkaterCatalog.Find(path, token) is { } project8)
         {
             var actor = SkaterMeshCommand.SelectProject8Skater(project8, id);
-            return P8Ps3SkaterRows.Create(project8, actor, Path.GetDirectoryName(project8.ProfilePath)!);
+            return P8SkaterRows.Create(project8, actor, Path.GetDirectoryName(project8.ProfilePath)!);
         }
         if (ThawXenSkaterCatalog.Find(path, token) is { } wasteland)
         {

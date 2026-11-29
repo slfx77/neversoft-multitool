@@ -21,10 +21,10 @@ internal static class XbxShopSkaterPortrait
         {
             return false;
         }
-        if (pose.Document.SourceFormat == XbxShopSkaterSceneAdapter.P8Ps3Format)
+        if (IsProject8(pose))
         {
-            var headNode = pose.Document.Skins[0].JointNodeIndices[P8Ps3SkaterModel.HeadJoint];
-            return SkinnedPortraitSurface.TryFrame(pose, fullActor, aspect, P8Ps3SkaterModel.HeadJoint, Vector3.UnitZ,
+            var headNode = pose.Document.Skins[0].JointNodeIndices[P8SkaterModel.HeadJoint];
+            return SkinnedPortraitSurface.TryFrame(pose, fullActor, aspect, P8SkaterModel.HeadJoint, Vector3.UnitZ,
                 requireHeadMajority: false, out frame, token, participatingJointNodes: HeadSubtree(pose, headNode, token));
         }
         if (pose.Document.SourceFormat == XbxShopSkaterSceneAdapter.ThawXenFormat)
@@ -57,9 +57,9 @@ internal static class XbxShopSkaterPortrait
         {
             return null;
         }
-        if (pose.Document.SourceFormat == XbxShopSkaterSceneAdapter.P8Ps3Format)
+        if (IsProject8(pose))
         {
-            return SkinnedPortraitSurface.FacingAzimuth(pose, P8Ps3SkaterModel.HeadJoint, Vector3.UnitZ);
+            return SkinnedPortraitSurface.FacingAzimuth(pose, P8SkaterModel.HeadJoint, Vector3.UnitZ);
         }
         if (pose.Document.SourceFormat == XbxShopSkaterSceneAdapter.ThawXenFormat)
         {
@@ -119,9 +119,11 @@ internal static class XbxShopSkaterPortrait
     private static bool IsUnderground2(ScenePoseWorkspace pose) =>
         pose.Document.SourceFormat == XbxShopSkaterSceneAdapter.Thug2Format;
 
+    private static bool IsProject8(ScenePoseWorkspace pose) =>
+        pose.Document.SourceFormat is XbxShopSkaterSceneAdapter.P8Ps3Format or XbxShopSkaterSceneAdapter.P8XenFormat;
+
     private static bool HasSkaterHead(ScenePoseWorkspace pose) =>
         pose.HasPose && XbxShopSkaterSceneAdapter.UsesNativeRoute(pose.Document) &&
         pose.Document.Skins is [{ JointNodeIndices.Count: >= XbxShopSkaterSceneAdapter.JointCount } first, ..] &&
-        (pose.Document.SourceFormat != XbxShopSkaterSceneAdapter.P8Ps3Format ||
-         first.JointNodeIndices.Count > P8Ps3SkaterModel.HeadJoint);
+        (!IsProject8(pose) || first.JointNodeIndices.Count > P8SkaterModel.HeadJoint);
 }

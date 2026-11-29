@@ -5,7 +5,7 @@ using Slfx77.Multitool.Core.IO;
 
 namespace NeversoftMultitool.Core.Formats.Qb;
 
-/// <summary>Reads a PS3 StringW in complete big-endian UTF-16 code units within the declared QB extent.</summary>
+/// <summary>Reads a qualified StringW in complete big-endian UTF-16 code units within the declared QB extent.</summary>
 internal static class QbPs3WideString
 {
     internal static (string Text, long End) Read(BorrowedBinaryReader reader, long start, long limit)
@@ -31,6 +31,6 @@ internal static class QbPs3WideString
             text.Append(characters[..units]);
             pos += units * sizeof(char);
         }
-        throw new InvalidDataException($"Unterminated PS3 StringW at 0x{start:X} before parse limit 0x{limit:X}");
+        throw new InvalidDataException($"Unterminated UTF-16BE StringW at 0x{start:X} before parse limit 0x{limit:X}");
     }
 }

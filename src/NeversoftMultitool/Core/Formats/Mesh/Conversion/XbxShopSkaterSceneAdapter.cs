@@ -15,12 +15,13 @@ internal static class XbxShopSkaterSceneAdapter
     internal const string Thug2Format = "THUG2 skater";
     internal const string ThawXenFormat = "THAW Xbox 360 skater";
     internal const string P8Ps3Format = "Project 8 PS3 skater";
+    internal const string P8XenFormat = "Project 8 Xbox 360 skater";
     internal const int JointCount = 50;
     internal const int Thug2HeadJoint = 28;
     internal const int Thps4HeadJoint = 5;
 
     internal static bool UsesNativeRoute(SharedDocument scene) =>
-        scene.SourceFormat is Thps4Format or Thps4Ps2Format or Thug2Format or ThawXenFormat or P8Ps3Format;
+        scene.SourceFormat is Thps4Format or Thps4Ps2Format or Thug2Format or ThawXenFormat or P8Ps3Format or P8XenFormat;
 
     /// <summary>Snapshots the assembled model directly, retaining its draw order, textures and shared joint palette.</summary>
     internal static bool TryAdapt(ModelDocument document, string sourceIdentity, [NotNullWhen(true)] out SharedDocument? scene,
@@ -34,14 +35,15 @@ internal static class XbxShopSkaterSceneAdapter
         var ps2 = document.NativeMetadata.OfType<Thps4Ps2ShopMetadata>().SingleOrDefault();
         var underground = document.NativeMetadata.OfType<Thug2XbxSkaterMetadata>().SingleOrDefault();
         var wasteland = document.NativeMetadata.OfType<ThawXenSkaterMetadata>().SingleOrDefault();
-        var project8 = document.NativeMetadata.OfType<P8Ps3SkaterMetadata>().SingleOrDefault();
+        var project8 = document.NativeMetadata.OfType<P8SkaterMetadata>().SingleOrDefault();
         var idleName = project8?.IdleName ?? wasteland?.IdleName ?? underground?.IdleName ?? shop?.IdleName ?? ps2?.IdleName;
         var duration = project8?.IdleDurationSeconds ?? wasteland?.IdleDurationSeconds ?? underground?.IdleDurationSeconds ??
                        shop?.IdleDurationSeconds ?? ps2?.IdleDurationSeconds ?? 0f;
         var validRigs = (shop, underground, ps2, wasteland, project8) switch
         {
-            (null, null, null, null, not null) => document.Skeletons is [var human] && P8Ps3SkaterModel.IsHumanHeadRig(human) &&
-                document.NativeSource is XbxSceneNativeSource { Scene.NativeSkinProfile: XbxNativeSkinProfile.LaterPs3 },
+            (null, null, null, null, not null) => document.Skeletons is [var human] && P8SkaterModel.IsHumanHeadRig(human) &&
+                document.NativeSource is XbxSceneNativeSource { Scene.NativeSkinProfile: XbxNativeSkinProfile.LaterPs3 or
+                    XbxNativeSkinProfile.LaterXen } source && source.Scene.NativeSkinProfile == project8.Profile,
             (null, null, null, not null, null) => document.Skeletons is [{ Bones.Count: 52 } xen] &&
                 xen.Bones[ThawXenSkaterModel.HeadJoint].NativeChecksum == 0xDDEC28AF,
             (not null, null, null, null, null) => document.Skeletons is ([{ Bones.Count: JointCount }] or
@@ -160,7 +162,7 @@ internal static class XbxShopSkaterSceneAdapter
             (not null, _, _, _) => Thug2Format,
             (_, not null, _, _) => Thps4Ps2Format,
             (_, _, not null, _) => ThawXenFormat,
-            (_, _, _, not null) => P8Ps3Format,
+            (_, _, _, not null) => project8.Profile == XbxNativeSkinProfile.LaterXen ? P8XenFormat : P8Ps3Format,
             _ => Thps4Format
         };
         var result = new SharedDocument(sourceFormat, document.Name, scenes, nodes, meshes, materials, images, samplers,
