@@ -274,42 +274,37 @@ present. This confirms the in-game frame contains data outside a static
 worldzone GLB comparison: HUD, skater, particles/effects, dynamic props,
 camera/view state, and runtime GS state.
 
-Visual status:
+#### Recovering the May 7 gameplay cameras
 
-- The exported `z_sm_worldzone.glb` overview render contains the expected Santa
-  Monica shell: beach/ocean slab, boardwalk/pier, buildings, cliffs, city
-  skyline, trees, and night overlays.
-- The PCSX2 screenshot shows a camera-local nighttime street/building view with
-  HUD, skater, dynamic lighting, projected shadows, fog/darkness, and UI
-  overlays. A visual mismatch here is expected without camera extraction and GS
-  replay.
-- The current GLB path can show whether geometry/textures are generally present,
-  but it cannot prove per-pixel parity with the game.
+These five nighttime captures match the offline Santa Monica park, `z_sm.pak.ps2`.
+The camera fit pairs each unique source texture register and authored UV with its
+world position and the corresponding post-VU screen position and reciprocal depth.
+It uses the first field's triangle strips. Ambiguous UVs are discarded. Holding out
+entire draw leaves tests the recovered camera on geometry outside the fit.
 
-Next GS work needed for a real comparison:
+| Capture | Eye in game units | Target in game units | Held-out vertices within one GS pixel and 0.3% depth |
+| --- | --- | --- | ---: |
+| 23:39:34, planter | -10088.34,-64.34,13220.62 | -10557.43,-364.82,12390.16 | 530 / 547 |
+| 23:39:49, pavement | -10678.22,-27.43,11998.54 | -9828.56,-552.33,11947.84 | 398 / 412 |
+| 23:40:26, glass façade | -13711.15,493.18,13618.16 | -13108.56,437.92,12822.03 | 822 / 822 |
+| 23:41:26, courtyard | -11220.39,470.24,13960.76 | -11059.06,-34.67,13112.80 | 477 / 481 |
+| 23:42:10, courtyard | -11183.56,600.87,13954.39 | -11162.43,230.75,13025.65 | 373 / 379 |
 
-1. Extend the current C# `GsGifInterpreter` / `GsDumpAuditRunner` path to expose
-   ordered GS vertex events alongside the decoded `PRIM`, `RGBAQ`, `ST`/`UV`,
-   `XYZF2`/`XYZ2`, `ADC`, `TEX0`, `ALPHA`, `TEST`, `CLAMP`, `FRAME`, `ZBUF`,
-   `XYOFFSET`, and `SCISSOR` state.
-2. Decode runtime strips/fans/sprites from those events into a frame-local mesh
-   stream.
-3. Correlate GS `TEX0` fields to `ZoneTextureCatalog` entries by VRAM page,
-   CLUT, dimensions, and material group. Exact full-value TEX0 matching is too
-   strict; the latest capture only overlaps 145 / 254 runtime TEX0 values with
-   the export.
-4. Add capture-to-parser matching by texture state, bounding box, vertex count,
-   and draw order so we can identify which parser leaves are missing or wrong.
-5. Optional but likely required for pixel parity: rasterize enough GS behavior
-   for alpha test, destination alpha, depth test, fog, scissor, XY offset, and
-   framebuffer alpha writes.
+Run the ordinary native preview from the retail park directory. Substitute a row's
+eye and target to inspect another capture.
 
-Bottom line: the current parser is reading almost all of the main `z_sm` level
-MDL's addressed geometry bytes and resolves the exported material texture set
-well. The largest semantic gaps versus the actual in-game render are GS-exact
-blend/depth/destination-alpha behavior, sparse or reconstructed normals, no
-tangents, no real runtime lighting pass, and no camera/state-aligned GS replay
-for the captures.
+```powershell
+NeversoftMultitool mesh-render z_sm.pak.ps2 --worldzone-time-of-day night --sky-background --camera-eye=-10088.34,-64.34,13220.62 --camera-target=-10557.43,-364.82,12390.16 --camera-fov=57.175 --camera-size=960x540 -o previews
+```
+
+The GS viewport spans 640 × 448 coordinates and the screenshots display at 16:9.
+The native CLI keeps the camera upright. The comparisons also compensate for the
+recorded camera roll and pixel aspect ratio. These views expose differences in
+planter shadows, sky brightness and visible scenery. The street markings, mud and
+window shots in B13 use different cameras and the multiplayer package
+`z_sm_net.pak.ps2`. Matching positions in these offline captures verifies geometry
+and provides a lighting reference. Exact B13 pixel comparisons require a matching
+multiplayer game frame.
 
 ## Locked Decisions
 

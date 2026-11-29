@@ -74,12 +74,14 @@ public sealed class Ps2WorldzoneGroupScheduleTests(TestPaths paths)
         Assert.Null(Read(0));
         Assert.Null(Read(3));
         Assert.Null(ZoneTextureGroup.Read(data[..^1], header, 2, 2, 3, "owner", 1));
-        // Retail slot 17 is flagged at a different priority from the facade's plain cohort.
+        // Santa Monica slot 17 carries flag 4, independent of the sorter's regroup bit 8.
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(second + 12), 4);
         Assert.Equal(new ZoneTextureGroup(3, "owner", 1, 25), Read(1));
-        Assert.Null(Read(2));
-        // A flagged equal-priority sibling can regroup the requested primary, so refuse both.
+        Assert.Equal(new ZoneTextureGroup(3, "owner", 2, -1.5f), Read(2));
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(second + 4), 25);
+        Assert.Equal(new ZoneTextureGroup(3, "owner", 1, 25), Read(1));
+        Assert.Equal(new ZoneTextureGroup(3, "owner", 2, 25), Read(2));
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(second + 12), 8);
         Assert.Null(Read(1));
         Assert.Null(Read(2));
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(second + 12), 0);
@@ -189,6 +191,51 @@ public sealed class Ps2WorldzoneGroupScheduleTests(TestPaths paths)
             Assert.Equal(ExpectedTex0[index], draw.State.Tex0);
             Assert.Equal(vertices, draw.Vertices.ToArray().Select(static vertex => vertex.Position));
             Assert.Equal(indices, draw.Indices.ToArray());
+        }
+    }
+
+    [CorpusFact]
+    public void SantaMonicaNetFlagFourGroupKeepsTheGrassAndMudPassesInOriginalSlotOrder()
+    {
+        Assert.SkipWhen(paths.SampleBuildsDir is null, "Retail builds unavailable.");
+        var path = Path.Combine(paths.SampleBuildsDir!, "Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)",
+            "DATAP", "worlds", "worldzones", "z_sm", "z_sm_net.pak.ps2");
+        Assert.SkipWhen(!File.Exists(path), "THAW PS2 Santa Monica net source is unavailable.");
+        var bytes = File.ReadAllBytes(path);
+        const int owner = 0x4ACC0;
+        static int Primary(int slot) => owner + 16 + (slot - 1) * 80;
+        Assert.Equal(1500f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(Primary(15) + 4)));
+        Assert.Equal(1500f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(Primary(17) + 4)));
+        Assert.Equal(4u, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(Primary(17) + 12)));
+
+        var source = new Ps2WorldzoneNativeSource(new BufferedAssetSource(path, "z_sm_net.pak.ps2", bytes));
+        var scene = source.Prepare(bytes, WorldzoneTimeOfDay.Day, 1, token: TestContext.Current.CancellationToken);
+        var passes = scene.Draws.Where(static d => d.Id.MdlName == "0031D570" &&
+            d.Id.LeafIndex is 2797 or 2537 or 1683 or 1716).ToArray();
+        Assert.Collection(passes,
+            static draw => Check(draw, 2797, 4, 0x34623305, 0x0A),
+            static draw => Check(draw, 2537, 6, 0x34623305, 0x44),
+            static draw => Check(draw, 1683, 8, 0x19399741, 0x54),
+            static draw => Check(draw, 1716, 9, 0xE6BE2F91, 0x44));
+        var positions = passes[0].Vertices.ToArray().Select(static vertex => vertex.Position).ToArray();
+        var indices = passes[0].Indices.ToArray();
+        Assert.Equal(8, positions.Length);
+        Assert.Equal(12, indices.Length);
+        foreach (var pass in passes)
+        {
+            Assert.Equal(positions, pass.Vertices.ToArray().Select(static vertex => vertex.Position));
+            Assert.Equal(indices, pass.Indices.ToArray());
+        }
+
+        static void Check(Ps2WorldzonePreparedDraw draw, int leaf, uint slot, uint texture, ulong alpha)
+        {
+            Assert.Equal(leaf, draw.Id.LeafIndex);
+            Assert.Equal(texture, draw.State.TextureChecksum);
+            Assert.Equal(alpha, draw.State.Alpha);
+            var group = Assert.IsType<ZoneTextureGroup>(draw.SubmissionGroup);
+            Assert.EndsWith("::0004ACC0", group.Member, StringComparison.Ordinal);
+            Assert.Equal(0f, group.Priority);
+            Assert.Equal(slot, group.Slot);
         }
     }
 

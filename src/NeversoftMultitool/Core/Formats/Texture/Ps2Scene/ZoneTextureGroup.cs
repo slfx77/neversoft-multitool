@@ -6,7 +6,7 @@ namespace NeversoftMultitool.Core.Formats.Texture.Ps2Scene;
 /// <summary>A source owner's primary slot and finite insertion priority, independent of texture identity.</summary>
 internal readonly record struct ZoneTextureGroup(int Source, string Member, uint Slot, float Priority)
 {
-    /// <summary>Validates the owner table and the requested slot's plain equal-priority cohort.</summary>
+    /// <summary>Validates the owner table and the requested slot's original equal-priority order.</summary>
     internal static ZoneTextureGroup? Read(byte[] data, int header, int primaryCount, int secondaryCount,
         int source, string member, uint slot)
     {
@@ -21,10 +21,11 @@ internal readonly record struct ZoneTextureGroup(int Source, string Member, uint
         {
             var row = data.AsSpan(header + 16 + index * 80, 80);
             var otherPriority = BinaryPrimitives.ReadSingleLittleEndian(row[4..]);
-            // Regrouping inspects equal priorities. A flagged different-priority primary
-            // remains its own source-order barrier without disqualifying this plain cohort.
+            // SLUS_212.95 001C4A08–001C4A38 tests mask 8 when regrouping equal priorities.
+            // The shipped group flag 4 leaves the insertion order intact.
+            var flags = BinaryPrimitives.ReadUInt32LittleEndian(row[12..]);
             if (!float.IsFinite(otherPriority) ||
-                (otherPriority == priority && BinaryPrimitives.ReadUInt32LittleEndian(row[12..]) != 0) ||
+                (otherPriority == priority && flags is not (0 or 4)) ||
                 (ulong)BinaryPrimitives.ReadUInt32LittleEndian(row[64..]) +
                 BinaryPrimitives.ReadUInt32LittleEndian(row[60..]) > (uint)secondaryCount)
             {

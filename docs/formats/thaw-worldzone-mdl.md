@@ -591,15 +591,17 @@ leaf center and camera translation. Both pier scale halves are 768.
 The CPU WorldZone renderer evaluates this path for identified static draws.
 
 `FUN_001C49A0` can regroup equal priorities by flag `0x8`, which scene
-construction applies across an owner at `001E5418–001E5440`. NMT schedules
-a contiguous run when it resolves a single owner with finite priorities
-and valid texture ranges, and the selected primary's equal-priority cohort
-has zero serialized flags. Santa Monica's slot 17 has flags `4` at priority
-`1500`; it remains a barrier but does not disqualify slots 6/8/9 at priority
-zero. Within each slot NMT
-retains the original draw sequence. Unknown groups and changes of owner
-end the run. Cross-owner ordering and other flag-dependent behavior
-still need runtime comparison.
+construction applies across an owner at `001E5418–001E5440`. The equal-priority
+loop at `001C4A08–001C4A38` tests mask `8`. Santa Monica's slot 17 carries
+flag `4` at priority `1500` and shares that priority with slot 15. Both slots
+keep their original table order. In `z_sm_net`, this keeps the four coincident
+grass and mud passes in slots **4, 6, 8, 9**. Leaf **1683** applies the mud
+texture using the framebuffer alpha left by the preceding grass pass.
+
+NMT schedules a contiguous run from one resolved owner when priorities are
+finite, texture ranges are valid, and all serialized flags in the selected
+equal-priority cohort are either zero or four. It preserves occurrence order
+within a slot. An unknown group or a change of owner ends the run.
 
 ## 7. Object MDLs vs. level MDLs
 
