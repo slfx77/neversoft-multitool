@@ -24,7 +24,7 @@ NeversoftMultitool mesh skater "<Xbox 360 install>" hawk --format blend -o out
 NeversoftMultitool mesh skater "<Xbox 360 install>" hawk --format glb -o out
 ```
 
-For a static Xbox 360 model, open `DATA/COMPRESSED/MODELS/SKATER_PRO/pro_hawk.skin.xen` beside `pro_hawk.tex.xen`. The copy in `cas_shared.pak.xen` uses its sibling `Pro_Hawk.stex.xen`. NMT reads the original shader's diffuse sampler and color. Xbox 360 alpha, normal maps and specular response still need shader support.
+For a static Xbox 360 model, open `DATA/COMPRESSED/MODELS/SKATER_PRO/pro_hawk.skin.xen` beside `pro_hawk.tex.xen`. The copy in `cas_shared.pak.xen` uses its sibling `Pro_Hawk.stex.xen`. NMT reads the original shader's diffuse sampler and color. The default Xbox 360 SkinShader in `DATA/FXFILES/MaterialLibrary.bin.xen` samples the diffuse texture on sampler 1 and writes its alpha directly to the output. Tony's three hair draws blend the strands over his face, and Nyjah's hair uses a 20/255 alpha cutoff. Normal maps and specular response still need shader support.
 
 American Wasteland on Xbox 360 selects `pro_Hawk` and `Pro_hawk_Head` for playable Tony. The skateshop script uses `Pro_Idle01` as one of its standing poses. The separate `skater_hawk` on the same disc carries the Underground 2 outfit. Its 3,463 triangle surfaces and all 20 texture IDs match the original Xbox Underground 2 model. A search of the shipped QB and SQB scripts found references to the playable body and head and none to `skater_hawk`. Its use outside those scripts is unconfirmed.
 
