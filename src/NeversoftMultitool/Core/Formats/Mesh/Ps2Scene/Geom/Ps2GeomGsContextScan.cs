@@ -11,6 +11,7 @@ internal readonly record struct Ps2GeomGsContextScan(Ps2GeomGsContext Context, G
         var merged = inherited;
         merged.DrawPrimTemplate = Context.DrawPrimTemplate;
         merged.DrawDispatch = Context.DrawDispatch;
+        merged.DepthTag = Context.DepthTag;
         merged.DrawSingleSided = Context.DrawSingleSided;
         merged.InvalidatesPrim = Context.InvalidatesPrim;
         if (Context.InvalidatesPrim)

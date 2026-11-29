@@ -12,6 +12,7 @@ internal static class Ps2GeomDrawTag
     {
         context.DrawPrimTemplate = null;
         context.DrawDispatch = null;
+        context.DepthTag = null;
         context.DrawSingleSided = null;
         context.InvalidatesPrim = false;
         if (start < 0 || end < start || end > data.Length)
@@ -26,6 +27,7 @@ internal static class Ps2GeomDrawTag
         ulong? template = null;
         var sameTemplate = true;
         int? dispatch = null;
+        float? depthTag = null;
         var preserved = true;
         var uncertain = false;
         var unknownDispatch = false;
@@ -66,6 +68,7 @@ internal static class Ps2GeomDrawTag
                     {
                         template = draw.Prim;
                         dispatch = draw.Dispatch;
+                        depthTag = draw.DepthTag;
                         singleSided = draw.Dispatch == 60 ? draw.SingleSided : null;
                         if (draw.ReflectionOffset is { } offsetOfNormals && !draw.RepeatedLane && draw.SignedPositions16)
                         {
@@ -146,6 +149,7 @@ internal static class Ps2GeomDrawTag
         uncertain |= candidate.HasValue;
         context.DrawPrimTemplate = sameTemplate && !uncertain ? template : null;
         context.DrawDispatch = uncertain || unknownDispatch ? null : dispatch;
+        context.DepthTag = !uncertain && !unknownDispatch && usesOriginalContext && draws == 1 ? depthTag : null;
         context.DrawSingleSided = uncertain ? null : singleSided;
         if (sameTemplate && preserved && !uncertain && template is { } prim)
         {
@@ -173,7 +177,8 @@ internal static class Ps2GeomDrawTag
         }
 
         // Upper unused register nibbles carry runtime data in original packets (for example 0x3f800412).
-        var registerBits = BinaryPrimitives.ReadUInt32LittleEndian(tag[8..]) & ((1u << (registers * 4)) - 1);
+        var tagZ = BinaryPrimitives.ReadUInt32LittleEndian(tag[8..]);
+        var registerBits = tagZ & ((1u << (registers * 4)) - 1);
         drawTemplate = registerBits is 0x41 or 0x412 or 0x41F2 or 0x512;
         var known = dispatch switch
         {
@@ -196,6 +201,15 @@ internal static class Ps2GeomDrawTag
             Prim = (second >> 15) & 0x7FF,
             SingleSided = (second & 0x0800) != 0
         };
+        if (dispatch is 58 or 60 or 62 or 70 or 72)
+        {
+            // The VU consumes the entire word as a float before the GS uses its low REGS nibbles.
+            var depth = BitConverter.UInt32BitsToSingle(tagZ);
+            if (float.IsFinite(depth))
+            {
+                candidate.DepthTag = float.IsSubnormal(depth) ? 0 : depth;
+            }
+        }
         return true;
     }
 
@@ -234,6 +248,7 @@ internal static class Ps2GeomDrawTag
         internal int Registers;
         internal int Count;
         internal int Dispatch;
+        internal float? DepthTag;
         internal int Lanes;
         internal int? ReflectionOffset;
         internal bool RepeatedLane;

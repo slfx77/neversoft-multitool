@@ -21,6 +21,7 @@ public sealed class Ps2GeomDrawTagTests
         Assert.Equal(0xABCUL, context.Tex0);
         Assert.Equal(dispatch, context.DrawDispatch);
         Assert.Null(context.DrawSingleSided);
+        Assert.Null(context.DepthTag);
 
         var scan = Ps2GeomMdlBatchScanner.ScanBatchForGsContext(bytes, 0, bytes.Length);
         Assert.True(scan.HasValue);
@@ -69,6 +70,7 @@ public sealed class Ps2GeomDrawTagTests
         Ps2GeomDrawTag.Apply(ref context, bytes, 0, bytes.Length);
         Assert.Equal(0x7CUL, context.DrawPrimTemplate);
         Assert.Equal(singleSided, context.DrawSingleSided);
+        Assert.Equal(BitConverter.UInt32BitsToSingle(0x3F800412), context.DepthTag);
         Assert.Equal(GsRegisterMask.None, context.Present);
     }
 
@@ -83,6 +85,7 @@ public sealed class Ps2GeomDrawTagTests
         Ps2GeomDrawTag.Apply(ref context, split, 0, split.Length);
         Assert.Null(context.DrawPrimTemplate);
         Assert.False(context.InvalidatesPrim);
+        Assert.Null(context.DepthTag);
         Assert.Equal(GsRegisterMask.None, context.Present);
     }
 

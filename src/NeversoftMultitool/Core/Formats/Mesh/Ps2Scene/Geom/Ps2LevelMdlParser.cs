@@ -212,6 +212,7 @@ internal static class Ps2LevelMdlParser
             updatesGsState = false;
             inherited.DrawPrimTemplate = null;
             inherited.DrawDispatch = null;
+            inherited.DepthTag = null;
             inherited.DrawSingleSided = null;
             inherited.InvalidatesPrim = false;
             return inherited;
