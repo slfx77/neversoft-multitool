@@ -63,10 +63,10 @@ public sealed class QbFile
     public static QbFile Parse(byte[] data, string fileName = "")
         => Parse(data, fileName, QbDialect.Standard);
 
-    internal static QbFile Parse(byte[] data, string fileName, QbDialect dialect)
+    internal static QbFile Parse(byte[] data, string fileName, QbDialect dialect, bool sectionedWideStrings = false)
     {
         if (QbSectionParser.IsSectionedQb(data))
-            return FromTokens(QbSectionParser.ParseToTokens(new BorrowedBinaryReader(data), fileName), fileName);
+            return FromTokens(QbSectionParser.ParseToTokens(new BorrowedBinaryReader(data), fileName, sectionedWideStrings), fileName);
         return FromTokens(QbTokenizer.Tokenize(data, false, null, dialect), fileName, dialect);
     }
 
@@ -90,7 +90,8 @@ public sealed class QbFile
     public static QbFile Parse(Stream stream, string fileName = "", CancellationToken cancellationToken = default)
         => Parse(stream, fileName, cancellationToken, QbDialect.Standard);
 
-    internal static QbFile Parse(Stream stream, string fileName, CancellationToken cancellationToken, QbDialect dialect)
+    internal static QbFile Parse(Stream stream, string fileName, CancellationToken cancellationToken, QbDialect dialect,
+        bool sectionedWideStrings = false)
     {
         ArgumentNullException.ThrowIfNull(stream);
         cancellationToken.ThrowIfCancellationRequested();
@@ -107,7 +108,7 @@ public sealed class QbFile
             reader.Read(0, prefix);
             if (QbSectionParser.IsSectionedQb(prefix.ToArray()))
             {
-                return ParseSectionedInput(stream, reader, capturedEnd, fileName);
+                return ParseSectionedInput(stream, reader, capturedEnd, fileName, sectionedWideStrings);
             }
         }
 
@@ -131,6 +132,7 @@ public sealed class QbFile
     /// <param name="reader">The captured remaining extent and original cancellation token.</param>
     /// <param name="capturedEnd">The absolute end position retained by the former complete encoded read.</param>
     /// <param name="fileName">The unchanged source identity in the returned document.</param>
+    /// <param name="sectionedWideStrings">A source-qualified owner requires UTF-16BE StringW values.</param>
     /// <returns>The same synthesized tokens, names and top-level items.</returns>
     /// <exception cref="EndOfStreamException">Any byte of the captured extent is unavailable, including ignored trailing bytes.</exception>
     /// <exception cref="InvalidDataException">The original sectioned header, pointers or values are invalid.</exception>
@@ -139,7 +141,8 @@ public sealed class QbFile
     /// <remarks>After admission, parser failures remain primary if restoring the former terminal position also fails;
     /// the independent restoration failure is attached to that original exception. Required script-body and token
     /// allocations remain owned by the parsed document; there is no complete encoded-source array.</remarks>
-    private static QbFile ParseSectionedInput(Stream stream, BorrowedBinaryReader reader, long capturedEnd, string fileName)
+    private static QbFile ParseSectionedInput(Stream stream, BorrowedBinaryReader reader, long capturedEnd, string fileName,
+        bool sectionedWideStrings)
     {
         var buffer = new byte[(int)Math.Min(reader.Length, QbTokenInput.WindowSize)];
         for (long offset = 0; offset < reader.Length;)
@@ -151,7 +154,7 @@ public sealed class QbFile
         reader.CheckCancellation();
         try
         {
-            var tokens = QbSectionParser.ParseToTokens(reader, fileName);
+            var tokens = QbSectionParser.ParseToTokens(reader, fileName, sectionedWideStrings);
             reader.CheckCancellation();
             var parsed = FromTokens(tokens, fileName);
             reader.CheckCancellation();

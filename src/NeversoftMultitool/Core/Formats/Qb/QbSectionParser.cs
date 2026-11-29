@@ -107,13 +107,15 @@ public static class QbSectionParser
     /// <summary>Parses one captured sectioned-QB input through bounded reads without a complete encoded-input copy.</summary>
     /// <param name="reader">The borrowed payload-relative reader; the caller owns its stream and complete-read boundary.</param>
     /// <param name="fileName">Original entry name identifying the PS3 wide-string dialect when available.</param>
+    /// <param name="sectionedWideStrings">Explicit UTF-16BE StringW grammar from an identified later Xbox owner;
+    /// the .xen suffix alone cannot distinguish THAW's narrow StringW values.</param>
     /// <returns>The same token sequence, value offsets and script-body interpretation as the byte entry point.</returns>
     /// <exception cref="InvalidDataException">The original header, pointers, nesting, strings or script grammar is invalid.</exception>
     /// <exception cref="IOException">A required original input range cannot be read.</exception>
     /// <exception cref="OperationCanceledException">The reader's original request token is canceled.</exception>
     /// <remarks>Declared fileSize remains the exclusive parsing limit. Only script blobs, decompressed bodies and
     /// recognized token/string content are materialized; scalar and string scanning buffers are fixed-size.</remarks>
-    internal static List<QbToken> ParseToTokens(BorrowedBinaryReader reader, string fileName = "")
+    internal static List<QbToken> ParseToTokens(BorrowedBinaryReader reader, string fileName = "", bool sectionedWideStrings = false)
     {
         reader.CheckCancellation();
         Span<byte> header = stackalloc byte[28];
@@ -174,7 +176,7 @@ public static class QbSectionParser
         }
 
         var ps3WideStrings = bigEndian && newEncoding &&
-            (fileName.EndsWith(".qb.ps3", StringComparison.OrdinalIgnoreCase) ||
+            (sectionedWideStrings || fileName.EndsWith(".qb.ps3", StringComparison.OrdinalIgnoreCase) ||
              fileName.EndsWith(".sqb.ps3", StringComparison.OrdinalIgnoreCase));
         var ctx = new Context(reader, bigEndian, newEncoding, 0, fileSize, ps3WideStrings);
         long pos = 28;

@@ -21,15 +21,15 @@ public sealed class P8Ps3SkaterCatalogTests(TestPaths paths)
     {
         var token = TestContext.Current.CancellationToken;
         var (root, data, profile) = Retail();
-        var catalog = Assert.IsType<P8Ps3SkaterCatalog>(P8Ps3SkaterCatalog.Find(root, token));
+        var catalog = Assert.IsType<P8SkaterCatalog>(P8SkaterCatalog.Find(root, token));
         Assert.Equal(profile, catalog.ProfilePath);
         Assert.Equal(32, catalog.Profiles.Count);
         Assert.Equal(BodyIds, catalog.Entries.Select(static actor => actor.Id));
-        Assert.False(Assert.IsType<P8Ps3SkaterCatalog.Profile>(catalog.FindProfile("custom_story")).IsPro);
+        Assert.False(Assert.IsType<P8SkaterCatalog.Profile>(catalog.FindProfile("custom_story")).IsPro);
         Assert.NotNull(catalog.FindProfile("Beaver Mascot"));
         Assert.Null(catalog.FindEntry("Beaver Mascot"));
         Assert.Null(catalog.FindProfile("unlisted"));
-        var hawk = Assert.IsType<P8Ps3SkaterCatalog.Entry>(catalog.FindEntry("Pro_Hawk"));
+        var hawk = Assert.IsType<P8SkaterCatalog.Entry>(catalog.FindEntry("Pro_Hawk"));
         Assert.Same(hawk, catalog.FindEntry("Tony Hawk"));
         Assert.Equal("pro_hawk.skin.ps3", hawk.Skin.EntryName, ignoreCase: true);
         Assert.Equal(Vector3.One, hawk.Scale);
@@ -44,7 +44,7 @@ public sealed class P8Ps3SkaterCatalogTests(TestPaths paths)
         Assert.Same(hawk.Idle, catalog.FindEntry("dollin")!.Idle);
         Assert.Equal("pro_stevie.skin.ps3", catalog.FindEntry("Stevie Williams")!.Skin.EntryName, ignoreCase: true);
         Assert.Equal("gped_jason_lee.skin.ps3", catalog.FindEntry("Jason Lee")!.Skin.EntryName, ignoreCase: true);
-        Assert.Equal(profile, P8Ps3SkaterCatalog.FindProfilePath(data, token));
+        Assert.Equal(profile, P8SkaterCatalog.FindProfilePath(data, token));
     }
 
     [Fact]
@@ -52,17 +52,17 @@ public sealed class P8Ps3SkaterCatalogTests(TestPaths paths)
     {
         var token = TestContext.Current.CancellationToken;
         var (_, _, profile) = Retail();
-        P8Ps3SkaterCatalog.Entry hawk;
+        P8SkaterCatalog.Entry hawk;
         var primary = ArchiveAssetBackend.TryOpen(profile);
         Assert.NotNull(primary);
         using (primary.FileSystem)
         {
-            var catalog = Assert.IsType<P8Ps3SkaterCatalog>(P8Ps3SkaterCatalog.ReadArchive(primary, token));
+            var catalog = Assert.IsType<P8SkaterCatalog>(P8SkaterCatalog.ReadArchive(primary, token));
             var source = Assert.IsType<ArchiveAssetSource>(catalog.ProfileSource);
             Assert.Same(primary, source.Backend);
             Assert.Equal(0x2EC015C2u, source.Entry.PakFullNameChecksum);
             Assert.Contains(source.Entry, primary.Entries);
-            hawk = Assert.IsType<P8Ps3SkaterCatalog.Entry>(catalog.FindEntry("hawk"));
+            hawk = Assert.IsType<P8SkaterCatalog.Entry>(catalog.FindEntry("hawk"));
         }
         Assert.Equal(11464, hawk.Skeleton.ReadBytes().Length);
         Assert.Equal(11464, hawk.AnimationSkeleton.ReadBytes().Length);
@@ -84,7 +84,7 @@ public sealed class P8Ps3SkaterCatalogTests(TestPaths paths)
             ]
         };
         var viewer = new Thps3ProQb(doc, TestContext.Current.CancellationToken).RequireGlobal("viewer");
-        Assert.Equal(agrees ? Key.HashLower("human") : (uint?)null, P8Ps3SkaterCatalog.SingleName(viewer, "SkeletonName"));
+        Assert.Equal(agrees ? Key.HashLower("human") : (uint?)null, P8SkaterCatalog.SingleName(viewer, "SkeletonName"));
     }
 
     [Fact]
@@ -100,13 +100,13 @@ public sealed class P8Ps3SkaterCatalogTests(TestPaths paths)
                 File.WriteAllBytes(Path.Combine(folder.FullName, $"one.{part}.ps3"), [1]);
             }
             File.WriteAllBytes(Path.Combine(other.FullName, "one.skiv.ps3"), [2]);
-            Assert.Null(P8Ps3SkaterSources.Skin(root.FullName, "models/player/one.skin"));
+            Assert.Null(P8SkaterSources.Skin(root.FullName, "models/player/one.skin"));
             File.WriteAllBytes(Path.Combine(folder.FullName, "one.skiv.ps3"), [3]);
-            Assert.NotNull(P8Ps3SkaterSources.Skin(root.FullName, "models/player/one.skin"));
-            Assert.Null(P8Ps3SkaterSources.Skin(root.FullName, "models/other/../player/one.skin"));
+            Assert.NotNull(P8SkaterSources.Skin(root.FullName, "models/player/one.skin"));
+            Assert.Null(P8SkaterSources.Skin(root.FullName, "models/other/../player/one.skin"));
             using var cancellation = new CancellationTokenSource();
             cancellation.Cancel();
-            Assert.ThrowsAny<OperationCanceledException>(() => P8Ps3SkaterCatalog.Find(root.FullName, cancellation.Token));
+            Assert.ThrowsAny<OperationCanceledException>(() => P8SkaterCatalog.Find(root.FullName, cancellation.Token));
         }
         finally
         {

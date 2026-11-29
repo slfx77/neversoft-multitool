@@ -8,19 +8,22 @@ using Value = NeversoftMultitool.Core.Formats.Mesh.RenderWare.Thps3ProQb.Value;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
-/// <summary>Original Project 8 PS3 playable profiles with a single stock body and an authored model default pose.</summary>
-internal sealed record P8Ps3SkaterCatalog(string ProfilePath, AssetSource? ProfileSource,
-    IReadOnlyList<P8Ps3SkaterCatalog.Profile> Profiles, IReadOnlyList<P8Ps3SkaterCatalog.Entry> Entries)
+/// <summary>Original Project 8 PS3/Xbox 360 playable profiles with a single stock body and an authored model default pose.</summary>
+internal sealed record P8SkaterCatalog(string ProfilePath, AssetSource? ProfileSource,
+    IReadOnlyList<P8SkaterCatalog.Profile> Profiles, IReadOnlyList<P8SkaterCatalog.Entry> Entries)
 {
+    internal bool IsXbox360 => P8SkaterSources.IsXbox360(ProfilePath);
+
     internal sealed record Profile(string Id, string DisplayName, bool IsPro);
     internal sealed record Entry(string Id, string DisplayName, AssetSource Skin, AssetSource Skeleton,
         AssetSource AnimationSkeleton, AssetSource Idle, string IdleName, AssetSource RotationTable,
         AssetSource TranslationTable, Vector3 Scale)
     {
+        internal bool IsXbox360 => Skin.EntryName.EndsWith(".skin.xen", StringComparison.OrdinalIgnoreCase);
         internal IReadOnlyList<uint> ModelProfileKeys { get; init; } = [];
     }
 
-    // Original PS3 PAK +0x14 short and +0x10 full keys. QB.PAK owns these scripts; CAS.PAK owns the appearances/options.
+    // Original PS3/Xbox 360 PAK +0x14 short and +0x10 full keys. QB.PAK owns these scripts; CAS.PAK owns the appearances/options.
     private const uint ProfileKey = 0xD5DAC431;
     private const uint ProfileFullKey = 0x2EC015C2;
     private const uint ModelMenu = 0x371F1D51;
@@ -43,10 +46,10 @@ internal sealed record P8Ps3SkaterCatalog(string ProfilePath, AssetSource? Profi
     internal static string? FindProfilePath(string input, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        return P8Ps3SkaterSources.FindProfilePath(input);
+        return P8SkaterSources.FindProfilePath(input);
     }
 
-    internal static P8Ps3SkaterCatalog? Find(string input, CancellationToken token = default)
+    internal static P8SkaterCatalog? Find(string input, CancellationToken token = default)
     {
         if (FindProfilePath(input, token) is not { } path)
         {
@@ -56,42 +59,46 @@ internal sealed record P8Ps3SkaterCatalog(string ProfilePath, AssetSource? Profi
         return scripts is null ? null : Read(scripts, null, token);
     }
 
-    internal static P8Ps3SkaterCatalog? ReadArchive(ArchiveAssetBackend backend, CancellationToken token = default)
+    internal static P8SkaterCatalog? ReadArchive(ArchiveAssetBackend backend, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         return backend.FileSystem.NestingDepth == 0 && backend.Type == ArchiveAssetType.Pak
             && FindProfilePath(backend.ArchivePath, token) is not null ? Read(backend.FileSystem, backend, token) : null;
     }
 
-    private static P8Ps3SkaterCatalog? Read(IArchiveFileSystem scripts, ArchiveAssetBackend? borrowed, CancellationToken token)
+    private static P8SkaterCatalog? Read(IArchiveFileSystem scripts, ArchiveAssetBackend? borrowed, CancellationToken token)
     {
         try
         {
-            var data = P8Ps3SkaterSources.DataDirectory(scripts.ContainerPath)!;
-            var roster = P8Ps3SkaterSources.Script(scripts, ProfileKey, ProfileFullKey, token);
-            var models = P8Ps3SkaterSources.Script(scripts, 0x1B29CFF6, 0x07C3F33F, token);
-            var pedProfiles = P8Ps3SkaterSources.Script(scripts, 0xA8B8DD21, 0x8FC6E6CE, token);
-            var pedOptions = P8Ps3SkaterSources.Script(scripts, 0xF4D55EFD, 0x9CF0FA80, token);
+            var data = P8SkaterSources.DataDirectory(scripts.ContainerPath)!;
+            var isXbox360 = P8SkaterSources.IsXbox360(scripts.ContainerPath);
+            var suffix = isXbox360 ? ".xen" : ".ps3";
+            var packagePrefix = isXbox360 ? "COMPRESSED/" : "";
+            var roster = P8SkaterSources.Script(scripts, ProfileKey, ProfileFullKey, token, isXbox360);
+            var models = P8SkaterSources.Script(scripts, 0x1B29CFF6, 0x07C3F33F, token, isXbox360);
+            var pedProfiles = P8SkaterSources.Script(scripts, 0xA8B8DD21, 0x8FC6E6CE, token, isXbox360);
+            var pedOptions = P8SkaterSources.Script(scripts, 0xF4D55EFD, 0x9CF0FA80, token, isXbox360);
             if (roster?.Global(Key.HashLower("master_skater_list")) is not { Kind: QbTokenType.StartArray } master
                 || models?.Global(ModelMenu) is not { Kind: QbTokenType.StartArray } menu || pedProfiles is null || pedOptions is null)
             {
                 return null;
             }
 
-            using var cas = P8Ps3SkaterSources.Open(data, "PAK/cas.pak.ps3", token);
-            var appearances = P8Ps3SkaterSources.Script(cas, 0xAE911D57, 0x6AF458A4, token);
-            var options = P8Ps3SkaterSources.Script(cas, 0xD162EA2E, 0x1A61216A, token);
-            var rotations = P8Ps3SkaterSources.File(data, "ANIMS/standardkeyq.bin.ps3");
-            var translations = P8Ps3SkaterSources.File(data, "ANIMS/standardkeyt.bin.ps3");
-            var materials = P8Ps3SkaterSources.File(data, "FXFILES/materiallibrary.bin.ps3");
-            using var global = P8Ps3SkaterSources.Open(data, "ZONES/global.pak.ps3", token);
-            using var anims = P8Ps3SkaterSources.Open(data, "PAK/perm_anims.pak.ps3", token);
+            using var cas = P8SkaterSources.Open(data, packagePrefix + "PAK/cas.pak" + suffix, token);
+            var appearances = P8SkaterSources.Script(cas, 0xAE911D57, 0x6AF458A4, token, isXbox360);
+            var options = P8SkaterSources.Script(cas, 0xD162EA2E, 0x1A61216A, token, isXbox360);
+            var rotations = P8SkaterSources.File(data, "ANIMS/standardkeyq.bin" + suffix);
+            var translations = P8SkaterSources.File(data, "ANIMS/standardkeyt.bin" + suffix);
+            var materials = P8SkaterSources.File(data, "FXFILES/materiallibrary.bin" + suffix);
+            using var global = P8SkaterSources.Open(data, packagePrefix + "ZONES/global.pak" + suffix, token);
+            using var anims = P8SkaterSources.Open(data, packagePrefix + "PAK/perm_anims.pak" + suffix, token);
             var roles = ReadModelRoles(menu, models, pedProfiles, pedOptions, token);
             var bodies = options?.Global(Key.HashLower("CAS_BODY")) is { Kind: QbTokenType.StartArray } bodyOptions
                 ? Options(bodyOptions, token) : [];
             var payloads = new Dictionary<(uint Type, uint Key), AssetSource?>();
             var profiles = new List<Profile>();
             var entries = new List<Entry>();
+            var hasAuthoredBody = false;
             foreach (var row in master.Elements())
             {
                 token.ThrowIfCancellationRequested();
@@ -107,13 +114,22 @@ internal sealed record P8Ps3SkaterCatalog(string ProfilePath, AssetSource? Profi
                     var id = Identifier(name);
                     var profileIndex = profiles.Count;
                     profiles.Add(new(id, display, pro));
-                    if (!pro || string.IsNullOrWhiteSpace(display) || rotations is null || translations is null || materials is null
+                    if (!pro || string.IsNullOrWhiteSpace(display)
                         || appearances?.Global(row.Require("default_appearance").Key) is not { } appearance
                         || appearance.Field("CAS_BODY") is not { } body || !bodies.TryGetValue(body.Require("desc_id").Key, out var option)
                         || option is not { } chosen || chosen.Field("skeleton") is not { } rig
                         || AssetSource.NormalizeRelativeCompanionPath(chosen.Require("mesh").Text) is not { } path
                         || !roles.TryGetValue(path, out var candidates)
-                        || Choose(candidates, rig.Key, out var modelProfiles) is not { } role || P8Ps3SkaterSources.Skin(data, path) is not { } skin)
+                        || Choose(candidates, rig.Key, out var modelProfiles) is not { } role)
+                    {
+                        continue;
+                    }
+                    // THPG shares the package names and menu headings, but not this original
+                    // playable appearance -> CAS_BODY -> single mesh/model-pose declaration.
+                    // Missing physical companions still leave a recognized P8 roster inspectable.
+                    hasAuthoredBody = true;
+                    if (rotations is null || translations is null || materials is null
+                        || P8SkaterSources.Skin(data, path, isXbox360) is not { } skin)
                     {
                         continue;
                     }
@@ -124,9 +140,9 @@ internal sealed record P8Ps3SkaterCatalog(string ProfilePath, AssetSource? Profi
                         profiles[profileIndex] = new(id, display, pro);
                     }
                     var scale = appearance.Field("scale")?.Vector ?? Vector3.One;
-                    if (ValidScale(scale) && Asset(P8Ps3SkaterSources.SkeletonType, rig.Key) is { } skeleton
-                        && Asset(P8Ps3SkaterSources.SkeletonType, role.AnimationSkeleton) is { } animSkeleton
-                        && Asset(P8Ps3SkaterSources.AnimationType, role.Idle) is { } idle)
+                    if (ValidScale(scale) && Asset(P8SkaterSources.SkeletonType, rig.Key) is { } skeleton
+                        && Asset(P8SkaterSources.SkeletonType, role.AnimationSkeleton) is { } animSkeleton
+                        && Asset(P8SkaterSources.AnimationType, role.Idle) is { } idle)
                     {
                         entries.Add(new(id, display, skin, skeleton, animSkeleton, idle, role.IdleName, rotations, translations, scale)
                         {
@@ -139,8 +155,12 @@ internal sealed record P8Ps3SkaterCatalog(string ProfilePath, AssetSource? Profi
                     // A malformed or inherited appearance cannot substitute for a different playable body.
                 }
             }
+            if (!hasAuthoredBody)
+            {
+                return null;
+            }
             var ids = profiles.ToLookup(static p => p.Id, StringComparer.OrdinalIgnoreCase);
-            var profileSource = borrowed is not null && P8Ps3SkaterSources.Member(scripts, P8Ps3SkaterSources.ScriptType,
+            var profileSource = borrowed is not null && P8SkaterSources.Member(scripts, P8SkaterSources.ScriptType,
                 ProfileKey, ProfileFullKey, token) is { } original ? new ArchiveAssetSource(borrowed, original) : null;
             token.ThrowIfCancellationRequested();
             return new(scripts.ContainerPath, profileSource, profiles, entries.Where(e => ids[e.Id].Count() == 1).ToArray());
@@ -149,7 +169,7 @@ internal sealed record P8Ps3SkaterCatalog(string ProfilePath, AssetSource? Profi
             {
                 if (!payloads.TryGetValue((type, key), out var source))
                 {
-                    source = P8Ps3SkaterSources.Detached(type == P8Ps3SkaterSources.AnimationType ? anims : global, type, key, token);
+                    source = P8SkaterSources.Detached(type == P8SkaterSources.AnimationType ? anims : global, type, key, token);
                     payloads.Add((type, key), source);
                 }
                 return source;

@@ -181,7 +181,7 @@ internal static class MeshConverterTabFileScanner
         {
             results.Add(row);
         }
-        foreach (var row in P8Ps3SkaterRows.Scan(buckets.P8Ps3Profiles, inputDir, ct))
+        foreach (var row in P8SkaterRows.Scan(buckets.P8Profiles, inputDir, ct))
         {
             results.Add(row);
         }
@@ -484,11 +484,11 @@ internal static class MeshConverterTabFileScanner
         ThpsPsxSkaterRows.ApplyDisc(backend, list, ct);
         list.AddRange(parkRows);
         list.AddRange(PspRemixSkaterPortraits.ReadArchive(backend, ct).Select(PspRemixSkaterRows.Create));
-        if (Path.GetFileName(archivePath).Equals("qb.pak.ps3", StringComparison.OrdinalIgnoreCase) &&
-            P8Ps3SkaterCatalog.ReadArchive(backend, ct) is { ProfileSource: { } ps3Profile } project8)
+        if (P8SkaterRows.IsProfilePackage(Path.GetFileName(archivePath)) &&
+            P8SkaterCatalog.ReadArchive(backend, ct) is { ProfileSource: { } profileSource } project8)
         {
-            list.AddRange(project8.Entries.Select(actor => P8Ps3SkaterRows.Create(project8, actor,
-                Path.GetDirectoryName(project8.ProfilePath)!, ps3Profile)));
+            list.AddRange(project8.Entries.Select(actor => P8SkaterRows.Create(project8, actor,
+                Path.GetDirectoryName(project8.ProfilePath)!, profileSource)));
         }
         if (Path.GetFileName(archivePath).Equals("qb.pak.xen", StringComparison.OrdinalIgnoreCase)
             && ThawXenSkaterCatalog.ReadArchive(backend, ct) is { } wasteland
@@ -792,9 +792,9 @@ internal static class MeshConverterTabFileScanner
             {
                 buckets.ThawXenProfiles.Add(file);
             }
-            if (fileName.Equals("qb.pak.ps3", StringComparison.OrdinalIgnoreCase))
+            if (P8SkaterRows.IsProfilePackage(fileName))
             {
-                buckets.P8Ps3Profiles.Add(file);
+                buckets.P8Profiles.Add(file);
             }
             if (Thps3Ps2LevelRows.IsCatalogCandidate(fileName))
             {
@@ -1606,7 +1606,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> Thug2Profiles { get; } = [];
         public List<string> Thug2ScriptPackages { get; } = [];
         public List<string> ThawXenProfiles { get; } = [];
-        public List<string> P8Ps3Profiles { get; } = [];
+        public List<string> P8Profiles { get; } = [];
         public List<string> Thps3Ps2ParkSources { get; } = [];
         public List<string> NdsGeometryFiles { get; } = [];
         public List<string> NdsCartridges { get; } = [];

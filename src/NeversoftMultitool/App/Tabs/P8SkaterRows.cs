@@ -5,9 +5,13 @@ using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 namespace NeversoftMultitool;
 
 /// <summary>Named original Project 8 outfits alongside the install's unchanged raw model rows.</summary>
-internal static class P8Ps3SkaterRows
+internal static class P8SkaterRows
 {
-    internal static MeshFileEntry Create(P8Ps3SkaterCatalog catalog, P8Ps3SkaterCatalog.Entry actor,
+    internal static bool IsProfilePackage(string name) =>
+        name.Equals("qb.pak.ps3", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("qb.pak.xen", StringComparison.OrdinalIgnoreCase);
+
+    internal static MeshFileEntry Create(P8SkaterCatalog catalog, P8SkaterCatalog.Entry actor,
         string folder, AssetSource? member = null)
     {
         var source = member ?? new FileSystemAssetSource(catalog.ProfilePath);
@@ -18,11 +22,11 @@ internal static class P8Ps3SkaterRows
             FileName = actor.DisplayName,
             FilePath = source.DisplayName + suffix,
             RelativePath = relative + suffix,
-            Format = "Project 8 PS3 Skater",
+            Format = catalog.IsXbox360 ? "Project 8 Xbox 360 Skater" : "Project 8 PS3 Skater",
             ObjectCount = 1,
             MeshCount = 0,
             Source = source,
-            P8Ps3Skater = actor
+            P8Skater = actor
         };
     }
 
@@ -32,8 +36,8 @@ internal static class P8Ps3SkaterRows
         foreach (var path in candidates.Prepend(folder))
         {
             token.ThrowIfCancellationRequested();
-            if (P8Ps3SkaterCatalog.FindProfilePath(path, token) is not { } profile || !profiles.Add(profile) ||
-                P8Ps3SkaterCatalog.Find(profile, token) is not { } catalog)
+            if (P8SkaterCatalog.FindProfilePath(path, token) is not { } profile || !profiles.Add(profile) ||
+                P8SkaterCatalog.Find(profile, token) is not { } catalog)
             {
                 continue;
             }

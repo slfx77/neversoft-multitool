@@ -24,7 +24,7 @@ internal static class ActorThumbnailExport
         // A selected disc or package is the sole roster source, even if a loose copy is beside it.
         var selectedFile = File.Exists(install);
         var wasteland = ThawXenSkaterCatalog.Find(install, token);
-        var project8 = P8Ps3SkaterCatalog.Find(install, token);
+        var project8 = P8SkaterCatalog.Find(install, token);
         var underground = Thug2XbxSkaterCatalog.Read(install, token);
         var ps2Shop = Thps4Ps2ShopCatalog.FindSourcePath(install);
         var remixData = PspRemixSkaterPortraits.FindData(install);
@@ -57,7 +57,7 @@ internal static class ActorThumbnailExport
         }
         else if (project8 is not null)
         {
-            rows = project8.Entries.Select(actor => P8Ps3SkaterRows.Create(project8, actor, folderPath)).ToList();
+            rows = project8.Entries.Select(actor => P8SkaterRows.Create(project8, actor, folderPath)).ToList();
         }
         else if (wasteland is not null)
         {
@@ -159,7 +159,7 @@ internal static class ActorThumbnailExport
             {
                 wastelandSources.Add(path);
             }
-            if (name.Equals("qb.pak.ps3", StringComparison.OrdinalIgnoreCase))
+            if (P8SkaterRows.IsProfilePackage(name))
             {
                 project8Sources.Add(path);
             }
@@ -226,7 +226,7 @@ internal static class ActorThumbnailExport
         rows.AddRange(Thug2XbxSkaterRows.Scan(undergroundSources, install, token));
         rows.AddRange(PspRemixSkaterRows.Scan(undergroundSources, token));
         rows.AddRange(ThawXenSkaterRows.Scan(wastelandSources, install, token));
-        rows.AddRange(P8Ps3SkaterRows.Scan(project8Sources, install, token));
+        rows.AddRange(P8SkaterRows.Scan(project8Sources, install, token));
         rows.AddRange(Thps3SkaterRows.ScanFolder(profiles, install, owner, token));
         if (rosterRoots.Count > 0)
             ThpsPsxSkaterRows.AddFolder(install, laterPsxExecutables, new ThpsPsxInstallDiscs(owner, token), rows, token);
