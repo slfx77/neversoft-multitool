@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using NeversoftMultitool.Core.Formats.Mesh.N64;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using SharpGLTF;
 using SharpGLTF.Geometry;
 using SharpGLTF.Geometry.VertexTypes;
@@ -1284,9 +1285,10 @@ public sealed class GltfModelExporter : IModelExporter
 
         foreach (var metadata in material.NativeMetadata)
         {
-            if (metadata is P8Ps3SkinAlphaMetadata skinAlpha)
+            if (metadata is P8SkinAlphaMetadata skinAlpha)
             {
-                SetMaterialExtra(builder, "neversoftP8Ps3SkinAlpha", JsonSerializer.SerializeToNode(
+                var key = skinAlpha.Profile == XbxNativeSkinProfile.LaterXen ? "neversoftP8XenSkinAlpha" : "neversoftP8Ps3SkinAlpha";
+                SetMaterialExtra(builder, key, JsonSerializer.SerializeToNode(
                     skinAlpha.ToDictionary(), NativeRenderMetadataJsonContext.Default.NativeMetadata));
                 continue;
             }

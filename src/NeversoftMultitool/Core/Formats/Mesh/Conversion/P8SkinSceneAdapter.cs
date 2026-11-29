@@ -80,7 +80,7 @@ internal static class P8SkinSceneAdapter
     /// <summary>Shares the source coverage settings between a loose skin and its posed roster entry.</summary>
     internal static SceneMaterial CreateMaterial(RenderMaterial material, SceneTextureBinding? binding)
     {
-        var extras = material.NativeMetadata is [P8Ps3SkinAlphaMetadata alpha]
+        var extras = material.NativeMetadata is [P8SkinAlphaMetadata alpha]
             ? JsonSerializer.Serialize(alpha.ToDictionary(), NativeRenderMetadataJsonContext.Default.NativeMetadata)
             : null;
         return new SceneMaterial(material.Name, material.BaseColor, binding, NeutralSceneCopy.Alpha(material.AlphaMode),
@@ -164,8 +164,8 @@ internal static class P8SkinSceneAdapter
         };
         return slot is { } index && textures is not null && (uint)index < (uint)textures.Count &&
                native.Passes is [var pass] && pass.TextureChecksum != 0 && textures[index] == pass.TextureChecksum &&
-               (material.NativeMetadata.Count == 0 || source.Scene.NativeSkinProfile == XbxNativeSkinProfile.LaterPs3 &&
-               material.NativeMetadata is [P8Ps3SkinAlphaMetadata alpha] && alpha.Checksum == native.Checksum) &&
+               (material.NativeMetadata.Count == 0 || material.NativeMetadata is [P8SkinAlphaMetadata alpha] &&
+               alpha.Profile == source.Scene.NativeSkinProfile && alpha.Checksum == native.Checksum) &&
                material.TextureIndex is { } image && (uint)image < (uint)document.Textures.Count &&
                document.Textures[image].NativeChecksum == pass.TextureChecksum &&
                document.Textures[image].PngBytes is { Length: > 0 } &&

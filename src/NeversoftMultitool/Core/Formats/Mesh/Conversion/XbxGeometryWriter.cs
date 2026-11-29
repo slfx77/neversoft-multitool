@@ -164,7 +164,7 @@ internal static class XbxGeometryWriter
                     .OfType<PspGeMaterialRenderMetadata>()
                     .Any(static metadata => metadata.State is { CullEnable: 1, CullMode: 1 });
                 var textureAlphaOnly = document.Materials[materialIndex].NativeMetadata
-                    .Exists(static metadata => metadata is P8Ps3SkinAlphaMetadata);
+                    .Exists(static metadata => metadata is P8SkinAlphaMetadata);
                 Vector2[]? diffuseUvs = null;
                 var sourceSecondary = shop is not null && xbxMesh.ExtraTexCoords.Length > 0 ? xbxMesh.ExtraTexCoords[0] : null;
                 var ps3Park = xbxMesh.P8Ps3UvDeclarations.HasValue;
@@ -523,7 +523,7 @@ internal static class XbxGeometryWriter
         var color = vertex.HasColor ? vertex.Color : Vector4.One;
         if (textureAlphaOnly)
         {
-            // glTF multiplies COLOR_0.a with texture alpha. The verified PS3 shader uses only the texture.
+            // glTF multiplies COLOR_0.a with texture alpha. Project 8's default SkinShader takes coverage from the texture.
             color.W = 1f;
         }
 

@@ -14,38 +14,40 @@ make_materials = runpy.run_path(str(importer))["_make_materials"]
 prefix = "STANDARD_UNLIT_"
 
 
-def entry(name, mode, reference=None):
-    marker = {"kind": "p8_ps3_skin_alpha", "alphaTestEnabled": reference is not None, "cutoffByte": reference or 0}
+def entry(name, mode, reference=None, *, xbox=False):
+    marker = {"kind": "p8_xen_skin_alpha" if xbox else "p8_ps3_skin_alpha", "alphaTestEnabled": reference is not None, "cutoffByte": reference or 0}
     return {"Name": name, "AlphaMode": mode, "AlphaCutoff": (reference or 0) / 255,
             "TextureIndex": 0, "Unlit": True, "BaseColor": [0.8, 0.9, 1, 0.25],
             "NativeMetadata": [] if name == "Unmarked" else [marker]}
 
 
 def check_materials():
-    for name in ("Masked", "Transparent", "CutAndBlend", "ZeroCutoff", "Unmarked"):
+    for name in ("Masked", "Transparent", "CutAndBlend", "ZeroCutoff", "Unmarked", "XboxHair", "XboxCutout"):
         mat = bpy.data.materials[name]
         nodes = mat.node_tree.nodes
         texture = nodes[prefix + "TEXTURE"]
         alpha = texture.outputs["Alpha"]
         fac = nodes[prefix + "SURFACE"].inputs[0].links[0].from_socket
         assert texture.image.packed_file and texture.interpolation == "Linear"
-        assert mat.surface_render_method == ("DITHERED" if name == "Masked" else "BLENDED")
+        masked = name in ("Masked", "XboxCutout")
+        assert mat.surface_render_method == ("DITHERED" if masked else "BLENDED")
         if name == "Unmarked":
             assert fac.node == nodes[prefix + "TEXTURE_ALPHA"]
             assert nodes[prefix + "BASE_ALPHA"].inputs[1].default_value == 0.25
             continue
         assert prefix + "BASE_ALPHA" not in nodes and prefix + "TEXTURE_ALPHA" not in nodes
         assert nodes[prefix + "BASE_COLOR"].inputs["Color1"].links[0].from_node == nodes[prefix + "VERTEX_COLOR"]
-        if name in ("Transparent", "ZeroCutoff"):
+        if name in ("Transparent", "ZeroCutoff", "XboxHair"):
             assert fac == alpha and prefix + "ALPHA_TEST" not in nodes
             continue
         test = nodes[prefix + "ALPHA_TEST"]
         coverage = nodes[prefix + "COVERAGE"]
         assert test.operation == "LESS_THAN" and test.inputs[0].links[0].from_socket == alpha
-        assert math.isclose(test.inputs[1].default_value, 128 / 255, abs_tol=1e-7)
+        cutoff = 20 if name == "XboxCutout" else 128
+        assert math.isclose(test.inputs[1].default_value, cutoff / 255, abs_tol=1e-7)
         assert coverage.operation == "SUBTRACT" and coverage.inputs[0].default_value == 1
         assert coverage.inputs[1].links[0].from_node == test
-        if name == "Masked":
+        if masked:
             assert fac.node == coverage
         else:
             assert fac.node.operation == "MULTIPLY"
@@ -107,6 +109,7 @@ with tempfile.TemporaryDirectory() as output:
                 "Textures": [{"Name": "Coverage", "PngPath": "coverage.png"}],
                 "Materials": [entry("Masked", "Mask", 128), entry("Transparent", "Blend"),
                               entry("CutAndBlend", "Blend", 128), entry("ZeroCutoff", "Blend", 0),
+                              entry("XboxHair", "Blend", 0, xbox=True), entry("XboxCutout", "Mask", 20, xbox=True),
                               entry("Unmarked", "Blend")]}
     for material in make_materials(manifest, None, output):
         material.use_fake_user = True

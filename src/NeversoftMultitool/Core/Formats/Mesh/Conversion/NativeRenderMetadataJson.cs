@@ -155,7 +155,7 @@ internal static class NativeRenderMetadataJson
                 break;
             case P8Ps3ParkMaterialRenderMetadata park:
                 return park.ToDictionary();
-            case P8Ps3SkinAlphaMetadata skinAlpha:
+            case P8SkinAlphaMetadata skinAlpha:
                 return skinAlpha.ToDictionary();
             case ThawXenV3MaterialRenderMetadata thawXen:
                 result["checksum"] = thawXen.Checksum;
