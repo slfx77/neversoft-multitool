@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Texture;
 
@@ -28,86 +27,20 @@ public sealed class P8SceneFile
     public static P8SceneFile Read(string path)
     {
         using var jar = ArchiveFileSystem.TryOpen(path);
-        if (jar?.Type != ArchiveAssetType.Jar)
-        {
-            throw Invalid("Scene input must be the original P8 JAR.");
-        }
+        return jar is null ? throw Invalid("Scene input must be the original P8 JAR.") : Read(jar);
+    }
 
-        var canvases = jar.Entries.Where(entry => entry.FullName == "a.class").ToArray();
-        if (canvases.Length != 1)
-        {
-            throw Invalid("P8 canvas class is missing or duplicated.");
-        }
+    /// <summary>Reads the selected original JAR while its caller owns the open archive.</summary>
+    /// <remarks>The returned document owns its decoded images and levels and can outlive the JAR.</remarks>
+    public static P8SceneFile Read(IArchiveFileSystem jar, CancellationToken token = default)
+    {
+        return Read(P8ScenePackage.Read(jar, token), token);
+    }
 
-        var canvas = canvases[0];
-        if (canvas.Size > 2 * 1024 * 1024)
-        {
-            throw Invalid("P8 canvas exceeds the class byte budget.");
-        }
-
-        var canvasBytes = jar.ReadEntry(canvas);
-        var metrics = P8CanvasMetrics.Read(canvasBytes);
-        // Resource layout does not establish the slope raster path. Select only
-        // inspected classes, retaining the authored procedural tile constant.
-        var canvasHash = Convert.ToHexStringLower(SHA256.HashData(canvasBytes));
-        var (slopeCell, individualImages) = canvasHash switch
-        {
-            "2e96067c7d9aaf40683b949644559909b286db4f9d042cc1c02b0f9def76094b" => (44, false),
-            "95b10058f0b28043fef8ba97302728bdc657bfc0eef4c6d5114a60d2a8468585" => (16, false),
-            "5c8607cf8bfdc86d0ff65f2abe9844fa9f27c74c6a21650ed3f57494c5821d54" => (12, true),
-            "79aca88897fdb36f4e3e34a0e9e948aab0d65a2c55ebb9881a931ababf6b5552" or
-                "5ff6d79fc72f9d9f3bead274d5f500087a7e9cff1d32baa8c9e599a4b0c6570b" or
-                "f55f9ac7045a5b3193918312f9e5c5455be826406d76d11ef2114084f1c8b522" => (16, true),
-            "a7698b2f0525018f6bad41adac7b6c036f2c44e8e50ef7580128a86736e495f8" or
-                "07fa02f6f773afb04f66a3a2eefa085e0edf1d57bbe6565112a43a99c01d21d7" or
-                "e510183786ebd8e2ee6d12dad8573de2d42ab925d26c3ca96650f22bcd06c192" => (22, true),
-            _ => (0, false)
-        };
-        var reduced = slopeCell != 0 || canvasHash is
-            "3db601de0e64d9724f457639ead4415e4d2743785d0ca8dfc68b9f8f22efc81a" or
-            "b6b1a5afe99793d31fde34e7d45bd735807ade7575ad8ad81d6ee2290dda4063";
-        var resources = new Dictionary<int, byte[]>();
-        long retained = 0;
-        long archiveBytes = 0;
-        foreach (var entry in jar.Entries)
-        {
-            if (!entry.Name.StartsWith("res", StringComparison.Ordinal) ||
-                !entry.Name.EndsWith(".raw", StringComparison.Ordinal) ||
-                entry.Name.Length < 7 ||
-                entry.Name.AsSpan(3, entry.Name.Length - 7).ContainsAnyExceptInRange('0', '9'))
-            {
-                continue;
-            }
-
-            if (entry.Size > 16 * 1024 * 1024 || (archiveBytes += entry.Size) > 16 * 1024 * 1024)
-            {
-                throw Invalid("P8 nested archives exceed the retained byte budget.");
-            }
-
-            using var archive = jar.TryOpenNested(entry);
-            if (archive?.Type != ArchiveAssetType.J2meResource)
-            {
-                continue;
-            }
-
-            foreach (var resource in archive.Entries)
-            {
-                if (resource.Size > 2 * 1024 * 1024 || (retained += resource.Size) > 16 * 1024 * 1024)
-                {
-                    throw Invalid("P8 resources exceed the retained byte budget.");
-                }
-
-                if (resource.Name.Length < 12 || !int.TryParse(resource.Name.AsSpan(9, 3), out var id) ||
-                    id is < 0 or > 255 ||
-                    !resources.TryAdd(id, archive.ReadEntry(resource)))
-                {
-                    throw Invalid("P8 resource IDs are missing or duplicated.");
-                }
-            }
-        }
-
-        return ParseCore(resources, metrics.Width, metrics.Height, metrics.Projection, reduced, slopeCell,
-            individualImages);
+    internal static P8SceneFile Read(P8ScenePackage source, CancellationToken token)
+    {
+        return ParseCore(source.ReadResources(token), source.Width, source.Height, source.Projection,
+            source.Reduced, source.SlopeCell, source.IndividualImages, token);
     }
 
     public static P8SceneFile Parse(IReadOnlyDictionary<int, byte[]> resources, int viewportWidth, int viewportHeight,
@@ -118,7 +51,7 @@ public sealed class P8SceneFile
 
     private static P8SceneFile ParseCore(IReadOnlyDictionary<int, byte[]> resources, int viewportWidth,
         int viewportHeight,
-        int projection, bool reduced, int slopeCell, bool individualImages)
+        int projection, bool reduced, int slopeCell, bool individualImages, CancellationToken token = default)
     {
         if (viewportWidth is < 64 or > 640 || viewportHeight is < 64 or > 640)
         {
@@ -133,21 +66,8 @@ public sealed class P8SceneFile
             throw Invalid("P8 resources or projection exceed supported bounds.");
         }
 
-        var levelTableRelative = reduced ? 11 : 16;
-        var candidates = resources.Where(pair => pair.Value.Length == 20).Where(pair =>
-        {
-            var first = I32(pair.Value, 0);
-            return first is >= 0 and <= 222 && pair.Key == first + levelTableRelative &&
-                   Enumerable.Range(0, 5).All(index => I32(pair.Value, index * 4) == first + index) &&
-                   resources.TryGetValue(first + levelTableRelative - 1, out var layers) && layers.Length == 100 &&
-                   resources.TryGetValue(first + levelTableRelative + 1, out var scales) && scales.Length == 24;
-        }).ToArray();
-        if (candidates.Length != 1)
-        {
-            throw Invalid("This package does not have the supported five-level P8 resource layout.");
-        }
-
-        var baseId = I32(candidates[0].Value, 0);
+        var baseId = P8ScenePackage.FindLevelBase(resources,
+            id => resources.TryGetValue(id, out var bytes) ? bytes.Length : -1, reduced);
 
         byte[] Required(int relative)
         {
@@ -204,6 +124,7 @@ public sealed class P8SceneFile
 
                 for (var frame = 0; frame < identifiers.Length / 4; frame++)
                 {
+                    token.ThrowIfCancellationRequested();
                     var id = I32(identifiers, frame * 4);
                     if (id == -1)
                     {
@@ -253,6 +174,7 @@ public sealed class P8SceneFile
 
             for (var frame = 0; frame < table.Length / 2; frame++)
             {
+                token.ThrowIfCancellationRequested();
                 var start = U16(table, frame * 2);
                 var end = frame + 1 < table.Length / 2 ? U16(table, frame * 2 + 2) : bank.Length;
                 if (start > end || end > bank.Length)
@@ -286,6 +208,7 @@ public sealed class P8SceneFile
             var logicalImages = images.ToDictionary(image => (image.Slot, image.Id));
             foreach (var type in types.Where(type => (type.Flags & 2) != 0))
             {
+                token.ThrowIfCancellationRequested();
                 if (!logicalImages.TryGetValue((type.Layer, type.Id), out var image))
                 {
                     throw Invalid("P8 procedural slope references an absent logical slot.");
@@ -340,6 +263,7 @@ public sealed class P8SceneFile
 
         for (var level = 0; level < 5; level++)
         {
+            token.ThrowIfCancellationRequested();
             var data = Required(level);
             if (data.Length < 4 || data[2] is 0 or > 32 || data[3] >= environments.Count)
             {

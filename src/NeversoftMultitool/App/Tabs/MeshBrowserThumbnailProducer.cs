@@ -135,6 +135,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             }
             if (entry.HandsetLevel is { } handset)
             {
+                await using var lease = entry.SourceLifetime?.AcquireLease();
                 return new ThumbnailContent(handset.MakeThumbnail(pixels, token));
             }
             if (entry.IsZodiacLevel || entry.ThpsPsxLevel is not null || entry.Thps3Ps2Park is not null || entry.Thps4PcPark is not null ||
