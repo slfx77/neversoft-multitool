@@ -1,5 +1,6 @@
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
+using NeversoftMultitool.Core.Formats.Texture.NextGen;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
@@ -31,6 +32,9 @@ public sealed class XbxMaterial
 
     /// <summary>Original PS3 shader inputs behind the portable diffuse projection.</summary>
     public NextGenPs3MaterialInfo? NextGenPs3 { get; init; }
+
+    /// <summary>Original m_sampPass0Cube binding of the Proving Ground PS3 WaterCubeRefraction material.</summary>
+    internal Ps3Bc1Cubemap? ProvingGroundWaterReflection { get; set; }
 
     /// <summary>Original Xbox 360 later-skin shader inputs, distinct from PS3 render state.</summary>
     public NextGenXenMaterialInfo? NextGenXen { get; init; }

@@ -2,6 +2,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 internal sealed class BlendMaterialManifest
 {
+    public BlendProvingGroundWater? ProvingGroundWater { get; set; }
     public required string Name { get; init; }
     public required float[] BaseColor { get; init; }
     public int? TextureIndex { get; init; }

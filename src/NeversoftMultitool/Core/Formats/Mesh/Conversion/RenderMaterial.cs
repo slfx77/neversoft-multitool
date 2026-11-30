@@ -4,6 +4,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 public sealed class RenderMaterial
 {
+    internal ProvingGroundPs3WaterSource? ProvingGroundWater { get; set; }
     public required string Name { get; init; }
     public Vector4 BaseColor { get; set; } = Vector4.One;
     public int? TextureIndex { get; set; }
