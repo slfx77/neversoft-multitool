@@ -55,8 +55,8 @@ internal sealed class GsRegisterWriter
     }
 
     /// <summary>
-    ///     Writes PRMODE. It is ignored, queue included, while PRMODECONT.AC = 1; otherwise its attribute bits
-    ///     3 to 10 replace PRIM's and the vertex queue is emptied.
+    ///     Writes PRMODE when PRMODECONT.AC = 0. Its attributes apply to later drawing kicks, including
+    ///     kicks that continue the current strip or fan.
     /// </summary>
     internal void WritePrMode(ulong value)
     {
@@ -66,7 +66,6 @@ internal sealed class GsRegisterWriter
         }
 
         _state.Regs.Prim = (value & PrimAttributeBits) | (_state.Regs.Prim & PrimTypeBits);
-        _state.Queue.Clear();
     }
 
     /// <summary>

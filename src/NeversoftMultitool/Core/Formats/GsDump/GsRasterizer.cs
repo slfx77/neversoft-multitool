@@ -215,8 +215,8 @@ internal sealed class GsRasterizer
     /// <summary>
     ///     Interpolates one covered triangle pixel and runs it through the pixel pipeline. Depth is interpolated in
     ///     double precision, rounded half to even and limited to the vertices' range, kept from the earlier
-    ///     interpreter because weights summing past one punched holes in equal-depth layers. Colour and fog are plain
-    ///     float combinations (always Gouraud); S and T are divided by the interpolated Q unless |Q| is tiny.
+    ///     interpreter because weights summing past one punched holes in equal-depth layers. Flat shading takes
+    ///     its colour from the vertex that kicked the draw. S and T are divided by Q unless |Q| is tiny.
     /// </summary>
     private void ShadeTrianglePixel(
         GsDrawPass pass,
@@ -234,10 +234,10 @@ internal sealed class GsRasterizer
         var exactZ = a.Z * (double)w0 + b.Z * (double)w1 + c.Z * (double)w2;
         var z = (float)Math.Clamp(Math.Round(exactZ), lowestZ, highestZ);
 
-        var red = a.R * w0 + b.R * w1 + c.R * w2;
-        var green = a.G * w0 + b.G * w1 + c.G * w2;
-        var blue = a.B * w0 + b.B * w1 + c.B * w2;
-        var alpha = a.A * w0 + b.A * w1 + c.A * w2;
+        var (red, green, blue, alpha) = pass.GouraudShading
+            ? (a.R * w0 + b.R * w1 + c.R * w2, a.G * w0 + b.G * w1 + c.G * w2,
+                a.B * w0 + b.B * w1 + c.B * w2, a.A * w0 + b.A * w1 + c.A * w2)
+            : ((float)c.R, c.G, c.B, c.A);
         var fog = pass.FogEnabled ? a.Fog * w0 + b.Fog * w1 + c.Fog * w2 : 255f;
 
         var u = a.U * w0 + b.U * w1 + c.U * w2;
@@ -256,19 +256,18 @@ internal sealed class GsRasterizer
     }
 
     /// <summary>
-    ///     Draws a sprite as two triangles sharing the first-to-second-vertex diagonal. The two extra corners take
-    ///     the first vertex's colour and fog and the second vertex's depth and Q, kept from the earlier interpreter,
-    ///     so attributes are interpolated across the sprite instead of flat. The halves are uncounted; the sprite
-    ///     counts one draw and saves the render target once.
+    ///     Draws a sprite as two triangles. With flat shading both halves use the second vertex's colour.
+    ///     The sprite counts one draw and saves the render target once.
     /// </summary>
     internal void RasterSprite(in GsVertex a, in GsVertex b)
     {
         _state.Render.DrawsSeen++;
         _state.Render.SpritesDrawn++;
 
-        var topRight = a with { X = b.X, Z = b.Z, U = b.U, Q = b.Q };
-        var bottomLeft = a with { Y = b.Y, Z = b.Z, V = b.V, Q = b.Q };
-        RasterTriangle(a, topRight, bottomLeft, counted: false);
+        var topLeft = _state.Regs.GouraudShading ? a : a with { R = b.R, G = b.G, B = b.B, A = b.A };
+        var topRight = topLeft with { X = b.X, Z = b.Z, U = b.U, Q = b.Q };
+        var bottomLeft = topLeft with { Y = b.Y, Z = b.Z, V = b.V, Q = b.Q };
+        RasterTriangle(topLeft, topRight, bottomLeft, counted: false);
         RasterTriangle(bottomLeft, topRight, b, counted: false);
         _display.MaybeSaveTarget(_audit.FrameTarget(_state.Regs.Context));
     }
@@ -325,6 +324,9 @@ internal sealed class GsRasterizer
             _state.Regs.TextureEnabled,
             _state.Regs.FogEnabled,
             _state.Regs.BlendEnabled,
-            _state.Regs.FixedTextureCoordinates);
+            _state.Regs.FixedTextureCoordinates)
+        {
+            GouraudShading = _state.Regs.GouraudShading
+        };
     }
 }
