@@ -6,6 +6,9 @@ internal static class PgSceneSourceProfiles
     private static readonly PgSceneSourceProfile[] Profiles =
         [.. PgSceneSourceProfilesA.Values, .. PgSceneSourceProfilesB.Values];
 
+    internal static PgSceneSourceProfile? FindOriginal(string packageHash) =>
+        Profiles.FirstOrDefault(profile => profile.OriginalPackageSha256s.Contains(packageHash, StringComparer.Ordinal));
+
     internal static PgSceneSourceProfile Find(IReadOnlyDictionary<string, string> classes)
     {
         foreach (var profile in Profiles)

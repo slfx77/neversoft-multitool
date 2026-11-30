@@ -99,6 +99,12 @@ internal static class MeshConverterTabFileScanner
             foreach (var level in p8Levels.ReadFolder(Path.GetDirectoryName(canvas)!, ct))
                 results.Add(J2MeLevelRow(level, inputDir));
         }
+        var pgLevels = new PgJ2MeLevelCatalog();
+        foreach (var package in buckets.HandsetJarFiles)
+        {
+            foreach (var level in pgLevels.Read(new FileSystemAssetSource(package), ct))
+                results.Add(J2MeLevelRow(level, inputDir));
+        }
         foreach (var level in Thps4J2MeLevel2DSource.ReadFolder(inputDir, ct)
                      .Concat(ThugGameMidletLevelCatalog.ReadFolder(inputDir, ct))
                      .Concat(ThugScreenLevelCatalog.ReadFolder(inputDir, ct)))
@@ -622,19 +628,22 @@ internal static class MeshConverterTabFileScanner
         var skaterProfile = Thps3SkaterRows.FindArchiveProfile(root);
         var iskinStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var p8Levels = new P8J2MeLevelCatalog();
-        var pending = new Queue<ArchiveAssetBackend>();
-        pending.Enqueue(root);
+        var pgLevels = new PgJ2MeLevelCatalog();
+        var pending = new Queue<(ArchiveAssetBackend Backend, AssetSource? Package)>();
+        pending.Enqueue((root, root.Type == ArchiveAssetType.Jar && root.FileSystem.Parent is null
+            ? new FileSystemAssetSource(root.ArchivePath) : null));
 
         while (pending.Count > 0)
         {
             ct.ThrowIfCancellationRequested();
-            var backend = pending.Dequeue();
+            var (backend, package) = pending.Dequeue();
             if (backend.Type == ArchiveAssetType.Jar)
             {
                 parkRows.AddRange(Thps4J2MeLevel2DSource.ReadArchive(backend, ct)
                     .Concat(ThugGameMidletLevelCatalog.ReadArchive(backend, ct))
                     .Concat(ThugScreenLevelCatalog.ReadArchive(backend, ct))
                     .Concat(p8Levels.ReadArchive(backend, ct))
+                    .Concat(package is null ? [] : pgLevels.Read(package, ct))
                     .Select(level => J2MeLevelRow(level, null)));
             }
             if (backend.Type == ArchiveAssetType.Zodiac)
@@ -699,7 +708,8 @@ internal static class MeshConverterTabFileScanner
                         skaterIdle ??= Thps3SkaterIdleSource.FindNestedIdle(backend, archiveEntry, nested);
                         skaterProfile ??= Thps3SkaterRows.FindNestedProfile(backend, archiveEntry, nested);
                     }
-                    pending.Enqueue(nested);
+                    pending.Enqueue((nested, nested.Type == ArchiveAssetType.Jar
+                        ? new ArchiveAssetSource(backend, archiveEntry) : null));
                 }
             }
         }
@@ -819,6 +829,11 @@ internal static class MeshConverterTabFileScanner
             if (fileName == "a.class")
             {
                 buckets.HandsetCanvasFiles.Add(file);
+                continue;
+            }
+            if (EndsWith(fileName, ".jar"))
+            {
+                buckets.HandsetJarFiles.Add(file);
                 continue;
             }
             if (Ps3ParkRows.IsPrimary(fileName))
@@ -1637,6 +1652,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> GbaLevelFiles { get; } = [];
         public List<string> ZodiacArchives { get; } = [];
         public List<string> HandsetCanvasFiles { get; } = [];
+        public List<string> HandsetJarFiles { get; } = [];
         public List<string> Ps3ParkPackages { get; } = [];
         public List<string> GbcFiles { get; } = [];
         public List<string> GbaModelFiles { get; } = [];
