@@ -78,6 +78,12 @@ public sealed record PspGeMaterialRenderMetadata(
                                       && (!IsPortableAlphaTest(State.AlphaTest)
                                           || State.AlphaBlendEnable != 0);
 
+    // The native scene can apply the authored test to its bound RGBA texture and vertex alpha before blending.
+    internal float? BoundBlendAlphaCutoff => BaseTextureBound && !TextureFunctionUnapplied &&
+        State is { AlphaBlendEnable: 1, Blend: 0x32, AlphaTestEnable: 1 } && IsPortableAlphaTest(State.AlphaTest)
+        ? ((State.AlphaTest.GetValueOrDefault() >> 8) & 0xFF) / 255f
+        : null;
+
     public bool SamplerUnapplied => !IsPortableFilter(State.TextureFilter)
                                     || State.TextureWrap is not { } wrap || (wrap & ~0x101u) != 0;
 

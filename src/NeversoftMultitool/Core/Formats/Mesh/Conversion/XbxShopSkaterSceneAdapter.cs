@@ -133,14 +133,17 @@ internal static class XbxShopSkaterSceneAdapter
             SceneTextureBinding? texture = material.TextureIndex is { } index ? new SceneTextureBinding(index, index) : null;
             // The gallery lights the original textures and vertex normals from the camera side.
             // Prepared texture layers and alpha are shared with the other model-document consumers.
-            var authoredBackFaces = underground?.IsRemixPsp == true && material.DoubleSided &&
-                material.NativeMetadata is [PspGeMaterialRenderMetadata { HasAuthoredNormals: true, State.CullEnable: 0 }];
+            var psp = underground?.IsRemixPsp == true && material.NativeMetadata is [PspGeMaterialRenderMetadata ge]
+                ? ge : null;
+            var authoredBackFaces = material.DoubleSided && psp is { HasAuthoredNormals: true, State.CullEnable: 0 };
             materials.Add(project8 is not null
                 ? P8SkinSceneAdapter.CreateMaterial(material, texture)
                 : new SceneMaterial(material.Name, material.BaseColor, texture, NeutralSceneCopy.Alpha(material.AlphaMode),
                     material.AlphaCutoff, material.DoubleSided, unlit: false)
                 {
-                    RenderState = authoredBackFaces ? new SceneRenderState(backFaceLighting: SceneBackFaceLighting.AuthoredNormal) : null
+                    RenderState = authoredBackFaces ? new SceneRenderState(backFaceLighting: SceneBackFaceLighting.AuthoredNormal) : null,
+                    BlendAlphaCutoff = material.AlphaMode == ModelAlphaMode.Blend && texture.HasValue
+                        ? psp?.BoundBlendAlphaCutoff : null
                 });
         }
 

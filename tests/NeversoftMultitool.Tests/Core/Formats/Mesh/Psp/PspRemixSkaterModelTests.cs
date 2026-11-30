@@ -47,6 +47,13 @@ public sealed class PspRemixSkaterModelTests(TestPaths paths)
             AssertTonyHeadTexel(document);
             Assert.Contains(scene.Meshes.SelectMany(mesh => mesh.Primitives), primitive => primitive.MaterialIndex is { } index &&
                 scene.Materials[index].RenderState?.BackFaceLighting == SceneBackFaceLighting.AuthoredNormal);
+            // The original body draw pairs source-over blending with a full-mask GEQUAL test at 2/255.
+            const string testedMaterial = "body__mat_50535019";
+            var tested = Assert.Single(scene.Materials, material => material.Name == testedMaterial);
+            Assert.Contains(scene.Meshes.SelectMany(mesh => mesh.Primitives), primitive => primitive.MaterialIndex is { } index &&
+                scene.Materials[index].Name == testedMaterial);
+            Assert.Equal(SceneAlphaMode.Blend, tested.AlphaMode);
+            Assert.Equal(2f / 255f, tested.BlendAlphaCutoff);
         }
         foreach (var primitive in scene.Meshes.SelectMany(mesh => mesh.Primitives))
         {
