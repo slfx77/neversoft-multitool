@@ -311,7 +311,9 @@ internal sealed class ThawWorldzonePerspective
             var ndcZ = (2d * _near * RetailFar / vertex.Position.Z - RetailFar - _near) / (RetailFar - _near);
             z = Math.Truncate(16 * (1 + .01 * ndcZ));
         }
-        return new ThawRasterVertex((int)MathF.Round(x), (int)MathF.Round(y), z, vertex.UV, vertex.Color, Q: q, Fog: vertex.Fog);
+        // FTOI4 truncates after adding the positive GS viewport origin. After
+        // subtracting that integer origin, this is floor in image coordinates.
+        return new ThawRasterVertex((int)MathF.Floor(x), (int)MathF.Floor(y), z, vertex.UV, vertex.Color, Q: q, Fog: vertex.Fog);
     }
 
     internal readonly record struct ClipVertex(Vector3 Position, Vector2 UV, Vector4 Color, float Fog = 255);
