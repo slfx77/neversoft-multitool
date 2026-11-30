@@ -305,11 +305,12 @@ projection aspect independently when comparing source pixels. For the planter:
 NeversoftMultitool mesh-render z_sm.pak.ps2 --worldzone-time-of-day night --sky-background --camera-eye=-10088.336457,-64.342395,13220.620246 --camera-target=-10557.425032,-364.822144,12390.157826 --camera-up=-0.169700,0.953485,-0.249136 --camera-fov=57.175449 --camera-aspect=1.7777778 --camera-size=640x448 -o previews
 ```
 
-The command opens the park in its fresh-career state. To reproduce the broken courthouse
-roof visible in the 23:39:34 planter frame, add both authored flags to the same command.
+The command opens the park in its fresh-career state. For the 23:39:34 planter frame,
+set the broken courthouse roof flags and the planter shadow's captured texture phase.
+At 7.5 seconds, the shadow samples the captured offset of `(40, −23) / 4096`.
 
 ```text
---worldzone-state NODEFLAG_Z_SM_COURTHOUSEROOF_BEFORE=hidden --worldzone-state NODEFLAG_Z_SM_COURTHOUSEROOF_AFTER=visible
+--worldzone-state NODEFLAG_Z_SM_COURTHOUSEROOF_BEFORE=hidden --worldzone-state NODEFLAG_Z_SM_COURTHOUSEROOF_AFTER=visible --time 7.5
 ```
 
 This pose uses the center of the original viewport. The resulting comparison
@@ -319,6 +320,14 @@ window shots in B13 use different cameras and the multiplayer package
 `z_sm_net.pak.ps2`. Matching positions in these offline captures verifies geometry
 and provides a lighting reference. Exact B13 pixel comparisons require a matching
 multiplayer game frame.
+
+At GS pixels `(102,281)` and `(102,282)`, the native preview with this phase
+follows the same five planter layers as the capture replay and ends within two
+levels per RGB channel. The base layer (`003A11E0` leaf 1230) emits vertex alpha
+0 in the capture. NMT fills the missing alpha from its three-byte VIF color
+with 128. Later layers carry explicit four-byte colors. The EE manual leaves
+the fourth lane of a three-component VIF unpack indeterminate, so the retail
+draw path still needs tracing before changing that default. [EE User’s Manual, §6.3.5](https://studylib.net/doc/25813272/emotion-engine-user-s-manual)
 
 ## Locked Decisions
 
