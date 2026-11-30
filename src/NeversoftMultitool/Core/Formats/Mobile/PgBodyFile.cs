@@ -22,32 +22,23 @@ public sealed class PgBodyFile
     public static PgBodyFile Read(string path, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (input.Length is < 1 or > 16 * 1024 * 1024)
+        return Read(new FileSystemAssetSource(path), token);
+    }
+
+    internal static PgBodyFile Read(AssetSource package, CancellationToken token = default) =>
+        Read(package, null, token);
+
+    internal static PgBodyFile Read(AssetSource package, string? expectedPackageHash, CancellationToken token)
+    {
+        var snapshot = PgSceneSource.ReadPackage(package, token);
+        var packageHash = Hash(snapshot);
+        if (expectedPackageHash is not null &&
+            !string.Equals(packageHash, expectedPackageHash, StringComparison.OrdinalIgnoreCase))
         {
-            throw Invalid("Original JAR exceeds the byte budget.");
+            throw Invalid("The original Proving Ground package changed since discovery.");
         }
 
-        var snapshot = new byte[(int)input.Length];
-        for (var cursor = 0; cursor < snapshot.Length;)
-        {
-            token.ThrowIfCancellationRequested();
-            var count = input.Read(snapshot.AsSpan(cursor, Math.Min(65536, snapshot.Length - cursor)));
-            if (count == 0)
-            {
-                throw Invalid("Original JAR ended during the bounded read.");
-            }
-
-            cursor += count;
-        }
-
-        token.ThrowIfCancellationRequested();
-        if (input.ReadByte() != -1)
-        {
-            throw Invalid("Original JAR changed length during the bounded read.");
-        }
-
-        using var jar = JarArchiveFileSystem.Open(snapshot, path, path, 0, null);
+        using var jar = PgSceneSource.OpenPackage(package, snapshot);
         if (jar.Entries.Count > 4096)
         {
             throw Invalid("Original JAR exceeds the entry budget.");
@@ -128,7 +119,7 @@ public sealed class PgBodyFile
         var file = Parse(resources, profile.ResourceBase, profile.AngleBits, profile.FrameBytes, token);
         return new PgBodyFile(file.Data with
         {
-            Package = Hash(snapshot),
+            Package = packageHash,
             Resources = file.Data.Resources.Select(resource => resource with
             {
                 Archive = sources[resource.ResourceId].Archive,

@@ -20,6 +20,15 @@ internal static class GbcActorThumbnailExport
             }
         }
 
+        if (cards.Count == 0 && PgRiderThumbnailExport.TryOpen(install, token) is { } rider)
+        {
+            var target = Path.Combine(directory, "rider.png");
+            rider.SavePng(target, ImageThumbnailFitter.Fit(rider.RenderDefault(token), size, token), token);
+            await output.WriteLineAsync(target).ConfigureAwait(false);
+            await output.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.Summary", 1, 1)).ConfigureAwait(false);
+            return 0;
+        }
+
         if (cards.Count == 0)
         {
 #if WINDOWS_GUI

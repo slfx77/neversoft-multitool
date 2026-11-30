@@ -6,6 +6,7 @@
   xmlns:loc="using:NeversoftMultitool"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:local="using:NeversoftMultitool"
+  xmlns:controls="using:CommunityToolkit.WinUI.Controls"
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
   xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls"
   xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
@@ -198,16 +199,42 @@
       </layout:BrowserWorkspace.BrowserContent>
       <layout:BrowserWorkspace.PreviewContent>
         <Grid>
-          <local:ModelViewerControl x:Name="ModelViewer" />
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+          </Grid.RowDefinitions>
+          <local:ModelViewerControl x:Name="ModelViewer" Grid.RowSpan="2" />
           <native:NativeScenePreview x:Name="NativeModelHost"
+                                    Grid.RowSpan="2"
                                     Visibility="Collapsed"
                                     AutomationProperties.AutomationId="Models.NativePreview" />
           <ContentControl x:Name="NativePlacedModelHost"
+                          Grid.RowSpan="2"
                           HorizontalContentAlignment="Stretch"
                           VerticalContentAlignment="Stretch"
                           Visibility="Collapsed"
                           AutomationProperties.AutomationId="Models.NativePlacedPreview" />
-          <images:ImagePreviewControl x:Name="SkaterSelectPortrait" Visibility="Collapsed"
+          <StackPanel x:Name="PgRiderControls" Margin="0,0,0,8" Spacing="4" Visibility="Collapsed">
+            <controls:WrapPanel HorizontalSpacing="8" VerticalSpacing="4">
+              <ComboBox x:Name="PgRiderClip" MinWidth="74"
+                        AutomationProperties.AutomationId="Models.PgRider.Clip"
+                        loc:LiveText.Keys="Header=Models.PgRider.Clip;AutomationProperties.Name=Models.PgRider.Clip" />
+              <ComboBox x:Name="PgRiderKey" MinWidth="88"
+                        AutomationProperties.AutomationId="Models.PgRider.Keyframe"
+                        loc:LiveText.Keys="Header=Models.PgRider.Keyframe;AutomationProperties.Name=Models.PgRider.Keyframe" />
+              <NumberBox x:Name="PgRiderPhase" Width="126" Minimum="0" Maximum="65535" SmallChange="1"
+                         SpinButtonPlacementMode="Compact"
+                         AutomationProperties.AutomationId="Models.PgRider.Phase"
+                         loc:LiveText.Keys="Header=Models.PgRider.Phase;AutomationProperties.Name=Models.PgRider.Phase" />
+              <CheckBox x:Name="PgRiderMirror" VerticalAlignment="Bottom" MinWidth="0"
+                        AutomationProperties.AutomationId="Models.PgRider.Mirror"
+                        loc:LiveText.Keys="Content=Models.PgRider.Mirror" />
+            </controls:WrapPanel>
+            <TextBlock x:Name="PgRiderUnavailable" Visibility="Collapsed" TextWrapping="WrapWholeWords"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       loc:LiveText.Keys="Text=Models.PgRider.Unavailable" />
+          </StackPanel>
+          <images:ImagePreviewControl x:Name="SkaterSelectPortrait" Grid.Row="1" Visibility="Collapsed"
                                       AutomationProperties.AutomationId="Models.SkaterSelectPortrait" />
         </Grid>
       </layout:BrowserWorkspace.PreviewContent>

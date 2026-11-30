@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: 0BSD
 using System.IO.Compression;
+using System.CommandLine;
+using System.Globalization;
+using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Rendering.Level2d;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
@@ -12,14 +16,15 @@ public sealed class PgJ2MeLevelCatalogTests(TestPaths paths)
     [CorpusTheory]
     [InlineData("5d860c0bc476b42595ec6aaa6852e9e1ad3e692838dd88adf3795e119474d066", 9)]
     [InlineData("06fc12bbf51d9e2e53de2811ead2799ab3bfba98ca62d083dd725852fc50328e", 12)]
-    public void OriginalAndNestedPackagesExposeTheSameAreasAndNativeView(string identity, int areaCount)
+    public async Task OriginalAndNestedPackagesExposeTheSameAreasAndRider(string identity, int areaCount)
     {
         var original = MobileCorpus.Package(paths.SampleBuildsDir, identity);
         Assert.SkipUnless(File.Exists(original), "Proving Ground handset corpus unavailable.");
         var token = TestContext.Current.CancellationToken;
         var catalog = new PgJ2MeLevelCatalog();
         var loose = new FileSystemAssetSource(original);
-        var rows = catalog.Read(loose, token);
+        var rows = catalog.Read(loose, token, out var looseIdentity);
+        Assert.Equal(identity, looseIdentity);
         Assert.Equal(areaCount, rows.Count);
         Assert.Equal(Enumerable.Range(0, areaCount).Select(area => FormattableString.Invariant($"area_{area:D2}")),
             rows.Select(row => row.MemberSelection));
@@ -41,7 +46,8 @@ public sealed class PgJ2MeLevelCatalogTests(TestPaths paths)
             var backend = ArchiveAssetBackend.TryBorrowLegacy(archive);
             Assert.NotNull(backend);
             var nested = new ArchiveAssetSource(backend, Assert.Single(backend.FindAllByName("park.jar")));
-            var nestedRows = catalog.Read(nested, token);
+            var nestedRows = catalog.Read(nested, token, out var nestedIdentity);
+            Assert.Equal(looseIdentity, nestedIdentity);
             Assert.Equal(rows.Select(row => row.MemberSelection), nestedRows.Select(row => row.MemberSelection));
             Assert.All(nestedRows, row => Assert.Same(nested, row.Member));
 
@@ -55,10 +61,54 @@ public sealed class PgJ2MeLevelCatalogTests(TestPaths paths)
                 Assert.Equal((nativeView.Profile.Width, nativeView.Profile.Height), (image.Value.Width, image.Value.Height));
                 Assert.Equal(expected, image.Value.Rgba);
             }
+
+            var body = PgBodyFile.Read(original, token);
+            var looseRider = PgRiderPoseSource.Open(loose, looseIdentity!, token);
+            var nestedRider = PgRiderPoseSource.Open(nested, nestedIdentity!, token);
+            Assert.Equal(body.Data.ClipOffsets.Count, looseRider.ClipCount);
+            Assert.Equal(looseRider.ClipCount, nestedRider.ClipCount);
+            Assert.True(looseRider.SupportsPhase(looseRider.DefaultClipId, looseRider.DefaultPhase));
+            var plan = PgPoseRenderer.Plan(body, new PgPoseState(0, 32768, true), token: token);
+            var expectedPose = PgPoseRenderer.Render(plan, token);
+            var loosePose = looseRider.Render(0, 32768, true, token);
+            var nestedPose = nestedRider.Render(0, 32768, true, token);
+            Assert.Equal((plan.View.Width, plan.View.Height), (nestedPose.Width, nestedPose.Height));
+            Assert.Equal(expectedPose, nestedPose.Pixels.ToArray());
+            Assert.Equal(loosePose.Pixels.ToArray(), nestedPose.Pixels.ToArray());
+
+            var output = Path.Combine(folder.FullName, "pose.png");
+            nestedRider.SavePng(output, nestedPose, token);
+            Assert.Equal(PngExporter.Encode(nestedPose, token), File.ReadAllBytes(output));
+            Assert.Throws<InvalidDataException>(() => nestedRider.SavePng(outerPath, nestedPose, token));
+            Assert.Throws<InvalidDataException>(() => PgRiderPoseSource.Open(nested, new string('0', 64), token));
+
+            var collection = Path.Combine(folder.FullName, "collection.zip");
+            File.Copy(outerPath, collection);
+            var install = Directory.CreateDirectory(Path.Combine(folder.FullName, "install")).FullName;
+            File.Copy(original, Path.Combine(install, "retail.jar"));
+            var thumbnail = ImageThumbnailFitter.Fit(looseRider.RenderDefault(token), 96, token);
+            var expectedPng = PngExporter.Encode(thumbnail, token);
+            await VerifyThumbnailAsync(original, Path.Combine(folder.FullName, "loose"), expectedPng, token);
+            await VerifyThumbnailAsync(install, Path.Combine(folder.FullName, "game"), expectedPng, token);
+            await VerifyThumbnailAsync(collection, Path.Combine(folder.FullName, "nested"), expectedPng, token);
         }
         finally
         {
             folder.Delete(true);
         }
+    }
+
+    private static async Task VerifyThumbnailAsync(string input, string destination, byte[] expected,
+        CancellationToken token)
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        using var errors = new StringWriter(CultureInfo.InvariantCulture);
+        var command = ActorThumbnailsCommand.Create().Parse([input, "-o", destination]);
+        Assert.Empty(command.Errors);
+        var code = await command.InvokeAsync(new InvocationConfiguration { Output = output, Error = errors }, token);
+        Assert.True(code == 0, errors.ToString());
+        var file = Assert.Single(Directory.GetFiles(destination, "*.png"));
+        Assert.Equal("rider.png", Path.GetFileName(file));
+        Assert.Equal(expected, File.ReadAllBytes(file));
     }
 }

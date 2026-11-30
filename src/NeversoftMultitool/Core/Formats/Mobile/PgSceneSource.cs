@@ -143,8 +143,9 @@ public sealed class PgSceneSource
         throw Invalid("Original area matrix is missing");
     }
 
-    private static byte[] ReadPackage(AssetSource package, CancellationToken token)
+    internal static byte[] ReadPackage(AssetSource package, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(package);
         token.ThrowIfCancellationRequested();
         if (package is ArchiveAssetSource { Entry.Size: < 1 or > MaximumPackageBytes })
         {
@@ -171,10 +172,15 @@ public sealed class PgSceneSource
             cursor += read;
         }
 
+        token.ThrowIfCancellationRequested();
+        if (file.ReadByte() != -1)
+        {
+            throw Invalid("Original JAR changed length during the bounded read");
+        }
         return bytes;
     }
 
-    private static JarArchiveFileSystem OpenPackage(AssetSource package, byte[] bytes)
+    internal static JarArchiveFileSystem OpenPackage(AssetSource package, byte[] bytes)
     {
         var container = package is ArchiveAssetSource member ? member.Backend.ArchivePath : package.DisplayName;
         return JarArchiveFileSystem.Open(bytes, package.DisplayName, container, 0, null);

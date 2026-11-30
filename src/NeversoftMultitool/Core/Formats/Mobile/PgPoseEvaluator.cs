@@ -47,30 +47,9 @@ public static class PgPoseEvaluator
             }
         }
 
-        var phase = clip.Mode == 0 ? requestedPhase & 65535 : Math.Clamp(requestedPhase, 0, 65535);
-        var logicalCount = clip.Keys.Count + (clip.Mode == 0 ? 1 : 0);
-        var selected = 0;
-        var search = 1;
-        while (search < logicalCount - 1)
-        {
-            token.ThrowIfCancellationRequested();
-            if (phase >= clip.Keys[search].Phase)
-            {
-                selected = search;
-                search++;
-            }
-            else
-            {
-                search = logicalCount * 2;
-                break;
-            }
-        }
-
-        var wrap = clip.Mode == 0 && search == logicalCount - 1;
-        var next = wrap ? 0 : selected + 1;
+        var (phase, selected, next, wrap, end) = FindInterval(clip, requestedPhase, token);
         var first = clip.Keys[selected];
         var second = clip.Keys[next];
-        var end = wrap ? 65535 : second.Phase;
         if (end == first.Phase)
         {
             throw Invalid("Selected native interpolation interval has a zero denominator");
@@ -257,6 +236,35 @@ public static class PgPoseEvaluator
         return new PgEvaluatedPose(clipId, clip.Offset, requestedPhase, phase, selected, next, wrap, fraction, orderKey,
             orderIndex,
             mirror, orders[0].Components.ToArray(), positions, decisions);
+    }
+
+    internal static bool SupportsPhase(PgBodyClip clip, int phase, CancellationToken token = default)
+    {
+        if (clip.Mode is not (0 or 2) || clip.Keys.Count == 0 || clip is { Mode: 2, Keys.Count: < 2 })
+        {
+            return false;
+        }
+
+        var interval = FindInterval(clip, phase, token);
+        return clip.Keys[interval.Selected].Phase != interval.End;
+    }
+
+    private static (int Phase, int Selected, int Next, bool Wrap, int End) FindInterval(
+        PgBodyClip clip, int requestedPhase, CancellationToken token)
+    {
+        var phase = clip.Mode == 0 ? requestedPhase & 65535 : Math.Clamp(requestedPhase, 0, 65535);
+        var lastStart = clip.Keys.Count - (clip.Mode == 0 ? 1 : 2);
+        var selected = 0;
+        // Authored phase lists can run backwards. The handset stops at the first higher key.
+        while (selected < lastStart && phase >= clip.Keys[selected + 1].Phase)
+        {
+            token.ThrowIfCancellationRequested();
+            selected++;
+        }
+
+        var wrap = clip.Mode == 0 && selected == lastStart;
+        var next = wrap ? 0 : selected + 1;
+        return (phase, selected, next, wrap, wrap ? 65535 : clip.Keys[next].Phase);
     }
 
     private static Dictionary<int, PgBodyJointCode> Codes(PgBodyPose pose)
