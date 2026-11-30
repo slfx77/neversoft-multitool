@@ -145,6 +145,14 @@
           ExcludeFromSingleFile="true" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Core/**/*.NOTICE.md"
+          TargetPath="notices/NeversoftMultitool/%(Identity)"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
   <!-- The adapted MDEC IDCT is compiled into both targets; keep its notices readable. -->
   <ItemGroup>
     <None Include="../../THIRD-PARTY-NOTICES.md"
