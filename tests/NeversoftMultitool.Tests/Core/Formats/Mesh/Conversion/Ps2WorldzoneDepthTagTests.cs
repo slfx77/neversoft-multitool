@@ -25,6 +25,7 @@ public sealed class Ps2WorldzoneDepthTagTests(TestPaths paths)
         Check(484, 0xD46820AE, 0x40800412);
 
         var shadow = Assert.Single(scene.Draws, draw => draw.Id.MdlName == "003A11E0" && draw.Id.LeafIndex == 484);
+        Assert.Equal(72, shadow.DrawDispatch);
         var bounds = Assert.IsType<Ps2WorldzoneLeafBounds>(shadow.Bounds);
         Assert.Equal(new Vector3(-10886.65625f, -162.78125f, 12304.28125f), bounds.Leaf.Center);
         Assert.Equal(new Vector3(777.34375f, 34.96875f, 1008.03125f), bounds.Leaf.HalfExtents);

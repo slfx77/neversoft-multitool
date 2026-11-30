@@ -15,8 +15,10 @@ internal readonly record struct ThawWorldzoneFogProjection(Ps2WorldzoneFog Fog, 
     internal static ThawWorldzoneFogProjection? Create(Ps2WorldzoneFog? fog, Ps2WorldzonePreparedDraw draw,
         Vector3 eye, Vector3 right, Vector3 up, Vector3 forward, float tanX, float tanY, float near, float far)
     {
+        // VU1 entry 72 offsets texture coordinates at PCs 502–516, then branches to
+        // the same projection and fog dispatcher at PC 307 as entry 60.
         if (fog == null || !draw.IsStaticLevel || draw.Bounds is not { } bounds ||
-            draw.DrawDispatch != 60 || draw.DepthTag is not { } depthTag || draw.Billboard != null || near >= far ||
+            draw.DrawDispatch is not (60 or 72) || draw.DepthTag is not { } depthTag || draw.Billboard != null || near >= far ||
             Vector3.Dot(bounds.Leaf.Center - eye, forward) + bounds.Leaf.Radius <= fog.Distance)
         {
             return null;
