@@ -2,6 +2,7 @@ using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
@@ -27,6 +28,7 @@ public sealed class MeshImportRequest
     internal ThawXenSkaterCatalog.Entry? ThawXenSkater { get; init; }
     internal P8SkaterCatalog.Entry? P8Skater { get; init; }
     internal Thug2XbxSkaterSelection? Thug2Skater { get; init; }
+    internal PspRemixSkaterPortraits.Actor? PspRemixSkater { get; init; }
     /// <summary>The selected PlayStation roster record, including the stock deck and opening animation.</summary>
     internal ThpsPsxRoster.Entry? PsxSkater { get; init; }
     /// <summary>The selected park from the original PlayStation game's level table.</summary>

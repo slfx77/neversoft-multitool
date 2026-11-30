@@ -1,6 +1,7 @@
 using System.CommandLine;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
@@ -293,6 +294,7 @@ public static class MeshRenderCommand
                 Thps4PcSkaterCatalog.FindProfilePath(options.Input) is not null ||
                 ThawXenSkaterCatalog.FindProfilePath(options.Input) is not null ||
                 P8SkaterCatalog.FindProfilePath(options.Input) is not null ||
+                PspRemixSkaterPortraits.FindOwner(options.Input) is not null ||
                 Thug2XbxSkaterCatalog.Read(options.Input) is not null;
             if (hasInstallRoster && (options.EntryPath is not null || options.AnimationPath is not null))
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.PsxSkaterOwnsPose"), nameof(options));

@@ -115,11 +115,13 @@ public sealed class PspGeMeshFile
         }
     }
 
-    public static PspGeMeshFile Parse(byte[] data)
+    public static PspGeMeshFile Parse(byte[] data) => Parse(data, null);
+
+    internal static PspGeMeshFile Parse(byte[] data, IReadOnlyDictionary<int, PspGeDrawTexture>? drawTextures)
     {
         ArgumentNullException.ThrowIfNull(data);
         var located = LocateUniquePayload(data);
-        var parsed = ParsePayload(data, located.Offset, true);
+        var parsed = ParsePayload(data, located.Offset, true, drawTextures);
         return new PspGeMeshFile(parsed.Scene!, parsed.Summary, parsed.Textures!);
     }
 
@@ -177,7 +179,8 @@ public sealed class PspGeMeshFile
             firstStructuralError ?? $"PSP GE mesh contains no valid 0x{Magic:X8} payload");
     }
 
-    private static ParsedPayload ParsePayload(byte[] data, int payloadOffset, bool buildScene)
+    private static ParsedPayload ParsePayload(byte[] data, int payloadOffset, bool buildScene,
+        IReadOnlyDictionary<int, PspGeDrawTexture>? drawTextures = null)
     {
         EnsureAvailable(data.Length, payloadOffset, HeaderSize, "header");
         var payload = data.AsSpan(payloadOffset);
@@ -393,7 +396,8 @@ public sealed class PspGeMeshFile
                                 positiveWeightCountHistogram);
                         }
 
-                        var materialChecksum = count > 0 ? materials.Resolve(textureBlob) : 0;
+                        var replacement = drawTextures?.GetValueOrDefault(commandOffset);
+                        var materialChecksum = count > 0 ? materials.Resolve(textureBlob, replacement) : 0;
                         if (buildScene && count > 0)
                         {
                             meshes!.Add(DecodePrimitive(
@@ -402,10 +406,7 @@ public sealed class PspGeMeshFile
                                 count,
                                 primitiveType,
                                 layout,
-                                uScale,
-                                vScale,
-                                uOffset,
-                                vOffset,
+                                replacement?.UvTransform ?? new Vector4(uScale, vScale, uOffset, vOffset),
                                 bonePalette,
                                 materialChecksum));
                         }
@@ -513,10 +514,7 @@ public sealed class PspGeMeshFile
         int count,
         int primitiveType,
         VertexLayout layout,
-        float uScale,
-        float vScale,
-        float uOffset,
-        float vOffset,
+        Vector4 uvTransform,
         IReadOnlyList<int> bonePalette,
         uint materialChecksum)
     {
@@ -528,10 +526,10 @@ public sealed class PspGeMeshFile
             vertices[index] = DecodeVertex(
                 record,
                 layout,
-                uScale,
-                vScale,
-                uOffset,
-                vOffset,
+                uvTransform.X,
+                uvTransform.Y,
+                uvTransform.Z,
+                uvTransform.W,
                 bonePalette);
             indices[index] = checked((ushort)index);
         }

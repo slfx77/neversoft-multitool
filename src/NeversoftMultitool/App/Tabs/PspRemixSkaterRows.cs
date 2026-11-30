@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: 0BSD
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool;
 
-/// <summary>Image-only frontend skater cards. The separate GE rows retain their normal model controls.</summary>
+/// <summary>Named frontend cards retain their original menu art and open the authored shop outfit when available.</summary>
 internal static class PspRemixSkaterRows
 {
     internal static IEnumerable<MeshFileEntry> Scan(IEnumerable<string> candidates, CancellationToken token)
@@ -33,7 +34,8 @@ internal static class PspRemixSkaterRows
         RelativePath = actor.Name,
         Source = actor.Artwork,
         PspRemixPortrait = actor,
-        Format = "PSP Skater Portrait",
+        Format = actor.Model is null ? "PSP Skater Portrait" : XbxShopSkaterSceneAdapter.RemixFormat,
+        ScannedSkaterIdentity = actor.Model is { } selection ? $"{selection.Owner}::skater/{actor.Id}" : null,
         ObjectCount = 0,
         MeshCount = 0,
         IsChecked = false

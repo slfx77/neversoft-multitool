@@ -13,6 +13,7 @@ internal static class XbxShopSkaterSceneAdapter
     private const string Thps4Format = "THPS4 Windows skater";
     private const string Thps4Ps2Format = "THPS4 PS2 skater";
     internal const string Thug2Format = "THUG2 skater";
+    internal const string RemixFormat = "THUG2 Remix PSP skater";
     internal const string ThawXenFormat = "THAW Xbox 360 skater";
     internal const string P8Ps3Format = "Project 8 PS3 skater";
     internal const string P8XenFormat = "Project 8 Xbox 360 skater";
@@ -21,7 +22,7 @@ internal static class XbxShopSkaterSceneAdapter
     internal const int Thps4HeadJoint = 5;
 
     internal static bool UsesNativeRoute(SharedDocument scene) =>
-        scene.SourceFormat is Thps4Format or Thps4Ps2Format or Thug2Format or ThawXenFormat or P8Ps3Format or P8XenFormat;
+        scene.SourceFormat is Thps4Format or Thps4Ps2Format or Thug2Format or RemixFormat or ThawXenFormat or P8Ps3Format or P8XenFormat;
 
     /// <summary>Snapshots the assembled model directly, retaining its draw order, textures and shared joint palette.</summary>
     internal static bool TryAdapt(ModelDocument document, string sourceIdentity, [NotNullWhen(true)] out SharedDocument? scene,
@@ -159,7 +160,7 @@ internal static class XbxShopSkaterSceneAdapter
         var action = NeutralSceneCopy.BoneAnimation(idle, firstJoints, duration, token);
         var sourceFormat = (underground, ps2, wasteland, project8) switch
         {
-            (not null, _, _, _) => Thug2Format,
+            (not null, _, _, _) => underground.IsRemixPsp ? RemixFormat : Thug2Format,
             (_, not null, _, _) => Thps4Ps2Format,
             (_, _, not null, _) => ThawXenFormat,
             (_, _, _, not null) => project8.Profile == XbxNativeSkinProfile.LaterXen ? P8XenFormat : P8Ps3Format,

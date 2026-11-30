@@ -3,6 +3,7 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Script;
@@ -53,6 +54,16 @@ internal static class SkaterMeshCommand
         throw new InvalidDataException(catalog.FindProfile(id) is { } profile
             ? CliHelp.Format("CLI.MeshSkater.UnavailableProject8Outfit", profile.DisplayName)
             : CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", id));
+    }
+
+    internal static PspRemixSkaterPortraits.Actor SelectRemixSkater(IReadOnlyList<PspRemixSkaterPortraits.Actor> roster,
+        string id)
+    {
+        var actor = roster.FirstOrDefault(row => row.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", id));
+        if (actor.Model is null)
+            throw new InvalidDataException(CliHelp.Format("CLI.MeshSkater.UnavailableRemixOutfit", actor.Name));
+        return actor;
     }
 
     private static int Export(string profile, string? id, string destination, string? format, string? blender,
@@ -158,6 +169,25 @@ internal static class SkaterMeshCommand
                     Thps4PcSkater = skater, CancellationToken = token
                 });
             }
+            else if (PspRemixSkaterPortraits.FindOwner(profile) is { } remix)
+            {
+                var roster = PspRemixSkaterPortraits.ReadOwner(remix, token);
+                if (id is null)
+                {
+                    var outfits = roster.Where(entry => entry.Model is not null).ToArray();
+                    if (outfits.Length == 0)
+                        throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.MissingRemixOutfits"));
+                    foreach (var entry in outfits)
+                        invocation.Output.WriteLine($"{entry.Id}\t{entry.Name}");
+                    return 0;
+                }
+                var actor = SelectRemixSkater(roster, id);
+                Write(new MeshImportRequest
+                {
+                    Source = actor.Artwork, FileName = actor.Artwork.EntryName, OutputStem = actor.Id,
+                    SourceKind = ModelSourceKind.XbxScene, PspRemixSkater = actor, CancellationToken = token
+                });
+            }
             else if (Thug2XbxSkaterCatalog.Read(profile, token) is { } underground)
             {
                 if (id is null)
@@ -203,7 +233,7 @@ internal static class SkaterMeshCommand
         {
             var stem = request.Thps4Ps2Skater?.Entry.Id ?? request.Thps4PcSkater?.Id
                 ?? request.Thug2Skater?.Profile.Id ?? request.ThawXenSkater?.Id ?? request.P8Skater?.Id
-                ?? request.NdsSkater?.Id;
+                ?? request.NdsSkater?.Id ?? request.PspRemixSkater?.Id;
             MeshExportCliOptions.ExportRequest(request, destination, selected, blender, token, exportStem: stem,
                 onPublished: result =>
                 {

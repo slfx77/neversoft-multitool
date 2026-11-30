@@ -259,6 +259,7 @@ internal static class MeshConverterTabFileConverter
             P8Skater = entry.P8Skater,
             Thps4Ps2Skater = entry.Thps4Ps2Skater,
             Thug2Skater = entry.Thug2Skater,
+            PspRemixSkater = entry.PspRemixPortrait is { Model: not null } remixSkater ? remixSkater : null,
             PsxSkater = entry.PsxSkater,
             ThpsPsxLevel = entry.ThpsPsxLevel,
             Thps3SourceRead = thps3SourceRead,

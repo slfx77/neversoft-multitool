@@ -10,22 +10,25 @@ internal sealed record Thug2XbxShopMotion(string RigPath, string ClipPath, strin
 {
     internal static Thug2XbxShopMotion Read(Thug2XbxSkaterCatalog catalog, CancellationToken token)
     {
-        return catalog.ReadScripts(read =>
+        return catalog.ReadScripts(read => Read(read, token), token)
+            ?? throw new InvalidDataException("The selected THUG2 script owner cannot supply the shop animation.");
+    }
+
+    internal static Thug2XbxShopMotion Read(Func<string, byte[]?> read, CancellationToken token)
+    {
+        var (_, skeleton) = ReadScript(read, "scripts/game/skeleton.qb", token);
+        var (shopSource, shop) = ReadScript(read, "scripts/game/menu/skateshop.qb", token);
+        var (_, animations) = ReadScript(read, "scripts/allanims.qb", token);
+        var rig = skeleton.RequireGlobal("skater_asset_info").Require("skater_skeleton");
+        var rigPath = FindRig(skeleton, rig.Key);
+        var loop = FindLoop(shop);
+        if (!shopSource.LocalNames.TryGetValue(loop, out var clipName) || QbChecksum.HashLower(clipName) != loop)
         {
-            var (_, skeleton) = ReadScript(read, "scripts/game/skeleton.qb", token);
-            var (shopSource, shop) = ReadScript(read, "scripts/game/menu/skateshop.qb", token);
-            var (_, animations) = ReadScript(read, "scripts/allanims.qb", token);
-            var rig = skeleton.RequireGlobal("skater_asset_info").Require("skater_skeleton");
-            var rigPath = FindRig(skeleton, rig.Key);
-            var loop = FindLoop(shop);
-            if (!shopSource.LocalNames.TryGetValue(loop, out var clipName) || QbChecksum.HashLower(clipName) != loop)
-            {
-                throw shop.Bad("The repeating shop idle has no original name.");
-            }
-            // The human base animation set is loaded by animload_<skeleton>_0.
-            var clipPath = FindClip(animations, rig.Name, rig.Key, loop);
-            return new Thug2XbxShopMotion(rigPath, clipPath, clipName);
-        }, token) ?? throw new InvalidDataException("The selected THUG2 script owner cannot supply the shop animation.");
+            throw shop.Bad("The repeating shop idle has no original name.");
+        }
+        // The human base animation set is loaded by animload_<skeleton>_0.
+        var clipPath = FindClip(animations, rig.Name, rig.Key, loop);
+        return new Thug2XbxShopMotion(rigPath, clipPath, clipName);
     }
 
     private static (QbFile, Thps3ProQb) ReadScript(Func<string, byte[]?> read, string path, CancellationToken token)

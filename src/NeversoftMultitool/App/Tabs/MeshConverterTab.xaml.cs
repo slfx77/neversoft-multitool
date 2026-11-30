@@ -618,7 +618,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private void UpdateUiState()
     {
         var hasFiles = _items.Count > 0;
-        var checkedCount = _items.Count(i => i.IsChecked && i.PspRemixPortrait is null);
+        var checkedCount = _items.Count(i => i.IsChecked && !i.IsPspPortraitOnly);
         var hasFormat = ExportGlbCheckbox.IsChecked == true || ExportBlendCheckbox.IsChecked == true;
 
         EmptyStatePanel.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
@@ -628,7 +628,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         // letting the narrowed view misrepresent the batch.
         var hiddenChecked = _browser.Query.Length == 0
             ? 0
-            : _items.Count(i => i.IsChecked && i.PspRemixPortrait is null && !_browser.MatchesFilter(i));
+            : _items.Count(i => i.IsChecked && !i.IsPspPortraitOnly && !_browser.MatchesFilter(i));
         var convertKey = (checkedCount, hiddenChecked > 0) switch
         {
             (0, true) => "Models.Convert.NoneHidden",
@@ -1636,7 +1636,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var xbxSkeletonSelection = entry.XbxSkeletonSelection;
         ApplyXbxSkeletonControlState();
         ResetVisibilityGroups(entry);
-        if (entry.PspRemixPortrait is not null && entry.SourceLifetime is { } portraitOwner)
+        if (entry.IsPspPortraitOnly && entry.SourceLifetime is { } portraitOwner)
         {
             _animPanel.Reset(DocumentText.Resource("Models.Animation.NoSkeleton"));
             var token = portraitOwner.Snapshot.CancellationToken;
@@ -2348,7 +2348,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     /// <summary>Retains the checked rows and their export options throughout destination selection and conversion.</summary>
     private async Task ExportCheckedModelsAsync()
     {
-        var checkedEntries = _items.Where(i => i.IsChecked && i.PspRemixPortrait is null).ToList();
+        var checkedEntries = _items.Where(i => i.IsChecked && !i.IsPspPortraitOnly).ToList();
         if (checkedEntries.Count == 0)
         {
             ExportStatus.SetStatusResource("Status.MeshConversionNoChecked");
@@ -2553,13 +2553,13 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
         var hasGlb = _preview?.HasPreview == true || ModelViewer.LastGlbBytes != null;
         var checkedCount = _items.Count(i => i.IsChecked);
-        RenderPngButton.IsEnabled = hasGlb || checkedCount > 0 || selectedEntry?.PspRemixPortrait is not null;
-        if (selectedEntry?.PspRemixPortrait is not null)
+        RenderPngButton.IsEnabled = hasGlb || checkedCount > 0 || selectedEntry?.IsPspPortraitOnly == true;
+        if (selectedEntry?.IsPspPortraitOnly == true)
         {
             RenderGifButton.IsEnabled = false;
             return;
         }
-        checkedCount = _items.Count(i => i.IsChecked && i.PspRemixPortrait is null);
+        checkedCount = _items.Count(i => i.IsChecked && !i.IsPspPortraitOnly);
         RenderGifButton.IsEnabled = MeshGuiRenderPolicy.CanRenderGif(selectedEntry?.NamedSkaterId is not null,
             selectedEntry is not null && _preview?.GetGameplayIdleDuration(selectedEntry) is > 0,
             hasGlb && ModelViewer.HasAnimations, checkedCount,
@@ -2575,7 +2575,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var checkedEntries = _items.Where(i => i.IsChecked).ToList();
         var selectedEntry = _browser.SelectedEntry;
         var selectedStem = GetSelectedStem();
-        if (selectedEntry?.PspRemixPortrait is { } portrait &&
+        if (selectedEntry?.PspRemixPortrait is { Model: null } portrait &&
             (checkedEntries.Count == 0 || checkedEntries.Count == 1 && ReferenceEquals(checkedEntries[0], selectedEntry)))
         {
             // All named cards own their admitted original IMG bytes, including extracted sources.
@@ -2785,7 +2785,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private async Task RenderGifAsync()
     {
         var status = ExportStatus;
-        var checkedEntries = _items.Where(i => i.IsChecked && i.PspRemixPortrait is null).ToList();
+        var checkedEntries = _items.Where(i => i.IsChecked && !i.IsPspPortraitOnly).ToList();
         var previewGlb = ModelViewer.LastGlbBytes;
         var hasAnimatedPreview = previewGlb != null && ModelViewer.HasAnimations;
         var selectedEntry = _browser.SelectedEntry;
