@@ -5,11 +5,12 @@ namespace NeversoftMultitool.Core.Formats.Mobile;
 /// <summary>Down2Mobile THPS4 BOX bounds, SEQ frame lists and horizontal PNG cells.</summary>
 public sealed class Thps4J2MeSpriteFile
 {
-    private Thps4J2MeSpriteFile(int cellWidth, int cellHeight, byte[] starts,
+    private Thps4J2MeSpriteFile(int cellWidth, int cellHeight, int boxBytes, byte[] starts,
         IReadOnlyList<Thps4J2MeSprite> sprites, IReadOnlyList<Thps4J2MeAnimation> animations)
     {
         CellWidth = cellWidth;
         CellHeight = cellHeight;
+        BoxBytes = boxBytes;
         RawStarts = starts;
         Sprites = sprites;
         Animations = animations;
@@ -17,6 +18,7 @@ public sealed class Thps4J2MeSpriteFile
 
     public int CellWidth { get; }
     public int CellHeight { get; }
+    public int BoxBytes { get; }
     public IReadOnlyList<byte> RawStarts { get; }
     public IReadOnlyList<Thps4J2MeSprite> Sprites { get; }
     public IReadOnlyList<Thps4J2MeAnimation> Animations { get; }
@@ -25,14 +27,18 @@ public sealed class Thps4J2MeSpriteFile
     {
         var stem = Path.GetFileNameWithoutExtension(source.EntryName);
         var (width, height) = GetCellSize(stem);
-        return Parse(source.ReadBytes(), Companion(stem + ".seq"), Companion(stem + ".png"), width, height);
-
-        byte[] Companion(string name)
-        {
-            return source.TryReadCompanion(name)
-                   ?? throw new InvalidDataException($"THPS4 J2ME companion {name} is missing.");
-        }
+        var box = source.ReadBytes();
+        // The shipped loader consumes exactly four InputStream.read() calls per declared BOX.
+        // Only use that behavior on irregular files when their original loader and draw code are present.
+        var retailClipping = box.Length > 0 && box.Length != 1 + 4 * box[0] &&
+                             Thps4J2MeSceneFile.HasOriginalSpriteReader(source);
+        return Parse(box, ReadCompanion(source, stem + ".seq"), ReadCompanion(source, stem + ".png"),
+            width, height, retailClipping);
     }
+
+    internal static byte[] ReadCompanion(AssetSource source, string name) =>
+        (source is ArchiveAssetSource ? source.TryReadRelativeCompanion(name) : source.TryReadCompanion(name))
+        ?? throw new InvalidDataException($"THPS4 J2ME companion {name} is missing.");
 
     public static (int Width, int Height) GetCellSize(string stem)
     {
@@ -52,7 +58,11 @@ public sealed class Thps4J2MeSpriteFile
         };
     }
 
-    public static Thps4J2MeSpriteFile Parse(byte[] box, byte[] seq, byte[] png, int cellWidth, int cellHeight)
+    public static Thps4J2MeSpriteFile Parse(byte[] box, byte[] seq, byte[] png, int cellWidth, int cellHeight) =>
+        Parse(box, seq, png, cellWidth, cellHeight, false);
+
+    private static Thps4J2MeSpriteFile Parse(byte[] box, byte[] seq, byte[] png, int cellWidth, int cellHeight,
+        bool retailClipping)
     {
         ArgumentNullException.ThrowIfNull(box);
         ArgumentNullException.ThrowIfNull(seq);
@@ -62,7 +72,7 @@ public sealed class Thps4J2MeSpriteFile
             throw new ArgumentOutOfRangeException(nameof(cellWidth), "Sprite cell dimensions must be within 1..2048.");
         }
 
-        if (box.Length == 0 || box[0] == 0 || box.Length != 1 + 4 * box[0])
+        if (box.Length == 0 || box[0] == 0 || !retailClipping && box.Length != 1 + 4 * box[0])
         {
             throw new InvalidDataException(
                 $"THPS4 BOX length is {box.Length}; expected {(box.Length == 0 ? 1 : 1 + 4 * box[0])}. Source bytes are not repaired.");
@@ -84,21 +94,24 @@ public sealed class Thps4J2MeSpriteFile
         for (var index = 0; index < box[0]; index++)
         {
             var offset = 1 + index * 4;
-            var x = (sbyte)box[offset];
-            var y = (sbyte)box[offset + 1];
-            var width = (sbyte)box[offset + 2];
-            var height = (sbyte)box[offset + 3];
+            var x = SignedBoxByte(offset);
+            var y = SignedBoxByte(offset + 1);
+            var width = SignedBoxByte(offset + 2);
+            var height = SignedBoxByte(offset + 3);
             var sourceX = index * cellWidth;
-            if (width <= 0 || height <= 0 || sourceX + width > sheet.Width || height > sheet.Height)
+            if (!retailClipping && (width <= 0 || height <= 0 || sourceX + width > sheet.Width || height > sheet.Height))
             {
                 throw new InvalidDataException(
                     $"THPS4 sprite {index} has invalid signed dimensions or exceeds its PNG.");
             }
 
-            var pixels = new byte[width * height * 4];
-            for (var row = 0; row < height; row++)
+            // j.a sets a clip in destination coordinates, then draws the entire offset sheet.
+            // A wide clip can expose its next column. Outside the sheet the destination stays transparent.
+            var pixels = new byte[Math.Max(0, width) * Math.Max(0, height) * 4];
+            var copyWidth = Math.Min(Math.Max(0, width), sheet.Width - sourceX);
+            for (var row = 0; copyWidth > 0 && row < Math.Min(height, sheet.Height); row++)
             {
-                sheet.Pixels!.AsSpan((row * sheet.Width + sourceX) * 4, width * 4)
+                sheet.Pixels!.AsSpan((row * sheet.Width + sourceX) * 4, copyWidth * 4)
                     .CopyTo(pixels.AsSpan(row * width * 4));
             }
 
@@ -149,12 +162,18 @@ public sealed class Thps4J2MeSpriteFile
             throw new InvalidDataException("THPS4 SEQ has bytes beyond the loader's final sequence.");
         }
 
-        return new Thps4J2MeSpriteFile(cellWidth, cellHeight, starts, sprites, animations);
+        return new Thps4J2MeSpriteFile(cellWidth, cellHeight, box.Length, starts, sprites, animations);
+
+        int SignedBoxByte(int index) => index < box.Length ? unchecked((sbyte)box[index]) : -1;
     }
 
     public Thps4J2MeCanvas GetCanvas(Thps4J2MeAnimation animation)
     {
-        var frames = animation.Frames.Select(index => Sprites[index]).ToArray();
+        var frames = animation.Frames.Select(index => Sprites[index]).Where(sprite => sprite.Pixels.Length > 0).ToArray();
+        if (frames.Length == 0)
+        {
+            return new Thps4J2MeCanvas(0, 0, 1, 1);
+        }
         var left = frames.Min(frame => frame.X);
         var top = frames.Min(frame => frame.Y);
         return new Thps4J2MeCanvas(left, top, frames.Max(frame => frame.X + frame.Width) - left,
@@ -174,6 +193,11 @@ public sealed class Thps4J2MeSpriteFile
         }
 
         var sprite = Sprites[spriteIndex];
+        var pixels = new byte[canvas.Width * canvas.Height * 4];
+        if (sprite.Pixels.Length == 0)
+        {
+            return pixels;
+        }
         var x = (long)sprite.X - canvas.X;
         var y = (long)sprite.Y - canvas.Y;
         if (x < 0 || y < 0 || x + sprite.Width > canvas.Width || y + sprite.Height > canvas.Height)
@@ -181,7 +205,6 @@ public sealed class Thps4J2MeSpriteFile
             throw new ArgumentException("Sprite is outside the animation canvas.", nameof(canvas));
         }
 
-        var pixels = new byte[canvas.Width * canvas.Height * 4];
         for (var row = 0; row < sprite.Height; row++)
         {
             sprite.Pixels.AsSpan(row * sprite.Width * 4, sprite.Width * 4)

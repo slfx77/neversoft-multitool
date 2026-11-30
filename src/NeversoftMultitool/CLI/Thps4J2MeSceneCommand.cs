@@ -2,6 +2,8 @@ using System.CommandLine;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.BinaryIO;
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Mobile;
 using Spectre.Console;
 
@@ -52,21 +54,22 @@ public static class Thps4J2MeSceneCommand
         try
         {
             token.ThrowIfCancellationRequested();
-            var directory = Path.GetFullPath(input);
-            if (!Directory.Exists(directory))
-            {
-                throw new DirectoryNotFoundException("Expected the THPS4 J2ME Contents directory.");
-            }
-
-            var sourcePaths = Directory.GetFiles(directory, "*", SearchOption.AllDirectories)
-                .Order(StringComparer.Ordinal).ToArray();
-            if (sourcePaths.Length > 512 || sourcePaths.Sum(path => new FileInfo(path).Length) > 64 * 1024 * 1024)
+            var path = Path.GetFullPath(input);
+            using var jar = File.Exists(path) && Path.GetExtension(path).Equals(".jar", StringComparison.OrdinalIgnoreCase)
+                ? JarArchiveFileSystem.Open(path)
+                : null;
+            var inventory = ReadInventory(path, jar).Take(513).ToArray();
+            if (inventory.Length > 512 || inventory.Sum(member => member.Size) > 64 * 1024 * 1024)
             {
                 throw new InvalidDataException("THPS4 scene source batch exceeds 512 files or 64 MiB.");
             }
-
-            var protectedSources = SourceSafeOutputFile.PrepareSources(sourcePaths, token);
-            var file = Thps4J2MeSceneFile.Read(directory, token);
+            Array.Sort(inventory, (a, b) => string.CompareOrdinal(a.Name, b.Name));
+            var protectedSources = SourceSafeOutputFile.PrepareSources(jar is null
+                ? inventory.Select(member => member.Source.FileSystemPath)
+                : [path], token);
+            var resources = inventory.Where(member => !member.Name.Contains('/'))
+                .ToDictionary(member => member.Name, member => member.Source, StringComparer.OrdinalIgnoreCase);
+            var file = Thps4J2MeSceneFile.Read(resources, token);
             var indices = sceneIndex.HasValue ? new[] { sceneIndex.Value } : [0, 1];
             var previews = indices.Select(index => file.Render(index, facing, sequence, step, token)).ToArray();
             var outputs = new List<(string Path, byte[] Data)>();
@@ -83,9 +86,8 @@ public static class Thps4J2MeSceneCommand
                 }
             }
 
-            outputs.Add((Path.Combine(output, "scene.json"), Manifest(file, previews, directory, sourcePaths, token)));
-            // All source companions, even unused damaged special sets and HUD
-            // files, are protected before the first output is installed.
+            outputs.Add((Path.Combine(output, "scene.json"), Manifest(file, previews, inventory, token)));
+            // Protect all source companions, including unused special moves and HUD files.
             foreach (var item in outputs)
             {
                 token.ThrowIfCancellationRequested();
@@ -95,7 +97,7 @@ public static class Thps4J2MeSceneCommand
             foreach (var item in outputs)
             {
                 SourceSafeOutputFile.WriteTransactionally(item.Path, protectedSources,
-                    path => File.WriteAllBytes(path, item.Data), token);
+                    stage => File.WriteAllBytes(stage, item.Data), token);
             }
 
             AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Thps4J2MeScene.Completed", previews.Length));
@@ -114,8 +116,29 @@ public static class Thps4J2MeSceneCommand
         }
     }
 
+    private sealed record SceneMember(string Name, long Size, AssetSource Source);
+
+    private static IEnumerable<SceneMember> ReadInventory(string path, JarArchiveFileSystem? jar)
+    {
+        if (jar is not null)
+        {
+            var backend = ArchiveAssetBackend.TryBorrowLegacy(jar) ??
+                throw new InvalidDataException("The JAR archive could not be opened.");
+            return jar.Entries.Select(entry => new SceneMember(entry.FullName.Replace('\\', '/'),
+                entry.Size, new ArchiveAssetSource(backend, entry)));
+        }
+        var directory = new DirectoryInfo(path);
+        if (!directory.Exists)
+        {
+            throw new FileNotFoundException("Expected the THPS4 J2ME game JAR or Contents directory.", path);
+        }
+        return directory.EnumerateFiles("*", SearchOption.AllDirectories)
+            .Select(file => new SceneMember(Path.GetRelativePath(path, file.FullName).Replace('\\', '/'),
+                file.Length, new FileSystemAssetSource(file.FullName)));
+    }
+
     private static byte[] Manifest(Thps4J2MeSceneFile file, Thps4J2MeScenePreview[] previews,
-        string directory, string[] sourcePaths, CancellationToken token)
+        SceneMember[] inventory, CancellationToken token)
     {
         using var stream = new MemoryStream();
         using (var w = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
@@ -132,7 +155,7 @@ public static class Thps4J2MeSceneCommand
             w.WriteString("drawOrder",
                 "d.a(Graphics,Image) restores old bounds in reverse instance order, then draws visible slots in increasing index order.");
             w.WriteString("limitations",
-                "Defined background/normal-rider pose at the authored reset position. HUD and UI remain separate constructor metadata; runtime visibility, movement and menu state are not selected. Seven damaged special BOX sets are preserved without repair or inferred valid animation. Environment and sky are baked into the two background images.");
+                "Shows the normal rider at the authored reset position. HUD and UI are listed with their constructor settings. The two background images include the environment and sky. The sprite command exports the special rider sequences.");
             Pair("resetWorld", Thps4J2MeSceneFile.ResetWorldX, Thps4J2MeSceneFile.ResetWorldY);
             Pair("resetFixedPoint", Thps4J2MeSceneFile.ResetWorldX << 8, Thps4J2MeSceneFile.ResetWorldY << 8);
             Pair("riderAnchorBeforeBox", Thps4J2MeSceneFile.RiderAnchorX, Thps4J2MeSceneFile.RiderAnchorY);
@@ -148,12 +171,12 @@ public static class Thps4J2MeSceneCommand
 
             w.WriteEndArray();
             w.WriteStartArray("sourceInventory");
-            foreach (var path in sourcePaths)
+            foreach (var member in inventory)
             {
                 token.ThrowIfCancellationRequested();
-                using var source = File.OpenRead(path);
+                using var source = member.Source.OpenRead(token);
                 w.WriteStartObject();
-                w.WriteString("name", Path.GetRelativePath(directory, path).Replace('\\', '/'));
+                w.WriteString("name", member.Name);
                 w.WriteNumber("bytes", source.Length);
                 w.WriteString("sha256", Convert.ToHexStringLower(SHA256.HashData(source)));
                 w.WriteEndObject();

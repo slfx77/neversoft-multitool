@@ -93,7 +93,7 @@ public sealed class Thps4J2MeSpriteTests(TestPaths paths)
     }
 
     [CorpusFact]
-    public void AllFourteenSetsMatchIndependentSpritesAndAnimationReferencesOrExplicitIntegrityFailures()
+    public void AllFourteenRetailSetsFollowTheOriginalBoxReaderAndDrawBounds()
     {
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
@@ -107,29 +107,52 @@ public sealed class Thps4J2MeSpriteTests(TestPaths paths)
         using var reference =
             JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir, "Thps4J2meSprites.json")));
         var good = 0;
-        var bad = 0;
+        var irregular = 0;
         foreach (var set in reference.RootElement.EnumerateArray())
         {
             var stem = set.GetProperty("stem").GetString()!;
             var source = new FileSystemAssetSource(Path.Combine(directory, stem + ".box"));
-            if (set.GetProperty("status").GetString() != "valid")
-            {
-                Assert.Throws<InvalidDataException>(() => Thps4J2MeSpriteFile.Read(source));
-                bad++;
-                continue;
-            }
-
             var file = Thps4J2MeSpriteFile.Read(source);
             using var spriteHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             foreach (var sprite in file.Sprites)
             {
                 spriteHash.AppendData(sprite.Pixels);
             }
-
             Assert.Equal(set.GetProperty("spriteRgbaSha256").GetString(),
                 Convert.ToHexStringLower(spriteHash.GetHashAndReset()));
-            Assert.Equal(set.GetProperty("frames").GetArrayLength(), file.Sprites.Count);
             using var animationHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            foreach (var animation in file.Animations)
+            {
+                var canvas = file.GetCanvas(animation);
+                foreach (var frame in animation.Frames)
+                {
+                    animationHash.AppendData(file.RenderFrame(frame, canvas));
+                }
+            }
+            Assert.Equal(set.GetProperty("animationRgbaSha256").GetString(),
+                Convert.ToHexStringLower(animationHash.GetHashAndReset()));
+            if (set.GetProperty("status").GetString() != "valid")
+            {
+                Assert.Equal(set.GetProperty("actualBytes").GetInt32(), file.BoxBytes);
+                Assert.Equal(set.GetProperty("expectedBytes").GetInt32(), 1 + 4 * file.Sprites.Count);
+                if (stem is "ss5l" or "ss5r")
+                {
+                    var last = file.Sprites[^1];
+                    Assert.Equal((-1, -1), (last.Width, last.Height));
+                    Assert.Empty(last.Pixels);
+                    var sequence = file.Animations[0];
+                    Assert.Equal(last.Index, sequence.Frames[^1]);
+                    Assert.All(file.RenderFrame(last.Index, file.GetCanvas(sequence)), value => Assert.Equal(0, value));
+                }
+                else
+                {
+                    Assert.All(file.Sprites, sprite => Assert.NotEmpty(sprite.Pixels));
+                }
+                irregular++;
+                continue;
+            }
+
+            Assert.Equal(set.GetProperty("frames").GetArrayLength(), file.Sprites.Count);
             foreach (var animation in file.Animations)
             {
                 var expected = set.GetProperty("animations")[animation.Index];
@@ -140,18 +163,11 @@ public sealed class Thps4J2MeSpriteTests(TestPaths paths)
                 var canvas = file.GetCanvas(animation);
                 Assert.Equal(new Thps4J2MeCanvas(bounds[0], bounds[1], bounds[2] - bounds[0], bounds[3] - bounds[1]),
                     canvas);
-                foreach (var frame in animation.Frames)
-                {
-                    animationHash.AppendData(file.RenderFrame(frame, canvas));
-                }
             }
-
-            Assert.Equal(set.GetProperty("animationRgbaSha256").GetString(),
-                Convert.ToHexStringLower(animationHash.GetHashAndReset()));
             good++;
         }
 
-        Assert.Equal((7, 7), (good, bad));
+        Assert.Equal((7, 7), (good, irregular));
     }
 
     private static Thps4J2MeSpriteFile SmallFile(byte[] seq)

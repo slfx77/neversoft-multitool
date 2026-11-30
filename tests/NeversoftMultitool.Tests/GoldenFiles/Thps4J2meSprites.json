@@ -611,9 +611,11 @@
       "f6df2ea4f1a638ccf02dfc5c1bfc15a8cea361acb9becdc3c7f6dc5c6833b334",
       "377ea0bc5c7028deb0083b56dd3077844c04a4c2aca1ad62a2d245ac8d49d1dc"
     ],
-    "status": "invalid-box-length",
+    "status": "retail-clipped",
     "actualBytes": 37,
-    "expectedBytes": 33
+    "expectedBytes": 33,
+    "spriteRgbaSha256": "d89a396006ebf1b7c436c5e83d71f9a61fc4669ee1f22b038e9c189b12809d3f",
+    "animationRgbaSha256": "963f85767e82cb09742b6920b5279a062c7246f68c52fd16597eb816de7af3b4"
   },
   {
     "stem": "ss2r",
@@ -622,9 +624,11 @@
       "f6df2ea4f1a638ccf02dfc5c1bfc15a8cea361acb9becdc3c7f6dc5c6833b334",
       "ff7050d1924e12b11b9352b359a844fd64c931412f35c72987e5c01d8e7f0d7f"
     ],
-    "status": "invalid-box-length",
+    "status": "retail-clipped",
     "actualBytes": 35,
-    "expectedBytes": 33
+    "expectedBytes": 33,
+    "spriteRgbaSha256": "3cd1a83824e3d7e997503779da05c72119d89a78a3c0e7624744f4b3899607e2",
+    "animationRgbaSha256": "bda79883148f967a4761c85176fd717387a09cada24f62c24302f49b04dfef88"
   },
   {
     "stem": "ss3l",
@@ -633,9 +637,11 @@
       "067d11dab0859e9194bdca68ac829b6c901bcdc41e60aa629c785191213ae414",
       "73026dd789c076c1b42cd52d24cb8505a006ef9194f3aaf941940afc016860ff"
     ],
-    "status": "invalid-box-length",
+    "status": "retail-clipped",
     "actualBytes": 38,
-    "expectedBytes": 33
+    "expectedBytes": 33,
+    "spriteRgbaSha256": "70b14e0c66602ce2ea376b8f61137fe75dcedbc39af4a6514e57ff2287a83d34",
+    "animationRgbaSha256": "49d645a99365f749422c6fc2f5838693ecc4a959b1d17136ea403ad8efbd615b"
   },
   {
     "stem": "ss3r",
@@ -644,9 +650,11 @@
       "067d11dab0859e9194bdca68ac829b6c901bcdc41e60aa629c785191213ae414",
       "4247daa30dd4ad73afb27b23b3f66b8638f9d99e518698b66fd6d8faeb5f2c58"
     ],
-    "status": "invalid-box-length",
+    "status": "retail-clipped",
     "actualBytes": 36,
-    "expectedBytes": 33
+    "expectedBytes": 33,
+    "spriteRgbaSha256": "e1a12f965cdf12c6e7a78969c79c0d6bbf4239b86d08ecee8de66360791fdaf0",
+    "animationRgbaSha256": "73139d428b3d207fdc940e62a87daec9655c10735f66ab724fe263108979586d"
   },
   {
     "stem": "ss4l",
@@ -655,9 +663,11 @@
       "e70f7046605d19cc1ee839da5c9bdd2d04759cff8b13fb1a267af5dbef4d212e",
       "6154563434442cac6974cc9a6cacce6fe5658883a09fffc6a6df40c5ec197013"
     ],
-    "status": "invalid-box-length",
+    "status": "retail-clipped",
     "actualBytes": 22,
-    "expectedBytes": 21
+    "expectedBytes": 21,
+    "spriteRgbaSha256": "02ab48272ba96c219094b838c42d0f379c1bd9c374bef00516ef29b3d1545d5e",
+    "animationRgbaSha256": "c288d8033ee50ece6e95bad76cd9ec411ca897937bb5f9059dccc1c780383a6d"
   },
   {
     "stem": "ss4r",
@@ -822,9 +832,11 @@
       "e7c9d5ac01df3c32cf9b6e8ba27f837cc04053126c8ead3a01606059f7b9fe39",
       "3447950ae34e5f191bb3fb0fe51e10efc1966d2a0dcfd8fa9750380e6fd4957a"
     ],
-    "status": "invalid-box-length",
+    "status": "retail-clipped",
     "actualBytes": 43,
-    "expectedBytes": 45
+    "expectedBytes": 45,
+    "spriteRgbaSha256": "8cdd9916b3074e1e5ab55a93a6688059f74fdb3414e5abd9172256b39a935147",
+    "animationRgbaSha256": "b4791935d153c2648e5ae37ee62a43880329f6aa3783854b04418c612b8be289"
   },
   {
     "stem": "ss5r",
@@ -833,9 +845,11 @@
       "e7c9d5ac01df3c32cf9b6e8ba27f837cc04053126c8ead3a01606059f7b9fe39",
       "07f1c53953fabce47b440c7759044ff049fa4b3d8ffe72e7ac63d1faae96c58c"
     ],
-    "status": "invalid-box-length",
+    "status": "retail-clipped",
     "actualBytes": 43,
-    "expectedBytes": 45
+    "expectedBytes": 45,
+    "spriteRgbaSha256": "23f4c69bdeb489a78268f9e74d9a47ea5252ccbced8dd07513f228bda276240c",
+    "animationRgbaSha256": "ee469be118fa7e9cc6ce367300548901a01243b46c14ca6f807cea7cd3b058b1"
   },
   {
     "stem": "tl",

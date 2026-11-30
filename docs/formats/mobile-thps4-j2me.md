@@ -2,12 +2,11 @@
 
 The imported Down2Mobile THPS4 1.0.0 package has fourteen BOX/SEQ/PNG sets.
 `Thps4J2meSpriteFile` interprets their draw bounds and authored frame lists;
-`thps4-j2me-sprites <BOX or resource directory> -o <output>` exports cropped
+`thps4-j2me-sprites <game.jar, BOX or resource directory> -o <output>` exports cropped
 sprite PNGs, aligned sequence-step PNGs, source hashes and JSON metadata.
-The seven structurally valid sets contain 230 sprites, 64 sequences and
-536 sequence steps. The seven inconsistent BOX files receive explicit
-failure records; a mixed directory export returns exit code 1 while
-retaining the valid exports. Source files are unchanged.
+The retail package contains 289 sprite records, 80 sequences and 750 sequence
+steps. Two records have an empty draw rectangle. Their sequence steps produce
+transparent frames, and the sprite manifest keeps their original signed bounds.
 
 This is the separate THPS4 J2ME engine, not the GBA/Zodiac format or either
 Underground Java engine. Package SHA-256:
@@ -65,11 +64,15 @@ outside the relative sprite preview.
 ## Integrity and verification
 
 `hb`, `ss1l`, `ss1r`, `ss4r`, `tl`, `tr` and `vb` have exact BOX lengths.
-The other seven lengths disagree with their declared record counts;
-embedded CRLFs are insufficient evidence for automatic repair. The
-exporter rejects those sets, preserves their originals and reports the
-actual and expected sizes. It does not claim intact animation metadata
-merely because the containing JAR and PNG files are valid.
+The other seven lengths disagree with their declared record counts. In the
+retail `i.a(String,g)` bytecode, instructions 311–426 read the count, fetch
+four signed bytes per record, then close the stream. Five files have trailing
+bytes that the game never reads. In `ss5l` and `ss5r`, both final dimension
+reads return −1 at EOF. The handset draws nothing for those two clips.
+`j.a(Graphics,int,int,int)` clips the whole offset sheet, so a wide rectangle
+can show the start of the next cell. NMT uses those rules when the matching
+loader and drawing classes accompany the irregular files. The sprite manifest
+records the BOX file length. [MIDP 1.0 graphics and clipping](https://docs.oracle.com/javame/config/cldc/ref-impl/midp1.0/jsr037/javax/microedition/lcdui/Graphics.html)
 
 `python tools/research/mobile-native/inspect_thps4_j2me.py --output <JSON>
 --contact <PNG>` independently parses the Java-derived layout and renders
@@ -77,13 +80,10 @@ with Pillow. Its output is pinned in `GoldenFiles/Thps4J2meSprites.json`,
 including source, per-frame, per-sequence-step and aggregate RGBA hashes.
 The contact sheet shows coherent skater trick poses and balance meters.
 Synthetic tests cover signed wrap, fixed stride, signed offsets, invalid
-bounds, exact EOF and partial-directory failure reporting. All ten new
-tests passed, including the complete corpus. An actual CLI export produced
-230 sprite PNGs and 536 sequence-step PNGs; all 766 RGBA buffers, all
-64 sequence/canvas records and every frame offset matched the independent
-reference. All 42 original BOX/SEQ/PNG files retained their hashes. The
-command reported all seven invalid sets and returned the expected exit
-code 1. The sprite CLI/test and Windows builds succeeded.
+bounds, exact EOF and partial-directory failure reporting. An export directly
+from the retail JAR produced 287 standalone sprites and 750 sequence frames.
+All 1,037 PNGs across the fourteen sets matched independent Pillow composites
+pixel for pixel, including the transparent steps for the two empty clips.
 
 The authored scene export below adds backgrounds and source-defined rider
 placement. Runtime animation selection and timing remain separate from a static
@@ -151,7 +151,7 @@ and gameplay state are excluded from this defined layer reference.
 ## Authored scene export
 
 ```text
-thps4-j2me-scene <Contents> -o <output>
+thps4-j2me-scene <game.jar> -o <output>
 thps4-j2me-scene <Contents> -o <output> --scene 1 --facing 0 --sequence 1 --step 0
 ```
 
@@ -170,7 +170,7 @@ patterns. Slot seven's visibility is explicitly `!THPS4.B`: `c.a()` bytecode
 rider's `(30,39)` translation is conditional on the `j` instance flag; it is
 not indiscriminately added to the HUD constructor coordinates. HUD/UI objects
 remain separate metadata and do not cover the authored environment in these
-layer exports. The seven damaged special BOX sets remain untouched.
+layer exports. The sprite command exports the special moves separately.
 
 Before assigning revision-specific semantics, `Thps4J2meSceneFile.Read` verifies
 the original SHA-256 of `c`, `i`, `j`, `k`, `d`, `THPS4` and `b` classes. The
@@ -178,7 +178,7 @@ manifest records those hashes and all required background/rider inputs, plus
 the complete adjacent source inventory. It includes exact sequence frames,
 BOX offsets, sheet crop coordinates, final placement and decoded RGBA hashes.
 The complete output plan is checked against all adjacent originals before any
-artifact is installed, including unused damaged special resources. JSON uses
+artifact is installed, including unused special-move resources. JSON uses
 `Utf8JsonWriter` and works with reflection-based serialization disabled.
 
 Independent Pillow references cover the default pose, the opposite direction

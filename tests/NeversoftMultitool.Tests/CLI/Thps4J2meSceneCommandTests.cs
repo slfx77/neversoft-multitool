@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
@@ -22,6 +23,31 @@ public sealed class Thps4J2MeSceneCommandTests(TestPaths paths)
             Assert.False(Directory.Exists(output));
             Assert.Equal(1, Thps4J2MeSceneCommand.Execute(source, output, token: new CancellationToken(true)));
             Assert.False(Directory.Exists(output));
+        });
+    }
+
+    [CorpusFact]
+    public void JarAndExtractedMembersProduceIdenticalScenesAndInventory()
+    {
+        var corpus = Thps4J2MeSceneTests.CorpusDirectory(paths);
+        InDirectory(root =>
+        {
+            var source = CopySource(corpus, root);
+            // The game looks up the root sprite. A nested file with the same basename
+            // still belongs in the inventory but must never become the rider texture.
+            var nested = Directory.CreateDirectory(Path.Combine(source, "other"));
+            File.WriteAllBytes(Path.Combine(nested.FullName, "tr.png"), [1, 2, 3]);
+            var jar = Path.Combine(root, "game.jar");
+            ZipFile.CreateFromDirectory(source, jar);
+            var extracted = Path.Combine(root, "from-folder");
+            var packed = Path.Combine(root, "from-jar");
+            Assert.Equal(0, Thps4J2MeSceneCommand.Execute(source, extracted));
+            Assert.Equal(0, Thps4J2MeSceneCommand.Execute(jar, packed));
+            foreach (var file in Directory.EnumerateFiles(extracted, "*", SearchOption.AllDirectories))
+            {
+                var actual = Path.Combine(packed, Path.GetRelativePath(extracted, file));
+                Assert.Equal(File.ReadAllBytes(file), File.ReadAllBytes(actual));
+            }
         });
     }
 

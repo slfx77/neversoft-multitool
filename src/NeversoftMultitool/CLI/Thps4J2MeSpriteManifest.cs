@@ -11,4 +11,7 @@ internal sealed record Thps4J2MeSpriteManifest(
     IReadOnlyList<Thps4J2MeSprite> Sprites,
     IReadOnlyList<Thps4J2MeExportAnimation> Animations,
     string Timing,
-    string Notes);
+    string Notes)
+{
+    public int BoxBytes { get; init; }
+}
