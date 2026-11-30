@@ -120,5 +120,5 @@ internal static class Thug2XbxSkaterModel
 }
 
 /// <summary>The selected profile and its repeating shop action; board draws retain the <c>board__</c> prefix.</summary>
-internal sealed record Thug2XbxSkaterMetadata(string Id, string IdleName, float IdleDurationSeconds)
-    : NativeRenderMetadata("thug2_xbx_skater");
+internal sealed record Thug2XbxSkaterMetadata(string Id, string IdleName, float IdleDurationSeconds, bool IsRemixPsp = false)
+    : NativeRenderMetadata(IsRemixPsp ? "thug2_remix_psp_skater" : "thug2_xbx_skater");

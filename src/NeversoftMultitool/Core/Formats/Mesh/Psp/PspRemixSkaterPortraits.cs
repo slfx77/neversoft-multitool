@@ -12,7 +12,32 @@ internal static class PspRemixSkaterPortraits
     private const string Profile = "scripts/game/skater/skater_profile.qb";
     private const string Shop = "scripts/game/menu/skateshop.qb";
 
-    internal sealed record Actor(string Id, string Name, AssetSource Artwork, string DataDirectory);
+    internal sealed record Actor(string Id, string Name, AssetSource Artwork, string DataDirectory)
+    {
+        internal PspRemixSkaterSelection? Model { get; init; }
+    }
+
+    internal static string? FindOwner(string path)
+    {
+        const string remixBoard = "models/skater_male/board_default.skin.psp";
+        if (FindData(path) is { } folder && FileSystemAssetSource.FindRelativeFile(folder, remixBoard) is not null)
+            return folder;
+        if (PspRemixParkPaths.FindDisc(path) is not { } archive ||
+            ArchiveAssetBackend.TryOpen(archive) is not { } backend) return null;
+        using (backend.FileSystem)
+        {
+            var sources = new PspRemixParkSources(backend);
+            return PspRemixParkSources.IsDisc(backend) && sources.FindFile(Profile) is not null &&
+                   sources.FindFile(remixBoard) is not null ? archive : null;
+        }
+    }
+
+    internal static IReadOnlyList<Actor> ReadOwner(string owner, CancellationToken token)
+    {
+        if (Directory.Exists(owner)) return ReadFolder(owner, token);
+        if (ArchiveAssetBackend.TryOpen(owner) is not { } backend) return [];
+        using (backend.FileSystem) return ReadArchive(backend, token);
+    }
 
     internal static string? FindData(string path)
     {
@@ -33,13 +58,13 @@ internal static class PspRemixSkaterPortraits
     }
 
     internal static IReadOnlyList<Actor> ReadFolder(string input, CancellationToken token) =>
-        FindData(input) is { } root ? Read(new PspRemixParkSources(root), root, token) : [];
+        FindData(input) is { } root ? Read(new PspRemixParkSources(root), root, root, token) : [];
 
     internal static IReadOnlyList<Actor> ReadArchive(ArchiveAssetBackend backend, CancellationToken token) =>
         PspRemixParkSources.IsDisc(backend)
-            ? Read(new PspRemixParkSources(backend), Path.ChangeExtension(backend.ArchivePath, null), token) : [];
+            ? Read(new PspRemixParkSources(backend), Path.ChangeExtension(backend.ArchivePath, null), backend.ArchivePath, token) : [];
 
-    private static List<Actor> Read(PspRemixParkSources sources, string root, CancellationToken token)
+    private static List<Actor> Read(PspRemixParkSources sources, string root, string owner, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         try
@@ -50,6 +75,7 @@ internal static class PspRemixSkaterPortraits
                 return [];
             }
             var rows = new List<Actor>();
+            var models = PspRemixSkaterSelection.Reader(sources, owner, token);
             foreach (var actor in Thug2XbxSkaterRoster.Read(Buffered(profile), Buffered(shop), token))
             {
                 token.ThrowIfCancellationRequested();
@@ -63,7 +89,7 @@ internal static class PspRemixSkaterPortraits
                     {
                         var original = image is BufferedAssetSource ? image : Buffered(image);
                         _ = ReadImage(original, token);
-                        rows.Add(new Actor(actor.Id, actor.DisplayName, original, root));
+                        rows.Add(new Actor(actor.Id, actor.DisplayName, original, root) { Model = models(actor) });
                     }
                 }
                 catch (Exception error) when (PspRemixParkSources.OptionalFailure(error))

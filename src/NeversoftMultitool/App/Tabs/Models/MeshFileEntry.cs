@@ -68,6 +68,8 @@ public class MeshFileEntry : BaseFileEntry
     /// <summary>An original 2D frontend select image, independent of skinned model and rig admission.</summary>
     internal PspRemixSkaterPortraits.Actor? PspRemixPortrait { get; init; }
 
+    internal bool IsPspPortraitOnly => PspRemixPortrait is { Model: null };
+
     /// <summary>The playable profile referencing this exact DS cartridge geometry member.</summary>
     internal NdsSkaterCatalog.Entry? NdsSkater { get; init; }
 
@@ -80,9 +82,9 @@ public class MeshFileEntry : BaseFileEntry
     internal Thps4Ps2ShopSelection? Thps4Ps2Skater { get; init; }
     internal Thug2XbxSkaterSelection? Thug2Skater { get; init; }
     internal bool IsShopSkater => Thps4PcSkater is not null || Thps4Ps2Skater is not null ||
-        Thug2Skater is not null || ThawXenSkater is not null || P8Skater is not null;
+        Thug2Skater is not null || ThawXenSkater is not null || P8Skater is not null || PspRemixPortrait?.Model is not null;
     internal string? NamedSkaterId => Thps3SkaterId ?? Thps4PcSkater?.Id ?? Thps4Ps2Skater?.Entry.Id ??
-        Thug2Skater?.Profile.Id ?? ThawXenSkater?.Id ?? P8Skater?.Id;
+        Thug2Skater?.Profile.Id ?? ThawXenSkater?.Id ?? P8Skater?.Id ?? PspRemixPortrait?.Model?.Profile.Id;
     internal bool IsThps3Skater => Thps3SkaterId is not null;
 
     /// <summary>The completed Explore catalog retaining original source and nested archive identities.</summary>

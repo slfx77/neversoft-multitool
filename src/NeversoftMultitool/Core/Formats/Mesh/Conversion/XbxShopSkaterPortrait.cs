@@ -117,7 +117,7 @@ internal static class XbxShopSkaterPortrait
     }
 
     private static bool IsUnderground2(ScenePoseWorkspace pose) =>
-        pose.Document.SourceFormat == XbxShopSkaterSceneAdapter.Thug2Format;
+        pose.Document.SourceFormat is XbxShopSkaterSceneAdapter.Thug2Format or XbxShopSkaterSceneAdapter.RemixFormat;
 
     private static bool IsProject8(ScenePoseWorkspace pose) =>
         pose.Document.SourceFormat is XbxShopSkaterSceneAdapter.P8Ps3Format or XbxShopSkaterSceneAdapter.P8XenFormat;

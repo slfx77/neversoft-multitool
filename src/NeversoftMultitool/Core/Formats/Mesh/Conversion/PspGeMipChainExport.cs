@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using SharpGLTF.Schema2;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -11,6 +12,19 @@ internal static class PspGeMipChainExport
 {
     internal const string LibraryKey = "neversoftPspGeMipChains";
     internal const string MaterialKey = "neversoftPspGeMipChain";
+
+    // PSP GE texture IDs restart for each part. Only attach levels from the exact geometry that supplied this PNG.
+    internal static void Attach(ModelDocument document, PspGeMeshFile source, int firstTexture)
+    {
+        var local = source.Textures.ToDictionary(t => t.Checksum);
+        for (var i = firstTexture; i < document.Textures.Count; i++)
+        {
+            var texture = document.Textures[i];
+            if (texture.NativeChecksum is not { } key || !local.TryGetValue(key, out var original)) continue;
+            texture.NativePspMipLevels = original.MipLevels;
+            PspGeMipChainExport.Validate(texture);
+        }
+    }
 
     internal static void Validate(ModelTexture texture)
     {

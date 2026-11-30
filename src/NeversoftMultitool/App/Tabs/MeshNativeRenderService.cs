@@ -243,6 +243,11 @@ internal static class MeshNativeRenderService
                 ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", id));
             return Thps4PcSkaterRows.Create(windows, actor, Path.GetDirectoryName(windows.ProfilePath)!);
         }
+        if (PspRemixSkaterPortraits.FindOwner(path) is { } remix)
+        {
+            var actor = SkaterMeshCommand.SelectRemixSkater(PspRemixSkaterPortraits.ReadOwner(remix, token), id);
+            return PspRemixSkaterRows.Create(actor);
+        }
         if (Thug2XbxSkaterCatalog.Read(path, token) is { } underground)
         {
             var actor = underground.FindFixedSkater(id)

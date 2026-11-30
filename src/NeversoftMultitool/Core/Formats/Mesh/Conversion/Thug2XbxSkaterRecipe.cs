@@ -29,7 +29,10 @@ internal sealed record Thug2XbxSkaterRecipe(
     private static readonly string[] SelectionFields = ["desc_id"];
 
     internal static Thug2XbxSkaterRecipe Read(Func<string, byte[]?> read, Thug2XbxSkaterRoster.Profile profile,
-        CancellationToken token)
+        CancellationToken token) => Reader(read, token)(profile);
+
+    internal static Func<Thug2XbxSkaterRoster.Profile, Thug2XbxSkaterRecipe> Reader(
+        Func<string, byte[]?> read, CancellationToken token)
     {
         var scripts = new Dictionary<string, Thps3ProQb?>(StringComparer.Ordinal);
         Thps3ProQb? Script(string path)
@@ -44,7 +47,13 @@ internal sealed record Thug2XbxSkaterRecipe(
             return script;
         }
 
-        var profiles = Script("scripts/game/skater/skater_profile.qb")
+        return profile => ReadProfile(profile, read, Script, token);
+    }
+
+    private static Thug2XbxSkaterRecipe ReadProfile(Thug2XbxSkaterRoster.Profile profile, Func<string, byte[]?> read,
+        Func<string, Thps3ProQb?> script, CancellationToken token)
+    {
+        var profiles = script("scripts/game/skater/skater_profile.qb")
             ?? throw new InvalidDataException("The selected THUG2 profile script is unavailable.");
         Value? matched = null;
         foreach (var row in profiles.RequireGlobal("master_skater_list").Elements())
@@ -71,7 +80,7 @@ internal sealed record Thug2XbxSkaterRecipe(
         Value? declaration = null;
         foreach (var path in AppearanceScripts)
         {
-            if (Script(path)?.Global(profile.Appearance.Key) is not { } candidate)
+            if (script(path)?.Global(profile.Appearance.Key) is not { } candidate)
             {
                 continue;
             }
@@ -90,9 +99,9 @@ internal sealed record Thug2XbxSkaterRecipe(
             throw appearance.Source.Bad("A stock actor requires exactly one body and one board selection.");
         }
         var bodySlot = body.HasValue ? "body" : "ped_body";
-        var bodyPart = ReadPart(bodySlot, body ?? pedBody!.Value, Script, token);
-        var boardPart = ReadPart("board", board, Script, token);
-        var order = Script("scripts/game/cas_parts.qb")?.RequireGlobal("master_editable_list")
+        var bodyPart = ReadPart(bodySlot, body ?? pedBody!.Value, script, token);
+        var boardPart = ReadPart("board", board, script, token);
+        var order = script("scripts/game/cas_parts.qb")?.RequireGlobal("master_editable_list")
             ?? throw profiles.Bad("The appearance part order is unavailable.");
         var parts = new List<Part>(2);
         foreach (var row in order.Elements())
@@ -117,7 +126,7 @@ internal sealed record Thug2XbxSkaterRecipe(
         }
 
         var decks = appearance.Field("deck_graphic").HasValue || appearance.Field("griptape").HasValue
-            ? Script("scripts/game/decks.qb") : null;
+            ? script("scripts/game/decks.qb") : null;
         return new Thug2XbxSkaterRecipe(parts.AsReadOnly(),
             ReadArtwork(appearance, "deck_graphic", decks, token), ReadArtwork(appearance, "griptape", decks, token),
             Thug2XbxSkaterScale.Read(read, appearance, token));

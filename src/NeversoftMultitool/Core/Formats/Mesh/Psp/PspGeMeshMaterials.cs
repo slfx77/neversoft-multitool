@@ -15,6 +15,7 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
     private readonly Dictionary<MaterialKey, uint> _materialByKey = [];
     private readonly uint?[] _registers = new uint?[256];
     private readonly Dictionary<TextureKey, PspGeMeshTexture> _textureByKey = [];
+    private readonly Dictionary<PspGeDrawTexture, uint> _externalTextures = [];
     private int _loadedPaletteBytes;
     private uint? _loadedPalettePointer;
     private uint _textureChecksum;
@@ -69,13 +70,26 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
         }
     }
 
-    public uint Resolve(ReadOnlySpan<byte> blob)
+    public uint Resolve(ReadOnlySpan<byte> blob, PspGeDrawTexture? replacement = null)
     {
         // An authored disabled draw must not inherit the preceding image.
         // Synthetic/plain geometry without texture commands remains usable.
         var enabled = _registers[0x1E] == 1;
         var checksum = 0u;
-        if (enabled)
+        if (replacement is not null)
+        {
+            if (!enabled)
+            {
+                throw new InvalidDataException("PSP texture replacement refers to a draw with texturing disabled.");
+            }
+            if (!_externalTextures.TryGetValue(replacement, out checksum))
+            {
+                checksum = checked(TextureBase + (uint)Textures.Count);
+                Textures.Add(new PspGeMeshTexture(checksum, replacement.PixelFormat, [replacement.Image]));
+                _externalTextures.Add(replacement, checksum);
+            }
+        }
+        else if (enabled)
         {
             if (_textureDirty)
             {
@@ -99,7 +113,7 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
             _registers[0xC9], _registers[0xC6], _registers[0xC7], _registers[0xDB],
             _registers[0xDF], _registers[0xE0], _registers[0xE1],
             _registers[0xC0], _registers[0xC1], _registers[0x9B],
-            _registers[0xC2], _registers[0x17],
+            replacement?.TextureMode ?? _registers[0xC2], _registers[0x17],
             _registers[0x57], _registers[0x5B]);
         var materialKey = new MaterialKey(checksum, info);
         if (_materialByKey.TryGetValue(materialKey, out var materialChecksum))

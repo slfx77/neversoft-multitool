@@ -424,7 +424,7 @@ internal sealed class MeshConverterTabBatchRunner(
         IReadOnlyDictionary<string, bool>? visibility, bool includeLevelObjects, XbxSkeletonSelection? skeleton,
         bool includeCollision, MeshPendingNativeCapture? selectedActor, Action<string> onPublished, CancellationToken token)
     {
-        if (entry.PspRemixPortrait is not null)
+        if (entry.IsPspPortraitOnly)
         {
             var image = PspRemixSkaterRows.Read(entry, null, token);
             Directory.CreateDirectory(directory);

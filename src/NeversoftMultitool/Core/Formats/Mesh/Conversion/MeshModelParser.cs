@@ -50,6 +50,8 @@ public sealed class MeshModelParser : IModelParser
                 ThawXenSkaterModel.Build(wasteland, request.CancellationToken),
             ModelSourceKind.XbxScene when request.P8Skater is { } project8Skater =>
                 P8SkaterModel.Build(project8Skater, request.CancellationToken),
+            ModelSourceKind.XbxScene when request.PspRemixSkater is { } remix =>
+                PspRemixSkaterModel.Build(remix, request.CancellationToken),
             ModelSourceKind.XbxScene when request.Thug2Skater is { } underground =>
                 Thug2XbxSkaterModel.Build(underground.Catalog, underground.Profile, request.CancellationToken),
             ModelSourceKind.XbxScene => ParseXbxScene(request),
@@ -2753,16 +2755,7 @@ public sealed class MeshModelParser : IModelParser
         {
             // This lookup is confined to this exact parsed native payload.
             // Its local resource checksums are not cross-file ownership keys.
-            var nativeTextures = pspMesh.Textures.ToDictionary(texture => texture.Checksum);
-            foreach (var texture in document.Textures)
-            {
-                if (texture.NativeChecksum is { } checksum
-                    && nativeTextures.TryGetValue(checksum, out var nativeTexture))
-                {
-                    texture.NativePspMipLevels = nativeTexture.MipLevels;
-                    PspGeMipChainExport.Validate(texture);
-                }
-            }
+            PspGeMipChainExport.Attach(document, pspMesh, 0);
         }
 
         if (pspAnimations is { Animations.Count: > 0 })
