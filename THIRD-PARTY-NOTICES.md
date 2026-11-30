@@ -11,6 +11,31 @@ The project author made the skateboard and wrench icon in
 entirely from two pieces of royalty-free clip art sourced outside the games.
 Both pieces require no attribution.
 
+## Embedded names and short strings
+
+The Windows application and portable CLI embed fourteen lookup tables totaling
+about 15.5 MB. They associate checksums and other identifiers with recovered
+names, paths and short strings so the application can label assets from game
+files supplied by the user. Some entries include fragments of in-game dialogue
+or interface text.
+
+- `src/NeversoftMultitool/Core/QbKey/QbKeyNames*.txt` (11 tables) contains names
+  from scripts and their inline name registrations, disc filenames, cutscenes,
+  archive entries and shipped debug data from Tony Hawk's American Wasteland
+  and Proving Ground. Some Project 8 PS3 names were reconstructed from related
+  builds and checked against the original checksums. The source of the base
+  list was unrecorded when it was added in February 2026.
+- `src/NeversoftMultitool/Core/Formats/Texture/ThawTextureNames.txt` maps
+  American Wasteland's texture identifiers to source names from its shipped
+  texture debug log.
+- `src/NeversoftMultitool/Core/Formats/Mesh/N64/N64BundleNames.txt` associates
+  Nintendo 64 bundles with filenames from the PlayStation releases by matching
+  the mesh identifiers in their contents.
+- `src/NeversoftMultitool/Core/Formats/Gob/GobNames.txt` contains Nintendo DS
+  GOB and GFC entry names recovered from strings in cartridge binaries and
+  content, including filename templates. Candidates were checked against the
+  stored checksums.
+
 ## Managed dependencies and self-contained runtime
 
 The following MIT-licensed components are used by both the Windows application
